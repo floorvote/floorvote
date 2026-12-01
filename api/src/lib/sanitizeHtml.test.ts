@@ -114,10 +114,10 @@ describe('sanitizeCommentHtml', () => {
       if (!m) return null
       const stray = m[1].match(/&(?!amp;|lt;|gt;|quot;|nbsp;)/)
       if (stray) throw new Error(`href keeps an entity the browser would decode: ${m[1]}`)
-      return m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+      return m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&nbsp;/g, '\u00a0').replace(/&amp;/g, '&')
     }
     function schemeOf(href: string): string {
-      return href.replace(/[\u0000-  ]+/g, '').toLowerCase()
+      return href.replace(/[\u0000- \u00a0]+/g, '').toLowerCase()
     }
 
     it('keeps an escaped ampersand escaped once in text', () => {
