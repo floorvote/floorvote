@@ -163,8 +163,13 @@ export function groupEventsByBillAndDay(events: FeedEvent[]): GroupedBillEvents[
  * becomes one space, with the ends trimmed. The result is text, not HTML:
  * whatever shows it must escape it (the digest does, React does).
  */
+// Tags that end a line of text, so they leave a space behind; inline tags (a,
+// strong, em, a mention's span) leave nothing, or "the report</a>." would read
+// "the report ." and "<strong>Fl</strong>oor" would split the word.
+const BREAKING_TAG = /<\/?(?:p|div|br|li|ul|ol|blockquote|h[1-6]|tr|td|th|table|pre|hr)\b[^>]*>?/gi
+
 export function stripHtml(s: string): string {
-  return decodeEntities(s.replace(/<[^>]*>?/g, ' ')).replace(/\s+/g, ' ').trim()
+  return decodeEntities(s.replace(BREAKING_TAG, ' ').replace(/<[^>]*>?/g, '')).replace(/\s+/g, ' ').trim()
 }
 
 // Characters of a comment kept in a comment_added event's `preview` metadata.

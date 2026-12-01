@@ -88,7 +88,22 @@ describe('groupEventsByBillAndDay: a no-priority card named by its group\'s lead
 
 // The one function that turns a comment's HTML into its one-line preview text.
 describe('stripHtml (comment preview text)', () => {
-  it('keeps a space between two paragraphs', () => {
+  it('adds no space where an inline tag ends', () => {
+    expect(stripHtml('<p>See <a href="https://example.org">the report</a>.</p>')).toBe('See the report.')
+    expect(stripHtml('<p><strong>Fl</strong>oor <em>v</em>ote</p>')).toBe('Floor vote')
+    expect(stripHtml('<p>Thanks <span data-type="mention" data-id="u1">@Sam Rivera</span>!</p>')).toBe('Thanks @Sam Rivera!')
+  })
+  it('keeps a space between list items and table cells', () => {
+    expect(stripHtml('<ul><li><p>One</p></li><li><p>Two</p></li></ul>')).toBe('One Two')
+    expect(stripHtml('<ol><li>One</li><li>Two</li></ol>')).toBe('One Two')
+    expect(stripHtml('<blockquote>Quoted</blockquote>After')).toBe('Quoted After')
+    expect(stripHtml('<h2>Title</h2>Body')).toBe('Title Body')
+    expect(stripHtml('<td>A</td><td>B</td>')).toBe('A B')
+  })
+  it('keeps a space for <br> spelled <br/> or <BR />', () => {
+    expect(stripHtml('one<br/>two<BR />three')).toBe('one two three')
+  })
+  it('keeps a space between paragraphs', () => {
     expect(stripHtml('<p>First point.</p><p>Second point.</p>')).toBe('First point. Second point.')
   })
   it('turns a <br> into a space', () => {
@@ -100,8 +115,9 @@ describe('stripHtml (comment preview text)', () => {
   it('keeps a space between list items', () => {
     expect(stripHtml('<ul><li>Staffing</li><li>Training</li><li>Funding</li></ul>')).toBe('Staffing Training Funding')
   })
-  it('keeps a mention chip separate from the words around it', () => {
-    const html = '<p>Thanks<span data-type="mention" data-id="u1" data-label="Pat">@Pat</span>for flagging.</p>'
+  it('reads a mention as the text around it does', () => {
+    // The editor puts real spaces in the text on either side of a mention.
+    const html = '<p>Thanks <span data-type="mention" data-id="u1" data-label="Pat">@Pat</span> for flagging.</p>'
     expect(stripHtml(html)).toBe('Thanks @Pat for flagging.')
   })
   it('turns &nbsp; and a literal non-breaking space into one ordinary space', () => {
