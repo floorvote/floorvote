@@ -304,11 +304,16 @@ export function BillList() {
   // An earlier request that fails late must not arm a retry over what a later one has shown.
   const overloadRetry = useOverloadRetry()
 
+  // The filters and sort of the list on screen, as the key of its first page (see the return-to-bill restore).
+  const loadedKeyRef = useRef<string | null>(null)
+
   const fetchBills = useCallback(async (nextPage: number, append: boolean, isRetry = false): Promise<void> => {
     const seq = overloadRetry.start()
+    const listKey = billsApiParams({ filter: f.filter, sortCol, sortDir }, 1, PAGE_SIZE)
     const paramsStr = billsApiParams({ filter: f.filter, sortCol, sortDir }, nextPage, PAGE_SIZE)
     const hitCache = nextPage === 1 && !append && !hasFetchedOnce.current && billsListCache?.params === paramsStr
     if (hitCache) {
+      loadedKeyRef.current = listKey
       setAllBills(billsListCache!.page.bills)
       setTotal(billsListCache!.page.total)
       setHasMore(1 < billsListCache!.page.totalPages)
@@ -328,6 +333,7 @@ export function BillList() {
       if (nextPage === 1 && !append) {
         billsListCache = { params: paramsStr, page: { bills: data.bills, total: data.pagination.total, totalPages: data.pagination.totalPages } }
       }
+      loadedKeyRef.current = listKey
       if (append) {
         setAllBills(prev => [...prev, ...data.bills])
       } else {
@@ -590,10 +596,14 @@ export function BillList() {
   // matchesUrlIdentifier) so a legacy UUID bookmark from before slugs
   // existed, and a bookmark taken just before a rename, both keep resolving.
   const hydratedViewOnLoad = useRef(false)
+  // True once a bookmarked view's filters have been applied (or there was none to apply). The same render that
+  // carries the view's filters carries this, which is what the return-to-bill restore waits for.
+  const [viewSettled, setViewSettled] = useState(false)
   useEffect(() => {
     if (hydratedViewOnLoad.current) return
     if (!viewsLoaded) return
     hydratedViewOnLoad.current = true
+    setViewSettled(true)
     const identifier = new URLSearchParams(location.search).get('view')
     if (!identifier) return
     if (normalizeViewQuery(location.search) !== '') return
@@ -825,17 +835,17 @@ export function BillList() {
   const returnListKey = billsApiParams({ filter: f.filter, sortCol, sortDir }, 1, PAGE_SIZE)
   const returnBaselineKey = useRef<string | null>(null)
   useEffect(() => {
-    if (!returnRef.current || !configLoaded) return
+    if (!returnRef.current || !configLoaded || !viewSettled) return
     if (returnBaselineKey.current === null) returnBaselineKey.current = returnListKey
     else if (returnBaselineKey.current !== returnListKey) returnRef.current = null
-  }, [configLoaded, returnListKey])
+  }, [configLoaded, viewSettled, returnListKey])
 
   // Coming back from a bill: wait for what lays the page out (config, then a settled first list), find the bill the
   // user opened, loading further pages (a bounded search) while it isn't there, and hand it to the virtualizer. A bill
   // that's gone (filters, or acting on it removed it) falls back to the one that followed it, then to the pixel offset.
   useEffect(() => {
     const pending = returnRef.current
-    if (!pending || !configLoaded) return
+    if (!pending || !configLoaded || !viewSettled) return
     const toPixel = () => {
       returnRef.current = null
       requestAnimationFrame(() => {
@@ -846,11 +856,16 @@ export function BillList() {
     const anchor = pending.anchor
     if (!anchor) return toPixel()
     if (error) {
-      if (error !== LIST_RETRYING) returnRef.current = null
+      // A retry is coming: wait for it. Otherwise a page that failed while looking for the bill leaves the pixel
+      // offset, and a list that never loaded has nothing to restore.
+      if (error === LIST_RETRYING) return
+      if (sorted.length > 0) return toPixel()
+      returnRef.current = null
       return
     }
-    // Resolve against the fresh list: a cached first page can revalidate into another order.
-    if (loading || refreshing) return
+    // Resolve against the fresh list: a cached first page can revalidate into another order, and the list on screen
+    // must be the one for these filters (a bookmarked view's arrive a render after the first list is asked for).
+    if (loading || refreshing || loadedKeyRef.current !== returnListKey) return
     let index = sorted.findIndex(b => b.id === anchor.id)
     if (index < 0 && hasMore && page < lastPageToSearch(anchor)) {
       void fetchBills(page + 1, true)
@@ -860,7 +875,7 @@ export function BillList() {
     if (index < 0) return toPixel()
     returnRef.current = null
     setReturnTarget({ index, pad: anchor.offset })
-  }, [configLoaded, loading, error, sorted, hasMore, refreshing, page, fetchBills])
+  }, [configLoaded, viewSettled, returnListKey, loading, error, sorted, hasMore, refreshing, page, fetchBills])
   useEffect(() => {
     if (returnTarget) virtualizer.scrollToIndex(returnTarget.index, { align: 'start' })
     // The virtualizer is a new object each render; it's the target that asks for the scroll.

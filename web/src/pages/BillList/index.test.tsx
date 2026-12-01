@@ -48,6 +48,8 @@ const pagedState = vi.hoisted(() => ({
   gate: null as Promise<void> | null,
   // Small pages keep the rendered rows few; the list takes the page size from the reply, not from its own request.
   pageSize: 20,
+  // A page number whose request fails for good (a 500, which is not retried).
+  failPage: null as number | null,
 }))
 
 // What the mocked virtualizer lays out, so a test can reproduce a remount: `heights` are the rows' real heights, and
@@ -257,6 +259,7 @@ vi.mock('../../lib/api', () => {
       if (pagedState.all) {
         const page = Number(qs.get('page') ?? 1)
         const pageSize = pagedState.pageSize
+        if (pagedState.failPage === page) throw new ApiError(500, 'The list is unavailable.')
         const total = pagedState.all.length
         return { bills: pagedState.all.slice((page - 1) * pageSize, page * pageSize),
           pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) } } as T
@@ -327,6 +330,7 @@ beforeEach(() => {
   apiCalls.length = 0
   pagedState.all = null
   pagedState.gate = null
+  pagedState.failPage = null
   virtState.heights = null
   virtState.measured = true
   virtState.scrollToIndexCalls.length = 0
@@ -2209,6 +2213,37 @@ describe('BillList returns to the opened bill', { timeout: 20000 }, () => {
     await act(async () => { await new Promise(r => setTimeout(r, 100)) })
 
     expect(mainEl().scrollTop).toBe(0)
+  })
+
+  it('goes back to the bill on a bookmarked saved view once the view has put its filters in place', async () => {
+    const Wrap = wrapperAt('?view=passed-bills')
+    viewsState.response = { views: [{ id: 'v1', name: 'Passed bills', slug: 'passed-bills', query: 'status=4' }] }
+    facetsState.bills = makeRows(12).map(b => ({ ...b, status: '4' }))
+    history.replaceState({ billsScroll: realStart(7) - 30, billsAnchor: { id: 'row-7', offset: 30, page: 1 } }, '')
+    virtState.measured = false
+    viewsState.deferred = true
+
+    render(<BillList />, { wrapper: Wrap })
+    await screen.findByText('Row title 7')
+    await waitFor(() => expect(resolveViews).not.toBeNull(), WAIT)
+    await act(async () => { await new Promise(r => setTimeout(r, 30)) })
+    // The list on screen is the unfiltered one, not the view's: nothing is restored against it.
+    expect(virtState.scrollToIndexCalls).toEqual([])
+
+    await act(async () => { resolveViews!(viewsState.response) })
+
+    await waitFor(() => expect(virtState.scrollToIndexCalls.map(c => c.index)).toEqual([7]), WAIT)
+    expect(apiCalls.some(c => c.startsWith('/bills?') && c.includes('status=4'))).toBe(true)
+  })
+
+  it('uses the pixel offset when a page fails for good while it looks for the bill', async () => {
+    pagedState.all = makeRows(60)
+    pagedState.failPage = 2
+    history.replaceState({ billsScroll: 777, billsAnchor: { id: 'removed-bill', offset: 30, page: 2 } }, '')
+
+    render(<BillList />, { wrapper: MainWrapper })
+
+    await waitFor(() => expect(mainEl().scrollTop).toBe(777), WAIT)
   })
 
   it('still restores the pixel offset from a history entry written before the bill was saved', async () => {
