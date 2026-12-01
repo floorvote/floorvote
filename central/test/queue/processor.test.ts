@@ -1003,6 +1003,7 @@ describe('skipFetch with docIds', () => {
     await processIngestorQueue(makeBatch(9001, { skipFetch: true, docIds: [4002, 4003] }), makeEnv(), db)
 
     expect(fetchedLinks()).toEqual([`${FAILING}/4002`])
+    expect(fallbackDocs(), 'the other bill\'s doc must not cost a provider call').toEqual([4002])
   })
 
   it('downloads nothing for an empty docIds list', async () => {

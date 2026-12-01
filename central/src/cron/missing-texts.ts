@@ -3,7 +3,7 @@ import { bills, billTenants, billTexts } from '../db/schema'
 import { dbTimeAgo, nowDb } from '../lib/dbTime'
 import { groupByIngestQueue } from '../lib/providerRouting'
 import { fetchRequestCutoff } from '../lib/fetchRequests'
-import type { Db, Env, IngestorMessage } from '../types'
+import type { BillMessage, Db, Env } from '../types'
 
 /**
  * Bills a run queues. Each makes no `getBill` call and downloads only the texts
@@ -89,7 +89,7 @@ export async function queueMissingTexts(env: Env, db: Db): Promise<{ queued: num
       await queue.sendBatch(ids.slice(i, i + 100).map(billId => ({
         // The picked texts only: a failed sibling stays with the admin refetch route,
         // instead of costing a provider call each time a new text is swept.
-        body: { billId, forceMetadata: true, skipFetch: true, docIds: pickedByBill.get(billId) ?? [] } as IngestorMessage,
+        body: { billId, forceMetadata: true, skipFetch: true, docIds: pickedByBill.get(billId) ?? [] } satisfies BillMessage,
       })))
     }
   }
