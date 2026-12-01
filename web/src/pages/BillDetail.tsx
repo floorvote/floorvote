@@ -85,6 +85,8 @@ import { GroupWithDialog } from '../components/GroupWithDialog'
 import { splitConfirmText } from '../lib/splitConfirm'
 import { placeThreadLines } from '../lib/groupingLine'
 import { ThreadLineView } from '../components/ActivityLine'
+import { ThreadRule } from '../components/ThreadRule'
+import { threadItems } from '../lib/threadItems'
 import { useMultiState } from '../context/ConfigContext'
 import { AnalysisBox, AnalysisProgressChip, DIMMED_WHILE_RUNNING } from '../components/AnalysisBox'
 import { pollForAnalysis, analysisOutcomeMessage, regenerateOutcomeMessage, type AnalysisSnapshot } from '../lib/analysisPoll'
@@ -3301,10 +3303,17 @@ export function BillDetail() {
               </div>
               {canMuteComments && <CommentsMuteButton muted={commentsMute.muted} pending={commentsMute.pending} onToggle={commentsMute.toggle} />}
             </div>
-            {comments.map((comment, idx) => (
+            {threadItems(comments, thread).map((item, idx) => item.kind === 'activity' ? (
+              <Fragment key={`activity-${item.lines[0].key}`}>
+              {idx > 0 && <ThreadRule />}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {item.lines.map(line => <ThreadLineView key={line.key} line={line} positionLabel={threadPositionLabel} renderBill={renderChangeBill} />)}
+              </div>
+              </Fragment>
+            ) : (() => { const comment = item.comment; return (
               <Fragment key={comment.id}>
-              {thread.before.get(comment.id)?.map(line => <ThreadLineView key={line.key} line={line} positionLabel={threadPositionLabel} renderBill={renderChangeBill} />)}
-              <div id={`comment-${comment.id}`} className={newCommentIds.has(comment.id) ? 'comment-new' : ''} style={{ paddingBottom: 14, marginBottom: 14, borderBottom: idx < comments.length - 1 ? `1px solid ${color.surfaceMuted}` : 'none', borderRadius: radius.md, boxShadow: flashedCommentId === comment.id ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
+              {idx > 0 && <ThreadRule />}
+              <div id={`comment-${comment.id}`} className={newCommentIds.has(comment.id) ? 'comment-new' : ''} style={{ borderRadius: radius.md, boxShadow: flashedCommentId === comment.id ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                   {/* Comment header (name / title / date) — shared with the
                       @-mention email's card row via COMMENT_STYLE; keep both in sync there. */}
@@ -3472,9 +3481,8 @@ export function BillDetail() {
                 </div>
               </div>
               </Fragment>
-            ))}
-            {thread.after.map(line => <ThreadLineView key={line.key} line={line} positionLabel={threadPositionLabel} renderBill={renderChangeBill} />)}
-            <div style={{ marginTop: 12 }}>
+            ) })())}
+            <div style={{ marginTop: 16 }}>
               {/* Key on the bill so navigating to another bill remounts a fresh,
                   empty composer. Without this, the unkeyed editor keeps the prior
                   bill's draft text across the spinner-less prefetch navigation
