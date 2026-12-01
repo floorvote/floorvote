@@ -6,7 +6,10 @@ import { resetDb, applyMigrations } from '../helpers'
 // member's line under their name across, and KEEPS subtitle. The rename is two
 // steps so a rollback, and the window between the migration and the new build
 // going live, both leave the previous build working: it still reads and writes
-// subtitle. A later migration (a follow-up issue) drops subtitle.
+// subtitle. Migration 0128 drops subtitle (#564), so these tests stop just
+// before it: they check the database as the previous build saw it.
+const UP_TO_THE_DROP = { before: '0128' }
+
 describe('migration 0105_users_title', () => {
   beforeEach(async () => {
     await resetDb()
@@ -24,7 +27,7 @@ describe('migration 0105_users_title', () => {
     await insert('unicode', 'Clerk · Cranston')
     await insert('blank', '')
 
-    await applyMigrations()
+    await applyMigrations(UP_TO_THE_DROP)
 
     const { results } = await env.DB.prepare('SELECT id, title FROM users ORDER BY id').all()
     expect(results).toEqual([
@@ -39,7 +42,7 @@ describe('migration 0105_users_title', () => {
     await insert('with-title', 'Senior Policy Analyst, Elections')
     await insert('no-title', null)
 
-    await applyMigrations()
+    await applyMigrations(UP_TO_THE_DROP)
 
     expect(await columns()).toEqual(expect.arrayContaining(['title', 'subtitle']))
     const { results } = await env.DB.prepare('SELECT id, subtitle FROM users ORDER BY id').all()
@@ -51,7 +54,7 @@ describe('migration 0105_users_title', () => {
 
   it('still accepts the previous build\'s inserts and updates of subtitle after the migration', async () => {
     await insert('u', 'Before')
-    await applyMigrations()
+    await applyMigrations(UP_TO_THE_DROP)
     // What the previous build does after the migration, in its own SQL.
     await env.DB.prepare('INSERT INTO users (id, email, name, subtitle) VALUES (?, ?, ?, ?)').bind('late', 'late@example.com', 'late', 'Written by the old build').run()
     await env.DB.prepare('UPDATE users SET subtitle = ? WHERE id = ?').bind('Edited by the old build', 'u').run()
@@ -60,7 +63,7 @@ describe('migration 0105_users_title', () => {
   })
 
   it('leaves both columns null for a member created with no title', async () => {
-    await applyMigrations()
+    await applyMigrations(UP_TO_THE_DROP)
     await env.DB.prepare('INSERT INTO users (id, email, name) VALUES (?, ?, ?)').bind('n', 'n@example.com', 'n').run()
     expect(await env.DB.prepare('SELECT title, subtitle FROM users WHERE id = ?').bind('n').first()).toEqual({ title: null, subtitle: null })
   })

@@ -1,0 +1,18 @@
+-- Last step of renaming a member's line under their name from `subtitle` to
+-- `title` (#539, #564). 0105 added `title` and copied every `subtitle` into it,
+-- and 0120 copied any `subtitle` that still had no `title`. Since #926 no code
+-- reads or writes `subtitle`, and that build shipped a release ago.
+--
+-- This only drops the column. It does not copy again, so a title a member
+-- cleared after 0120 stays cleared.
+--
+-- Safe while a deploy is under way: deploy.sh applies migrations before it
+-- swaps the Worker, and the build still serving (v2026.11.0 or later) never
+-- names `subtitle`. A deployment still on a build older than #926 must upgrade
+-- to v2026.11.0 first, or its signed-in requests fail until the swap.
+--
+-- No index, trigger, or view names the column, so it drops in place.
+--
+-- No semicolons in these comments. api/test/helpers.ts splits migration files
+-- on the statement terminator before it strips comment lines.
+ALTER TABLE users DROP COLUMN subtitle;
