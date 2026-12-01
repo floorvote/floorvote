@@ -125,7 +125,7 @@ For local dev: `cp api/.dev.vars.example api/.dev.vars` (and `central/.dev.vars.
 
 ### Database
 
-Tenant migrations: `api/migrations/`. Central migrations: `central/migrations/` (`central/migrations-legiscan` is a symlink alias kept for older configs, so add files only under `migrations/`). Schema source of truth: `api/src/db/schema.ts` (tenant), `central/src/db/schema.ts` (central).
+Tenant migrations: `api/migrations/`. Central migrations: `central/migrations/`. Schema source of truth: `api/src/db/schema.ts` (tenant), `central/src/db/schema.ts` (central).
 
 **Always add new migration files — never edit existing ones.**
 

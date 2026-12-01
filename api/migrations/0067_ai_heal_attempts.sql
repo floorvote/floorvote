@@ -30,7 +30,7 @@
 --   src/routes/users.ts                  — user-scoped bill reads
 --
 -- Blast radius is larger here than for the equivalent central hazard
--- (central/migrations-legiscan/0018_tenant_stats_ai_stalled.sql, which this
+-- (central/migrations/0018_tenant_stats_ai_stalled.sql, which this
 -- mirrors): those routes are member-facing, so getting the order wrong 500s
 -- the app for readers, not just the ops dashboard for operators.
 --

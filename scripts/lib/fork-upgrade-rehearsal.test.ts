@@ -10,7 +10,7 @@ import { compareMigrationNames, formatReport, openCopy, passed, readMigrations, 
 // migrations and code left it), the report out.
 const ROOT = join(__dirname, '../..')
 const FORK: Record<DbKind, { own: string; upstream: string; fixtures: string; rows: string }> = {
-  central: { own: 'central/test/fixtures/fork/migrations-legiscan', upstream: 'central/migrations', fixtures: 'central/test/fixtures/fork', rows: 'central-rows.json' },
+  central: { own: 'central/test/fixtures/fork/own-migrations', upstream: 'central/migrations', fixtures: 'central/test/fixtures/fork', rows: 'central-rows.json' },
   instance: { own: 'api/test/fixtures/fork/migrations', upstream: 'api/migrations', fixtures: 'api/test/fixtures/fork', rows: 'tenant-rows.json' },
 }
 /** The fork's own file names. A fork's checkout has them in upstream's folders too, and they aren't upstream's. */

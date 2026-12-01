@@ -14,12 +14,7 @@
     "migrate:local": "npm run migrate:central:local",
     "migrate:remote": "npm run migrate:central:remote",
     "migrate:central:local": "wrangler d1 migrations apply central-bills-ls --local --env legiscan",
-    "migrate:central:remote": "wrangler d1 migrations apply central-bills-ls --remote --env legiscan",
-    "deploy:legiscan": "npm run build:web && npm run migrate:legiscan:remote && wrangler deploy --env legiscan && npm run smoke:legiscan",
-    "postdeploy:legiscan": "bash scripts/backup-config.sh",
-    "smoke:legiscan": "npm run smoke:central",
-    "migrate:legiscan:local": "npm run migrate:central:local",
-    "migrate:legiscan:remote": "npm run migrate:central:remote"
+    "migrate:central:remote": "wrangler d1 migrations apply central-bills-ls --remote --env legiscan"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

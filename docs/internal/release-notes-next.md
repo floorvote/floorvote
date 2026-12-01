@@ -198,3 +198,37 @@ Admins gate email and members choose. No email has both a team switch and a pers
 **Removed keys.** The `email-digest` and `week-ahead` entries leave `modules`, and `mention_emails_enabled` is deleted. The module `frequency` and `weeklyDay` settings are gone with them.
 
 **Rolling back.** An earlier build after this migration sends no digest and no week ahead email, because their module entries are gone, and it sends comment emails again. It ignores each person's How often and the Send email to members switch. Redeploy the new build to bring the digest and week ahead email back.
+
+## Central's LegiScan-named aliases are removed
+
+Central's neutral names arrived in the release that added them, with the LegiScan-named ones kept as aliases for one release. This release removes the aliases. **A `central/wrangler.toml` that still names the old paths fails to deploy, so switch it before you upgrade.**
+
+Removed:
+
+| Removed | Use instead |
+|---|---|
+| `src/index-legiscan.ts` | `src/index.ts` |
+| `migrations-legiscan/` | `migrations/` |
+| `npm run deploy:legiscan` | `npm run deploy:central` |
+| `npm run postdeploy:legiscan` | `npm run postdeploy:central` |
+| `npm run migrate:legiscan:remote` | `npm run migrate:central:remote` |
+| `npm run migrate:legiscan:local` | `npm run migrate:central:local` |
+| `npm run smoke:legiscan` | `npm run smoke:central` |
+
+**Switch your `central/wrangler.toml`.** Under `[env.legiscan]`, set:
+
+```toml
+main = "src/index.ts"
+```
+
+and under `[[env.legiscan.d1_databases]]`:
+
+```toml
+migrations_dir = "migrations"
+```
+
+Then deploy with `npm run deploy:central` (`npm run deploy` still works). Both sets of names named the same files, and wrangler records an applied migration by its filename alone, so a database migrated under the old names has nothing new to apply under the new ones. Do this on your current release first, since both names work there, then upgrade.
+
+- **What doesn't change.** The `legiscan` wrangler environment (`--env legiscan`), the deployed worker's name (`floorvote-central-legiscan`), and your D1 database, bucket, and queue names all stay as they are.
+- **A fork that sets `SMOKE_BASE_URL` inline on `smoke:legiscan`** should already have moved it to `smoke:central`; that script no longer exists.
+- **Files of your own in `central/migrations-legiscan/`** should already be in `central/migrations/` under the same filenames. The folder (a link to `migrations/`) is gone.

@@ -51,7 +51,7 @@ type Row = Record<string, unknown>
 const forkManifest = JSON.parse(forkManifestRaw) as { files: string[] }
 const forkRows = JSON.parse(forkRowsRaw) as { calendarIdentities: Record<string, string[]>; rows: Record<string, Row[]> }
 const forkOwnMigrations: MigrationFiles = import.meta.glob<string>(
-  '../fixtures/fork/migrations-legiscan/*.sql', { query: '?raw', import: 'default', eager: true },
+  '../fixtures/fork/own-migrations/*.sql', { query: '?raw', import: 'default', eager: true },
 )
 
 /**
