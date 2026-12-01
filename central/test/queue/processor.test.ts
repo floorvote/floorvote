@@ -936,6 +936,97 @@ describe('forceTextRefetch', () => {
   })
 })
 
+// #1046: the missing-texts sweep queues a bill with the doc ids it picked, so
+// a sibling text whose earlier download failed isn't tried (and its provider
+// fallback paid for) again.
+describe('skipFetch with docIds', () => {
+  const FAILING = 'https://example.test/failing'
+  const doc = (docId: number, extra: Record<string, unknown> = {}) => ({
+    docId, billId: 9001, date: '2026-04-23', type: 'Introduced', typeId: 1,
+    mime: 'text/html', mimeId: 1, url: 'u', stateLink: `${FAILING}/${docId}`, ...extra,
+  })
+
+  beforeEach(() => {
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValue(new Response('gone', { status: 404 }))
+    vi.mocked(legiscan.getBillText).mockReset()
+    vi.mocked(legiscan.getBillText).mockRejectedValue(new Error('provider copy unavailable'))
+  })
+
+  async function seedFailedAndNew(db: ReturnType<typeof drizzle>) {
+    await db.insert(schema.billTexts).values([
+      doc(4001, { fetchAttemptedAt: '2026-10-01 00:00:00', fetchError: 'state_link HTTP 404' }),
+      doc(4002),
+    ])
+  }
+
+  const fallbackDocs = () => vi.mocked(legiscan.getBillText).mock.calls.map(c => c[0])
+  const fetchedLinks = () => fetchMock.mock.calls.map(c => String(c[0]))
+
+  it('downloads only the texts the message names, leaving a failed sibling alone', async () => {
+    const db = drizzle(env.DB, { schema })
+    await seedFailedAndNew(db)
+
+    await processIngestorQueue(makeBatch(9001, { skipFetch: true, docIds: [4002] }), makeEnv(), db)
+
+    expect(fetchedLinks()).toEqual([`${FAILING}/4002`])
+    expect(fallbackDocs(), 'the failed sibling must not cost a provider call').toEqual([4002])
+  })
+
+  it('still downloads every text with no r2_key when the message has no docIds', async () => {
+    const db = drizzle(env.DB, { schema })
+    await seedFailedAndNew(db)
+
+    await processIngestorQueue(makeBatch(9001, { skipFetch: true }), makeEnv(), db)
+
+    expect(fetchedLinks().sort()).toEqual([`${FAILING}/4001`, `${FAILING}/4002`])
+    expect(fallbackDocs().sort()).toEqual([4001, 4002])
+  })
+
+  it('does not re-download a named text that already has an r2_key', async () => {
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.billTexts).values([
+      doc(4001, { r2Key: 'bills/legiscan-9001/texts/4001.html' }),
+      doc(4002),
+    ])
+
+    await processIngestorQueue(makeBatch(9001, { skipFetch: true, docIds: [4001, 4002] }), makeEnv(), db)
+
+    expect(fetchedLinks()).toEqual([`${FAILING}/4002`])
+    expect(fallbackDocs()).toEqual([4002])
+  })
+
+  it('ignores a named doc id that belongs to another bill', async () => {
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.billTexts).values([doc(4002), doc(4003, { billId: 9002 })])
+
+    await processIngestorQueue(makeBatch(9001, { skipFetch: true, docIds: [4002, 4003] }), makeEnv(), db)
+
+    expect(fetchedLinks()).toEqual([`${FAILING}/4002`])
+  })
+
+  it('downloads nothing for an empty docIds list', async () => {
+    const db = drizzle(env.DB, { schema })
+    await seedFailedAndNew(db)
+
+    await processIngestorQueue(makeBatch(9001, { skipFetch: true, docIds: [] }), makeEnv(), db)
+
+    expect(fetchedLinks()).toEqual([])
+  })
+
+  it('re-downloads a named text that has an r2_key when forceTextRefetch is set', async () => {
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.billTexts).values([
+      doc(4001, { r2Key: 'bills/legiscan-9001/texts/4001.html' }),
+      doc(4002, { r2Key: 'bills/legiscan-9001/texts/4002.html' }),
+    ])
+
+    await processIngestorQueue(makeBatch(9001, { skipFetch: true, forceTextRefetch: true, docIds: [4001] }), makeEnv(), db)
+
+    expect(fetchedLinks()).toEqual([`${FAILING}/4001`])
+  })
+})
+
 // #364: the ingestor message's per-instance match provenance reaches each
 // instance on its notification, and only that instance's.
 describe('match provenance fan-out', () => {

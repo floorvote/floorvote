@@ -6,8 +6,9 @@ import { fetchRequestCutoff } from '../lib/fetchRequests'
 import type { Db, Env, IngestorMessage } from '../types'
 
 /**
- * Bills a run queues. Each makes no `getBill` call; a text whose state link
- * fails falls back to the provider's copy, one call per document, once.
+ * Bills a run queues. Each makes no `getBill` call and downloads only the texts
+ * the sweep picked (the message's `docIds`); one whose state link fails falls
+ * back to the provider's copy, one call per document, once.
  */
 export const MISSING_TEXTS_PER_RUN = 50
 
@@ -25,8 +26,8 @@ const STAMP_CHUNK = 90
  * texts, so one that dies in between leaves texts with no `r2_key` and no
  * `fetch_attempted_at`, on a bill whose detail reads as current. No later sync
  * revisits it, and the instance shows "Text not cached" until the bill changes
- * upstream. Each queued bill downloads its missing texts from their state
- * links (the `skipFetch` path). The sweep stamps the texts it picks as
+ * upstream. Each queued bill downloads the texts the sweep picked from their state
+ * links (the `skipFetch` path, with `docIds`). The sweep stamps the texts it picks as
  * attempted, so it picks each one once; a download that fails records its
  * error, and retrying it is POST /admin/refetch-bill-text's job.
  */
@@ -70,24 +71,32 @@ export async function queueMissingTexts(env: Env, db: Db): Promise<{ queued: num
   // The texts to stamp, read before queuing: a text an ingest adds while the
   // messages go out was never picked, so it must stay unattempted for a later run.
   const picked: number[] = []
+  const pickedByBill = new Map<number, number[]>()
   for (let i = 0; i < billIds.length; i += STAMP_CHUNK) {
-    for (const t of await db.select({ docId: billTexts.docId }).from(billTexts).where(and(
+    for (const t of await db.select({ docId: billTexts.docId, billId: billTexts.billId }).from(billTexts).where(and(
       inArray(billTexts.billId, billIds.slice(i, i + STAMP_CHUNK)),
       unattempted,
-    )).all()) picked.push(t.docId)
+    )).all()) {
+      picked.push(t.docId)
+      const ids = pickedByBill.get(t.billId) ?? []
+      ids.push(t.docId)
+      pickedByBill.set(t.billId, ids)
+    }
   }
 
   for (const { queue, billIds: ids } of await groupByIngestQueue(billIds, env, db)) {
     for (let i = 0; i < ids.length; i += 100) {
       await queue.sendBatch(ids.slice(i, i + 100).map(billId => ({
-        body: { billId, forceMetadata: true, skipFetch: true } as IngestorMessage,
+        // The picked texts only: a failed sibling stays with the admin refetch route,
+        // instead of costing a provider call each time a new text is swept.
+        body: { billId, forceMetadata: true, skipFetch: true, docIds: pickedByBill.get(billId) ?? [] } as IngestorMessage,
       })))
     }
   }
   // Stamped as attempted once queued, so a download that hangs or errors before
-  // stamping its own attempt never brings the bill back. Only the texts picked:
-  // a failed text the same message retries keeps its own record, and one the
-  // queued download already reached keeps its stamp.
+  // stamping its own attempt never brings the bill back. Only the texts picked,
+  // the ones the message names: one the queued download already reached keeps
+  // its stamp, and a failed sibling keeps its own record.
   const queuedAt = nowDb()
   for (let i = 0; i < picked.length; i += STAMP_CHUNK) {
     await db.update(billTexts).set({ fetchAttemptedAt: queuedAt }).where(and(
