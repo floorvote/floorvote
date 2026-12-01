@@ -99,6 +99,18 @@ describe('renderDigestEmail', () => {
     expect(html).toContain(`Will: &quot;${preview}&quot;`)
     expect(html).not.toContain('……')
   })
+  it('shows a space between the paragraphs of a comment, with no escaped entities', () => {
+    const html = renderDigestEmail({ events: [ev({ type: 'comment_added', metadata: JSON.stringify({ preview: 'First point. Second point & more.' }) })], assocName: 'X', appUrl: 'https://x' })
+    expect(html).toContain('Will: &quot;First point. Second point &amp; more.&quot;')
+    expect(html).not.toContain('&amp;amp;')
+    expect(html).not.toContain('point.Second')
+  })
+  it('keeps typed script text escaped in a comment row', () => {
+    // Typed "<script>" is stored as &lt;script&gt; in the comment, so its preview is decoded text.
+    const html = renderDigestEmail({ events: [ev({ type: 'comment_added', metadata: JSON.stringify({ preview: '<script>alert(1)</script>' }) })], assocName: 'X', appUrl: 'https://x' })
+    expect(html).not.toContain('<script')
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
+  })
   it('points the manage-settings footer link at the email-digest setting anchor', () => {
     const html = renderDigestEmail({ events: [ev()], assocName: 'X', appUrl: 'https://x' })
     expect(html).toContain('/notifications#setting-email-digest')

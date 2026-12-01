@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
 import { extractMentions } from '../../src/lib/mentions'
-import { stripHtml } from '../../src/lib/stripHtml'
 
 describe('extractMentions', () => {
   it('extracts user mentions', () => {
@@ -72,19 +71,5 @@ describe('extractMentions', () => {
   it('deduplicates repeated everyone mentions', () => {
     const html = '<p><span data-type="mention" data-id="everyone:all" data-label="everyone">@everyone</span> <span data-type="mention" data-id="everyone:all" data-label="everyone">@everyone</span></p>'
     expect(extractMentions(html)).toHaveLength(1)
-  })
-})
-
-describe('stripHtml', () => {
-  it('strips HTML tags', () => {
-    expect(stripHtml('<p>Hello <strong>world</strong></p>')).toBe('Hello world')
-  })
-
-  it('trims whitespace', () => {
-    expect(stripHtml('  <p>  text  </p>  ')).toBe('text')
-  })
-
-  it('handles empty string', () => {
-    expect(stripHtml('')).toBe('')
   })
 })

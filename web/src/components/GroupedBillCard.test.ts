@@ -32,11 +32,13 @@ describe('userDetailLine', () => {
     expect(line).toBe('Jane Doe: "Hi, @everyone! I am testing the feature."')
   })
 
-  it('strips HTML tags from the preview before quoting', () => {
+  // The stored preview is plain text (stripHtml ran when it was written), so the
+  // quote shows it as is: text that looks like a tag is what the commenter typed.
+  it('quotes the stored preview as plain text, without stripping it again', () => {
     const line = userDetailLine(makeEvent({
       type: 'comment_added',
-      metadata: { preview: '<p>Looks <strong>good</strong></p>' },
+      metadata: { preview: 'Use <b> for bold. First point. Second point.' },
     }))
-    expect(line).toBe('Jane Doe: "Looks good"')
+    expect(line).toBe('Jane Doe: "Use <b> for bold. First point. Second point."')
   })
 })

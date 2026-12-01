@@ -1,3 +1,4 @@
+import { decodeEntities } from './decodeEntities'
 import { dbTsToEpoch, dbTsToLocalDay } from './time'
 
 export type FeedEvent = {
@@ -154,8 +155,16 @@ export function groupEventsByBillAndDay(events: FeedEvent[]): GroupedBillEvents[
   )
 }
 
+/**
+ * Comment HTML as one line of plain text, for previews (the Feed's and the
+ * digest's, and the notification and profile excerpts): every tag becomes a
+ * space, so paragraphs, line breaks, list items, and mention chips stay apart;
+ * entities are decoded; and every whitespace run (newlines, tabs, &nbsp;)
+ * becomes one space, with the ends trimmed. The result is text, not HTML:
+ * whatever shows it must escape it (the digest does, React does).
+ */
 export function stripHtml(s: string): string {
-  return s.replace(/<[^>]*>?/g, ' ').replace(/\s+/g, ' ').trim()
+  return decodeEntities(s.replace(/<[^>]*>?/g, ' ')).replace(/\s+/g, ' ').trim()
 }
 
 // Characters of a comment kept in a comment_added event's `preview` metadata.
