@@ -3303,186 +3303,192 @@ export function BillDetail() {
               </div>
               {canMuteComments && <CommentsMuteButton muted={commentsMute.muted} pending={commentsMute.pending} onToggle={commentsMute.toggle} />}
             </div>
-            {threadItems(comments, thread).map((item, idx) => item.kind === 'activity' ? (
-              <Fragment key={`activity-${item.lines[0].key}`}>
-              {idx > 0 && <ThreadRule />}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {item.lines.map(line => <ThreadLineView key={line.key} line={line} positionLabel={threadPositionLabel} renderBill={renderChangeBill} />)}
-              </div>
-              </Fragment>
-            ) : (() => { const comment = item.comment; return (
-              <Fragment key={comment.id}>
-              {idx > 0 && <ThreadRule />}
-              <div id={`comment-${comment.id}`} className={newCommentIds.has(comment.id) ? 'comment-new' : ''} style={{ borderRadius: radius.md, boxShadow: flashedCommentId === comment.id ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                  {/* Comment header (name / title / date) — shared with the
-                      @-mention email's card row via COMMENT_STYLE; keep both in sync there. */}
-                  <span>
-                  <span
-                    style={{ fontSize: COMMENT_STYLE.nameSize, fontWeight: COMMENT_STYLE.nameWeight, color: COMMENT_STYLE.nameColor, position: 'relative', cursor: 'default' }}
-                    onMouseEnter={() => setHoveredCommentUser(comment.id)}
-                    onMouseLeave={() => setHoveredCommentUser(null)}
-                  >
-                    {comment.userName}
-                    {comment.userTitle && (
-                      <span style={{ fontSize: COMMENT_STYLE.titleSize, fontWeight: COMMENT_STYLE.titleWeight, color: COMMENT_STYLE.titleColor, marginLeft: 4 }}>{comment.userTitle}</span>
-                    )}
-                    {hoveredCommentUser === comment.id && (() => {
-                      const commenter = usersData.find(u => u.id === comment.userId)
-                      const userRoles = commenter?.roles ?? []
-                      if (userRoles.length === 0) return null
-                      return (
-                        <div style={{
-                          ...TOOLTIP_STYLE,
-                          position: 'absolute',
-                          left: 0,
-                          top: 'calc(100% + 4px)',
-                          transform: 'none',
-                          padding: '6px 12px',
-                        }}>
-                          <div style={{ ...SECTION_LABEL, marginBottom: 4 }}>Roles</div>
-                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            {sortRoles(userRoles).map(r => (
-                              <span key={r.id} style={ROLE_CHIP}>{r.name}</span>
-                            ))}
-                          </div>
-                        </div>
-                      )
-                    })()}
-                  </span>
-                  {/* A comment posted on a companion in this bill's group: that bill's
-                      badge. One from a bill no longer in the group (split off since the
-                      page loaded) has no state or session here, so it links by id. */}
-                  {comment.billId && comment.billId !== bill.id && comment.billNumber && (
-                    <span style={{ marginLeft: 6 }}>
-                      {companionBadge(comment.billId, comment.billNumber, `posted-on-${comment.id}`, `This comment was posted on ${comment.billNumber}, a companion bill in this group.`)}
-                    </span>
-                  )}
-                  </span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span title={absoluteTime(comment.createdAt)} style={{ fontSize: COMMENT_STYLE.dateSize, color: COMMENT_STYLE.dateColor, cursor: 'default' }}>{relativeTime(comment.createdAt)}</span>
-                    {(comment.userId === user?.id || user?.role === 'admin' || user?.role === 'owner') && editingCommentId !== comment.id && (
-                      <>
-                        {comment.userId === user?.id && (
-                          <button onClick={() => setEditingCommentId(comment.id)}
-                            style={{ fontSize: fontSize.sm, color: color.textMuted, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-                            Edit
-                          </button>
-                        )}
-                        <button onClick={() => handleDeleteComment(comment.id)}
-                          disabled={demoLocked}
-                          style={{ fontSize: fontSize.sm, color: color.textErrorRed, background: 'none', border: 'none', cursor: demoLocked ? 'not-allowed' : 'pointer', opacity: demoLocked ? 0.5 : 1, padding: 0 }}>
-                          Delete
-                        </button>
-                      </>
-                    )}
-                  </span>
-                </div>
-                {editingCommentId === comment.id
-                  ? (
-                    <div style={{ marginBottom: 8 }}>
-                      <RichTextEditor
-                        initialContent={comment.content}
-                        onSubmit={(html) => handleSaveEdit(comment.id, html)}
-                        onCancel={() => setEditingCommentId(null)}
-                        submitLabel="Save"
-                        allowEmpty={(comment.attachments?.length ?? 0) > 0}
-                        placeholder="Edit comment…"
-                        // eslint-disable-next-line jsx-a11y/no-autofocus -- pre-existing: focus follows the user's own click/Enter into edit mode, out of scope for this task's focus-management redesign
-                        autoFocus
-                      />
+            {threadItems(comments, thread).map((item, idx) => {
+              if (item.kind === 'activity') {
+                return (
+                  <Fragment key={`activity-${item.lines[0].key}`}>
+                    {idx > 0 && <ThreadRule />}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {item.lines.map(line => <ThreadLineView key={line.key} line={line} positionLabel={threadPositionLabel} renderBill={renderChangeBill} />)}
                     </div>
-                  )
-                  : comment.content.trim() && <div style={{ margin: '0 0 8px' }}><CommentContent content={comment.content} users={usersData} roles={rolesData} fontSize={COMMENT_STYLE.bodySize} /></div>
-                }
-                <CommentAttachments attachments={comment.attachments} />
-                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', position: 'relative' }}>
-                  {comment.reactions.map((r) => (
-                    <span key={r.emoji} style={{ position: 'relative', display: 'inline-block' }}
-                      onMouseEnter={(e) => {
-                        if (r.reactors.length === 0) return
-                        const tip = e.currentTarget.querySelector<HTMLElement>('.reaction-tip')
-                        if (tip) tip.style.display = 'block'
-                      }}
-                      onMouseLeave={(e) => {
-                        const tip = e.currentTarget.querySelector<HTMLElement>('.reaction-tip')
-                        if (tip) tip.style.display = 'none'
-                      }}
+                  </Fragment>
+                )
+              }
+              const { comment } = item
+              return (
+                <Fragment key={comment.id}>
+                {idx > 0 && <ThreadRule />}
+                <div id={`comment-${comment.id}`} className={newCommentIds.has(comment.id) ? 'comment-new' : ''} style={{ borderRadius: radius.md, boxShadow: flashedCommentId === comment.id ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                    {/* Comment header (name / title / date) — shared with the
+                        @-mention email's card row via COMMENT_STYLE; keep both in sync there. */}
+                    <span>
+                    <span
+                      style={{ fontSize: COMMENT_STYLE.nameSize, fontWeight: COMMENT_STYLE.nameWeight, color: COMMENT_STYLE.nameColor, position: 'relative', cursor: 'default' }}
+                      onMouseEnter={() => setHoveredCommentUser(comment.id)}
+                      onMouseLeave={() => setHoveredCommentUser(null)}
                     >
-                      <button
-                        onClick={() => handleReaction(comment.id, r.emoji)}
-                        style={{
-                          fontSize: fontSize.sm, padding: '2px 8px', borderRadius: radius.xl, border: '1px solid',
-                          borderColor: r.userReacted ? color.accentBlueMuted : color.borderDefault,
-                          background: r.userReacted ? color.bgInfo : color.white,
-                          cursor: 'pointer',
+                      {comment.userName}
+                      {comment.userTitle && (
+                        <span style={{ fontSize: COMMENT_STYLE.titleSize, fontWeight: COMMENT_STYLE.titleWeight, color: COMMENT_STYLE.titleColor, marginLeft: 4 }}>{comment.userTitle}</span>
+                      )}
+                      {hoveredCommentUser === comment.id && (() => {
+                        const commenter = usersData.find(u => u.id === comment.userId)
+                        const userRoles = commenter?.roles ?? []
+                        if (userRoles.length === 0) return null
+                        return (
+                          <div style={{
+                            ...TOOLTIP_STYLE,
+                            position: 'absolute',
+                            left: 0,
+                            top: 'calc(100% + 4px)',
+                            transform: 'none',
+                            padding: '6px 12px',
+                          }}>
+                            <div style={{ ...SECTION_LABEL, marginBottom: 4 }}>Roles</div>
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                              {sortRoles(userRoles).map(r => (
+                                <span key={r.id} style={ROLE_CHIP}>{r.name}</span>
+                              ))}
+                            </div>
+                          </div>
+                        )
+                      })()}
+                    </span>
+                    {/* A comment posted on a companion in this bill's group: that bill's
+                        badge. One from a bill no longer in the group (split off since the
+                        page loaded) has no state or session here, so it links by id. */}
+                    {comment.billId && comment.billId !== bill.id && comment.billNumber && (
+                      <span style={{ marginLeft: 6 }}>
+                        {companionBadge(comment.billId, comment.billNumber, `posted-on-${comment.id}`, `This comment was posted on ${comment.billNumber}, a companion bill in this group.`)}
+                      </span>
+                    )}
+                    </span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span title={absoluteTime(comment.createdAt)} style={{ fontSize: COMMENT_STYLE.dateSize, color: COMMENT_STYLE.dateColor, cursor: 'default' }}>{relativeTime(comment.createdAt)}</span>
+                      {(comment.userId === user?.id || user?.role === 'admin' || user?.role === 'owner') && editingCommentId !== comment.id && (
+                        <>
+                          {comment.userId === user?.id && (
+                            <button onClick={() => setEditingCommentId(comment.id)}
+                              style={{ fontSize: fontSize.sm, color: color.textMuted, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                              Edit
+                            </button>
+                          )}
+                          <button onClick={() => handleDeleteComment(comment.id)}
+                            disabled={demoLocked}
+                            style={{ fontSize: fontSize.sm, color: color.textErrorRed, background: 'none', border: 'none', cursor: demoLocked ? 'not-allowed' : 'pointer', opacity: demoLocked ? 0.5 : 1, padding: 0 }}>
+                            Delete
+                          </button>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                  {editingCommentId === comment.id
+                    ? (
+                      <div style={{ marginBottom: 8 }}>
+                        <RichTextEditor
+                          initialContent={comment.content}
+                          onSubmit={(html) => handleSaveEdit(comment.id, html)}
+                          onCancel={() => setEditingCommentId(null)}
+                          submitLabel="Save"
+                          allowEmpty={(comment.attachments?.length ?? 0) > 0}
+                          placeholder="Edit comment…"
+                          // eslint-disable-next-line jsx-a11y/no-autofocus -- pre-existing: focus follows the user's own click/Enter into edit mode, out of scope for this task's focus-management redesign
+                          autoFocus
+                        />
+                      </div>
+                    )
+                    : comment.content.trim() && <div style={{ margin: '0 0 8px' }}><CommentContent content={comment.content} users={usersData} roles={rolesData} fontSize={COMMENT_STYLE.bodySize} /></div>
+                  }
+                  <CommentAttachments attachments={comment.attachments} />
+                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', position: 'relative' }}>
+                    {comment.reactions.map((r) => (
+                      <span key={r.emoji} style={{ position: 'relative', display: 'inline-block' }}
+                        onMouseEnter={(e) => {
+                          if (r.reactors.length === 0) return
+                          const tip = e.currentTarget.querySelector<HTMLElement>('.reaction-tip')
+                          if (tip) tip.style.display = 'block'
+                        }}
+                        onMouseLeave={(e) => {
+                          const tip = e.currentTarget.querySelector<HTMLElement>('.reaction-tip')
+                          if (tip) tip.style.display = 'none'
                         }}
                       >
-                        {r.emoji} {r.count}
-                      </button>
-                      <span className="reaction-tip" style={{
-                        display: 'none',
-                        position: 'absolute',
-                        bottom: 'calc(100% + 6px)',
-                        left: 0,
-                        background: color.tooltipBg,
-                        color: color.textOnFill,
-                        fontSize: fontSize.sm,
-                        borderRadius: radius.sm,
-                        padding: '6px 10px',
-                        whiteSpace: 'nowrap',
-                        zIndex: 10,
-                        pointerEvents: 'none',
-                        lineHeight: 1.6,
-                      }}>
-                        {r.reactors.map((reactor) => (
-                          <div key={reactor.name}>
-                            <span style={{ fontWeight: fontWeight.semibold }}>{reactor.name}</span>
-                            {reactor.title && <span style={{ color: color.borderStrong, marginLeft: 4 }}>{reactor.title}</span>}
-                          </div>
-                        ))}
-                        <span style={{
+                        <button
+                          onClick={() => handleReaction(comment.id, r.emoji)}
+                          style={{
+                            fontSize: fontSize.sm, padding: '2px 8px', borderRadius: radius.xl, border: '1px solid',
+                            borderColor: r.userReacted ? color.accentBlueMuted : color.borderDefault,
+                            background: r.userReacted ? color.bgInfo : color.white,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {r.emoji} {r.count}
+                        </button>
+                        <span className="reaction-tip" style={{
+                          display: 'none',
                           position: 'absolute',
-                          top: '100%',
-                          left: 12,
-                          width: 0, height: 0,
-                          borderLeft: '5px solid transparent',
-                          borderRight: '5px solid transparent',
-                          borderTop: `6px solid ${color.tooltipBg}`,
-                        }} />
+                          bottom: 'calc(100% + 6px)',
+                          left: 0,
+                          background: color.tooltipBg,
+                          color: color.textOnFill,
+                          fontSize: fontSize.sm,
+                          borderRadius: radius.sm,
+                          padding: '6px 10px',
+                          whiteSpace: 'nowrap',
+                          zIndex: 10,
+                          pointerEvents: 'none',
+                          lineHeight: 1.6,
+                        }}>
+                          {r.reactors.map((reactor) => (
+                            <div key={reactor.name}>
+                              <span style={{ fontWeight: fontWeight.semibold }}>{reactor.name}</span>
+                              {reactor.title && <span style={{ color: color.borderStrong, marginLeft: 4 }}>{reactor.title}</span>}
+                            </div>
+                          ))}
+                          <span style={{
+                            position: 'absolute',
+                            top: '100%',
+                            left: 12,
+                            width: 0, height: 0,
+                            borderLeft: '5px solid transparent',
+                            borderRight: '5px solid transparent',
+                            borderTop: `6px solid ${color.tooltipBg}`,
+                          }} />
+                        </span>
                       </span>
-                    </span>
-                  ))}
-                  <button
-                    aria-label="Add reaction"
-                    onClick={() => setOpenPickerFor(openPickerFor === comment.id ? null : comment.id)}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 1,
-                      background: 'none',
-                      border: `1px solid ${color.borderDefault}`,
-                      borderRadius: radius.xl,
-                      padding: '2px 8px',
-                      cursor: 'pointer',
-                      color: color.textMuted,
-                      fontSize: fontSize.sm,
-                    }}
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: fontSize.lg }}>add_reaction</span>
-                  </button>
-                  {openPickerFor === comment.id && (
-                    <div style={{ position: 'absolute', bottom: '100%', left: 0, zIndex: 20, marginBottom: 4 }}>
-                      <ReactionPicker
-                        onSelect={(emoji) => { handleReaction(comment.id, emoji); setOpenPickerFor(null) }}
-                      />
-                    </div>
-                  )}
+                    ))}
+                    <button
+                      aria-label="Add reaction"
+                      onClick={() => setOpenPickerFor(openPickerFor === comment.id ? null : comment.id)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 1,
+                        background: 'none',
+                        border: `1px solid ${color.borderDefault}`,
+                        borderRadius: radius.xl,
+                        padding: '2px 8px',
+                        cursor: 'pointer',
+                        color: color.textMuted,
+                        fontSize: fontSize.sm,
+                      }}
+                    >
+                      <span className="material-symbols-outlined" style={{ fontSize: fontSize.lg }}>add_reaction</span>
+                    </button>
+                    {openPickerFor === comment.id && (
+                      <div style={{ position: 'absolute', bottom: '100%', left: 0, zIndex: 20, marginBottom: 4 }}>
+                        <ReactionPicker
+                          onSelect={(emoji) => { handleReaction(comment.id, emoji); setOpenPickerFor(null) }}
+                        />
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-              </Fragment>
-            ) })())}
-            <div style={{ marginTop: 16 }}>
+                </Fragment>
+              )
+            })}
+            <div style={{ marginTop: 12 }}>
               {/* Key on the bill so navigating to another bill remounts a fresh,
                   empty composer. Without this, the unkeyed editor keeps the prior
                   bill's draft text across the spinner-less prefetch navigation

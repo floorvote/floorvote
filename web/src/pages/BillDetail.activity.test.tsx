@@ -635,14 +635,40 @@ describe('the rules between the items of the thread', () => {
     }
   })
 
-  it('keeps the new-comment class and the flash outline on the comment, not on a rule', async () => {
+  it('puts the new-comment class on a just-posted comment, not on a rule', async () => {
+    const user = userEvent.setup()
+    renderBillDetail({ comments: [C1], commentsTotal: 1, fieldEvents: [change('e1', at(12))] })
+    await screen.findByText('c1 text')
+    await user.click(screen.getByRole('button', { name: 'Post' }))
+    const posted = await waitFor(() => {
+      const el = document.getElementById('comment-posted')
+      expect(el).not.toBeNull()
+      return el!
+    })
+    expect(posted).toHaveClass('comment-new')
+    expect(document.getElementById('comment-c1')).not.toHaveClass('comment-new')
+    expect(thread().querySelectorAll('.comment-new')).toHaveLength(1)
+    for (const rule of within(thread()).getAllByRole('separator')) expect(rule).not.toHaveClass('comment-new')
+  })
+
+  it('flashes the comment a #comment hash names with the outline on the comment, not on a rule', async () => {
+    routerMock.location.hash = '#comment-c2'
     renderBillDetail({ comments: [C1, C2], commentsTotal: 2, fieldEvents: [change('e1', at(12))] })
     await screen.findByText('c2 text')
-    expect(within(thread()).getAllByRole('separator')).toHaveLength(2)
-    for (const rule of within(thread()).getAllByRole('separator')) {
-      expect(rule.className).not.toContain('comment-new')
-      expect(rule.style.boxShadow).toBe('')
-    }
-    expect(document.getElementById('comment-c1')).toHaveStyle({ transition: 'box-shadow 0.6s ease' })
+    await waitFor(() => expect(document.getElementById('comment-c2')!.style.boxShadow).toContain('0 0 0 3px'))
+    expect(document.getElementById('comment-c1')!.style.boxShadow).toBe('none')
+    for (const rule of within(thread()).getAllByRole('separator')) expect(rule.style.boxShadow).toBe('')
+  })
+
+  it('keeps one rule between neighbors when a comment between two activity runs is deleted', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderBillDetail({ comments: [C1, C2, C3], commentsTotal: 3, fieldEvents: [change('e1', at(12, 11)), change('e2', at(12, 13))] })
+    await screen.findByText('c3 text')
+    expect(layout()).toEqual(['c1', '---', 'line', '---', 'c2', '---', 'line', '---', 'c3'])
+    await user.click(within(document.getElementById('comment-c2')!).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(document.getElementById('comment-c2')).toBeNull())
+    // The two lines now sit together as one run, with a rule on each side and none inside.
+    expect(layout()).toEqual(['c1', '---', 'line', 'line', '---', 'c3'])
   })
 })
