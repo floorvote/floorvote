@@ -1,6 +1,6 @@
 import { sha256Hex, type BodyEvent, type CalendarKind, type MeasureCalendarEntry, type ProviderContext } from '../sdk'
 import { BILL_TYPE, congressOn, govinfoNativeKey, legiscanNumber, ordinal, type CongressBillType } from './map'
-import { fetchWithRetry } from './retry'
+import { fetchWithRetry, RETRIED_NOT_429 } from './retry'
 
 /**
  * Committee meetings from the Congress.gov API: the hearings, markups, and
@@ -318,7 +318,7 @@ async function get(url: string, key: string, onRequest: () => void, what: string
     // dropped connection are tried again (retry.ts), but a 429 isn't, since its Retry-After may be an hour,
     // and a pass that waits an hour for it blocks the others.
     const res = await fetchWithRetry(url, { headers: { Accept: 'application/json', 'X-Api-Key': key }, redirect: 'manual' },
-      { ratePerSec: CONGRESS_REQUESTS_PER_MINUTE / 60, bucketKey: BUCKET, onRequest }, new Set([502, 503, 504]))
+      { ratePerSec: CONGRESS_REQUESTS_PER_MINUTE / 60, bucketKey: BUCKET, onRequest }, RETRIED_NOT_429)
     if (res.status !== 200) {
       await res.body?.cancel().catch(() => {})
       throw new Error(`HTTP ${res.status}`)

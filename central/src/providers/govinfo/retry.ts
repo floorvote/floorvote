@@ -22,6 +22,8 @@ export const RETRY_ATTEMPTS = 3
 const BACKOFF_MS = [1000, 2000]
 const MAX_WAIT_MS = 5000
 export const RETRIED = new Set([502, 503, 504, 429])
+/** The Congress.gov meetings reads: its 429 may carry a Retry-After of an hour, so it fails the pass instead. */
+export const RETRIED_NOT_429 = new Set([502, 503, 504])
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
 
