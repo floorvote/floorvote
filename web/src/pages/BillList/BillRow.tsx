@@ -27,6 +27,7 @@ import { voteButtonStyle, type VoteKey } from '../../lib/voteButtonStyle'
 import { CHIP_GRID, CHIP_GRID_MULTISTATE, CHIP_GAP, OUTER_GRID, ROW_PADDING_LEFT, ROW_PADDING_RIGHT } from './constants'
 import { groupPlacement, groupGridStyle, groupItemStyle, subgridCellStyle, GROUP_ROW_GAP } from './groupRows'
 import type { Bill, GroupMember } from './types'
+import { pageOfIndex, type BillListAnchor } from './billListReturn'
 
 // A companion group's bills stack in the cells the row already has (bill number
 // and status), so the pairing reads by position and no column is wider. A group
@@ -134,7 +135,7 @@ export const BillRow = memo(function BillRow({
   onStatusClick, onPriorityClick, onPositionClick, onYearClick, onRelevanceClick,
   onPriorityChange, onPositionChange, onTriageDismiss, onVote,
   filter,
-  sortedPaths, isMultiState, onNavigate,
+  sortedPaths, nextId, isMultiState, onNavigate,
   isSelectionMode, isSelected, onToggleSelect,
 }: {
   bill: Bill; index: number
@@ -153,6 +154,8 @@ export const BillRow = memo(function BillRow({
   /** The list's filter, by each filter's one name, for highlighting the chips that match it. */
   filter: RowFilter
   sortedPaths: string[]
+  /** The bill listed after this one, saved with the scroll position (see billListReturn). */
+  nextId?: string
   isMultiState: boolean
   onNavigate?: (billId: string, path: string, state: { billPaths: string[]; currentIndex: number }) => void
   isSelectionMode: boolean
@@ -198,7 +201,9 @@ export const BillRow = memo(function BillRow({
       // measured none of them, so also save which bill this is and how far its top sat from the scroll position
       // (negative when it was partly scrolled out), and the list scrolls back to the bill itself.
       const rowTop = parseFloat(rowRef.current?.parentElement?.style.top ?? '')
-      const billsAnchor = Number.isFinite(rowTop) ? { id: bill.id, offset: rowTop - main.scrollTop } : undefined
+      const billsAnchor: BillListAnchor | undefined = Number.isFinite(rowTop)
+        ? { id: bill.id, offset: rowTop - main.scrollTop, page: pageOfIndex(index), nextId }
+        : undefined
       history.replaceState({ ...history.state, billsScroll: main.scrollTop, billsAnchor }, '')
     }
     const navState = { billPaths: sortedPaths, currentIndex: index }

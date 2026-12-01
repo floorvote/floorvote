@@ -1975,10 +1975,10 @@ describe('BillList returns to the opened bill', { timeout: 20000 }, () => {
   }
   // The list keeps the last page it fetched for a URL and shows it at once on the next visit, so a test that holds the
   // list fetch open needs a URL no other test has loaded.
-  function UncachedWrapper({ children }: { children: ReactNode }) {
+  const wrapperAt = (search: string) => function SearchWrapper({ children }: { children: ReactNode }) {
     return (
       <main>
-        <MemoryRouter initialEntries={['/bills?sort=year&dir=desc']}>
+        <MemoryRouter initialEntries={[`/bills${search}`]}>
           <ConfigContext value={{ config: configState.value as never, multiState: false, loading: false }}>
             <AuthProvider>
               <SidebarRefreshProvider>{children}</SidebarRefreshProvider>
@@ -1988,6 +1988,7 @@ describe('BillList returns to the opened bill', { timeout: 20000 }, () => {
       </main>
     )
   }
+  const UncachedWrapper = wrapperAt('?sort=year&dir=desc')
   const mainEl = () => document.querySelector('main') as HTMLElement
   // The row at the top of the list's scroll position, as a virtualizer that has measured nothing lays it out.
   const rowAtTop = (offset: number) => Math.floor((mainEl().scrollTop + offset) / ROW)
@@ -2013,7 +2014,7 @@ describe('BillList returns to the opened bill', { timeout: 20000 }, () => {
   it('saves the opened bill and its offset from the top, next to the pixel fallback', async () => {
     facetsState.bills = makeRows(12)
     const saved = await openRowAndLeave(7, 30)
-    expect(saved.billsAnchor).toEqual({ id: 'row-7', offset: 30 })
+    expect(saved.billsAnchor).toEqual({ id: 'row-7', offset: 30, page: 1, nextId: 'row-8' })
     expect(saved.billsScroll).toBe(realStart(7) - 30)
   })
 
@@ -2112,6 +2113,102 @@ describe('BillList returns to the opened bill', { timeout: 20000 }, () => {
 
     await waitFor(() => expect(mainEl().scrollTop).toBe(500), WAIT)
     expect(screen.queryByText('Failed to load bills.')).toBeNull()
+  })
+
+  it('stops looking for a gone bill one page past the page it was on, then uses the pixel offset', async () => {
+    pagedState.all = makeRows(200) // ten pages
+    history.replaceState({ billsScroll: 777, billsAnchor: { id: 'removed-bill', offset: 30, page: 2 } }, '')
+
+    render(<BillList />, { wrapper: MainWrapper })
+
+    await waitFor(() => expect(mainEl().scrollTop).toBe(777), WAIT)
+    expect(apiCalls.some(c => c.startsWith('/bills?') && c.includes('page=3'))).toBe(true)
+    expect(apiCalls.some(c => c.startsWith('/bills?') && c.includes('page=4'))).toBe(false)
+  })
+
+  it('lands on the bill that followed the opened one when the opened one is gone', async () => {
+    pagedState.all = makeRows(60)
+    history.replaceState({ billsScroll: 777, billsAnchor: { id: 'removed-bill', offset: 30, page: 1, nextId: 'row-30' } }, '')
+    virtState.measured = false
+
+    render(<BillList />, { wrapper: MainWrapper })
+
+    await waitFor(() => expect(virtState.scrollToIndexCalls.map(c => c.index)).toEqual([30]), WAIT)
+    expect(rowAtTop(30)).toBe(30)
+  })
+
+  it('uses the pixel offset when neither the opened bill nor the next one is in the list', async () => {
+    pagedState.all = makeRows(60)
+    history.replaceState({ billsScroll: 777, billsAnchor: { id: 'removed-bill', offset: 30, page: 1, nextId: 'also-removed' } }, '')
+
+    render(<BillList />, { wrapper: MainWrapper })
+
+    await waitFor(() => expect(mainEl().scrollTop).toBe(777), WAIT)
+    expect(virtState.scrollToIndexCalls).toEqual([])
+  })
+
+  it('resolves the bill against the revalidated list when the cached first page was in another order', async () => {
+    const Wrap = wrapperAt('?sort=year&dir=asc')
+    const rows = makeRows(12)
+    facetsState.bills = rows
+    const first = render(<BillList />, { wrapper: Wrap })
+    await screen.findByText('Row title 7') // the list now holds this page for the next visit
+    first.unmount()
+    // On return the fresh page puts the opened bill (row-7) at index 3; hold it so the cached page shows first.
+    facetsState.bills = [...rows.slice(0, 3), rows[7], ...rows.slice(3, 7), ...rows.slice(8)]
+    history.replaceState({ billsScroll: 1, billsAnchor: { id: 'row-7', offset: 30, page: 1 } }, '')
+    virtState.measured = false
+    let release!: () => void
+    pagedState.gate = new Promise<void>(r => { release = r })
+
+    render(<BillList />, { wrapper: Wrap })
+    await screen.findByText('Row title 7')
+    await act(async () => { await new Promise(r => setTimeout(r, 30)) })
+    expect(virtState.scrollToIndexCalls).toEqual([])
+
+    await act(async () => { release() })
+
+    await waitFor(() => expect(virtState.scrollToIndexCalls.map(c => c.index)).toEqual([3]), WAIT)
+  })
+
+  it('drops the restore when the filter changes before it has run', async () => {
+    const first = render(<BillList />, { wrapper: MainWrapper })
+    await screen.findByText('Early Voting Centers')
+    first.unmount()
+    history.replaceState({ billsScroll: 777, billsAnchor: { id: 'removed-bill', offset: 30, page: 1 } }, '')
+    let release!: () => void
+    pagedState.gate = new Promise<void>(r => { release = r })
+
+    render(<BillList />, { wrapper: MainWrapper })
+    await screen.findByText('Early Voting Centers') // the cached page; the restore waits for the fresh one
+    await act(async () => { await new Promise(r => setTimeout(r, 30)) })
+    fireEvent.click(screen.getByRole('button', { name: 'Status' }))
+    const passed = (await screen.findAllByText('Passed')).find(el => el.closest('label') !== null)
+    fireEvent.click(passed!)
+    await act(async () => { release() })
+    await waitFor(() => expect(screen.queryByText('Early Voting Centers')).toBeNull(), WAIT)
+    await act(async () => { await new Promise(r => setTimeout(r, 100)) })
+
+    expect(mainEl().scrollTop).toBe(0)
+    expect(virtState.scrollToIndexCalls).toEqual([])
+  })
+
+  it('drops the restore after a list error that is not retried', async () => {
+    billsListError.value = 'The list is unavailable.'
+    history.replaceState({ billsScroll: 777, billsAnchor: { id: 'removed-bill', offset: 30, page: 1 } }, '')
+
+    render(<BillList />, { wrapper: wrapperAt('?sort=lastAction&dir=desc') })
+    expect(await screen.findByText('The list is unavailable.')).toBeInTheDocument()
+
+    // The next list to load, for other filters, is not the one the user left.
+    billsListError.value = null
+    fireEvent.click(screen.getByRole('button', { name: 'Status' }))
+    const passed = (await screen.findAllByText('Passed')).find(el => el.closest('label') !== null)
+    fireEvent.click(passed!)
+    await waitFor(() => expect(apiCalls.some(c => c.startsWith('/bills?') && c.includes('status=4'))).toBe(true), WAIT)
+    await act(async () => { await new Promise(r => setTimeout(r, 100)) })
+
+    expect(mainEl().scrollTop).toBe(0)
   })
 
   it('still restores the pixel offset from a history entry written before the bill was saved', async () => {

@@ -39,6 +39,7 @@ import { SaveViewButton } from './SaveViewButton'
 import { AddDraftButton } from './AddDraftButton'
 import { SearchClearButton } from './SearchClearButton'
 import { findActiveView, normalizeViewQuery, matchesUrlIdentifier } from '../../lib/savedViews'
+import { readListReturn, lastPageToSearch, type BillListReturn } from './billListReturn'
 import { buildActiveFilterGroups } from './activeFilterGroups'
 import { GroupOperator } from './GroupOperator'
 import { FilterToggle } from '../../components/ui/FilterToggle'
@@ -489,13 +490,8 @@ export function BillList() {
   // Where to put the list back when the user returns from a bill (see BillRow's goTo). Read once, from the history
   // entry the bill page left behind. The pixel offset alone comes from an entry written before the bill was saved
   // with it, such as a tab opened before a deploy.
-  const returnRef = useRef<{ pixel: number; anchor?: { id: string; offset: number } } | null | undefined>(undefined)
-  if (returnRef.current === undefined) {
-    const st = history.state as { billsScroll?: unknown; billsAnchor?: { id?: unknown; offset?: unknown } } | null
-    const a = st?.billsAnchor
-    const anchor = typeof a?.id === 'string' && typeof a.offset === 'number' ? { id: a.id, offset: a.offset } : undefined
-    returnRef.current = typeof st?.billsScroll === 'number' ? { pixel: st.billsScroll, anchor } : null
-  }
+  const returnRef = useRef<BillListReturn | null | undefined>(undefined)
+  if (returnRef.current === undefined) returnRef.current = readListReturn(history.state)
   const [configLoaded, setConfigLoaded] = useState(false)
   // The row to bring back and the padding that keeps it where it sat. Set once that bill is in the list.
   const [returnTarget, setReturnTarget] = useState<{ index: number; pad: number } | null>(null)
@@ -819,13 +815,24 @@ export function BillList() {
     overscan: 5,
     getItemKey,
     // Scrolling to the bill returned to puts it this far from the top, as it sat when the user opened it. The padding
-    // stays with the virtualizer's own retries, which re-aim as the rows above it are measured.
+    // stays with the virtualizer's own retries, which re-aim as the rows above it are measured. Any other caller of
+    // scrollToIndex must reset returnTarget first, or its scroll is offset by this padding.
     scrollPaddingStart: returnTarget?.pad ?? 0,
   })
 
-  // Coming back from a bill: wait for what lays the page out (config, then the first list), find the bill the user
-  // opened, loading further pages while it isn't there, and hand it to the virtualizer. A bill that's gone
-  // (filters, removal) leaves the pixel offset, as before.
+  // The restore is for the list the user left. A different filter or sort (seen after the config has settled the
+  // filter) is another list, so it is dropped, and so is one whose list failed for good.
+  const returnListKey = billsApiParams({ filter: f.filter, sortCol, sortDir }, 1, PAGE_SIZE)
+  const returnBaselineKey = useRef<string | null>(null)
+  useEffect(() => {
+    if (!returnRef.current || !configLoaded) return
+    if (returnBaselineKey.current === null) returnBaselineKey.current = returnListKey
+    else if (returnBaselineKey.current !== returnListKey) returnRef.current = null
+  }, [configLoaded, returnListKey])
+
+  // Coming back from a bill: wait for what lays the page out (config, then a settled first list), find the bill the
+  // user opened, loading further pages (a bounded search) while it isn't there, and hand it to the virtualizer. A bill
+  // that's gone (filters, or acting on it removed it) falls back to the one that followed it, then to the pixel offset.
   useEffect(() => {
     const pending = returnRef.current
     if (!pending || !configLoaded) return
@@ -836,17 +843,23 @@ export function BillList() {
         if (main) main.scrollTop = pending.pixel
       })
     }
-    if (!pending.anchor) return toPixel()
-    if (loading || error) return
-    const index = sorted.findIndex(b => b.id === pending.anchor!.id)
-    if (index >= 0) {
-      returnRef.current = null
-      setReturnTarget({ index, pad: pending.anchor.offset })
-    } else if (hasMore) {
-      if (!refreshing) void fetchBills(page + 1, true)
-    } else if (!refreshing) {
-      toPixel()
+    const anchor = pending.anchor
+    if (!anchor) return toPixel()
+    if (error) {
+      if (error !== LIST_RETRYING) returnRef.current = null
+      return
     }
+    // Resolve against the fresh list: a cached first page can revalidate into another order.
+    if (loading || refreshing) return
+    let index = sorted.findIndex(b => b.id === anchor.id)
+    if (index < 0 && hasMore && page < lastPageToSearch(anchor)) {
+      void fetchBills(page + 1, true)
+      return
+    }
+    if (index < 0 && anchor.nextId) index = sorted.findIndex(b => b.id === anchor.nextId)
+    if (index < 0) return toPixel()
+    returnRef.current = null
+    setReturnTarget({ index, pad: anchor.offset })
   }, [configLoaded, loading, error, sorted, hasMore, refreshing, page, fetchBills])
   useEffect(() => {
     if (returnTarget) virtualizer.scrollToIndex(returnTarget.index, { align: 'start' })
@@ -1434,6 +1447,7 @@ export function BillList() {
                   onVote={user?.canVote ? handleVote : undefined}
                   filter={rowFilter}
                   sortedPaths={sortedPaths}
+                  nextId={sorted[virtualRow.index + 1]?.id}
                   isMultiState={f.isMultiState}
                   onNavigate={handleBillNavigate}
                   isSelectionMode={isSelectionMode}
