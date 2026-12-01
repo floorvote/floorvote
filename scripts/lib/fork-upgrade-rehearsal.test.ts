@@ -242,6 +242,115 @@ describe('the fork upgrade rehearsal', () => {
       .toMatch(/^0037_body_events\.sql creates table body_events if it doesn't exist, and the copy's body_events has other columns/)
   })
 
+  // 0127 deletes followed views on purpose: a person's follows when their digest switch is off, and every
+  // follow when the team's digest is off. The shrink check has to expect exactly those.
+  describe('followed views that migration 0127 removes', () => {
+    const FOLLOWS = 'saved_view_subscriptions'
+    const shrinkCheck = (r: ReturnType<typeof rehearse>) => r.checks.find(c => c.name === 'No shared table lost rows')
+
+    /** An instance copy with every migration before 0127 applied, three people, and two saved views. */
+    function copyBefore0127(opts: { teamDigest: 'on' | 'off' | 'enabled-flag' | 'unreadable' | 'none' }): DatabaseSync {
+      const db = forkCopy('instance')
+      const applied = new Set((db.prepare('SELECT name FROM d1_migrations').all() as { name: string }[]).map(r => r.name))
+      for (const m of upstreamMigrations('instance').filter(m => m.name < '0127' && !applied.has(m.name))) {
+        db.exec(m.sql)
+        db.prepare('INSERT INTO d1_migrations (name) VALUES (?)').run(m.name)
+      }
+      for (const [id, digest] of [['u-on', 1], ['u-off', 0], ['u-off-2', 0]] as const) {
+        db.prepare(`INSERT INTO users (id, email, name, role, email_digest_enabled) VALUES (?, ?, ?, 'member', ?)`).run(id, `${id}@example.org`, id, digest)
+      }
+      for (const v of ['v1', 'v2']) {
+        db.prepare(`INSERT INTO saved_views (id, name, query, created_by) VALUES (?, ?, '{}', 'u-on')`).run(v, v)
+      }
+      const modules = {
+        on: '{"email-digest":{"enabled":1}}',
+        'enabled-flag': '{"email-digest":true}',
+        off: '{"email-digest":{"enabled":0}}',
+        unreadable: 'not json',
+      }[opts.teamDigest as string]
+      if (modules !== undefined) db.prepare(`INSERT OR REPLACE INTO association_config (key, value) VALUES ('modules', ?)`).run(modules)
+      else db.exec(`DELETE FROM association_config WHERE key = 'modules'`)
+      return db
+    }
+    const follow = (db: DatabaseSync, user: string, view: string) => db.prepare(`INSERT INTO ${FOLLOWS} (user_id, view_id) VALUES (?, ?)`).run(user, view)
+    const followCount = (db: DatabaseSync) => (db.prepare(`SELECT COUNT(*) AS n FROM ${FOLLOWS}`).get() as { n: number }).n
+
+    it('passes a tenant with one follow under a disabled digest switch, and notes the removed follow', () => {
+      const db = copyBefore0127({ teamDigest: 'on' })
+      follow(db, 'u-off', 'v1')
+      follow(db, 'u-on', 'v1')
+      const report = rehearse(db, 'instance', 'instance', upstreamMigrations('instance'))
+
+      expect(report.applied).toContain('0127_notification_settings_per_person.sql')
+      expect(shrinkCheck(report)).toEqual({ ok: true, name: 'No shared table lost rows' })
+      expect(passed(report)).toBe(true)
+      expect(followCount(db)).toBe(1)
+      expect(report.notes).toContain('0127 removed 1 followed view (a follow goes when its person\'s digest switch is off, or when the team\'s digest is off). People can follow them again.')
+    })
+
+    it('passes when the team\'s digest is off, which removes every follow', () => {
+      const db = copyBefore0127({ teamDigest: 'off' })
+      follow(db, 'u-on', 'v1')
+      follow(db, 'u-on', 'v2')
+      follow(db, 'u-off', 'v2')
+      const report = rehearse(db, 'instance', 'instance', upstreamMigrations('instance'))
+
+      expect(shrinkCheck(report)).toMatchObject({ ok: true })
+      expect(followCount(db)).toBe(0)
+      expect(report.notes).toContain('0127 removed 3 followed views (a follow goes when its person\'s digest switch is off, or when the team\'s digest is off). People can follow them again.')
+    })
+
+    it('counts no modules row, an unreadable one, and a team digest given as true as the migration reads them', () => {
+      for (const [teamDigest, removed] of [['none', 2], ['unreadable', 2], ['enabled-flag', 1]] as const) {
+        const db = copyBefore0127({ teamDigest })
+        follow(db, 'u-on', 'v1')
+        follow(db, 'u-off', 'v2')
+        const report = rehearse(db, 'instance', 'instance', upstreamMigrations('instance'))
+        expect(shrinkCheck(report), teamDigest).toMatchObject({ ok: true })
+        expect(followCount(db), teamDigest).toBe(2 - removed)
+      }
+    })
+
+    it('adds no note, and still passes, when no follow is removed', () => {
+      const db = copyBefore0127({ teamDigest: 'on' })
+      follow(db, 'u-on', 'v1')
+      const report = rehearse(db, 'instance', 'instance', upstreamMigrations('instance'))
+      expect(shrinkCheck(report)).toMatchObject({ ok: true })
+      expect(report.notes.filter(n => n.startsWith('0127 removed'))).toEqual([])
+    })
+
+    it('still fails when the table shrinks by more than 0127 explains', () => {
+      const db = copyBefore0127({ teamDigest: 'on' })
+      follow(db, 'u-off', 'v1')
+      follow(db, 'u-on', 'v1')
+      follow(db, 'u-on', 'v2')
+      // A later migration of the branch drops one more follow than 0127's rules do.
+      const greedy = [...upstreamMigrations('instance'), { name: '9999_drop_a_follow.sql', sql: `DELETE FROM ${FOLLOWS} WHERE user_id = 'u-on' AND view_id = 'v2'` }]
+      const report = rehearse(db, 'instance', 'instance', greedy)
+
+      expect(shrinkCheck(report)).toMatchObject({ ok: false })
+      expect(shrinkCheck(report)?.detail).toMatch(/^saved_view_subscriptions: 3 rows before, 1 after/)
+      expect(passed(report)).toBe(false)
+    })
+
+    it('still fails when 0127 is already applied and the table shrinks', () => {
+      const db = copyBefore0127({ teamDigest: 'on' })
+      db.prepare('INSERT INTO d1_migrations (name) VALUES (?)').run('0127_notification_settings_per_person.sql')
+      follow(db, 'u-on', 'v1')
+      const dropper = [...upstreamMigrations('instance'), { name: '9999_drop_a_follow.sql', sql: `DELETE FROM ${FOLLOWS}` }]
+      const report = rehearse(db, 'instance', 'instance', dropper)
+      expect(shrinkCheck(report)).toMatchObject({ ok: false })
+    })
+
+    it('still fails other tables that shrink while 0127 explains the follows', () => {
+      const db = copyBefore0127({ teamDigest: 'on' })
+      follow(db, 'u-off', 'v1')
+      const lossy = [...upstreamMigrations('instance'), { name: '9999_drop_a_view.sql', sql: `DELETE FROM saved_views WHERE id = 'v2'` }]
+      const report = rehearse(db, 'instance', 'instance', lossy)
+      expect(shrinkCheck(report)?.detail).toMatch(/^saved_views: 2 rows before, 1 after$/)
+    })
+  })
+
   it('reads upstream\'s migration names from a git ref, and says why when git can\'t', () => {
     expect(upstreamNamesAt(ROOT, 'HEAD', 'api/migrations').filter(n => !ownNames('instance').has(n)).sort()).toEqual(upstreamMigrations('instance').map(m => m.name).sort())
     expect(() => upstreamNamesAt(ROOT, 'no-such-remote/main', 'api/migrations'))
