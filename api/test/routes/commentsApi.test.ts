@@ -273,6 +273,52 @@ describe('comment preview text (create and edit agree)', () => {
     expect(await previewOf(other)).toBe(await previewOf(created))
     expect(await previewOf(created)).toBe('First point. Second point & more. A B')
   })
+
+  // What the tiptap editor actually sends: getHTML() is built from innerHTML, so
+  // a typed "R&D" arrives as R&amp;D and a typed "<b>" as &lt;b&gt;.
+  async function contentOf(id: string) {
+    const row = await getDb(env.DB).select().from(comments).where(eq(comments.id, id)).get()
+    return row!.content
+  }
+  const EDITOR_HTML = '<p>R&amp;D&nbsp;5 &lt; 6</p><p>Line two</p>'
+
+  it('stores editor HTML with each entity escaped once on create', async () => {
+    const id = await create(EDITOR_HTML)
+    const stored = await contentOf(id)
+    expect(stored).toBe('<p>R&amp;D&nbsp;5 &lt; 6</p><p>Line two</p>')
+    expect(stored).not.toContain('&amp;amp;')
+    expect(stored).not.toContain('&amp;lt;')
+  })
+
+  it('builds the feed preview from editor HTML as plain text on create', async () => {
+    const id = await create('<p>R&amp;D</p><p>Line two</p>')
+    expect(await previewOf(id)).toBe('R&D Line two')
+  })
+
+  it('stores editor HTML with each entity escaped once on edit', async () => {
+    const id = await create('<p>placeholder</p>')
+    await edit(id, EDITOR_HTML)
+    const stored = await contentOf(id)
+    expect(stored).toBe('<p>R&amp;D&nbsp;5 &lt; 6</p><p>Line two</p>')
+    expect(stored).not.toContain('&amp;amp;')
+  })
+
+  it('builds the feed preview from editor HTML as plain text on edit', async () => {
+    const id = await create('<p>placeholder</p>')
+    await edit(id, '<p>R&amp;D</p><p>Line two</p>')
+    expect(await previewOf(id)).toBe('R&D Line two')
+  })
+
+  it('keeps a typed script tag inert: stored escaped once, previewed as text', async () => {
+    const id = await create('<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>')
+    expect(await contentOf(id)).toBe('<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>')
+    expect(await previewOf(id)).toBe('<script>alert(1)</script>')
+  })
+
+  it('keeps a link with two query parameters pointing at the same URL', async () => {
+    const id = await create('<p><a href="https://example.org/report?a=1&amp;b=2" target="_blank" rel="noopener noreferrer nofollow">report</a></p>')
+    expect(await contentOf(id)).toContain('href="https://example.org/report?a=1&amp;b=2"')
+  })
 })
 
 describe('POST /comments/:id/reactions', () => {

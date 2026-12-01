@@ -3,10 +3,14 @@ function fromCodePoint(n: number): string {
   return Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '\uFFFD'
 }
 
-/** Decodes the HTML entities our own markup and the comment editor emit (named, decimal, and hex). */
-export function decodeEntities(s: string): string {
+/**
+ * Decodes the HTML entities our own markup and the comment editor emit (named, decimal, and hex).
+ * `&nbsp;` becomes an ordinary space for text output; pass `keepNbsp` to keep it a
+ * non-breaking space (U+00A0) when the result goes back into HTML.
+ */
+export function decodeEntities(s: string, { keepNbsp = false }: { keepNbsp?: boolean } = {}): string {
   return s
-    .replace(/&nbsp;/g, ' ')
+    .replace(/&nbsp;/g, keepNbsp ? '\u00a0' : ' ')
     .replace(/&mdash;/g, '—')
     .replace(/&ndash;/g, '–')
     .replace(/&hellip;/g, '…')

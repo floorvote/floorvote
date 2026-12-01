@@ -14,6 +14,8 @@
 // The allowlist intentionally MIRRORS the on-screen renderer's DOMPurify config in
 // web/src/components/CommentContent.tsx. Keep the two in sync.
 
+import { decodeEntities } from '../../../shared/decodeEntities'
+
 /** Tags allowed in stored comment HTML (mirror of CommentContent.tsx ALLOWED_TAGS). */
 const ALLOWED_TAGS = new Set(['p', 'strong', 'em', 'a', 'blockquote', 'ul', 'ol', 'li', 'span', 'br', 's'])
 
@@ -29,19 +31,29 @@ const DROP_CONTENT_TAGS = new Set(['script', 'style', 'iframe', 'object', 'embed
 
 const VOID_TAGS = new Set(['br'])
 
+// Entities: the editor sends HTML that is already entity-escaped (a typed "R&D"
+// arrives as R&amp;D). Every text run and attribute value is therefore decoded
+// first, checked (hrefs) on the DECODED value, and escaped exactly once on output.
+// Because the output escapes every '&', a browser decodes each emitted value back
+// to exactly the string we checked, so an entity-encoded scheme such as
+// &#106;avascript: can't slip past isSafeHref. Entities decodeEntities doesn't
+// know (&colon;, &Tab;) stay literal text and are escaped as such: harmless.
+// Decode-then-escape also makes sanitizing idempotent.
+
+function decode(s: string): string {
+  return decodeEntities(s, { keepNbsp: true })
+}
+
 function escapeText(s: string): string {
   return s
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
+    .replace(/\u00a0/g, '&nbsp;')
 }
 
 function escapeAttr(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
+  return escapeText(s).replace(/"/g, '&quot;')
 }
 
 /** True if an href value uses a safe scheme. Relative/anchor/query URLs are safe. */
@@ -77,8 +89,9 @@ function buildAttrString(tag: string, attrs: Array<{ name: string; value: string
     // Drop anything not on the allowlist. This also drops every on* handler,
     // style, src, etc. since none are listed.
     if (!ALLOWED_ATTR.has(name)) continue
-    if (name === 'href' && !isSafeHref(value)) continue
-    parts.push(`${name}="${escapeAttr(value)}"`)
+    const decoded = decode(value)
+    if (name === 'href' && !isSafeHref(decoded)) continue
+    parts.push(`${name}="${escapeAttr(decoded)}"`)
   }
   return parts.length ? ' ' + parts.join(' ') : ''
 }
@@ -108,14 +121,14 @@ export function sanitizeCommentHtml(html: string): string {
     const m = tagRe.exec(html)
     if (!m) {
       // No more tags — emit remaining text.
-      if (dropDepth === 0) out += escapeText(html.slice(i))
+      if (dropDepth === 0) out += escapeText(decode(html.slice(i)))
       break
     }
 
     const matchStart = m.index
     // Text before this tag.
     if (matchStart > i) {
-      if (dropDepth === 0) out += escapeText(html.slice(i, matchStart))
+      if (dropDepth === 0) out += escapeText(decode(html.slice(i, matchStart)))
     }
 
     const isClose = m[1] === '/'
