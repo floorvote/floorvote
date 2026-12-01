@@ -104,4 +104,89 @@ describe('sanitizeCommentHtml', () => {
   it('returns empty string for empty input', () => {
     expect(sanitizeCommentHtml('')).toBe('')
   })
+  describe('entities (editor HTML is already entity-escaped)', () => {
+    // What a browser does with an href value: decode its entities once. The
+    // sanitizer escapes every '&' it emits, so the only entities left in its
+    // output are the five it writes itself; anything else means a browser
+    // could decode the value into something the scheme check never saw.
+    function browserHref(out: string): string | null {
+      const m = out.match(/href="([^"]*)"/)
+      if (!m) return null
+      const stray = m[1].match(/&(?!amp;|lt;|gt;|quot;|nbsp;)/)
+      if (stray) throw new Error(`href keeps an entity the browser would decode: ${m[1]}`)
+      return m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&nbsp;/g, '\u00a0').replace(/&amp;/g, '&')
+    }
+    function schemeOf(href: string): string {
+      return href.replace(/[\u0000- \u00a0]+/g, '').toLowerCase()
+    }
+
+    it('keeps an escaped ampersand escaped once in text', () => {
+      expect(sanitizeCommentHtml('<p>R&amp;D</p>')).toBe('<p>R&amp;D</p>')
+    })
+
+    it('keeps escaped angle brackets escaped once, so typed script text stays inert', () => {
+      expect(sanitizeCommentHtml('<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>'))
+        .toBe('<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>')
+    })
+
+    it('stores an escaped quote in text as a plain quote', () => {
+      expect(sanitizeCommentHtml('<p>She said &quot;no&quot;</p>')).toBe('<p>She said "no"</p>')
+    })
+
+    it('keeps a non-breaking space as &nbsp;', () => {
+      expect(sanitizeCommentHtml('<p>two&nbsp; spaces</p>')).toBe('<p>two&nbsp; spaces</p>')
+    })
+
+    it('escapes a raw ampersand and angle bracket once', () => {
+      expect(sanitizeCommentHtml('<p>R&D 5 < 6</p>')).toBe('<p>R&amp;D 5 &lt; 6</p>')
+    })
+
+    it('keeps a link with more than one query parameter intact', () => {
+      const out = sanitizeCommentHtml('<p><a href="https://example.org/?a=1&amp;b=2" target="_blank">x</a></p>')
+      expect(out).toContain('href="https://example.org/?a=1&amp;b=2"')
+      expect(browserHref(out)).toBe('https://example.org/?a=1&b=2')
+    })
+
+    it('keeps escaped quotes and brackets in an attribute escaped once', () => {
+      const out = sanitizeCommentHtml('<span data-type="mention" data-id="u1" data-label="A &quot;B&quot; &lt;C&gt; &amp; D">@x</span>')
+      expect(out).toContain('data-label="A &quot;B&quot; &lt;C&gt; &amp; D"')
+    })
+
+    it.each([
+      ['decimal entity', '&#106;avascript:alert(1)'],
+      ['hex entity', '&#x6A;avascript:alert(1)'],
+      ['upper-case hex entity', '&#X6a;avascript:alert(1)'],
+      ['padded decimal entity', '&#0000106;avascript:alert(1)'],
+      ['encoded colon', 'javascript&#58;alert(1)'],
+      ['named colon', 'javascript&colon;alert(1)'],
+      ['encoded tab', 'java&#x09;script:alert(1)'],
+      ['named tab', 'java&Tab;script:alert(1)'],
+      ['encoded newline', 'java&#10;script:alert(1)'],
+      ['leading encoded space', '&#32;javascript:alert(1)'],
+      ['leading whitespace and mixed case', '  \tJaVaScRiPt:alert(1)'],
+      ['double-escaped entity', '&amp;#106;avascript:alert(1)'],
+      ['entity-encoded data URL', '&#100;ata:text/html,x'],
+      ['entity-encoded vbscript', '&#118;bscript:msgbox(1)'],
+    ])('never stores an href a browser reads as a script URL (%s)', (_label, href) => {
+      const out = sanitizeCommentHtml(`<a href="${href}">click</a>`)
+      expect(out).toContain('click')
+      const decoded = browserHref(out)
+      if (decoded !== null) {
+        expect(schemeOf(decoded)).not.toMatch(/^(javascript|data|vbscript):/)
+      }
+    })
+
+    it.each([
+      '<p>R&amp;D</p>',
+      '<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>',
+      '<p>R&D 5 < 6&nbsp;x &amp;amp; &quot;q&quot;</p>',
+      '<p><a href="https://example.org/?a=1&amp;b=2">x</a></p>',
+      '<a href="&amp;#106;avascript:alert(1)">x</a>',
+      '<a href="java&Tab;script:alert(1)">x</a>',
+      '<span data-type="mention" data-label="A &quot;B&quot; &amp; C">@A</span>',
+    ])('is idempotent: sanitizing its own output changes nothing (%s)', (html) => {
+      const once = sanitizeCommentHtml(html)
+      expect(sanitizeCommentHtml(once)).toBe(once)
+    })
+  })
 })

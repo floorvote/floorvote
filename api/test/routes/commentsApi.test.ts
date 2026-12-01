@@ -220,6 +220,107 @@ describe('PATCH /comments/:id (feed preview)', () => {
   })
 })
 
+describe('comment preview text (create and edit agree)', () => {
+  let token: string
+  let billId: string
+
+  beforeEach(async () => {
+    stubFetch() // mention emails go out through fetch
+    await clearDb()
+    token = await seedSession(await seedUser())
+    billId = await seedBill()
+  })
+
+  async function previewOf(id: string) {
+    const events = await getDb(env.DB).select().from(feedEvents).where(eq(feedEvents.type, 'comment_added')).all()
+    const ev = events.find((e) => (JSON.parse(e.metadata) as { commentId?: string }).commentId === id)
+    return (JSON.parse(ev!.metadata) as { preview: string }).preview
+  }
+  async function create(content: string) {
+    const res = await postComment(billId, token, content)
+    expect(res.status).toBe(201)
+    return (await res.json() as { id: string }).id
+  }
+  async function edit(id: string, content: string) {
+    const res = await appFetch(`http://localhost/api/comments/${id}`, {
+      method: 'PATCH',
+      headers: { Cookie: `session=${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content }),
+    })
+    expect(res.status).toBe(200)
+  }
+
+  it('keeps a space between two paragraphs on create', async () => {
+    const id = await create('<p>First point.</p><p>Second point.</p>')
+    expect(await previewOf(id)).toBe('First point. Second point.')
+  })
+
+  it('keeps a space at a line break and an empty paragraph on create', async () => {
+    const id = await create('<p>One<br>Two</p><p></p><p>Three</p>')
+    expect(await previewOf(id)).toBe('One Two Three')
+  })
+
+  it('stores decoded text, not entities', async () => {
+    const id = await create('<p>R&D\u00a0budget 5 < 6</p>')
+    expect(await previewOf(id)).toBe('R&D budget 5 < 6')
+  })
+
+  it('stores the same preview when the same HTML is created and then edited in', async () => {
+    const html = '<p>First point.</p><p>Second\u00a0point & more.</p><ul><li>A</li><li>B</li></ul>'
+    const created = await create(html)
+    const other = await create('<p>placeholder</p>')
+    await edit(other, html)
+    expect(await previewOf(other)).toBe(await previewOf(created))
+    expect(await previewOf(created)).toBe('First point. Second point & more. A B')
+  })
+
+  // What the tiptap editor actually sends: getHTML() is built from innerHTML, so
+  // a typed "R&D" arrives as R&amp;D and a typed "<b>" as &lt;b&gt;.
+  async function contentOf(id: string) {
+    const row = await getDb(env.DB).select().from(comments).where(eq(comments.id, id)).get()
+    return row!.content
+  }
+  const EDITOR_HTML = '<p>R&amp;D&nbsp;5 &lt; 6</p><p>Line two</p>'
+
+  it('stores editor HTML with each entity escaped once on create', async () => {
+    const id = await create(EDITOR_HTML)
+    const stored = await contentOf(id)
+    expect(stored).toBe('<p>R&amp;D&nbsp;5 &lt; 6</p><p>Line two</p>')
+    expect(stored).not.toContain('&amp;amp;')
+    expect(stored).not.toContain('&amp;lt;')
+  })
+
+  it('builds the feed preview from editor HTML as plain text on create', async () => {
+    const id = await create('<p>R&amp;D</p><p>Line two</p>')
+    expect(await previewOf(id)).toBe('R&D Line two')
+  })
+
+  it('stores editor HTML with each entity escaped once on edit', async () => {
+    const id = await create('<p>placeholder</p>')
+    await edit(id, EDITOR_HTML)
+    const stored = await contentOf(id)
+    expect(stored).toBe('<p>R&amp;D&nbsp;5 &lt; 6</p><p>Line two</p>')
+    expect(stored).not.toContain('&amp;amp;')
+  })
+
+  it('builds the feed preview from editor HTML as plain text on edit', async () => {
+    const id = await create('<p>placeholder</p>')
+    await edit(id, '<p>R&amp;D</p><p>Line two</p>')
+    expect(await previewOf(id)).toBe('R&D Line two')
+  })
+
+  it('keeps a typed script tag inert: stored escaped once, previewed as text', async () => {
+    const id = await create('<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>')
+    expect(await contentOf(id)).toBe('<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>')
+    expect(await previewOf(id)).toBe('<script>alert(1)</script>')
+  })
+
+  it('keeps a link with two query parameters pointing at the same URL', async () => {
+    const id = await create('<p><a href="https://example.org/report?a=1&amp;b=2" target="_blank" rel="noopener noreferrer nofollow">report</a></p>')
+    expect(await contentOf(id)).toContain('href="https://example.org/report?a=1&amp;b=2"')
+  })
+})
+
 describe('POST /comments/:id/reactions', () => {
   let memberId: string
   let memberToken: string

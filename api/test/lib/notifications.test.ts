@@ -94,6 +94,22 @@ describe('GET /notifications', () => {
     expect(m.isUnread).toBe(true)
   })
 
+  it('keeps a space between paragraphs and entities decoded in the preview', async () => {
+    const twoParagraphs = await seedComment(billId, authorId, '<p>First point.</p><p>Second point &amp; more.</p>')
+    await seedCommentMention(twoParagraphs, userId)
+
+    const body = await getNotifications(token)
+    expect(body.notifications.find(n => n.commentId === twoParagraphs)?.commentPreview).toBe('First point. Second point & more.')
+  })
+
+  it('previews a comment that is only a mention chip as its label', async () => {
+    const chipOnly = await seedComment(billId, authorId, '<p><span data-type="mention" data-id="user:jane">@Jane</span></p>')
+    await seedCommentMention(chipOnly, userId)
+
+    const body = await getNotifications(token)
+    expect(body.notifications.find(n => n.commentId === chipOnly)?.commentPreview).toBe('@Jane')
+  })
+
   it('counts only unread notifications in unreadCount', async () => {
     const readCommentId = await seedComment(billId, authorId)
     await seedCommentMention(commentId, userId)

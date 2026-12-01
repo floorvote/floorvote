@@ -315,6 +315,17 @@ describe('GET /users/me/bills', () => {
     expect(typeof one.id).toBe('string')
   })
 
+  it('keeps a space between the paragraphs of the latest comment', async () => {
+    const billId = await seedBill({ billNumber: 'HB 3', title: 'Bill Three' })
+    await getDb(env.DB).insert(comments).values({
+      id: crypto.randomUUID(), billId, userId: memberId,
+      content: '<p>First point.</p><p>Second point &amp; more.</p>', createdAt: new Date().toISOString(),
+    })
+    const res = await SELF.fetch('http://localhost/api/users/me/bills', { headers: { Cookie: `session=${memberToken}` } })
+    const body = await res.json() as Record<string, unknown>[]
+    expect(body.find(b => b.billNumber === 'HB 3')!.commentPreview).toBe('First point. Second point & more.')
+  })
+
   it('includes commentPreview — non-null when comment exists, null when none', async () => {
     const res = await SELF.fetch('http://localhost/api/users/me/bills', {
       headers: { Cookie: `session=${memberToken}` },

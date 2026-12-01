@@ -1,6 +1,6 @@
 import { color, fontSize, fontWeight } from './tokens'
 import { PRIORITY_COLORS, POSITION_FEED_ICON } from './billChipColors'
-import { COMMENT_PREVIEW_MAX, formatBillUpdateDetail, stripHtml, type ChangeRecord, type FeedEvent, type GroupedBill, type GroupedBillEvents } from './feedUtils'
+import { COMMENT_PREVIEW_MAX, formatBillUpdateDetail, type ChangeRecord, type FeedEvent, type GroupedBill, type GroupedBillEvents } from './feedUtils'
 import { formatHearingTime } from './hearingTime'
 import { billDisplayTitle } from './billTitle'
 
@@ -129,7 +129,10 @@ export function userDetailLine(event: FeedEvent): string {
       // in the DB hard-cut at exactly COMMENT_PREVIEW_MAX with no marker, so the
       // comment reads as if it just stopped mid-word. Anything at the cap was
       // almost certainly cut — mark it here so old digests read right too.
-      const preview = stripHtml(stored)
+      // The stored preview is already plain text (stripHtml ran at the write site),
+      // so it is not stripped again: a comment that says "<b>" is stored as that
+      // text, and a second pass would read it as a tag and drop it.
+      const preview = stored
       const cut = !preview.endsWith('…') && stored.length >= COMMENT_PREVIEW_MAX
       return `${userName}: "${preview}${cut ? '…' : ''}"`
     }

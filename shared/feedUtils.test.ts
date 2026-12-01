@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { COMMENT_PREVIEW_MAX, groupEventsByBillAndDay, truncateWithEllipsis, type FeedEvent } from './feedUtils'
+import { COMMENT_PREVIEW_MAX, groupEventsByBillAndDay, stripHtml, truncateWithEllipsis, type FeedEvent } from './feedUtils'
 
 function ev(id: string, billId: string, createdAt: string): FeedEvent {
   return {
@@ -83,5 +83,67 @@ describe('groupEventsByBillAndDay: a no-priority card named by its group\'s lead
     const [g] = groupEventsByBillAndDay([{ ...ev('a', 'hb200', '2026-06-06 10:00:00'), billGroupKey: 'g' }])
     expect(g.billId).toBe('hb200')
     expect(g.bills!.map((b) => b.billId)).toEqual(['hb200'])
+  })
+})
+
+// The one function that turns a comment's HTML into its one-line preview text.
+describe('stripHtml (comment preview text)', () => {
+  it('adds no space where an inline tag ends', () => {
+    expect(stripHtml('<p>See <a href="https://example.org">the report</a>.</p>')).toBe('See the report.')
+    expect(stripHtml('<p><strong>Fl</strong>oor <em>v</em>ote</p>')).toBe('Floor vote')
+    expect(stripHtml('<p>Thanks <span data-type="mention" data-id="u1">@Sam Rivera</span>!</p>')).toBe('Thanks @Sam Rivera!')
+  })
+  it('keeps a space between list items and table cells', () => {
+    expect(stripHtml('<ul><li><p>One</p></li><li><p>Two</p></li></ul>')).toBe('One Two')
+    expect(stripHtml('<ol><li>One</li><li>Two</li></ol>')).toBe('One Two')
+    expect(stripHtml('<blockquote>Quoted</blockquote>After')).toBe('Quoted After')
+    expect(stripHtml('<h2>Title</h2>Body')).toBe('Title Body')
+    expect(stripHtml('<td>A</td><td>B</td>')).toBe('A B')
+  })
+  it('keeps a space for <br> spelled <br/> or <BR />', () => {
+    expect(stripHtml('one<br/>two<BR />three')).toBe('one two three')
+  })
+  it('keeps a space between paragraphs', () => {
+    expect(stripHtml('<p>First point.</p><p>Second point.</p>')).toBe('First point. Second point.')
+  })
+  it('turns a <br> into a space', () => {
+    expect(stripHtml('<p>First line<br>Second line<br/>Third line</p>')).toBe('First line Second line Third line')
+  })
+  it('collapses an empty paragraph between two into one space', () => {
+    expect(stripHtml('<p>Above.</p><p></p><p>Below.</p>')).toBe('Above. Below.')
+  })
+  it('keeps a space between list items', () => {
+    expect(stripHtml('<ul><li>Staffing</li><li>Training</li><li>Funding</li></ul>')).toBe('Staffing Training Funding')
+  })
+  it('reads a mention as the text around it does', () => {
+    // The editor puts real spaces in the text on either side of a mention.
+    const html = '<p>Thanks <span data-type="mention" data-id="u1" data-label="Pat">@Pat</span> for flagging.</p>'
+    expect(stripHtml(html)).toBe('Thanks @Pat for flagging.')
+  })
+  it('turns &nbsp; and a literal non-breaking space into one ordinary space', () => {
+    expect(stripHtml('<p>one&nbsp;&nbsp;two\u00a0\u00a0three</p>')).toBe('one two three')
+  })
+  it('collapses newlines and tabs between and inside tags', () => {
+    expect(stripHtml('<p>one\n\n\ttwo</p>\n<p>three</p>')).toBe('one two three')
+  })
+  it('decodes &amp;, &lt;, &gt;, &quot;, and numeric entities', () => {
+    expect(stripHtml('<p>R&amp;D &lt;draft&gt; &quot;quoted&quot; it&#39;s &#x2019;ok&#8217;</p>')).toBe('R&D <draft> "quoted" it\'s \u2019ok\u2019')
+  })
+  it('does not decode twice', () => {
+    expect(stripHtml('<p>&amp;lt;b&amp;gt;</p>')).toBe('&lt;b&gt;')
+  })
+  it('keeps typed angle-bracket text as text, not as a tag', () => {
+    expect(stripHtml('<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>')).toBe('<script>alert(1)</script>')
+  })
+  it('trims leading and trailing whitespace, including from empty tags', () => {
+    expect(stripHtml(' \n<p> </p><p>  text  </p><p>&nbsp;</p> ')).toBe('text')
+  })
+  it('is empty for a body that is only a mention chip with no label, an image, or empty tags', () => {
+    expect(stripHtml('<p><img src="https://example.com/a.png"></p>')).toBe('')
+    expect(stripHtml('<p></p><p><br></p>')).toBe('')
+    expect(stripHtml('')).toBe('')
+  })
+  it('keeps the label of a mention-only comment', () => {
+    expect(stripHtml('<p><span data-type="mention" data-id="u1" data-label="Pat">@Pat</span></p>')).toBe('@Pat')
   })
 })
