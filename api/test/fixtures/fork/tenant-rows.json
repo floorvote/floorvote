@@ -1,5 +1,5 @@
 {
-"about": "Every row a downstream fork's instance held after its own code processed what the fork's central sent it (central/test/fixtures/fork/central-rows.json): Open-City-Advocates/floorvote oca-production at dfb763d, run in its own test pool. Its queue consumer wrote the bills and their calendar entries, a member prioritized two bills, and its Council calendar mirror wrote the council rows its team's rules (association_config) picked. CRM, team link, and deep analysis rows are not recorded here: the rehearsal adds synthetic ones.",
+"about": "Every row a downstream fork's instance held after its own code processed what the fork's central sent it (central/test/fixtures/fork/central-rows.json): a downstream fork's production branch as of October 2026, run in its own test pool. Its queue consumer wrote the bills and their calendar entries, a member prioritized two bills, and its Council calendar mirror wrote the council rows its team's rules (association_config) picked. CRM, team link, and deep analysis rows are not recorded here: the rehearsal adds synthetic ones.",
 "rows": {
   "association_config": [
     {"key": "association_name", "value": "\"My Association\""},

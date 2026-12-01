@@ -61,7 +61,7 @@ Members can attach files to comments (#465): from a paperclip in the comment too
 
 ## Central's provider-neutral names
 
-Central runs LegiScan and every opt-in provider, so its entry file, migrations folder, and npm scripts drop the LegiScan name. Nothing breaks: the old names keep working as aliases for now, and a later release removes them.
+Central runs LegiScan and every opt-in provider, so its entry file, migrations folder, and npm scripts drop the LegiScan name. Nothing breaks: the old names keep working as aliases for now, and a later release removes them. **Update:** the aliases are removed in this release: see [Central's LegiScan-named aliases are removed](#centrals-legiscan-named-aliases-are-removed).
 
 | Old name | New name |
 |---|---|

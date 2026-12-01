@@ -1,6 +1,6 @@
 # Moving a Fork onto Upstream
 
-This guide is for a downstream fork that runs DC from the Council's LIMS in production and wants to run upstream FloorVote instead. It was written for, and rehearsed on, the Open-City-Advocates fork (`oca-production` at `dfb763d`, October 2, 2026). That fork's DC work is @anotherpanacea-eng's (#206, #214, #216, #217, #218, and #254–#259), and upstream's provider model (#283) is built from it, so most of the fork's DC code now has an upstream home. Another fork that runs its own features on top of upstream can use the same steps.
+This guide is for a downstream fork that runs DC from the Council's LIMS in production and wants to run upstream FloorVote instead. It was written for, and rehearsed on, a downstream fork's production branch, as of October 2026. That fork's DC work is a contributor's (#206, #214, #216, #217, #218, and #254–#259), and upstream's provider model (#283) is built from it, so most of the fork's DC code now has an upstream home. Another fork that runs its own features on top of upstream can use the same steps.
 
 Upgrade to an upstream release that includes the provider model: `main` once #358 merges (closing #303), `provider-model` until then. The commands below call it `<ref>`.
 
@@ -42,7 +42,7 @@ git cherry-pick -x <sha>   # each fork-only commit, oldest first
 
 A worktree keeps your production checkout, and its gitignored `wrangler.toml` files, as they are. Copy those files into the new worktree. They need no changes beyond the ones under "Before You Deploy."
 
-What to keep from `oca-production`:
+What to keep from your fork's production branch:
 
 | The fork's feature | Upstream | What to do |
 |---|---|---|

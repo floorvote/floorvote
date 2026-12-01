@@ -1,5 +1,5 @@
 {
-"about": "Every row a downstream fork's central held after its own code synced DC once: Open-City-Advocates/floorvote oca-production at dfb763d (October 2, 2026), run in its own test pool on the recorded LIMS fixtures in test/fixtures/lims (byte-identical to the fork's), with a second same-text hearing on B26-0769, at 5 ET on September 28, 2026. Its LIMS sync, LIMS ingest, and Council calendar sync wrote these. calendarIdentities is the identity of each bill calendar entry it sent the instance, which instances build calendar UIDs from. Staff directory rows are not recorded here: the rehearsal adds synthetic ones.",
+"about": "Every row a downstream fork's central held after its own code synced DC once: a downstream fork's production branch as of October 2026, run in its own test pool on the recorded LIMS fixtures in test/fixtures/lims (byte-identical to the fork's), with a second same-text hearing on B26-0769, at 5 ET on September 28, 2026. Its LIMS sync, LIMS ingest, and Council calendar sync wrote these. calendarIdentities is the identity of each bill calendar entry it sent the instance, which instances build calendar UIDs from. Staff directory rows are not recorded here: the rehearsal adds synthetic ones.",
 "calendarIdentities": {
  "legiscan:1012600400": [
   "1|public hearing on b26-0400",
