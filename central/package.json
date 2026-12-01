@@ -24,20 +24,20 @@
   "dependencies": {
     "drizzle-orm": "^0.45.4",
     "fflate": "^0.8.3",
-    "hono": "^4.13.19"
+    "hono": "^4.13.23"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "^1.9.0",
-    "@cloudflare/workers-types": "^5.20261120.1",
+    "@cloudflare/vitest-plugin": "^1.10.0",
+    "@cloudflare/workers-types": "^5.20261127.1",
     "@types/adm-zip": "^0.6.0",
     "adm-zip": "^0.6.1",
     "drizzle-kit": "^0.31.11",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12",
-    "wrangler": "^4.166.0"
+    "wrangler": "^4.169.0"
   },
   "overrides": {
-    "undici": "^7.30.0",
+    "undici": "^7.30.2",
     "sharp": "^0.35.5",
     "@esbuild-kit/core-utils": {
       "esbuild": "^0.25.12"
