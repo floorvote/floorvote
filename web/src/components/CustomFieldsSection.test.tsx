@@ -107,3 +107,82 @@ describe('CustomFieldsSection saving vs collecting', () => {
     spy.mockRestore()
   })
 })
+
+// The value sits inside the edit <button>, so a click on a link in it also
+// reaches the button's handler. It must open the link without opening the editor.
+describe('CustomFieldsSection text field links', () => {
+  const LINK_VALUES = {
+    f1: {
+      value: '<p>See <a href="https://example.com/one">first</a> and <a href="https://example.com/two">second</a> for <strong>details</strong>.</p>',
+      setBy: 'Admin',
+      updatedAt: '2025-01-01 00:00:00',
+    },
+  }
+  const editButton = () => screen.queryByRole('button', { name: /edit committee notes/i })
+  // The jsdom link click would try to navigate; swallow the default action.
+  function stopNavigation() {
+    const handler = (e: Event) => e.preventDefault()
+    document.addEventListener('click', handler)
+    return () => document.removeEventListener('click', handler)
+  }
+  function renderAs(isAdmin: boolean) {
+    return render(
+      <CustomFieldsSection fields={[TEXT_FIELD]} billId="1" values={LINK_VALUES} isAdmin={isAdmin} onUpdate={vi.fn()} />,
+    )
+  }
+
+  it('does not enter edit mode when a link in the value is clicked', async () => {
+    const stop = stopNavigation()
+    const user = userEvent.setup()
+    renderAs(true)
+    await user.click(screen.getByRole('link', { name: 'first' }))
+    expect(editButton()).toBeInTheDocument()
+    stop()
+  })
+
+  it('treats each of several links the same', async () => {
+    const stop = stopNavigation()
+    const user = userEvent.setup()
+    renderAs(true)
+    await user.click(screen.getByRole('link', { name: 'first' }))
+    await user.click(screen.getByRole('link', { name: 'second' }))
+    expect(editButton()).toBeInTheDocument()
+    stop()
+  })
+
+  it('still enters edit mode when the value outside a link is clicked', async () => {
+    const user = userEvent.setup()
+    renderAs(true)
+    await user.click(screen.getByText('details'))
+    expect(editButton()).not.toBeInTheDocument()
+  })
+
+  it('still enters edit mode when the button itself is clicked', async () => {
+    const user = userEvent.setup()
+    renderAs(true)
+    await user.click(editButton()!)
+    expect(editButton()).not.toBeInTheDocument()
+  })
+
+  it('still enters edit mode from Enter on the focused field', async () => {
+    const user = userEvent.setup()
+    renderAs(true)
+    editButton()!.focus()
+    await user.keyboard('{Enter}')
+    expect(editButton()).not.toBeInTheDocument()
+  })
+
+  it('still enters edit mode from Space on the focused field', async () => {
+    const user = userEvent.setup()
+    renderAs(true)
+    editButton()!.focus()
+    await user.keyboard(' ')
+    expect(editButton()).not.toBeInTheDocument()
+  })
+
+  it('leaves the members view unchanged: links render with no edit button', () => {
+    renderAs(false)
+    expect(editButton()).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'first' })).toHaveAttribute('href', 'https://example.com/one')
+  })
+})

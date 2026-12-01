@@ -318,7 +318,11 @@ export function CustomFieldsSection({ fields, billId, values, isAdmin, onUpdate,
               <button
                 type="button"
                 aria-label={`Edit ${field.name}`}
-                onClick={() => setEditingFieldId(field.id)}
+                onClick={e => {
+                  // A link in the value opens the link; it shouldn't also open the editor.
+                  if ((e.target as Element).closest('a')) return
+                  setEditingFieldId(field.id)
+                }}
                 onMouseEnter={() => setHoveredFieldId(field.id)}
                 onMouseLeave={() => setHoveredFieldId(null)}
                 style={{
