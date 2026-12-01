@@ -144,6 +144,14 @@ describe('rateLimitedFetch 429 handling', () => {
     expect(await res.text()).toBe(body)
   })
 
+  it('hands a 429 back untouched, with no wait, when the caller asks for it (return429)', async () => {
+    mockFetch.mockResolvedValue(tooMany({ 'Retry-After': '3600' }))
+    const res = await rateLimitedFetch('https://x.test/r429', undefined, { ratePerSec: 43, return429: true })
+    expect(res.status).toBe(429)
+    expect(res.headers.get('Retry-After')).toBe('3600')
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+  })
+
   it('passes non-429 error responses through without retrying', async () => {
     mockFetch.mockResolvedValue(new Response('nope', { status: 500 }))
 

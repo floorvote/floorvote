@@ -915,6 +915,33 @@ describe('when the API fails', () => {
     await unchanged(before)
   })
 
+  it('asks again after one 503 from the list, and syncs as if it had answered', async () => {
+    linkBills()
+    let first = true
+    feed.override.list = () => { if (!first) return null; first = false; return new Response('Service Unavailable', { status: 503 }) }
+    const reports = await syncCalendar()
+    expect(first).toBe(false)
+    expect(reports[0]).toMatchObject({ failed: 0 })
+  })
+
+  it('fails the pass after three 503s from the list, as it did with one', async () => {
+    feed.override.list = () => new Response('Service Unavailable', { status: 503 })
+    const reports = await syncCalendar()
+    expect(reports[0]).toMatchObject({ months: 0, failed: 5 })
+  })
+
+  it('does not ask again after a 429, whose Retry-After may be an hour', async () => {
+    let asked = 0
+    feed.override.list = () => { asked++; return new Response('Too Many Requests', { status: 429, headers: { 'retry-after': '3600' } }) }
+    await syncCalendar()
+    // One read of the list, and a pass that starts it once for every month it serves: the same count as with no retry.
+    const withOne = asked
+    asked = 0
+    feed.override.list = () => { asked++; return new Response('Internal Server Error', { status: 500 }) }
+    await syncCalendar()
+    expect(withOne).toBe(asked)
+  })
+
   it.each(failures.slice(0, 7))('leaves the calendar as it was when a meeting\'s answer %s', async (_what, answer) => {
     const before = await established()
     feed.edit(UPCOMING, m => { m.meetingStatus = 'Canceled' })
@@ -1717,8 +1744,8 @@ describe('pruning an earlier Congress\'s cached meetings', () => {
     await filled119()
     add120()
     at('2027-03-01')
-    // The list itself failing is a failed pass, which shows nothing new and changes nothing it keeps.
-    fetchMock.mockImplementationOnce(async () => new Response('down', { status: 503 }))
+    // The list itself failing is a failed pass, which shows nothing new and changes nothing it keeps. (A 500: a 503 is tried again.)
+    fetchMock.mockImplementationOnce(async () => new Response('down', { status: 500 }))
     clearMeetingCaches()
     await runBodyEventSync(govinfo, makeRun().env as any, db())
     expect((await rowsOf(119)).length).toBeGreaterThan(0)

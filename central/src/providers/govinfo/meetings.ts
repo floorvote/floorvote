@@ -1,5 +1,6 @@
-import { rateLimitedFetch, sha256Hex, type BodyEvent, type CalendarKind, type MeasureCalendarEntry, type ProviderContext } from '../sdk'
+import { sha256Hex, type BodyEvent, type CalendarKind, type MeasureCalendarEntry, type ProviderContext } from '../sdk'
 import { BILL_TYPE, congressOn, govinfoNativeKey, legiscanNumber, ordinal, type CongressBillType } from './map'
+import { fetchWithRetry } from './retry'
 
 /**
  * Committee meetings from the Congress.gov API: the hearings, markups, and
@@ -313,10 +314,11 @@ function detailUrl(congress: number, listed: ListedMeeting): string {
 /** The body of a 200 answer from the API. Anything else, a redirect and a 429 included, throws. */
 async function get(url: string, key: string, onRequest: () => void, what: string): Promise<string> {
   try {
-    // A redirect isn't followed: the key goes to api.congress.gov and nowhere else. And a 429 isn't retried,
-    // since its Retry-After may be an hour, and a pass that waits an hour for it blocks the others.
-    const res = await rateLimitedFetch(url, { headers: { Accept: 'application/json', 'X-Api-Key': key }, redirect: 'manual' },
-      { ratePerSec: CONGRESS_REQUESTS_PER_MINUTE / 60, bucketKey: BUCKET, maxRetries: 0, onRequest })
+    // A redirect isn't followed: the key goes to api.congress.gov and nowhere else. A 502, 503, or 504 and a
+    // dropped connection are tried again (retry.ts), but a 429 isn't, since its Retry-After may be an hour,
+    // and a pass that waits an hour for it blocks the others.
+    const res = await fetchWithRetry(url, { headers: { Accept: 'application/json', 'X-Api-Key': key }, redirect: 'manual' },
+      { ratePerSec: CONGRESS_REQUESTS_PER_MINUTE / 60, bucketKey: BUCKET, onRequest }, new Set([502, 503, 504]))
     if (res.status !== 200) {
       await res.body?.cancel().catch(() => {})
       throw new Error(`HTTP ${res.status}`)
