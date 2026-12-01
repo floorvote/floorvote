@@ -3,8 +3,8 @@ import type { GroupingEvent } from '../../../shared/companionGroups'
 import { groupingLineText } from '../lib/groupingLine'
 import { color, fontSize } from '../styles/tokens'
 
-/** The look of a muted line in a comment thread's activity, set between the comments around it. */
-export const THREAD_LINE_STYLE: CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 14px', color: color.textMuted, fontSize: fontSize.sm }
+/** The look of a muted line in a comment thread's activity, set between the comments around it. A thread puts no space around a line itself: the item around it carries the rules. */
+export const THREAD_LINE_STYLE: CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, margin: 0, color: color.textMuted, fontSize: fontSize.sm }
 
 /**
  * A line in a bill's comment thread where its companion group formed or split,

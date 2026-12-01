@@ -550,3 +550,125 @@ describe('reading the thread by keyboard and screen reader', () => {
     expect(follows(document.getElementById('comment-c1')!, line)).toBe(true)
   })
 })
+
+// One rule between each pair of adjacent thread items; a run of activity lines is one item.
+describe('the rules between the items of the thread', () => {
+  // The thread's comments, activity lines, and rules in page order: 'c1', 'line', '---'.
+  const layout = () => Array.from(thread().querySelectorAll('[id^="comment-"], [role="note"], [role="separator"]'))
+    .map(el => el.getAttribute('role') === 'separator' ? '---' : el.id ? el.id.replace('comment-', '') : 'line')
+  const at = (hour: number, day = 11) => `2026-10-${String(day).padStart(2, '0')} ${String(hour).padStart(2, '0')}:00:00`
+
+  it('puts one rule between two comments', async () => {
+    renderBillDetail({ comments: [C1, C2], commentsTotal: 2 })
+    await screen.findByText('c2 text')
+    expect(layout()).toEqual(['c1', '---', 'c2'])
+  })
+
+  it('has no rule around a single comment', async () => {
+    renderBillDetail({ comments: [C1], commentsTotal: 1 })
+    await screen.findByText('c1 text')
+    expect(layout()).toEqual(['c1'])
+  })
+
+  it('has no rule in an empty thread', async () => {
+    renderBillDetail({ comments: [], commentsTotal: 0 })
+    await screen.findByText('Test Bill')
+    expect(layout()).toEqual([])
+  })
+
+  it('puts a rule above and below one activity line between two comments', async () => {
+    renderBillDetail({ comments: [C1, C2], commentsTotal: 2, fieldEvents: [change('e1', at(12))] })
+    await screen.findByText('c2 text')
+    expect(layout()).toEqual(['c1', '---', 'line', '---', 'c2'])
+  })
+
+  it('puts no rule between activity lines in a row', async () => {
+    renderBillDetail({ comments: [C1, C2], commentsTotal: 2, fieldEvents: [change('e1', at(10)), change('e2', at(11)), change('e3', at(12))] })
+    await screen.findByText('c2 text')
+    expect(layout()).toEqual(['c1', '---', 'line', 'line', 'line', '---', 'c2'])
+  })
+
+  it('puts a rule below activity before the first comment, and none above it', async () => {
+    renderBillDetail({ comments: [C1], commentsTotal: 1, fieldEvents: [change('e1', at(12, 9)), change('e2', at(13, 9))] })
+    await screen.findByText('c1 text')
+    expect(layout()).toEqual(['line', 'line', '---', 'c1'])
+  })
+
+  it('puts a rule above activity after the last comment, and none below it', async () => {
+    renderBillDetail({ comments: [C1], commentsTotal: 1, fieldEvents: [change('e1', at(12, 15)), change('e2', at(13, 15))] })
+    await screen.findByText('c1 text')
+    expect(layout()).toEqual(['c1', '---', 'line', 'line'])
+  })
+
+  it('has no rule in a thread of only activity', async () => {
+    renderBillDetail({ comments: [], commentsTotal: 0, fieldEvents: [change('e1', at(12)), change('e2', at(13))] })
+    await screen.findByText('Test Bill')
+    expect(layout()).toEqual(['line', 'line'])
+  })
+
+  it('rules activity of every kind, grouping lines included, as one run', async () => {
+    renderBillDetail({ comments: [C1, C2], commentsTotal: 2,
+      groupingEvents: [{ id: 'g', type: 'grouped', createdAt: at(11), actorName: 'Ada', with: [{ billId: 'b1713', billNumber: 'S1713' }], commentBills: [], replaced: [] }],
+      fieldEvents: [change('e1', at(10)), change('e2', at(14))] })
+    await screen.findByText('c2 text')
+    expect(layout()).toEqual(['c1', '---', 'line', 'line', 'line', '---', 'c2'])
+  })
+
+  it('alternates rules through a long mixed thread', async () => {
+    renderBillDetail({ comments: [C1, C2, C3], commentsTotal: 3, fieldEvents: [change('e0', at(12, 9)), change('e1', at(12, 11)), change('e2', at(12, 15))] })
+    await screen.findByText('c3 text')
+    expect(layout()).toEqual(['line', '---', 'c1', '---', 'line', '---', 'c2', '---', 'c3', '---', 'line'])
+  })
+
+  it('sets the same space on both sides of a rule', async () => {
+    renderBillDetail({ comments: [C1, C2], commentsTotal: 2 })
+    await screen.findByText('c2 text')
+    const rule = within(thread()).getByRole('separator')
+    expect(rule.style.marginTop).toBe(rule.style.marginBottom)
+    expect(rule.style.marginTop).not.toBe('')
+    // Neither comment carries a rule of its own any more.
+    for (const id of ['c1', 'c2']) {
+      const el = document.getElementById(`comment-${id}`)!
+      expect(el.style.borderBottom).toBe('')
+      expect(el.style.paddingBottom).toBe('')
+      expect(el.style.marginBottom).toBe('')
+    }
+  })
+
+  it('puts the new-comment class on a just-posted comment, not on a rule', async () => {
+    const user = userEvent.setup()
+    renderBillDetail({ comments: [C1], commentsTotal: 1, fieldEvents: [change('e1', at(12))] })
+    await screen.findByText('c1 text')
+    await user.click(screen.getByRole('button', { name: 'Post' }))
+    const posted = await waitFor(() => {
+      const el = document.getElementById('comment-posted')
+      expect(el).not.toBeNull()
+      return el!
+    })
+    expect(posted).toHaveClass('comment-new')
+    expect(document.getElementById('comment-c1')).not.toHaveClass('comment-new')
+    expect(thread().querySelectorAll('.comment-new')).toHaveLength(1)
+    for (const rule of within(thread()).getAllByRole('separator')) expect(rule).not.toHaveClass('comment-new')
+  })
+
+  it('flashes the comment a #comment hash names with the outline on the comment, not on a rule', async () => {
+    routerMock.location.hash = '#comment-c2'
+    renderBillDetail({ comments: [C1, C2], commentsTotal: 2, fieldEvents: [change('e1', at(12))] })
+    await screen.findByText('c2 text')
+    await waitFor(() => expect(document.getElementById('comment-c2')!.style.boxShadow).toContain('0 0 0 3px'))
+    expect(document.getElementById('comment-c1')!.style.boxShadow).toBe('none')
+    for (const rule of within(thread()).getAllByRole('separator')) expect(rule.style.boxShadow).toBe('')
+  })
+
+  it('keeps one rule between neighbors when a comment between two activity runs is deleted', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderBillDetail({ comments: [C1, C2, C3], commentsTotal: 3, fieldEvents: [change('e1', at(12, 11)), change('e2', at(12, 13))] })
+    await screen.findByText('c3 text')
+    expect(layout()).toEqual(['c1', '---', 'line', '---', 'c2', '---', 'line', '---', 'c3'])
+    await user.click(within(document.getElementById('comment-c2')!).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(document.getElementById('comment-c2')).toBeNull())
+    // The two lines now sit together as one run, with a rule on each side and none inside.
+    expect(layout()).toEqual(['c1', '---', 'line', 'line', '---', 'c3'])
+  })
+})
