@@ -41,6 +41,24 @@ const facetsState = vi.hoisted(() => ({
   bills: null as unknown[] | null,
 }))
 
+// Lets a test serve /bills in pages and hold the list fetch open. `all` null keeps the fixture
+// behaviour every other test relies on.
+const pagedState = vi.hoisted(() => ({
+  all: null as unknown[] | null,
+  gate: null as Promise<void> | null,
+  // Small pages keep the rendered rows few; the list takes the page size from the reply, not from its own request.
+  pageSize: 20,
+}))
+
+// What the mocked virtualizer lays out, so a test can reproduce a remount: `heights` are the rows' real heights, and
+// `measured` says whether this virtualizer has measured them yet (a fresh one, after a remount, has only its
+// 150px estimate). scrollToIndex records its calls and lands where this layout puts the row.
+const virtState = vi.hoisted(() => ({
+  heights: null as number[] | null,
+  measured: true,
+  scrollToIndexCalls: [] as Array<{ index: number; align?: string }>,
+}))
+
 // Lets a test hold the `/views` fetch open (to simulate it resolving on a
 // later tick than the mount commit) and control what it eventually resolves
 // with. Defaults to an immediate empty list, matching every test that doesn't
@@ -235,6 +253,14 @@ vi.mock('../../lib/api', () => {
       // Honor a status filter so the test can observe the list responding.
       const qs = new URLSearchParams(path.split('?')[1])
       const statuses = qs.getAll('status')
+      if (pagedState.gate) await pagedState.gate
+      if (pagedState.all) {
+        const page = Number(qs.get('page') ?? 1)
+        const pageSize = pagedState.pageSize
+        const total = pagedState.all.length
+        return { bills: pagedState.all.slice((page - 1) * pageSize, page * pageSize),
+          pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) } } as T
+      }
       const source = (facetsState.bills ?? BILLS) as typeof BILLS
       const filtered = statuses.length > 0 ? source.filter(b => statuses.includes(b.status)) : source
       return { bills: filtered, pagination: { page: 1, pageSize: 100, total: filtered.length, totalPages: 1 } } as T
@@ -248,14 +274,23 @@ vi.mock('../../lib/api', () => {
 // jsdom has no layout, so the real useVirtualizer measures a 0-height scroll
 // element and renders no rows. Render every row instead so we can assert on it.
 vi.mock('@tanstack/react-virtual', () => ({
-  useVirtualizer: ({ count }: { count: number }) => ({
-    getTotalSize: () => count * 150,
-    getVirtualItems: () =>
-      Array.from({ length: count }, (_, index) => ({
-        index, key: index, start: index * 150, size: 150,
-      })),
-    measureElement: () => {},
-  }),
+  useVirtualizer: (opts: { count: number; scrollPaddingStart?: number; getScrollElement: () => HTMLElement | null }) => {
+    const sizeOf = (i: number) => (virtState.measured && virtState.heights?.[i]) || 150
+    const startOf = (i: number) => { let y = 0; for (let k = 0; k < i; k++) y += sizeOf(k); return y }
+    return {
+      getTotalSize: () => startOf(opts.count),
+      getVirtualItems: () =>
+        Array.from({ length: opts.count }, (_, index) => ({
+          index, key: index, start: startOf(index), size: sizeOf(index),
+        })),
+      measureElement: () => {},
+      scrollToIndex: (index: number, o?: { align?: string }) => {
+        virtState.scrollToIndexCalls.push({ index, align: o?.align })
+        const el = opts.getScrollElement()
+        if (el) el.scrollTop = startOf(index) - (opts.scrollPaddingStart ?? 0)
+      },
+    }
+  },
 }))
 
 import { BillList } from './index'
@@ -290,6 +325,12 @@ class FakeIntersectionObserver {
 
 beforeEach(() => {
   apiCalls.length = 0
+  pagedState.all = null
+  pagedState.gate = null
+  virtState.heights = null
+  virtState.measured = true
+  virtState.scrollToIndexCalls.length = 0
+  history.replaceState(null, '')
   lazyHold.gate = null
   overwriteCalls.length = 0
   saveViewCalls.length = 0
@@ -1912,5 +1953,201 @@ describe('BillList delete selected drafts', () => {
     expect(btn).toHaveAttribute('title', 'Locked in demo mode')
     fireEvent.click(btn)
     expect(bulkDeleteState.bodies).toEqual([])
+  })
+})
+
+// Back from a bill returns to the bill that was opened, not to a pixel offset. The offset is wrong after a remount:
+// the new virtualizer has measured none of the rows above, so it lays them out at its 150px estimate, and a row
+// taller than that pushes every row below it. The list saves the opened bill's id and how far its top sat from the
+// top of the list's scroll position, and asks the virtualizer to scroll to that bill once it's loaded.
+describe('BillList returns to the opened bill', { timeout: 20000 }, () => {
+  const WAIT = { timeout: 4000 }
+  const ROW = 150 // the virtualizer's estimate for a row it hasn't measured
+
+  // Real heights, some much taller than the estimate (wrapped titles, several chip lines).
+  const heightOf = (i: number) => [150, 420, 150, 310, 560, 150, 260, 180, 480, 150, 220, 150][i % 12]
+  const realStart = (i: number) => { let y = 0; for (let k = 0; k < i; k++) y += heightOf(k); return y }
+  const makeRows = (n: number) =>
+    Array.from({ length: n }, (_, i) => makeBill({ id: `row-${i}`, billNumber: `HB ${i}`, title: `Row title ${i}` }))
+
+  function MainWrapper({ children }: { children: ReactNode }) {
+    return <main><Wrapper>{children}</Wrapper></main>
+  }
+  // The list keeps the last page it fetched for a URL and shows it at once on the next visit, so a test that holds the
+  // list fetch open needs a URL no other test has loaded.
+  function UncachedWrapper({ children }: { children: ReactNode }) {
+    return (
+      <main>
+        <MemoryRouter initialEntries={['/bills?sort=year&dir=desc']}>
+          <ConfigContext value={{ config: configState.value as never, multiState: false, loading: false }}>
+            <AuthProvider>
+              <SidebarRefreshProvider>{children}</SidebarRefreshProvider>
+            </AuthProvider>
+          </ConfigContext>
+        </MemoryRouter>
+      </main>
+    )
+  }
+  const mainEl = () => document.querySelector('main') as HTMLElement
+  // The row at the top of the list's scroll position, as a virtualizer that has measured nothing lays it out.
+  const rowAtTop = (offset: number) => Math.floor((mainEl().scrollTop + offset) / ROW)
+  const loadedRows = () => document.querySelectorAll('[data-index]').length
+
+  beforeEach(() => {
+    virtState.heights = Array.from({ length: 400 }, (_, i) => heightOf(i))
+  })
+
+  // The user scrolled until row `index` sat `offset` px below the top, opened it, and the list unmounted.
+  async function openRowAndLeave(index: number, offset: number) {
+    const view = render(<BillList />, { wrapper: MainWrapper })
+    const title = await screen.findByText(`Row title ${index}`)
+    mainEl().scrollTop = realStart(index) - offset
+    fireEvent.click(title)
+    const saved = { ...history.state }
+    view.unmount()
+    virtState.measured = false // the remounted list has measured none of its rows
+    virtState.scrollToIndexCalls.length = 0
+    return saved
+  }
+
+  it('saves the opened bill and its offset from the top, next to the pixel fallback', async () => {
+    facetsState.bills = makeRows(12)
+    const saved = await openRowAndLeave(7, 30)
+    expect(saved.billsAnchor).toEqual({ id: 'row-7', offset: 30 })
+    expect(saved.billsScroll).toBe(realStart(7) - 30)
+  })
+
+  it('goes back to the opened bill when the rows above it were taller than the estimate', async () => {
+    facetsState.bills = makeRows(12)
+    await openRowAndLeave(7, 30)
+
+    render(<BillList />, { wrapper: MainWrapper })
+    await screen.findByText('Row title 7')
+
+    await waitFor(() => expect(virtState.scrollToIndexCalls.map(c => c.index)).toContain(7), WAIT)
+    expect(rowAtTop(30)).toBe(7)
+  })
+
+  it('keeps a bill that was partly scrolled under the top edge where it was', async () => {
+    facetsState.bills = makeRows(12)
+    await openRowAndLeave(7, -40)
+
+    render(<BillList />, { wrapper: MainWrapper })
+    await screen.findByText('Row title 7')
+
+    await waitFor(() => expect(mainEl().scrollTop).toBe(7 * ROW + 40), WAIT)
+  })
+
+  it('goes back to a bill on a later page by loading pages until it is in the list', async () => {
+    pagedState.all = makeRows(60)
+    // Saved as the list writes it: the user had scrolled through two pages and opened a bill on the second.
+    history.replaceState({ billsScroll: realStart(25) - 30, billsAnchor: { id: 'row-25', offset: 30 } }, '')
+    virtState.measured = false
+
+    render(<BillList />, { wrapper: MainWrapper })
+
+    await waitFor(() => expect(virtState.scrollToIndexCalls.map(c => c.index)).toContain(25), WAIT)
+    expect(apiCalls.some(c => c.startsWith('/bills?') && c.includes('page=2'))).toBe(true)
+    expect(apiCalls.some(c => c.startsWith('/bills?') && c.includes('page=3'))).toBe(false)
+    expect(rowAtTop(30)).toBe(25)
+  })
+
+  it('still lands on the bill when /config resolves after the list has loaded', async () => {
+    facetsState.bills = makeRows(12)
+    const saved = await openRowAndLeave(7, 30)
+    history.replaceState(saved, '')
+    customFieldsState.deferred = true
+
+    render(<BillList />, { wrapper: MainWrapper })
+    await screen.findByText('Row title 7')
+    // Nothing is scrolled to until the page has what it needs to lay out.
+    expect(mainEl().scrollTop).toBe(0)
+
+    await act(async () => { resolveCustomFields!([]) })
+
+    await waitFor(() => expect(virtState.scrollToIndexCalls.map(c => c.index)).toContain(7), WAIT)
+    expect(rowAtTop(30)).toBe(7)
+  })
+
+  it('waits for the bill list when /config resolves first', async () => {
+    facetsState.bills = makeRows(12)
+    // Saved as the list writes it.
+    history.replaceState({ billsScroll: realStart(7) - 30, billsAnchor: { id: 'row-7', offset: 30 } }, '')
+    virtState.measured = false
+    let release!: () => void
+    pagedState.gate = new Promise<void>(r => { release = r })
+
+    render(<BillList />, { wrapper: UncachedWrapper })
+    await waitFor(() => expect(apiCalls.filter(c => c === '/config/custom-fields').length).toBeGreaterThan(0), WAIT)
+    await act(async () => { await new Promise(r => setTimeout(r, 30)) })
+    // The list is still on its way: there is no bill to scroll to yet and no pixel offset to trust.
+    expect(virtState.scrollToIndexCalls).toEqual([])
+    expect(mainEl().scrollTop).toBe(0)
+
+    await act(async () => { release() })
+
+    await waitFor(() => expect(virtState.scrollToIndexCalls.map(c => c.index)).toContain(7), WAIT)
+    expect(rowAtTop(30)).toBe(7)
+  })
+
+  it('falls back to the saved pixel offset when the bill is no longer in the list', async () => {
+    pagedState.all = makeRows(60)
+    history.replaceState({ billsScroll: 777, billsAnchor: { id: 'removed-bill', offset: 30 } }, '')
+
+    render(<BillList />, { wrapper: MainWrapper })
+
+    // It looks through every page before giving up on the bill, then uses the pixel offset.
+    await waitFor(() => expect(mainEl().scrollTop).toBe(777), WAIT)
+    expect(apiCalls.some(c => c.startsWith('/bills?') && c.includes('page=3'))).toBe(true)
+    expect(virtState.scrollToIndexCalls).toEqual([])
+    expect(screen.queryByText('Failed to load bills.')).toBeNull()
+    expect(loadedRows()).toBeGreaterThan(0)
+  })
+
+  it('does not throw when the bill is gone and the list is empty', async () => {
+    facetsState.bills = []
+    history.replaceState({ billsScroll: 500, billsAnchor: { id: 'removed-bill', offset: 0 } }, '')
+
+    render(<BillList />, { wrapper: MainWrapper })
+
+    await waitFor(() => expect(mainEl().scrollTop).toBe(500), WAIT)
+    expect(screen.queryByText('Failed to load bills.')).toBeNull()
+  })
+
+  it('still restores the pixel offset from a history entry written before the bill was saved', async () => {
+    facetsState.bills = makeRows(12)
+    history.replaceState({ billsScroll: 1200 }, '') // the old shape, from a tab opened before this shipped
+
+    render(<BillList />, { wrapper: MainWrapper })
+
+    await waitFor(() => expect(mainEl().scrollTop).toBe(1200), WAIT)
+    expect(virtState.scrollToIndexCalls).toEqual([])
+  })
+
+  it('saves nothing and leaves the list where it is on a Cmd-click', async () => {
+    facetsState.bills = makeRows(12)
+    const open = vi.fn()
+    vi.stubGlobal('open', open)
+    render(<BillList />, { wrapper: MainWrapper })
+    const title = await screen.findByText('Row title 7')
+    mainEl().scrollTop = 900
+
+    fireEvent.click(title, { metaKey: true })
+
+    expect(open).toHaveBeenCalledTimes(1)
+    expect(history.state?.billsScroll).toBeUndefined()
+    expect(history.state?.billsAnchor).toBeUndefined()
+    expect(mainEl().scrollTop).toBe(900)
+  })
+
+  it('saves nothing on a Ctrl-click', async () => {
+    facetsState.bills = makeRows(12)
+    vi.stubGlobal('open', vi.fn())
+    render(<BillList />, { wrapper: MainWrapper })
+    const title = await screen.findByText('Row title 7')
+
+    fireEvent.click(title, { ctrlKey: true })
+
+    expect(history.state?.billsAnchor).toBeUndefined()
   })
 })

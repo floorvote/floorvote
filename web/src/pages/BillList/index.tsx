@@ -486,10 +486,22 @@ export function BillList() {
     return () => observer.disconnect()
   }, [hasMore, refreshing, loading, page, fetchBills])
 
+  // Where to put the list back when the user returns from a bill (see BillRow's goTo). Read once, from the history
+  // entry the bill page left behind. The pixel offset alone comes from an entry written before the bill was saved
+  // with it, such as a tab opened before a deploy.
+  const returnRef = useRef<{ pixel: number; anchor?: { id: string; offset: number } } | null | undefined>(undefined)
+  if (returnRef.current === undefined) {
+    const st = history.state as { billsScroll?: unknown; billsAnchor?: { id?: unknown; offset?: unknown } } | null
+    const a = st?.billsAnchor
+    const anchor = typeof a?.id === 'string' && typeof a.offset === 'number' ? { id: a.id, offset: a.offset } : undefined
+    returnRef.current = typeof st?.billsScroll === 'number' ? { pixel: st.billsScroll, anchor } : null
+  }
+  const [configLoaded, setConfigLoaded] = useState(false)
+  // The row to bring back and the padding that keeps it where it sat. Set once that bill is in the list.
+  const [returnTarget, setReturnTarget] = useState<{ index: number; pad: number } | null>(null)
+
   // Load config and my-bills on mount (once)
   useEffect(() => {
-    const y: number | undefined = history.state?.billsScroll
-
     Promise.all([
       apiFetch<{
         positionVocabulary: string[]
@@ -506,12 +518,7 @@ export function BillList() {
         setOrgNoun(cfg.orgNoun ?? DEFAULT_ORG_NOUN)
         cachedCustomFieldDefs = cfDefs
         setCustomFieldDefs(cfDefs)
-        if (y != null) {
-          requestAnimationFrame(() => {
-            const main = document.querySelector('main')
-            if (main) main.scrollTop = y
-          })
-        }
+        setConfigLoaded(true)
       })
       .catch(() => setError('Failed to load bills.'))
   }, [])
@@ -811,7 +818,41 @@ export function BillList() {
     estimateSize: () => 150,
     overscan: 5,
     getItemKey,
+    // Scrolling to the bill returned to puts it this far from the top, as it sat when the user opened it. The padding
+    // stays with the virtualizer's own retries, which re-aim as the rows above it are measured.
+    scrollPaddingStart: returnTarget?.pad ?? 0,
   })
+
+  // Coming back from a bill: wait for what lays the page out (config, then the first list), find the bill the user
+  // opened, loading further pages while it isn't there, and hand it to the virtualizer. A bill that's gone
+  // (filters, removal) leaves the pixel offset, as before.
+  useEffect(() => {
+    const pending = returnRef.current
+    if (!pending || !configLoaded) return
+    const toPixel = () => {
+      returnRef.current = null
+      requestAnimationFrame(() => {
+        const main = document.querySelector('main')
+        if (main) main.scrollTop = pending.pixel
+      })
+    }
+    if (!pending.anchor) return toPixel()
+    if (loading || error) return
+    const index = sorted.findIndex(b => b.id === pending.anchor!.id)
+    if (index >= 0) {
+      returnRef.current = null
+      setReturnTarget({ index, pad: pending.anchor.offset })
+    } else if (hasMore) {
+      if (!refreshing) void fetchBills(page + 1, true)
+    } else if (!refreshing) {
+      toPixel()
+    }
+  }, [configLoaded, loading, error, sorted, hasMore, refreshing, page, fetchBills])
+  useEffect(() => {
+    if (returnTarget) virtualizer.scrollToIndex(returnTarget.index, { align: 'start' })
+    // The virtualizer is a new object each render; it's the target that asks for the scroll.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returnTarget])
 
   if (loading) return <div style={{ padding: 32, color: color.textMuted }}>Loading…</div>
 

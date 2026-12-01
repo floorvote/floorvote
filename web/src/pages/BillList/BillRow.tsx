@@ -163,6 +163,8 @@ export const BillRow = memo(function BillRow({
   const [hovered, setHovered] = useState(false)
   const [hoveredChip, setHoveredChip] = useState<string | null>(null)
   const checkboxShiftRef = useRef(false)
+  // The row's own element: its parent is the virtualizer's positioned wrapper, whose `top` is the row's start.
+  const rowRef = useRef<HTMLDivElement>(null)
   const [chipTooltipPos, setChipTooltipPos] = useState<{ x: number; y: number } | null>(null)
   const { support, oppose, neutral } = bill.voteCounts
   const totalVotes = support + oppose + neutral
@@ -191,7 +193,14 @@ export const BillRow = memo(function BillRow({
   const goTo = (e: { metaKey: boolean; ctrlKey: boolean }, target: string) => {
     if (e.metaKey || e.ctrlKey) { window.open(target, '_blank'); return }
     const main = document.querySelector('main')
-    if (main) history.replaceState({ ...history.state, billsScroll: main.scrollTop }, '')
+    if (main) {
+      // The pixel offset is only right while every row above keeps the height it has now. A list that remounts has
+      // measured none of them, so also save which bill this is and how far its top sat from the scroll position
+      // (negative when it was partly scrolled out), and the list scrolls back to the bill itself.
+      const rowTop = parseFloat(rowRef.current?.parentElement?.style.top ?? '')
+      const billsAnchor = Number.isFinite(rowTop) ? { id: bill.id, offset: rowTop - main.scrollTop } : undefined
+      history.replaceState({ ...history.state, billsScroll: main.scrollTop, billsAnchor }, '')
+    }
     const navState = { billPaths: sortedPaths, currentIndex: index }
     if (onNavigate) {
       onNavigate(bill.id, target, navState)
@@ -262,6 +271,7 @@ export const BillRow = memo(function BillRow({
 
   return (
     <div
+      ref={rowRef}
       onClick={(e) => {
         const t = e.target as HTMLElement
         if (t.closest('select, button, a')) return
