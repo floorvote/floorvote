@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import React from 'react'
 
 const { demo } = vi.hoisted(() => ({ demo: { demoMode: false, demoLocked: false } }))
 vi.mock('../../context/DemoContext', () => ({ useDemo: () => demo }))
