@@ -500,6 +500,25 @@ dashRoutes.get('/tenants', async (c) => {
     .groupBy(schema.billTenants.tenantId)
     .all()
 
+  // 5. Pipeline: the latest stats pull per tenant, with its stalled-analysis count and oldest age.
+  // The latest row per tenant is picked in JS, mirroring dash-engagement.
+  const statsRows = await db
+    .select({
+      tenantId: schema.tenantStats.tenantId,
+      pulledAt: schema.tenantStats.pulledAt,
+      stalled: schema.tenantStats.billsAiStalled,
+      stalledOldestHours: schema.tenantStats.billsAiStalledOldestHours,
+    })
+    .from(schema.tenantStats)
+    .all()
+  const latestStats = new Map<string, { pulledAt: string; stalled: number; oldest: number }>()
+  for (const r of statsRows) {
+    const seen = latestStats.get(r.tenantId)
+    if (!seen || r.pulledAt > seen.pulledAt) {
+      latestStats.set(r.tenantId, { pulledAt: r.pulledAt, stalled: Number(r.stalled), oldest: Number(r.stalledOldestHours) })
+    }
+  }
+
   // Bucket results into maps
   const matchByTenant = new Map<string, { keyword: number; manual: number; null: number; total: number }>()
   for (const r of matchRows) {
@@ -546,6 +565,11 @@ dashRoutes.get('/tenants', async (c) => {
       keywordCount: kwByTenant.get(t.tenantId) ?? 0,
       lastBillIngestedAt: lastBillByTenant.get(t.tenantId) ?? null,
       lastActivityAt: lastActivityByTenant.get(t.tenantId) ?? null,
+      active: t.active,
+      lastStatsPullAt: latestStats.get(t.tenantId)?.pulledAt ?? null,
+      stalledAi: latestStats.get(t.tenantId)?.stalled ?? 0,
+      stalledAiOldestHours: latestStats.get(t.tenantId)?.oldest ?? 0,
+      aiContextPersonalized: t.aiContextPersonalized,
     }
   }).sort((a, b) => a.id.localeCompare(b.id))
 
@@ -798,130 +822,6 @@ dashRoutes.get('/health', async (c) => {
   }
 
   return c.json({ data: { warnings }, meta: { generatedAt: new Date().toISOString() } })
-})
-
-dashRoutes.get('/ops-health', async (c) => {
-  const db = drizzle(c.env.DB, { schema })
-  const nowMs = Date.now()
-  const hoursSince = (iso: string | null): number | null =>
-    iso ? (nowMs - new Date(iso).getTime()) / 3_600_000 : null
-  const isStale = (iso: string | null, limit: number): boolean => {
-    const h = hoursSince(iso)
-    return h === null || h > limit
-  }
-
-  const tenants = await db.select().from(schema.tenants).all()
-
-  const billRows = await db
-    .select({ tenantId: schema.billTenants.tenantId, last: sql<string>`MAX(${schema.billTenants.notifiedAt})` })
-    .from(schema.billTenants)
-    .groupBy(schema.billTenants.tenantId)
-    .all()
-  const lastBillByTenant = new Map(billRows.map(r => [r.tenantId, r.last]))
-
-  const statsRows = await db
-    .select({ tenantId: schema.tenantStats.tenantId, last: sql<string>`MAX(${schema.tenantStats.pulledAt})` })
-    .from(schema.tenantStats)
-    .groupBy(schema.tenantStats.tenantId)
-    .all()
-  const lastStatsByTenant = new Map(statsRows.map(r => [r.tenantId, r.last]))
-
-  const stalledRows = await db
-    .select({
-      tenantId: schema.tenantStats.tenantId,
-      stalled: schema.tenantStats.billsAiStalled,
-      stalledOldestHours: schema.tenantStats.billsAiStalledOldestHours,
-      pulledAt: schema.tenantStats.pulledAt,
-    })
-    .from(schema.tenantStats)
-    .all()
-  // Latest row per tenant, picked in JS — mirrors dash-engagement's approach.
-  const stalledByTenant = new Map<string, number>()
-  const stalledOldestByTenant = new Map<string, number>()
-  const latestPullByTenant = new Map<string, string>()
-  for (const r of stalledRows) {
-    const seen = latestPullByTenant.get(r.tenantId)
-    if (!seen || r.pulledAt > seen) {
-      latestPullByTenant.set(r.tenantId, r.pulledAt)
-      stalledByTenant.set(r.tenantId, Number(r.stalled))
-      stalledOldestByTenant.set(r.tenantId, Number(r.stalledOldestHours))
-    }
-  }
-
-  // Sessions still in progress (not sine die) and being synced. Shared by the per-tenant expectsBills
-  // below and the per-state last sync at the bottom of this handler.
-  const activeSessions = await db.select().from(schema.sessions).where(eq(schema.sessions.sineDie, 0)).all()
-  const lastSyncByState = new Map<string, string | null>()
-  for (const s of activeSessions) {
-    if (!s.syncEnabled) continue
-    const prev = lastSyncByState.get(s.state) ?? null
-    if (!prev || (s.lastSyncedAt && s.lastSyncedAt > prev)) lastSyncByState.set(s.state, s.lastSyncedAt)
-  }
-  const inSessionStates = new Set(lastSyncByState.keys())
-
-  const tenantHealth = tenants.map(t => {
-    const lastBillDeliveredAt = lastBillByTenant.get(t.tenantId) ?? null
-    const lastStatsPullAt = lastStatsByTenant.get(t.tenantId) ?? null
-    const stalledAi = stalledByTenant.get(t.tenantId) ?? 0
-    const stalledAiOldestHours = stalledOldestByTenant.get(t.tenantId) ?? 0
-    const statsStale = isStale(lastStatsPullAt, STALE_HOURS.statsPull)
-    const aiStuck = stalledAiOldestHours > STALLED_AI_STUCK_HOURS
-
-    // stateCoverage is a JSON array of state codes, e.g. '["RI"]'; '*' means
-    // every state (used by the elections-wide tenant). Same parse idiom as
-    // dash.ts:117 and :511 — fall back to [] on malformed JSON.
-    let coverage: string[] = []
-    try { coverage = JSON.parse(t.stateCoverage ?? '[]') } catch {}
-    // Whether any covered state is in session and being synced. Not a health check: it only feeds the
-    // page's "(out of session)" label.
-    const expectsBills = coverage.includes('*')
-      ? inSessionStates.size > 0
-      : coverage.some(s => inSessionStates.has(s))
-
-    // A stats pull timestamp that is missing has no age of
-    // its own to report — fall back to how long the tenant has existed, so the
-    // sentence still says something true rather than "N days" with no N.
-    const daysSince = (iso: string | null): number => {
-      const h = hoursSince(iso) ?? hoursSince(t.registeredAt) ?? 0
-      return Math.floor(h / 24)
-    }
-
-    // An inactive tenant produces no problems. "No bills delivered" and "not seen" are not checks: a
-    // quiet state is not a fault, and not-seen repeats the stats pull's age.
-    const problems: string[] = []
-    if (t.active && statsStale) problems.push(`Stats pull is ${plural(daysSince(lastStatsPullAt), 'day')} old`)
-    // Only the AGE is a problem, per STALLED_AI_STUCK_HOURS above — a nonzero
-    // count whose oldest is recent is the sweep working, not a problem.
-    if (t.active && aiStuck) {
-      problems.push(`${plural(stalledAi, 'bill')} stuck on AI analysis, oldest ${plural(Math.floor(stalledAiOldestHours / 24), 'day')}`)
-    }
-
-    return {
-      tenantId: t.tenantId,
-      name: t.name,
-      active: t.active,
-      lastBillDeliveredAt,
-      lastStatsPullAt,
-      lastSeenAt: t.lastSeenAt,
-      stale: problems.length > 0,
-      problems,
-      expectsBills,
-      aiContextPersonalized: t.aiContextPersonalized,
-      stalledAi,
-      stalledAiOldestHours,
-    }
-  })
-
-  const states = Array.from(lastSyncByState.entries())
-    .map(([state, lastSyncedAt]) => ({ state, lastSyncedAt, stale: isStale(lastSyncedAt, STALE_HOURS.stateSync) }))
-    .sort((a, b) => a.state.localeCompare(b.state))
-
-  return c.json({
-    // Thresholds are in hours; the UI turns them into the `problems` sentences
-    // above, so it no longer needs to know these numbers itself.
-    data: { tenants: tenantHealth, states, thresholds: STALE_HOURS },
-    meta: { generatedAt: new Date().toISOString() },
-  })
 })
 
 // Detailed bill_change_log entries attributed to a single sync tick.

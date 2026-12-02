@@ -6,10 +6,10 @@ import { DataTable, Column } from '../components/DataTable'
 import { PageTitle } from '../components/PageTitle'
 import { Section } from '../components/Section'
 import { Sparkline } from '../components/Sparkline'
+import { Warning, warningSentences } from '../lib/warnings'
 import { Series, metricValues, sumDown, lastValue, latestTotal, useExcludeInternal, useShowInactive } from '../lib/adoptionSeries'
 
 type TenantLink = { id: string; name: string; url: string | null; active: boolean }
-type Warning = { kind: string; sentence: string; link: string; tenantId?: string; tenants?: { tenantId: string; sentence: string }[] }
 
 const CARDS: { key: string; label: string }[] = [
   { key: 'active_members_7d', label: 'Active members (7d)' },
@@ -63,10 +63,6 @@ export default function Overview() {
   const view = useMemo(() => {
     if (!tenants || !series) return null
     const shown = tenants.filter(t => showInactive || t.active)
-    const healthFor = (id: string) => warnings.flatMap(w => {
-      if (w.tenantId === id) return [w.sentence]
-      return (w.tenants ?? []).filter(t => t.tenantId === id).map(t => t.sentence)
-    })
     const rows: Row[] = shown.map(tenant => {
       const total = metricValues(series, 'total_members', tenant.id, excludeInternal)
       const active = metricValues(series, 'active_members_7d', tenant.id, excludeInternal)
@@ -75,7 +71,7 @@ export default function Overview() {
         members: lastValue(total) ?? 0,
         active: lastValue(active) ?? 0,
         trend: active,
-        health: healthFor(tenant.id),
+        health: warningSentences(warnings, tenant.id),
       }
     })
     const cards = CARDS.map(c => {

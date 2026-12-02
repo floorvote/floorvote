@@ -7,19 +7,21 @@ vi.mock('./lib/auth', () => ({
   useAuth: () => ({ identity: { email: 'admin@example.com' }, loading: false, logout: vi.fn() }),
 }))
 const stub = vi.hoisted(() => (label: string) => ({ default: () => <div>{label} page</div> }))
+// The Tenants stub reports its address, so a redirect's query string can be checked.
+vi.mock('./pages/Tenants', async () => {
+  const { useLocation } = await import('react-router-dom')
+  return { default: () => { const l = useLocation(); return <div>Tenants page <span data-testid="at">{l.pathname}{l.search}</span></div> } }
+})
 vi.mock('./pages/Login', () => stub('Login'))
 vi.mock('./pages/DashVerify', () => stub('DashVerify'))
 vi.mock('./pages/Overview', () => stub('Overview'))
 vi.mock('./pages/Adoption', () => stub('Adoption'))
-vi.mock('./pages/Tenants', () => stub('Tenants'))
 vi.mock('./pages/TenantDetail', () => stub('TenantDetail'))
 vi.mock('./pages/States', () => stub('States'))
 vi.mock('./pages/Budget', () => stub('Budget'))
 vi.mock('./pages/Profile', () => stub('Profile'))
 vi.mock('./pages/Sync', () => stub('Sync'))
 vi.mock('./pages/Settings', () => stub('Settings'))
-vi.mock('./pages/OpsHealth', () => stub('OpsHealth'))
-vi.mock('./pages/UnknownLogins', () => stub('UnknownLogins'))
 
 import App from './App'
 
@@ -34,8 +36,6 @@ describe('App routes', () => {
   it.each([
     ['/sync', 'Sync'],
     ['/settings', 'Settings'],
-    ['/ops-health', 'OpsHealth'],
-    ['/unknown-logins', 'UnknownLogins'],
   ])('still renders the retired page at %s', (path, label) => {
     at(path)
     expect(screen.getByText(`${label} page`)).toBeInTheDocument()
@@ -51,5 +51,25 @@ describe('App routes', () => {
   ])('renders %s', (path, label) => {
     at(path)
     expect(screen.getByText(`${label} page`)).toBeInTheDocument()
+  })
+})
+
+describe('retired Ops health and Unknown logins addresses', () => {
+  it('sends /ops-health to Tenants', () => {
+    at('/ops-health')
+    expect(screen.getByText('Tenants page')).toBeInTheDocument()
+    expect(screen.getByTestId('at').textContent).toBe('/tenants')
+  })
+
+  it('sends /unknown-logins to Tenants with the logins tab open', () => {
+    at('/unknown-logins')
+    expect(screen.getByText('Tenants page')).toBeInTheDocument()
+    expect(screen.getByTestId('at').textContent).toBe('/tenants?tab=logins')
+  })
+
+  it('no longer has page modules for Ops health or Unknown logins', () => {
+    const pages = Object.keys(import.meta.glob('./pages/*.tsx'))
+    expect(pages).not.toContain('./pages/OpsHealth.tsx')
+    expect(pages).not.toContain('./pages/UnknownLogins.tsx')
   })
 })
