@@ -105,12 +105,12 @@ beforeEach(async () => {
     { billId: SB296, tenantId: TENANT, matchType: 'manual' },
     ...[...GROUPED, ...UNTRACKED].map(billId => ({ billId, tenantId: TENANT, matchType: null })),
   ])
-  // HB837 and SB296 name each other as the same measure. Which provider's
-  // label a cutover's first pass reads them with is #1083's; the pair carries
-  // LegiScan's label one way and GovInfo's the other, so either reading finds it.
+  // HB837 and SB296 name each other as the same measure, with LegiScan's
+  // labels, as central holds them at a real cutover's first pass: nothing has
+  // been ingested from GovInfo yet, so no row carries its "Identical bill".
   await db().insert(schema.billSasts).values([
     { id: 'ls-837-296', billId: HB837, typeId: 1, type: 'Same As', sastBillNumber: 'SB296', sastBillId: SB296 },
-    { id: 'ls-296-837', billId: SB296, typeId: 1, type: 'Identical bill', sastBillNumber: 'HB837', sastBillId: HB837 },
+    { id: 'ls-296-837', billId: SB296, typeId: 1, type: 'Same As', sastBillNumber: 'HB837', sastBillId: HB837 },
   ])
 })
 
@@ -200,6 +200,133 @@ describe('the first pass after a cutover to GovInfo', () => {
     const sent = seam.sentToTenant(later).filter((s: any) => parseHandle(s.billId) === HB361 && !s.stubOnly)
     expect(sent).toContainEqual(expect.objectContaining({ matchType: 'keyword' }))
     for (const s of sent) expect(s.changes).toBeUndefined()
+  })
+})
+
+/** The ingests a run queued, played through central's processor: the messages instances are then sent. */
+async function drain(run: GovRun) {
+  for (const body of [...bodies(run.own), ...bodies(run.ingestor as any)].filter(b => b.calendarRecheck === undefined)) {
+    const m = { body, ack: vi.fn(), retry: vi.fn() }
+    await processIngestorQueue({ messages: [m] } as any, run.env as any, db())
+    expect(m.retry, `bill ${body.billId}`).not.toHaveBeenCalled()
+  }
+}
+const sastRows = async (billId: number) =>
+  (await env.DB.prepare('SELECT type, sast_bill_id FROM bill_sasts WHERE bill_id = ?').bind(billId).all<any>()).results
+
+describe('a cutover\'s first pass reads a moved bill\'s relationships with the previous provider\'s vocabulary (#1083)', () => {
+  // Central still holds LegiScan's "Same As" at the first pass, which GovInfo's
+  // vocabulary reads as plain related. Read that way, no companion is tracked,
+  // and an untracked identical companion was sent a stub carrying a status the
+  // cutover moved: a bill_updated on the instance, and its identical links
+  // re-synced as related and deleted.
+  it('recognizes the untracked identical companion of a tracked bill, whose labels are LegiScan\'s', async () => {
+    const run = makeRun()
+    await cutover(run)
+    expect(queuedAnywhere(run)).toContain(HB837)
+  })
+
+  it('sends the companion no stub, so nothing moves its status on the instance', async () => {
+    const run = makeRun()
+    await cutover(run)
+    expect(stubbed(run)).not.toContain(HB837)
+    expect(seam.sentToTenant(run).filter((m: any) => parseHandle(m.billId) === HB837 && m.stubOnly)).toEqual([])
+  })
+
+  it('gives the companion a quiet first ingest, which sends the instance no changes', async () => {
+    const run = makeRun()
+    await cutover(run)
+    const message = bodies(run.own).find(b => b.billId === HB837)
+    expect(message).toMatchObject({ billId: HB837, queuedBy: 'govinfo' })
+    await drain(run)
+    expect(await carriedFrom(HB837)).toBeNull()
+    const sent = seam.sentToTenant(run).filter((s: any) => parseHandle(s.billId) === HB837)
+    expect(sent.filter((s: any) => !s.stubOnly).length).toBeGreaterThan(0)
+    for (const s of sent) expect(s.changes, 'a change record the instance would write a feed event for').toBeUndefined()
+  })
+
+  it('keeps the companion\'s identical link on central until its ingest rewrites it', async () => {
+    await cutover(makeRun())
+    expect(await sastRows(HB837)).toEqual([{ type: 'Same As', sast_bill_id: SB296 }])
+  })
+
+  it('recognizes the companion when only the tracked bill names it', async () => {
+    await env.DB.prepare('DELETE FROM bill_sasts WHERE bill_id = ?').bind(HB837).run()
+    const run = makeRun()
+    await cutover(run)
+    expect(queuedAnywhere(run)).toContain(HB837)
+    expect(stubbed(run)).not.toContain(HB837)
+  })
+
+  it('recognizes the companion when only the companion names the tracked bill', async () => {
+    await env.DB.prepare('DELETE FROM bill_sasts WHERE bill_id = ?').bind(SB296).run()
+    const run = makeRun()
+    await cutover(run)
+    expect(queuedAnywhere(run)).toContain(HB837)
+    expect(stubbed(run)).not.toContain(HB837)
+  })
+
+  it('reads a label of each bill with the provider that wrote it: the tracked bill\'s is already GovInfo\'s', async () => {
+    // SB296's first ingest has landed (carried_from cleared, rows rewritten), HB837's has not.
+    await env.DB.prepare('DELETE FROM bill_sasts WHERE bill_id = ?').bind(SB296).run()
+    await env.DB.prepare(`INSERT INTO bill_sasts (id, bill_id, type_id, type, sast_bill_number, sast_bill_id) VALUES ('gi-296-837', ?, 0, 'Identical bill', 'HB837', ?)`)
+      .bind(SB296, HB837).run()
+    const run = makeRun()
+    await cutover(run)
+    expect(queuedAnywhere(run)).toContain(HB837)
+    expect(stubbed(run)).not.toContain(HB837)
+  })
+
+  it('still stubs a moved bill LegiScan only calls "Similar To" a tracked one, which is no companion', async () => {
+    // LegiScan's "Similar To" is related, not identical, so HB131 is stubbed as any untracked moved bill is.
+    await env.DB.prepare(`INSERT INTO bill_sasts (id, bill_id, type_id, type, sast_bill_number, sast_bill_id) VALUES ('ls-131-296', ?, 3, 'Similar To', 'SB296', ?)`)
+      .bind(HB131, SB296).run()
+    const run = makeRun()
+    await cutover(run)
+    expect(queuedAnywhere(run)).not.toContain(HB131)
+    expect(stubbed(run)).toContain(HB131)
+  })
+
+  it('reads the companion\'s relationships with GovInfo\'s vocabulary once its first ingest has landed', async () => {
+    const run = makeRun()
+    await cutover(run)
+    await drain(run)
+    expect(await carriedFrom(HB837)).toBeNull()
+    // A "Same As" label on a bill GovInfo has ingested is not an identical link: GovInfo's own labels decide.
+    await env.DB.prepare('DELETE FROM bill_sasts WHERE bill_id = ?').bind(HB837).run()
+    await env.DB.prepare(`INSERT INTO bill_sasts (id, bill_id, type_id, type, sast_bill_number, sast_bill_id) VALUES ('ls-late', ?, 1, 'Same As', 'SB296', ?)`)
+      .bind(HB837, SB296).run()
+    await env.DB.prepare(`UPDATE bills SET change_hash = 'older' WHERE bill_id = ?`).bind(HB837).run()
+    const next = makeRun()
+    await runSnapshotSync(govinfo, next.env as any, db(), { force: true })
+    expect(queuedAnywhere(next)).not.toContain(HB837)
+    expect(stubbed(next)).toContain(HB837)
+  })
+
+  it('still queues a changed companion whose GovInfo-labelled link says identical, once it has been ingested', async () => {
+    const run = makeRun()
+    await cutover(run)
+    await drain(run)
+    await env.DB.prepare('DELETE FROM bill_sasts WHERE bill_id = ?').bind(HB837).run()
+    await env.DB.prepare(`INSERT INTO bill_sasts (id, bill_id, type_id, type, sast_bill_number, sast_bill_id) VALUES ('gi-late', ?, 0, 'Identical bill', 'SB296', ?)`)
+      .bind(HB837, SB296).run()
+    await env.DB.prepare(`UPDATE bills SET change_hash = 'older' WHERE bill_id = ?`).bind(HB837).run()
+    const next = makeRun()
+    await runSnapshotSync(govinfo, next.env as any, db(), { force: true })
+    expect(queuedAnywhere(next)).toContain(HB837)
+    expect(stubbed(next)).not.toContain(HB837)
+  })
+
+  it('regression: a normal GovInfo pass still sends an untracked bill\'s status move as a stub', async () => {
+    const run = makeRun()
+    await cutover(run)
+    await drain(run)
+    // HB2 is settled (its stub went at the cutover), not carried over any more, and GovInfo now lists it changed.
+    await env.DB.prepare(`UPDATE bills SET carried_from = NULL, change_hash = 'older', status = 1 WHERE bill_id = ?`).bind(HB2).run()
+    const next = makeRun()
+    await runSnapshotSync(govinfo, next.env as any, db(), { force: true })
+    expect(stubbed(next)).toContain(HB2)
+    expect(queuedAnywhere(next)).not.toContain(HB2)
   })
 })
 
