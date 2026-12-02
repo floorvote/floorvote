@@ -36,7 +36,8 @@ import { runSnapshotSync } from '../../src/cron/sync-snapshots'
 const ZIP_URL = /^https:\/\/www\.govinfo\.gov\/bulkdata\/BILLSTATUS\/(\d+)\/([a-z]+)\/BILLSTATUS-\d+-([a-z]+)\.zip$/
 // A tracked bill's own file and its text PDFs, which its ingest downloads (#617).
 const FILE_URL = /^https:\/\/www\.govinfo\.gov\/bulkdata\/BILLSTATUS\/(\d+)\/([a-z]+)\/(BILLSTATUS-\d+[a-z]+\d+\.xml)$/
-const PDF_URL = /^https:\/\/www\.govinfo\.gov\/content\/pkg\/[A-Za-z0-9-]+\/pdf\/[A-Za-z0-9-]+\.pdf$/
+const PDF_URL = /^https:\/\/www\.govinfo\.gov\/content\/pkg\/([A-Za-z0-9-]+)\/pdf\/[A-Za-z0-9-]+\.pdf$/
+const XML_URL = /^https:\/\/www\.govinfo\.gov\/content\/pkg\/([A-Za-z0-9-]+)\/xml\/\1\.xml$/
 const zipUrl = (type: string, congress = 119) => `https://www.govinfo.gov/bulkdata/BILLSTATUS/${congress}/${type}/BILLSTATUS-${congress}-${type}.zip`
 // Each type's bulk listing, which a pass between full reads reads for the files changed since the last (#616).
 const LISTING_URL = /^https:\/\/www\.govinfo\.gov\/bulkdata\/json\/BILLSTATUS\/(\d+)\/([a-z]+)$/
@@ -184,8 +185,11 @@ describe('Congress from GovInfo Bill Status', () => {
     expect(calls.filter(c => ZIP_URL.test(c.url)).map(c => [c.method, c.url])).toEqual(BILL_TYPES.map(t => ['GET', zipUrl(t)]))
     expect(calls.filter(c => LISTING_URL.test(c.url)).map(c => [c.method, c.url])).toEqual(BILL_TYPES.map(t => ['GET', listingUrl(t)]))
     // The one bill the instance's keyword matches is then read from its own file (#617), and nothing else is asked of GovInfo.
-    expect(calls.filter(c => !ZIP_URL.test(c.url) && !LISTING_URL.test(c.url) && !PDF_URL.test(c.url)).map(c => c.url))
+    expect(calls.filter(c => !ZIP_URL.test(c.url) && !LISTING_URL.test(c.url) && !PDF_URL.test(c.url) && !XML_URL.test(c.url)).map(c => c.url))
       .toEqual([HR3132_FILE])
+    // Each text version's XML is asked for beside its PDF (#1101), and for no other package.
+    const pkgs = (re: RegExp) => calls.map(c => re.exec(c.url)?.[1]).filter((p): p is string => !!p).sort()
+    expect(pkgs(XML_URL)).toEqual(pkgs(PDF_URL))
     for (const [name, number, , billType] of BILLS) {
       const b = await bill(number)
       expect(b, name).toMatchObject({ number, state: 'US', billType })

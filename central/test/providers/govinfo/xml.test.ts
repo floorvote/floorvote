@@ -163,3 +163,39 @@ describe('failing closed on anything that isn\'t well-formed', () => {
     expect(() => parseXml('<a><b>text</c></a>')).toThrow(/<\/c>.*<b>|expected.*<\/b>/i)
   })
 })
+
+// A bill's own text is XML too (bill.dtd), and the renderer reads it with the same parser: it needs the text in
+// order between the elements, and it must read past the DOCTYPE every one of those files opens with.
+describe('reading mixed content in order (a bill\'s text)', () => {
+  const ordered = (xml: string) => parseXml(xml, { ordered: true, doctype: 'skip' }).root
+  const flat = (n: XmlNode): unknown[] => (n.content ?? []).map(c => (typeof c === 'string' ? c : { [c.name]: flat(c) }))
+
+  it('keeps text and elements in document order, whitespace between them included', () => {
+    const r = ordered('<a>Hello <b>big</b> <c>wide</c> world<d/>!</a>')
+    expect(flat(r)).toEqual(['Hello ', { b: ['big'] }, ' ', { c: ['wide'] }, ' world', { d: [] }, '!'])
+  })
+
+  it('keeps a CDATA section and decodes entities in the text it keeps', () => {
+    expect(flat(ordered('<a>x &amp; y<![CDATA[ <z> ]]>&#8212;</a>'))).toEqual(['x & y', ' <z> ', '—'])
+  })
+
+  it('has no content list unless it is asked for', () => {
+    expect(parseXml('<a>x<b/></a>').root.content).toBeUndefined()
+  })
+
+  it('skips a DOCTYPE with an external id when asked, and still throws on one by default', () => {
+    const xml = '<?xml version="1.0"?>\n<!DOCTYPE bill PUBLIC "-//US Congress//DTDs/bill.dtd//EN" "bill.dtd">\n<bill>x</bill>'
+    expect(ordered(xml).name).toBe('bill')
+    expect(() => parseXml(xml)).toThrow(XmlError)
+  })
+
+  it('never reads an internal subset, so no entity can be declared', () => {
+    const xml = '<!DOCTYPE bill [<!ENTITY boom "boom">]><bill>&boom;</bill>'
+    expect(() => parseXml(xml, { ordered: true, doctype: 'skip' })).toThrow(XmlError)
+  })
+
+  it('still fails closed on a second DOCTYPE, or one after the root', () => {
+    expect(() => parseXml('<!DOCTYPE a SYSTEM "a.dtd"><!DOCTYPE a SYSTEM "a.dtd"><a/>', { doctype: 'skip' })).toThrow(XmlError)
+    expect(() => parseXml('<a/><!DOCTYPE a SYSTEM "a.dtd">', { doctype: 'skip' })).toThrow(XmlError)
+  })
+})

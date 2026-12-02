@@ -29,6 +29,7 @@ import { xmlObject } from '../helpers/xmlObject'
 const ZIP_URL = /^https:\/\/www\.govinfo\.gov\/bulkdata\/BILLSTATUS\/(\d+)\/([a-z]+)\/BILLSTATUS-\d+-([a-z]+)\.zip$/
 const FILE_URL = /^https:\/\/www\.govinfo\.gov\/bulkdata\/BILLSTATUS\/(\d+)\/([a-z]+)\/(BILLSTATUS-\d+[a-z]+\d+\.xml)$/
 const PDF_URL = /^https:\/\/www\.govinfo\.gov\/content\/pkg\/([A-Za-z0-9-]+)\/pdf\/\1\.pdf$/
+const XML_URL = /^https:\/\/www\.govinfo\.gov\/content\/pkg\/([A-Za-z0-9-]+)\/xml\/\1\.xml$/
 const PDF = '%PDF-1.7\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n'
 const pdfUrl = (pkg: string) => `https://www.govinfo.gov/content/pkg/${pkg}/pdf/${pkg}.pdf`
 const fileUrl = (name: string) => {
@@ -155,7 +156,7 @@ async function nothingWritten() {
 describe('a tracked bill\'s file', () => {
   it('is downloaded once at ingest, by its own address, and not the zip again', async () => {
     await ingest('HB3132')
-    const detail = calls.filter(c => !ZIP_URL.test(c.url) && !LISTING_URL.test(c.url) && !PDF_URL.test(c.url))
+    const detail = calls.filter(c => !ZIP_URL.test(c.url) && !LISTING_URL.test(c.url) && !PDF_URL.test(c.url) && !XML_URL.test(c.url))
     expect(detail).toEqual([{
       method: 'GET',
       url: 'https://www.govinfo.gov/bulkdata/BILLSTATUS/119/hr/BILLSTATUS-119hr3132.xml',
@@ -163,6 +164,10 @@ describe('a tracked bill\'s file', () => {
     }])
     // The zips were read once each, by the sync.
     expect(calls.filter(c => ZIP_URL.test(c.url))).toHaveLength(BILL_TYPES.length)
+    // A text version's XML is asked for once, beside the PDF it names, and nothing else is.
+    const pkgs = (re: RegExp) => calls.map(c => re.exec(c.url)?.[1]).filter((p): p is string => !!p).sort()
+    expect(pkgs(XML_URL)).toEqual(pkgs(PDF_URL))
+    expect(pkgs(XML_URL).length).toBeGreaterThan(0)
   })
 
   it('is asked for by the Congress, type, and number of the bill: a Senate joint resolution\'s too', async () => {

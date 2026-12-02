@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<?xml-stylesheet type="text/xsl" href="billres.xsl"?>
+<!DOCTYPE resolution PUBLIC "-//US Congress//DTDs/res.dtd//EN" "res.dtd">
+<resolution dms-id="HEX2" public-private="public" resolution-stage="Engrossed-in-House" resolution-type="house-resolution" star-print="no-star-print" key="H" stage-count="1"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+<dublinCore>
+<dc:title>119 HR 9001 IH: Example Drop Box Access Act</dc:title>
+<dc:publisher>U.S. House of Representatives</dc:publisher>
+<dc:date>2025-02-03</dc:date>
+<dc:format>text/xml</dc:format>
+<dc:language>EN</dc:language>
+<dc:rights>Pursuant to Title 17 Section 105 of the United States Code, this file is not subject to copyright protection and is in the public domain.</dc:rights>
+</dublinCore>
+</metadata>
+<form>
+<congress display="yes">119th CONGRESS</congress><session display="yes">1st Session</session><legis-num display="yes">H. RES. 77</legis-num><current-chamber display="yes">IN THE HOUSE OF REPRESENTATIVES</current-chamber><legis-type>RESOLUTION</legis-type><official-title display="yes">Recognizing National Poll Worker Appreciation Week.</official-title></form><preamble><whereas><text>Whereas poll workers serve more than 100,000 precincts each election;</text></whereas><whereas><text>Whereas <quote>poll worker</quote> is a title held by volunteers and employees alike; and</text></whereas><whereas><text>Whereas their work deserves recognition: Now, therefore, be it</text></whereas></preamble><resolution-body><section id="R1" section-type="undesignated-section"><text>That the House of Representatives&#8212;</text><paragraph id="R1P1"><enum>(1)</enum><text display-inline="yes-display-inline">recognizes the contributions of poll workers; and</text></paragraph><paragraph id="R1P2"><enum>(2)</enum><text display-inline="yes-display-inline">encourages every county to thank its poll workers.</text></paragraph></section></resolution-body><attestation><attestation-group><attestation-date date="20250305" chamber="House">Passed the House of Representatives March 5, 2025.</attestation-date><attestor display="yes">Example Clerk,</attestor><role>Clerk.</role></attestation-group></attestation></resolution>
