@@ -1,5 +1,5 @@
 import { and, desc, eq, gt, gte, inArray, isNull, or, sql } from 'drizzle-orm'
-import { bills, billCalendar, billTenants, cutoverBills, cutoverPeople, cutovers, keywordRegistry, people, providerIds, sessions } from '../db/schema'
+import { bills, billCalendar, billTenants, cutoverBills, cutoverPeople, cutovers, keywordRegistry, people, providerIds, providerRecords, sessions } from '../db/schema'
 import { matchesUnion, billMatchText } from './keywords'
 import {
   DEFAULT_PROVIDER_ID, findProvider,
@@ -10,7 +10,7 @@ import { carryCalendar, calendarKind, sentIdentity, type CalendarRow } from './b
 import { billMatchKey, bioguideOf, matchPeople, type PeopleMatch, type PersonFacts, type PersonMatch } from './cutoverMatch'
 import { providerContext } from './providerContext'
 import { providerIdsFor } from './providerIds'
-import { providerConfigured } from './providerRouting'
+import { ingestQueueFor, providerConfigured } from './providerRouting'
 import { forgetSnapshotEtagsStatement, ownerOfState } from './stateProviders'
 import { assignSessionSlugs } from './sessionSlugs'
 import { toHandle } from './billHandle'
@@ -613,7 +613,11 @@ async function mintPlaceholders(db: Db, plan: CutoverPlan, wanted: number[]): Pr
  * batch, so it all lands or none of it does, and the ownership flip is its
  * last statement. Returns the cutover's id.
  */
-export async function applyCutover(env: Env, db: Db, plan: CutoverPlan): Promise<{ id: string; slugs: CutoverSlugs }> {
+export async function applyCutover(
+  env: Env, db: Db, plan: CutoverPlan,
+  /** `syncOff` writes the new provider's sessions with their sync switched off (`?sync=false`), so no scheduled pass brings in the rest of the state. */
+  opts: { syncOff?: boolean } = {},
+): Promise<{ id: string; slugs: CutoverSlugs; sessionsSyncOff: number }> {
   const { state, from, to } = plan
   // With nothing matched, a cutover would only strand the old provider's
   // bills. A state none of whose bills an instance tracks needs a claim.
@@ -627,6 +631,13 @@ export async function applyCutover(env: Env, db: Db, plan: CutoverPlan): Promise
   ])
   const realId = (id: number) => (id < 0 ? real.get(id)! : id)
 
+  // The sessions this confirm switches off: every one of the new provider's it writes, except one an operator
+  // already switched off, which the undo must leave off.
+  const sessionIds = plan.sessions.map(s => realId(s.listed.session_id))
+  const alreadyOff = new Set((await db.select({ id: sessions.sessionId }).from(sessions)
+    .where(and(inArray(sessions.sessionId, sessionIds), eq(sessions.syncEnabled, false))).all()).map(r => r.id))
+  const syncOff = opts.syncOff ? sessionIds.filter(sid => !alreadyOff.has(sid)) : []
+
   const d1 = env.DB
   const id = crypto.randomUUID()
   // Every statement after the first writes only if the first did: while the
@@ -634,12 +645,12 @@ export async function applyCutover(env: Env, db: Db, plan: CutoverPlan): Promise
   // no bills there since.
   const stmts: D1PreparedStatement[] = [
     d1.prepare(`
-      INSERT INTO cutovers (id, state, from_provider, to_provider, sessions_json, slug_swaps_json)
-      SELECT ?1, ?2, ?3, ?4, ?5, ?8
+      INSERT INTO cutovers (id, state, from_provider, to_provider, sessions_json, slug_swaps_json, sync_off_json)
+      SELECT ?1, ?2, ?3, ?4, ?5, ?8, ?9
       WHERE COALESCE((SELECT provider FROM state_providers WHERE state = ?2), ?6) = ?3
         AND (SELECT COUNT(*) FROM bills WHERE state = ?2 AND provider = ?3) = ?7`)
       .bind(id, state, from.id, to.id, JSON.stringify(plan.oldSessions), DEFAULT_PROVIDER_ID, plan.oldBillCount,
-        JSON.stringify(plan.slugs.swaps.map(w => ({ ...w, newSessionId: realId(w.newListedId) })))),
+        JSON.stringify(plan.slugs.swaps.map(w => ({ ...w, newSessionId: realId(w.newListedId) }))), JSON.stringify(syncOff)),
     ...jsonChunks(plan.moved.map(m => [m.old.billId, m.next.record.nativeKey, m.old.sessionId, realId(m.next.session.stored.sessionId)]))
       .map(json => d1.prepare(`
         INSERT INTO cutover_bills (cutover_id, bill_id, native_key, from_session_id, to_session_id)
@@ -665,12 +676,12 @@ export async function applyCutover(env: Env, db: Db, plan: CutoverPlan): Promise
     ...plan.sessions.map(s => {
       const v = sessionValues(to.id, state, { ...s.listed, session_id: realId(s.listed.session_id) })
       return d1.prepare(`
-        INSERT INTO sessions (session_id, state, state_id, year_start, year_end, prefile, sine_die, prior, special, session_tag, session_title, session_name, provider)
-        SELECT ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14 WHERE EXISTS (SELECT 1 FROM cutovers WHERE id = ?1)
+        INSERT INTO sessions (session_id, state, state_id, year_start, year_end, prefile, sine_die, prior, special, session_tag, session_title, session_name, provider, sync_enabled)
+        SELECT ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15 WHERE EXISTS (SELECT 1 FROM cutovers WHERE id = ?1)
         ON CONFLICT (session_id) DO UPDATE SET session_title = excluded.session_title, session_name = excluded.session_name,
-          prior = excluded.prior, sine_die = excluded.sine_die`)
+          prior = excluded.prior, sine_die = excluded.sine_die, sync_enabled = sessions.sync_enabled AND excluded.sync_enabled`)
         .bind(id, v.sessionId, v.state, v.stateId, v.yearStart, v.yearEnd, v.prefile, v.sineDie, v.prior, v.special,
-          v.sessionTag, v.sessionTitle, v.sessionName, v.provider)
+          v.sessionTag, v.sessionTitle, v.sessionName, v.provider, opts.syncOff ? 0 : 1)
     }),
     // Where the old session will hold no bills, it gives up the plain slug and the new session takes it, in the
     // same batch. Each statement refuses if another session of the state holds the slug it would take, and the
@@ -743,7 +754,56 @@ export async function applyCutover(env: Env, db: Db, plan: CutoverPlan): Promise
   }
   const refused = plan.slugs.swaps.length - slugs.renamed.length
   if (refused > 0) console.warn(`[cutover] ${state}: ${refused} session slug swap(s) planned were refused by their guards`)
-  return { id, slugs }
+  return { id, slugs, sessionsSyncOff: syncOff.length }
+}
+
+/** What a confirm without its first sync queued. */
+export interface MovedIngests {
+  skipped: true
+  ingestsQueued: number
+  tracked: number
+  untracked: number
+  /** The new provider's sessions this confirm switched sync off for, so no scheduled pass brings in the rest of the state. */
+  sessionsSyncOff: number
+}
+
+/**
+ * The confirm's alternative to the new provider's first sync (`?sync=false`), for a central that should keep
+ * exactly the bills it holds: a demo with a seeded bill set, or one with no scheduled sync. A first sync lists
+ * every bill the provider holds and creates and delivers the ones central lacks. This stores the plan's record
+ * for each moved bill (the ingest reads it, as it reads one the sync stored) and queues that bill's first ingest
+ * on the queue the sync would use, with the message the sync would send, and the confirm wrote the new provider's sessions with their sync off: a tracked bill's names the provider that
+ * queued it, and an untracked bill's is the quiet first ingest. No snapshot pass runs, so nothing is created
+ * for a bill central didn't hold and no stub reaches an instance.
+ */
+export async function queueMovedBillIngests(
+  env: Env, db: Db, plan: CutoverPlan, cutoverId: string, sessionsSyncOff: number,
+): Promise<MovedIngests> {
+  const toSession = new Map((await db.select({ billId: cutoverBills.billId, sessionId: cutoverBills.toSessionId })
+    .from(cutoverBills).where(eq(cutoverBills.cutoverId, cutoverId)).all()).map(r => [r.billId, r.sessionId]))
+  const now = nowDb()
+  const stmts = plan.moved.flatMap(m => {
+    const sessionId = toSession.get(m.old.billId)
+    if (sessionId === undefined) return []
+    const values = {
+      billId: m.old.billId, provider: plan.to.id, nativeKey: m.next.record.nativeKey, sessionId,
+      rawJson: JSON.stringify(m.next.record.raw), rawHash: m.next.record.hash, updatedAt: now,
+    }
+    const { billId: _id, ...update } = values
+    return [db.insert(providerRecords).values(values).onConflictDoUpdate({ target: providerRecords.billId, set: update })]
+  })
+  for (let i = 0; i < stmts.length; i += 200) await db.batch(stmts.slice(i, i + 200) as [any, ...any[]])
+
+  // The bills an instance tracks go first, so they don't wait behind the rest.
+  const ordered = [...plan.moved].filter(m => toSession.has(m.old.billId)).sort((a, b) => Number(b.old.tracked) - Number(a.old.tracked))
+  const queue = ingestQueueFor(plan.to, env)
+  for (let i = 0; i < ordered.length; i += 100) {
+    await queue.sendBatch(ordered.slice(i, i + 100).map(m => ({
+      body: m.old.tracked ? { billId: m.old.billId, queuedBy: plan.to.id } : { billId: m.old.billId, firstIngestFor: plan.to.id },
+    })))
+  }
+  const tracked = ordered.filter(m => m.old.tracked).length
+  return { skipped: true, ingestsQueued: ordered.length, tracked, untracked: ordered.length - tracked, sessionsSyncOff }
 }
 
 /** The slugs a confirmed cutover left, read back. */
@@ -825,6 +885,9 @@ export async function applyUndo(env: Env, db: Db, plan: UndoPlan): Promise<void>
       .bind(id, s.prior, s.sineDie, s.sessionId)),
     d1.prepare(`UPDATE sessions SET prior = 1, sine_die = 1 WHERE state = ?2 AND provider = ?3 AND ${undone}`)
       .bind(id, cutover.state, to.id),
+    // The sync a `?sync=false` confirm switched off comes back on, for those sessions only.
+    d1.prepare(`UPDATE sessions SET sync_enabled = 1 WHERE session_id IN (SELECT value FROM json_each(?2)) AND sync_enabled = 0 AND ${undone}`)
+      .bind(id, cutover.syncOffJson),
     // The slugs the cutover swapped go back: the new session gives up the plain one, and the old session takes it.
     // A session whose slug isn't the one the cutover gave it is left alone. A new session that held none, or whose
     // earlier slug another session has taken since, waits for the next slug assignment, which finds the plain slug taken.
