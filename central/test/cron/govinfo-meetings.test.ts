@@ -2260,6 +2260,21 @@ describe('before GovInfo owns US (#913)', () => {
     expect((await db().select().from(schema.bills).where(eq(schema.bills.billId, HB43)).get())?.carriedFrom).toBeNull()
   })
 
+  it('carries a moved bill\'s LegiScan hearing over on a first ingest queued by a cutover confirmed without its sync', async () => {
+    await seedLegiscanUs()
+    await syncCalendar()
+    const run = makeRun()
+    const res = await seam.central('POST', '/admin/state-providers/US/cutover?confirm=true&sync=false', run, { provider: 'govinfo' })
+    expect(res.status, await res.clone().text()).toBe(200)
+    expect(((await res.json()) as any).sync).toMatchObject({ skipped: true })
+    const queued = seam.queuedIds(run)
+    expect(queued).toContain(HB43)
+    for (const m of await seam.ingest(queued)) expect(m.retry).not.toHaveBeenCalled()
+    const rows = await db().select().from(schema.billCalendar).where(eq(schema.billCalendar.billId, HB43)).all()
+    expect(rows.find(r => r.id === 'ls-oct23')).toMatchObject({ cancelledAt: null, identityKey: '1|hearing on h.r. 43', eventId: UPCOMING })
+    expect((await db().select().from(schema.bills).where(eq(schema.bills.billId, HB43)).get())?.carriedFrom).toBeNull()
+  })
+
   it('syncs the body calendar as before once GovInfo owns US', async () => {
     await seedLegiscanUs()
     await db().delete(schema.billCalendar)

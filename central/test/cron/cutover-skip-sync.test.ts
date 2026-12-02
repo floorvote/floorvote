@@ -127,7 +127,7 @@ describe('a cutover confirmed without its first sync', () => {
     expect(byBill.get(UNTRACKED_B)).toMatchObject({ firstIngestFor: 'govinfo' })
   })
 
-  it('lets each queued ingest run on its stored record, taking GovInfo's detail and sending the tracked bill no changes', async () => {
+  it('lets each queued ingest run on its stored record, taking the GovInfo detail and sending the tracked bill no changes', async () => {
     const run = seam.makeRun()
     expect((await cutover('?confirm=true&sync=false', run)).status).toBe(200)
     for (const m of await consume(seam.queued(run), run)) expect(m.retry, JSON.stringify(m.body)).not.toHaveBeenCalled()
