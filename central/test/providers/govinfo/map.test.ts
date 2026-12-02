@@ -31,7 +31,7 @@ describe('the GovInfo field inventory', () => {
   })
 
   it('feeds every extra the vocabulary declares', () => {
-    expect(Object.keys(vocabulary.extras ?? {}).sort()).toEqual(['costEstimate', 'policyArea', 'publicLaw', 'summary'])
+    expect(Object.keys(vocabulary.extras ?? {}).sort()).toEqual(['policyArea', 'publicLaw', 'summary'])
     expect(unfedExtras(vocabulary, billInventory)).toEqual([])
   })
 

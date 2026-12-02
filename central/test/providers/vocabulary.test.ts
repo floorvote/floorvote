@@ -103,11 +103,11 @@ describe('the codes each provider writes', () => {
     expect(Object.values(statuses).filter(s => s.terminal).map(s => s.label)).toEqual(['Became law', 'Agreed to'])
   })
 
-  it('declares the four GovInfo bill types and the four extras later tickets fill', () => {
+  it('declares the four GovInfo bill types and the three extras later tickets fill', () => {
     const v = getProvider('govinfo').vocabulary
     expect(Object.keys(v.billTypes).sort()).toEqual(['B', 'CR', 'JR', 'R'])
     expect(Object.fromEntries(Object.entries(v.extras ?? {}).map(([k, e]) => [k, e.display]))).toEqual({
-      summary: 'text', publicLaw: 'identifier', policyArea: 'text', costEstimate: 'link',
+      summary: 'text', publicLaw: 'identifier', policyArea: 'text',
     })
   })
 
@@ -225,6 +225,10 @@ describe('where each provider\'s extras go on the bill page', () => {
       meta: ['lawNumber', 'actNumber', 'resolutionNumber', 'requestedBy', 'lawEffective', 'withdrawnBy'],
       detail: ['commentCommittees'], flag: [], panel: [],
     })
+  })
+
+  it('declares GovInfo\'s public law number and policy area as meta, and its CRS summary in the panel', () => {
+    expect(placements('govinfo')).toEqual({ meta: ['publicLaw', 'policyArea'], detail: [], flag: [], panel: ['summary'] })
   })
 
   it('no longer declares the ten DC dates that repeat the timeline', () => {
