@@ -554,6 +554,8 @@ export const cutovers = sqliteTable('cutovers', {
   toProvider:   text('to_provider').notNull(),
   /** The losing provider's sessions in the state and their flags before the cutover ended them, for an undo. */
   sessionsJson: text('sessions_json').notNull().default('[]'),
+  /** The session slugs the cutover swapped (CutoverPlan.slugSwaps), for an undo. */
+  slugSwapsJson: text('slug_swaps_json').notNull().default('[]'),
   createdAt:    text('created_at').notNull().default(sql`(datetime('now'))`),
   undoneAt:     text('undone_at'),
 }, (t) => [index('idx_cutovers_state').on(t.state, t.createdAt)])
