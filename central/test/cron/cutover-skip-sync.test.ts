@@ -127,7 +127,7 @@ describe('a cutover confirmed without its first sync', () => {
     expect(byBill.get(UNTRACKED_B)).toMatchObject({ firstIngestFor: 'govinfo' })
   })
 
-  it('lets each queued ingest run on its stored record, ending carried_from and sending the tracked bill no changes', async () => {
+  it('lets each queued ingest run on its stored record, taking GovInfo's detail and sending the tracked bill no changes', async () => {
     const run = seam.makeRun()
     expect((await cutover('?confirm=true&sync=false', run)).status).toBe(200)
     for (const m of await consume(seam.queued(run), run)) expect(m.retry, JSON.stringify(m.body)).not.toHaveBeenCalled()
@@ -151,7 +151,7 @@ describe('a cutover confirmed without its first sync', () => {
     const res = await cutover('?confirm=true&sync=false')
     const body = await res.json() as any
     expect(res.status).toBe(200)
-    expect(body.sync).toEqual({ skipped: true, ingestsQueued: 3, tracked: 1, untracked: 2 })
+    expect(body.sync).toEqual({ skipped: true, ingestsQueued: 3, tracked: 1, untracked: 2, sessionsSyncOff: 1 })
     expect(body.bills.matched).toBe(3)
   })
 
@@ -193,6 +193,31 @@ describe('a cutover confirmed without its first sync', () => {
   })
 })
 
+describe('after a cutover confirmed without its first sync', () => {
+  it('leaves the new provider\'s session with its sync off', async () => {
+    expect((await cutover('?confirm=true&sync=false')).status).toBe(200)
+    expect(await count("SELECT COUNT(*) AS n FROM sessions WHERE provider = 'govinfo' AND sync_enabled = 1")).toBe(0)
+    expect(await count("SELECT COUNT(*) AS n FROM sessions WHERE provider = 'govinfo' AND sync_enabled = 0")).toBe(1)
+  })
+
+  it('syncs nothing new at a scheduled full pass', async () => {
+    const confirm = seam.makeRun()
+    expect((await cutover('?confirm=true&sync=false', confirm)).status).toBe(200)
+    const scheduled = seam.makeRun()
+    await seam.sync(scheduled) // the hourly sync, at 5 ET, a full-pass hour
+    expect(await billCount()).toBe(HELD.length)
+    expect(seam.queued(scheduled)).toEqual([])
+    expect(seam.sentToTenant(scheduled)).toEqual([])
+  })
+
+  it('brings in the whole state once an operator switches the session\'s sync back on', async () => {
+    expect((await cutover('?confirm=true&sync=false')).status).toBe(200)
+    await env.DB.prepare("UPDATE sessions SET sync_enabled = 1 WHERE provider = 'govinfo'").run()
+    await seam.sync()
+    expect(await billCount()).toBe(snapshotSize)
+  })
+})
+
 describe('a cutover confirmed as before', () => {
   it('runs its first sync, which brings every bill the snapshot lists', async () => {
     const run = seam.makeRun()
@@ -203,6 +228,11 @@ describe('a cutover confirmed as before', () => {
     expect(body.sync.skipped).toBeUndefined()
     expect(await billCount()).toBe(snapshotSize)
     expect(seam.queuedIds(run)).toEqual(expect.arrayContaining(HELD))
+  })
+
+  it('leaves the new provider\'s sessions with their sync on', async () => {
+    expect((await cutover('?confirm=true')).status).toBe(200)
+    expect(await count("SELECT COUNT(*) AS n FROM sessions WHERE provider = 'govinfo' AND sync_enabled = 0")).toBe(0)
   })
 
   it('takes any value but "false" for the default', async () => {
