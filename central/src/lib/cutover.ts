@@ -622,6 +622,22 @@ function clearStatements(d1: D1Database, billIds: string, binds: unknown[]): D1P
 }
 
 /**
+ * Whether a bill's texts, supplements, and votes are still those of the
+ * provider a cutover moved it off, which its first ingest from its new
+ * provider replaces (#1089). Their links and ids mean nothing to the new
+ * provider, so nothing downloads them. Not so once an undo has moved the bill
+ * back to the provider that wrote them (`carried_from` is then its own), nor
+ * while a first ingest waits for a calendar (`carried_waits` set): that one
+ * has written the new provider's own.
+ */
+export function holdsForeignDocuments(row: { provider: string; carriedFrom: string | null; carriedWaits: number | null }): boolean {
+  return row.carriedFrom !== null && row.carriedFrom !== row.provider && row.carriedWaits === null
+}
+
+/** `holdsForeignDocuments`, as a condition on `bills`. */
+export const holdsForeignDocumentsSql = sql`(${bills.carriedFrom} IS NOT NULL AND ${bills.carriedFrom} <> ${bills.provider} AND ${bills.carriedWaits} IS NULL)`
+
+/**
  * Clear what a bill's previous provider wrote that the ingest wouldn't
  * replace, in one batch. A cutover leaves a moved bill's documents and votes
  * as they are, so the first ingest after it runs this before it writes its

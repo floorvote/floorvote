@@ -561,7 +561,7 @@ export async function applyMasterList(
       const alreadyMatchedAndChanged = newMatchType !== null && billChanged
       // A tracked bill a cutover (or an undo) moved here gets its first ingest
       // from this provider whatever its change hash says, which replaces the
-      // documents the move cleared (lib/cutover.ts). That covers a bill whose
+      // documents the move kept (lib/cutover.ts). That covers a bill whose
       // keyword match the new title loses, and a bill an undo moved back
       // before the other provider ingested it, whose change hash is still this
       // provider's. It's queued each pass until that ingest clears carried_from.
