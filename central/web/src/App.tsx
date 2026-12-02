@@ -3,12 +3,10 @@ import { AuthProvider, useAuth } from './lib/auth'
 import Login from './pages/Login'
 import Layout from './components/Layout'
 import Overview from './pages/Overview'
-import Sync from './pages/Sync'
 import States from './pages/States'
 import Tenants from './pages/Tenants'
 import TenantDetail from './pages/TenantDetail'
 import Adoption from './pages/Adoption'
-import Settings from './pages/Settings'
 import Budget from './pages/Budget'
 import DashVerify from './pages/DashVerify'
 import Profile from './pages/Profile'
@@ -21,13 +19,13 @@ function Gate() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<Overview />} />
-        <Route path="/sync" element={<Sync />} />
         <Route path="/states" element={<States />} />
         <Route path="/adoption" element={<Adoption />} />
         <Route path="/tenants" element={<Tenants />} />
         <Route path="/tenants/:id" element={<TenantDetail />} />
-        <Route path="/settings" element={<Settings />} />
         <Route path="/budget" element={<Budget />} />
+        <Route path="/sync" element={<Navigate to="/states?tab=sync-log" replace />} />
+        <Route path="/settings" element={<Navigate to="/states" replace />} />
         <Route path="/ops-health" element={<Navigate to="/tenants" replace />} />
         <Route path="/unknown-logins" element={<Navigate to="/tenants?tab=logins" replace />} />
         <Route path="/profile" element={<Profile />} />

@@ -341,28 +341,99 @@ describe('health: stalled AI analysis', () => {
   })
 })
 
-describe('removed checks', () => {
-  it('GET /admin/dash/sync/states marks a state without a live session not stale, however old its last sync', async () => {
+describe('GET /admin/dash/states: stale is the health rule, in one place', () => {
+  const stateRows = async (): Promise<any[]> => {
+    const res = await app.fetch(new Request('http://central/admin/dash/states', { headers: AUTH }), TEST_ENV)
+    expect(res.status).toBe(200)
+    return ((await res.json()) as any).data.states
+  }
+  const staleOf = async (state: string) => (await stateRows()).find(r => r.state === state).schedule.stale
+  const warnedStates = async () => (await warnings()).filter(w => w.kind === 'state_sync').map(w => decodeURIComponent(w.link.split('state=')[1]))
+
+  it('is not stale for a state with no live session, however old its last pass', async () => {
+    await tenant('cov')
     const s = await session('AA', { sineDie: 1 })
     await pass(s, 'AA', 400 * H)
-    const res = await app.fetch(new Request('http://central/admin/dash/sync/states', { headers: AUTH }), TEST_ENV)
-    const aa = ((await res.json()) as any).data.states.find((r: any) => r.state === 'AA')
-    expect(aa.stale).toBe(false)
+    expect(await staleOf('AA')).toBe(false)
   })
 
-  it('GET /admin/dash/sync/states marks a live state with no pass in 48 hours stale', async () => {
+  it('is not stale for a state whose live session no active tenant covers, however old its last pass', async () => {
+    await tenant('cov', { stateCoverage: '["BB"]' })
+    const s = await session('AA')
+    await pass(s, 'AA', 400 * H)
+    await pass(await session('BB'), 'BB', H)
+    expect(await staleOf('AA')).toBe(false)
+    expect(await warnedStates()).toEqual([])
+  })
+
+  it('is not stale for a state only an inactive tenant covers', async () => {
+    await tenant('off', { active: false })
+    const s = await session('AA')
+    await pass(s, 'AA', 400 * H)
+    expect(await staleOf('AA')).toBe(false)
+  })
+
+  it('is stale for a live covered state with no successful pass in 48 hours, as the health warning says', async () => {
     await tenant('cov')
     const s = await session('AA')
     await pass(s, 'AA', 100 * H)
-    const res = await app.fetch(new Request('http://central/admin/dash/sync/states', { headers: AUTH }), TEST_ENV)
-    expect(((await res.json()) as any).data.states.find((r: any) => r.state === 'AA').stale).toBe(true)
+    expect(await staleOf('AA')).toBe(true)
+    expect(await warnedStates()).toEqual(['AA'])
   })
 
-  it('GET /admin/dash/states marks a state without a live session not stale', async () => {
-    const s = await session('AA', { sineDie: 1 })
+  it('is stale when the last three passes failed, though a pass finished a day ago', async () => {
+    await tenant('cov')
+    const s = await session('AA')
+    await pass(s, 'AA', 30 * H)
+    await pass(s, 'AA', 3 * H, 'failed'); await pass(s, 'AA', 2 * H, 'failed'); await pass(s, 'AA', H, 'failed')
+    expect(await staleOf('AA')).toBe(true)
+    expect(await warnedStates()).toEqual(['AA'])
+  })
+
+  it('is not stale after one failed pass that followed a good one', async () => {
+    await tenant('cov')
+    const s = await session('AA')
+    await pass(s, 'AA', 3 * H)
+    await pass(s, 'AA', H, 'failed')
+    expect(await staleOf('AA')).toBe(false)
+    expect(await warnedStates()).toEqual([])
+  })
+
+  it('is stale for a live covered state that never synced, as the health warning says', async () => {
+    await tenant('cov')
+    await session('AA')
+    expect(await staleOf('AA')).toBe(true)
+    expect(await warnedStates()).toEqual(['AA'])
+  })
+
+  it('is not stale for a live session of a provider that does not own the state', async () => {
+    await tenant('cov')
+    await db().insert(schema.stateProviders).values({ state: 'AA', provider: 'lims', claimedAt: ago(30 * H * 24) } as any)
+    const s = await session('AA', { provider: 'legiscan' })
     await pass(s, 'AA', 400 * H)
-    const res = await app.fetch(new Request('http://central/admin/dash/states', { headers: AUTH }), TEST_ENV)
-    expect(((await res.json()) as any).data.states.find((r: any) => r.state === 'AA').schedule.stale).toBe(false)
+    expect(await staleOf('AA')).toBe(false)
+    expect(await warnedStates()).toEqual([])
+  })
+
+  it('agrees with /health on every state of a mixed set', async () => {
+    await tenant('cov', { stateCoverage: '["AA","BB","CC","EE"]' })
+    const fresh = await session('AA'); await pass(fresh, 'AA', H)
+    const old = await session('BB'); await pass(old, 'BB', 100 * H)
+    const uncovered = await session('DD'); await pass(uncovered, 'DD', 300 * H)
+    const concluded = await session('CC', { sineDie: 1 }); await pass(concluded, 'CC', 300 * H)
+    const failing = await session('EE')
+    await pass(failing, 'EE', 30 * H)
+    await pass(failing, 'EE', 3 * H, 'failed'); await pass(failing, 'EE', 2 * H, 'failed'); await pass(failing, 'EE', H, 'failed')
+    const stale = (await stateRows()).filter(r => r.schedule.stale).map(r => r.state).sort()
+    expect(stale).toEqual(['BB', 'EE'])
+    expect((await warnedStates()).sort()).toEqual(stale)
+  })
+})
+
+describe('the Sync page\'s own states endpoint is gone', () => {
+  it('GET /admin/dash/sync/states is not routed', async () => {
+    const res = await app.fetch(new Request('http://central/admin/dash/sync/states', { headers: AUTH }), TEST_ENV)
+    expect(res.status).toBe(404)
   })
 })
 

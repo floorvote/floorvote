@@ -6,7 +6,6 @@ import { clearDb } from '../helpers/migrations'
 import { CALL_LOG_RETENTION_DAYS, pruneCallLogs } from '../../src/lib/pruneCallLogs'
 import { legiscanCallsThisMonth } from '../../src/lib/legiscanBudget'
 import { loadStateRows } from '../../src/lib/stateRows'
-import { app } from '../../src/index'
 
 // 2026-10-14 15:30:00 UTC. The cutoff is that moment CALL_LOG_RETENTION_DAYS back.
 const NOW = new Date('2026-10-14T15:30:00Z')
@@ -190,12 +189,8 @@ describe('pruneCallLogs: a session\'s newest pass is kept', () => {
   const sessionRow = (sessionId: number, state: string) => env.DB.prepare(
     `INSERT INTO sessions (session_id, state_id, state, year_start, year_end, session_tag, session_title, session_name, provider)
      VALUES (?, 1, ?, 2026, 2026, '', 'Regular', ?, 'legiscan')`).bind(sessionId, state, `${state} 2026`).run()
-  const syncStates = async () => {
-    const res = await app.fetch(new Request('http://central/admin/dash/sync/states', { headers: { Authorization: 'Bearer sek' } }), { ...env, ADMIN_SECRET: 'sek' } as any)
-    return (await res.json() as any).data.states as { state: string; lastSyncedAt: string | null }[]
-  }
 
-  it('keeps the only pass of a state whose last pass is 200 days old, on the States page and the Sync page', async () => {
+  it('keeps the only pass of a state whose last pass is 200 days old, on the States page', async () => {
     await sessionRow(1, 'RI')
     await ticks([['RI', 1, daysAgo(200)]])
     const r = await pruneCallLogs(db(), NOW)
@@ -203,7 +198,6 @@ describe('pruneCallLogs: a session\'s newest pass is kept', () => {
     expect(await tickTimes()).toEqual([daysAgo(200)])
     const ri = (await loadStateRows(db(), { ...env, LIMS_API_KEY: 'k' } as any, NOW)).find(x => x.state === 'RI')!
     expect(ri.schedule.lastPass).toMatchObject({ billsChecked: 3 })
-    expect((await syncStates()).find(x => x.state === 'RI')!.lastSyncedAt).toBe(daysAgo(200))
   })
 
   it('with an old and a new pass of one session, deletes only the old one', async () => {

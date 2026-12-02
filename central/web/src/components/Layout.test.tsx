@@ -56,9 +56,10 @@ describe('central Layout nav', () => {
     expect(current.map(a => a.textContent)).toEqual(['Tenants'])
   })
 
-  it('marks no nav link current on a retired page that is still reachable', () => {
-    renderAt('/sync')
-    expect(navLinks().filter(a => a.getAttribute('aria-current') === 'page')).toEqual([])
+  it('marks States current on its Sync log tab', () => {
+    renderAt('/states?tab=sync-log')
+    const current = navLinks().filter(a => a.getAttribute('aria-current') === 'page')
+    expect(current.map(a => a.textContent)).toEqual(['States'])
   })
 })
 

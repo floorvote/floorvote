@@ -17,11 +17,13 @@ vi.mock('./pages/DashVerify', () => stub('DashVerify'))
 vi.mock('./pages/Overview', () => stub('Overview'))
 vi.mock('./pages/Adoption', () => stub('Adoption'))
 vi.mock('./pages/TenantDetail', () => stub('TenantDetail'))
-vi.mock('./pages/States', () => stub('States'))
+// The States stub reports its address too, so the retired Sync and Settings redirects can be checked.
+vi.mock('./pages/States', async () => {
+  const { useLocation } = await import('react-router-dom')
+  return { default: () => { const l = useLocation(); return <div>States page <span data-testid="at">{l.pathname}{l.search}</span></div> } }
+})
 vi.mock('./pages/Budget', () => stub('Budget'))
 vi.mock('./pages/Profile', () => stub('Profile'))
-vi.mock('./pages/Sync', () => stub('Sync'))
-vi.mock('./pages/Settings', () => stub('Settings'))
 
 import App from './App'
 
@@ -31,14 +33,6 @@ describe('App routes', () => {
   it('redirects an unknown address to Overview', () => {
     at('/no/such/page')
     expect(screen.getByText('Overview page')).toBeInTheDocument()
-  })
-
-  it.each([
-    ['/sync', 'Sync'],
-    ['/settings', 'Settings'],
-  ])('still renders the retired page at %s', (path, label) => {
-    at(path)
-    expect(screen.getByText(`${label} page`)).toBeInTheDocument()
   })
 
   it.each([
@@ -71,5 +65,25 @@ describe('retired Ops health and Unknown logins addresses', () => {
     const pages = Object.keys(import.meta.glob('./pages/*.tsx'))
     expect(pages).not.toContain('./pages/OpsHealth.tsx')
     expect(pages).not.toContain('./pages/UnknownLogins.tsx')
+  })
+})
+
+describe('retired Sync and Settings addresses', () => {
+  it('sends /sync to States with the Sync log tab open', () => {
+    at('/sync')
+    expect(screen.getByText('States page')).toBeInTheDocument()
+    expect(screen.getByTestId('at').textContent).toBe('/states?tab=sync-log')
+  })
+
+  it('sends /settings to States', () => {
+    at('/settings')
+    expect(screen.getByText('States page')).toBeInTheDocument()
+    expect(screen.getByTestId('at').textContent).toBe('/states')
+  })
+
+  it('no longer has page modules for Sync or Settings', () => {
+    const pages = Object.keys(import.meta.glob('./pages/*.tsx'))
+    expect(pages).not.toContain('./pages/Sync.tsx')
+    expect(pages).not.toContain('./pages/Settings.tsx')
   })
 })
