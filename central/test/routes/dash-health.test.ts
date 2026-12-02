@@ -60,6 +60,12 @@ describe('GET /admin/dash/health: access', () => {
 })
 
 describe('health: state sync', () => {
+  // An active tenant covering the states used below, with a fresh stats pull so it raises nothing itself.
+  beforeEach(async () => {
+    await tenant('cov', { stateCoverage: '["AA","BB"]' })
+    await stats('cov', H)
+  })
+
   it('returns no warning for a state whose only sessions are concluded, however old its last sync', async () => {
     const s = await session('AA', { sineDie: 1 })
     await pass(s, 'AA', 400 * H)
@@ -156,6 +162,57 @@ describe('health: state sync', () => {
     expect(await warnings()).toEqual([])
   })
 
+  it('returns no warning for a live session in a state covered only by an inactive tenant', async () => {
+    await db().delete(schema.tenantStats); await db().delete(schema.tenants)
+    await tenant('off', { active: false, stateCoverage: '["AA"]' })
+    const s = await session('AA', { lastSyncedAt: ago(400 * H) })
+    await pass(s, 'AA', 400 * H)
+    expect(await warnings()).toEqual([])
+  })
+
+  it('returns no warning for a live session in a state no tenant covers', async () => {
+    const s = await session('CC', { lastSyncedAt: ago(400 * H) })
+    await pass(s, 'CC', 400 * H)
+    expect(await warnings()).toEqual([])
+  })
+
+  it('warns for the same stale state once an active tenant covers it', async () => {
+    const s = await session('AA', { lastSyncedAt: ago(400 * H) })
+    await pass(s, 'AA', 400 * H)
+    expect(await warnings()).toHaveLength(1)
+  })
+
+  it('warns for any state with a live session when an active tenant covers every state', async () => {
+    await db().delete(schema.tenantStats); await db().delete(schema.tenants)
+    await tenant('all', { stateCoverage: '["*"]' }); await stats('all', H)
+    const s = await session('CC', { lastSyncedAt: ago(400 * H) })
+    await pass(s, 'CC', 400 * H)
+    const w = await warnings()
+    expect(w).toHaveLength(1)
+    expect(w[0].link).toBe('/states?state=CC')
+  })
+
+  it('ignores a live session whose provider does not own the state', async () => {
+    const s = await session('AA', { provider: 'lims', lastSyncedAt: ago(400 * H) })
+    await pass(s, 'AA', 400 * H)
+    expect(await warnings()).toEqual([])
+  })
+
+  it('counts a session of the provider a state is claimed by', async () => {
+    await db().insert(schema.stateProviders).values({ state: 'AA', provider: 'lims' } as any)
+    const s = await session('AA', { provider: 'lims', lastSyncedAt: ago(400 * H) })
+    await pass(s, 'AA', 400 * H)
+    expect(await warnings()).toHaveLength(1)
+  })
+
+  it('says a covered live session with no successful pass ever has never had one', async () => {
+    await session('AA')
+    const w = await warnings()
+    expect(w).toHaveLength(1)
+    expect(w[0].sentence).toContain('never had a successful sync pass')
+    expect(w[0].sentence).not.toMatch(/48 hours/)
+  })
+
   it('lists states in alphabetical order', async () => {
     const b = await session('BB'); const a = await session('AA')
     await pass(b, 'BB', 90 * H); await pass(a, 'AA', 90 * H)
@@ -189,8 +246,8 @@ describe('health: stats pull', () => {
   it('returns no warning for an inactive tenant with old stats and no deliveries', async () => {
     await tenant('off', { active: false, lastSeenAt: ago(300 * H) })
     await stats('off', 300 * H, 4, 90)
-    await session('AA')
-    await db().update(schema.sessions).set({ lastSyncedAt: ago(H) })
+    const s = await session('AA', { lastSyncedAt: ago(400 * H) })
+    await pass(s, 'AA', 400 * H)
     expect(await warnings()).toEqual([])
   })
 
@@ -253,6 +310,23 @@ describe('health: stalled AI analysis', () => {
     expect(await warnings()).toEqual([])
   })
 
+  it('leaves a tenant out of the stalled warning when its latest pull is past the stats threshold', async () => {
+    await tenant('a'); await tenant('b')
+    await stats('a', 60 * H, 3, 50)
+    await stats('b', 2 * H, 2, 30)
+    const w = await warnings()
+    expect(w.map(x => x.kind)).toEqual(['ai_stalled', 'stats_pull'])
+    expect(w[0].sentence).toContain('Tenant b')
+    expect(w[0].sentence).not.toContain('Tenant a')
+    expect(w[0].link).toBe('/tenants/b')
+  })
+
+  it('raises only the stats warning for a lone tenant whose stalled row is past the stats threshold', async () => {
+    await tenant('a')
+    await stats('a', 60 * H, 3, 50)
+    expect((await warnings()).map(x => x.kind)).toEqual(['stats_pull'])
+  })
+
   it('ignores an inactive tenant\'s stalled bills', async () => {
     await tenant('off', { active: false })
     await stats('off', 2 * H, 9, 200)
@@ -277,6 +351,7 @@ describe('removed checks', () => {
   })
 
   it('GET /admin/dash/sync/states marks a live state with no pass in 48 hours stale', async () => {
+    await tenant('cov')
     const s = await session('AA')
     await pass(s, 'AA', 100 * H)
     const res = await app.fetch(new Request('http://central/admin/dash/sync/states', { headers: AUTH }), TEST_ENV)

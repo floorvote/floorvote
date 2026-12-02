@@ -7,7 +7,7 @@ import { DEFAULT_RAW_HOURS_ET, defaultFullHours } from '../lib/sync-schedule'
 import { findProvider } from '../providers'
 import { isSnapshotProvider } from '../cron/sync-snapshots'
 import { getSettingNumber } from '../lib/settings'
-import { nowDb } from '../lib/dbTime'
+import { nowDb, dbToMs } from '../lib/dbTime'
 import { fetchAiUsage } from '../lib/aiGatewayAnalytics'
 import { legiscanCallsOnly, legiscanCallsThisMonth, monthStartDb } from '../lib/legiscanBudget'
 import { resolveTenantRpc } from '../lib/tenantRpc'
@@ -726,10 +726,6 @@ dashRoutes.get('/activity', async (c) => {
   })
 })
 
-// Detailed bill_change_log entries attributed to a single sync tick.
-// The sync_tick writes its row right after queuing changed bills, but bill_change_log entries
-// are written *later* by the ingestor consumer as each queued bill is processed. So changes from
-// this sync land in the window AFTER syncedAt, bounded by the next sync of the same session.
 /**
  * The warnings an operator should act on, each `{ kind, sentence, link }`, where `link` is an admin
  * app path to the evidence. Three kinds, each shown once:
@@ -750,11 +746,12 @@ dashRoutes.get('/health', async (c) => {
     const seen = latest.get(r.tenantId)
     if (!seen || r.pulledAt > seen.pulledAt) latest.set(r.tenantId, r)
   }
-  const hoursSince = (iso: string): number => (nowMs - new Date(/[zZ]$/.test(iso) ? iso : iso.replace(' ', 'T') + 'Z').getTime()) / 3_600_000
+  const hoursSince = (iso: string): number => (nowMs - dbToMs(iso)) / 3_600_000
 
   const stuck = tenants
     .map(t => ({ t, row: latest.get(t.tenantId) }))
-    .filter(({ row }) => row && Number(row.billsAiStalledOldestHours) > STALLED_AI_STUCK_HOURS)
+    // A row past the stats threshold is the stats_pull warning's to report, not this one's.
+    .filter(({ row }) => row && hoursSince(row.pulledAt) <= STALE_HOURS.statsPull && Number(row.billsAiStalledOldestHours) > STALLED_AI_STUCK_HOURS)
   if (stuck.length > 0) {
     const total = stuck.reduce((n, { row }) => n + Number(row!.billsAiStalled), 0)
     const oldestDays = Math.floor(Math.max(...stuck.map(({ row }) => Number(row!.billsAiStalledOldestHours))) / 24)
@@ -773,7 +770,9 @@ dashRoutes.get('/health', async (c) => {
       kind: 'state_sync',
       sentence: h.failedRun
         ? `${h.state}: the last three sync passes failed`
-        : `${h.state}: no successful sync pass in ${STALE_HOURS.stateSync} hours`,
+        : h.lastOkAt === null
+          ? `${h.state} has never had a successful sync pass`
+          : `${h.state}: no successful sync pass in ${STALE_HOURS.stateSync} hours`,
       link: `/states?state=${encodeURIComponent(h.state)}`,
     })
   }
@@ -843,11 +842,8 @@ dashRoutes.get('/ops-health', async (c) => {
     }
   }
 
-  // Sessions that are still in progress (not sine die) and actually being
-  // synced — the only states a tenant could realistically receive bills from
-  // right now. Fetched once and shared by both the per-tenant expectsBills
-  // check below and the per-state sync staleness at the bottom of this
-  // handler, rather than querying schema.sessions twice for the same rows.
+  // Sessions still in progress (not sine die) and being synced. Shared by the per-tenant expectsBills
+  // below and the per-state last sync at the bottom of this handler.
   const activeSessions = await db.select().from(schema.sessions).where(eq(schema.sessions.sineDie, 0)).all()
   const lastSyncByState = new Map<string, string | null>()
   for (const s of activeSessions) {
@@ -870,16 +866,13 @@ dashRoutes.get('/ops-health', async (c) => {
     // dash.ts:117 and :511 — fall back to [] on malformed JSON.
     let coverage: string[] = []
     try { coverage = JSON.parse(t.stateCoverage ?? '[]') } catch {}
-    // A tenant can only expect bills from a state whose legislature is
-    // currently in session and being synced — a sine-die state has no bills
-    // being introduced, so "no bills delivered" there is a false alarm, not
-    // a problem. Do NOT simplify this back to an unconditional check: a
-    // healthy, out-of-session tenant must read OK, not stale.
+    // Whether any covered state is in session and being synced. Not a health check: it only feeds the
+    // page's "(out of session)" label.
     const expectsBills = coverage.includes('*')
       ? inSessionStates.size > 0
       : coverage.some(s => inSessionStates.has(s))
 
-    // A timestamp missing entirely (never delivered/pulled/seen) has no age of
+    // A stats pull timestamp that is missing has no age of
     // its own to report — fall back to how long the tenant has existed, so the
     // sentence still says something true rather than "N days" with no N.
     const daysSince = (iso: string | null): number => {
@@ -925,6 +918,10 @@ dashRoutes.get('/ops-health', async (c) => {
   })
 })
 
+// Detailed bill_change_log entries attributed to a single sync tick.
+// The sync_tick writes its row right after queuing changed bills, but bill_change_log entries
+// are written *later* by the ingestor consumer as each queued bill is processed. So changes from
+// this sync land in the window AFTER syncedAt, bounded by the next sync of the same session.
 dashRoutes.get('/sync/ticks/:id/changes', async (c) => {
   const db = drizzle(c.env.DB, { schema })
   const id = Number(c.req.param('id'))
