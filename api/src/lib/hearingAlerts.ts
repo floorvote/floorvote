@@ -118,6 +118,14 @@ async function movedFrom(db: AppDb, e: { eventId: string; billId: string; record
   return was.date ? { date: was.date, time: was.time } : null
 }
 
+/** The bill ids of an agenda change, or none for a value that isn't a JSON list of strings. */
+function parseIds(raw: string | null): string[] {
+  try {
+    const v = JSON.parse(raw ?? '[]')
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+  } catch { return [] }
+}
+
 /** A time zone name the runtime knows, else null. */
 function validZone(zone: string | null): string | null {
   if (!zone) return null
@@ -159,7 +167,8 @@ export type HearingAlertsResult = { recipients: number; sent: number; failed: nu
  * it back on sends nothing stale. Never runs on a demo.
  *
  * A posted meeting (a body event) follows the same rules, read from the `body_event_changes` rows the body event sync
- * writes, in the meeting's own time zone, when its agenda names a bill the calendar shows (see below).
+ * writes, in the meeting's own time zone, when its agenda names a bill the calendar shows (see below). Bills that
+ * join the agenda of a meeting already posted alert on their own, naming only those bills.
  *
  * Nothing claims the window before sending: two runs at once (a duplicated cron
  * fire) would both send. That errs toward a duplicate over a lost alert, as does
@@ -303,7 +312,7 @@ export async function runHearingAlerts(env: Env, db: AppDb, opts: { now?: Date }
   const bodyRows = recipients.length === 0 ? [] : await db
     .select({
       rowid: sql<number>`${bodyEventChanges}.rowid`, type: bodyEventChanges.type, recordedAt: bodyEventChanges.createdAt,
-      changeDate: bodyEventChanges.date, changeTime: bodyEventChanges.time, prevDate: bodyEventChanges.prevDate, prevTime: bodyEventChanges.prevTime,
+      billIds: bodyEventChanges.billIds, changeDate: bodyEventChanges.date, changeTime: bodyEventChanges.time, prevDate: bodyEventChanges.prevDate, prevTime: bodyEventChanges.prevTime,
       eventId: calendarEvents.id, uid: calendarEvents.uid, status: calendarEvents.status, date: calendarEvents.date, time: calendarEvents.time,
       location: calendarEvents.location, description: calendarEvents.description, kind: calendarEvents.kind, timezone: calendarEvents.timezone,
     })
@@ -329,11 +338,13 @@ export async function runHearingAlerts(env: Env, db: AppDb, opts: { now?: Date }
     }
   }
   for (const r of bodyRows) {
-    const named = agenda.get(r.eventId)
+    // An agenda change names the bills that joined an event already posted: the others were told of when it was.
+    const joined = r.type === 'agenda' ? new Set<string>(parseIds(r.billIds)) : null
+    const named = agenda.get(r.eventId)?.filter(b => !joined || joined.has(b.id))
     if (!named?.length) continue
     const zone = validZone(r.timezone) ?? zoneFor(env.STATE || null, fallbackZone)
     const e = classify({
-      type: r.type, recordedAt: r.recordedAt, zone, row: r, said: { date: r.changeDate, time: r.changeTime },
+      type: r.type === 'agenda' ? 'added' : r.type, recordedAt: r.recordedAt, zone, row: r, said: { date: r.changeDate, time: r.changeTime },
       moved: r.prevDate ? { date: r.prevDate, time: r.prevTime } : null,
     })
     if (!e) continue

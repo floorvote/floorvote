@@ -1,3 +1,4 @@
+import type { BatchItem as DrizzleBatchItem } from 'drizzle-orm/batch'
 import { and, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm'
 import { associationConfig, bills, bodyEventChanges, calendarEventBills, calendarEvents } from '../db/schema'
 import { centralFetch } from './centralFetch'
@@ -263,9 +264,11 @@ async function reconcileBodyEvents(
     date: calendarEvents.date, time: calendarEvents.time,
   }
   // What the short-notice alert job reads (#1076). An event taken over from a fork's own rows is not news.
-  const note = (uid: string, type: 'added' | 'moved' | 'cancelled', at: { date: string | null; time: string | null }, from?: { date: string | null; time: string | null }) =>
+  // Each is written in one batch with the event write it describes, so neither lands without the other.
+  const note = (uid: string, type: 'added' | 'moved' | 'cancelled' | 'agenda', at: { date: string | null; time: string | null }, from?: { date: string | null; time: string | null }, billIds?: string[]) =>
     db.insert(bodyEventChanges).values({
-      id: crypto.randomUUID(), eventUid: uid, type, date: at.date, time: at.time, prevDate: from?.date ?? null, prevTime: from?.time ?? null, createdAt: now,
+      id: crypto.randomUUID(), eventUid: uid, type, date: at.date, time: at.time, prevDate: from?.date ?? null, prevTime: from?.time ?? null,
+      billIds: billIds ? JSON.stringify(billIds) : null, createdAt: now,
     })
   const existing = new Map<string, Existing>()
   for (const r of await db.select(cols).from(calendarEvents)
@@ -296,31 +299,39 @@ async function reconcileBodyEvents(
       description: bodyEventDescription(e), details: bodyEventDetails(e), url: e.url,
       timezone: e.timezone, eventHash: e.eventHash, ruleFacets: JSON.stringify(bodyEventFacets(e)), updatedAt: now,
     }
+    const wantBills = [...new Set(e.bills.map(h => billByHandle.get(normalizeHandle(h))).filter((b): b is string => !!b))]
+    const writes: BatchItem[] = []
     let id: string
+    let relinked: Awaited<ReturnType<typeof planRelink>>
     if (!prior) {
       id = crypto.randomUUID()
-      await db.insert(calendarEvents).values({ id, uid: e.uid, sequence: 0, createdAt: now, ...values })
-      await note(e.uid, 'added', e)
+      relinked = await planRelink(db, id, wantBills)
+      writes.push(db.insert(calendarEvents).values({ id, uid: e.uid, sequence: 0, createdAt: now, ...values }), note(e.uid, 'added', e))
       result.upserted++
     } else {
       id = prior.id
+      relinked = await planRelink(db, id, wantBills)
       const bump = (prior.eventHash ?? '') !== e.eventHash || prior.status !== status
-      // The hash covers everything shown, so an unchanged event costs no write.
-      if (bump || prior.source !== 'body' || prior.kind !== e.kind || prior.ruleFacets !== values.ruleFacets) {
-        await db.update(calendarEvents).set({ ...values, sequence: bump ? prior.sequence + 1 : prior.sequence })
-          .where(eq(calendarEvents.id, id))
-      }
+      const notes: BatchItem[] = []
+      let told = false
       if (prior.source === 'body') {
-        if (status === 'cancelled' && prior.status !== 'cancelled') await note(e.uid, 'cancelled', prior)
-        else if (status === 'confirmed' && prior.status === 'cancelled') await note(e.uid, 'added', e)
-        else if (status === 'confirmed' && (prior.date !== e.date || prior.time !== e.time)) await note(e.uid, 'moved', e, prior)
+        if (status === 'cancelled' && prior.status !== 'cancelled') notes.push(note(e.uid, 'cancelled', prior))
+        else if (status === 'confirmed' && prior.status === 'cancelled') { notes.push(note(e.uid, 'added', e)); told = true }
+        else if (status === 'confirmed' && (prior.date !== e.date || prior.time !== e.time)) notes.push(note(e.uid, 'moved', e, prior))
+        // Bills that joined the agenda of an event already posted are news of their own, unless the event itself is (it names every bill).
+        if (status === 'confirmed' && !told && relinked.added.length > 0) notes.push(note(e.uid, 'agenda', e, undefined, relinked.added))
       }
+      // The hash covers everything shown, so an unchanged event costs no write.
+      if (bump || notes.length > 0 || prior.source !== 'body' || prior.kind !== e.kind || prior.ruleFacets !== values.ruleFacets) {
+        writes.push(db.update(calendarEvents).set({ ...values, sequence: bump ? prior.sequence + 1 : prior.sequence }).where(eq(calendarEvents.id, id)))
+      }
+      writes.push(...notes)
       if (bump) {
         if (status === 'cancelled') result.cancelled++
         else result.upserted++
       }
     }
-    await relink(db, id, e.bills.map(h => billByHandle.get(normalizeHandle(h))).filter((b): b is string => !!b))
+    await runBatch(db, [...writes, ...relinked.statements])
   }
 
   // Events central no longer sends for this instance.
@@ -333,8 +344,10 @@ async function reconcileBodyEvents(
   result.removed = removed.length
   if (anyBodyEvents) {
     for (const r of missing.filter(m => m.status !== 'cancelled')) {
-      await db.update(calendarEvents).set({ status: 'cancelled', sequence: r.sequence + 1, updatedAt: now }).where(eq(calendarEvents.id, r.id))
-      await note(r.uid, 'cancelled', r)
+      await runBatch(db, [
+        db.update(calendarEvents).set({ status: 'cancelled', sequence: r.sequence + 1, updatedAt: now }).where(eq(calendarEvents.id, r.id)),
+        note(r.uid, 'cancelled', r),
+      ])
       result.cancelled++
     }
   }
@@ -354,14 +367,30 @@ async function reconcileBodyEvents(
   return result
 }
 
-/** Point an event's bill links at `billIds`, writing only when they differ. */
-async function relink(db: AppDb, eventId: string, billIds: string[]): Promise<void> {
+type BatchItem = DrizzleBatchItem<'sqlite'>
+
+/** Send statements as one batch (one transaction), or nothing for none. */
+async function runBatch(db: AppDb, statements: BatchItem[]): Promise<void> {
+  if (statements.length > 0) await db.batch(statements as [BatchItem, ...BatchItem[]])
+}
+
+/**
+ * The statements that point an event's bill links at `billIds` (none when they already match), and the bills the
+ * event gains by them. The caller sends them with the event's own write.
+ */
+async function planRelink(db: AppDb, eventId: string, billIds: string[]): Promise<{ added: string[]; statements: BatchItem[] }> {
   const current = (await db.select({ billId: calendarEventBills.billId }).from(calendarEventBills)
     .where(eq(calendarEventBills.eventId, eventId)).all()).map(r => r.billId).sort()
   const want = [...new Set(billIds)].sort()
-  if (current.length === want.length && current.every((id, i) => id === want[i])) return
-  await db.delete(calendarEventBills).where(eq(calendarEventBills.eventId, eventId))
-  for (const chunk of chunks(want, 40)) await db.insert(calendarEventBills).values(chunk.map(billId => ({ eventId, billId })))
+  if (current.length === want.length && current.every((id, i) => id === want[i])) return { added: [], statements: [] }
+  const had = new Set(current)
+  return {
+    added: want.filter(id => !had.has(id)),
+    statements: [
+      db.delete(calendarEventBills).where(eq(calendarEventBills.eventId, eventId)),
+      ...chunks(want, 40).map(chunk => db.insert(calendarEventBills).values(chunk.map(billId => ({ eventId, billId })))),
+    ],
+  }
 }
 
 /**
