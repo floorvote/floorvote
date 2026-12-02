@@ -242,6 +242,8 @@ export async function runHearingAlerts(env: Env, db: AppDb, opts: { now?: Date }
     kind: 'added' | 'moved' | 'cancelled'
     /** Shown while its hearing stands and hasn't started (a cancellation is shown by its own event). */
     listed: boolean
+    /** Bills joined the agenda of a meeting already posted: news of those bills only, not of the meeting itself. */
+    joined?: boolean
     /** This event was the hearing's first alert, which a later cancellation in the same window is judged against. */
     alertable: boolean
     /** For a move: the date and time it moved from. */
@@ -348,7 +350,7 @@ export async function runHearingAlerts(env: Env, db: AppDb, opts: { now?: Date }
       moved: r.prevDate ? { date: r.prevDate, time: r.prevTime } : null,
     })
     if (!e) continue
-    entries.push({ ...e, recordedAt: r.recordedAt, rowid: r.rowid, zone, uid: r.uid, show: { kind: r.kind, description: r.description, location: r.location }, bills: named, group: `meeting|${r.uid}` })
+    entries.push({ ...e, ...(joined ? { joined: true } : {}), recordedAt: r.recordedAt, rowid: r.rowid, zone, uid: r.uid, show: { kind: r.kind, description: r.description, location: r.location }, bills: named, group: `meeting|${r.uid}` })
   }
 
   // Each recipient's hearings: those recorded in their window, one entry per real
@@ -360,8 +362,9 @@ export async function runHearingAlerts(env: Env, db: AppDb, opts: { now?: Date }
   // - A hearing moved more than once in the window is listed once, from where it was when the window began to where it is now, and not at all if that is the same place.
   const hearingsFor = (from: string): AlertHearing[] => {
     const mine = entries.filter(e => fromDbTs(e.recordedAt) > fromDbTs(from))
-    const unsent = new Set(mine.filter(e => e.kind !== 'cancelled' && e.alertable).map(e => e.uid))
-    const addedHere = new Set(mine.filter(e => e.kind === 'added' && e.listed).map(e => e.uid))
+    // Bills joining an agenda are no first alert for the meeting, and no new listing of it that a move would fold into.
+    const unsent = new Set(mine.filter(e => e.kind !== 'cancelled' && e.alertable && !e.joined).map(e => e.uid))
+    const addedHere = new Set(mine.filter(e => e.kind === 'added' && e.listed && !e.joined).map(e => e.uid))
     const latestMove = new Map<string, Entry>()
     const firstMove = new Map<string, Entry>()
     for (const e of [...mine].filter(e => e.kind === 'moved').sort((a, b) =>
@@ -370,8 +373,12 @@ export async function runHearingAlerts(env: Env, db: AppDb, opts: { now?: Date }
       if (!firstMove.has(e.uid)) firstMove.set(e.uid, e)
     }
     const byMeeting = new Map<string, AlertHearing>()
-    for (const e of mine) {
+    // A move or cancellation of a meeting names all its bills, the joined ones too, so a joined entry for it adds nothing.
+    const told = new Set<string>()
+    // Joined entries go last, once the listed moves and cancellations are known.
+    for (const e of [...mine.filter(e => !e.joined), ...mine.filter(e => e.joined)]) {
       if (!e.listed) continue
+      if (e.joined && told.has(e.uid)) continue
       if (e.kind === 'cancelled' && unsent.has(e.uid)) continue
       if (e.kind === 'moved' && (addedHere.has(e.uid) || latestMove.get(e.uid) !== e)) continue
       const origin = e.kind === 'moved' ? firstMove.get(e.uid)!.from! : undefined
@@ -384,6 +391,7 @@ export async function runHearingAlerts(env: Env, db: AppDb, opts: { now?: Date }
           ...(e.kind === 'cancelled' ? { cancelled: true } : {}), ...(origin ? { movedFrom: origin } : {}) }
         byMeeting.set(key, h)
       }
+      if (e.kind !== 'added') told.add(e.uid)
       for (const b of e.bills) if (!h.bills.some(x => x.id === b.id)) h.bills.push(b)
     }
     return [...byMeeting.values()]

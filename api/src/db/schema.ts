@@ -599,7 +599,7 @@ export const calendarEventBills = sqliteTable('calendar_event_bills', {
 
 /**
  * What changed about a body event, for the short-notice hearing alert (#1076):
- * one row per new, moved, or cancelled event, written by the hourly body event
+ * one row per new, moved, or cancelled event, or bills joining its agenda, written by the hourly body event
  * sync (lib/bodyEvents.ts), since a body event writes no feed event. `date` and
  * `time` are the event's as the change left it (the old ones for a cancellation),
  * and `prevDate` and `prevTime` the ones a move left. An 'agenda' change names the bills that joined an event

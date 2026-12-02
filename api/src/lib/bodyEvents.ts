@@ -313,13 +313,13 @@ async function reconcileBodyEvents(
       relinked = await planRelink(db, id, wantBills)
       const bump = (prior.eventHash ?? '') !== e.eventHash || prior.status !== status
       const notes: BatchItem[] = []
-      let told = false
+      let namesEveryBill = false
       if (prior.source === 'body') {
         if (status === 'cancelled' && prior.status !== 'cancelled') notes.push(note(e.uid, 'cancelled', prior))
-        else if (status === 'confirmed' && prior.status === 'cancelled') { notes.push(note(e.uid, 'added', e)); told = true }
+        else if (status === 'confirmed' && prior.status === 'cancelled') { notes.push(note(e.uid, 'added', e)); namesEveryBill = true }
         else if (status === 'confirmed' && (prior.date !== e.date || prior.time !== e.time)) notes.push(note(e.uid, 'moved', e, prior))
         // Bills that joined the agenda of an event already posted are news of their own, unless the event itself is (it names every bill).
-        if (status === 'confirmed' && !told && relinked.added.length > 0) notes.push(note(e.uid, 'agenda', e, undefined, relinked.added))
+        if (status === 'confirmed' && !namesEveryBill && relinked.added.length > 0) notes.push(note(e.uid, 'agenda', e, undefined, relinked.added))
       }
       // The hash covers everything shown, so an unchanged event costs no write.
       if (bump || notes.length > 0 || prior.source !== 'body' || prior.kind !== e.kind || prior.ruleFacets !== values.ruleFacets) {
