@@ -131,12 +131,13 @@ describe('a cutover confirmed without its first sync', () => {
     const run = seam.makeRun()
     expect((await cutover('?confirm=true&sync=false', run)).status).toBe(200)
     for (const m of await consume(seam.queued(run), run)) expect(m.retry, JSON.stringify(m.body)).not.toHaveBeenCalled()
-    expect(await count("SELECT COUNT(*) AS n FROM bills WHERE carried_from IS NOT NULL")).toBe(0)
+    // Each bill took GovInfo's detail, so it has had its first ingest. (carried_from stays until a bill's calendar arrives.)
+    expect(await count("SELECT COUNT(*) AS n FROM bills WHERE state = 'US' AND provider = 'govinfo' AND detail_hash IS NOT NULL")).toBe(HELD.length)
     expect(await billCount()).toBe(HELD.length)
     const sent = seam.sentToTenant(run).find((m: any) => m.billId === toLegacyHandle(TRACKED) && !m.stubOnly)
     expect(sent, 'the instance that holds the tracked bill hears of it').toBeDefined()
     expect(sent.changes).toBeUndefined()
-    // The moved bill's old calendar and documents are replaced by the new provider's, as in a normal cutover.
+    // The moved bill's old documents are replaced by the new provider's, as in a normal cutover.
     expect(await count('SELECT COUNT(*) AS n FROM bill_texts WHERE bill_id = ?', TRACKED)).toBeGreaterThan(0)
   })
 

@@ -1,5 +1,5 @@
 import { and, desc, eq, gt, gte, inArray, isNull, or, sql } from 'drizzle-orm'
-import { bills, billCalendar, billTenants, cutoverBills, cutoverPeople, cutovers, keywordRegistry, people, providerIds, sessions } from '../db/schema'
+import { bills, billCalendar, billTenants, cutoverBills, cutoverPeople, cutovers, keywordRegistry, people, providerIds, providerRecords, sessions } from '../db/schema'
 import { matchesUnion, billMatchText } from './keywords'
 import {
   DEFAULT_PROVIDER_ID, findProvider,
@@ -10,7 +10,7 @@ import { carryCalendar, calendarKind, sentIdentity, type CalendarRow } from './b
 import { billMatchKey, bioguideOf, matchPeople, type PeopleMatch, type PersonFacts, type PersonMatch } from './cutoverMatch'
 import { providerContext } from './providerContext'
 import { providerIdsFor } from './providerIds'
-import { providerConfigured } from './providerRouting'
+import { ingestQueueFor, providerConfigured } from './providerRouting'
 import { forgetSnapshotEtagsStatement, ownerOfState } from './stateProviders'
 import { assignSessionSlugs } from './sessionSlugs'
 import { toHandle } from './billHandle'
@@ -741,6 +741,51 @@ export async function applyCutover(env: Env, db: Db, plan: CutoverPlan): Promise
   const refused = plan.slugs.swaps.length - slugs.renamed.length
   if (refused > 0) console.warn(`[cutover] ${state}: ${refused} session slug swap(s) planned were refused by their guards`)
   return { id, slugs }
+}
+
+/** What a confirm without its first sync queued. */
+export interface MovedIngests {
+  skipped: true
+  ingestsQueued: number
+  tracked: number
+  untracked: number
+}
+
+/**
+ * The confirm's alternative to the new provider's first sync (`?sync=false`), for a central that should keep
+ * exactly the bills it holds: a demo with a seeded bill set, or one with no scheduled sync. A first sync lists
+ * every bill the provider holds and creates and delivers the ones central lacks. This stores the plan's record
+ * for each moved bill (the ingest reads it, as it reads one the sync stored) and queues that bill's first ingest
+ * on the queue the sync would use, with the message the sync would send: a tracked bill's names the provider that
+ * queued it, and an untracked bill's is the quiet first ingest. No snapshot pass runs, so nothing is created
+ * for a bill central didn't hold and no stub reaches an instance.
+ */
+export async function queueMovedBillIngests(env: Env, db: Db, plan: CutoverPlan, cutoverId: string): Promise<MovedIngests> {
+  const toSession = new Map((await db.select({ billId: cutoverBills.billId, sessionId: cutoverBills.toSessionId })
+    .from(cutoverBills).where(eq(cutoverBills.cutoverId, cutoverId)).all()).map(r => [r.billId, r.sessionId]))
+  const now = nowDb()
+  const stmts = plan.moved.flatMap(m => {
+    const sessionId = toSession.get(m.old.billId)
+    if (sessionId === undefined) return []
+    const values = {
+      billId: m.old.billId, provider: plan.to.id, nativeKey: m.next.record.nativeKey, sessionId,
+      rawJson: JSON.stringify(m.next.record.raw), rawHash: m.next.record.hash, updatedAt: now,
+    }
+    const { billId: _id, ...update } = values
+    return [db.insert(providerRecords).values(values).onConflictDoUpdate({ target: providerRecords.billId, set: update })]
+  })
+  for (let i = 0; i < stmts.length; i += 200) await db.batch(stmts.slice(i, i + 200) as [any, ...any[]])
+
+  // The bills an instance tracks go first, so they don't wait behind the rest.
+  const ordered = [...plan.moved].filter(m => toSession.has(m.old.billId)).sort((a, b) => Number(b.old.tracked) - Number(a.old.tracked))
+  const queue = ingestQueueFor(plan.to, env)
+  for (let i = 0; i < ordered.length; i += 100) {
+    await queue.sendBatch(ordered.slice(i, i + 100).map(m => ({
+      body: m.old.tracked ? { billId: m.old.billId, queuedBy: plan.to.id } : { billId: m.old.billId, firstIngestFor: plan.to.id },
+    })))
+  }
+  const tracked = ordered.filter(m => m.old.tracked).length
+  return { skipped: true, ingestsQueued: ordered.length, tracked, untracked: ordered.length - tracked }
 }
 
 /** The slugs a confirmed cutover left, read back. */

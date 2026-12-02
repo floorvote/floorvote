@@ -15,7 +15,7 @@ import { importProviderMeasures, isSnapshotProvider, runSnapshotSync } from '../
 import { runBodyEventJob } from '../cron/body-events'
 import { groupByIngestQueue, ingestQueueForBill, ingestQueueForId, providerConfigured } from '../lib/providerRouting'
 import { claimState, listStateOwnership, loadStateOwners, ownerOf } from '../lib/stateProviders'
-import { applyCutover, applyUndo, CutoverError, cutoverReport, planCutover, planUndo, undoReport } from '../lib/cutover'
+import { applyCutover, applyUndo, CutoverError, cutoverReport, planCutover, planUndo, queueMovedBillIngests, undoReport, type MovedIngests } from '../lib/cutover'
 import { runAnomalyWatch } from '../lib/anomalyWatch'
 import { nowDb } from '../lib/dbTime'
 import { providerContext } from '../lib/providerContext'
@@ -114,7 +114,9 @@ adminRoutes.post('/state-providers/:state', async (c) => {
 // ?confirm=true: it reads the new provider's feed, reports matched and
 // unmatched bills, calendar entries, and people, and writes nothing but the API call log. With
 // confirm, every matched bill keeps its row id and handle, ownership flips
-// last, and the new provider's sync runs at once. Operator-only, like the
+// last, and the new provider's sync runs at once, unless ?sync=false: then
+// only the moved bills' first ingests are queued, so the central keeps
+// exactly the bills it holds. Operator-only, like the
 // claim, so it isn't on the tenant surface allowlist.
 adminRoutes.post('/state-providers/:state/cutover', async (c) => {
   const state = c.req.param('state').toUpperCase()
@@ -130,12 +132,22 @@ adminRoutes.post('/state-providers/:state/cutover', async (c) => {
     const { id, slugs } = await applyCutover(c.env, db, plan)
     // The new provider's first pass stores its records under the kept ids and
     // queues the moved bills' first ingests. If it fails, the hourly sync runs it.
-    let sync: { passes: Awaited<ReturnType<typeof runSnapshotSync>> } | { error: string }
-    try {
-      sync = { passes: await runSnapshotSync(plan.to, c.env, db, { force: true }) }
-    } catch (err) {
-      console.error(`[cutover] ${plan.to.id}'s first sync of ${state} failed; the hourly sync will retry:`, errorText(err), err)
-      sync = { error: err instanceof Error ? err.message : String(err) }
+    // ?sync=false skips that pass and queues only the moved bills' first ingests, for a central that keeps just the bills it holds.
+    let sync: { passes: Awaited<ReturnType<typeof runSnapshotSync>> } | MovedIngests | { skipped: true; error: string } | { error: string }
+    if (c.req.query('sync') === 'false') {
+      try {
+        sync = await queueMovedBillIngests(c.env, db, plan, id)
+      } catch (err) {
+        console.error(`[cutover] queueing ${plan.to.id}'s first ingests of ${state} failed; the moved bills wait for a sync:`, errorText(err), err)
+        sync = { skipped: true, error: err instanceof Error ? err.message : String(err) }
+      }
+    } else {
+      try {
+        sync = { passes: await runSnapshotSync(plan.to, c.env, db, { force: true }) }
+      } catch (err) {
+        console.error(`[cutover] ${plan.to.id}'s first sync of ${state} failed; the hourly sync will retry:`, errorText(err), err)
+        sync = { error: err instanceof Error ? err.message : String(err) }
+      }
     }
     const report = cutoverReport(plan)
     return c.json({
