@@ -43,7 +43,7 @@ Once the team has talked a bill through, admins can set the team's official posi
 
 Admins decide whether FloorVote emails members at all, and each person chooses which emails they get.
 
-**Admins:** in the **Emails** box on the Config page, **Send email to members** is the one switch. Turn it off and FloorVote stops the email digest, the week ahead email, and mention and reply emails for everyone, after asking you to confirm. Sign-in links, invites, and email-change confirmations still send, and people still see mentions and replies in FloorVote. The same box sets **Week ahead email day**, the day that email goes out for everyone, so you know when events need to be on the calendar. It starts on Friday for a new instance.
+**Admins:** in the **Emails** box on the Config page, **Send email to members** is the one switch. Turn it off and FloorVote stops the email digest, the week ahead email, short-notice hearing alerts, and mention and reply emails for everyone, after asking you to confirm. Sign-in links, invites, and email-change confirmations still send, and people still see mentions and replies in FloorVote. The same box sets **Week ahead email day**, the day that email goes out for everyone, so you know when events need to be on the calendar. It starts on Friday for a new instance.
 
 **Everyone:** each person's own settings are on the **Notifications** tab, next to Account. It looks the same for every role, and each setting says what it does.
 
@@ -53,7 +53,7 @@ Admins decide whether FloorVote emails members at all, and each person chooses w
   - **Saved views you follow:** you get what changed in each one you follow, even with the other two parts off. A saved view is a filtered list of bills; follow one by clicking the envelope beside it in the Views menu on the Bills page. They show as chips, and you can remove one there.
 
   A bill with a priority that's also in a view you follow appears once, under priority bills. If you've turned that part off, it appears in the view.
-- **Week ahead email.** Next week's hearings on your team's priority bills and events on your team calendar. The card says which day it's sent.
+- **Hearings and team events.** One switch, **Get hearing emails**, covers two emails: the week ahead email, with next week's hearings on your team's priority bills and events on your team calendar (the card says which day it's sent), and an email right away when a hearing on a priority bill is set, moved, or cancelled with less than two business days' notice.
 - **Comments.** Mentions of you always send an email. "Someone replies on a bill you commented on" has your own switch, and covers FloorVote and email.
 
 Everything starts on for every person, with the digest every morning. When an admin has turned off email to members, a line at the top of the tab says so, and the email settings are disabled. The replies switch still works, since it also covers FloorVote. (If your instance calls its group something else, such as a coalition, the settings on that tab use that word.) Links in emails go straight to the setting that stops them, and older links still land in the right place.
