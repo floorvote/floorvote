@@ -745,6 +745,7 @@ describe('a state gaining or losing body events', () => {
     current = [dcEvent({ cancelled: true, eventHash: 'd2' })]
     await sync()
     await db().update(bodyEventChanges).set({ createdAt: RECORDED })
+    await db().delete(associationConfig).where(eq(associationConfig.key, 'last_hearing_alert_at'))
     await run()
     expect(onlySubject()).toBe('Hearing cancelled: B26-1')
   })

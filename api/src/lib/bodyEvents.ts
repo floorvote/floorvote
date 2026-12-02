@@ -37,7 +37,8 @@ import type { AppDb, Env } from '../types'
  *
  * Each new, moved, or cancelled event also writes a row in body_event_changes
  * (a body event writes no feed event), which the hourly short-notice alert job
- * reads (lib/hearingAlerts.ts, #1076). Rows older than a month are deleted.
+ * reads (lib/hearingAlerts.ts, #1076). Rows older than a month are deleted. A state's first events after it gains
+ * body events write none (they aren't news), and an event central stops sending is marked cancelled without one.
  *
  * It also brings the attribution of the providers those states come from
  * (`data_attribution`, which GET /config serves for the footer's data credit),
@@ -209,10 +210,6 @@ export async function syncBodyEvents(env: Env, db: AppDb): Promise<BodyEventSync
   }
   const capabilities = body.capabilities as Record<string, StateCapabilities>
 
-  const cache = JSON.stringify({ data: capabilities, cachedAt: new Date().toISOString() }) // ts-write-ok: cache metadata inside a JSON config blob, never SQL-sorted
-  await db.insert(associationConfig).values({ key: CAPABILITIES_KEY, value: cache })
-    .onConflictDoUpdate({ target: associationConfig.key, set: { value: cache } })
-
   // A central that predates attribution sends none: keep what we have.
   const attribution = cleanAttribution(body.attribution)
   if (attribution) {
@@ -235,7 +232,16 @@ export async function syncBodyEvents(env: Env, db: AppDb): Promise<BodyEventSync
     }
   }
 
-  return reconcileBodyEvents(env, db, body.events as CentralBodyEvent[], from, to, anyBodyEvents(capabilities))
+  // A state with body events now that had none in the capabilities cached before this sync (an instance's first sync,
+  // a state added to coverage, one added back, or one whose provider now publishes them) has its events recorded with
+  // no change rows: they aren't news, and each would otherwise alert as newly posted (#1076).
+  const quiet = new Set(Object.keys(capabilities).filter(st => capabilities[st]?.bodyEvents && !known?.data[st]?.bodyEvents))
+  const result = await reconcileBodyEvents(env, db, body.events as CentralBodyEvent[], from, to, anyBodyEvents(capabilities), quiet)
+  // Cached only after the events are in, so a first sync that throws partway is still a first sync the next hour.
+  const cache = JSON.stringify({ data: capabilities, cachedAt: new Date().toISOString() }) // ts-write-ok: cache metadata inside a JSON config blob, never SQL-sorted
+  await db.insert(associationConfig).values({ key: CAPABILITIES_KEY, value: cache })
+    .onConflictDoUpdate({ target: associationConfig.key, set: { value: cache } })
+  return result
 }
 
 /**
@@ -251,7 +257,7 @@ export async function syncBodyEvents(env: Env, db: AppDb): Promise<BodyEventSync
  * deleted, so its SEQUENCE keeps rising if it comes back.
  */
 async function reconcileBodyEvents(
-  env: Env, db: AppDb, events: CentralBodyEvent[], from: string, to: string, anyBodyEvents: boolean,
+  env: Env, db: AppDb, events: CentralBodyEvent[], from: string, to: string, anyBodyEvents: boolean, quiet: ReadonlySet<string>,
 ): Promise<BodyEventSyncResult> {
   const now = nowDb()
   const result: BodyEventSyncResult = { upserted: 0, cancelled: 0, removed: 0, covered: 0 }
@@ -300,13 +306,16 @@ async function reconcileBodyEvents(
       timezone: e.timezone, eventHash: e.eventHash, ruleFacets: JSON.stringify(bodyEventFacets(e)), updatedAt: now,
     }
     const wantBills = [...new Set(e.bills.map(h => billByHandle.get(normalizeHandle(h))).filter((b): b is string => !!b))]
+    // The first events of a state that just gained body events are recorded, not announced.
+    const track = !quiet.has(e.state)
     const writes: BatchItem[] = []
     let id: string
     let relinked: Awaited<ReturnType<typeof planRelink>>
     if (!prior) {
       id = crypto.randomUUID()
       relinked = await planRelink(db, id, wantBills)
-      writes.push(db.insert(calendarEvents).values({ id, uid: e.uid, sequence: 0, createdAt: now, ...values }), note(e.uid, 'added', e))
+      writes.push(db.insert(calendarEvents).values({ id, uid: e.uid, sequence: 0, createdAt: now, ...values }))
+      if (track) writes.push(note(e.uid, 'added', e))
       result.upserted++
     } else {
       id = prior.id
@@ -314,7 +323,7 @@ async function reconcileBodyEvents(
       const bump = (prior.eventHash ?? '') !== e.eventHash || prior.status !== status
       const notes: BatchItem[] = []
       let namesEveryBill = false
-      if (prior.source === 'body') {
+      if (prior.source === 'body' && track) {
         if (status === 'cancelled' && prior.status !== 'cancelled') notes.push(note(e.uid, 'cancelled', prior))
         else if (status === 'confirmed' && prior.status === 'cancelled') { notes.push(note(e.uid, 'added', e)); namesEveryBill = true }
         else if (status === 'confirmed' && (prior.date !== e.date || prior.time !== e.time)) notes.push(note(e.uid, 'moved', e, prior))
@@ -344,10 +353,9 @@ async function reconcileBodyEvents(
   result.removed = removed.length
   if (anyBodyEvents) {
     for (const r of missing.filter(m => m.status !== 'cancelled')) {
-      await runBatch(db, [
-        db.update(calendarEvents).set({ status: 'cancelled', sequence: r.sequence + 1, updatedAt: now }).where(eq(calendarEvents.id, r.id)),
-        note(r.uid, 'cancelled', r),
-      ])
+      // Central never drops an event it has, so one it stops sending isn't a real cancellation (a coverage or
+      // provider change, or an event past the window): no change row, and so no alert. A real one is sent as a status.
+      await db.update(calendarEvents).set({ status: 'cancelled', sequence: r.sequence + 1, updatedAt: now }).where(eq(calendarEvents.id, r.id))
       result.cancelled++
     }
   }
