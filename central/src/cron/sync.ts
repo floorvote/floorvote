@@ -1,5 +1,5 @@
 import { eq, and, inArray, isNotNull, sql } from 'drizzle-orm'
-import { DEFAULT_PROVIDER_ID, getProvider, type Provider, type SessionRef, type SyncEntry } from '../providers'
+import { DEFAULT_PROVIDER_ID, findProvider, getProvider, type Provider, type SessionRef, type SyncEntry } from '../providers'
 import { sessions, bills, billTenants, billSasts, tenants, keywordRegistry, sessionSyncLog } from '../db/schema'
 import { relationshipKind } from '../lib/vocabulary'
 import { matchesUnion, billMatchText } from '../lib/keywords'
@@ -41,12 +41,39 @@ export async function firstIngestBudget(db: Db, provider: Provider): Promise<{ l
 }
 
 /**
+ * The provider each listed bill came from, for the bills a cutover moved here whose first ingest
+ * here hasn't finished. Other bills are left out.
+ */
+async function previousProviders(db: Db, provider: Provider, billIds: number[]): Promise<Map<number, Provider>> {
+  const out = new Map<number, Provider>()
+  const ids = [...new Set(billIds)]
+  for (let i = 0; i < ids.length; i += BATCH) {
+    for (const r of await db.select({ billId: bills.billId, carriedFrom: bills.carriedFrom })
+      .from(bills).where(and(inArray(bills.billId, ids.slice(i, i + BATCH)), isNotNull(bills.carriedFrom))).all()) {
+      const writer = findProvider(r.carriedFrom)
+      if (writer && writer.id !== provider.id) out.set(r.billId, writer)
+    }
+  }
+  return out
+}
+
+/**
  * For the listed bills, the instances that track an identical companion of each
  * (a bill the provider names as the same measure, linked to the instance with a
  * match type). An instance groups such companions (#374), and a companion it
  * didn't match is analyzed through the group, so its actions and hearings belong
  * in the group's card and calendar (#637): it gets full deliveries, not stubs.
  * Read from the links as they stood before the pass.
+ *
+ * A bill's relationship labels are its provider's. A bill a cutover moved here,
+ * whose first ingest here hasn't finished (`carried_from`), may still hold the
+ * provider it came from's labels, so its labels are read with both
+ * vocabularies, and it is a companion if either says identical. Read with the
+ * new provider's alone, LegiScan's "Same As" is plain related for GovInfo, so a
+ * cutover's first pass found no companions (#1083). Once the ingest finishes
+ * only the new provider's vocabulary reads them. The union is safe because no
+ * label one provider calls identical is another's related or package in the
+ * same state.
  */
 async function trackedCompanionTenants(
   db: Db,
@@ -58,14 +85,16 @@ async function trackedCompanionTenants(
   for (let i = 0; i < billIds.length; i += BATCH) {
     const chunk = billIds.slice(i, i + BATCH)
     const pairs: Array<[number, number]> = []
-    for (const r of await db.select({ billId: billSasts.billId, other: billSasts.sastBillId, type: billSasts.type })
-      .from(billSasts).where(inArray(billSasts.billId, chunk)).all()) {
-      if (relationshipKind(provider, state, r.type) === 'identical') pairs.push([r.billId, r.other])
-    }
-    for (const r of await db.select({ billId: billSasts.billId, other: billSasts.sastBillId, type: billSasts.type })
-      .from(billSasts).where(inArray(billSasts.sastBillId, chunk)).all()) {
-      if (relationshipKind(provider, state, r.type) === 'identical') pairs.push([r.other, r.billId])
-    }
+    const forward = await db.select({ billId: billSasts.billId, other: billSasts.sastBillId, type: billSasts.type })
+      .from(billSasts).where(inArray(billSasts.billId, chunk)).all()
+    const backward = await db.select({ billId: billSasts.billId, other: billSasts.sastBillId, type: billSasts.type })
+      .from(billSasts).where(inArray(billSasts.sastBillId, chunk)).all()
+    const previous = await previousProviders(db, provider, [...forward, ...backward].map(r => r.billId))
+    const identical = (r: { billId: number; type: string }) =>
+      relationshipKind(provider, state, r.type) === 'identical'
+      || (previous.has(r.billId) && relationshipKind(previous.get(r.billId)!, state, r.type) === 'identical')
+    for (const r of forward) if (identical(r)) pairs.push([r.billId, r.other])
+    for (const r of backward) if (identical(r)) pairs.push([r.other, r.billId])
     if (pairs.length === 0) continue
     const others = [...new Set(pairs.map(p => p[1]))]
     const tracked = new Map<number, string[]>()
@@ -540,7 +569,7 @@ export async function applyMasterList(
     }
 
     const haystack = billMatchText({ title: entry.title, description: entry.description, billNumber: entry.number })
-    /** Instances due a monitor stub for this bill, sent unless `ingestAll` queues its full ingest. */
+    /** Instances due a monitor stub for this bill, sent unless the bill is queued for a full ingest that sends it (`ingestAll`), or for a moved bill's first one (`carried_from`). */
     const stubFor: string[] = []
     const untracked: string[] = []
     for (const t of coveringTenants) {
@@ -638,7 +667,10 @@ export async function applyMasterList(
       // Its queued ingest sends it.
     } else if (firstCandidate) {
       firstCandidates.push({ billId: entry.bill_id, tries, stubFor, untracked })
-    } else if (!(opts.ingestAll && toQueue.has(entry.bill_id))) {
+    } else if (!(toQueue.has(entry.bill_id) && (opts.ingestAll || stored?.carriedFrom))) {
+      // A moved bill that is queued for its first ingest here (a tracked bill's companion) is sent
+      // none: its row's status is still the previous provider's or the cutover's, so a stub's
+      // movement would be the cutover's, not the bill's (#1083). Its ingest sends it quietly.
       for (const tenantId of stubFor) pushStub(tenantId, entry.bill_id)
     }
 

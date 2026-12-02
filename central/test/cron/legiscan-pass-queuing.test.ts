@@ -80,4 +80,30 @@ describe('a LegiScan full pass, with GovInfo\'s queue bound', () => {
     const stubs = tenantQueue.sendBatch.mock.calls.flatMap(c => c[0].map((m: any) => m.body)).filter((m: any) => m.stubOnly)
     expect(stubs.map((m: any) => m.billId)).toEqual([expect.stringMatching(/:3$/)])
   })
+
+  // After an undo (lib/cutover.ts), bills GovInfo had ingested are LegiScan's again, with
+  // carried_from 'govinfo' and the "Identical bill" rows GovInfo wrote. A moved bill's labels are
+  // read with both vocabularies (#1083), so LegiScan's pass finds a tracked bill's companion in
+  // them: it takes a getBill (one per such companion) for its quiet first ingest, and no stub,
+  // whose status would be the undo's move, not the bill's.
+  it('after an undo, queues the changed companion of a tracked bill whose label is GovInfo\'s, and stubs it not', async () => {
+    const db = drizzle(env.DB, { schema })
+    await db.insert(bills).values(stored(1, 'Voter Rolls Act'))
+    await db.insert(bills).values(stored(5, 'Bridge Naming', { carriedFrom: 'govinfo' }))
+    await db.insert(billTenants).values([
+      { billId: 1, tenantId: 't-a', matchType: 'keyword' },
+      { billId: 5, tenantId: 't-a', matchType: null },
+    ])
+    await db.insert(schema.billSasts).values({ id: 'gi-5-1', billId: 5, typeId: 0, type: 'Identical bill', sastBillNumber: 'A1', sastBillId: 1 })
+    const shared = mockQueue()
+    const tenantQueue = mockQueue()
+    const runEnv = { ...(env as any), INGESTOR_QUEUE: shared, TENANT_QUEUE_T_A: tenantQueue }
+
+    const ids = await applyMasterList(SESSION,
+      [entry(1, 'Voter Rolls Act', 'h1'), entry(5, 'Bridge Naming', 'h5-new')], covering, runEnv, db)
+
+    expect(ids).toEqual([5])
+    const stubs = tenantQueue.sendBatch.mock.calls.flatMap(c => c[0].map((m: any) => m.body)).filter((m: any) => m.stubOnly)
+    expect(stubs).toEqual([])
+  })
 })
