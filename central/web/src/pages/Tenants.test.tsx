@@ -12,19 +12,25 @@ const tenant = (id: string, name: string, states: string[], over: Record<string,
   stalledAi: 0, stalledAiOldestHours: 0, aiContextPersonalized: true,
   ...over,
 })
-type Warning = { kind: string; sentence: string; link: string; tenantId?: string; tenantIds?: string[] }
+type Warning = { kind: string; sentence: string; link: string; tenantId?: string; tenants?: { tenantId: string; sentence: string }[] }
 type Attempt = { tenantId: string; tenantName: string; email: string; ipCountry: string | null; userAgent: string | null; createdAt: string }
 
 let tenants: unknown[] = []
 let warnings: Warning[] = []
 let healthFails = false
+let tenantsGate: Promise<void> | null = null
+let tenantsFail = false
 let attempts: Attempt[] = []
 const requested: string[] = []
 
 vi.mock('../lib/api', () => ({
   api: async (path: string) => {
     requested.push(path)
-    if (path === '/admin/dash/tenants') return { tenants }
+    if (path === '/admin/dash/tenants') {
+      await tenantsGate
+      if (tenantsFail) throw new Error('boom')
+      return { tenants }
+    }
     if (path === '/admin/dash/health') {
       if (healthFails) throw new Error('boom')
       return { warnings }
@@ -52,6 +58,8 @@ beforeEach(() => {
   ]
   warnings = []
   healthFails = false
+  tenantsGate = null
+  tenantsFail = false
   attempts = []
   requested.length = 0
 })
@@ -123,13 +131,23 @@ describe('Tenants table: warnings', () => {
     expect(within(row).queryByText('OK')).toBeNull()
   })
 
-  it('tints every tenant named in a multi-tenant warning', async () => {
-    warnings = [{ kind: 'ai_stuck', sentence: '5 bills stuck on AI analysis', link: '/tenants', tenantIds: ['alpha', 'beta'] }]
+  it("tints every tenant in a multi-tenant warning and shows each only its own sentence", async () => {
+    warnings = [{
+      kind: 'ai_stalled', sentence: 'AI analysis gave up on 7 bills, oldest 5 days: Alpha Coalition (3), Beta Council (4)', link: '/tenants',
+      tenants: [
+        { tenantId: 'alpha', sentence: 'AI analysis gave up on 3 bills, oldest 2 days' },
+        { tenantId: 'beta', sentence: 'AI analysis gave up on 4 bills, oldest 5 days' },
+      ],
+    }]
     renderAt()
     await screen.findByText('Alpha Coalition')
     expect(rowOf('Alpha Coalition')).toHaveClass('row-warning')
     expect(rowOf('Beta Council')).toHaveClass('row-warning')
-    expect(within(rowOf('Beta Council')).getByText('5 bills stuck on AI analysis')).toBeInTheDocument()
+    expect(within(rowOf('Alpha Coalition')).getByText('AI analysis gave up on 3 bills, oldest 2 days')).toBeInTheDocument()
+    expect(rowOf('Alpha Coalition').textContent).not.toContain('Beta Council')
+    expect(rowOf('Alpha Coalition').textContent).not.toContain('7 bills')
+    expect(within(rowOf('Beta Council')).getByText('AI analysis gave up on 4 bills, oldest 5 days')).toBeInTheDocument()
+    expect(rowOf('Beta Council').textContent).not.toContain('Alpha Coalition')
     expect(rowOf('Gamma Group')).not.toHaveClass('row-warning')
   })
 
@@ -146,6 +164,34 @@ describe('Tenants table: warnings', () => {
     renderAt()
     await screen.findByText('Alpha Coalition')
     expect(within(rowOf('Alpha Coalition')).getByText('OK')).toBeInTheDocument()
+  })
+})
+
+describe('Tenants table: load states', () => {
+  it('shows loading, not "No tenants", while the request is in flight', async () => {
+    let release!: () => void
+    tenantsGate = new Promise<void>(r => { release = r })
+    renderAt()
+    expect(await screen.findByText('Loading…')).toBeInTheDocument()
+    expect(screen.queryByText('No tenants.')).toBeNull()
+    release()
+    await screen.findByText('Alpha Coalition')
+    expect(screen.queryByText('Loading…')).toBeNull()
+  })
+
+  it('shows "No tenants" only after an empty response', async () => {
+    tenants = []
+    renderAt()
+    expect(await screen.findByText('No tenants.')).toBeInTheDocument()
+    expect(screen.queryByText('Loading…')).toBeNull()
+  })
+
+  it('shows an error, not "No tenants", when the request fails', async () => {
+    tenantsFail = true
+    renderAt()
+    expect(await screen.findByText("Couldn't load tenants.")).toBeInTheDocument()
+    expect(screen.queryByText('No tenants.')).toBeNull()
+    expect(screen.queryByText('Loading…')).toBeNull()
   })
 })
 
