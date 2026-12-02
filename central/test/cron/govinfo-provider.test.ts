@@ -215,7 +215,7 @@ describe('Congress from GovInfo Bill Status', () => {
     expect(await bill(number)).toMatchObject({ status, statusStage: stage, statusRank: rank })
   })
 
-  it('covers every status in the Status table, with an explainer for each', async () => {
+  it('covers every status in the Status table', async () => {
     await claim()
     await syncAndIngest()
     const seen = new Set<string>()
@@ -224,7 +224,6 @@ describe('Congress from GovInfo Bill Status', () => {
 
     const labels = await getJson('/bills/labels?state=US')
     expect(labels.statuses.map((s: any) => s.label).sort()).toEqual(Object.keys(STATUSES).sort())
-    for (const s of labels.statuses) expect(s.explainer.trim(), s.label).not.toBe('')
     expect(labels.billTypes.map((t: any) => t.value).sort()).toEqual(['B', 'CR', 'JR', 'R'])
   })
 

@@ -26,10 +26,9 @@ describe.each([...PROVIDERS, example].map(p => [p.id, p] as const))('%s vocabula
     }
   })
 
-  it('gives each status its own label and rank, and an explainer', () => {
+  it('gives each status its own label and rank', () => {
     expect(new Set(statuses.map(s => s.label)).size).toBe(statuses.length)
     expect(new Set(statuses.map(s => s.rank)).size).toBe(statuses.length)
-    for (const s of statuses) expect(s.explainer.trim(), s.label).not.toBe('')
   })
 
   it('labels its bill types and event types', () => {

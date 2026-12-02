@@ -25,7 +25,7 @@ That works for one source. It does not scale to fifty, and review on #206 asked 
 
 1. Hearings without a bill, committees, and members who change over time are shared concepts that any state can fill.
 2. Every row records which source wrote it.
-3. Labels and explainers ship with the data instead of living in the UI.
+3. Labels ship with the data instead of living in the UI.
 
 ## The three cases
 
@@ -122,8 +122,7 @@ Bill-bound calendar entries stay in `bill_calendar`, because tenants already con
 ### Labels ship from central
 
 Each source already declares its status labels in code (`statusLabels`), and central labels a bill by its source. The shared-model PR widens this, so each source declares:
-- status codes, bill types and event types, each with a label;
-- an optional plain-language explainer;
+- status codes, bill types and event types, each with a label and no explainer, since FloorVote writes no text about what they mean;
 - for statuses, a common stage (introduced, in committee, passed one chamber, passed, enacted, vetoed, failed), so a team covering several states can filter across them.
 
 Central serves them at `GET /bills/labels?state=XX`, together with a little display metadata: the calendar's name ("DC Council hearings"), whether the state has events, and whether it has a directory. The web app reads these instead of testing `state === 'DC'`.

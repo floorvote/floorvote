@@ -14,63 +14,53 @@ export const GOVINFO_STATUS_BASE = 400
  * stage, and rank central sends, not the code, but in central a code read with
  * the wrong provider's vocabulary goes out as a bare number with rank 0.
  *
- * Explainers follow Congress's own account of how a bill becomes law
- * (https://www.congress.gov/legislative-process) and Article I, Section 7 of
- * the Constitution. Keep the wording factual: these appear next to real bills.
+ * FloorVote writes no text explaining what a status, bill type, or event type
+ * means: legislative procedure is for a procedure expert to explain, and ours
+ * could be wrong. An extra's hover may only say where its data comes from
+ * (central/test/providers/no-procedural-explainers.test.ts).
  */
 export const vocabulary: ProviderVocabulary = {
   statuses: {
     [GOVINFO_STATUS_BASE + 1]: {
       label: 'Introduced', stage: 'introduced', rank: 101, terminal: false,
-      explainer: 'Introduced in the House or Senate. Most bills are referred to a committee at once. A Senate measure placed straight on the calendar waits there for the full Senate, with no committee referral.',
     },
     [GOVINFO_STATUS_BASE + 2]: {
       label: 'In committee', stage: 'in_committee', rank: 201, terminal: false,
-      explainer: 'Referred to a committee, which decides whether to hold hearings, amend the measure, and report it to the full chamber. Most measures never get past this step.',
     },
     [GOVINFO_STATUS_BASE + 3]: {
       label: 'Reported', stage: 'in_committee', rank: 202, terminal: false,
-      explainer: 'Reported by its committee to the full chamber, or taken out of committee by a discharge, and waiting for a floor vote. A measure whose motion to proceed or to discharge was rejected stays here.',
     },
     [GOVINFO_STATUS_BASE + 4]: {
       label: 'Passed House', stage: 'passed_one_chamber', rank: 301, terminal: false,
-      explainer: 'Passed by the House of Representatives. The Senate still has to pass it, and both chambers have to agree on one text before it goes to the President.',
     },
     [GOVINFO_STATUS_BASE + 5]: {
       label: 'Passed Senate', stage: 'passed_one_chamber', rank: 302, terminal: false,
-      explainer: 'Passed by the Senate. The House still has to pass it, and both chambers have to agree on one text before it goes to the President.',
     },
     [GOVINFO_STATUS_BASE + 6]: {
       label: 'Passed both chambers', stage: 'passed', rank: 401, terminal: false,
-      explainer: 'Passed by the House and the Senate. Once both agree on the same text, a bill or joint resolution is enrolled and presented to the President.',
     },
     [GOVINFO_STATUS_BASE + 7]: {
       label: 'Presented to the President', stage: 'passed', rank: 402, terminal: false,
-      explainer: 'Presented to the President, who has ten days, not counting Sundays, to sign it or veto it. It becomes law without a signature after ten days if Congress is in session.',
     },
     [GOVINFO_STATUS_BASE + 8]: {
       label: 'Failed', stage: 'failed', rank: 501, terminal: false,
-      explainer: 'Failed on a vote in its first chamber. A failed vote isn\'t always the end: a measure that fails under a motion to suspend the rules can come back under a rule, or be passed after a motion to reconsider.',
     },
     [GOVINFO_STATUS_BASE + 9]: {
       label: 'Vetoed', stage: 'vetoed', rank: 601, terminal: false,
-      explainer: 'Vetoed by the President. It becomes law only if two-thirds of the House and two-thirds of the Senate vote to override the veto.',
     },
     [GOVINFO_STATUS_BASE + 10]: {
       label: 'Became law', stage: 'enacted', rank: 701, terminal: true,
-      explainer: 'Became a public or private law, by the President\'s signature, after ten days without one, or over a veto. A public law has a number such as 119-15, for the Congress and the order it was enacted.',
     },
     [GOVINFO_STATUS_BASE + 11]: {
       label: 'Agreed to', stage: 'enacted', rank: 702, terminal: true,
-      explainer: 'A resolution agreed to: by its own chamber, for a simple resolution, or by both chambers, for a concurrent resolution. Neither goes to the President, and neither makes law.',
     },
   },
 
   billTypes: {
-    B: { label: 'Bill', explainer: 'A proposed law (H.R. or S.). It becomes law if both chambers pass it and the President signs it, lets it become law unsigned, or a veto is overridden.' },
-    R: { label: 'Resolution', explainer: 'A simple resolution (H. Res. or S. Res.): a matter of one chamber alone, such as its rules or a commendation. It doesn\'t make law and doesn\'t go to the President.' },
-    JR: { label: 'Joint Resolution', explainer: 'A joint resolution (H.J. Res. or S.J. Res.). It has the force of law like a bill, once passed by both chambers and signed, and it is also how Congress proposes a constitutional amendment, which skips the President.' },
-    CR: { label: 'Concurrent Resolution', explainer: 'A concurrent resolution (H. Con. Res. or S. Con. Res.): a matter of both chambers, such as the budget resolution. It doesn\'t make law and doesn\'t go to the President.' },
+    B: { label: 'Bill' },
+    R: { label: 'Resolution' },
+    JR: { label: 'Joint Resolution' },
+    CR: { label: 'Concurrent Resolution' },
   },
 
   // The kinds of a committee meeting (meetings.ts, meetingType). The Congress.gov API's own type is
@@ -80,15 +70,12 @@ export const vocabulary: ProviderVocabulary = {
   eventTypes: {
     1: {
       label: 'Hearing', kind: 'hearing',
-      explainer: 'A committee or subcommittee hearing, where members hear testimony from witnesses on a bill or an issue. A hearing doesn\'t decide a bill.',
     },
     2: {
       label: 'Markup', kind: 'markup',
-      explainer: 'A markup, where a committee amends a bill and votes on whether to report it to the full chamber. A bill is usually reported out of committee at one.',
     },
     3: {
       label: 'Meeting', kind: 'meeting',
-      explainer: 'A committee meeting that isn\'t a hearing or a markup: a business meeting, a briefing, or any other kind the Library of Congress lists as a meeting. It lists many Senate hearings as meetings, and they appear here.',
     },
   },
 
@@ -104,7 +91,6 @@ export const vocabulary: ProviderVocabulary = {
     },
     publicLaw: {
       label: 'Public law', display: 'identifier', placement: 'meta',
-      explainer: 'The law\'s number: the Congress that enacted it and its order, such as 119-15. A private law is numbered the same way.',
     },
     policyArea: {
       label: 'Policy area', display: 'text', placement: 'meta',
