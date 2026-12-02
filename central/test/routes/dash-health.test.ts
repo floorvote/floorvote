@@ -364,25 +364,6 @@ describe('removed checks', () => {
     const res = await app.fetch(new Request('http://central/admin/dash/states', { headers: AUTH }), TEST_ENV)
     expect(((await res.json()) as any).data.states.find((r: any) => r.state === 'AA').schedule.stale).toBe(false)
   })
-
-  it('GET /admin/dash/ops-health no longer reports bill-delivery or not-seen problems', async () => {
-    await tenant('a', { lastSeenAt: ago(300 * H) })
-    await stats('a', 2 * H)
-    await session('AA')
-    const res = await app.fetch(new Request('http://central/admin/dash/ops-health', { headers: AUTH }), TEST_ENV)
-    const a = ((await res.json()) as any).data.tenants.find((t: any) => t.tenantId === 'a')
-    expect(a.problems).toEqual([])
-    expect(a.stale).toBe(false)
-  })
-
-  it('GET /admin/dash/ops-health gives an inactive tenant no problems', async () => {
-    await tenant('off', { active: false, lastSeenAt: ago(300 * H) })
-    await stats('off', 300 * H, 3, 90)
-    const res = await app.fetch(new Request('http://central/admin/dash/ops-health', { headers: AUTH }), TEST_ENV)
-    const t = ((await res.json()) as any).data.tenants.find((x: any) => x.tenantId === 'off')
-    expect(t.problems).toEqual([])
-    expect(t.stale).toBe(false)
-  })
 })
 
 describe('health: which tenant a warning belongs to', () => {

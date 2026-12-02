@@ -10,8 +10,6 @@ import TenantDetail from './pages/TenantDetail'
 import Adoption from './pages/Adoption'
 import Settings from './pages/Settings'
 import Budget from './pages/Budget'
-import OpsHealth from './pages/OpsHealth'
-import UnknownLogins from './pages/UnknownLogins'
 import DashVerify from './pages/DashVerify'
 import Profile from './pages/Profile'
 
@@ -30,8 +28,8 @@ function Gate() {
         <Route path="/tenants/:id" element={<TenantDetail />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/budget" element={<Budget />} />
-        <Route path="/ops-health" element={<OpsHealth />} />
-        <Route path="/unknown-logins" element={<UnknownLogins />} />
+        <Route path="/ops-health" element={<Navigate to="/tenants" replace />} />
+        <Route path="/unknown-logins" element={<Navigate to="/tenants?tab=logins" replace />} />
         <Route path="/profile" element={<Profile />} />
       </Route>
       <Route path="*" element={<Navigate to="/" />} />

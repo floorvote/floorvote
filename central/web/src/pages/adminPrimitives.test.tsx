@@ -18,12 +18,14 @@ const tenantRows = [
       { state: 'BB', keyword: 2, manual: 1, null: 1, total: 4 },
     ],
     keywordCount: 4, lastBillIngestedAt: null, lastActivityAt: null,
+    active: true, lastStatsPullAt: null, stalledAi: 0, stalledAiOldestHours: 0, aiContextPersonalized: true,
   },
   {
     id: 'single-1', name: 'Single Example', states: ['AA'],
     billCounts: { keyword: 1, manual: 0, null: 0, total: 1 },
     stateBreakdown: [{ state: 'AA', keyword: 1, manual: 0, null: 0, total: 1 }],
     keywordCount: 1, lastBillIngestedAt: null, lastActivityAt: null,
+    active: true, lastStatsPullAt: null, stalledAi: 0, stalledAiOldestHours: 0, aiContextPersonalized: true,
   },
 ]
 const syncTick = {
@@ -44,6 +46,7 @@ const series = {
 }
 const fixtures: Record<string, () => unknown> = {
   '/admin/dash/tenants': () => ({ tenants: tenantList }),
+  '/admin/dash/health': () => ({ warnings: [] }),
   '/admin/dash/unknown-logins': () => ({ attempts: unknownAttempts }),
   '/admin/dash/sync/states': () => ({ states: [{ state: 'AA', activeSessions: 1, lastSyncedAt: null, lastBillChangeAt: null, stale: false }] }),
   '/admin/dash/sync/sessions': () => ({ active: [], sineDie: [] }),
@@ -58,7 +61,6 @@ const fixtures: Record<string, () => unknown> = {
   '/admin/dash/engagement/exclude-config': () => ({ domains: [] }),
   '/admin/dash/sync/api-budget': () => ({ monthToDate: 1, limit: 10, monthDaily: [], topCalls: [] }),
   '/admin/dash/budget/ai': () => ({ available: false, reason: 'not configured' }),
-  '/admin/dash/ops-health': () => ({ tenants: [], states: [], thresholds: {} }),
   '/admin/dash/profile': () => ({ email: 'op@example.com', name: 'Op', title: '' }),
   '/admin/dash/tenants/t1': () => ({
     tenant: { id: 't1', name: 'Tenant One', states: ['AA'], aiContextPersonalized: true },
@@ -91,9 +93,7 @@ import States from './States'
 import Sync from './Sync'
 import Budget from './Budget'
 import Settings from './Settings'
-import OpsHealth from './OpsHealth'
 import Profile from './Profile'
-import UnknownLogins from './UnknownLogins'
 import Login from './Login'
 import DashVerify from './DashVerify'
 
@@ -120,9 +120,7 @@ describe('every page title goes through the shared PageTitle', () => {
     ['Sync', <Sync />, 'Sync', '/'],
     ['Budget', <Budget />, 'Budget', '/'],
     ['Settings', <Settings />, 'Settings', '/'],
-    ['Ops health', <OpsHealth />, 'Ops health', '/'],
     ['Profile', <Profile />, 'Profile', '/'],
-    ['Unknown logins', <UnknownLogins />, 'Unknown login attempts', '/'],
     ['Sign in', <Login />, 'Sign in to Central Admin', '/'],
     ['Verify sign-in', <DashVerify />, 'Sign in to Central Admin', '/?token=abc'],
   ]
@@ -144,7 +142,6 @@ describe('pages that had their own section wrapper now use the shared Section', 
   it.each([
     ['Budget', <Budget />, 'LegiScan API'],
     ['Settings', <Settings />, 'Sync schedules — active sessions'],
-    ['Ops health', <OpsHealth />, 'Tenant pipelines'],
     ['Sync', <Sync />, 'Per-state status'],
   ] as [string, React.ReactElement, string][])('%s renders its sections through the shared component', async (_n, ui, title) => {
     renderAt(ui)
@@ -258,13 +255,13 @@ describe('Sync recent syncs use the shared table with expandable rows', () => {
   })
 })
 
-describe('Unknown logins uses the shared table', () => {
+describe('Unknown logins tab uses the shared table', () => {
   it('renders attempts in a shared table', async () => {
     unknownAttempts = [
       { tenantId: 't1', tenantName: 'Tenant One', email: 'someone@example.com', ipCountry: 'US', userAgent: null, createdAt: '2026-10-14 05:00:00' },
       { tenantId: 't1', tenantName: 'Tenant One', email: 'other@example.com', ipCountry: null, userAgent: null, createdAt: '2026-10-14 06:00:00' },
     ]
-    renderAt(<UnknownLogins />)
+    renderAt(<Tenants />, '/?tab=logins')
     await screen.findByText('someone@example.com')
     expect(screen.getByRole('table')).toHaveClass('data-table')
     expect(screen.getAllByRole('row')).toHaveLength(3)
@@ -272,7 +269,7 @@ describe('Unknown logins uses the shared table', () => {
   })
 
   it('keeps its empty message', async () => {
-    renderAt(<UnknownLogins />)
+    renderAt(<Tenants />, '/?tab=logins')
     expect(await screen.findByText('No unknown login attempts recorded.')).toBeInTheDocument()
   })
 })
