@@ -582,6 +582,12 @@ export async function ingestMeasure(
 
   // Upsert texts — preserve existing r2_key
   for (const t of bill.texts ?? []) {
+    // A provider with a preferred copy lists the original's type, and what is stored may be that copy's: the row keeps
+    // the type of what is stored, so the next sync doesn't call stored HTML a PDF.
+    const stored0 = provider.fetchPreferredText
+      ? await db.select({ r2Key: billTexts.r2Key, mime: billTexts.mime }).from(billTexts).where(eq(billTexts.docId, t.doc_id)).get()
+      : undefined
+    const keepMime = stored0?.r2Key && stored0.mime ? stored0.mime : t.mime
     await db.insert(billTexts).values({
       docId: t.doc_id, billId: bill.bill_id,
       date: t.date, type: t.type, typeId: t.type_id,
@@ -596,7 +602,7 @@ export async function ingestMeasure(
       target: billTexts.docId,
       set: {
         date: t.date, type: t.type,
-        mime: t.mime, stateLink: t.state_link || null,
+        mime: keepMime, stateLink: t.state_link || null,
         textSize: t.text_size || null, textHash: keptHashes.get(t.doc_id) ?? (t.text_hash || null),
         altBillText: t.alt_bill_text ?? 0,
         altStateLink: t.alt_state_link || null,
@@ -877,7 +883,7 @@ async function downloadTextToR2(
   billId: number,
   docId: number,
   stateLink: string,
-  mime: string,
+  declaredMime: string,
   provider: Provider,
   env: Env,
   db: Db,
@@ -886,18 +892,41 @@ async function downloadTextToR2(
   /** A refetch for a changed hash: the copy goes under a key naming it, and the row takes the hash with the key. */
   newVersion: string | null = null,
 ): Promise<boolean> {
+  let mime = declaredMime
+  const attemptedAt = nowDb()
+
+  // Attempt 0: the provider's preferred copy of the text, when it has one (GovInfo's XML, rendered). The stored row
+  // may already say that copy's type, so the link's own extension names the original's.
+  let body: ArrayBuffer | null = null
+  let failure: string | null = null
+  if (provider.fetchPreferredText) {
+    if (/\.pdf(?:[?#]|$)/i.test(stateLink)) mime = 'application/pdf'
+    try {
+      const doc = await provider.fetchPreferredText({ docId, stateLink }, providerContext(provider, env, db))
+      const invalid = doc ? validateTextPayload(doc.bytes, doc.mime || 'text/html', null) : null
+      if (doc && !invalid) {
+        body = doc.bytes
+        mime = doc.mime || 'text/html'
+      } else if (invalid) {
+        console.warn(`[processor-ls] doc ${docId}: the ${provider.id} preferred copy was refused (${invalid}); using state_link`)
+      }
+    } catch (err) {
+      console.warn(`[processor-ls] doc ${docId}: the ${provider.id} preferred copy threw (${errorText(err)}); using state_link`)
+    }
+  }
+  const preferred = body !== null
+
   const ext = mime.includes('pdf') ? 'pdf' : 'html'
   const r2Key = newVersion
     ? `bills/legiscan-${billId}/texts/${docId}-${newVersion.replace(/[^A-Za-z0-9]/g, '').slice(0, 40)}.${ext}`
     : `bills/legiscan-${billId}/texts/${docId}.${ext}`
-  const attemptedAt = nowDb()
 
   // Attempt 1: the state's own link, with a browser UA.
-  let body: ArrayBuffer | null = null
-  let contentType = ext === 'pdf' ? 'application/pdf' : 'text/html'
-  let failure: string | null = null
+  let contentType = ext === 'pdf' ? 'application/pdf' : preferred ? 'text/html; charset=utf-8' : 'text/html'
 
-  if (!isVersionAddressable(stateLink)) {
+  if (preferred) {
+    // Already in hand.
+  } else if (!isVersionAddressable(stateLink)) {
     failure = 'state_link selects its version with a fragment, which the server never sees'
   } else try {
     const res = await safeFetch(stateLink, { headers: { 'user-agent': TEXT_FETCH_UA } })
@@ -965,7 +994,11 @@ async function downloadTextToR2(
     httpMetadata: { contentType },
   })
   await db.update(billTexts)
-    .set({ r2Key, fetchError: null, fetchAttemptedAt: attemptedAt, ...(newVersion ? { textHash: newVersion } : {}) })
+    .set({
+      r2Key, fetchError: null, fetchAttemptedAt: attemptedAt, ...(newVersion ? { textHash: newVersion } : {}),
+      // What is stored is the copy's type, whichever copy it is.
+      ...(provider.fetchPreferredText ? (ext === 'pdf' ? { mime: 'application/pdf', mimeId: 2 } : { mime: 'text/html', mimeId: 1 }) : {}),
+    })
     .where(eq(billTexts.docId, docId))
   return true
 }

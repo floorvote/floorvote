@@ -8,6 +8,7 @@ import {
 } from './map'
 import { entriesByBill, holdingCommittees, isWarm, keptMeetings, meetingBodyEvent, readMeetings } from './meetings'
 import { vocabulary } from './vocabulary'
+import { fetchRenderedText } from './text'
 import { errorText, sha256Hex, type MeasureCalendarEntry, type Provider, type ProviderContext, type ProviderRecord, type ProviderSnapshot, type SyncSession } from '../sdk'
 
 /**
@@ -54,6 +55,15 @@ export const govinfo: Provider<'CONGRESS_API_KEY'> = {
   states: [GOVINFO_STATE],
   // A bill's measure carries every roll call its actions link, so one its file no longer links is dropped with its member votes.
   replacesRollCalls: true,
+
+  /**
+   * A version's text as HTML rendered from its XML, when GovInfo has the XML and it renders without losing a word
+   * (text.ts, #1101). Core stores it in place of the PDF `state_link` names, and the PDF otherwise.
+   */
+  async fetchPreferredText({ stateLink }) {
+    const rendered = await fetchRenderedText(stateLink)
+    return rendered ? { bytes: new TextEncoder().encode(rendered.html).buffer as ArrayBuffer, mime: 'text/html' } : null
+  },
 
   /** One session: the Congress in session today. Core marks an earlier one prior and sine die once it is no longer listed. */
   async listSessions(_state, ctx) {

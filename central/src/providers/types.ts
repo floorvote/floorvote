@@ -115,6 +115,16 @@ export interface Provider<K extends ProviderEnvKey = ProviderEnvKey> {
   fetchDocument?(docId: number, ctx: ProviderContext<K>): Promise<ProviderDocument>
 
   /**
+   * A better copy of a text than its `state_link`, tried first: the provider's own rendering of the same document
+   * (GovInfo renders a version's XML into HTML rather than store its PDF, #1101). Resolves with the copy, or null
+   * when there is none, so core goes on to `state_link`; the provider logs why. A copy is stored under the type it
+   * declares in `mime`, and the text's row takes that type, since it describes what is stored. A provider that
+   * implements this keeps `state_link` as the original, and core takes the original's type from that link's
+   * extension when it falls back to it.
+   */
+  fetchPreferredText?(text: { docId: number; stateLink: string }, ctx: ProviderContext<K>): Promise<ProviderDocument | null>
+
+  /**
    * What the provider's codes mean: a label, stage, rank, terminal flag, and
    * explainer for every status code it writes to `bills.status`, and labels
    * for its bill and calendar event types. Kept in the provider's

@@ -127,13 +127,13 @@ describe('a bill with a table', () => {
 
   it('renders a real table, with the heading rows as header cells and the others as data cells', () => {
     expect(html).toMatch(/<table class="fv-table">/)
-    expect(html).toMatch(/<thead>[\s\S]*<th[^>]*>County size<\/th>[\s\S]*<\/thead>/)
+    expect(html).toMatch(/<thead>[\s\S]*<th[^>]*>(?:<b>)?County size(?:<\/b>)?<\/th>[\s\S]*<\/thead>/)
     expect(html).toMatch(/<tbody>[\s\S]*<td[^>]*>Fewer than 10,000 voters<\/td>/)
   })
 
   it('spans a heading over the columns it covers, and over the rows it covers', () => {
-    expect(html).toMatch(/<th colspan="2"[^>]*>Grant<\/th>/)
-    expect(html).toMatch(/<th rowspan="2"[^>]*>County size<\/th>/)
+    expect(html).toMatch(/<th colspan="2"[^>]*>(?:<b>)?Grant(?:<\/b>)?<\/th>/)
+    expect(html).toMatch(/<th rowspan="2"[^>]*>(?:<b>)?County size(?:<\/b>)?<\/th>/)
   })
 
   it('keeps every cell\'s figure, with a dollar sign and an ampersand escaped', () => {
@@ -333,7 +333,7 @@ describe('a large bill', () => {
 describe('the rendered copy the instance tests use', () => {
   it('is what the renderer makes of amends-law.xml now', () => {
     // api/test/lib/claimResolution.govinfoXml.test.ts and web/src/lib/claimLinks.govinfoXml.test.ts read this file. After a
-    // change to the renderer, regenerate it: node --experimental-strip-types central/scripts/govinfo-text-corpus.mts --render
+    // change to the renderer, regenerate it: npx tsx scripts/govinfo-text-corpus.ts --render
     // central/test/fixtures/govinfo/text/amends-law.xml central/test/fixtures/govinfo/text/amends-law.rendered.html
     expect(renderBillXml(amendsLaw)).toBe(amendsLawRendered)
   })

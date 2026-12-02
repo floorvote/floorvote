@@ -14,6 +14,10 @@
  * a DOCTYPE (so no entity can be declared), a stray `<`, a bare `&`, an
  * unquoted attribute or one named twice, or nesting past `MAX_DEPTH`.
  *
+ * Two opt-in modes read a bill's own text (bill.dtd), which is also XML: `ordered` keeps each element's text and
+ * children in order, and `doctype: 'skip'` reads past the one DOCTYPE with an external id such a file opens with.
+ * An internal subset (`[...]`) is never read, so no entity can be declared even then.
+ *
  * It builds the whole tree of one file, which is the most the provider ever
  * holds (the largest 119th Congress file is 2.5 MB of XML).
  */
@@ -25,6 +29,11 @@ export interface XmlNode {
   /** The element's own text: entities decoded, CDATA included, and any run of only whitespace left out. */
   text: string
   children: XmlNode[]
+  /**
+   * Only when parsed with `ordered`: the element's text and child elements in document order, whitespace between
+   * them kept, for a document whose text runs between its elements (a bill's own text).
+   */
+  content?: (string | XmlNode)[]
 }
 
 export class XmlError extends Error {
@@ -66,8 +75,10 @@ function decode(text: string, at: number): string {
  */
 export function parseXml(
   text: string,
-  opts: { spans?: readonly string[] } = {},
+  opts: { spans?: readonly string[]; ordered?: boolean; doctype?: 'skip' } = {},
 ): { root: XmlNode; spans: [number, number][] } {
+  const ordered = opts.ordered === true
+  let doctypeSeen = false
   const spanNames = opts.spans && opts.spans.length > 0 ? new Set(opts.spans) : null
   const spans: [number, number][] = []
   const n = text.length
@@ -85,8 +96,11 @@ export function parseXml(
     const segment = text.slice(i, lt === -1 ? n : lt)
     if (stack.length === 0) {
       if (!BLANK.test(segment)) throw new XmlError(root ? 'text after the root element' : 'text before the root element', i)
-    } else if (segment !== '' && !BLANK.test(segment)) {
-      stack[stack.length - 1].text += decode(segment, i)
+    } else if (segment !== '' && (ordered || !BLANK.test(segment))) {
+      const decoded = decode(segment, i)
+      const top = stack[stack.length - 1]
+      if (!BLANK.test(segment)) top.text += decoded
+      if (ordered) top.content!.push(decoded)
     }
     if (lt === -1) break
     i = lt
@@ -111,8 +125,16 @@ export function parseXml(
         if (stack.length === 0) throw new XmlError('CDATA outside the root element', i)
         const end = text.indexOf(']]>', i + 9)
         if (end === -1) throw new XmlError('a CDATA section that never ends', i)
-        stack[stack.length - 1].text += text.slice(i + 9, end)
+        const cdata = text.slice(i + 9, end)
+        stack[stack.length - 1].text += cdata
+        if (ordered) stack[stack.length - 1].content!.push(cdata)
         i = end + 3
+      } else if (opts.doctype === 'skip' && text.startsWith('<!DOCTYPE', i)) {
+        if (root || stack.length > 0) throw new XmlError('a DOCTYPE after the root element starts', i)
+        if (doctypeSeen) throw new XmlError('a second DOCTYPE', i)
+        doctypeSeen = true
+        const end = doctypeEnd(text, i)
+        i = end
       } else {
         throw new XmlError('a DOCTYPE or other declaration, which Bill Status files don\'t have', i)
       }
@@ -125,6 +147,7 @@ export function parseXml(
       const m = NAME.exec(text)
       if (!m) throw new XmlError('a < that doesn\'t start a tag', i)
       const node: XmlNode = { name: m[0], attrs: NO_ATTRS, text: '', children: [] }
+      if (ordered) node.content = []
       let p = i + 1 + m[0].length
       for (;;) {
         ATTRIBUTE.lastIndex = p
@@ -147,7 +170,9 @@ export function parseXml(
         if (root) throw new XmlError('a second root element', i)
         root = node
       } else {
-        stack[stack.length - 1].children.push(node)
+        const parent = stack[stack.length - 1]
+        parent.children.push(node)
+        if (ordered) parent.content!.push(node)
       }
       if (selfClosing) {
         closeElement(node, i, p)
@@ -163,4 +188,28 @@ export function parseXml(
   if (stack.length > 0) throw new XmlError(`<${stack[stack.length - 1].name}> is never closed`, n)
   if (!root) throw new XmlError('no root element')
   return { root, spans }
+}
+
+/**
+ * Where a DOCTYPE that starts at `at` ends: past its `>`. Only the form with an external id and no internal subset is
+ * read (`<!DOCTYPE bill PUBLIC "-//US Congress//DTDs/bill.dtd//EN" "bill.dtd">`), and a quoted id may hold a `>`.
+ * An internal subset (`[`) throws, so a file can declare no entity.
+ */
+function doctypeEnd(text: string, at: number): number {
+  let i = at + '<!DOCTYPE'.length
+  while (i < text.length) {
+    const c = text[i]
+    if (c === '"' || c === '\'') {
+      const close = text.indexOf(c, i + 1)
+      if (close === -1) throw new XmlError('a DOCTYPE with a quote that never ends', at)
+      i = close + 1
+    } else if (c === '[') {
+      throw new XmlError('a DOCTYPE with an internal subset, which could declare entities', at)
+    } else if (c === '>') {
+      return i + 1
+    } else {
+      i++
+    }
+  }
+  throw new XmlError('a DOCTYPE that never ends', at)
 }
