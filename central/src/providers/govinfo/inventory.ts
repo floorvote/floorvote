@@ -86,7 +86,7 @@ export const billInventory: FieldInventory = {
   'bill.laws.item[].number': { extra: 'publicLaw' },
   'bill.laws.item[].type': { extra: 'publicLaw' },
 
-  // The four extras.
+  // The three extras. The cost estimates are supplements.
   'bill.policyArea.name': { extra: 'policyArea' },
   'bill.summaries.summary[].text': { extra: 'summary' },
   'bill.summaries.summary[].cdata.text': { extra: 'summary' },
@@ -94,10 +94,10 @@ export const billInventory: FieldInventory = {
   'bill.summaries.summary[].actionDesc': { extra: 'summary' },
   'bill.summaries.summary[].actionDate': { extra: 'summary' },
   'bill.summaries.summary[].updateDate': { extra: 'summary' },
-  'bill.cboCostEstimates.item[].url': { extra: 'costEstimate' },
-  'bill.cboCostEstimates.item[].title': { ignored: 'The estimate\'s title, which names the bill.' },
-  'bill.cboCostEstimates.item[].description': { ignored: 'The CBO\'s note on which version of the bill it estimated.' },
-  'bill.cboCostEstimates.item[].pubDate': { extra: 'costEstimate' },
+  'bill.cboCostEstimates.item[].url': 'mapped',
+  'bill.cboCostEstimates.item[].title': 'mapped',
+  'bill.cboCostEstimates.item[].description': 'mapped',
+  'bill.cboCostEstimates.item[].pubDate': 'mapped',
 
   // Sponsors: the sponsor and cosponsors, by Bioguide id, in the feed's order, a withdrawn cosponsor left out.
   'bill.sponsors.item[].bioguideId': 'mapped',

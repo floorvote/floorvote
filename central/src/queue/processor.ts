@@ -1006,7 +1006,12 @@ async function notifyTenants(
       tenantId: t.tenantId,
       billId: toHandle(billId),
       forceMetadata,
-      forceAI,
+      // A force is asked on behalf of an instance the bill matches (a promotion, a bulk seed), and every
+      // linked instance gets this delivery. On one the bill didn't match, the force would run the model
+      // on a bill nobody there tracks, or, while the bill has no text yet, record an attempt that its AI
+      // heal retries to the cap and then reports as stalled for good. An instance retries its own pulled
+      // companions itself (the heal, with `groupAnalysis`), so nothing here needs to force them.
+      forceAI: forceAI && t.matchType != null,
       matchType: (t.matchType ?? null) as 'keyword' | 'manual' | null,
       // Each instance gets only its own declaration, and none when the
       // message brings it no new match.

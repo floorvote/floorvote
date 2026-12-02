@@ -62,3 +62,22 @@ describe('email date ranges are consistently spaced (en-dash with spaces)', () =
     expect(html).toMatch(/\w+ \d+ – \w+ \d+/)
   })
 })
+
+// The short-notice hearing alert (#1074): one meeting on two bills and one date-only hearing.
+describe('the hearing alert sample', () => {
+  it('is registered, with the several-hearings subject, both bills, and a date-only entry', () => {
+    expect(ALL_SAMPLE_EMAIL_TYPES).toContain('hearing-alert')
+    const { subject, html } = renderSampleEmail('hearing-alert' as never, APP)
+    expect(subject).toBe('[Sample] 4 hearing updates on your prioritized bills')
+    expect(html).toContain('SB 204')
+    expect(html).toContain('HB 517')
+    expect(html).toMatch(/Thursday, June 18<\/div>/)
+  })
+
+  it('shows a cancelled entry and a moved entry, the moved one with its old time struck through', () => {
+    const { html } = renderSampleEmail('hearing-alert' as never, APP)
+    expect(html).toContain('Cancelled: HB 301 hearing, Wednesday 2 p.m.')
+    expect(html).toContain('Moved: SB 118 hearing, now Wednesday 2 p.m.')
+    expect(html).toMatch(/line-through[^>]*>[^<]*(<[^>]*>)*[^<]*Tuesday, June 16, 9 a\.m\./)
+  })
+})

@@ -27,13 +27,13 @@ export type DigestEvent = {
 /**
  * What an event's card is for: its bill, or its companion group, since a group
  * is one policy and its members' events share one card. One card per key, so
- * the count of keys is the count of "priority bills" the digest reports.
+ * the count of keys is the count of "prioritized bills" the digest reports.
  */
 export function digestCardKey(e: Pick<DigestEvent, 'billId' | 'billGroupKey'>): string {
   return e.billGroupKey ? `group:${e.billGroupKey}` : e.billId
 }
 
-/** How many priority bills the digest reports for these events: one per card, so a group counts once however many of its bills changed. */
+/** How many prioritized bills the digest reports for these events: one per card, so a group counts once however many of its bills changed. */
 export function countUpdatedBills(events: readonly Pick<DigestEvent, 'billId' | 'billGroupKey'>[]): number {
   return new Set(events.map(digestCardKey)).size
 }
@@ -407,19 +407,19 @@ export function renderDigestEmail(input: { events: DigestEvent[]; assocName: str
   const signal = kinds > 1
     ? `Your digest for ${window}`
     : hasUpdates
-      ? `${countOf(billCount, 'priority bill', 'priority bills')} ${billCount === 1 ? 'was' : 'were'} updated in ${window}`
+      ? `${countOf(billCount, 'prioritized bill', 'prioritized bills')} ${billCount === 1 ? 'was' : 'were'} updated in ${window}`
       : hasViews
         ? `${countOf(viewBillCount, 'bill', 'bills')} in your saved ${views.length === 1 ? 'view' : 'views'} in ${window}`
         : `${countOf(matchCount, 'new match', 'new matches')} in ${window}`
   const contentsBox = kinds > 1
     ? renderContentsBox([
-        ...(hasUpdates ? [{ href: `#${UPDATES_ID}`, ruleColor: color.billBadgeNavy, text: `${countOf(billCount, 'priority bill', 'priority bills')} updated` }] : []),
+        ...(hasUpdates ? [{ href: `#${UPDATES_ID}`, ruleColor: color.billBadgeNavy, text: `${countOf(billCount, 'prioritized bill', 'prioritized bills')} updated` }] : []),
         ...(hasMatches ? [{ href: `#${NEW_MATCHES_ID}`, ruleColor: color.accentAmber, text: countOf(matchCount, 'new match', 'new matches') }] : []),
         ...views.map((v, i) => ({ href: `#${viewSectionId(i)}`, ruleColor: color.accentBlue, text: `${countOf(countViewCards(v), 'bill', 'bills')} in ${v.name}` })),
       ])
     : ''
   const updatesSection = hasUpdates
-    ? `${renderSectionHeader({ id: UPDATES_ID, ruleColor: color.billBadgeNavy, spaceAbove: false, title: `${countOf(billCount, 'priority bill', 'priority bills')} ${billCount === 1 ? 'was' : 'were'} updated` })}
+    ? `${renderSectionHeader({ id: UPDATES_ID, ruleColor: color.billBadgeNavy, spaceAbove: false, title: `${countOf(billCount, 'prioritized bill', 'prioritized bills')} ${billCount === 1 ? 'was' : 'were'} updated` })}
 ${billOrder.map(id => renderBillCard(billGroups.get(id)!, input.appUrl)).join('\n')}`
     : ''
   const newMatchSection = renderNewMatchSection(newMatches, input.appUrl, input.forMember ?? false, hasUpdates)

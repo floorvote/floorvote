@@ -285,7 +285,6 @@ export function buildGovInfoMeasure(
     session,
     progress: [],
     amendments: [],
-    supplements: [],
     ...detail,
   }
 }

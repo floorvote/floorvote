@@ -9,7 +9,7 @@ import worker from '../../src/index'
 import { runDemoReset } from '../../src/lib/demoReset'
 import { DEMO_SEEDS } from '../../src/lib/demoSeeds'
 import { SINGLE_STATE_SEED } from '../fixtures/singleStateDemoSeed'
-import { LEGISCAN_ATTRIBUTION } from '../../../shared/dataAttribution'
+import { GOVINFO_ATTRIBUTION, LEGISCAN_ATTRIBUTION } from '../../../shared/dataAttribution'
 
 // The demo's scheduled run resets and returns: it never reaches syncBodyEvents,
 // the only writer of `data_attribution`. So the demo's GET /config carried no
@@ -41,17 +41,28 @@ describe('demo attribution (#676)', () => {
   })
   afterEach(() => fetchSpy.mockRestore())
 
-  it('serves LegiScan-only attribution after the demo scheduled run', async () => {
+  it('credits LegiScan for its states and Congress.gov for Congress after the demo scheduled run', async () => {
     await demoScheduled()
     const body = await getConfig({ DEMO_MODE: 'true' })
-    expect(body.attribution?.providers.map(p => p.id)).toEqual(['legiscan'])
+    expect(body.attribution?.providers.map(p => p.id)).toEqual(['legiscan', 'govinfo'])
     expect(body.attribution?.providers[0]).toMatchObject({ name: LEGISCAN_ATTRIBUTION.name, url: LEGISCAN_ATTRIBUTION.url })
+    expect(body.attribution?.providers[1]).toMatchObject({ name: 'Congress.gov', url: 'https://www.congress.gov' })
+    expect(body.attribution?.providers[1]).toMatchObject({ name: GOVINFO_ATTRIBUTION.name, url: GOVINFO_ATTRIBUTION.url })
+  })
+
+  it('names a provider for every state the shipped seed covers, so US never goes uncredited', () => {
+    const seed = DEMO_SEEDS['lake-michigan']
+    expect(seed.stateCoverage).toContain('US')
+    const ids = seed.attribution.providers.map(p => p.id)
+    expect(ids).toContain('legiscan')
+    expect(ids).toContain('govinfo')
+    expect(seed.attribution.providers.find(p => p.id === 'govinfo')).toMatchObject(GOVINFO_ATTRIBUTION)
   })
 
   it('serves the same attribution after runDemoReset on the shipped seed', async () => {
     await runDemoReset(env.DB, DEMO_SEEDS['lake-michigan'])
     const body = await getConfig()
-    expect(body.attribution?.providers.map(p => p.id)).toEqual(['legiscan'])
+    expect(body.attribution?.providers.map(p => p.id)).toEqual(['legiscan', 'govinfo'])
   })
 
   it('stays idempotent: a second reset leaves one attribution row with the same providers', async () => {

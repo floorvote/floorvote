@@ -11,7 +11,7 @@ const mkMetric = (vals: Record<string, number[]>) => vals
 const SERIES_RESPONSE = {
   data: {
     tenants: [
-      { id: 'ri', name: 'Rhode Island' },
+      { id: 'ri', name: 'Lakeshore' },
       { id: 'demo', name: 'Demo' },
     ],
     dates: ['2026-05-28'],
@@ -56,7 +56,7 @@ describe('Adoption page', () => {
   it('renders a toggle chip per tenant and persists hidden tenants', async () => {
     const { unmount } = render(<MemoryRouter><Adoption /></MemoryRouter>)
     const demoBtn = await screen.findByRole('button', { name: 'Demo' })
-    expect(screen.getByRole('button', { name: 'Rhode Island' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Lakeshore' })).toBeInTheDocument()
     expect(screen.queryByText('Show all')).not.toBeInTheDocument()
 
     fireEvent.click(demoBtn)
@@ -78,8 +78,9 @@ describe('Adoption page', () => {
     await waitFor(() => expect((input as HTMLInputElement).value).toBe('bipartisanpolicy.org'))
 
     const checkbox = screen.getByRole('checkbox', { name: /exclude internal users/i })
-    expect(screen.queryByText(/Membership and member-engagement charts exclude activity/i)).not.toBeInTheDocument()
-    fireEvent.click(checkbox)
+    // On by default, shared with Overview.
     expect(screen.getByText(/Membership and member-engagement charts exclude activity/i)).toBeInTheDocument()
+    fireEvent.click(checkbox)
+    expect(screen.queryByText(/Membership and member-engagement charts exclude activity/i)).not.toBeInTheDocument()
   })
 })
