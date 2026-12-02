@@ -560,6 +560,68 @@ describe('a priority bill added to a meeting already posted', () => {
   })
 })
 
+describe('a bill joining the agenda of a meeting that also moves or is cancelled', () => {
+  const setup = async (o: Body = {}) => {
+    const told = await bill('SB 60')
+    const added = await bill('HB 61')
+    const uid = await seedBody({ bills: [told, added], description: 'Revised notice', ...o })
+    return { uid, told, added }
+  }
+
+  it('lists one move naming both bills when it moves into the window and gains a bill in one sync', async () => {
+    const { uid, added } = await setup()
+    await record(uid, { type: 'added', recorded: EARLIER, when: NEXT_WEEK })
+    await record(uid, { type: 'moved', when: WEDNESDAY, from: NEXT_WEEK })
+    await record(uid, { type: 'agenda', billIds: [added] })
+    await run()
+    expect(sentTo()).toEqual(bothAlerted)
+    expect(onlySubject()).toBe('Hearing moved: HB 61, SB 60')
+    expect(first().html).toContain('Moved: HB 61, SB 60 hearing, now Wednesday 9 a.m.')
+    expect(count(first().html, 'Revised notice')).toBe(1)
+  })
+
+  it('lists one move naming both bills when it moves within the window and gains a bill in one sync', async () => {
+    const afternoon: When = { date: '2026-12-02', time: '14:00:00' }
+    const { uid, added } = await setup({ when: afternoon })
+    await record(uid, { type: 'added', recorded: EARLIER })
+    await record(uid, { type: 'moved', when: afternoon, from: WEDNESDAY })
+    await record(uid, { type: 'agenda', when: afternoon, billIds: [added] })
+    await run()
+    expect(onlySubject()).toBe('Hearing moved: HB 61, SB 60')
+    expect(first().html).toContain('Moved: HB 61, SB 60 hearing, now Wednesday 2 p.m.')
+  })
+
+  it('lists the cancellation when a bill joined and then the meeting was cancelled in one window', async () => {
+    const { uid, added } = await setup({ status: 'cancelled' })
+    await record(uid, { type: 'added', recorded: EARLIER })
+    await record(uid, { type: 'agenda', recorded: '2026-12-01 19:20:00', billIds: [added] })
+    await record(uid, { type: 'cancelled', recorded: '2026-12-01 19:40:00' })
+    await db().insert(associationConfig).values({ key: 'last_hearing_alert_at', value: '2026-12-01 19:00:00' })
+    await run()
+    expect(onlySubject()).toBe('Hearing cancelled: HB 61, SB 60')
+    expect(first().html).toContain('Cancelled: HB 61, SB 60 hearing, Wednesday 9 a.m.')
+  })
+
+  it('still alerts a bill joining alone, naming only that bill', async () => {
+    const { uid, added } = await setup()
+    await record(uid, { type: 'added', recorded: EARLIER })
+    await record(uid, { type: 'agenda', billIds: [added] })
+    await run()
+    expect(onlySubject()).toBe('Hearing tomorrow: HB 61')
+    expect(first().html).not.toContain('SB 60')
+  })
+
+  it('lists a bill that joined after a move and a move back, which leave the hearing where it was', async () => {
+    const { uid, added } = await setup()
+    await record(uid, { type: 'added', recorded: EARLIER })
+    await record(uid, { type: 'moved', when: NEXT_WEEK, from: WEDNESDAY, recorded: '2026-12-01 19:10:00' })
+    await record(uid, { type: 'moved', when: WEDNESDAY, from: NEXT_WEEK, recorded: '2026-12-01 19:20:00' })
+    await record(uid, { type: 'agenda', billIds: [added] })
+    await run()
+    expect(onlySubject()).toBe('Hearing tomorrow: HB 61')
+  })
+})
+
 describe('writing a body event and its change together', () => {
   const HANDLE = 'legiscan:555'
   const OTHER = 'legiscan:556'
