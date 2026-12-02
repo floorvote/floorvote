@@ -144,3 +144,28 @@ describe('DataTable expandable rows', () => {
     expect(screen.getByText('Nothing here.')).toBeInTheDocument()
   })
 })
+
+describe('DataTable per-row toggle label', () => {
+  it('names each row in the toggle when expand.label is given, and keeps the state word', async () => {
+    const user = userEvent.setup()
+    function Labeled() {
+      const [open, setOpen] = useState<Record<string, boolean>>({})
+      return (
+        <DataTable rows={rows} columns={cols} rowKey={r => r.id}
+          expand={{
+            isOpen: r => !!open[r.id],
+            onToggle: r => setOpen(p => ({ ...p, [r.id]: !p[r.id] })),
+            render: r => <div>details for {r.name}</div>,
+            label: r => r.name,
+          }} />
+      )
+    }
+    render(<Labeled />)
+    expect(screen.getByRole('button', { name: 'Expand Alpha' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Expand Beta' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Expand' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Expand Alpha' }))
+    expect(screen.getByRole('button', { name: 'Collapse Alpha' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Expand Beta' })).toHaveAttribute('aria-expanded', 'false')
+  })
+})

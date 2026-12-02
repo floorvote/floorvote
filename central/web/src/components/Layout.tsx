@@ -4,15 +4,10 @@ import { Wordmark } from '../../../../shared/Wordmark'
 
 const NAV = [
   { to: '/', label: 'Overview' },
-  { to: '/sync', label: 'Sync' },
-  { to: '/states', label: 'States' },
   { to: '/adoption', label: 'Adoption' },
   { to: '/tenants', label: 'Tenants' },
-  { to: '/settings', label: 'Settings' },
+  { to: '/states', label: 'States' },
   { to: '/budget', label: 'Budget' },
-  { to: '/ops-health', label: 'Ops health' },
-  { to: '/unknown-logins', label: 'Unknown logins' },
-  { to: '/profile', label: 'Your profile' },
 ]
 
 export default function Layout() {
@@ -56,8 +51,21 @@ export default function Layout() {
           ))}
         </nav>
         <div style={{ fontSize: 12, color: 'var(--muted)', paddingTop: 12 }}>
-          <div>{identity?.email}</div>
-          <button onClick={logout} style={{ marginTop: 6, background: 'transparent', border: 'none', color: 'var(--muted)', cursor: 'pointer', padding: 0 }}>
+          <div style={{ color: 'var(--fg)', overflowWrap: 'anywhere' }}>{identity?.name?.trim() || identity?.email}</div>
+          <NavLink
+            to="/profile"
+            style={({ isActive }) => ({
+              display: 'block',
+              marginTop: 6,
+              padding: '6px 12px',
+              borderRadius: 6,
+              color: isActive ? 'white' : 'var(--accent)',
+              background: isActive ? 'var(--accent)' : 'transparent',
+            })}
+          >
+            Profile
+          </NavLink>
+          <button onClick={logout} style={{ display: 'block', marginTop: 6, background: 'transparent', border: 'none', color: 'var(--muted)', cursor: 'pointer', padding: 0 }}>
             Sign out
           </button>
         </div>

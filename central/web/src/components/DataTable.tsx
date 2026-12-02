@@ -21,6 +21,8 @@ export type Expand<T> = {
   render: (row: T) => ReactNode
   /** 'enabled' (default) shows a toggle, 'disabled' a greyed one, 'none' leaves the cell empty. */
   toggle?: (row: T) => 'enabled' | 'disabled' | 'none'
+  /** What the row is called, so the toggle reads "Expand <label>" instead of a bare "Expand". */
+  label?: (row: T) => string
 }
 
 export function DataTable<T>({ rows, columns, rowKey, empty, rowClassName, expand, compact }: {
@@ -75,7 +77,7 @@ export function DataTable<T>({ rows, columns, rowKey, empty, rowClassName, expan
                         className="data-table-toggle"
                         onClick={() => expand.onToggle(row)}
                         disabled={mode === 'disabled'}
-                        aria-label={open ? 'Collapse' : 'Expand'}
+                        aria-label={`${open ? 'Collapse' : 'Expand'}${expand.label ? ` ${expand.label(row)}` : ''}`}
                         aria-expanded={open}
                       >
                         {open ? '▾' : '▸'}

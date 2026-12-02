@@ -78,6 +78,7 @@ vi.mock('../lib/api', () => ({
     return f()
   },
 }))
+vi.mock('../lib/auth', () => ({ useAuth: () => ({ identity: { email: 'admin@example.com' }, setName: () => {} }) }))
 vi.mock('../components/Turnstile', () => ({ Turnstile: () => null }))
 // jsdom has no canvas, and these tests are about the page chrome, not the charts.
 vi.mock('../components/EngagementChart', () => ({ EngagementChart: () => null }))
@@ -120,7 +121,7 @@ describe('every page title goes through the shared PageTitle', () => {
     ['Budget', <Budget />, 'Budget', '/'],
     ['Settings', <Settings />, 'Settings', '/'],
     ['Ops health', <OpsHealth />, 'Ops health', '/'],
-    ['Profile', <Profile />, 'Your Profile', '/'],
+    ['Profile', <Profile />, 'Profile', '/'],
     ['Unknown logins', <UnknownLogins />, 'Unknown login attempts', '/'],
     ['Sign in', <Login />, 'Sign in to Central Admin', '/'],
     ['Verify sign-in', <DashVerify />, 'Sign in to Central Admin', '/?token=abc'],
@@ -178,7 +179,7 @@ describe('Tenants uses the shared table', () => {
   it('shows an Expand toggle only on multi-state tenants', async () => {
     renderAt(<Tenants />)
     await screen.findByText('Multi Example')
-    expect(within(screen.getByRole('row', { name: /Multi Example/ })).getByRole('button', { name: 'Expand' })).toBeInTheDocument()
+    expect(within(screen.getByRole('row', { name: /Multi Example/ })).getByRole('button', { name: 'Expand Multi Example' })).toBeInTheDocument()
     expect(within(screen.getByRole('row', { name: /Single Example/ })).queryByRole('button')).toBeNull()
   })
 
@@ -186,7 +187,7 @@ describe('Tenants uses the shared table', () => {
     const user = userEvent.setup()
     renderAt(<Tenants />)
     await screen.findByText('Multi Example')
-    const btn = within(screen.getByRole('row', { name: /Multi Example/ })).getByRole('button', { name: 'Expand' })
+    const btn = within(screen.getByRole('row', { name: /Multi Example/ })).getByRole('button', { name: 'Expand Multi Example' })
     btn.focus()
     await user.keyboard('{Enter}')
     expect(btn).toHaveAttribute('aria-expanded', 'true')
@@ -200,7 +201,7 @@ describe('Tenants uses the shared table', () => {
     tenantList = [{ ...tenantRows[0], stateBreakdown: [] }]
     const user = userEvent.setup()
     renderAt(<Tenants />)
-    await user.click(await screen.findByRole('button', { name: 'Expand' }))
+    await user.click(await screen.findByRole('button', { name: 'Expand Multi Example' }))
     expect(screen.getByText('No bills ingested yet for this tenant.')).toBeInTheDocument()
   })
 
@@ -218,7 +219,7 @@ describe('Sync recent syncs use the shared table with expandable rows', () => {
     renderAt(<Sync />)
     const row = await screen.findByRole('row', { name: /AA 2026/ })
     expect(row.closest('table')).toHaveClass('data-table')
-    const btn = within(row).getByRole('button', { name: 'Expand' })
+    const btn = within(row).getByRole('button', { name: 'Expand AA 2026 sync' })
     btn.focus()
     await user.keyboard('{Enter}')
     expect(await screen.findByText(/2 field changes across 1 bill/)).toBeInTheDocument()
@@ -227,9 +228,9 @@ describe('Sync recent syncs use the shared table with expandable rows', () => {
   it('expands a bill within a sync to its field changes, by keyboard', async () => {
     const user = userEvent.setup()
     renderAt(<Sync />)
-    await user.click(within(await screen.findByRole('row', { name: /AA 2026/ })).getByRole('button', { name: 'Expand' }))
+    await user.click(within(await screen.findByRole('row', { name: /AA 2026/ })).getByRole('button', { name: 'Expand AA 2026 sync' }))
     const billRow = (await screen.findByText('AA HB 1')).closest('tr')!
-    within(billRow).getByRole('button', { name: 'Expand' }).focus()
+    within(billRow).getByRole('button', { name: 'Expand AA HB 1' }).focus()
     await user.keyboard('{Enter}')
     expect(screen.getByText('a → b')).toBeInTheDocument()
     expect(screen.getByText('x → y')).toBeInTheDocument()
