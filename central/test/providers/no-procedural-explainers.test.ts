@@ -13,7 +13,7 @@ const PROVENANCE_EXTRA_HOVERS: Record<string, string> = {
   'govinfo.summary': 'The latest summary written by the Congressional Research Service of the Library of Congress. It describes the bill\'s most significant provisions, and the label says which version of the bill it covers.',
   'govinfo.policyArea': 'The one broad subject the Congressional Research Service files the measure under.',
   'govinfo.costEstimate': 'The Congressional Budget Office\'s estimate of what the measure would cost.',
-  'lis.summaryPassed': 'The summary of the bill as both chambers passed it, before the Governor\'s amendments.',
+  'lis.summaryPassed': 'The summary of the bill as both chambers passed it.',
   'lis.summaryPassedSenate': 'The summary of the bill as the Senate passed it.',
   'lis.summaryPassedHouse': 'The summary of the bill as the House of Delegates passed it.',
   'lis.summaryIntroduced': 'The Division of Legislative Services\' summary of the bill as it was introduced. The bill\'s description is its latest summary.',

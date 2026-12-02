@@ -82,7 +82,7 @@ export const vocabulary: ProviderVocabulary = {
     },
     summaryPassed: {
       label: 'Summary as passed the General Assembly', display: 'text', placement: 'panel',
-      explainer: 'The summary of the bill as both chambers passed it, before the Governor\'s amendments.',
+      explainer: 'The summary of the bill as both chambers passed it.',
     },
     summaryPassedSenate: {
       label: 'Summary as passed the Senate', display: 'text', placement: 'panel',
