@@ -1,9 +1,19 @@
-/** A warning from GET /admin/dash/health. `tenantId` or `tenantIds` say which tenant rows it belongs to. */
-export type Warning = { kind: string; sentence: string; link: string; tenantId?: string; tenantIds?: string[] }
+/**
+ * A warning from GET /admin/dash/health. `tenantId` says a warning is about one tenant. `tenants` carries a
+ * per-tenant sentence for a warning that covers several, whose own `sentence` combines them for the warning box.
+ */
+export type Warning = {
+  kind: string
+  sentence: string
+  link: string
+  tenantId?: string
+  tenants?: { tenantId: string; sentence: string }[]
+}
 
-/** The sentences of every warning that belongs to this tenant, in the order the endpoint listed them. */
+/** What a tenant's row should say about the warnings that belong to it, in the order the endpoint listed them. */
 export function warningSentences(warnings: Warning[], tenantId: string): string[] {
-  return warnings
-    .filter(w => w.tenantId === tenantId || w.tenantIds?.includes(tenantId))
-    .map(w => w.sentence)
+  return warnings.flatMap(w => {
+    if (w.tenantId === tenantId) return [w.sentence]
+    return (w.tenants ?? []).filter(t => t.tenantId === tenantId).map(t => t.sentence)
+  })
 }

@@ -445,14 +445,25 @@ describe('health: which tenant a warning belongs to', () => {
     expect(w[0].tenantId).toBe('a')
   })
 
-  it('lists every reporting tenant on the one ai_stalled warning', async () => {
+  it('keeps the one combined ai_stalled sentence and gives each tenant only its own', async () => {
     await tenant('a'); await tenant('b'); await tenant('c')
     await stats('a', 2 * H, 3, 50)
-    await stats('b', 2 * H, 2, 30)
+    await stats('b', 2 * H, 2, 100)
     await stats('c', 2 * H, 0, 0)
     const w = await warnings() as any[]
     expect(w).toHaveLength(1)
-    expect([...w[0].tenantIds].sort()).toEqual(['a', 'b'])
+    expect(w[0].sentence).toBe('AI analysis gave up on 5 bills, oldest 4 days: Tenant a (3), Tenant b (2)')
+    const byId = Object.fromEntries(w[0].tenants.map((t: any) => [t.tenantId, t.sentence]))
+    expect(Object.keys(byId).sort()).toEqual(['a', 'b'])
+    expect(byId.a).toBe('AI analysis gave up on 3 bills, oldest 2 days')
+    expect(byId.b).toBe('AI analysis gave up on 2 bills, oldest 4 days')
+  })
+
+  it('says bill and day in the singular for a tenant with one of each', async () => {
+    await tenant('a')
+    await stats('a', 2 * H, 1, 30)
+    const w = await warnings() as any[]
+    expect(w[0].tenants).toEqual([{ tenantId: 'a', sentence: 'AI analysis gave up on 1 bill, oldest 1 day' }])
   })
 
   it('leaves tenant ids off a state_sync warning', async () => {
@@ -463,6 +474,6 @@ describe('health: which tenant a warning belongs to', () => {
     expect(w).toHaveLength(1)
     expect(w[0].kind).toBe('state_sync')
     expect(w[0].tenantId).toBeUndefined()
-    expect(w[0].tenantIds).toBeUndefined()
+    expect(w[0].tenants).toBeUndefined()
   })
 })

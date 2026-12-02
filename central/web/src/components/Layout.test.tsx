@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 let identity: { email: string; name?: string } = { email: 'admin@example.com' }
@@ -15,12 +15,54 @@ const navLinks = () => within(screen.getByRole('navigation')).getAllByRole('link
 
 beforeEach(() => { identity = { email: 'admin@example.com' } })
 
+const stubHealth = (impl: () => Promise<unknown>) => {
+  const f = vi.fn((..._args: unknown[]) => impl())
+  vi.stubGlobal('fetch', f)
+  return f
+}
+afterEach(() => { vi.unstubAllGlobals() })
+
 describe('central Layout', () => {
   it('renders the FloorVote lockup and a Central Admin caption', () => {
+    stubHealth(() => Promise.reject(new Error('offline')))
     renderAt()
     expect(screen.getByText('Floor')).toBeInTheDocument()
     expect(screen.getByText('Vote')).toBeInTheDocument()
     expect(screen.getByText('Central Admin')).toBeInTheDocument()
+  })
+
+  it('adds the operator name from /api/health to the caption, fetched once', async () => {
+    const f = stubHealth(async () => ({ ok: true, json: async () => ({ status: 'ok', operator: 'Sample Operator' }) }))
+    renderAt()
+    expect(await screen.findByText('Central Admin · Sample Operator')).toBeInTheDocument()
+    expect(f).toHaveBeenCalledTimes(1)
+    expect(f.mock.calls[0][0]).toBe('/api/health')
+  })
+
+  it('keeps the plain caption when the request fails', async () => {
+    const f = stubHealth(() => Promise.reject(new Error('offline')))
+    renderAt()
+    await waitFor(() => expect(f).toHaveBeenCalled())
+    await new Promise(r => setTimeout(r, 0))
+    expect(screen.getByText('Central Admin')).toBeInTheDocument()
+    expect(screen.queryByText(/·/)).toBeNull()
+  })
+
+  it('keeps the plain caption on a non-OK response', async () => {
+    const f = stubHealth(async () => ({ ok: false, json: async () => ({ operator: 'Sample Operator' }) }))
+    renderAt()
+    await waitFor(() => expect(f).toHaveBeenCalled())
+    await new Promise(r => setTimeout(r, 0))
+    expect(screen.getByText('Central Admin')).toBeInTheDocument()
+  })
+
+  it.each([['empty', ''], ['blank', '   '], ['missing', undefined]])('keeps the plain caption when the operator is %s', async (_n, operator) => {
+    const f = stubHealth(async () => ({ ok: true, json: async () => ({ status: 'ok', operator }) }))
+    renderAt()
+    await waitFor(() => expect(f).toHaveBeenCalled())
+    await new Promise(r => setTimeout(r, 0))
+    expect(screen.getByText('Central Admin')).toBeInTheDocument()
+    expect(screen.queryByText(/·/)).toBeNull()
   })
 })
 

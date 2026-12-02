@@ -127,7 +127,8 @@ function UnknownLogins() {
 }
 
 export default function Tenants() {
-  const [rows, setRows] = useState<T[]>([])
+  const [rows, setRows] = useState<T[] | null>(null)
+  const [failed, setFailed] = useState(false)
   const [warnings, setWarnings] = useState<Warning[]>([])
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [params, setParams] = useSearchParams()
@@ -135,11 +136,11 @@ export default function Tenants() {
   const tab = params.get('tab') === 'logins' ? 'logins' : 'tenants'
 
   useEffect(() => {
-    api<{ tenants: T[] }>('/admin/dash/tenants').then(r => setRows(r.tenants))
+    api<{ tenants: T[] }>('/admin/dash/tenants').then(r => setRows(r.tenants), () => setFailed(true))
     api<{ warnings: Warning[] }>('/admin/dash/health').then(d => setWarnings(d?.warnings ?? [])).catch(() => setWarnings([]))
   }, [])
 
-  const view: Row[] = rows.map(r => ({ ...r, health: warningSentences(warnings, r.id) }))
+  const view: Row[] = (rows ?? []).map(r => ({ ...r, health: warningSentences(warnings, r.id) }))
 
   function select(id: string) {
     const next = new URLSearchParams(params)
@@ -152,7 +153,11 @@ export default function Tenants() {
     <div>
       <PageTitle>Tenants</PageTitle>
       <Tabs label="Tenants views" tabs={TABS} active={tab} onChange={select}>
-        {tab === 'logins' ? <UnknownLogins /> : (
+        {tab === 'logins' ? <UnknownLogins /> : failed ? (
+          <div className="section-card"><div style={{ padding: 16, color: 'var(--danger)' }}>Couldn't load tenants.</div></div>
+        ) : rows === null ? (
+          <div className="section-card"><div style={{ padding: 16, color: 'var(--muted)' }}>Loading…</div></div>
+        ) : (
           <div className="section-card">
             <DataTable
               rows={view}

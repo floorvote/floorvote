@@ -43,19 +43,20 @@ type Row = { tenant: TenantLink; members: number; active: number; trend: (number
 export default function Overview() {
   const [tenants, setTenants] = useState<TenantLink[] | null>(null)
   const [series, setSeries] = useState<Series | null>(null)
+  const [failed, setFailed] = useState(false)
   const [warnings, setWarnings] = useState<Warning[]>([])
   const [days, setDays] = useState(90)
   const [excludeInternal, setExcludeInternal] = useExcludeInternal()
   const [showInactive, setShowInactive] = useShowInactive()
 
   useEffect(() => {
-    api<{ tenants: { list: TenantLink[] } }>('/admin/dash/overview').then(d => setTenants(d?.tenants?.list ?? []))
+    api<{ tenants: { list: TenantLink[] } }>('/admin/dash/overview').then(d => setTenants(d?.tenants?.list ?? []), () => setFailed(true))
     api<{ warnings: Warning[] }>('/admin/dash/health').then(d => setWarnings(d?.warnings ?? [])).catch(() => setWarnings([]))
   }, [])
 
   useEffect(() => {
     let stale = false
-    api<Series>(`/admin/dash/engagement/series?days=${days}`).then(s => { if (!stale) setSeries(s) })
+    api<Series>(`/admin/dash/engagement/series?days=${days}`).then(s => { if (!stale) setSeries(s) }, () => { if (!stale) setFailed(true) })
     return () => { stale = true }
   }, [days])
 
@@ -151,7 +152,9 @@ export default function Overview() {
         </section>
       )}
 
-      {!view ? (
+      {failed ? (
+        <div style={{ color: 'var(--danger)' }}>Couldn't load tenants.</div>
+      ) : !view ? (
         <div style={{ color: 'var(--muted)' }}>Loading…</div>
       ) : (
         <>
