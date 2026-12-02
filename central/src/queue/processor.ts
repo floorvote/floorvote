@@ -129,6 +129,12 @@ async function processBill(msg: BillMessage, env: Env, db: Db): Promise<void> {
   }
 
   if (msg.skipFetch) {
+    // A bill a cutover moved here holds the previous provider's texts until its first ingest replaces them
+    // (lib/cutover.ts): their links and ids mean nothing to this provider, and that ingest downloads its own.
+    if (known?.carriedFrom) {
+      console.log(`[processor-ls] bill ${msg.billId} has not had its first ${provider.id} ingest since its cutover from ${known.carriedFrom}; skipping its text download`)
+      return
+    }
     // Data already in DB from bulk seed — skip the provider's API, just download text and notify.
     // A message that names its documents (the missing-texts sweep) downloads only
     // those; one that doesn't downloads every text of the bill with no r2_key.

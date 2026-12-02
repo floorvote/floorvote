@@ -52,6 +52,9 @@ export async function queueMissingTexts(env: Env, db: Db): Promise<{ queued: num
     .where(and(
       eq(billTexts.billId, billTenants.billId),
       eq(bills.billId, billTexts.billId),
+      // A bill a cutover moved holds the previous provider's texts until its first ingest from the new
+      // one replaces them. Downloading them through the new provider would use the wrong links and ids.
+      isNull(bills.carriedFrom),
       // Tracked, or read without tracking while the instance's request is in
       // effect: a companion group's lead, whose text the tracked bill's page shows.
       or(isNotNull(billTenants.matchType), gt(billTenants.fetchRequestedAt, fetchRequestCutoff())),

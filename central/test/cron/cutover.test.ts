@@ -526,11 +526,11 @@ describe('a cutover', () => {
     const stub = sentToTenant(run).find((m: any) => m.billId === toLegacyHandle(B0001))
     expect(stub).toMatchObject({ stubOnly: true })
 
-    // Between the cutover and the first ingest, LegiScan's documents and votes are gone.
+    // Between the cutover and the first ingest, LegiScan's documents and votes stay on show (#1089).
     const interim = await getJson(`/bills/${toLegacyHandle(B0400)}`)
-    expect(interim.texts).toEqual([])
-    expect(interim.supplements).toEqual([])
-    expect(interim.votes).toEqual([])
+    expect(interim.texts.map((t: any) => t.docId)).toEqual(['5001'])
+    expect(interim.supplements).toHaveLength(1)
+    expect(interim.votes).toHaveLength(1)
 
     await drain(run.limsQueue, run)
     const bill = await getJson(`/bills/${toLegacyHandle(B0400)}`)
@@ -709,7 +709,7 @@ describe('a cutover beside other work', () => {
     // It wrote nothing: not the bill row, its documents, its change log, or instances.
     expect(await row('SELECT provider, carried_from, change_hash FROM bills WHERE bill_id = ?', B0400))
       .toEqual({ provider: 'lims', carried_from: 'legiscan', change_hash: 'ls-v1' })
-    expect(await row('SELECT COUNT(*) AS n FROM bill_texts WHERE bill_id = ?', B0400)).toEqual({ n: 0 })
+    expect(await row('SELECT doc_id FROM bill_texts WHERE bill_id = ?', B0400)).toEqual({ doc_id: 5001 })   // LegiScan's, kept until LIMS's first ingest
     expect(await row('SELECT COUNT(*) AS n FROM bill_change_log WHERE bill_id = ?', B0400)).toEqual({ n: 0 })
     expect(sentToTenant(stale)).toEqual([])
 
@@ -908,8 +908,9 @@ describe('a moved bill no instance tracks', () => {
     expect(order.findIndex(b => b.billId === B0400)).toBeLessThan(order.findIndex(b => b.billId === B0001))
     expect(run.ingestor.sendBatch).not.toHaveBeenCalled()
     const before = await getJson(`/bills/${toLegacyHandle(B0001)}`)
-    expect(before.texts).toEqual([])
-    expect(before.votes).toEqual([])
+    // LegiScan's documents and votes stay until LIMS's first ingest replaces them (#1089).
+    expect(before.texts.map((t: any) => t.docId)).toEqual(['5003'])
+    expect(before.votes.map((v: any) => v.id)).toEqual(['8003'])
 
     await drain(run.limsQueue, run)
     const bill = await getJson(`/bills/${toLegacyHandle(B0001)}`)
@@ -1113,7 +1114,7 @@ describe('undoing a cutover', () => {
     expect((await getJson('/admin/state-providers')).states).toEqual([
       expect.objectContaining({ state: 'DC', provider: 'legiscan', previousProvider: 'lims' }),
     ])
-    // Back in LegiScan's session, under the same handle, with LIMS's documents cleared.
+    // Back in LegiScan's session, under the same handle, with the documents LIMS wrote cleared.
     const back = await getJson(`/bills/${toLegacyHandle(B0400)}`)
     expect(back).toMatchObject({ billId: toLegacyHandle(B0400), sessionId: String(LS_SESSION), sessionSlug: 'cp26' })
     expect(back.texts).toEqual([])
