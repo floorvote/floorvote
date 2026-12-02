@@ -22,6 +22,7 @@ async function seedBill(id: string, overrides: BillOverrides = {}) {
     billNumber: `SB${id}`,
     title: `Bill ${id}`,
     state: 'NV',
+    matchType: 'keyword',
     aiAttemptedAt: ago(120),
     aiProcessedAt: null,
     aiSkipReason: null,
@@ -134,19 +135,20 @@ describe('healStalledAiBills for a bill pulled in by its group', () => {
     expect(sent).toEqual([{ tenantId: 'nvsos', billId: 'legiscan:p1', forceAI: true, groupAnalysis: true }])
   })
 
-  it('sends a plain retry for a bill in no group', async () => {
+  // Not this instance's to analyze, so the heal leaves them alone (test/queue/healNoText.test.ts).
+  it('does not retry a bill that does not match and is in no group', async () => {
     await seedBill('p3', { matchType: null })
     const sent: unknown[] = []
     await healStalledAiBills(fakeEnv(sent), getDb(env.DB), { now: NOW })
-    expect(sent).toEqual([{ tenantId: 'nvsos', billId: 'legiscan:p3', forceAI: true }])
+    expect(sent).toEqual([])
   })
 
-  it('sends a plain retry when no bill of its group is tracked', async () => {
+  it('does not retry a bill that does not match when no bill of its group is tracked', async () => {
     await seedBill('p4', { matchType: null, groupKey: 'g2' })
     await seedBill('p5', { matchType: null, groupKey: 'g2', aiAttemptedAt: null })
     const sent: unknown[] = []
     await healStalledAiBills(fakeEnv(sent), getDb(env.DB), { now: NOW })
-    expect(sent).toEqual([{ tenantId: 'nvsos', billId: 'legiscan:p4', forceAI: true }])
+    expect(sent).toEqual([])
   })
 
   it('sends a plain retry for a tracked bill', async () => {
