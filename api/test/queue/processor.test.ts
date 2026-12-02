@@ -857,21 +857,19 @@ describe('processCentralNotification', () => {
     expect(row?.aiAttemptedAt).toBeNull()
   })
 
-  it('advances ai_attempted_at when a forceAI pass declines to run AI for lack of text', async () => {
+  it('clears ai_attempted_at and the heal count when a forceAI pass declines to run AI for lack of text', async () => {
     const db = getDb(env.DB)
     await db.insert(associationConfig).values({ key: 'keywords', value: JSON.stringify(['election']) })
 
-    // The exact bill the heal targets: attempted long ago, never processed, and
-    // still textless in central. The re-queue produces no aiResult, no skip
-    // reason and no error — so if the upsert writes nothing to the AI columns,
-    // ai_attempted_at stays at the old value and healStalledAiBills() re-selects
-    // this bill on the very next hourly run, spending all five attempts in five
-    // consecutive hours instead of five spaced ones.
-    const stale = '2026-01-01 00:00:00'
+    // Attempted long ago, never processed, and still textless in central. The
+    // forced pass has nothing to analyze, and nothing failed: the bill is
+    // waiting for its text, which the delivery that brings it analyzes. If the
+    // pass were stamped as an attempt, the hourly heal would force it again and
+    // again, finding no text each time, and cap it out within hours.
     await db.insert(bills).values({
       id: 'stalled-stub-bill', externalId: BILL_ID, billNumber: 'HB 1',
       title: 'Election Act', state: 'UT', matchType: 'keyword',
-      aiHealAttempts: 1, aiAttemptedAt: stale,
+      aiHealAttempts: 1, aiAttemptedAt: '2026-01-01 00:00:00',
     })
     vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
       if (url.includes('/text')) return Promise.resolve({ ok: false, status: 404, json: async () => ({}) })
@@ -884,8 +882,8 @@ describe('processCentralNotification', () => {
     expect(processBill).not.toHaveBeenCalled()
     const row = await db.select().from(bills).where(eq(bills.externalId, BILL_ID)).get()
     expect(row?.aiProcessedAt).toBeNull()
-    expect(row?.aiAttemptedAt).not.toBeNull()
-    expect(row?.aiAttemptedAt).not.toBe(stale)
+    expect(row?.aiAttemptedAt).toBeNull()
+    expect(row?.aiHealAttempts).toBe(0)
   })
 
   it('does not stamp ai_attempted_at on an ordinary pass that never tried to run AI', async () => {

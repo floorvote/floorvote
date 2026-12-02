@@ -3167,11 +3167,11 @@ export function BillDetail() {
           )
         })()}
 
-        {/* Additional information: fields only the bill's provider publishes */}
+        {/* More details: fields only the bill's provider publishes */}
         {bill.extras && hasPanelExtras && (
           <CollapsibleSection
             id="section-extras"
-            label={`Additional information from ${bill.extras.providerName}`}
+            label="More details"
             count={placeExtras(bill.extras.fields).panel.length}
             open={showExtras}
             onToggle={() => setShowExtras(v => !v)}

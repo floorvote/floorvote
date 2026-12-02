@@ -220,10 +220,10 @@ describe('loadStateRows: schedule column', () => {
     expect(r.schedule.nextRead).toBe('2026-10-15T09:00:00.000Z')
   })
 
-  it('has no last read or next read for a state with no session, and is stale', async () => {
+  it('has no last read or next read for a state with no session, and is not stale, as it has nothing to read', async () => {
     await tenant('a', ['RI'])
     const r = await rowFor('RI')
-    expect(r.schedule).toMatchObject({ lastRead: null, nextRead: null, stale: true, lastPass: null, override: false })
+    expect(r.schedule).toMatchObject({ lastRead: null, nextRead: null, stale: false, lastPass: null, override: false })
   })
 
   it('marks a provider with no recent sync as stale, and a recent one as not', async () => {

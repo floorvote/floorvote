@@ -90,15 +90,11 @@ export const vocabulary: ProviderVocabulary = {
       explainer: 'The latest summary written by the Congressional Research Service of the Library of Congress. It describes the bill\'s most significant provisions, and the label says which version of the bill it covers.',
     },
     publicLaw: {
-      label: 'Public law', display: 'identifier',
+      label: 'Public law', display: 'identifier', placement: 'meta',
     },
     policyArea: {
-      label: 'Policy area', display: 'text',
+      label: 'Policy area', display: 'text', placement: 'meta',
       explainer: 'The one broad subject the Congressional Research Service files the measure under.',
-    },
-    costEstimate: {
-      label: 'Cost estimate', display: 'link',
-      explainer: 'The Congressional Budget Office\'s estimate of what the measure would cost.',
     },
   },
 

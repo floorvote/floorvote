@@ -31,9 +31,7 @@ export interface Provider<K extends ProviderEnvKey = ProviderEnvKey> {
 
   /**
    * The provider's name as members and operators read it, such as "DC
-   * Council". It titles the bill page's panel of the provider's extras
-   * ("Additional information from DC Council"), so it names the publisher
-   * rather than the system.
+   * Council". It names the publisher rather than the system.
    */
   readonly displayName: string
 

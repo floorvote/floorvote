@@ -87,6 +87,6 @@ A cutover doesn't hand LegiScan's session slug to GovInfo. LegiScan's 119th Cong
 
 An instance whose coverage includes `US` shows this credit in its footer's "Data:" line once `US` is claimed, beside the credits for its other states' providers:
 
-> GovInfo Bill Status (GPO and Library of Congress), public domain; roll calls from the House Clerk and the Senate
+> Congress.gov
 
-The name links to GovInfo's Bill Status bulk data. It names the sources and doesn't imply that FloorVote publishes official data. Until `US` is claimed, the instance credits LegiScan for Congress instead.
+The name links to https://www.congress.gov. The bill data is the Library of Congress's Bill Status data, the same data Congress.gov shows, and GovInfo is the bulk channel it comes through, so the credit names Congress.gov, short like LegiScan's. It doesn't imply that FloorVote publishes official data. The demo seed names the same credit for Congress and LegiScan for its states. Until `US` is claimed, the instance credits LegiScan for Congress instead.
