@@ -137,6 +137,7 @@ async function detailRows() {
     sponsors: await d.select().from(schema.billSponsors).all(),
     people: await d.select().from(schema.people).all(),
     texts: await d.select().from(schema.billTexts).all(),
+    supplements: await d.select().from(schema.billSupplements).all(),
     sasts: await d.select().from(schema.billSasts).all(),
     subjects: await d.select().from(schema.billSubjects).all(),
     referrals: await d.select().from(schema.billReferrals).all(),
@@ -761,18 +762,30 @@ describe('extras', () => {
     expect(extras.fields.find((f: any) => f.key === 'policyArea').value).toBe(obj('hr43').bill.policyArea.name)
   })
 
-  it('shows the cost estimate link and the policy area, and no summary, for a bill with none', async () => {
+  const supplements = async (n: string) => (await bill(n)).supplements.map((x: any) => [x.type, x.title, x.state_link ?? x.stateLink])
+
+  it('shows the policy area as an extra, and the cost estimate as a supplement, for a bill with no summary', async () => {
     await ingest('HB3132')
-    expect(await fields('HB3132')).toEqual([
-      ['policyArea', 'Armed Forces and National Security'],
-      ['costEstimate', 'https://www.cbo.gov/publication/61479'],
+    expect(await fields('HB3132')).toEqual([['policyArea', 'Armed Forces and National Security']])
+    expect(await supplements('HB3132')).toEqual([
+      ['Cost Estimate', 'H.R. 3132, Certified Help Options in Claims Expertise for Veterans Act of 2025', 'https://www.cbo.gov/publication/61479'],
     ])
   })
 
-  it('shows the newest of several cost estimates', async () => {
+  it('lists every cost estimate of a bill as a supplement, not only the newest', async () => {
     edit('hr3132', x => x.replace('</cboCostEstimates>', '<item><pubDate>2025-07-20T21:30:00Z</pubDate><title>H.R. 3132, reported</title><url>https://www.cbo.gov/publication/99999</url><description>As reported</description></item><item><pubDate>2025-06-01T21:30:00Z</pubDate><title>earlier</title><url>https://www.cbo.gov/publication/11111</url><description>x</description></item></cboCostEstimates>'))
     await ingest('HB3132')
-    expect((await fields('HB3132')).find(f => f[0] === 'costEstimate')?.[1]).toBe('https://www.cbo.gov/publication/99999')
+    expect((await supplements('HB3132')).map(x => x[2])).toEqual([
+      'https://www.cbo.gov/publication/11111', 'https://www.cbo.gov/publication/61479', 'https://www.cbo.gov/publication/99999',
+    ])
+    expect((await fields('HB3132')).map(f => f[0])).toEqual(['policyArea'])
+  })
+
+  it('stores a cost estimate with no downloaded file', async () => {
+    await ingest('HB3132')
+    const rows = await db().select().from(schema.billSupplements).where(eq(schema.billSupplements.billId, await billId('HB3132'))).all()
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ url: null, stateLink: 'https://www.cbo.gov/publication/61479' })
   })
 
   it('shows the latest summary of a bill whose summaries are not oldest first', async () => {
@@ -809,10 +822,10 @@ describe('extras', () => {
 
   it('clears an extra the bill no longer has, on the next ingest', async () => {
     await ingest('HB3132')
-    expect((await fields('HB3132')).map(f => f[0])).toContain('costEstimate')
-    edit('hr3132', x => x.replace(/<cboCostEstimates>[\s\S]*?<\/cboCostEstimates>/, ''))
+    expect(await fields('HB3132')).toEqual([['policyArea', 'Armed Forces and National Security']])
+    edit('hr3132', x => x.replace(/<policyArea>[\s\S]*?<\/policyArea>/, ''))
     await ingest('HB3132')
-    expect((await fields('HB3132')).map(f => f[0])).toEqual(['policyArea'])
+    expect(await fields('HB3132')).toEqual([])
   })
 })
 

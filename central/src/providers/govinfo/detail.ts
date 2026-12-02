@@ -109,6 +109,8 @@ export interface BillDetail {
   subjects: string[]
   related: DetailRelated[]
   extras: Record<string, string>
+  /** The bill's CBO cost estimates, which are its supplements. */
+  estimates: DetailEstimate[]
   /** The roll calls the bill's actions link, oldest action first, each once. */
   recordedVotes: RecordedVote[]
 }
@@ -154,6 +156,7 @@ export function readBillDetail(name: string, xml: string, record: GovInfoRecord)
     subjects: readSubjects(name, bill),
     related: readRelated(name, bill, record),
     extras: readExtras(bill),
+    estimates: readEstimates(bill),
     recordedVotes: readRecordedVotes(name, bill, record),
   }
 }
@@ -409,17 +412,29 @@ function readExtras(bill: XmlNode): Record<string, string> {
   const policyArea = childText(child(bill, 'policyArea') ?? { name: '', attrs: {}, text: '', children: [] }, 'name')
   if (policyArea) extras.policyArea = policyArea
 
-  // The newest cost estimate with a link.
-  let estimate: { date: string; url: string } | undefined
-  for (const e of items(child(bill, 'cboCostEstimates'))) {
-    const url = childText(e, 'url')
-    const date = childText(e, 'pubDate')
-    if (/^https?:\/\//.test(url) && (!estimate || date >= estimate.date)) estimate = { date, url }
-  }
-  if (estimate) extras.costEstimate = estimate.url
-
   return extras
 }
+
+// ---- Cost estimates
+
+/** One Congressional Budget Office cost estimate of a bill: a page on cbo.gov, not a file the ingest keeps. */
+export interface DetailEstimate { date: string; title: string; description: string; url: string }
+
+/** Every estimate with a web address, oldest first, each address once. */
+function readEstimates(bill: XmlNode): DetailEstimate[] {
+  const byUrl = new Map<string, DetailEstimate>()
+  for (const e of items(child(bill, 'cboCostEstimates'))) {
+    const url = childText(e, 'url')
+    if (!/^https?:\/\//.test(url) || byUrl.has(url)) continue
+    const date = childText(e, 'pubDate').slice(0, 10)
+    byUrl.set(url, { date, title: childText(e, 'title'), description: childText(e, 'description'), url })
+  }
+  // A stable sort keeps the feed's order for estimates of one day.
+  return [...byUrl.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+}
+
+/** The key an estimate's id is minted under, kept apart from a text's package id. */
+const estimateKey = (e: DetailEstimate) => `cbo:${e.url}`
 
 // ---- Central ids
 
@@ -427,7 +442,7 @@ function readExtras(bill: XmlNode): Record<string, string> {
 export function detailKeys(d: BillDetail): { person: string[]; doc: string[]; committee: string[]; subject: string[]; bill: string[] } {
   return {
     person: [d.sponsor, ...d.cosponsors].map(p => p.bioguideId),
-    doc: d.texts.map(t => t.packageId),
+    doc: [...d.texts.map(t => t.packageId), ...d.estimates.map(estimateKey)],
     committee: d.committees.map(c => c.systemCode),
     subject: d.subjects,
     bill: d.related.map(r => r.key),
@@ -438,7 +453,7 @@ export type DetailIds = Record<keyof ReturnType<typeof detailKeys>, Map<string, 
 
 /** The parts of a measure a bill's detail fills. */
 export type ResolvedDetail = Pick<CentralMeasure,
-  'history' | 'sponsors' | 'texts' | 'committee' | 'pending_committee_id' | 'referrals' | 'subjects' | 'sasts' | 'extras'>
+  'history' | 'sponsors' | 'texts' | 'supplements' | 'committee' | 'pending_committee_id' | 'referrals' | 'subjects' | 'sasts' | 'extras'>
 
 /** A bill's detail in the shapes the ingest writes, with every key replaced by its central id. */
 export async function resolveDetail(d: BillDetail, ids: DetailIds): Promise<ResolvedDetail> {
@@ -476,6 +491,11 @@ export async function resolveDetail(d: BillDetail, ids: DetailIds): Promise<Reso
       text_hash: await sha256Hex(`govinfo:${t.packageId}`),
       alt_bill_text: 0, alt_mime: '', alt_mime_id: 0, alt_state_link: '', alt_text_size: 0, alt_text_hash: '',
     }))),
+    // Like Maryland's and Virginia's fiscal notes, a link to the page and nothing downloaded: cbo.gov serves a web page, not a PDF to store.
+    supplements: d.estimates.map(e => ({
+      supplement_id: id('doc', estimateKey(e)), date: e.date, type_id: 1, type: 'Cost Estimate', title: e.title, description: e.description,
+      mime: 'application/pdf', url: '', state_link: e.url, supplement_size: 0, supplement_hash: '',
+    })),
     committee: pending,
     pending_committee_id: pending?.committee_id ?? 0,
     referrals: d.referrals.map(r => ({ date: r.date, ...committeeRef(r.systemCode) })),
