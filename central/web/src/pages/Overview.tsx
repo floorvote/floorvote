@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { SummaryCard } from '../components/SummaryCard'
 import { DataTable, Column } from '../components/DataTable'
+import { PageTitle } from '../components/PageTitle'
+import { Section } from '../components/Section'
 
 type TenantLink = { id: string; name: string; url: string | null; active: boolean }
 type OverviewData = {
@@ -103,7 +105,7 @@ export default function Overview() {
 
   return (
     <div>
-      <h1 style={{ marginTop: 0, fontSize: 24 }}>Overview</h1>
+      <PageTitle>Overview</PageTitle>
       {data && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 24 }}>
           <SummaryCard label="Tenants" value={data.tenants.total.toLocaleString()} />
@@ -138,20 +140,16 @@ export default function Overview() {
         </div>
       )}
       {data && (
-        <>
-          <h2 style={{ fontSize: 16, marginBottom: 12 }}>Tenants</h2>
-          <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 6, marginBottom: 24 }}>
-            <DataTable rows={data.tenants.list ?? []} columns={tenantColumns} rowKey={r => r.id} empty="No tenants registered." />
-          </div>
-        </>
+        <Section title="Tenants">
+          <DataTable rows={data.tenants.list ?? []} columns={tenantColumns} rowKey={r => r.id} empty="No tenants registered." />
+        </Section>
       )}
-      <h2 style={{ fontSize: 16, marginBottom: 12 }}>Recent bill changes</h2>
-      <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 6 }}>
+      <Section title="Recent bill changes">
         <DataTable rows={activity} columns={columns} rowKey={r => `${r.billId}-${r.detectedAt}-${r.changeType}`} />
         <div ref={sentinelRef} style={{ padding: 12, textAlign: 'center', fontSize: 12, color: 'var(--muted)' }}>
           {loading ? 'Loading…' : hasMore ? '' : activity.length === 0 ? '' : 'End of activity'}
         </div>
-      </div>
+      </Section>
     </div>
   )
 }

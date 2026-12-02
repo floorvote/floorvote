@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { DataTable, Column } from '../components/DataTable'
+import { PageTitle } from '../components/PageTitle'
 
 type CallCoverage = 'full' | 'partial' | 'none'
 
@@ -169,12 +170,12 @@ export default function States() {
 
   return (
     <div>
-      <h1 style={{ fontSize: 20, marginBottom: 4 }}>States</h1>
+      <PageTitle>States</PageTitle>
       <p style={{ ...muted, fontSize: 13, margin: '0 0 16px' }}>
         Which provider reads each state, whether it can run here, and how its reads are going. Calls are the provider's
         total for the month, since the call log doesn't record a state.
       </p>
-      <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 6, overflow: 'hidden' }}>
+      <div className="section-card">
         {failed ? <div style={{ padding: 16, color: 'var(--danger)' }}>Couldn't load states.</div>
           : rows === null ? <div style={{ padding: 16, ...muted }}>Loading…</div>
           : <DataTable rows={rows} columns={columns} rowKey={r => r.state} empty="No states." />}
