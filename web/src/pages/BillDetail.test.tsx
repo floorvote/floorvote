@@ -599,6 +599,96 @@ describe('BillDetail pinned custom field inline edit keyboard access', () => {
   })
 })
 
+describe('BillDetail pinned custom field links', () => {
+  beforeEach(() => { vi.restoreAllMocks(); authState.role = 'admin' })
+  afterEach(() => { authState.role = 'member' })
+
+  const LINK_VALUE = '<p>See <a href="https://example.com/one">first</a> and <a href="https://example.com/two">second</a> for <strong>details</strong>.</p>'
+
+  function mockWithLinkField() {
+    const bill = {
+      ...BILL,
+      customFieldValues: { f1: { value: LINK_VALUE, setBy: 'Admin', updatedAt: '2025-01-01 00:00:00' } },
+    }
+    routerMock.loaderData = bill
+    return vi.spyOn(api, 'apiFetch').mockImplementation(async (path: string) => {
+      if (path === '/bills/42') return bill as never
+      if (path === '/config') return { ...CONFIG } as never
+      if (path === '/config/custom-fields') return [
+        { id: 'f1', name: 'Committee Notes', slug: null, type: 'text', options: null, multiple: false, displayOrder: 0, pinned: true },
+      ] as never
+      if (path === '/notifications/mark-read-by-bill/42') return {} as never
+      if (path === '/roles') return [] as never
+      if (path === '/users') return [] as never
+      return {} as never
+    })
+  }
+  const editButtons = () => screen.queryAllByRole('button', { name: /edit committee notes/i })
+  // The pinned card renders first in DOM order, before the Custom fields card.
+  async function setup() {
+    mockWithLinkField()
+    render(<MemoryRouter><BillDetail /></MemoryRouter>)
+    await screen.findByText('Test Bill')
+    const before = (await screen.findAllByRole('button', { name: /edit committee notes/i })).length
+    const links = await screen.findAllByRole('link', { name: 'first' })
+    const second = screen.getAllByRole('link', { name: 'second' })
+    const details = screen.getAllByText('details')
+    return { before, links, second, details, user: userEvent.setup() }
+  }
+  function stopNavigation() {
+    const handler = (e: Event) => e.preventDefault()
+    document.addEventListener('click', handler)
+    return () => document.removeEventListener('click', handler)
+  }
+
+  it('does not open the editor when a link in the pinned card is clicked', async () => {
+    const stop = stopNavigation()
+    const { before, links, user } = await setup()
+    await user.click(links[0])
+    expect(editButtons().length).toBe(before)
+    stop()
+  })
+
+  it('does not open the editor for any of several links in the pinned card', async () => {
+    const stop = stopNavigation()
+    const { before, links, second, user } = await setup()
+    await user.click(links[0])
+    await user.click(second[0])
+    expect(editButtons().length).toBe(before)
+    stop()
+  })
+
+  it('still opens the editor when the pinned value outside a link is clicked', async () => {
+    const { before, details, user } = await setup()
+    await user.click(details[0])
+    expect(editButtons().length).toBe(before - 1)
+  })
+
+  it('still opens the editor from Enter on the focused pinned field', async () => {
+    const { before, user } = await setup()
+    editButtons()[0].focus()
+    await user.keyboard('{Enter}')
+    expect(editButtons().length).toBe(before - 1)
+  })
+
+  it('still opens the editor from Space on the focused pinned field', async () => {
+    const { before, user } = await setup()
+    editButtons()[0].focus()
+    await user.keyboard(' ')
+    expect(editButtons().length).toBe(before - 1)
+  })
+
+  it('leaves the members view unchanged: links render with no edit button', async () => {
+    authState.role = 'member'
+    mockWithLinkField()
+    render(<MemoryRouter><BillDetail /></MemoryRouter>)
+    await screen.findByText('Test Bill')
+    const links = await screen.findAllByRole('link', { name: 'first' })
+    expect(links[0]).toHaveAttribute('href', 'https://example.com/one')
+    expect(editButtons().length).toBe(0)
+  })
+})
+
 describe('BillDetail deferred-nav entry (prefetchedBill without billPaths)', () => {
   beforeEach(() => vi.restoreAllMocks())
 

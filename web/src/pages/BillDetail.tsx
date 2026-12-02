@@ -2732,7 +2732,11 @@ export function BillDetail() {
                           <button
                             type="button"
                             aria-label={`Edit ${field.name}`}
-                            onClick={() => setEditingPinnedFieldId(field.id)}
+                            onClick={e => {
+                              // A link in the value opens the link; it shouldn't also open the editor.
+                              if ((e.target as Element).closest('a')) return
+                              setEditingPinnedFieldId(field.id)
+                            }}
                             onMouseEnter={() => setHoveredPinnedFieldId(field.id)}
                             onMouseLeave={() => setHoveredPinnedFieldId(null)}
                             style={{
