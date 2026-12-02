@@ -129,8 +129,10 @@ async function processBill(msg: BillMessage, env: Env, db: Db): Promise<void> {
   }
 
   if (msg.skipFetch) {
-    // Data already in DB from bulk seed — skip the provider's API, just download text and notify
-    const textsToDownload = await db.select({
+    // Data already in DB from bulk seed — skip the provider's API, just download text and notify.
+    // A message that names its documents (the missing-texts sweep) downloads only
+    // those; one that doesn't downloads every text of the bill with no r2_key.
+    const billWide = await db.select({
       docId: billTexts.docId,
       stateLink: billTexts.stateLink,
       mime: billTexts.mime,
@@ -143,6 +145,9 @@ async function processBill(msg: BillMessage, env: Env, db: Db): Promise<void> {
         msg.forceTextRefetch ? undefined : isNull(billTexts.r2Key),
       ))
       .all()
+    // Filtered here, not in the query: D1 binds at most 100 parameters, and a bill can have more texts.
+    const named = msg.docIds && new Set(msg.docIds)
+    const textsToDownload = named ? billWide.filter(t => named.has(t.docId)) : billWide
 
     for (const t of textsToDownload) {
       if (t.stateLink) {

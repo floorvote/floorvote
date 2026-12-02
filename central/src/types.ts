@@ -122,6 +122,14 @@ export type BillMessage = {
   interactive?: boolean  // relay from tenant promote-bill request; false = background
   skipFetch?: boolean  // skip LegiScan getBill API call; use existing DB data + download text from state_link
   /**
+   * With `skipFetch`: download only these documents of the bill, not every one
+   * with no r2_key. The missing-texts sweep names the texts it picked, so a
+   * sibling whose earlier download failed isn't tried again. Absent (every other
+   * sender, and a message queued before this field existed) means bill-wide;
+   * an empty list means none.
+   */
+  docIds?: number[]
+  /**
    * Re-download bill text even when an r2_key is already stored. Both download
    * guards otherwise skip a document that has text, which makes a corrective
    * re-fetch a no-op. Used by /admin/refetch-fragment-texts.

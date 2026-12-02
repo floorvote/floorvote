@@ -70,7 +70,7 @@ describe('queueMissingTexts', () => {
   it('queues a tracked bill whose text was never attempted, to download it without a getBill call', async () => {
     await seedBill(1012)
     const { messages, result } = await run()
-    expect(messages).toEqual([{ billId: 1012, forceMetadata: true, skipFetch: true }])
+    expect(messages).toEqual([{ billId: 1012, forceMetadata: true, skipFetch: true, docIds: [10120] }])
     expect(result).toEqual({ queued: 1 })
   })
 
@@ -103,7 +103,7 @@ describe('queueMissingTexts', () => {
   it('queues a lead an instance reads without tracking it, while its request is recent', async () => {
     // A companion group's lead: the instance shows its text on the tracked bill's page.
     await seedBill(16, { matchType: null, fetchRequestedAt: HOURS_AGO(2) })
-    expect((await run()).messages).toEqual([{ billId: 16, forceMetadata: true, skipFetch: true }])
+    expect((await run()).messages).toEqual([{ billId: 16, forceMetadata: true, skipFetch: true, docIds: [160] }])
   })
 
   it('leaves out a lead whose request has lapsed', async () => {
@@ -218,11 +218,30 @@ describe('queueMissingTexts', () => {
     expect(texts.every(t => t.fetchAttemptedAt !== null)).toBe(true)
   })
 
+  it('names only the texts it picked, leaving a failed sibling out of the message', async () => {
+    // A (doc 300) already failed and recorded its error; B (doc 301) is new.
+    await seedBill(30, { texts: [{ attemptedAt: HOURS_AGO(30) }, {}] })
+    expect((await run()).messages).toEqual([{ billId: 30, forceMetadata: true, skipFetch: true, docIds: [301] }])
+  })
+
+  it('names each bill its own texts, not another bill\'s, and leaves out a stored sibling', async () => {
+    await seedBill(31, { texts: [{}, { r2Key: 'bills/legiscan-31/texts/311.pdf' }, {}] })
+    await seedBill(32, { texts: [{}] })
+    const byBill = Object.fromEntries((await run()).messages.map(m => [m.billId, [...m.docIds].sort()]))
+    expect(byBill).toEqual({ 31: [310, 312], 32: [320] })
+  })
+
+  it('names every text of a bill with more than one D1 statement can bind', async () => {
+    await seedBill(33, { texts: Array.from({ length: 120 }, () => ({})) })
+    const [msg] = (await run()).messages
+    expect([...msg.docIds].sort((a, b) => a - b)).toEqual(Array.from({ length: 120 }, (_, i) => 330 + i))
+  })
+
   it('queues one bill once when several instances track it', async () => {
     await seedBill(12)
     await db().insert(schema.tenants).values({ tenantId: 'other', name: 'other', active: true, stateCoverage: '["WI"]' })
     await db().insert(schema.billTenants).values({ billId: 12, tenantId: 'other', matchType: 'keyword' })
-    expect((await run()).messages).toEqual([{ billId: 12, forceMetadata: true, skipFetch: true }])
+    expect((await run()).messages).toEqual([{ billId: 12, forceMetadata: true, skipFetch: true, docIds: [120] }])
   })
 
   it(`queues at most ${MISSING_TEXTS_PER_RUN} bills a run, the rest on later runs`, async () => {
@@ -257,7 +276,7 @@ describe('the hourly tick', () => {
 
   it('queues the missing texts on the hourly cron', async () => {
     await seedBill(1012)
-    expect(await tick('0 * * * *')).toEqual([{ billId: 1012, forceMetadata: true, skipFetch: true }])
+    expect(await tick('0 * * * *')).toEqual([{ billId: 1012, forceMetadata: true, skipFetch: true, docIds: [10120] }])
   })
 
   it('leaves them to the hourly cron on the engagement pull tick', async () => {
