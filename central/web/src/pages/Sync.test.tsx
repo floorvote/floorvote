@@ -80,3 +80,12 @@ describe('Sync page: recent syncs', () => {
     expect(within(rowFor('DC 2026')).getByRole('button')).toBeDisabled()
   })
 })
+
+describe('Sync page: row toggles', () => {
+  it('names each recent sync in its expand toggle', async () => {
+    await show([tick(), tick({ id: 2, sessionName: 'DC 2026', state: 'DC' })])
+    expect(screen.getByRole('button', { name: 'Expand RI 2026 sync' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Expand DC 2026 sync' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Expand' })).toBeNull()
+  })
+})

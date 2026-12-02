@@ -156,6 +156,7 @@ export default function Sync() {
           rowKey={g => g.billId}
           expand={{
             isOpen: g => !!openBills[`${s.id}:${g.billId}`],
+            label: g => `${g.state} ${g.billNumber}`,
             onToggle: g => setOpenBills(p => ({ ...p, [`${s.id}:${g.billId}`]: !p[`${s.id}:${g.billId}`] })),
             render: g => (
               <DataTable
@@ -223,6 +224,7 @@ export default function Sync() {
           expand={{
             isOpen: s => expanded[s.id] !== undefined,
             onToggle: s => { void toggleExpand(s.id) },
+            label: s => `${s.sessionName} sync`,
             toggle: s => s.billsChanged === 0 ? 'disabled' : 'enabled',
             render: changesFor,
           }}

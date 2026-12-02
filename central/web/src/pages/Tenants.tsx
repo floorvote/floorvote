@@ -67,6 +67,7 @@ export default function Tenants() {
           expand={{
             isOpen: r => !!expanded[r.id],
             onToggle: r => setExpanded(prev => ({ ...prev, [r.id]: !prev[r.id] })),
+            label: r => r.name,
             toggle: r => (r.states.length > 1 || r.states.includes('*') ? 'enabled' : 'none'),
             render: r => r.stateBreakdown.length === 0
               ? <div style={{ color: 'var(--muted)', fontSize: 12 }}>No bills ingested yet for this tenant.</div>
