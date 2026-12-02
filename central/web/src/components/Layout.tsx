@@ -1,22 +1,28 @@
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { Wordmark } from '../../../../shared/Wordmark'
 
 const NAV = [
   { to: '/', label: 'Overview' },
-  { to: '/sync', label: 'Sync' },
-  { to: '/states', label: 'States' },
   { to: '/adoption', label: 'Adoption' },
   { to: '/tenants', label: 'Tenants' },
-  { to: '/settings', label: 'Settings' },
+  { to: '/states', label: 'States' },
   { to: '/budget', label: 'Budget' },
-  { to: '/ops-health', label: 'Ops health' },
-  { to: '/unknown-logins', label: 'Unknown logins' },
-  { to: '/profile', label: 'Your profile' },
 ]
 
 export default function Layout() {
   const { identity, logout } = useAuth()
+  const [operator, setOperator] = useState('')
+  // Public endpoint, no auth. Any failure leaves the plain caption.
+  useEffect(() => {
+    let live = true
+    fetch('/api/health')
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (live && typeof d?.operator === 'string') setOperator(d.operator.trim()) })
+      .catch(() => {})
+    return () => { live = false }
+  }, [])
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', minHeight: '100vh' }}>
       <aside style={{
@@ -32,7 +38,7 @@ export default function Layout() {
         <div style={{ padding: '0 12px 16px' }}>
           <Wordmark size={20} />
           <div style={{ fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--muted)', marginTop: 4 }}>
-            Central Admin
+            {operator ? `Central Admin · ${operator}` : 'Central Admin'}
           </div>
         </div>
         <nav style={{ flex: 1, overflowY: 'auto' }}>
@@ -56,8 +62,21 @@ export default function Layout() {
           ))}
         </nav>
         <div style={{ fontSize: 12, color: 'var(--muted)', paddingTop: 12 }}>
-          <div>{identity?.email}</div>
-          <button onClick={logout} style={{ marginTop: 6, background: 'transparent', border: 'none', color: 'var(--muted)', cursor: 'pointer', padding: 0 }}>
+          <div style={{ color: 'var(--fg)', overflowWrap: 'anywhere' }}>{identity?.name?.trim() || identity?.email}</div>
+          <NavLink
+            to="/profile"
+            style={({ isActive }) => ({
+              display: 'block',
+              marginTop: 6,
+              padding: '6px 12px',
+              borderRadius: 6,
+              color: isActive ? 'white' : 'var(--accent)',
+              background: isActive ? 'var(--accent)' : 'transparent',
+            })}
+          >
+            Profile
+          </NavLink>
+          <button onClick={logout} style={{ display: 'block', marginTop: 6, background: 'transparent', border: 'none', color: 'var(--muted)', cursor: 'pointer', padding: 0 }}>
             Sign out
           </button>
         </div>
