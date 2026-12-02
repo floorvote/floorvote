@@ -58,6 +58,15 @@ function toDbTime(d: Date): string {
 /**
  * Bills that were attempted but never processed and are not permanently skipped.
  *
+ * Only bills the instance analyzes: one that matches, or one that doesn't and
+ * is pulled in by a tracked bill of its companion group (lib/companionAnalysis.ts).
+ * Any other unmatched bill is not this instance's to analyze, whatever stamped
+ * it, and forcing it would run the model on a bill nobody here tracks.
+ *
+ * A bill waiting for its text is not here either: a forced pass that finds
+ * central holds no text clears the stamp (queue/processor.ts), and the
+ * delivery that brings the text analyzes it.
+ *
  * ai_skip_reason IS NULL excludes deliberate permanent skips (pdf_too_large,
  * unreadable_document) — retrying those burns quota to fail identically.
  *
@@ -71,6 +80,7 @@ function stalledWhere(cutoff: string) {
     isNull(bills.aiProcessedAt),
     isNull(bills.aiSkipReason),
     lt(bills.aiAttemptedAt, cutoff),
+    sql`(${bills.matchType} IS NOT NULL OR EXISTS (SELECT 1 FROM bills tracked WHERE tracked.group_key = ${bills.groupKey} AND tracked.match_type IS NOT NULL))`,
   )
 }
 
@@ -119,8 +129,7 @@ export async function oldestStalledAiAttemptedAt(db: AppDb, now: Date = new Date
  *
  * Sends the same message reprocess-bill sends, minus `interactive`: the heal is a
  * background sweep, not a user waiting on a response. match_type is deliberately
- * absent — the processor derives 'keyword' for bills with no prior classification,
- * which is correct for these; stamping 'manual' would be a lie.
+ * absent: the processor keeps the match type the bill already has.
  */
 export async function healStalledAiBills(
   env: Env,
