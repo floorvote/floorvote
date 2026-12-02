@@ -1109,7 +1109,7 @@ async function recordStaleDelivery(
       statements.push(
         db.insert(feedEvents).values({
           id: crypto.randomUUID(), type: ch.changeType, billId, userId: 'system',
-          metadata: hearingEventMetadata(ch),
+          metadata: hearingEventRecord(ch, hearingUid(msg.billId, ch.identityKey, msg.tenantId)),
           createdAt: writtenAt,
         }),
         noteLegislativeEvent(db, billId, writtenAt),
@@ -1119,9 +1119,21 @@ async function recordStaleDelivery(
   if (statements.length > 0) await db.batch(statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]])
 }
 
-/** A hearing event's metadata, as both the calendar reconcile and a stale delivery write it. */
+/**
+ * A hearing's four described fields, as a hearing event's metadata holds them. The dedupe in reconcileCalendar
+ * compares these, never the stored string, so the uid a newer event also stores can't tell two announcements apart.
+ */
 function hearingEventMetadata(ch: { date: string | null, time: string | null, location: string | null, description: string | null }): string {
   return JSON.stringify({ date: ch.date, time: ch.time, location: ch.location, description: ch.description })
+}
+
+/**
+ * A hearing event's metadata, as both the calendar reconcile and a stale delivery write it: the four fields, and the
+ * uid of the hearing's calendar row, by which short-notice hearing alerts (lib/hearingAlerts.ts) find the hearing
+ * after its row has changed.
+ */
+function hearingEventRecord(ch: { date: string | null, time: string | null, location: string | null, description: string | null }, uid: string): string {
+  return JSON.stringify({ date: ch.date, time: ch.time, location: ch.location, description: ch.description, uid })
 }
 
 async function reconcileCalendar(
@@ -1199,7 +1211,7 @@ async function reconcileCalendar(
         type: ch.changeType,
         billId: billInternalId,
         userId: 'system',
-        metadata: hearingEventMetadata(ch),
+        metadata: hearingEventRecord(ch, uid),
         createdAt: writtenAt,
       })),
       noteLegislativeEvent(db, billInternalId, writtenAt),
@@ -1218,7 +1230,12 @@ async function reconcileCalendar(
       }
       const announced = await db.select({ id: feedEvents.id }).from(feedEvents).where(and(
         eq(feedEvents.billId, billInternalId), eq(feedEvents.type, ch.changeType),
-        eq(feedEvents.metadata, hearingEventMetadata(ch)), sql`${feedEvents.createdAt} >= ${prior.updatedAt}`,
+        // The four fields, each read out of the metadata, which a newer event also gives its uid.
+        sql`json_extract(${feedEvents.metadata}, '$.date') IS ${ch.date ?? null}`,
+        sql`json_extract(${feedEvents.metadata}, '$.time') IS ${ch.time ?? null}`,
+        sql`json_extract(${feedEvents.metadata}, '$.location') IS ${ch.location ?? null}`,
+        sql`json_extract(${feedEvents.metadata}, '$.description') IS ${ch.description ?? null}`,
+        sql`${feedEvents.createdAt} >= ${prior.updatedAt}`,
       )).get()
       if (!announced) left.push(ch)
     }

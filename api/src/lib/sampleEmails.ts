@@ -12,6 +12,7 @@ import { renderDigestEmail, digestSubject, countUpdatedBills, type DigestEvent, 
 import { renderMentionEmail } from './mentions'
 import { renderReplyEmail, muteBillPageUrl } from './replies'
 import { renderInviteBounceEmail, type BouncedAddress } from './inviteBounceEmail'
+import { renderHearingAlertEmail, hearingAlertSubject, type AlertHearing } from './hearingAlertEmail'
 import { renderEmailChangeConfirmEmail, renderEmailChangeNoticeEmail, renderEmailChangeReportedEmail } from './emailChangeEmail'
 
 // Summaries as the AI writes them, one of each case the email card handles. A long list and
@@ -119,7 +120,18 @@ export const SAMPLE_INVITE_BOUNCES: BouncedAddress[] = [
 // The new address in the email-change samples. The notices to the old address show it masked.
 export const SAMPLE_NEW_EMAIL = 'dana.reed@newcounty.gov'
 
-export type SampleEmailType = 'login' | 'invite' | 'week-ahead' | 'digest' | 'digest-weekly' | 'digest-new-only' | 'mention' | 'reply' | 'invite-bounced'
+/** A short-notice hearing alert's hearings (#1074): one meeting on two bills, and one hearing with a date and no time. */
+function sampleAlertHearings(appUrl: string): AlertHearing[] {
+  const bill = (id: string, billNumber: string) => ({ id, billNumber, state: 'RI', href: `${appUrl}/RI/2026/${encodeURIComponent(billNumber)}` })
+  return [
+    { date: '2026-06-17', time: '09:30:00', location: 'State House, Room 101', description: 'House Committee on State Government and Elections', kind: 'hearing', zone: 'America/New_York',
+      bills: [bill('b1', 'SB 204'), bill('b2', 'HB 517')] },
+    { date: '2026-06-18', time: null, location: null, description: 'Senate Judiciary Committee', kind: 'hearing', zone: 'America/New_York',
+      bills: [bill('b3', 'S 0456')] },
+  ]
+}
+
+export type SampleEmailType = 'login' | 'invite' | 'week-ahead' | 'hearing-alert' | 'digest' | 'digest-weekly' | 'digest-new-only' | 'mention' | 'reply' | 'invite-bounced'
   | 'email-change-confirm' | 'email-change-requested' | 'email-change-changed' | 'email-change-reported'
 
 export function isSampleEmailType(t: string): t is SampleEmailType {
@@ -150,6 +162,13 @@ export function renderSampleEmail(type: SampleEmailType, appUrl: string): { subj
           days: SAMPLE_WEEK_AHEAD_DAYS, assocName: SAMPLE_ASSOC_NAME, appUrl,
         }),
       }
+    case 'hearing-alert': {
+      const hearings = sampleAlertHearings(appUrl)
+      return {
+        subject: `[Sample] ${hearingAlertSubject(hearings, new Date('2026-06-16T15:00:00Z'))}`,
+        html: renderHearingAlertEmail({ hearings, assocName: SAMPLE_ASSOC_NAME, appUrl }),
+      }
+    }
     case 'digest':
       // Daily cadence (the default). Fixed period so the date range is deterministic (committed sample + snapshot).
       return {
@@ -235,5 +254,5 @@ export async function sendSampleEmail(env: Env, _db: AppDb, to: string, type: Sa
 }
 
 /** Every sample email type — drives the conformance test's iteration. */
-export const ALL_SAMPLE_EMAIL_TYPES: SampleEmailType[] = ['login', 'invite', 'week-ahead', 'digest', 'digest-weekly', 'digest-new-only', 'mention', 'reply', 'invite-bounced',
+export const ALL_SAMPLE_EMAIL_TYPES: SampleEmailType[] = ['login', 'invite', 'week-ahead', 'hearing-alert', 'digest', 'digest-weekly', 'digest-new-only', 'mention', 'reply', 'invite-bounced',
   'email-change-confirm', 'email-change-requested', 'email-change-changed', 'email-change-reported']
