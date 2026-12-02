@@ -30,9 +30,12 @@ import { parseXml, XmlError, type XmlNode } from './xml'
 
 /**
  * A larger file isn't rendered, and the PDF stays. Parsing builds the whole tree, which is several times the file's size,
- * and a Worker has 128 MB. The 119th Congress's largest text version is far under this (see the corpus run's report).
+ * and a Worker has 128 MB. Set from the 119th Congress's 23,759 text versions with XML (scripts/govinfo-text-corpus.ts):
+ * the median is 8 KB, the 99th percentile 217 KB, and the largest are 9.35, 8.95, 8.15, and 6.70 MB (omnibus and
+ * appropriations bills). Those four peak at 90 to 130 MB of Node heap when rendered, too near a Worker's limit, so they
+ * stay PDFs; the next largest, at 5.04 MB, peaks near 65 MB, and the other 23,754 versions (99.98%) render.
  */
-export const MAX_XML_BYTES = 12 * 1024 * 1024
+export const MAX_XML_BYTES = 6 * 1024 * 1024
 
 /** Why a text version can't be rendered. Its message says what is wrong with the file, for the log. */
 export class BillXmlError extends Error {
@@ -61,6 +64,7 @@ const slug = (name: string): string => name.toLowerCase().replace(/[^a-z0-9-]+/g
 const LEVELS = new Set([
   'section', 'subsection', 'paragraph', 'subparagraph', 'clause', 'subclause', 'item', 'subitem', 'subsubitem',
   'constitution-article', 'quoted-block-level', 'committee-appointment-paragraph', 'rules-clause',
+  'rules-paragraph', 'rules-subparagraph', 'rules-subdivision', 'rules-item',
 ])
 /** A division of a bill, which a heading opens: the heading level it takes. */
 const HEADED = new Map<string, number>([
@@ -96,7 +100,8 @@ const INLINE = new Map<string, [string, string | null]>([
   ['enum-in-header', ['span', 'fv-enum-in-header']], ['fraction', ['span', 'fv-fraction']], ['proviso', ['span', 'fv-proviso']],
   ['small-caps', ['span', 'fv-small-caps']], ['underline', ['u', null]],
   ['added-phrase', ['ins', 'fv-added-phrase']], ['deleted-phrase', ['del', 'fv-deleted-phrase']],
-  ['list-item', ['li', 'fv-list-item']],
+  ['list-item', ['li', 'fv-list-item']], ['rules-clause-header', ['span', 'fv-header']],
+  ['legis-comment', ['span', 'fv-legis-comment']],
 ])
 /** Elements with no text of their own: known, and rendered as nothing. */
 const SILENT = new Set(['colspec', 'pagebreak', 'spanspec'])
@@ -244,7 +249,7 @@ class Renderer {
         if (BLANK.test(c)) { head.push(c); continue }
         break
       }
-      if (c.name === 'enum' || c.name === 'header') { head.push(c); continue }
+      if (c.name === 'enum' || c.name === 'header' || c.name === 'rules-clause-header') { head.push(c); continue }
       if (withText && c.name === 'text' && !tookText) {
         head.push(...(c.content ?? []))
         this.seen('text')
@@ -351,6 +356,7 @@ q{quotes:"\\201C" "\\201D" "\\2018" "\\2019"}
 .fv-added-phrase{font-style:italic;text-decoration:none}
 .fv-deleted-phrase{color:#555}
 .fv-calendar,.fv-associated-doc,.fv-action-instruction,.fv-ttitle{margin:.15rem 0}
+.fv-legis-comment{color:#555;font-size:.85em;margin-left:.4em}
 .fv-metadata{margin:0 0 1rem;font-size:.8rem;color:#555}
 .fv-metadata summary{cursor:pointer}
 .fv-metadata summary::before{content:"Document information"}

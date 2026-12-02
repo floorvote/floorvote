@@ -304,6 +304,23 @@ describe('elements the corpus run found, which now have structure', () => {
     expect(report.unknown).toEqual([])
     expect(checkTextPreserved(xml, html)).toBeNull()
   })
+
+  it('renders the House rules\' own levels as numbered parts, and a clause\'s header before its number', () => {
+    const xml = '<resolution><resolution-body><rules-clause><rules-clause-header>Proxy voting</rules-clause-header><enum>4.</enum><rules-paragraph><enum>(a)</enum><text>A rule.</text><rules-subparagraph><enum>(1)</enum><text>Sub.</text><rules-subdivision><enum>(A)</enum><text>Div.</text><rules-item><enum>(i)</enum><text>Item.</text></rules-item></rules-subdivision></rules-subparagraph></rules-paragraph></rules-clause></resolution-body></resolution>'
+    const { html, report } = rendered(xml)
+    expect(report.unknown).toEqual([])
+    expect(html).toContain('<span class="fv-header">Proxy voting</span>')
+    expect(html).toMatch(/fv-rules-paragraph[\s\S]*fv-rules-subparagraph[\s\S]*fv-rules-subdivision[\s\S]*fv-rules-item/)
+    expect(checkTextPreserved(xml, html)).toBeNull()
+  })
+
+  it('keeps a legislative comment\'s words, set apart from the text around them', () => {
+    const xml = '<bill><legis-body><section><enum>1.</enum><text>Strike it.<legis-comment display="no">currently 17(f)</legis-comment></text></section></legis-body></bill>'
+    const { html, report } = rendered(xml)
+    expect(report.unknown).toEqual([])
+    expect(html).toContain('<span class="fv-legis-comment">currently 17(f)</span>')
+    expect(checkTextPreserved(xml, html)).toBeNull()
+  })
 })
 
 describe('text that looks like markup', () => {

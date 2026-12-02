@@ -231,7 +231,7 @@ function summary(all: Version[], results: Result[]): string {
   lines.push('\nfallbacks (rendered or parsed, but not stored):')
   for (const r of bad) lines.push(`  ${r.pkg}: ${r.reason}`)
   const big = ok.concat(bad).filter(r => r.xmlBytes).sort((a, b) => b.xmlBytes! - a.xmlBytes!).slice(0, 5)
-  lines.push('\nlargest XML: ' + big.map(r => `${r.pkg} ${(r.xmlBytes! / 1e6).toFixed(2)}MB ${r.ms}ms`).join('; '))
+  lines.push('\nlargest XML: ' + big.map(r => `${r.pkg} ${(r.xmlBytes! / 1e6).toFixed(2)}MB${r.ms === undefined ? ' (not rendered)' : ` ${r.ms}ms`}`).join('; '))
   lines.push(`digest: ${createHash('sha256').update(results.map(r => r.pkg + r.outcome).join()).digest('hex').slice(0, 12)}`)
   return lines.join('\n')
 }
