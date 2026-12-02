@@ -154,6 +154,7 @@ describe('computeEngagementStats bills_ai_stalled', () => {
       billNumber: `H${id}`,
       title: `t${id}`,
       state: 'RI',
+      matchType: 'keyword',
       ...overrides,
     } as typeof schema.bills.$inferInsert)
   }

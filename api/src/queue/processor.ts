@@ -903,20 +903,30 @@ async function applyCentralBill(
       lastAiTextDocId: aiTextDocId,
       aiAttemptedAt: null,
       aiHealAttempts: 0,
+    } : msg.forceAI && !shouldRunAi && !hasFullText && !msg.groupAnalysis ? {
+      // A forceAI pass that declined to run AI because central holds no full
+      // text for the bill. Nothing failed: the bill is waiting for its text,
+      // and the delivery that brings the text analyzes it. So it is not
+      // stalled, and the pass is not an attempt: clear the stamp and the count.
+      //
+      // Stamping it instead (as this branch once did) hands the bill to
+      // healStalledAiBills(), which forces it again, finds no text again, and
+      // spends all five attempts within hours. The bill is then capped out
+      // before it ever had a text, and when the text does arrive and that
+      // delivery is shed, the heal no longer retries it.
+      //
+      // A group analysis is left to the branch below: the stamp is also the
+      // claim lib/companionAnalysis.ts queues it by, and clearing that would
+      // let every delivery in the group queue it again.
+      aiAttemptedAt: null,
+      aiHealAttempts: 0,
     } : msg.forceAI && !shouldRunAi ? {
-      // A forceAI pass that declined to run AI — no full text in central, or a
-      // demo tenant. It produced no result, no skip reason and no error, so
-      // without this branch the row keeps whatever ai_attempted_at it already had.
-      //
-      // That matters because healStalledAiBills() selects on
-      // `ai_attempted_at < now - HEAL_MIN_AGE_MS`, and a stub with no text is
-      // exactly the population it targets. Leaving the timestamp stale means the
-      // heal re-selects the same bill on the very next hourly run: all five
-      // attempts burn in five consecutive hours with none of the spacing the
-      // floor exists to provide, and the bill is then capped out forever.
-      //
-      // A pass that declined is still an attempt. Stamping it is what lets the
-      // selection predicate observe the attempt and space the next one.
+      // Any other forceAI pass that declined to run AI: a demo tenant, or a
+      // group analysis with no full text. It produced no result, no skip
+      // reason and no error, so without this branch the row keeps whatever
+      // ai_attempted_at it already had, and healStalledAiBills(), which
+      // selects on `ai_attempted_at < now - HEAL_MIN_AGE_MS`, would see an
+      // attempt that never ages. Stamping it lets the heal see the attempt.
       //
       // Deliberately scoped to msg.forceAI: an ordinary metadata-only or
       // stub-only pass was never trying to run AI, and stamping ai_attempted_at
