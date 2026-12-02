@@ -127,7 +127,7 @@ adminRoutes.post('/state-providers/:state/cutover', async (c) => {
     // ?calendar=false skips the dry run's calendar preview, which costs LIMS a details call per bill with entries.
     const plan = await planCutover(c.env, db, state, body.provider, { dryRun, calendar: c.req.query('calendar') !== 'false' })
     if (dryRun) return c.json({ dryRun: true, ...cutoverReport(plan) })
-    const { id } = await applyCutover(c.env, db, plan)
+    const { id, slugs } = await applyCutover(c.env, db, plan)
     // The new provider's first pass stores its records under the kept ids and
     // queues the moved bills' first ingests. If it fails, the hourly sync runs it.
     let sync: { passes: Awaited<ReturnType<typeof runSnapshotSync>> } | { error: string }
@@ -143,6 +143,7 @@ adminRoutes.post('/state-providers/:state/cutover', async (c) => {
       bills: { matched: report.bills.matched, tracked: report.bills.tracked,
         unmatched: { old: report.bills.unmatched.old.length, new: report.bills.unmatched.new.length } },
       people: { matched: report.people.matched, weak: report.people.weak, bioguide: report.people.bioguide },
+      slugs,
       sync,
     })
   } catch (err) {

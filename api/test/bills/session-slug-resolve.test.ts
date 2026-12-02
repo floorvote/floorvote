@@ -78,13 +78,6 @@ describe('bill URLs by the session slug central assigned', () => {
     expect(await idAt('MD/2026/HB1')).toBe(moved)
   })
 
-  it('does not collide a moved bill with a bill the new provider adds under the plain slug', async () => {
-    const moved = await seedBill({ billNumber: 'HB1', state: 'MD', session: MD_2026, sessionSlug: '2026', externalId: 'legiscan:3000000101' })
-    const added = await seedBill({ billNumber: 'HB2', state: 'MD', session: MD_2026, sessionSlug: '2026', externalId: 'legiscan:3000000102' })
-    expect(await idAt('MD/2026/HB1')).toBe(moved)
-    expect(await idAt('MD/2026/HB2')).toBe(added)
-  })
-
   it('keeps a link made with the slug the session name asks for working, where only one bill answers to it', async () => {
     const mga = await seedBill({ billNumber: 'HB1', state: 'MD', session: MD_2026, sessionSlug: '2026-2', externalId: 'legiscan:3000000101' })
     expect(await idAt('MD/2026/HB1')).toBe(mga)

@@ -298,9 +298,7 @@ async function planSlugs(db: Db, state: string, from: Provider, newSessions: New
       swapped.add(old.sessionId)
       const renamedTo = firstFreeSlug(`${wanted}-${from.id}`, taken)
       taken.add(renamedTo)
-      taken.delete(wanted)
       if (prior) taken.delete(prior)
-      taken.add(wanted)
       swaps.push({
         oldSessionId: old.sessionId, oldSessionName: old.name, oldSlug: wanted, renamedTo,
         newListedId: n.listed.session_id, newSessionName: n.stored.sessionName, newSlug: wanted, newPriorSlug: prior,
@@ -612,7 +610,7 @@ async function mintPlaceholders(db: Db, plan: CutoverPlan, wanted: number[]): Pr
  * batch, so it all lands or none of it does, and the ownership flip is its
  * last statement. Returns the cutover's id.
  */
-export async function applyCutover(env: Env, db: Db, plan: CutoverPlan): Promise<{ id: string }> {
+export async function applyCutover(env: Env, db: Db, plan: CutoverPlan): Promise<{ id: string; slugs: CutoverSlugs }> {
   const { state, from, to } = plan
   // With nothing matched, a cutover would only strand the old provider's
   // bills. A state none of whose bills an instance tracks needs a claim.
@@ -675,10 +673,13 @@ export async function applyCutover(env: Env, db: Db, plan: CutoverPlan): Promise
     // same batch. Each statement refuses if another session of the state holds the slug it would take, and the
     // new session then waits for the next slug assignment, as it always has.
     ...plan.slugs.swaps.flatMap(w => [
+      // The rename also needs the new session to hold what the plan read, so the plain slug is never left held
+      // by no session: the new session's statement, next, lands exactly when this one does.
       d1.prepare(`
         UPDATE sessions SET slug = ?3 WHERE session_id = ?2 AND slug = ?4 AND EXISTS (SELECT 1 FROM cutovers WHERE id = ?1)
+          AND EXISTS (SELECT 1 FROM sessions n WHERE n.session_id = ?5 AND n.slug IS ?6)
           AND NOT EXISTS (SELECT 1 FROM sessions other WHERE other.state = sessions.state AND other.slug = ?3)`)
-        .bind(id, w.oldSessionId, w.renamedTo, w.oldSlug),
+        .bind(id, w.oldSessionId, w.renamedTo, w.oldSlug, realId(w.newListedId), w.newPriorSlug),
       d1.prepare(`
         UPDATE sessions SET slug = ?3 WHERE session_id = ?2 AND slug IS ?4 AND EXISTS (SELECT 1 FROM cutovers WHERE id = ?1)
           AND NOT EXISTS (SELECT 1 FROM sessions other WHERE other.state = sessions.state AND other.slug = ?3)`)
@@ -727,7 +728,25 @@ export async function applyCutover(env: Env, db: Db, plan: CutoverPlan): Promise
   } catch (err) {
     console.error('[cutover] assigning session slugs failed; the next cron tick will:', errorText(err), err)
   }
-  return { id }
+  // What the batch wrote, read back: a swap whose guard refused isn't reported as done.
+  const held = new Map((await db.select({ id: sessions.sessionId, slug: sessions.slug }).from(sessions)
+    .where(eq(sessions.state, state)).all()).map(r => [r.id, r.slug]))
+  const swappedNew = new Set(plan.slugs.swaps.map(w => w.newListedId))
+  const slugs: CutoverSlugs = {
+    new: plan.slugs.sessions.filter(s => s.synced || swappedNew.has(s.listedId))
+      .map(s => ({ session: s.session, slug: held.get(realId(s.listedId)) ?? null })),
+    renamed: plan.slugs.swaps.filter(w => held.get(w.oldSessionId) === w.renamedTo)
+      .map(w => ({ session: w.oldSessionName, from: w.oldSlug, to: w.renamedTo })),
+  }
+  const refused = plan.slugs.swaps.length - slugs.renamed.length
+  if (refused > 0) console.warn(`[cutover] ${state}: ${refused} session slug swap(s) planned were refused by their guards`)
+  return { id, slugs }
+}
+
+/** The slugs a confirmed cutover left, read back. */
+export interface CutoverSlugs {
+  new: { session: string; slug: string | null }[]
+  renamed: { session: string; from: string; to: string }[]
 }
 
 /** The cutover an undo would reverse: the state's latest that hasn't been undone. */
@@ -804,10 +823,13 @@ export async function applyUndo(env: Env, db: Db, plan: UndoPlan): Promise<void>
     d1.prepare(`UPDATE sessions SET prior = 1, sine_die = 1 WHERE state = ?2 AND provider = ?3 AND ${undone}`)
       .bind(id, cutover.state, to.id),
     // The slugs the cutover swapped go back: the new session gives up the plain one, and the old session takes it.
-    // A session whose slug isn't the one the cutover gave it is left alone. A new session that held none waits
-    // for the next slug assignment, which finds the plain slug taken.
+    // A session whose slug isn't the one the cutover gave it is left alone. A new session that held none, or whose
+    // earlier slug another session has taken since, waits for the next slug assignment, which finds the plain slug taken.
     ...swaps.flatMap(w => [
-      d1.prepare(`UPDATE sessions SET slug = ?3 WHERE session_id = ?2 AND slug = ?4 AND ${undone}`)
+      d1.prepare(`
+        UPDATE sessions SET slug = CASE WHEN ?3 IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sessions other WHERE other.state = sessions.state AND other.slug = ?3)
+          THEN ?3 ELSE NULL END
+        WHERE session_id = ?2 AND slug = ?4 AND ${undone}`)
         .bind(id, w.newSessionId, w.newPriorSlug, w.newSlug),
       d1.prepare(`
         UPDATE sessions SET slug = ?3 WHERE session_id = ?2 AND slug = ?4 AND ${undone}
