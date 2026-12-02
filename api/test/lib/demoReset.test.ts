@@ -290,13 +290,13 @@ describe('runDemoReset with the default seed', () => {
     expect(await countRows('roles')).toBe(seed.roles.length)
   })
 
-  it('seeds each persona\'s title into users.title alone, leaving the not-yet-dropped subtitle column null', async () => {
+  it('seeds each persona\'s title into users.title, the only column for it', async () => {
     await runDemoReset(env.DB, seed)
-    const { results } = await env.DB.prepare('SELECT id, title, subtitle FROM users').all<{ id: string; title: string | null; subtitle: string | null }>()
+    const { results } = await env.DB.prepare('SELECT * FROM users').all<Record<string, unknown>>()
     expect(results.length).toBe(seed.users.length)
     expect(results.filter(r => r.title !== null).length).toBeGreaterThan(0)
     expect(Object.fromEntries(results.map(r => [r.id, r.title]))).toEqual(Object.fromEntries(seed.users.map(u => [u.id, u.title])))
-    for (const r of results) expect(r.subtitle, r.id).toBeNull()
+    for (const r of results) expect(r, String(r.id)).not.toHaveProperty('subtitle')
   })
 
   it('derives its keep-lists from the seed, not a hardcoded id list', async () => {

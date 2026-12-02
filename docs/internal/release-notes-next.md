@@ -115,8 +115,9 @@ Instances now store a central bill's handle as `bill:<n>`, not `legiscan:<n>`. T
 
 The line under a member's name is called "Title" everywhere now, on the Profile page, in the database, and in the API. It used to be "subtitle." The instance API no longer returns or accepts `subtitle` (or the `userSubtitle` and `authorSubtitle` aliases) anywhere it returned a member: sign-in, members, roles, bills, comments, the feed, notifications, and the export. It returns `title` only, and a `subtitle` sent in a profile update is ignored.
 
-- **Migrations `0105` and `0120` move the values.** `0105` adds `users.title` and copies every `subtitle` into it. `0120` copies any `subtitle` into a `title` that's still empty. A title already set wins. The `users.subtitle` column itself stays one more release, so the previous build keeps working while a deploy is under way, and a later release drops it.
-- **Fork code that reads or writes `users.subtitle` should move to `title` now.** Any query that names the column fails once the later release drops it.
+- **Migrations `0105` and `0120` move the values, and `0128` drops the column.** `0105` adds `users.title` and copies every `subtitle` into it. `0120` copies any `subtitle` into a `title` that's still empty. A title already set wins. `0128` drops `users.subtitle` and copies nothing, so a title a member cleared since `0120` stays cleared.
+- **Upgrade to `v2026.11.0` first if you're on anything older.** `api/deploy.sh` applies migrations before the new Worker goes live, and a build older than `v2026.11.0` still reads `users.subtitle`. Jumping straight to this release from one of those drops the column under it, and its signed-in requests fail until the new Worker is live. From `v2026.11.0` on, nothing names the column.
+- **Fork code that reads or writes `users.subtitle` must move to `title` before this release.** Any query that names the column fails once `0128` has run.
 - **Clients that read `subtitle` from the API** need to read `title`. The web app already does.
 
 ## Congress from GovInfo (optional)

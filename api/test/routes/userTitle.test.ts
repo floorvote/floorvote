@@ -9,9 +9,9 @@ import { writeNotifications } from '../../src/lib/notifications'
 // A member's line under their name is `users.title` and nothing else (#539,
 // #564). Migration 0105 renamed it in two steps and kept `subtitle` for one
 // release, with the API accepting and returning `subtitle` as an alias. This
-// build no longer declares the column (a later migration drops it, see
-// userTitleBesideSubtitle.test.ts), so the API no longer returns `subtitle`
-// anywhere and no longer reads it from a request.
+// build no longer declares the column (migration 0128 drops it, see
+// test/migrations/usersSubtitleDrop.test.ts), so the API no longer returns
+// `subtitle` anywhere and no longer reads it from a request.
 
 const call = (path: string, init: RequestInit = {}) => SELF.fetch(`http://localhost/api${path}`, init)
 
