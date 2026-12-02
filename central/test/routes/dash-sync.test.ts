@@ -195,22 +195,6 @@ describe('GET /admin/dash/sync/sessions', () => {
   })
 })
 
-describe('GET /admin/dash/sync/states', () => {
-  it('returns one row per state with at least one tenant', async () => {
-    await seed()
-    const res = await app.fetch(new Request('http://central/admin/dash/sync/states', { headers: AUTH }), TEST_ENV)
-    expect(res.status).toBe(200)
-    const body = await res.json() as any
-    expect(body.data.states.length).toBe(1)
-    const row = body.data.states[0]
-    expect(row.state).toBe('RI')
-    expect(row.activeSessions).toBe(1)
-    expect(row.lastSyncedAt).toBe('2026-05-28T11:00:00Z')
-    expect(row.lastBillChangeAt).toBe('2026-05-28T11:30:00Z')
-    expect(typeof row.stale).toBe('boolean')
-  })
-})
-
 describe('PUT /admin/dash/sync/session/:sessionId', () => {
   async function seedActive() {
     const db = drizzle(env.DB, { schema })

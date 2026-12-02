@@ -3,7 +3,7 @@
   --fg: #0f172a;
   --muted: #5e697d;
   --accent: #1e3a5f;
-  --warning: #f59e0b;
+  --warning: #e8a33d;
   --danger: #dc2626;
   --success: #16a34a;
   --border: #e2e8f0;
@@ -17,3 +17,34 @@ body { margin: 0; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 .row-stale { background: #fef2f2; }
+.row-warning { background: color-mix(in srgb, var(--warning) 16%, var(--card)); }
+
+/* Page title: one size and weight on every page. */
+.page-title { margin: 0 0 16px; font-size: 24px; font-weight: 700; }
+
+/* Section: a title, an optional caption, and a card. */
+.section { margin-bottom: 24px; }
+.section-title { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+.section-caption { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+.section-card { background: var(--card); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+
+/* Shared table. */
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); color: var(--muted); font-weight: 600; }
+.data-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.data-table-compact { font-size: 12px; }
+.data-table-compact th, .data-table-compact td { padding: 4px 8px; }
+.data-table-toggle-col { width: 24px; }
+.data-table-toggle { border: none; background: transparent; cursor: pointer; color: var(--accent); font-size: 12px; padding: 0 4px; }
+.data-table-toggle:disabled { cursor: default; color: var(--border); }
+.data-table .data-table-detail > td { background: #f8fafc; padding: 8px 10px 16px; }
+.data-table-empty { padding: 16px; color: var(--muted); font-size: 13px; }
+.section-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
+.section-header .section-title { margin: 0; }
+.section-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+
+/* Tabs. */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+.tab { border: none; background: transparent; padding: 8px 14px; font-size: 14px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab[aria-selected="true"] { color: var(--fg); font-weight: 600; border-bottom-color: var(--warning); }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

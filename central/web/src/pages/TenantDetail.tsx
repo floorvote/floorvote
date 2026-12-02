@@ -5,6 +5,8 @@ import { StackedBar } from '../components/StackedBar'
 import { DataTable, Column } from '../components/DataTable'
 import { EngagementChart } from '../components/EngagementChart'
 import { ClaimLinkCounts } from '../components/ClaimLinkCounts'
+import { PageTitle } from '../components/PageTitle'
+import { Section } from '../components/Section'
 
 type D = {
   tenant: { id: string; name: string; states: string[]; aiContextPersonalized: boolean }
@@ -104,7 +106,7 @@ export default function TenantDetail() {
   return (
     <div>
       <Link to="/tenants" style={{ fontSize: 13, color: 'var(--muted)' }}>← Tenants</Link>
-      <h1 style={{ marginTop: 4, fontSize: 24 }}>{data.tenant.name} <span style={{ color: 'var(--muted)', fontSize: 14, fontWeight: 400 }}>· {data.tenant.id}</span></h1>
+      <PageTitle>{data.tenant.name} <span style={{ color: 'var(--muted)', fontSize: 14, fontWeight: 400 }}>· {data.tenant.id}</span></PageTitle>
       <div style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 4 }}>{data.tenant.states.join(', ')}</div>
       <div
         style={{
@@ -119,53 +121,49 @@ export default function TenantDetail() {
 
       <ClaimLinkCounts tenantId={data.tenant.id} />
 
-      <h2 style={{ fontSize: 16 }}>Match type</h2>
-      <div style={{ marginBottom: 24 }}>
+      <Section title="Match type" bare>
         <StackedBar segments={[
           { label: 'keyword', value: data.matchTypeBreakdown.keyword, color: 'var(--accent)' },
           { label: 'manual', value: data.matchTypeBreakdown.manual, color: '#7c3aed' },
           { label: 'stub', value: data.matchTypeBreakdown.null, color: '#cbd5e1' },
         ]} />
-      </div>
+      </Section>
 
-      <h2 style={{ fontSize: 16 }}>Text status</h2>
-      <div style={{ marginBottom: 24 }}>
+      <Section title="Text status" bare>
         <StackedBar segments={[
           { label: 'available', value: data.textStatusBreakdown.available, color: 'var(--success)' },
           { label: 'no_texts', value: data.textStatusBreakdown.no_texts, color: 'var(--warning)' },
           { label: 'not_checked', value: data.textStatusBreakdown.not_checked, color: '#cbd5e1' },
         ]} />
-      </div>
+      </Section>
 
-      <h2 style={{ fontSize: 16 }}>Keyword effectiveness</h2>
-      <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 6, marginBottom: 24 }}>
+      <Section title="Keyword effectiveness">
         <DataTable rows={data.keywordEffectiveness} columns={kwCols} rowKey={r => r.keyword} empty="No keywords configured." />
-      </div>
+      </Section>
 
-      <h2 style={{ fontSize: 16 }}>Cross-tenant interest</h2>
-      <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 6 }}>
+      <Section title="Cross-tenant interest">
         <DataTable rows={data.crossTenantBills} columns={xCols} rowKey={r => r.billId} empty="No overlap with other tenants." />
-      </div>
+      </Section>
 
       {engagement && (
-        <section style={{ marginTop: 32 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 16, flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-              <h2 style={{ fontSize: 18, margin: 0 }}>Engagement</h2>
-              <DbHealth probe={engagement.probe} />
-            </div>
+        <Section
+          title="Engagement"
+          actions={<>
+            <DbHealth probe={engagement.probe} />
             <button
               onClick={refreshing ? undefined : handleRefresh}
               disabled={refreshing}
               style={{
                 padding: '6px 12px', borderRadius: 6, fontSize: 13,
-                background: refreshing ? '#93c5fd' : '#3b82f6',
+                background: 'var(--accent)', opacity: refreshing ? 0.6 : 1,
                 color: '#fff', border: 'none', cursor: refreshing ? 'not-allowed' : 'pointer',
               }}
             >
               {refreshing ? 'Refreshing…' : 'Refresh now'}
             </button>
-          </div>
+          </>}
+          bare
+        >
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
             {ENGAGEMENT_METRICS.map(m => {
               const values = engagement.metrics[m.key] ?? engagement.dates.map(() => null)
@@ -183,7 +181,7 @@ export default function TenantDetail() {
               )
             })}
           </div>
-        </section>
+        </Section>
       )}
     </div>
   )
