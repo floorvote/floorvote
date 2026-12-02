@@ -171,13 +171,15 @@ describe('a tracked bill\'s file', () => {
 })
 
 describe('history', () => {
-  it('serves actions oldest first, with the Library of Congress\'s duplicate "Introduced" action dropped', async () => {
+  it('serves actions oldest first, with the Library of Congress\'s duplicates dropped', async () => {
     await ingest('HB837')
     const { actions } = await bill('HB837')
     const feed = arr(obj('hr837').bill.actions.item)
     // The feed lists the newest first, and lists "Introduced in House" twice, as codes 1000 and Intro-H.
     expect(feed.filter((a: any) => a.text === 'Introduced in House')).toHaveLength(2)
-    expect(actions).toHaveLength(feed.length - 1)
+    // Of the feed's 19 actions, the older "Introduced" and three Library of Congress copies of House floor actions are dropped.
+    expect(feed).toHaveLength(19)
+    expect(actions).toHaveLength(15)
     expect(actions.filter((a: any) => a.description === 'Introduced in House')).toHaveLength(1)
     expect(actions[0]).toMatchObject({ description: 'Introduced in House', date: '2025-01-31' })
     expect(actions.at(-1)).toMatchObject({ description: 'Presented to President.', date: '2026-10-15' })
@@ -186,15 +188,15 @@ describe('history', () => {
     expect(actions.map((a: any) => a.order)).toEqual(actions.map((_: unknown, i: number) => i))
   })
 
-  it('keeps every other action the feed lists, including its own duplicates, in the feed\'s order within a day', async () => {
+  it('keeps the House floor\'s own actions, in the feed\'s order within a day, without the Library of Congress\'s copy of one', async () => {
     await ingest('HB837')
     const { actions } = await bill('HB837')
-    // 2025-02-05 has six House floor actions the feed lists newest first by time, so the page lists them oldest first.
+    // 2025-02-05 has five House floor actions the feed lists newest first by time, so the page lists them oldest first. The sixth, the Library of
+    // Congress's "Passed/agreed to in House: " copy of the passage, is dropped.
     expect(actions.filter((a: any) => a.date === '2025-02-05').map((a: any) => a.description.slice(0, 40))).toEqual([
       'Mr. Westerman moved to suspend the rules',
       'Considered under suspension of the rules.',
       'DEBATE - The House proceeded with forty m',
-      'Passed/agreed to in House: On motion to s',
       'On motion to suspend the rules and pass t',
       'Motion to reconsider laid on the table Ag',
     ].map(s => expect.stringContaining(s.slice(0, 20))))
@@ -245,7 +247,7 @@ describe('history', () => {
     expect(dates).toEqual([...dates].sort())
   })
 
-  it('takes each action\'s chamber from its source system: House floor and committee, Senate, and none for the Library of Congress', async () => {
+  it('takes each action\'s chamber from its source system, and a Library of Congress action\'s from its text, as the Senate\'s or the House\'s, with none for the President\'s', async () => {
     await ingest('HB837', 'HB131')
     const { actions } = await bill('HB837')
     const chamberOf = (text: string) => {
@@ -256,8 +258,8 @@ describe('history', () => {
     expect(chamberOf('Mr. Westerman moved')).toBe('H') // House floor actions
     expect(chamberOf('Committee on Energy and Natural Resources. Ordered')).toBe('S')
     expect(chamberOf('Placed on Senate Legislative Calendar')).toBe('S')
-    expect(chamberOf('Passed/agreed to in Senate')).toBeNull() // Library of Congress
-    expect(chamberOf('Introduced in House')).toBeNull()
+    expect(chamberOf('Passed/agreed to in Senate')).toBe('S') // Library of Congress, from its text
+    expect(chamberOf('Introduced in House')).toBe('H')
     // Congress's House committee actions are the House's.
     const committeeAction = (await bill('HB131')).actions
     expect(committeeAction.some((a: any) => a.chamber === 'H')).toBe(true)
@@ -274,7 +276,7 @@ describe('history', () => {
     expect(hb43.find(r => r.action === 'Presented to President.')!.importance).toBe(1)
     expect(hb43.find(r => r.action === 'Introduced in House')!.importance).toBe(2)
     expect(hb43.find(r => r.action.startsWith('Referred to the House Committee'))!.importance).toBe(2)
-    expect(hb43.find(r => r.action.startsWith('Passed/agreed to in House'))!.importance).toBe(1)
+    expect(hb43.find(r => r.action.startsWith('On motion to suspend the rules and pass the bill'))!.importance).toBe(1)
     // A veto.
     const hb131 = byAction(await billId('HB131'))
     const vetoes = arr(obj('hr131').bill.actions.item).filter((a: any) => a.type === 'Veto')
@@ -957,7 +959,13 @@ describe('every recorded bill', () => {
       // The Library of Congress lists an introduction under its older code, Intro-H or Intro-S, too, and a few bills are introduced twice over: one stays.
       const kept = actions.filter((a: any) => !/^Intro-[HS]$/.test(a.actionCode))
       const introduced = kept.filter((a: any) => /^Introduced in (House|Senate)$/.test(a.text)).length
-      expect(b.actions, all[i]).toHaveLength(kept.length - Math.max(0, introduced - 1))
+      expect(b.actions.length, all[i]).toBeLessThanOrEqual(kept.length - Math.max(0, introduced - 1))
+      // No Library of Congress action stands beside a copy of itself, or a chamber's version of it, on its day.
+      const prefix = /^[^:]{1,80}: /
+      const key = (a: any) => `${a.date}|${a.description.replace(/\s+/g, ' ').replace(prefix, '')}`
+      const seen = new Map<string, number>()
+      for (const a of b.actions) seen.set(key(a), (seen.get(key(a)) ?? 0) + 1)
+      for (const a of b.actions.filter((x: any) => !x.chamber)) expect(seen.get(key(a)), `${all[i]}: ${a.description}`).toBe(1)
     }
   })
 })

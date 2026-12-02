@@ -161,7 +161,8 @@ export function readBillDetail(name: string, xml: string, record: GovInfoRecord)
 // ---- History
 
 function readActions(file: string, bill: XmlNode): { history: DetailAction[]; passages: { code: string; date: string }[] } {
-  const history: DetailAction[] = []
+  interface Row extends DetailAction { library: boolean; key: string; stripped: string }
+  const rows: Row[] = []
   const passages: { code: string; date: string }[] = []
   let introduced = false
   // The feed lists a bill's newest action first, so oldest first is the list reversed (status.ts reads it the same way).
@@ -180,18 +181,57 @@ function readActions(file: string, bill: XmlNode): { history: DetailAction[]; pa
       if (introduced) continue
       introduced = true
     }
+    // Passages are read before the history drops its duplicates: a passage only the Library of Congress codes still dates a text.
     if (code === PASSED_HOUSE || code === PASSED_SENATE) passages.push({ code, date })
-    history.push({
+    const type = childText(a, 'type')
+    const folded = text.replace(/\s+/g, ' ')
+    rows.push({
       date,
       text,
-      // The chamber comes from the source system. The Library of Congress writes summary actions for both, so it has none.
-      chamber: source.startsWith('House') ? 'H' : source === 'Senate' ? 'S' : '',
-      importance: IMPORTANT_ACTIONS.has(childText(a, 'type')) ? 1 : 2,
+      // A chamber's own system names its chamber. The Library of Congress writes summary actions for both, so its chamber is worked out from the action.
+      chamber: source.startsWith('House') ? 'H' : source === 'Senate' ? 'S' : library ? libraryChamber(folded, code, type) : '',
+      importance: IMPORTANT_ACTIONS.has(type) ? 1 : 2,
+      library,
+      key: `${date}\n${folded}`,
+      stripped: `${date}\n${folded.replace(LIBRARY_PREFIX, '')}`,
     })
+  }
+  // The chamber systems' own actions are never dropped. A Library of Congress action is dropped when a chamber action of its day has its text, once
+  // its "Passed/agreed to in Senate: " style prefix is off, and the Library of Congress's own repeats of an action (a bill that became law has several)
+  // collapse to one. Either way the row that stays takes the higher importance of the two.
+  const kept = new Map<string, Row>()
+  for (const r of rows) if (!r.library && !kept.has(r.key)) kept.set(r.key, r)
+  const history: Row[] = []
+  for (const r of rows) {
+    if (r.library) {
+      const twin = kept.get(r.key) ?? kept.get(r.stripped)
+      if (twin) {
+        twin.importance = Math.min(twin.importance, r.importance) as 1 | 2
+        continue
+      }
+      kept.set(r.key, r)
+    }
+    history.push(r)
   }
   // Already oldest first. A stable sort keeps the feed's order within a day, and puts a feed that isn't newest first in order too.
   history.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0))
-  return { history, passages }
+  return { history: history.map(({ date, text, chamber, importance }) => ({ date, text, chamber, importance })), passages }
+}
+
+/** The category the Library of Congress puts before a summary action's text: "Passed/agreed to in Senate: ", "Resolving differences -- House actions: ". */
+const LIBRARY_PREFIX = /^[^:]{1,80}: /
+
+/**
+ * The chamber of an action only the Library of Congress lists. The President's actions belong to neither. For the rest, the text says first
+ * ("Senate Committee", "in House", "House actions"; the earliest mention wins), then the action code's range: House actions are 1000-9999 and Senate
+ * actions 10000-19999, and a code outside both (28000 and up, and the E codes) is an action of neither chamber.
+ */
+function libraryChamber(text: string, code: string, type: string): Chamber | '' {
+  if (type === 'President' || type === 'BecameLaw' || type === 'Veto') return ''
+  const named = /\b(?:in (House|Senate)\b|(House|Senate) (?:Committee|actions)\b)/.exec(text)
+  if (named) return (named[1] ?? named[2]) === 'House' ? 'H' : 'S'
+  const n = /^\d+$/.test(code) ? Number(code) : 0
+  return n >= 1000 && n < 10000 ? 'H' : n >= 10000 && n < 20000 ? 'S' : ''
 }
 
 // ---- Sponsors
