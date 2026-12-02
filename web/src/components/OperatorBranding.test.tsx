@@ -214,7 +214,7 @@ describe('OperatorBranding data credit by provider', () => {
     renderWithConfig([legiscan, { id: 'govinfo', ...GOVINFO_ATTRIBUTION }])
     expect(screen.getByRole('link', { name: 'Congress.gov' })).toHaveAttribute('href', 'https://www.congress.gov')
     expect(screen.getByRole('link', { name: 'LegiScan' })).toBeInTheDocument()
-    expect(screen.getByText(/Data:/).textContent).toMatch(/^Data: LegiScan \(CC BY 4\.0\).*, Congress\.gov$/)
+    expect(screen.getByText(/Data:/).textContent).toMatch(/^Data: Congress\.gov, LegiScan \(CC BY 4\.0\)/)
   })
 
   it('credits a provider the web app has never heard of from its declaration alone', () => {
@@ -223,8 +223,8 @@ describe('OperatorBranding data credit by provider', () => {
     expect(screen.queryByRole('link', { name: 'LegiScan' })).toBeNull()
   })
 
-  it('puts every credit on one "Data:" line, the default provider first, comma-separated', () => {
-    renderWithConfig([legiscan, dc, md])
+  it('puts every credit on one "Data:" line, LegiScan first, then state providers by name, comma-separated', () => {
+    renderWithConfig([md, legiscan, dc])
     expect(screen.getAllByText(/Data:/)).toHaveLength(1)
     const line = screen.getByText(/Data:/)
     expect(line.textContent).toBe('Data: LegiScan (CC BY 4.0)From LegiScan, CC BY., DC Council LIMS, Maryland General Assembly')

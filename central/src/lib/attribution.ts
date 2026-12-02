@@ -1,5 +1,5 @@
 import { DEFAULT_PROVIDER_ID, findProvider, getProvider, type Provider } from '../providers'
-import type { Attribution, ProviderCredit } from '../../../shared/dataAttribution'
+import { orderCredits, type Attribution, type ProviderCredit } from '../../../shared/dataAttribution'
 import { ownerOf, type StateOwners } from './stateProviders'
 
 /**
@@ -27,8 +27,5 @@ export function coverageAttribution(owners: StateOwners, coverage: readonly stri
     const provider = findProvider(ownerOf(owners, state)) ?? getProvider(DEFAULT_PROVIDER_ID)
     ids.add(provider.id)
   }
-  const isDefault = (id: string) => Number(id === DEFAULT_PROVIDER_ID)
-  const providers = [...ids].sort((a, b) => isDefault(b) - isDefault(a) || a.localeCompare(b))
-    .map(id => credit(getProvider(id)))
-  return { providers }
+  return { providers: orderCredits([...ids].map(id => credit(getProvider(id)))) }
 }

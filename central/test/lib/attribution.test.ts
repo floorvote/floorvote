@@ -24,9 +24,9 @@ describe('what an instance credits for the states it covers', () => {
     expect(ids(coverageAttribution(owners, ['TX', 'MD']))).toEqual(['legiscan', 'mga'])
   })
 
-  it('credits the default provider first, then the rest by id, once each', () => {
-    const owners = owned(['VA', 'lis'], ['DC', 'lims'], ['MD', 'mga'])
-    expect(ids(coverageAttribution(owners, ['VA', 'DC', 'MD', 'TX', 'NY']))).toEqual(['legiscan', 'lims', 'lis', 'mga'])
+  it('credits Congress first, then LegiScan, then state providers by name, once each', () => {
+    const owners = owned(['VA', 'lis'], ['DC', 'lims'], ['MD', 'mga'], ['US', 'govinfo'])
+    expect(ids(coverageAttribution(owners, ['VA', 'DC', 'MD', 'TX', 'NY', 'US']))).toEqual(['govinfo', 'legiscan', 'lims', 'mga', 'lis'])
   })
 
   it('credits the default provider for every state, and each owner, when an instance covers all states', () => {

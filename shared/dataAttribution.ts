@@ -53,3 +53,17 @@ export const GOVINFO_ATTRIBUTION: DataAttribution = {
   name: 'Congress.gov',
   url: 'https://www.congress.gov',
 }
+
+/** Where a provider's credit sits in the line: Congress's, then LegiScan's, then the rest. */
+const CREDIT_RANK: Record<string, number> = { govinfo: 0, legiscan: 1 }
+
+/**
+ * The credits in the order the footer reads them: Congress.gov first, then
+ * LegiScan, then each state's own provider by the name a reader sees. Central
+ * sends them in this order, and the footer sorts again, so a demo seed or an
+ * instance holding a list from an older central reads the same. Returns a new list.
+ */
+export function orderCredits<T extends ProviderCredit>(credits: readonly T[]): T[] {
+  const rank = (c: T) => CREDIT_RANK[c.id] ?? 2
+  return [...credits].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
+}
