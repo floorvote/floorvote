@@ -322,6 +322,25 @@ function sameFingerprints(before: Map<string, { rows: number; hash: string }>, a
   return changed
 }
 
+const FOLLOWS = 'saved_view_subscriptions'
+const MIGRATION_0127 = '0127_notification_settings_per_person.sql'
+
+/**
+ * How many followed views 0127 deletes from this copy, read from its settings
+ * before the migration runs: every follow when the team's digest is off (no
+ * modules row, or one that can't be read, counts as off), else the follows of
+ * people whose digest switch is off. Undefined when the copy has no follows
+ * table or digest switch yet, so nothing is exempt.
+ */
+function followsRemovedBy0127(db: DatabaseSync): number | undefined {
+  if (!hasTable(db, FOLLOWS) || !hasColumn(db, 'users', 'email_digest_enabled')) return undefined
+  const teamDigestOn = hasTable(db, 'association_config') && count(db, `SELECT COUNT(*) AS n FROM association_config WHERE key = 'modules' AND json_valid(value)
+    AND (json_type(value, '$."email-digest"') = 'true' OR json_extract(value, '$."email-digest".enabled') = 1)`) > 0
+  return teamDigestOn
+    ? count(db, `SELECT COUNT(*) AS n FROM ${FOLLOWS} WHERE user_id IN (SELECT id FROM users WHERE email_digest_enabled = 0)`)
+    : count(db, `SELECT COUNT(*) AS n FROM ${FOLLOWS}`)
+}
+
 export interface RehearsalOptions {
   /** The states the fork will claim for LIMS after deploying. Default DC. */
   claimStates?: string[]
@@ -378,6 +397,7 @@ export function rehearse(db: DatabaseSync, kind: DbKind, label: string, migratio
     }
   }
 
+  const followsRemoved0127 = pending.some(m => m.name === MIGRATION_0127) ? followsRemovedBy0127(db) : undefined
   const before = snapshot(db, kind, report.forkTables, report.forkColumns)
   for (const m of pending) {
     try {
@@ -400,9 +420,19 @@ export function rehearse(db: DatabaseSync, kind: DbKind, label: string, migratio
   check(tablesChanged.length === 0, `The fork's own tables are untouched${report.forkTables.length ? ` (${report.forkTables.join(', ')})` : ''}`, tablesChanged.join('. '))
   const columnsChanged = sameFingerprints(before.forkColumns, after.forkColumns)
   check(columnsChanged.length === 0, `The fork's own columns are untouched${report.forkColumns.length ? ` (${report.forkColumns.join(', ')})` : ''}`, columnsChanged.join('. '))
-  // lims_records is copied into provider_records, then dropped (0025 to 0029).
-  const shrunk = [...before.counts].filter(([t, n]) => t !== 'lims_records' && (after.counts.get(t) ?? 0) < n)
+  // lims_records is copied into provider_records, then dropped (0025 to 0029). Followed views shrink by exactly
+  // the follows 0127 removes on purpose, counted from the copy before it ran.
+  const shrunk = [...before.counts].filter(([t, n]) => t !== 'lims_records' && t !== FOLLOWS && (after.counts.get(t) ?? 0) < n)
     .map(([t, n]) => `${t}: ${n} rows before, ${after.counts.get(t) ?? 0} after`)
+  const followsBefore = before.counts.get(FOLLOWS)
+  if (followsBefore !== undefined) {
+    const removed = followsBefore - (after.counts.get(FOLLOWS) ?? 0)
+    const expected = followsRemoved0127 ?? 0
+    if (removed !== expected) shrunk.push(`${FOLLOWS}: ${followsBefore} rows before, ${followsBefore - removed} after${followsRemoved0127 === undefined ? '' : `, where 0127 removes ${expected}`}`)
+    else if (removed > 0) {
+      report.notes.push(`0127 removed ${removed} followed view${removed === 1 ? '' : 's'} (a follow goes when its person's digest switch is off, or when the team's digest is off). People can follow them again.`)
+    }
+  }
   check(shrunk.length === 0, 'No shared table lost rows', shrunk.join('. '))
 
   if (kind === 'central') centralChecks(db, before, report, check, (opts.claimStates ?? ['DC']).map(s => s.toUpperCase()))
