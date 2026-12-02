@@ -60,7 +60,7 @@ const slug = (name: string): string => name.toLowerCase().replace(/[^a-z0-9-]+/g
 /** A numbered part of a bill: its number, heading, and text are one line, and the parts under it follow. */
 const LEVELS = new Set([
   'section', 'subsection', 'paragraph', 'subparagraph', 'clause', 'subclause', 'item', 'subitem', 'subsubitem',
-  'constitution-article', 'quoted-block-level',
+  'constitution-article', 'quoted-block-level', 'committee-appointment-paragraph', 'rules-clause',
 ])
 /** A division of a bill, which a heading opens: the heading level it takes. */
 const HEADED = new Map<string, number>([
@@ -72,20 +72,22 @@ const CONTAINERS = new Set([
   'bill', 'resolution', 'amendment-doc', 'engrossed-amendment', 'legis-body', 'resolution-body', 'engrossed-amendment-body',
   'amendment-body', 'amendment', 'amendment-block', 'preamble', 'attestation', 'attestation-group', 'action', 'endorsement',
   'amendment-form', 'amendment-doc-form', 'dublinCore', 'toc-group', 'committee-report-body', 'subsection-group',
+  'title-amends', 'toc-quoted-entry',
 ])
 /** One line or paragraph of running text. */
 const LINES = new Set([
   'official-title', 'whereas', 'action-desc', 'continuation-text', 'quoted-block-continuation-text', 'amendment-instruction',
   'after-quoted-block', 'legis-type', 'congress', 'session', 'current-chamber', 'distribution-code', 'action-date',
   'attestation-date', 'attestor', 'role', 'enrolled-dateline', 'legis-day', 'resolving-clause', 'preamble-text',
-  'amendment-text', 'amendment-doc-title', 'committee-name-line',
+  'amendment-text', 'amendment-doc-title', 'committee-name-line', 'calendar', 'associated-doc', 'action-instruction',
+  'official-title-amendment', 'ttitle',
 ])
 /** The title block at the top of a document. */
 const HEADERS = new Set(['form', 'engrossed-amendment-form'])
 /** A part of the text with no wrapper of its own: it reads as the words it holds. */
 const TRANSPARENT = new Set([
   'external-xref', 'internal-xref', 'act-name', 'short-title', 'committee-name', 'sponsor', 'cosponsor', 'role-in-text',
-  'enum-in-text', 'inline-comment', 'quote-block-name', 'toc-enum', 'level-header', 'legis-num-in-text', 'paragraph-text',
+  'enum-in-text', 'inline-comment', 'target', 'editorial', 'quote-block-name', 'toc-enum', 'level-header', 'legis-num-in-text', 'paragraph-text',
 ])
 /** Inline elements that are marked up: element name to HTML tag and class. */
 const INLINE = new Map<string, [string, string | null]>([
@@ -93,15 +95,17 @@ const INLINE = new Map<string, [string, string | null]>([
   ['subscript', ['sub', null]], ['term', ['span', 'fv-term']], ['header-in-text', ['span', 'fv-header-in-text']],
   ['enum-in-header', ['span', 'fv-enum-in-header']], ['fraction', ['span', 'fv-fraction']], ['proviso', ['span', 'fv-proviso']],
   ['small-caps', ['span', 'fv-small-caps']], ['underline', ['u', null]],
+  ['added-phrase', ['ins', 'fv-added-phrase']], ['deleted-phrase', ['del', 'fv-deleted-phrase']],
+  ['list-item', ['li', 'fv-list-item']],
 ])
 /** Elements with no text of their own: known, and rendered as nothing. */
 const SILENT = new Set(['colspec', 'pagebreak', 'spanspec'])
 const TABLE_PARTS = new Set(['table', 'tgroup', 'thead', 'tbody', 'tfoot', 'row', 'entry', 'colspec', 'spanspec'])
-const SPECIAL_BLOCKS = new Set(['quoted-block', 'toc', 'toc-entry', 'multi-column-toc-entry', 'table', 'metadata', 'legis-num', 'text', 'enum', 'header', 'linebreak', 'br'])
+const SPECIAL_BLOCKS = new Set(['list', 'quoted-block', 'toc', 'toc-entry', 'multi-column-toc-entry', 'table', 'metadata', 'legis-num', 'text', 'enum', 'header', 'linebreak', 'br'])
 
 const isBlock = (n: XmlNode): boolean =>
   LEVELS.has(n.name) || HEADED.has(n.name) || CONTAINERS.has(n.name) || LINES.has(n.name) || HEADERS.has(n.name)
-  || n.name === 'quoted-block' || n.name === 'toc' || n.name === 'toc-entry' || n.name === 'multi-column-toc-entry'
+  || n.name === 'quoted-block' || n.name === 'list' || n.name === 'toc' || n.name === 'toc-entry' || n.name === 'multi-column-toc-entry'
   || n.name === 'table' || n.name === 'metadata' || n.name === 'legis-num' || n.name === 'text' || n.name.startsWith('dc:')
 
 const KNOWN = new Set([
@@ -194,6 +198,7 @@ class Renderer {
     if (name.startsWith('dc:')) return `<p class="fv-dc fv-${slug(name.slice(3))}">${this.flow(content, null)}</p>`
     if (name === 'legis-num') return `<h1 class="fv-legis-num">${this.flow(content, null)}</h1>`
     if (name === 'quoted-block') return `<blockquote class="fv-quoted-block">${this.flow(content, P)}</blockquote>`
+    if (name === 'list') return `<ul class="fv-list">${this.flow(content, null)}</ul>`
     if (name === 'toc') return `<div class="fv-toc">${this.flow(content, P)}</div>`
     if (name === 'toc-entry' || name === 'multi-column-toc-entry') {
       const level = node.attrs.level ? ` fv-toc-level-${slug(node.attrs.level)}` : ''
@@ -342,6 +347,10 @@ q{quotes:"\\201C" "\\201D" "\\2018" "\\2019"}
 .fv-continuation-text,.fv-after-quoted-block{margin:.45rem 0}
 .fv-preamble .fv-whereas{margin:.5rem 0}
 .fv-attestation{margin-top:1.5rem;font-size:.95rem}
+.fv-list{margin:.4rem 0 .4rem 1.4rem;padding:0;list-style:none}
+.fv-added-phrase{font-style:italic;text-decoration:none}
+.fv-deleted-phrase{color:#555}
+.fv-calendar,.fv-associated-doc,.fv-action-instruction,.fv-ttitle{margin:.15rem 0}
 .fv-metadata{margin:0 0 1rem;font-size:.8rem;color:#555}
 .fv-metadata summary{cursor:pointer}
 .fv-metadata summary::before{content:"Document information"}

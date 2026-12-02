@@ -242,6 +242,70 @@ describe('an element the renderer doesn\'t know', () => {
   })
 })
 
+// The elements the 119th Congress's corpus run (scripts/govinfo-text-corpus.ts) found that had no structure of their
+// own, and that read badly as run-on text: each is invented prose in the real element's place.
+describe('elements the corpus run found, which now have structure', () => {
+  const doc = (body: string) => `<bill><metadata></metadata><form><distribution-code>IV</distribution-code>${body}</form><legis-body><section><enum>1.</enum><header>Heading</header><text>Text.</text></section></legis-body></bill>`
+  const rendered = (xml: string) => {
+    const report: RenderReport = { elements: {}, unknown: [] }
+    const html = renderBillXml(xml, report)
+    return { html, report }
+  }
+
+  it('puts the calendar line, the associated document, and each action instruction on a line of their own', () => {
+    const { html, report } = rendered(doc('<calendar display="yes">Union Calendar No. 12</calendar><associated-doc role="report">[Report No. 119–7]</associated-doc><action><action-desc>Reported.</action-desc><action-instruction>Strike all after the enacting clause.</action-instruction><action-instruction>See the bill as introduced.</action-instruction></action>'))
+    expect(html).toContain('<p class="fv-calendar">Union Calendar No. 12</p>')
+    expect(html).toContain('<p class="fv-associated-doc">[Report No. 119–7]</p>')
+    expect(html).toContain('<p class="fv-action-instruction">Strike all after the enacting clause.</p>')
+    expect(html).toContain('<p class="fv-action-instruction">See the bill as introduced.</p>')
+    expect(report.unknown).toEqual([])
+  })
+
+  it('renders a list as a list, and its items as items', () => {
+    const xml = '<bill><legis-body><section><enum>1.</enum><text>The levels are:</text><list list-type="none"><list-item>Year one: $1.</list-item><list-item>Year two: $2.</list-item></list></section></legis-body></bill>'
+    const { html, report } = rendered(xml)
+    expect(html).toContain('<ul class="fv-list"><li class="fv-list-item">Year one: $1.</li><li class="fv-list-item">Year two: $2.</li></ul>')
+    expect(report.unknown).toEqual([])
+    expect(checkTextPreserved(xml, html)).toBeNull()
+  })
+
+  it('marks an added phrase and a deleted phrase, and keeps the words of both', () => {
+    const xml = '<bill><legis-body><section><enum>1.</enum><header>Patents<deleted-phrase reported-display-style="strikethrough">; Old Fund</deleted-phrase></header><text>On page 4, insert <added-phrase reported-display-style="italic">Division H</added-phrase>.</text></section></legis-body></bill>'
+    const { html, report } = rendered(xml)
+    expect(html).toContain('<del class="fv-deleted-phrase">; Old Fund</del>')
+    expect(html).toContain('<ins class="fv-added-phrase">Division H</ins>')
+    expect(report.unknown).toEqual([])
+    expect(checkTextPreserved(xml, html)).toBeNull()
+  })
+
+  it('renders a committee appointment and a rules clause as numbered parts, with the header and text in one line', () => {
+    const xml = '<resolution><resolution-body><committee-appointment-paragraph><header>Committee on Agriculture:</header><text>Mr. Example.</text></committee-appointment-paragraph><rules-clause><enum>22.</enum><text>A Member may not do a thing.</text></rules-clause></resolution-body></resolution>'
+    const { html, report } = rendered(xml)
+    expect(html).toMatch(/<div class="fv-level fv-committee-appointment-paragraph"><p class="fv-line"><span class="fv-header">Committee on Agriculture:<\/span>/)
+    expect(html).toMatch(/<div class="fv-level fv-rules-clause"><p class="fv-line"><span class="fv-enum">22\.<\/span>/)
+    expect(report.unknown).toEqual([])
+    expect(checkTextPreserved(xml, html)).toBeNull()
+  })
+
+  it('renders a title amendment, a table title, and a quoted table-of-contents entry', () => {
+    const xml = '<bill><legis-body><section><enum>1.</enum><text>Text.</text></section></legis-body><title-amends><official-title-amendment>Amend the title so as to read: <quote>A bill.</quote>.</official-title-amendment></title-amends><table><ttitle><bold>Army</bold></ttitle><tgroup cols="1"><colspec colname="c1"/><tbody><row><entry>1</entry></row></tbody></tgroup></table><toc><toc-quoted-entry><toc-entry level="section">Sec. 1. Short title.</toc-entry></toc-quoted-entry></toc></bill>'
+    const { html, report } = rendered(xml)
+    expect(html).toContain('<p class="fv-official-title-amendment">Amend the title so as to read: <q class="fv-quote">A bill.</q>.</p>')
+    expect(html).toContain('<p class="fv-ttitle"><b>Army</b></p>')
+    expect(html).toContain('fv-toc-quoted-entry')
+    expect(report.unknown).toEqual([])
+    expect(checkTextPreserved(xml, html)).toBeNull()
+  })
+
+  it('reads an inline target, and an empty editorial note, as the words around them', () => {
+    const xml = '<bill><legis-body><section><enum>1.</enum><header>Heading<editorial></editorial></header><text>See section <target>3301</target> now.</text></section></legis-body></bill>'
+    const { html, report } = rendered(xml)
+    expect(htmlText(html)).toContain('See section 3301 now.')
+    expect(report.unknown).toEqual([])
+    expect(checkTextPreserved(xml, html)).toBeNull()
+  })
+})
+
 describe('text that looks like markup', () => {
   it('is escaped wherever it appears, so it shows as the characters it is', () => {
     const xml = '<bill><legis-body><section><enum>1.</enum><text>Use &lt;script&gt;alert(1)&lt;/script&gt; and <![CDATA[<img src=x onerror=alert(2)>]]> &amp; &quot;quotes&quot; &apos;too&apos;.</text></section></legis-body></bill>'
