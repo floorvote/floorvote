@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
+import { Section } from '../components/Section'
+import { PageTitle } from '../components/PageTitle'
 import { CumulativeBudgetChart } from '../components/CumulativeBudgetChart'
 import { DailyCostChart } from '../components/DailyCostChart'
 import { build90DayPoints, computePace } from '../lib/budget'
@@ -26,15 +28,6 @@ type AiBudget =
 
 function usd(n: number): string {
   return `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div style={{ marginBottom: 24 }}>
-      <h2 style={{ fontSize: 16, marginBottom: 8 }}>{title}</h2>
-      <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 6, overflow: 'hidden' }}>{children}</div>
-    </div>
-  )
 }
 
 function pct(used: number, limit: number): string {
@@ -68,7 +61,7 @@ export default function Budget() {
 
   return (
     <div>
-      <h1 style={{ fontSize: 22, marginBottom: 16 }}>Budget</h1>
+      <PageTitle>Budget</PageTitle>
 
       <Section title="LegiScan API">
         {legi && (

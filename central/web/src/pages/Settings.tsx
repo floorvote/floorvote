@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
+import { Section } from '../components/Section'
+import { PageTitle } from '../components/PageTitle'
 import { presetsFor, matchPreset } from '../lib/syncPresets'
 
 type SessionRow = {
@@ -20,15 +22,6 @@ type SessionRow = {
   snapshot: boolean
   syncEnabled: boolean
   sineDie: boolean
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div style={{ marginBottom: 24 }}>
-      <h2 style={{ fontSize: 16, marginBottom: 8 }}>{title}</h2>
-      <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 6, overflow: 'hidden' }}>{children}</div>
-    </div>
-  )
 }
 
 function HourGrid({ value, onChange }: { value: number[]; onChange: (hrs: number[]) => void }) {
@@ -142,7 +135,7 @@ export default function Settings() {
 
   return (
     <div>
-      <h1 style={{ fontSize: 22, marginBottom: 16 }}>Settings</h1>
+      <PageTitle>Settings</PageTitle>
       <Section title="Sync schedules — active sessions">
         {active.length === 0 && <div style={{ padding: 16, color: 'var(--muted)' }}>No active sessions.</div>}
         {active.map(s => <SessionEditor key={s.sessionId} s={s} onSaved={load} />)}

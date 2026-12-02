@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
+import { Section } from '../components/Section'
+import { PageTitle } from '../components/PageTitle'
 import { DataTable, Column } from '../components/DataTable'
 
 type TenantHealth = {
@@ -36,16 +38,6 @@ function relative(iso: string | null): string {
   if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`
   const days = Math.floor(hours / 24)
   return `${days} day${days === 1 ? '' : 's'} ago`
-}
-
-function Section({ title, caption, children }: { title: string; caption?: string; children: React.ReactNode }) {
-  return (
-    <div style={{ marginBottom: 24 }}>
-      <h2 style={{ fontSize: 16, marginBottom: 8 }}>{title}</h2>
-      {caption && <p style={{ color: 'var(--muted)', fontSize: 13, margin: '0 0 8px' }}>{caption}</p>}
-      <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 6, overflow: 'hidden' }}>{children}</div>
-    </div>
-  )
 }
 
 const tenantCols: Column<TenantHealth>[] = [
@@ -112,7 +104,7 @@ export default function OpsHealth() {
 
   return (
     <div>
-      <h1 style={{ fontSize: 22, marginBottom: 16 }}>Ops health</h1>
+      <PageTitle>Ops health</PageTitle>
 
       <Section
         title="Tenant pipelines"

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
+import { PageTitle } from '../components/PageTitle'
 
 type ProfileData = { email: string; name: string; title: string }
 
@@ -40,7 +41,7 @@ export default function Profile() {
 
   return (
     <div>
-      <h1 style={{ fontSize: 22, fontWeight: 800, marginBottom: 16 }}>Your Profile</h1>
+      <PageTitle>Your Profile</PageTitle>
       <p style={{ color: 'var(--muted)', fontSize: 14, marginBottom: 20, maxWidth: 560 }}>
         Your name and title are kept here once. Each time you sign in to an organization's instance, it
         updates its copy, so you appear the same way everywhere. The title also marks you as operator

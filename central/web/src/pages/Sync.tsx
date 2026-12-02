@@ -1,6 +1,8 @@
-import { Fragment, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { DataTable, Column } from '../components/DataTable'
+import { PageTitle } from '../components/PageTitle'
+import { Section } from '../components/Section'
 
 type StateRow = { state: string; activeSessions: number; lastSyncedAt: string | null; lastBillChangeAt: string | null; stale: boolean }
 type SessionRow = {
@@ -109,18 +111,69 @@ export default function Sync() {
     { key: 'sk', header: 'Sample', cell: r => r.sampleKeywords.join(', ') },
   ]
 
-  function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const syncCols: Column<SyncRow>[] = [
+    { key: 'when', header: 'When', cell: s => fmt(s.syncedAt) },
+    { key: 'state', header: 'State', cell: s => s.state },
+    { key: 'session', header: 'Session', cell: s => s.sessionName },
+    {
+      key: 'checked', header: 'Bills checked', title: "Bills examined in the session's masterlist this sync",
+      colSpan: s => s.status === 'failed' ? 3 : 1,
+      cellStyle: s => s.status === 'failed' ? { color: 'var(--danger)', overflowWrap: 'anywhere' } : undefined,
+      cell: s => s.status === 'failed' ? `Failed${s.error ? `: ${s.error}` : ''}` : s.billsChecked.toLocaleString(),
+    },
+    { key: 'changed', header: 'Changed bills', title: 'Bills whose change_hash differed from what was stored (bill-level count)', cell: s => s.billsChanged.toLocaleString() },
+    { key: 'queued', header: 'Queued bills', title: 'Subset of changed bills forwarded to the ingestor for full fetch', cell: s => s.billsQueued.toLocaleString() },
+  ]
+  const billCols: Column<BillGroup>[] = [
+    { key: 'bill', header: 'Bill', cell: g => <strong>{g.state} {g.billNumber}</strong> },
+    { key: 'n', header: '# changes', cell: g => g.entries.length },
+    { key: 'types', header: 'Change types', cell: g => countTypes(g.entries).map(t => `${t.type}${t.count > 1 ? ` ×${t.count}` : ''}`).join(', ') },
+  ]
+  const changeCols: Column<ChangeEntry>[] = [
+    { key: 'change', header: 'Change', cell: c => c.changeType },
+    { key: 'ft', header: 'From → To', cell: c => `${c.oldValue ?? '∅'} → ${c.newValue ?? '∅'}` },
+    { key: 'when', header: 'When', cell: c => new Date(c.detectedAt).toLocaleString() },
+  ]
+
+  function changesFor(s: SyncRow) {
+    const content = expanded[s.id]
+    if (content === 'loading') return <div style={{ color: 'var(--muted)' }}>Loading changes…</div>
+    if (content === 'error') return <div style={{ color: 'var(--danger)' }}>Failed to load changes.</div>
+    if (!Array.isArray(content)) return null
+    if (content.length === 0) {
+      return <div style={{ color: 'var(--muted)' }}>No field-level changes recorded for bills queued in this sync's window.</div>
+    }
+    const groups = groupByBill(content)
     return (
-      <div style={{ marginBottom: 24 }}>
-        <h2 style={{ fontSize: 16, marginBottom: 8 }}>{title}</h2>
-        <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 6, overflow: 'hidden' }}>{children}</div>
+      <div>
+        <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 6 }}>
+          {content.length.toLocaleString()} field change{content.length === 1 ? '' : 's'} across {groups.length} bill{groups.length === 1 ? '' : 's'} — click a bill to see its changes
+        </div>
+        <DataTable
+          compact
+          rows={groups}
+          columns={billCols}
+          rowKey={g => g.billId}
+          expand={{
+            isOpen: g => !!openBills[`${s.id}:${g.billId}`],
+            onToggle: g => setOpenBills(p => ({ ...p, [`${s.id}:${g.billId}`]: !p[`${s.id}:${g.billId}`] })),
+            render: g => (
+              <DataTable
+                compact
+                rows={g.entries}
+                columns={changeCols}
+                rowKey={(c, i) => `${c.detectedAt}-${c.changeType}-${i}`}
+              />
+            ),
+          }}
+        />
       </div>
     )
   }
 
   return (
     <div>
-      <h1 style={{ marginTop: 0, fontSize: 24 }}>Sync</h1>
+      <PageTitle>Sync</PageTitle>
       <Section title="Per-state status">
         {states.some(s => s.stale) && (
           <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--muted)' }}>
@@ -133,8 +186,9 @@ export default function Sync() {
       <Section title={`Active sessions (${activeSessions.length})`}>
         <DataTable rows={activeSessions} columns={sessionCols} rowKey={r => r.sessionId} empty="No active sessions." />
       </Section>
-      <div style={{ marginBottom: 24 }}>
-        <h2 style={{ fontSize: 16, marginBottom: 8 }}>
+      <Section
+        bare={!sineDieOpen}
+        title={
           <button
             onClick={() => setSineDieOpen(o => !o)}
             style={{
@@ -153,163 +207,27 @@ export default function Sync() {
             <span style={{ fontSize: 12, color: 'var(--muted)' }}>{sineDieOpen ? '▾' : '▸'}</span>
             Sine die sessions ({sineDieSessions.length})
           </button>
-        </h2>
-        {sineDieOpen && (
-          <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 6, overflow: 'hidden' }}>
-            <DataTable rows={sineDieSessions} columns={sineDieCols} rowKey={r => r.sessionId} empty="No sine die sessions." />
-          </div>
-        )}
-      </div>
+        }
+      >
+        {sineDieOpen && <DataTable rows={sineDieSessions} columns={sineDieCols} rowKey={r => r.sessionId} empty="No sine die sessions." />}
+      </Section>
       <Section title="Per-state keyword union">
         <DataTable rows={kw} columns={kwCols} rowKey={r => r.state} />
       </Section>
       <Section title="Recent syncs">
-        {syncs.length === 0 ? (
-          <div style={{ padding: 16, color: 'var(--muted)', fontSize: 13 }}>No syncs.</div>
-        ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead>
-              <tr>
-                <th style={thStyle} />
-                <th style={thStyle}>When</th>
-                <th style={thStyle}>State</th>
-                <th style={thStyle}>Session</th>
-                <th style={thStyle} title="Bills examined in the session's masterlist this sync">Bills checked</th>
-                <th style={thStyle} title="Bills whose change_hash differed from what was stored (bill-level count)">Changed bills</th>
-                <th style={thStyle} title="Subset of changed bills forwarded to the ingestor for full fetch">Queued bills</th>
-              </tr>
-            </thead>
-            <tbody>
-              {syncs.map(s => {
-                const isOpen = expanded[s.id] !== undefined
-                const content = expanded[s.id]
-                return (
-                  <Fragment key={s.id}>
-                    <tr>
-                      <td style={tdStyle}>
-                        <button
-                          onClick={() => toggleExpand(s.id)}
-                          disabled={s.billsChanged === 0}
-                          style={{
-                            border: 'none',
-                            background: 'transparent',
-                            cursor: s.billsChanged === 0 ? 'default' : 'pointer',
-                            color: s.billsChanged === 0 ? 'var(--border)' : 'var(--accent)',
-                            fontSize: 12,
-                            padding: '0 4px',
-                          }}
-                          aria-label={isOpen ? 'Collapse' : 'Expand'}
-                        >
-                          {isOpen ? '▾' : '▸'}
-                        </button>
-                      </td>
-                      <td style={tdStyle}>{fmt(s.syncedAt)}</td>
-                      <td style={tdStyle}>{s.state}</td>
-                      <td style={tdStyle}>{s.sessionName}</td>
-                      {s.status === 'failed' ? (
-                        <td colSpan={3} style={{ ...tdStyle, color: 'var(--danger)', overflowWrap: 'anywhere' }}>
-                          Failed{s.error ? `: ${s.error}` : ''}
-                        </td>
-                      ) : (
-                        <>
-                          <td style={tdStyle}>{s.billsChecked.toLocaleString()}</td>
-                          <td style={tdStyle}>{s.billsChanged.toLocaleString()}</td>
-                          <td style={tdStyle}>{s.billsQueued.toLocaleString()}</td>
-                        </>
-                      )}
-                    </tr>
-                    {isOpen && (
-                      <tr>
-                        <td />
-                        <td colSpan={6} style={{ background: '#f8fafc', padding: '8px 10px 16px', borderBottom: '1px solid var(--border)' }}>
-                          {content === 'loading' && <div style={{ color: 'var(--muted)' }}>Loading changes…</div>}
-                          {content === 'error' && <div style={{ color: 'var(--danger)' }}>Failed to load changes.</div>}
-                          {Array.isArray(content) && (
-                            content.length === 0 ? (
-                              <div style={{ color: 'var(--muted)' }}>No field-level changes recorded for bills queued in this sync's window.</div>
-                            ) : (
-                              <div>
-                                <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 6 }}>
-                                  {content.length.toLocaleString()} field change{content.length === 1 ? '' : 's'} across {groupByBill(content).length} bill{groupByBill(content).length === 1 ? '' : 's'} — click a bill to see its changes
-                                </div>
-                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-                                  <thead>
-                                    <tr>
-                                      <th style={subThStyle} />
-                                      <th style={subThStyle}>Bill</th>
-                                      <th style={subThStyle}># changes</th>
-                                      <th style={subThStyle}>Change types</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    {groupByBill(content).map(g => {
-                                      const billKey = `${s.id}:${g.billId}`
-                                      const billOpen = openBills[billKey]
-                                      const typeCounts = countTypes(g.entries)
-                                      return (
-                                        <Fragment key={g.billId}>
-                                          <tr>
-                                            <td style={subTdStyle}>
-                                              <button
-                                                onClick={() => setOpenBills(p => ({ ...p, [billKey]: !p[billKey] }))}
-                                                style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--accent)', fontSize: 11, padding: '0 4px' }}
-                                                aria-label={billOpen ? 'Collapse' : 'Expand'}
-                                              >
-                                                {billOpen ? '▾' : '▸'}
-                                              </button>
-                                            </td>
-                                            <td style={subTdStyle}><strong>{g.state} {g.billNumber}</strong></td>
-                                            <td style={subTdStyle}>{g.entries.length}</td>
-                                            <td style={subTdStyle}>{typeCounts.map(t => `${t.type}${t.count > 1 ? ` ×${t.count}` : ''}`).join(', ')}</td>
-                                          </tr>
-                                          {billOpen && (
-                                            <tr>
-                                              <td />
-                                              <td colSpan={3} style={{ background: '#eef2f7', padding: '6px 8px 10px' }}>
-                                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
-                                                  <thead>
-                                                    <tr>
-                                                      <th style={subThStyle}>Change</th>
-                                                      <th style={subThStyle}>From → To</th>
-                                                      <th style={subThStyle}>When</th>
-                                                    </tr>
-                                                  </thead>
-                                                  <tbody>
-                                                    {g.entries.map(c => (
-                                                      <tr key={`${c.detectedAt}-${c.changeType}-${c.newValue ?? ''}-${c.oldValue ?? ''}`}>
-                                                        <td style={subTdStyle}>{c.changeType}</td>
-                                                        <td style={subTdStyle}>{c.oldValue ?? '∅'} → {c.newValue ?? '∅'}</td>
-                                                        <td style={subTdStyle}>{new Date(c.detectedAt).toLocaleString()}</td>
-                                                      </tr>
-                                                    ))}
-                                                  </tbody>
-                                                </table>
-                                              </td>
-                                            </tr>
-                                          )}
-                                        </Fragment>
-                                      )
-                                    })}
-                                  </tbody>
-                                </table>
-                              </div>
-                            )
-                          )}
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                )
-              })}
-            </tbody>
-          </table>
-        )}
+        <DataTable
+          rows={syncs}
+          columns={syncCols}
+          rowKey={s => s.id}
+          empty="No syncs."
+          expand={{
+            isOpen: s => expanded[s.id] !== undefined,
+            onToggle: s => { void toggleExpand(s.id) },
+            toggle: s => s.billsChanged === 0 ? 'disabled' : 'enabled',
+            render: changesFor,
+          }}
+        />
       </Section>
     </div>
   )
 }
-
-const thStyle: React.CSSProperties = { textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid var(--border)', color: 'var(--muted)', fontWeight: 600 }
-const tdStyle: React.CSSProperties = { padding: '8px 10px', borderBottom: '1px solid var(--border)' }
-const subThStyle: React.CSSProperties = { textAlign: 'left', padding: '4px 8px', color: 'var(--muted)', fontWeight: 600, borderBottom: '1px solid var(--border)' }
-const subTdStyle: React.CSSProperties = { padding: '4px 8px', borderBottom: '1px solid #e5e7eb' }

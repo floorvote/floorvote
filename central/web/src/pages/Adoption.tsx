@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api'
+import { PageTitle } from '../components/PageTitle'
+import { Section } from '../components/Section'
 import { EngagementChart } from '../components/EngagementChart'
 import { tenantColor } from '../lib/seriesColors'
 
@@ -159,8 +161,8 @@ export default function Adoption() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 16 }}>
-        <h1 style={{ marginTop: 0, fontSize: 24 }}>Adoption</h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 12 }}>
+        <PageTitle>Adoption</PageTitle>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
           <select
             value={days}
@@ -171,36 +173,30 @@ export default function Adoption() {
             <option value={90}>Last 90 days</option>
             <option value={365}>Last 365 days</option>
           </select>
-          <div
-            role="button"
-            onClick={downloading ? undefined : handleDownload}
-            style={{
-              borderRadius: 6, padding: '8px 14px',
-              background: downloading ? '#93c5fd' : '#3b82f6',
-              color: '#fff', cursor: downloading ? 'not-allowed' : 'pointer',
-              fontSize: 13, fontWeight: 500, lineHeight: 1.4,
-              display: 'flex', alignItems: 'center', gap: 5, userSelect: 'none',
-            }}
-          >
-            {downloading ? 'Downloading…' : (
-              <>
-                Download adoption stats as
-                <select
-                  value={format}
-                  onClick={e => e.stopPropagation()}
-                  onChange={e => { e.stopPropagation(); setFormat(e.target.value as 'csv' | 'json') }}
-                  style={{
-                    background: 'transparent', color: '#fff', border: 'none',
-                    borderBottom: '1px solid rgba(255,255,255,0.6)',
-                    fontSize: 13, fontWeight: 600, cursor: 'pointer',
-                    padding: 0, outline: 'none', fontFamily: 'inherit',
-                  }}
-                >
-                  <option value="csv" style={{ color: '#000' }}>CSV</option>
-                  <option value="json" style={{ color: '#000' }}>JSON</option>
-                </select>
-              </>
-            )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={downloading}
+              style={{
+                borderRadius: 6, padding: '8px 14px', border: 'none',
+                background: 'var(--accent)', opacity: downloading ? 0.6 : 1,
+                color: '#fff', cursor: downloading ? 'not-allowed' : 'pointer',
+                fontSize: 13, fontWeight: 500, lineHeight: 1.4,
+              }}
+            >
+              {downloading ? 'Downloading…' : `Download adoption stats as ${format.toUpperCase()}`}
+            </button>
+            <select
+              aria-label="Download format"
+              value={format}
+              onChange={e => setFormat(e.target.value as 'csv' | 'json')}
+              disabled={downloading}
+              style={{ padding: '6px 10px', border: '1px solid var(--border)', borderRadius: 6, fontSize: 13 }}
+            >
+              <option value="csv">CSV</option>
+              <option value="json">JSON</option>
+            </select>
           </div>
         </div>
       </div>
@@ -276,10 +272,7 @@ export default function Adoption() {
       {groups.map(group => {
         const metrics = METRIC_TITLES.filter(m => m.group === group)
         return (
-          <section key={group} style={{ marginBottom: 32 }}>
-            <h2 style={{ fontSize: 14, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 12 }}>
-              {group}
-            </h2>
+          <Section key={group} title={group} bare>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
               {metrics.map(m => {
                 const perTenant = tenantsForChart.map(t => {
@@ -304,7 +297,7 @@ export default function Adoption() {
                 )
               })}
             </div>
-          </section>
+          </Section>
         )
       })}
     </div>
