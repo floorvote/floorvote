@@ -39,6 +39,7 @@ import { SaveViewButton } from './SaveViewButton'
 import { AddDraftButton } from './AddDraftButton'
 import { SearchClearButton } from './SearchClearButton'
 import { findActiveView, normalizeViewQuery, matchesUrlIdentifier } from '../../lib/savedViews'
+import { readListReturn, lastPageToSearch, type BillListReturn } from './billListReturn'
 import { buildActiveFilterGroups } from './activeFilterGroups'
 import { GroupOperator } from './GroupOperator'
 import { FilterToggle } from '../../components/ui/FilterToggle'
@@ -303,11 +304,16 @@ export function BillList() {
   // An earlier request that fails late must not arm a retry over what a later one has shown.
   const overloadRetry = useOverloadRetry()
 
+  // The filters and sort of the list on screen, as the key of its first page (see the return-to-bill restore).
+  const loadedKeyRef = useRef<string | null>(null)
+
   const fetchBills = useCallback(async (nextPage: number, append: boolean, isRetry = false): Promise<void> => {
     const seq = overloadRetry.start()
+    const listKey = billsApiParams({ filter: f.filter, sortCol, sortDir }, 1, PAGE_SIZE)
     const paramsStr = billsApiParams({ filter: f.filter, sortCol, sortDir }, nextPage, PAGE_SIZE)
     const hitCache = nextPage === 1 && !append && !hasFetchedOnce.current && billsListCache?.params === paramsStr
     if (hitCache) {
+      loadedKeyRef.current = listKey
       setAllBills(billsListCache!.page.bills)
       setTotal(billsListCache!.page.total)
       setHasMore(1 < billsListCache!.page.totalPages)
@@ -327,6 +333,7 @@ export function BillList() {
       if (nextPage === 1 && !append) {
         billsListCache = { params: paramsStr, page: { bills: data.bills, total: data.pagination.total, totalPages: data.pagination.totalPages } }
       }
+      loadedKeyRef.current = listKey
       if (append) {
         setAllBills(prev => [...prev, ...data.bills])
       } else {
@@ -486,10 +493,17 @@ export function BillList() {
     return () => observer.disconnect()
   }, [hasMore, refreshing, loading, page, fetchBills])
 
+  // Where to put the list back when the user returns from a bill (see BillRow's goTo). Read once, from the history
+  // entry the bill page left behind. The pixel offset alone comes from an entry written before the bill was saved
+  // with it, such as a tab opened before a deploy.
+  const returnRef = useRef<BillListReturn | null | undefined>(undefined)
+  if (returnRef.current === undefined) returnRef.current = readListReturn(history.state)
+  const [configLoaded, setConfigLoaded] = useState(false)
+  // The row to bring back and the padding that keeps it where it sat. Set once that bill is in the list.
+  const [returnTarget, setReturnTarget] = useState<{ index: number; pad: number } | null>(null)
+
   // Load config and my-bills on mount (once)
   useEffect(() => {
-    const y: number | undefined = history.state?.billsScroll
-
     Promise.all([
       apiFetch<{
         positionVocabulary: string[]
@@ -506,12 +520,7 @@ export function BillList() {
         setOrgNoun(cfg.orgNoun ?? DEFAULT_ORG_NOUN)
         cachedCustomFieldDefs = cfDefs
         setCustomFieldDefs(cfDefs)
-        if (y != null) {
-          requestAnimationFrame(() => {
-            const main = document.querySelector('main')
-            if (main) main.scrollTop = y
-          })
-        }
+        setConfigLoaded(true)
       })
       .catch(() => setError('Failed to load bills.'))
   }, [])
@@ -587,10 +596,14 @@ export function BillList() {
   // matchesUrlIdentifier) so a legacy UUID bookmark from before slugs
   // existed, and a bookmark taken just before a rename, both keep resolving.
   const hydratedViewOnLoad = useRef(false)
+  // True once a bookmarked view's filters have been applied (or there was none to apply). The same render that
+  // carries the view's filters carries this, which is what the return-to-bill restore waits for.
+  const [viewSettled, setViewSettled] = useState(false)
   useEffect(() => {
     if (hydratedViewOnLoad.current) return
     if (!viewsLoaded) return
     hydratedViewOnLoad.current = true
+    setViewSettled(true)
     const identifier = new URLSearchParams(location.search).get('view')
     if (!identifier) return
     if (normalizeViewQuery(location.search) !== '') return
@@ -811,7 +824,63 @@ export function BillList() {
     estimateSize: () => 150,
     overscan: 5,
     getItemKey,
+    // Scrolling to the bill returned to puts it this far from the top, as it sat when the user opened it. The padding
+    // stays with the virtualizer's own retries, which re-aim as the rows above it are measured. Any other caller of
+    // scrollToIndex must reset returnTarget first, or its scroll is offset by this padding.
+    scrollPaddingStart: returnTarget?.pad ?? 0,
   })
+
+  // The restore is for the list the user left. A different filter or sort (seen after the config has settled the
+  // filter) is another list, so it is dropped, and so is one whose list failed for good.
+  const returnListKey = billsApiParams({ filter: f.filter, sortCol, sortDir }, 1, PAGE_SIZE)
+  const returnBaselineKey = useRef<string | null>(null)
+  useEffect(() => {
+    if (!returnRef.current || !configLoaded || !viewSettled) return
+    if (returnBaselineKey.current === null) returnBaselineKey.current = returnListKey
+    else if (returnBaselineKey.current !== returnListKey) returnRef.current = null
+  }, [configLoaded, viewSettled, returnListKey])
+
+  // Coming back from a bill: wait for what lays the page out (config, then a settled first list), find the bill the
+  // user opened, loading further pages (a bounded search) while it isn't there, and hand it to the virtualizer. A bill
+  // that's gone (filters, or acting on it removed it) falls back to the one that followed it, then to the pixel offset.
+  useEffect(() => {
+    const pending = returnRef.current
+    if (!pending || !configLoaded || !viewSettled) return
+    const toPixel = () => {
+      returnRef.current = null
+      requestAnimationFrame(() => {
+        const main = document.querySelector('main')
+        if (main) main.scrollTop = pending.pixel
+      })
+    }
+    const anchor = pending.anchor
+    if (!anchor) return toPixel()
+    if (error) {
+      // A retry is coming: wait for it. Otherwise a page that failed while looking for the bill leaves the pixel
+      // offset, and a list that never loaded has nothing to restore.
+      if (error === LIST_RETRYING) return
+      if (sorted.length > 0) return toPixel()
+      returnRef.current = null
+      return
+    }
+    // Resolve against the fresh list: a cached first page can revalidate into another order, and the list on screen
+    // must be the one for these filters (a bookmarked view's arrive a render after the first list is asked for).
+    if (loading || refreshing || loadedKeyRef.current !== returnListKey) return
+    let index = sorted.findIndex(b => b.id === anchor.id)
+    if (index < 0 && hasMore && page < lastPageToSearch(anchor)) {
+      void fetchBills(page + 1, true)
+      return
+    }
+    if (index < 0 && anchor.nextId) index = sorted.findIndex(b => b.id === anchor.nextId)
+    if (index < 0) return toPixel()
+    returnRef.current = null
+    setReturnTarget({ index, pad: anchor.offset })
+  }, [configLoaded, viewSettled, returnListKey, loading, error, sorted, hasMore, refreshing, page, fetchBills])
+  useEffect(() => {
+    if (returnTarget) virtualizer.scrollToIndex(returnTarget.index, { align: 'start' })
+    // The virtualizer is a new object each render; it's the target that asks for the scroll.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returnTarget])
 
   if (loading) return <div style={{ padding: 32, color: color.textMuted }}>Loading…</div>
 
@@ -1393,6 +1462,7 @@ export function BillList() {
                   onVote={user?.canVote ? handleVote : undefined}
                   filter={rowFilter}
                   sortedPaths={sortedPaths}
+                  nextId={sorted[virtualRow.index + 1]?.id}
                   isMultiState={f.isMultiState}
                   onNavigate={handleBillNavigate}
                   isSelectionMode={isSelectionMode}
