@@ -1629,6 +1629,19 @@ describe('GovInfo texts: stored as rendered XML, with the PDF as the fallback', 
     warn.mockRestore()
   })
 
+  it('stores the PDF when GovInfo answers 200 with a well-formed page that is not a bill, and logs the root', async () => {
+    const db = drizzle(env.DB, { schema })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    answers(() => new Response('<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Service unavailable, try again later.</p></body></html>', { status: 200, headers: { 'content-type': 'application/xhtml+xml' } }))
+    await ingestMeasure(govBill(), getProvider('govinfo'), makeEnv(), db, ingestOpts)
+
+    const r = await row(db)
+    expect(r!.r2Key).toBe('bills/legiscan-9001/texts/5001.pdf')
+    expect(r!.mime).toBe('application/pdf')
+    expect(warn.mock.calls.map(c => String(c[0])).join('\n')).toMatch(/not a bill.*<html>/)
+    warn.mockRestore()
+  })
+
   // Instances refetch a bill only when its updated_at moved, and read a text's type from the row, so a refetch that
   // changes the type has to move it, or the instance keeps calling HTML a PDF (or the reverse).
   describe('a refetch that changes a stored text\'s type', () => {

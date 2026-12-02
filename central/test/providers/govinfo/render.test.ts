@@ -30,12 +30,17 @@ function htmlText(html: string): string {
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, '\'').replace(/&amp;/g, '&')
 }
 
+const mark = (c: string) => `<span class="fv-mark">${c}</span>`
+/** An inline quote as the renderer marks it: its quotation marks are text the XML doesn't have, in marks the check ignores. */
+const quotedHtml = (open: string, text: string, close: string) => `<span class="fv-quote">${mark(open)}${text}${mark(close)}</span>`
+
 const squash = (s: string) => s.replace(/\s+/g, '')
 
 describe('every kind of text version renders, and keeps every word in order', () => {
   it.each(Object.entries(FIXTURES))('%s', (_name, xml) => {
     const html = renderBillXml(xml)
-    expect(squash(htmlText(html))).toBe(squash(xmlText(xml)))
+    // The words are the XML's, and only the quotation marks the renderer adds are besides.
+    expect(squash(htmlText(html.replace(/<span class="fv-mark(?: [a-z-]+)?">[^<]*<\/span>/g, '')))).toBe(squash(xmlText(xml)))
     expect(checkTextPreserved(xml, html)).toBeNull()
   })
 
@@ -75,7 +80,7 @@ describe('a bill', () => {
   })
 
   it('renders quoted terms as quotes, so the reader sees the quotation marks the printed bill has', () => {
-    expect(html).toMatch(/<q class="fv-quote">Ballot Drop Box Access Act<\/q>/)
+    expect(html).toContain(quotedHtml('\u201c', 'Ballot Drop Box Access Act', '\u201d'))
   })
 
   it('renders the table of contents as a list of entries, each at its own level', () => {
@@ -158,7 +163,7 @@ describe('a bill that amends existing law', () => {
   })
 
   it('keeps a quoted block\'s closing punctuation after it', () => {
-    expect(html).toMatch(/<p class="fv-after-quoted-block">\.<\/p>\s*<\/blockquote>/)
+    expect(html).toContain(`<p class="fv-after-quoted-block">${mark('\u201d')}.</p></blockquote>`)
   })
 
   it('nests a quoted block inside a quoted block', () => {
@@ -167,7 +172,7 @@ describe('a bill that amends existing law', () => {
   })
 
   it('renders the words a bill strikes and inserts as quotes', () => {
-    expect(html).toMatch(/striking <q class="fv-quote">Sec\. 301\. Standards\.<\/q> and inserting <q class="fv-quote">Sec\. 301\. Standards; signature verification\.<\/q>/)
+    expect(html).toContain(`striking ${quotedHtml('\u201c', 'Sec. 301. Standards.', '\u201d')} and inserting ${quotedHtml('\u201c', 'Sec. 301. Standards; signature verification.', '\u201d')}`)
   })
 
   it('renders an act name and a citation as the plain words they are, with no link', () => {
@@ -204,7 +209,7 @@ describe('an element the renderer doesn\'t know', () => {
 
   it('renders the known elements inside it as it would anywhere else', () => {
     const html = renderBillXml(wrap('A <novel-element>holds <quote>a quote</quote></novel-element>.'))
-    expect(html).toMatch(/<q class="fv-quote">a quote<\/q>/)
+    expect(html).toContain(quotedHtml('\u201c', 'a quote', '\u201d'))
   })
 
   it('renders an unknown block-sized element between sections without losing its text', () => {
@@ -290,7 +295,7 @@ describe('elements the corpus run found, which now have structure', () => {
   it('renders a title amendment, a table title, and a quoted table-of-contents entry', () => {
     const xml = '<bill><legis-body><section><enum>1.</enum><text>Text.</text></section></legis-body><title-amends><official-title-amendment>Amend the title so as to read: <quote>A bill.</quote>.</official-title-amendment></title-amends><table><ttitle><bold>Army</bold></ttitle><tgroup cols="1"><colspec colname="c1"/><tbody><row><entry>1</entry></row></tbody></tgroup></table><toc><toc-quoted-entry><toc-entry level="section">Sec. 1. Short title.</toc-entry></toc-quoted-entry></toc></bill>'
     const { html, report } = rendered(xml)
-    expect(html).toContain('<p class="fv-official-title-amendment">Amend the title so as to read: <q class="fv-quote">A bill.</q>.</p>')
+    expect(html).toContain(`<p class="fv-official-title-amendment">Amend the title so as to read: ${quotedHtml('\u201c', 'A bill.', '\u201d')}.</p>`)
     expect(html).toContain('<p class="fv-ttitle"><b>Army</b></p>')
     expect(html).toContain('fv-toc-quoted-entry')
     expect(report.unknown).toEqual([])
@@ -320,6 +325,81 @@ describe('elements the corpus run found, which now have structure', () => {
     expect(report.unknown).toEqual([])
     expect(html).toContain('<span class="fv-legis-comment">currently 17(f)</span>')
     expect(checkTextPreserved(xml, html)).toBeNull()
+  })
+})
+
+// Printed bills show quotation marks the XML leaves to the stylesheet (GPO's billres.xsl): a quote is in double marks,
+// or single marks inside a quoted block or another quote; a quoted block opens a mark on each of its numbered parts and
+// closes with one before its trailing punctuation. The renderer adds them as text, in `fv-mark` spans that the
+// text-preservation check strips, so a reader (and the summary model that reads the text) sees what the print shows.
+describe('quotation marks', () => {
+  /** The words a reader sees, marks included. */
+  const read = (xml: string) => squash(htmlText(renderBillXml(xml)))
+  const body = (inner: string) => `<bill><legis-body><section><enum>1.</enum><text>${inner}</text></section></legis-body></bill>`
+
+  it('puts curly double quotes around a quote, so an amendment reads striking "A" and inserting "B"', () => {
+    expect(read(body('by striking <quote>A</quote> and inserting <quote>B</quote>.'))).toContain('bystriking\u201cA\u201dandinserting\u201cB\u201d.')
+  })
+
+  it('shows the marks of the amends-law fixture, in the text a reader and the model see', () => {
+    const text = read(amendsLaw)
+    expect(text).toContain('striking\u201cSec.301.Standards.\u201dandinserting\u201cSec.301.Standards;signatureverification.\u201d.')
+    expect(text).toContain('citedasthe\u201cSignatureVerificationAct\u201d.')
+  })
+
+  it('uses single marks for a quote inside a quote', () => {
+    expect(read(body('<quote>outer <quote>inner</quote> end</quote>'))).toContain('\u201couter\u2018inner\u2019end\u201d')
+  })
+
+  it('uses single marks for a quote or a term inside a quoted block', () => {
+    const text = read('<bill><legis-body><section><enum>1.</enum><text>Add:</text><quoted-block><paragraph><enum>(a)</enum><text>The <term>county</term> means <quote>a place</quote>.</text></paragraph></quoted-block></section></legis-body></bill>')
+    expect(text).toContain('\u2018county\u2019means\u2018aplace\u2019')
+  })
+
+  it('puts double marks on a term outside a quoted block', () => {
+    expect(read(body('In this Act, the term <term>county</term> means a place.'))).toContain('theterm\u201ccounty\u201dmeans')
+  })
+
+  it('opens a quoted block\'s numbered parts with a mark, and closes the block before its trailing punctuation', () => {
+    const text = read(amendsLaw)
+    expect(text).toContain('\u201c(g)Signatureverification')
+    expect(text).toContain('\u201c(1)Requirement')
+    expect(text).toContain('\u201c(2)Cureperiod')
+    expect(text).toMatch(/\u2018\(i\)Nestedquotedtextappearshere\.\u2019;/)
+    expect(text).toMatch(/signaturesdonotmatch\.[\s\S]*\u201d\./)
+  })
+
+  it('opens a quoted block that has no numbered part with a mark of its own, and closes it', () => {
+    const text = read('<bill><legis-body><section><enum>1.</enum><text>Insert:</text><quoted-block><text>Plain words.</text><after-quoted-block>.</after-quoted-block></quoted-block></section></legis-body></bill>')
+    expect(text).toContain('\u201cPlainwords.\u201d.')
+  })
+
+  it('leaves the opening mark off a numbered part that runs into the text before it (display-inline), and opens the block instead', () => {
+    const text = read('<bill><legis-body><section><enum>1.</enum><text>Insert:</text><quoted-block><paragraph display-inline="yes-display-inline"><enum>(a)</enum><text>Words.</text></paragraph><after-quoted-block>.</after-quoted-block></quoted-block></section></legis-body></bill>')
+    expect(text.match(/\u201c/g)).toHaveLength(1)
+    expect(text).toContain('\u201c(a)Words.')
+  })
+
+  it('wraps each mark in a span the check ignores, and the check passes on every fixture', () => {
+    for (const xml of Object.values(FIXTURES)) {
+      const html = renderBillXml(xml)
+      if (xml.includes('<quote>')) expect(html).toContain('class="fv-mark"')
+      expect(checkTextPreserved(xml, html)).toBeNull()
+    }
+  })
+
+  it('still fails the check on a dropped word, a duplicated word, or a word added inside a mark span\'s neighbour', () => {
+    const html = renderBillXml(amendsLaw)
+    expect(checkTextPreserved(amendsLaw, html.replace('Cure period', 'Period'))).toEqual(expect.stringMatching(/\S/))
+    expect(checkTextPreserved(amendsLaw, html.replace('Cure period', 'Cure Cure period'))).toEqual(expect.stringMatching(/\S/))
+    expect(checkTextPreserved(amendsLaw, html.replace('striking ', 'striking not '))).toEqual(expect.stringMatching(/\S/))
+  })
+
+  it('does not let a mark span written into the XML\'s own text hide words from the check', () => {
+    const xml = '<bill><legis-body><section><enum>1.</enum><text>Hello &lt;span class="fv-mark"&gt;hidden&lt;/span&gt; there.</text></section></legis-body></bill>'
+    const html = renderBillXml(xml)
+    expect(checkTextPreserved(xml, html)).toBeNull()
+    expect(checkTextPreserved(xml, html.replace('hidden', ''))).toEqual(expect.stringMatching(/\S/))
   })
 })
 
@@ -390,6 +470,20 @@ describe('failing closed', () => {
     ['mismatched tags', '<bill><section></bill></section>'],
   ])('throws a BillXmlError for %s', (_what, xml) => {
     expect(() => renderBillXml(xml)).toThrow(BillXmlError)
+  })
+
+  // A 200 answer that is well-formed XML but not a bill (an XHTML error page) must not render as a text version.
+  it.each([
+    ['a well-formed XHTML error page', '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Not found</title></head><body><p>The page you asked for is gone.</p></body></html>'],
+    ['an XML document of another kind', '<?xml version="1.0"?><error><message>Service unavailable</message></error>'],
+    ['a USLM public law', '<pLaw xmlns="http://schemas.gpo.gov/xml/uslm"><meta><dc:title>Some law</dc:title></meta><main><section><num>1.</num><content>Text.</content></section></main></pLaw>'],
+  ])('throws, naming the root, for %s', (_what, xml) => {
+    expect(() => renderBillXml(xml)).toThrow(BillXmlError)
+    expect(() => renderBillXml(xml)).toThrow(/not a bill|root/i)
+  })
+
+  it.each(['bill', 'resolution', 'amendment-doc', 'engrossed-amendment'])('accepts a %s as the root', root => {
+    expect(() => renderBillXml(`<${root}><legis-body><section><enum>1.</enum><text>Words.</text></section></legis-body></${root}>`)).not.toThrow()
   })
 
   it('throws for a file with no text at all, which is no text version', () => {

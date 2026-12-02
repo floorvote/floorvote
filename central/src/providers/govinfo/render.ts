@@ -81,7 +81,7 @@ const CONTAINERS = new Set([
 /** One line or paragraph of running text. */
 const LINES = new Set([
   'official-title', 'whereas', 'action-desc', 'continuation-text', 'quoted-block-continuation-text', 'amendment-instruction',
-  'after-quoted-block', 'legis-type', 'congress', 'session', 'current-chamber', 'distribution-code', 'action-date',
+  'legis-type', 'congress', 'session', 'current-chamber', 'distribution-code', 'action-date',
   'attestation-date', 'attestor', 'role', 'enrolled-dateline', 'legis-day', 'resolving-clause', 'preamble-text',
   'amendment-text', 'amendment-doc-title', 'committee-name-line', 'calendar', 'associated-doc', 'action-instruction',
   'official-title-amendment', 'ttitle',
@@ -95,8 +95,8 @@ const TRANSPARENT = new Set([
 ])
 /** Inline elements that are marked up: element name to HTML tag and class. */
 const INLINE = new Map<string, [string, string | null]>([
-  ['quote', ['q', 'fv-quote']], ['italic', ['i', null]], ['bold', ['b', null]], ['superscript', ['sup', null]],
-  ['subscript', ['sub', null]], ['term', ['span', 'fv-term']], ['header-in-text', ['span', 'fv-header-in-text']],
+  ['italic', ['i', null]], ['bold', ['b', null]], ['superscript', ['sup', null]],
+  ['subscript', ['sub', null]], ['header-in-text', ['span', 'fv-header-in-text']],
   ['enum-in-header', ['span', 'fv-enum-in-header']], ['fraction', ['span', 'fv-fraction']], ['proviso', ['span', 'fv-proviso']],
   ['small-caps', ['span', 'fv-small-caps']], ['underline', ['u', null]],
   ['added-phrase', ['ins', 'fv-added-phrase']], ['deleted-phrase', ['del', 'fv-deleted-phrase']],
@@ -104,18 +104,20 @@ const INLINE = new Map<string, [string, string | null]>([
   ['legis-comment', ['span', 'fv-legis-comment']],
 ])
 /** Elements with no text of their own: known, and rendered as nothing. */
+/** Inline elements whose quotation marks the print has and the XML doesn't (see `Renderer.quoteMarks`). */
+const QUOTING = new Set(['quote', 'term'])
 const SILENT = new Set(['colspec', 'pagebreak', 'spanspec'])
 const TABLE_PARTS = new Set(['table', 'tgroup', 'thead', 'tbody', 'tfoot', 'row', 'entry', 'colspec', 'spanspec'])
 const SPECIAL_BLOCKS = new Set(['list', 'quoted-block', 'toc', 'toc-entry', 'multi-column-toc-entry', 'table', 'metadata', 'legis-num', 'text', 'enum', 'header', 'linebreak', 'br'])
 
 const isBlock = (n: XmlNode): boolean =>
   LEVELS.has(n.name) || HEADED.has(n.name) || CONTAINERS.has(n.name) || LINES.has(n.name) || HEADERS.has(n.name)
-  || n.name === 'quoted-block' || n.name === 'list' || n.name === 'toc' || n.name === 'toc-entry' || n.name === 'multi-column-toc-entry'
+  || n.name === 'quoted-block' || n.name === 'after-quoted-block' || n.name === 'list' || n.name === 'toc' || n.name === 'toc-entry' || n.name === 'multi-column-toc-entry'
   || n.name === 'table' || n.name === 'metadata' || n.name === 'legis-num' || n.name === 'text' || n.name.startsWith('dc:')
 
 const KNOWN = new Set([
   ...LEVELS, ...HEADED.keys(), ...CONTAINERS, ...LINES, ...HEADERS, ...TRANSPARENT, ...INLINE.keys(), ...SILENT,
-  ...TABLE_PARTS, ...SPECIAL_BLOCKS,
+  ...TABLE_PARTS, ...SPECIAL_BLOCKS, ...QUOTING, 'after-quoted-block',
 ])
 const isKnown = (name: string): boolean => KNOWN.has(name) || name.startsWith('dc:')
 
@@ -123,6 +125,26 @@ const isKnown = (name: string): boolean => KNOWN.has(name) || name.startsWith('d
 
 class Renderer {
   constructor(private readonly report: RenderReport | undefined) {}
+
+  // ---- Quotation marks. The XML leaves them to the stylesheet; GPO's billres.xsl prints them, and so does this. They are
+  // text in `fv-mark` spans, which the text-preservation check ignores, so it still sees every word of the XML and nothing else.
+
+  /** How many quoted blocks, inline quotes, and continuation texts enclose the element being rendered. */
+  private blocks = 0
+  private quotes = 0
+  private continuations = 0
+  /** Each open quoted block's closing mark, spent by its first after-quoted-block, else after its last part. */
+  private closers: { mark: string; used: boolean }[] = []
+
+  private mark(c: string, extra = ''): string {
+    return `<span class="fv-mark${extra}">${c}</span>`
+  }
+
+  /** The opening and closing marks of an inline quote or term: single inside a quoted block or another quote, else double. */
+  private quoteMarks(node: XmlNode): [string, string] {
+    const single = this.blocks > 0 || this.quotes > 0 || this.continuations > 0
+    return single ? ['\u2018', '\u2019'] : ['\u201c', '\u201d']
+  }
 
   see(name: string): void {
     this.seen(name)
@@ -187,6 +209,14 @@ class Renderer {
       return `<span class="fv-${node.name}">${this.flow(content, null)}</span>`
     }
     if (node.name === 'text') return this.flow(content, null)
+    if (QUOTING.has(node.name)) {
+      const [open, close] = this.quoteMarks(node)
+      this.quotes++
+      const words = this.flow(content, null, true)
+      this.quotes--
+      const cls = node.name === 'quote' ? 'fv-quote' : 'fv-term'
+      return `<span class="${cls}">${this.mark(open)}${words}${this.mark(close)}</span>`
+    }
     const inner = this.flow(content, null, true)
     if (mark) return `<${mark[0]}${mark[1] ? ` class="${mark[1]}"` : ''}>${inner}</${mark[0]}>`
     // A transparent or unknown element: its words in place.
@@ -202,7 +232,13 @@ class Renderer {
     }
     if (name.startsWith('dc:')) return `<p class="fv-dc fv-${slug(name.slice(3))}">${this.flow(content, null)}</p>`
     if (name === 'legis-num') return `<h1 class="fv-legis-num">${this.flow(content, null)}</h1>`
-    if (name === 'quoted-block') return `<blockquote class="fv-quoted-block">${this.flow(content, P)}</blockquote>`
+    if (name === 'quoted-block') return this.quotedBlock(node)
+    if (name === 'after-quoted-block') {
+      const frame = this.closers.at(-1)
+      const close = frame && !frame.used ? this.mark(frame.mark) : ''
+      if (frame && close) frame.used = true
+      return `<p class="fv-after-quoted-block">${close}${this.flow(content, null, true)}</p>`
+    }
     if (name === 'list') return `<ul class="fv-list">${this.flow(content, null)}</ul>`
     if (name === 'toc') return `<div class="fv-toc">${this.flow(content, P)}</div>`
     if (name === 'toc-entry' || name === 'multi-column-toc-entry') {
@@ -215,17 +251,44 @@ class Renderer {
     if (HEADERS.has(name)) return `<header class="fv-form">${this.flow(content, P)}</header>`
     if (HEADED.has(name)) return this.headed(node, HEADED.get(name)!)
     if (LEVELS.has(name)) return this.level(node)
-    if (LINES.has(name)) return this.flow(content, [`<p class="fv-${slug(name)}">`, '</p>'], true)
+    if (LINES.has(name)) {
+      if (name !== 'continuation-text') return this.flow(content, [`<p class="fv-${slug(name)}">`, '</p>'], true)
+      this.continuations++
+      const html = this.flow(content, [`<p class="fv-${slug(name)}">`, '</p>'], true)
+      this.continuations--
+      return html
+    }
     if (CONTAINERS.has(name)) return `<div class="fv-${slug(name)}">${this.flow(content, P)}</div>`
     // Not reached for an unknown element, which is never a block.
     return this.flow(content, null, true)
+  }
+
+  /**
+   * A block of text a bill inserts into existing law. Printed, each of its numbered parts opens a quotation mark (a block
+   * whose first part runs into the text before it, or that has none, opens one itself), and one mark closes it, before
+   * the punctuation that follows it. Marks are double, and single in a block inside a block.
+   */
+  private quotedBlock(node: XmlNode): string {
+    const content = node.content ?? []
+    const depth = ++this.blocks
+    const frame = { mark: depth === 1 ? '\u201d' : '\u2019', used: false }
+    this.closers.push(frame)
+    const first = content.find((c): c is XmlNode => typeof c !== 'string')
+    const opensItself = !(first && LEVELS.has(first.name) && first.attrs['display-inline'] !== 'yes-display-inline')
+    const open = opensItself ? this.mark(depth === 1 ? '\u201c' : '\u2018', ' fv-mark-open') : ''
+    const inner = this.flow(content, P)
+    this.closers.pop()
+    this.blocks--
+    const close = frame.used ? '' : this.mark(frame.mark, ' fv-mark-close')
+    return `<blockquote class="fv-quoted-block">${open}${inner}${close}</blockquote>`
   }
 
   /** A numbered part: its number, heading, and text are one line, and everything after is the parts under it. */
   private level(node: XmlNode): string {
     const content = node.content ?? []
     const { head, rest } = this.lead(content, true)
-    const line = head.length > 0 ? this.flow(head, ['<p class="fv-line">', '</p>'], true) : ''
+    const open = this.blocks > 0 && node.attrs['display-inline'] !== 'yes-display-inline' ? this.mark(this.blocks === 1 ? '\u201c' : '\u2018') : ''
+    const line = head.length > 0 ? this.flow(head, [`<p class="fv-line">${open}`, '</p>'], true) : ''
     return `<div class="fv-level fv-${slug(node.name)}">${line}${this.flow(rest, P)}</div>`
   }
 
@@ -338,8 +401,9 @@ body{font:16px/1.55 Georgia,"Times New Roman",serif;max-width:46rem;margin:1.5re
 .fv-heading{text-align:center;font-size:1.1rem;margin:1.2rem 0 .5rem}
 .fv-heading .fv-header{display:block;font-weight:600}
 .fv-quoted-block{margin:.5rem 0 .5rem 1.2rem;padding-left:.8rem;border-left:3px solid #ccc;color:#333}
-q{quotes:"\\201C" "\\201D" "\\2018" "\\2019"}
 .fv-term,.fv-proviso{font-style:italic}
+.fv-mark-open{float:left;margin-left:-.5em}
+.fv-quoted-block>.fv-mark-close{display:block;margin-top:-.4rem}
 .fv-header-in-text{font-weight:600}
 .fv-toc{margin:.6rem 0 .6rem 1rem}
 .fv-toc-entry{margin:.1rem 0}
@@ -376,12 +440,18 @@ function textOf(root: XmlNode): string {
   return parts.join('')
 }
 
+/** The root elements of the bill schema's text versions: every one of the 119th Congress's 23,759 versions with XML is one of the first three. */
+const BILL_ROOTS = new Set(['bill', 'resolution', 'amendment-doc', 'engrossed-amendment'])
+
 function parseBill(xml: string): XmlNode {
   if (xml.length > MAX_XML_BYTES) {
     throw new BillXmlError(`the XML is too large to render (${xml.length.toLocaleString('en-US')} characters; the limit is ${MAX_XML_BYTES.toLocaleString('en-US')})`)
   }
   try {
-    return parseXml(xml, { ordered: true, doctype: 'skip' }).root
+    const root = parseXml(xml, { ordered: true, doctype: 'skip' }).root
+    // A well-formed answer that isn't a bill (an XHTML error page served with a 200) must not pass for a text version.
+    if (!BILL_ROOTS.has(root.name)) throw new BillXmlError(`the XML is not a bill: its root element is <${root.name.slice(0, 40)}>`)
+    return root
   } catch (err) {
     if (err instanceof XmlError) throw new BillXmlError(`the XML can't be read: ${err.message}`)
     throw err
@@ -409,6 +479,8 @@ const squash = (s: string): string => s.replace(/\s+/g, '')
 function pageText(html: string): string {
   return html
     .replace(/<style[\s\S]*?<\/style>/g, '')
+    // The quotation marks the renderer adds, which the XML doesn't have. Text from the XML can't forge one: its `<` is escaped.
+    .replace(/<span class="fv-mark(?: [a-z-]+)?">[^<]*<\/span>/g, '')
     .replace(/<[^>]*>/g, '')
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, '\'')
     .replace(/&amp;/g, '&')
