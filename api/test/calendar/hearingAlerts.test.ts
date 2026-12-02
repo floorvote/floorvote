@@ -76,6 +76,11 @@ async function cancelHearing(billId: string, uid: string, was: Hearing, recorded
     metadata: JSON.stringify({ ...was, uid }), createdAt: recorded,
   })
 }
+/** A hearing_changed event with no previous time and no row change, as a stale delivery writes it: the row stays as a newer delivery left it. */
+const staleMoveEvent = (billId: string, uid: string, said: Hearing, recorded: string) =>
+  db().insert(feedEvents).values({
+    id: crypto.randomUUID(), type: 'hearing_changed', billId, userId: 'system', metadata: JSON.stringify({ ...said, uid }), createdAt: recorded,
+  })
 const EARLIER = '2026-12-01 10:00:00'  // an hour before the cursor's reach: an alert (if any) already went
 const updateRow = (uid: string, set: Partial<Hearing>) => db().update(calendarEvents).set(set).where(eq(calendarEvents.uid, uid))
 
@@ -559,6 +564,49 @@ describe('a hearing moved', () => {
     expect(first().html.split('Moved:').length - 1).toBe(1)
     expect(first().html).toContain('now Wednesday 2 p.m.')
     expect(first().html).toContain('Wednesday, December 2, 9 a.m.')
+  })
+
+  // Sync 1 moved A to B and sync 2 moved B to C. Sync 2's delivery landed first (the row is at C), and sync 1's, found
+  // stale, wrote its event saying B afterward, with no previous time.
+  describe('when an older delivery lands after a newer one', () => {
+    const A = NEXT_WEEK
+    const B = { ...WEDNESDAY, time: '11:00:00' }
+    const C = { ...WEDNESDAY, time: '14:00:00' }
+
+    it('lists the hearing where it is now, from where the member last heard it was', async () => {
+      const bill = await prioritizedBill()
+      const uid = await seedHearing(bill, A, { recorded: EARLIER })
+      await moveHearing(bill, uid, C, '2026-12-01 19:10:00', A)
+      await staleMoveEvent(bill, uid, B, '2026-12-01 19:40:00')
+      await run()
+      expect(sentTo()).toEqual(bothAlerted)
+      expect(first().subject).toBe('Hearing moved: SB 12')
+      expect(first().html).toContain('Moved: SB 12 hearing, now Wednesday 2 p.m.')
+      expect(first().html).not.toContain('now Wednesday 11 a.m.')
+      expect(first().html).toContain('Wednesday, December 9, 9 a.m.')
+    })
+
+    it('sends nothing for the older event alone in a later hour, since the hearing is where the member was told', async () => {
+      const bill = await prioritizedBill()
+      const uid = await seedHearing(bill, A, { recorded: EARLIER })
+      await moveHearing(bill, uid, C, '2026-12-01 19:10:00', A)
+      await run()
+      resetMail()
+      await staleMoveEvent(bill, uid, B, '2026-12-01 20:30:00')
+      await seedHearing(await prioritizedBill('SB 99'), { ...WEDNESDAY, description: 'Control' }, { recorded: '2026-12-01 20:35:00' })
+      await run(LATER)
+      expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
+    })
+  })
+
+  it('sends nothing for a hearing moved and then moved back in the same hour', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER })
+    await moveHearing(bill, uid, { ...WEDNESDAY, time: '14:00:00' }, '2026-12-01 19:10:00', WEDNESDAY)
+    await moveHearing(bill, uid, WEDNESDAY, '2026-12-01 19:40:00', { ...WEDNESDAY, time: '14:00:00' })
+    await seedControl()
+    await run()
+    expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
   })
 
   it('tells a member of a cancellation after a move, and lists no move for the cancelled hearing', async () => {
