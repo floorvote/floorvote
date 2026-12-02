@@ -71,8 +71,9 @@ async function previousProviders(db: Db, provider: Provider, billIds: number[]):
  * vocabularies, and it is a companion if either says identical. Read with the
  * new provider's alone, LegiScan's "Same As" is plain related for GovInfo, so a
  * cutover's first pass found no companions (#1083). Once the ingest finishes
- * only the new provider's vocabulary reads them. The two never name a label
- * alike, since a label is one provider's own word for it.
+ * only the new provider's vocabulary reads them. The union is safe because no
+ * label one provider calls identical is another's related or package in the
+ * same state.
  */
 async function trackedCompanionTenants(
   db: Db,
@@ -568,7 +569,7 @@ export async function applyMasterList(
     }
 
     const haystack = billMatchText({ title: entry.title, description: entry.description, billNumber: entry.number })
-    /** Instances due a monitor stub for this bill, sent unless `ingestAll` queues its full ingest. */
+    /** Instances due a monitor stub for this bill, sent unless the bill is queued for a full ingest that sends it (`ingestAll`), or for a moved bill's first one (`carried_from`). */
     const stubFor: string[] = []
     const untracked: string[] = []
     for (const t of coveringTenants) {
@@ -666,7 +667,7 @@ export async function applyMasterList(
       // Its queued ingest sends it.
     } else if (firstCandidate) {
       firstCandidates.push({ billId: entry.bill_id, tries, stubFor, untracked })
-    } else if (!(opts.ingestAll && toQueue.has(entry.bill_id)) && !(stored?.carriedFrom && toQueue.has(entry.bill_id))) {
+    } else if (!(toQueue.has(entry.bill_id) && (opts.ingestAll || stored?.carriedFrom))) {
       // A moved bill that is queued for its first ingest here (a tracked bill's companion) is sent
       // none: its row's status is still the previous provider's or the cutover's, so a stub's
       // movement would be the cutover's, not the bill's (#1083). Its ingest sends it quietly.
