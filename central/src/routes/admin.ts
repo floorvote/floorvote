@@ -130,14 +130,14 @@ adminRoutes.post('/state-providers/:state/cutover', async (c) => {
     const plan = await planCutover(c.env, db, state, body.provider, { dryRun, calendar: c.req.query('calendar') !== 'false' })
     if (dryRun) return c.json({ dryRun: true, ...cutoverReport(plan) })
     const skipSync = c.req.query('sync') === 'false'
-    const { id, slugs } = await applyCutover(c.env, db, plan, { syncOff: skipSync })
+    const { id, slugs, sessionsSyncOff } = await applyCutover(c.env, db, plan, { syncOff: skipSync })
     // The new provider's first pass stores its records under the kept ids and
     // queues the moved bills' first ingests. If it fails, the hourly sync runs it.
     // ?sync=false skips that pass and queues only the moved bills' first ingests, for a central that keeps just the bills it holds.
     let sync: { passes: Awaited<ReturnType<typeof runSnapshotSync>> } | MovedIngests | { skipped: true; error: string } | { error: string }
     if (skipSync) {
       try {
-        sync = await queueMovedBillIngests(c.env, db, plan, id)
+        sync = await queueMovedBillIngests(c.env, db, plan, id, sessionsSyncOff)
       } catch (err) {
         console.error(`[cutover] queueing ${plan.to.id}'s first ingests of ${state} failed; the moved bills wait for a sync:`, errorText(err), err)
         sync = { skipped: true, error: err instanceof Error ? err.message : String(err) }

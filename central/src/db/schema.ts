@@ -556,6 +556,8 @@ export const cutovers = sqliteTable('cutovers', {
   sessionsJson: text('sessions_json').notNull().default('[]'),
   /** The session slugs the cutover swapped (CutoverPlan.slugSwaps), for an undo. */
   slugSwapsJson: text('slug_swaps_json').notNull().default('[]'),
+  /** The ids of the sessions the cutover switched sync off for (`?sync=false`), which its undo switches back on (0052). */
+  syncOffJson:  text('sync_off_json').notNull().default('[]'),
   createdAt:    text('created_at').notNull().default(sql`(datetime('now'))`),
   undoneAt:     text('undone_at'),
 }, (t) => [index('idx_cutovers_state').on(t.state, t.createdAt)])
