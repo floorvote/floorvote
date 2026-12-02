@@ -85,6 +85,21 @@ max_concurrency = 1
 # max_batch_timeout = 30
 # max_concurrency = 1
 
+# Optional: a separate ingestor queue for Congress (GovInfo) bills, so a
+# Congress cutover's first ingests never hold up LegiScan's. Without it they
+# share INGESTOR_QUEUE. Each ingest reads a Bill Status file and its roll
+# calls and downloads every text's PDF, through clients that pace per
+# isolate, so keep max_concurrency at 1 or the aggregate rate scales with
+# concurrency. Bind it before cutting Congress over to GovInfo.
+# [[env.legiscan.queues.producers]]
+# binding = "GOVINFO_INGESTOR_QUEUE"
+# queue = "central-govinfo-ingestor"
+# [[env.legiscan.queues.consumers]]
+# queue = "central-govinfo-ingestor"
+# max_batch_size = 5
+# max_batch_timeout = 30
+# max_concurrency = 1
+
 # Optional: drain the tenants' shared dead-letter queue.
 #
 # Tenant consumers name a dead_letter_queue so a message that exhausts its retry

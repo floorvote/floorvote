@@ -23,6 +23,7 @@ vi.stubGlobal('fetch', fetchMock)
 import { govinfo } from '../../src/providers/govinfo'
 import { clearRollCallCaches } from '../../src/providers/govinfo/client'
 import { runSnapshotSync } from '../../src/cron/sync-snapshots'
+import { processIngestorQueue } from '../../src/queue/processor'
 import { parseHandle, toHandle } from '../../src/lib/billHandle'
 import { loadStateRows } from '../../src/lib/stateRows'
 import { mainSeam, resetCentral } from '../helpers/mainSeam'
@@ -189,13 +190,15 @@ describe('the first pass after a cutover to GovInfo', () => {
     const message = bodies(later.own).find(b => b.billId === HB361)
     expect(message).toMatchObject({ billId: HB361, queuedBy: 'govinfo' })
 
-    const [m] = await seam.ingest(HB361, later)
+    const m = { body: message, ack: vi.fn(), retry: vi.fn() }
+    await processIngestorQueue({ messages: [m] } as any, later.env as any, db())
     expect(m.retry).not.toHaveBeenCalled()
-    expect(await carriedFrom(HB361)).toBeNull()
+    // GovInfo's documents replace LegiScan's (with no meetings key, carried_from
+    // stays only while the ingest waits for a calendar, lib/cutover.ts).
     expect((await seam.getJson(`/bills/${toHandle(HB361)}`)).texts.length).toBeGreaterThan(0)
     // Quiet: the instance hears of the match, but of no change.
     const sent = seam.sentToTenant(later).filter((s: any) => parseHandle(s.billId) === HB361 && !s.stubOnly)
-    expect(sent.length).toBeGreaterThan(0)
+    expect(sent).toContainEqual(expect.objectContaining({ matchType: 'keyword' }))
     for (const s of sent) expect(s.changes).toBeUndefined()
   })
 })

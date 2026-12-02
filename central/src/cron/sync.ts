@@ -320,10 +320,15 @@ export async function applyMasterList(
     /**
      * Queue every bill a cutover moved here for its first ingest, tracked or
      * not, so none is left with its documents and votes cleared
-     * (lib/cutover.ts). The snapshot sync sets this, since its providers'
-     * ingests spend no metered budget. LegiScan's sync doesn't: a getBill per
-     * untracked bill would spend its monthly budget, so there only tracked
-     * moved bills are ingested.
+     * (lib/cutover.ts). The snapshot sync sets this for a provider that
+     * declares `ingestAll`, which full-ingests every bill anyway. Without it
+     * (LegiScan, whose getBill per untracked bill would spend its monthly
+     * budget, and GovInfo, whose tens of thousands of moved bills would each
+     * cost a full ingest, #1082), only a moved bill an instance tracks, or
+     * one whose identical companion it tracks, is queued. Every other moved
+     * bill gets a stub with the new provider's status and keeps
+     * carried_from, so it isn't queued again until an instance tracks it,
+     * and its first ingest then is the quiet one.
      */
     ingestMovedBills?: boolean
     /**

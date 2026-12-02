@@ -73,7 +73,11 @@ export interface StateRow {
      */
     lastPass: { at: string | null; status: 'ok' | 'failed'; error: string | null; billsChecked: number; billsChanged: number; billsQueued: number } | null
   }
-  /** Moved bills (`bills.carried_from`) still waiting for the new provider's first ingest. */
+  /**
+   * Moved bills (`bills.carried_from`) still waiting for the new provider's
+   * first ingest: all of them for a provider that full-ingests every bill,
+   * and otherwise the ones an instance tracks, the only ones it queues.
+   */
   waitingFirstIngest: number
   /** This month's calls of the owning provider, which `api_call_log` doesn't split by state. */
   calls: { provider: string; count: number; coverage: CallCoverage }
@@ -157,8 +161,16 @@ export async function loadStateRows(db: Db, env: Env, now: Date = new Date()): P
   const latestCutover = new Map<string, typeof allCutovers[number]>()
   for (const c of allCutovers) if (!latestCutover.has(c.state)) latestCutover.set(c.state, c)
 
-  const waiting = new Map((await db.select({ state: bills.state, n: sql<number>`COUNT(*)` }).from(bills)
-    .where(isNotNull(bills.carriedFrom)).groupBy(bills.state).all()).map(r => [r.state, Number(r.n)]))
+  // Moved bills, and how many of them an instance tracks: an owner that
+  // full-ingests every bill (`ingestAll`) queues each one's first ingest, and
+  // any other (GovInfo, LegiScan) only a tracked one's (cron/sync.ts), so an
+  // untracked one, sent its stub, waits for nothing until an instance tracks it.
+  const waiting = new Map((await db.select({
+    state: bills.state,
+    n: sql<number>`COUNT(*)`,
+    tracked: sql<number>`SUM(CASE WHEN EXISTS (SELECT 1 FROM bill_tenants bt WHERE bt.bill_id = bills.bill_id AND bt.match_type IS NOT NULL) THEN 1 ELSE 0 END)`,
+  }).from(bills)
+    .where(isNotNull(bills.carriedFrom)).groupBy(bills.state).all()).map(r => [r.state, { all: Number(r.n), tracked: Number(r.tracked ?? 0) }]))
   const billEvents = new Map((await db.select({ state: bills.state, n: sql<number>`COUNT(*)` }).from(billCalendar)
     .innerJoin(bills, sql`${bills.billId} = ${billCalendar.billId}`).where(isNull(billCalendar.cancelledAt))
     .groupBy(bills.state).all()).map(r => [r.state, Number(r.n)]))
@@ -247,7 +259,7 @@ export async function loadStateRows(db: Db, env: Env, now: Date = new Date()): P
         stale: !lastRead || now.getTime() - new Date(lastRead).getTime() > STALE_MS,
         lastPass: pass ? { at: iso(pass.synced_at), status: pass.status, error: pass.error, billsChecked: pass.bills_checked, billsChanged: pass.bills_changed, billsQueued: pass.bills_queued } : null,
       },
-      waitingFirstIngest: waiting.get(state) ?? 0,
+      waitingFirstIngest: (provider?.ingestAll ? waiting.get(state)?.all : waiting.get(state)?.tracked) ?? 0,
       calls: { provider: ownerId, count: callsByProvider.get(ownerId) ?? 0, coverage: CALL_LOGGING[ownerId] ?? 'none' },
       capabilities: {
         ...(provider ? { bodyEvents: providerCapabilities(provider).bodyEvents, deadlines: providerCapabilities(provider).deadlines } : { bodyEvents: false, deadlines: false }),
