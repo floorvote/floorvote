@@ -266,8 +266,8 @@ describe('the sample digest', () => {
     expect(text(html)).toContain('HB 1240: Action: Passed House committee')
     expect(text(html)).toContain('S 0733: Action: Reported from committee')
     // One card for the pair: each number is in the header once.
-    expect(html.match(/>RI HB 1240</g)).toHaveLength(1)
-    expect(html.match(/>RI S 0733</g)).toHaveLength(1)
+    expect(html.match(/>XX HB 1240</g)).toHaveLength(1)
+    expect(html.match(/>XX S 0733</g)).toHaveLength(1)
   })
 })
 

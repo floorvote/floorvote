@@ -17,7 +17,7 @@ afterEach(() => { vi.unstubAllGlobals() })
 async function seedTenant(over: Partial<typeof schema.tenants.$inferInsert> = {}) {
   const db = drizzle(env.DB, { schema })
   await db.insert(schema.tenants).values({
-    tenantId: 'ri', name: 'Rhode Island Clerks', apiUrl: 'https://ri.example.org',
+    tenantId: 'ri', name: 'Lakeshore Clerks', apiUrl: 'https://ri.example.org',
     stateCoverage: '["RI"]', active: true, ...over,
   })
   return db

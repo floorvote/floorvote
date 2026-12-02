@@ -24,7 +24,7 @@ const ev = (over: any = {}) => ({
 
 describe('renderDigestEmail', () => {
   it('renders the wordmark, bill number, and change label', () => {
-    const html = renderDigestEmail({ events: [ev()], assocName: 'RI Clerks', appUrl: 'https://staging.example.com' })
+    const html = renderDigestEmail({ events: [ev()], assocName: 'Lakeshore Clerks', appUrl: 'https://staging.example.com' })
     expect(html).toContain('/email-icons/wordmark.png')  // wordmark lockup image (was live-text spans)
     expect(html).toContain('alt="FloorVote"')
     expect(html).toContain('H 5174')

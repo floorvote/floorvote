@@ -15,7 +15,7 @@ exports[`renderDigestEmail > matches the sample digest snapshot, covering a cut 
     <img src="https://x.test/email-icons/wordmark.png" alt="FloorVote" width="150" height="24" style="display:block;border:0;height:auto;">
   </div>
 
-            <p style="margin:0;font-size:12px;font-weight:600;color:#5e697d;">Rhode Island Association of Local Election Officials</p>
+            <p style="margin:0;font-size:12px;font-weight:600;color:#5e697d;">Lakeshore Association of Election Officials</p>
             <p style="margin:18px 0 0;font-size:18px;font-weight:700;color:#0f172a;line-height:1.35;">Your digest for the last day</p>
             <p class="email-date" style="margin:2px 0 0;font-size:12px;color:#667386;">Jun 22 – Jun 23</p>
           </td></tr>
@@ -46,33 +46,33 @@ exports[`renderDigestEmail > matches the sample digest snapshot, covering a cut 
     <tr style="background:#f8fafc;">
       <td colspan="3" style="padding:12px 14px 8px 14px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tbody><tr>
-          <td align="left" style="vertical-align:middle;"><a href="https://x.test/RI/2026/HB 1234" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;">RI HB 1234</span></a></td>
+          <td align="left" style="vertical-align:middle;"><a href="https://x.test/XX/2026/HB 1234" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;">XX HB 1234</span></a></td>
           <td align="right" style="vertical-align:middle;"><span style="display:inline-block;background:#850028;color:#fff;font-size:12px;font-weight:600;padding:3px 10px;border-radius:4px;white-space:nowrap;">High priority</span></td>
         </tr></tbody></table>
       </td>
     </tr>
     <tr style="background:#f8fafc;">
-      <td colspan="3" style="padding:2px 14px 4px 14px;font-family:'Source Serif 4', Georgia, serif;font-size:14px;color:#0f172a;font-weight:700;line-height:1.35;"><a href="https://x.test/RI/2026/HB 1234" style="color:inherit;text-decoration:none;">Voter ID Act</a></td>
+      <td colspan="3" style="padding:2px 14px 4px 14px;font-family:'Source Serif 4', Georgia, serif;font-size:14px;color:#0f172a;font-weight:700;line-height:1.35;"><a href="https://x.test/XX/2026/HB 1234" style="color:inherit;text-decoration:none;">Voter ID Act</a></td>
     </tr>
-    <tr style="background:#f8fafc;"><td colspan="3" style="padding:0 14px 10px 14px;font-size:12px;color:#5e697d;font-family:'Source Serif 4', Georgia, serif;line-height:1.45;"><p style="margin:0 0 6px 0;">Requires photo identification to vote in person and by mail, with free IDs issued by the state.</p><ul style="margin:0 0 0 18px;padding:0;"><li style="margin:2px 0;"><strong style="font-weight:700;">Accepted IDs</strong>: Lists the driver licenses, passports, student cards, and tribal IDs a voter may show at the polls or attach to a mail ballot application.</li><li style="margin:2px 0;"><strong style="font-weight:700;">Free state ID</strong>: Directs the motor vehicle office to issue a free voter ID to anyone who signs a sworn…</li></ul><p style="margin:6px 0 0 0;font-family:system-ui,sans-serif;font-size:12px;"><a href="https://x.test/RI/2026/HB 1234" style="color:#2563eb;text-decoration:none;font-weight:600;">Full summary on FloorVote →</a></p></td></tr>
+    <tr style="background:#f8fafc;"><td colspan="3" style="padding:0 14px 10px 14px;font-size:12px;color:#5e697d;font-family:'Source Serif 4', Georgia, serif;line-height:1.45;"><p style="margin:0 0 6px 0;">Requires photo identification to vote in person and by mail, with free IDs issued by the state.</p><ul style="margin:0 0 0 18px;padding:0;"><li style="margin:2px 0;"><strong style="font-weight:700;">Accepted IDs</strong>: Lists the driver licenses, passports, student cards, and tribal IDs a voter may show at the polls or attach to a mail ballot application.</li><li style="margin:2px 0;"><strong style="font-weight:700;">Free state ID</strong>: Directs the motor vehicle office to issue a free voter ID to anyone who signs a sworn…</li></ul><p style="margin:6px 0 0 0;font-family:system-ui,sans-serif;font-size:12px;"><a href="https://x.test/XX/2026/HB 1234" style="color:#2563eb;text-decoration:none;font-weight:600;">Full summary on FloorVote →</a></p></td></tr>
     <tr style="background:#fff;">
       <td width="30" style="padding:9px 0 8px 14px;vertical-align:top;border-top:1px solid #e2e8f0;"><span title="High priority" style="display:inline-block;width:11px;height:11px;border-radius:2px;background:#850028;vertical-align:middle;"></span></td>
-      <td style="width:100%;padding:8px 8px 8px 6px;font-size:12px;color:#475569;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.4;border-top:1px solid #e2e8f0;"><a href="https://x.test/RI/2026/HB 1234" style="color:inherit;text-decoration:none;">Marked high priority by Dana Reed</a></td>
+      <td style="width:100%;padding:8px 8px 8px 6px;font-size:12px;color:#475569;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.4;border-top:1px solid #e2e8f0;"><a href="https://x.test/XX/2026/HB 1234" style="color:inherit;text-decoration:none;">Marked high priority by Dana Reed</a></td>
       <td align="right" style="padding:8px 14px 8px 0;font-size:12px;color:#667386;white-space:nowrap;vertical-align:top;border-top:1px solid #e2e8f0;">Jun 9</td>
     </tr>
 <tr style="background:#f8fafc;">
       <td width="30" style="padding:9px 0 8px 14px;vertical-align:top;border-top:1px solid #e2e8f0;"><img src="https://x.test/email-icons/arrow_forward__5e697d.png" width="14" height="14" alt="" style="display:block;border:0;"></td>
-      <td style="width:100%;padding:8px 8px 8px 6px;font-size:12px;color:#475569;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.4;border-top:1px solid #e2e8f0;"><a href="https://x.test/RI/2026/HB 1234#section-actions" style="color:inherit;text-decoration:none;">Action: Passed House committee</a></td>
+      <td style="width:100%;padding:8px 8px 8px 6px;font-size:12px;color:#475569;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.4;border-top:1px solid #e2e8f0;"><a href="https://x.test/XX/2026/HB 1234#section-actions" style="color:inherit;text-decoration:none;">Action: Passed House committee</a></td>
       <td align="right" style="padding:8px 14px 8px 0;font-size:12px;color:#667386;white-space:nowrap;vertical-align:top;border-top:1px solid #e2e8f0;">Jun 10</td>
     </tr>
 <tr style="background:#fff;">
       <td width="30" style="padding:9px 0 8px 14px;vertical-align:top;border-top:1px solid #e2e8f0;"><img src="https://x.test/email-icons/chat__7c3aed.png" width="14" height="14" alt="" style="display:block;border:0;"></td>
-      <td style="width:100%;padding:8px 8px 8px 6px;font-size:12px;color:#475569;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.4;border-top:1px solid #e2e8f0;"><a href="https://x.test/RI/2026/HB 1234" style="color:inherit;text-decoration:none;">Sam Ortiz: &quot;We should testify against this at the hearing.&quot;</a></td>
+      <td style="width:100%;padding:8px 8px 8px 6px;font-size:12px;color:#475569;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.4;border-top:1px solid #e2e8f0;"><a href="https://x.test/XX/2026/HB 1234" style="color:inherit;text-decoration:none;">Sam Ortiz: &quot;We should testify against this at the hearing.&quot;</a></td>
       <td align="right" style="padding:8px 14px 8px 0;font-size:12px;color:#667386;white-space:nowrap;vertical-align:top;border-top:1px solid #e2e8f0;">Jun 10</td>
     </tr>
 <tr style="background:#fff;">
       <td width="30" style="padding:9px 0 8px 14px;vertical-align:top;border-top:1px solid #e2e8f0;"><img src="https://x.test/email-icons/chat__7c3aed.png" width="14" height="14" alt="" style="display:block;border:0;"></td>
-      <td style="width:100%;padding:8px 8px 8px 6px;font-size:12px;color:#475569;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.4;border-top:1px solid #e2e8f0;"><a href="https://x.test/RI/2026/HB 1234" style="color:inherit;text-decoration:none;">Marguerite Okonkwo: &quot;Free IDs sound simple, but our office would need a second workstation and staff coverage to issue them during peak weeks…&quot;</a></td>
+      <td style="width:100%;padding:8px 8px 8px 6px;font-size:12px;color:#475569;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.4;border-top:1px solid #e2e8f0;"><a href="https://x.test/XX/2026/HB 1234" style="color:inherit;text-decoration:none;">Marguerite Okonkwo: &quot;Free IDs sound simple, but our office would need a second workstation and staff coverage to issue them during peak weeks…&quot;</a></td>
       <td align="right" style="padding:8px 14px 8px 0;font-size:12px;color:#667386;white-space:nowrap;vertical-align:top;border-top:1px solid #e2e8f0;">Jun 10</td>
     </tr>
   </tbody>
@@ -83,18 +83,18 @@ exports[`renderDigestEmail > matches the sample digest snapshot, covering a cut 
     <tr style="background:#f8fafc;">
       <td colspan="3" style="padding:12px 14px 8px 14px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tbody><tr>
-          <td align="left" style="vertical-align:middle;"><a href="https://x.test/RI/2026/S 0456" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;">RI S 0456</span></a></td>
+          <td align="left" style="vertical-align:middle;"><a href="https://x.test/XX/2026/S 0456" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;">XX S 0456</span></a></td>
           <td align="right" style="vertical-align:middle;"><span style="display:inline-block;background:#be2342;color:#fff;font-size:12px;font-weight:600;padding:3px 10px;border-radius:4px;white-space:nowrap;">Medium priority</span></td>
         </tr></tbody></table>
       </td>
     </tr>
     <tr style="background:#f8fafc;">
-      <td colspan="3" style="padding:2px 14px 4px 14px;font-family:'Source Serif 4', Georgia, serif;font-size:14px;color:#0f172a;font-weight:700;line-height:1.35;"><a href="https://x.test/RI/2026/S 0456" style="color:inherit;text-decoration:none;">Mail Ballot Drop Boxes</a></td>
+      <td colspan="3" style="padding:2px 14px 4px 14px;font-family:'Source Serif 4', Georgia, serif;font-size:14px;color:#0f172a;font-weight:700;line-height:1.35;"><a href="https://x.test/XX/2026/S 0456" style="color:inherit;text-decoration:none;">Mail Ballot Drop Boxes</a></td>
     </tr>
     <tr style="background:#f8fafc;"><td colspan="3" style="padding:0 14px 10px 14px;font-size:12px;color:#5e697d;font-family:'Source Serif 4', Georgia, serif;line-height:1.45;"><p style="margin:0 0 6px 0;">Authorizes secure 24-hour drop boxes in every municipality.</p><ul style="margin:0 0 0 18px;padding:0;"><li style="margin:2px 0;"><strong style="font-weight:700;">Placement</strong>: Puts at least one box at each town hall.</li><li style="margin:2px 0;"><strong style="font-weight:700;">Custody</strong>: Sets chain-of-custody rules for collecting ballots.</li></ul></td></tr>
     <tr style="background:#fff;">
       <td width="30" style="padding:9px 0 8px 14px;vertical-align:top;border-top:1px solid #e2e8f0;"><img src="https://x.test/email-icons/thumbs_up_down__dc2626-fill.png" width="14" height="14" alt="" style="display:block;border:0;"></td>
-      <td style="width:100%;padding:8px 8px 8px 6px;font-size:12px;color:#475569;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.4;border-top:1px solid #e2e8f0;"><a href="https://x.test/RI/2026/S 0456" style="color:inherit;text-decoration:none;">Position set to Oppose by Dana Reed</a></td>
+      <td style="width:100%;padding:8px 8px 8px 6px;font-size:12px;color:#475569;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.4;border-top:1px solid #e2e8f0;"><a href="https://x.test/XX/2026/S 0456" style="color:inherit;text-decoration:none;">Position set to Oppose by Dana Reed</a></td>
       <td align="right" style="padding:8px 14px 8px 0;font-size:12px;color:#667386;white-space:nowrap;vertical-align:top;border-top:1px solid #e2e8f0;">Jun 10</td>
     </tr>
   </tbody>
@@ -105,23 +105,23 @@ exports[`renderDigestEmail > matches the sample digest snapshot, covering a cut 
     <tr style="background:#f8fafc;">
       <td colspan="3" style="padding:12px 14px 8px 14px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tbody><tr>
-          <td align="left" style="vertical-align:middle;"><a href="https://x.test/RI/2026/S 0733" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;">RI S 0733</span></a><a href="https://x.test/RI/2026/HB 1240" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;margin-left:6px;">RI HB 1240</span></a></td>
+          <td align="left" style="vertical-align:middle;"><a href="https://x.test/XX/2026/S 0733" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;">XX S 0733</span></a><a href="https://x.test/XX/2026/HB 1240" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;margin-left:6px;">XX HB 1240</span></a></td>
           <td align="right" style="vertical-align:middle;"><span style="display:inline-block;background:#850028;color:#fff;font-size:12px;font-weight:600;padding:3px 10px;border-radius:4px;white-space:nowrap;">High priority</span></td>
         </tr></tbody></table>
       </td>
     </tr>
     <tr style="background:#f8fafc;">
-      <td colspan="3" style="padding:2px 14px 4px 14px;font-family:'Source Serif 4', Georgia, serif;font-size:14px;color:#0f172a;font-weight:700;line-height:1.35;"><a href="https://x.test/RI/2026/S 0733" style="color:inherit;text-decoration:none;">Early Voting Site Requirements</a></td>
+      <td colspan="3" style="padding:2px 14px 4px 14px;font-family:'Source Serif 4', Georgia, serif;font-size:14px;color:#0f172a;font-weight:700;line-height:1.35;"><a href="https://x.test/XX/2026/S 0733" style="color:inherit;text-decoration:none;">Early Voting Site Requirements</a></td>
     </tr>
     <tr style="background:#f8fafc;"><td colspan="3" style="padding:0 14px 10px 14px;font-size:12px;color:#5e697d;font-family:'Source Serif 4', Georgia, serif;line-height:1.45;"><p style="margin:0;">Sets minimum hours and staffing for early voting sites in every county.</p></td></tr>
     <tr style="background:#f8fafc;">
       <td width="30" style="padding:9px 0 8px 14px;vertical-align:top;border-top:1px solid #e2e8f0;"><img src="https://x.test/email-icons/arrow_forward__5e697d.png" width="14" height="14" alt="" style="display:block;border:0;"></td>
-      <td style="width:100%;padding:8px 8px 8px 6px;font-size:12px;color:#475569;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.4;border-top:1px solid #e2e8f0;"><a href="https://x.test/RI/2026/HB 1240#section-actions" style="color:inherit;text-decoration:none;">HB 1240: Action: Passed House committee</a></td>
+      <td style="width:100%;padding:8px 8px 8px 6px;font-size:12px;color:#475569;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.4;border-top:1px solid #e2e8f0;"><a href="https://x.test/XX/2026/HB 1240#section-actions" style="color:inherit;text-decoration:none;">HB 1240: Action: Passed House committee</a></td>
       <td align="right" style="padding:8px 14px 8px 0;font-size:12px;color:#667386;white-space:nowrap;vertical-align:top;border-top:1px solid #e2e8f0;">Jun 10</td>
     </tr>
 <tr style="background:#f8fafc;">
       <td width="30" style="padding:9px 0 8px 14px;vertical-align:top;border-top:1px solid #e2e8f0;"><img src="https://x.test/email-icons/arrow_forward__5e697d.png" width="14" height="14" alt="" style="display:block;border:0;"></td>
-      <td style="width:100%;padding:8px 8px 8px 6px;font-size:12px;color:#475569;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.4;border-top:1px solid #e2e8f0;"><a href="https://x.test/RI/2026/S 0733#section-actions" style="color:inherit;text-decoration:none;">S 0733: Action: Reported from committee</a></td>
+      <td style="width:100%;padding:8px 8px 8px 6px;font-size:12px;color:#475569;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.4;border-top:1px solid #e2e8f0;"><a href="https://x.test/XX/2026/S 0733#section-actions" style="color:inherit;text-decoration:none;">S 0733: Action: Reported from committee</a></td>
       <td align="right" style="padding:8px 14px 8px 0;font-size:12px;color:#667386;white-space:nowrap;vertical-align:top;border-top:1px solid #e2e8f0;">Jun 10</td>
     </tr>
   </tbody>
@@ -139,13 +139,13 @@ exports[`renderDigestEmail > matches the sample digest snapshot, covering a cut 
     <tr style="background:#f8fafc;">
       <td colspan="3" style="padding:12px 14px 8px 14px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tbody><tr>
-          <td align="left" style="vertical-align:middle;"><a href="https://x.test/RI/2026/HB 1602" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;">RI HB 1602</span></a></td>
-          <td align="right" style="vertical-align:middle;"><a href="https://x.test/RI/2026/HB 1602" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:12px;font-weight:600;padding:3px 10px;border-radius:4px;white-space:nowrap;">New · Set priority</span></a></td>
+          <td align="left" style="vertical-align:middle;"><a href="https://x.test/XX/2026/HB 1602" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;">XX HB 1602</span></a></td>
+          <td align="right" style="vertical-align:middle;"><a href="https://x.test/XX/2026/HB 1602" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:12px;font-weight:600;padding:3px 10px;border-radius:4px;white-space:nowrap;">New · Set priority</span></a></td>
         </tr></tbody></table>
       </td>
     </tr>
     <tr style="background:#f8fafc;">
-      <td colspan="3" style="padding:2px 14px 4px 14px;font-family:'Source Serif 4', Georgia, serif;font-size:14px;color:#0f172a;font-weight:700;line-height:1.35;"><a href="https://x.test/RI/2026/HB 1602" style="color:inherit;text-decoration:none;">Automatic voter registration at the DMV</a></td>
+      <td colspan="3" style="padding:2px 14px 4px 14px;font-family:'Source Serif 4', Georgia, serif;font-size:14px;color:#0f172a;font-weight:700;line-height:1.35;"><a href="https://x.test/XX/2026/HB 1602" style="color:inherit;text-decoration:none;">Automatic voter registration at the DMV</a></td>
     </tr>
     <tr style="background:#f8fafc;"><td colspan="3" style="padding:0 14px 10px 14px;font-size:12px;color:#5e697d;font-family:'Source Serif 4', Georgia, serif;line-height:1.45;"><p style="margin:0;">Registers eligible residents to vote automatically when they get or renew a license, unless they opt out.</p></td></tr>
   </tbody>
@@ -156,15 +156,15 @@ exports[`renderDigestEmail > matches the sample digest snapshot, covering a cut 
     <tr style="background:#f8fafc;">
       <td colspan="3" style="padding:12px 14px 8px 14px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tbody><tr>
-          <td align="left" style="vertical-align:middle;"><a href="https://x.test/RI/2026/S 0712" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;">RI S 0712</span></a></td>
-          <td align="right" style="vertical-align:middle;"><a href="https://x.test/RI/2026/S 0712" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:12px;font-weight:600;padding:3px 10px;border-radius:4px;white-space:nowrap;">New · Set priority</span></a></td>
+          <td align="left" style="vertical-align:middle;"><a href="https://x.test/XX/2026/S 0712" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;">XX S 0712</span></a></td>
+          <td align="right" style="vertical-align:middle;"><a href="https://x.test/XX/2026/S 0712" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:12px;font-weight:600;padding:3px 10px;border-radius:4px;white-space:nowrap;">New · Set priority</span></a></td>
         </tr></tbody></table>
       </td>
     </tr>
     <tr style="background:#f8fafc;">
-      <td colspan="3" style="padding:2px 14px 4px 14px;font-family:'Source Serif 4', Georgia, serif;font-size:14px;color:#0f172a;font-weight:700;line-height:1.35;"><a href="https://x.test/RI/2026/S 0712" style="color:inherit;text-decoration:none;">Ranked-choice voting for municipal elections</a></td>
+      <td colspan="3" style="padding:2px 14px 4px 14px;font-family:'Source Serif 4', Georgia, serif;font-size:14px;color:#0f172a;font-weight:700;line-height:1.35;"><a href="https://x.test/XX/2026/S 0712" style="color:inherit;text-decoration:none;">Ranked-choice voting for municipal elections</a></td>
     </tr>
-    <tr style="background:#f8fafc;"><td colspan="3" style="padding:0 14px 10px 14px;font-size:12px;color:#5e697d;font-family:'Source Serif 4', Georgia, serif;line-height:1.45;"><p style="margin:0;">Lets cities and towns adopt ranked-choice voting for local races by a vote of the governing body or a ballot question, with the state paying for voter education and for new tabulation software. The bill sets a schedule for pilot elections, requires clear ballot instructions in every language the municipality already…</p><p style="margin:6px 0 0 0;font-family:system-ui,sans-serif;font-size:12px;"><a href="https://x.test/RI/2026/S 0712" style="color:#2563eb;text-decoration:none;font-weight:600;">Full summary on FloorVote →</a></p></td></tr>
+    <tr style="background:#f8fafc;"><td colspan="3" style="padding:0 14px 10px 14px;font-size:12px;color:#5e697d;font-family:'Source Serif 4', Georgia, serif;line-height:1.45;"><p style="margin:0;">Lets cities and towns adopt ranked-choice voting for local races by a vote of the governing body or a ballot question, with the state paying for voter education and for new tabulation software. The bill sets a schedule for pilot elections, requires clear ballot instructions in every language the municipality already…</p><p style="margin:6px 0 0 0;font-family:system-ui,sans-serif;font-size:12px;"><a href="https://x.test/XX/2026/S 0712" style="color:#2563eb;text-decoration:none;font-weight:600;">Full summary on FloorVote →</a></p></td></tr>
   </tbody>
 </table>
 
@@ -173,13 +173,13 @@ exports[`renderDigestEmail > matches the sample digest snapshot, covering a cut 
     <tr style="background:#f8fafc;">
       <td colspan="3" style="padding:12px 14px 8px 14px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tbody><tr>
-          <td align="left" style="vertical-align:middle;"><a href="https://x.test/RI/2026/HB 1455" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;">RI HB 1455</span></a></td>
-          <td align="right" style="vertical-align:middle;"><a href="https://x.test/RI/2026/HB 1455" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:12px;font-weight:600;padding:3px 10px;border-radius:4px;white-space:nowrap;">New · Set priority</span></a></td>
+          <td align="left" style="vertical-align:middle;"><a href="https://x.test/XX/2026/HB 1455" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;">XX HB 1455</span></a></td>
+          <td align="right" style="vertical-align:middle;"><a href="https://x.test/XX/2026/HB 1455" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:12px;font-weight:600;padding:3px 10px;border-radius:4px;white-space:nowrap;">New · Set priority</span></a></td>
         </tr></tbody></table>
       </td>
     </tr>
     <tr style="background:#f8fafc;">
-      <td colspan="3" style="padding:2px 14px 10px 14px;font-family:'Source Serif 4', Georgia, serif;font-size:14px;color:#0f172a;font-weight:700;line-height:1.35;"><a href="https://x.test/RI/2026/HB 1455" style="color:inherit;text-decoration:none;">Poll worker compensation increase</a></td>
+      <td colspan="3" style="padding:2px 14px 10px 14px;font-family:'Source Serif 4', Georgia, serif;font-size:14px;color:#0f172a;font-weight:700;line-height:1.35;"><a href="https://x.test/XX/2026/HB 1455" style="color:inherit;text-decoration:none;">Poll worker compensation increase</a></td>
     </tr>
     
   </tbody>
