@@ -1629,6 +1629,82 @@ describe('GovInfo texts: stored as rendered XML, with the PDF as the fallback', 
     warn.mockRestore()
   })
 
+  // Instances refetch a bill only when its updated_at moved, and read a text's type from the row, so a refetch that
+  // changes the type has to move it, or the instance keeps calling HTML a PDF (or the reverse).
+  describe('a refetch that changes a stored text\'s type', () => {
+    const STALE = '2020-01-01 00:00:00'
+    const backdate = () => env.DB.prepare('UPDATE bills SET updated_at = ? WHERE bill_id = 9001').bind(STALE).run()
+    const updatedAt = async () => (await env.DB.prepare('SELECT updated_at FROM bills WHERE bill_id = 9001').first<{ updated_at: string }>())!.updated_at
+    const warnQuiet = () => vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    it('moves updated_at and the type, and deletes the old object, when a forced skipFetch refetch turns a PDF into HTML', async () => {
+      const db = drizzle(env.DB, { schema })
+      const warn = warnQuiet()
+      answers(noXml)
+      await ingestMeasure(govBill(), getProvider('govinfo'), makeEnv(), db, ingestOpts)
+      const oldKey = (await row(db))!.r2Key!
+      expect(oldKey).toMatch(/\.pdf$/)
+      await backdate()
+
+      answers(xmlOk)
+      await processIngestorQueue(makeBatch(9001, { skipFetch: true, forceTextRefetch: true }), makeEnv(), db)
+
+      expect((await row(db))!.mime).toBe('text/html')
+      expect(await updatedAt()).not.toBe(STALE)
+      expect(await env.BILLS_BUCKET.get(oldKey)).toBeNull()
+      warn.mockRestore()
+    })
+
+    it('moves updated_at and the type, and deletes the old object, when a forced skipFetch refetch turns HTML back into a PDF', async () => {
+      const db = drizzle(env.DB, { schema })
+      const warn = warnQuiet()
+      answers(xmlOk)
+      await ingestMeasure(govBill(), getProvider('govinfo'), makeEnv(), db, ingestOpts)
+      const oldKey = (await row(db))!.r2Key!
+      expect(oldKey).toMatch(/\.html$/)
+      await backdate()
+
+      answers(noXml)
+      await processIngestorQueue(makeBatch(9001, { skipFetch: true, forceTextRefetch: true }), makeEnv(), db)
+
+      expect((await row(db))!.mime).toBe('application/pdf')
+      expect(await updatedAt()).not.toBe(STALE)
+      expect(await env.BILLS_BUCKET.get(oldKey)).toBeNull()
+      warn.mockRestore()
+    })
+
+    it('moves updated_at when a forced full ingest converts the text', async () => {
+      const db = drizzle(env.DB, { schema })
+      const warn = warnQuiet()
+      answers(noXml)
+      await ingestMeasure(govBill(), getProvider('govinfo'), makeEnv(), db, ingestOpts)
+      const oldKey = (await row(db))!.r2Key!
+      await backdate()
+
+      answers(xmlOk)
+      await ingestMeasure(govBill(), getProvider('govinfo'), makeEnv(), db, { ...ingestOpts, forceTextRefetch: true })
+
+      expect((await row(db))!.mime).toBe('text/html')
+      expect(await updatedAt()).not.toBe(STALE)
+      expect(await env.BILLS_BUCKET.get(oldKey)).toBeNull()
+      warn.mockRestore()
+    })
+
+    it('leaves updated_at alone when a forced refetch stores the same type again', async () => {
+      const db = drizzle(env.DB, { schema })
+      const warn = warnQuiet()
+      answers(noXml)
+      await ingestMeasure(govBill(), getProvider('govinfo'), makeEnv(), db, ingestOpts)
+      await backdate()
+
+      await processIngestorQueue(makeBatch(9001, { skipFetch: true, forceTextRefetch: true }), makeEnv(), db)
+
+      expect((await row(db))!.mime).toBe('application/pdf')
+      expect(await updatedAt()).toBe(STALE)
+      warn.mockRestore()
+    })
+  })
+
   it('asks GovInfo for XML only, never for another provider\'s text', async () => {
     const db = drizzle(env.DB, { schema })
     fetchMock.mockReset()

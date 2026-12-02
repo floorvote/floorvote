@@ -149,11 +149,15 @@ async function processBill(msg: BillMessage, env: Env, db: Db): Promise<void> {
     const named = msg.docIds && new Set(msg.docIds)
     const textsToDownload = named ? billWide.filter(t => named.has(t.docId)) : billWide
 
+    let retyped = false
     for (const t of textsToDownload) {
       if (t.stateLink) {
-        await downloadTextToR2(msg.billId, t.docId, t.stateLink, t.mime ?? 'text/html', provider, env, db, t.textSize, t.textHash)
+        const stored = await downloadTextToR2(msg.billId, t.docId, t.stateLink, t.mime ?? 'text/html', provider, env, db, t.textSize, t.textHash)
+        if (stored && stored.retyped) retyped = true
       }
     }
+    // A text that changed type is a change instances must fetch the bill for, which they do when updated_at moves.
+    if (retyped) await db.update(bills).set({ updatedAt: nowDb() }).where(eq(bills.billId, msg.billId))
 
     await notifyTenants(msg.billId, env, db, nowDb(), forceMetadata, forceAI, [], undefined, interactive, msg.matchProvenance)
     return
@@ -292,6 +296,7 @@ export async function ingestMeasure(
   let textHashChanged = false
   // Documents fetched again for a changed hash, and those whose old hash stays because that failed.
   const refetchedDocs = new Set<number>()
+  let retypedTexts = false
   const keptHashes = new Map<number, string>()
   // A refetch that failed with attempts left: the bill's stored change hash is cleared, so the next sync pass queues it again.
   let holdBackChangeHash = false
@@ -613,9 +618,12 @@ export async function ingestMeasure(
     const stored = await db.select({ r2Key: billTexts.r2Key })
       .from(billTexts).where(eq(billTexts.docId, t.doc_id)).get()
     if ((forceTextRefetch || !stored?.r2Key) && t.state_link && !refetchedDocs.has(t.doc_id) && !keptHashes.has(t.doc_id)) {
-      await downloadTextToR2(bill.bill_id, t.doc_id, t.state_link, t.mime, provider, env, db, t.text_size ?? null, t.text_hash ?? null)
+      const got = await downloadTextToR2(bill.bill_id, t.doc_id, t.state_link, t.mime, provider, env, db, t.text_size ?? null, t.text_hash ?? null)
+      if (got && got.retyped) retypedTexts = true
     }
   }
+  // The bill row is written before its texts, so a text that changed type moves updated_at now (see downloadTextToR2).
+  if (retypedTexts) await db.update(bills).set({ updatedAt: now }).where(eq(bills.billId, bill.bill_id))
 
   // Upsert supplements
   for (const s of bill.supplements ?? []) {
@@ -891,7 +899,7 @@ async function downloadTextToR2(
   declaredHash: string | null = null,
   /** A refetch for a changed hash: the copy goes under a key naming it, and the row takes the hash with the key. */
   newVersion: string | null = null,
-): Promise<boolean> {
+): Promise<false | { retyped: boolean }> {
   let mime = declaredMime
   const attemptedAt = nowDb()
 
@@ -983,6 +991,7 @@ async function downloadTextToR2(
       .where(eq(billTexts.docId, docId))
     return false
   }
+  const before = await db.select({ r2Key: billTexts.r2Key }).from(billTexts).where(eq(billTexts.docId, docId)).get()
 
   // Server often omits charset; sniff from HTML meta tag so browsers decode correctly
   if (ext === 'html' && !contentType.includes('charset')) {
@@ -1000,7 +1009,13 @@ async function downloadTextToR2(
       ...(provider.fetchPreferredText ? (ext === 'pdf' ? { mime: 'application/pdf', mimeId: 2 } : { mime: 'text/html', mimeId: 1 }) : {}),
     })
     .where(eq(billTexts.docId, docId))
-  return true
+  // A copy of another type than the one stored (HTML for a PDF, or the reverse) lives under another key: the old
+  // object is orphaned once the row points at the new one, and instances, which read the type from the row, must
+  // fetch the bill again to hear of it.
+  const extOf = (key: string) => /\.pdf$/.test(key) ? 'pdf' : 'html'
+  const retyped = !!before?.r2Key && extOf(before.r2Key) !== ext
+  if (before?.r2Key && before.r2Key !== r2Key) await env.BILLS_BUCKET.delete(before.r2Key).catch(() => {})
+  return { retyped }
 }
 
 /**
