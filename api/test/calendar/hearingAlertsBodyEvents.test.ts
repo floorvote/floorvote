@@ -78,6 +78,13 @@ async function postedMeeting(o: Body = {}, c: Change = { type: 'added' }, billId
 }
 const control = () => postedMeeting({ description: 'Control meeting' }, { type: 'added' }, undefined)
 
+/** The capabilities the instance cached at an earlier sync: these states had body events then. */
+const knowBodyEvents = (states: string[], ageMs = 0) =>
+  db().insert(associationConfig).values({
+    key: 'state_capabilities',
+    value: JSON.stringify({ data: Object.fromEntries(states.map(st => [st, { bodyEvents: true, deadlines: true }])), cachedAt: new Date(Date.now() - ageMs).toISOString() }),
+  })
+
 beforeEach(async () => {
   await clearDb()
   resetMail()
@@ -287,6 +294,7 @@ describe('a meeting that is also a bill\'s own hearing entry', () => {
     const b = await seedBill({ billNumber: 'SB 12', state: 'DC', priority: 'high', externalId: handle, session: '2026 Regular Session', sessionSlug: '2026' })
     const identity = 'hearing|2026-12-02|public hearing on sb 12'
     await db().insert(associationConfig).values({ key: 'state_coverage', value: '["DC"]' })
+    await knowBodyEvents(['DC'])
     await hearingEntry(b, null)
     await db().update(calendarEvents).set({ uid: hearingUid(handle, identity, env.TENANT_ID) }).where(eq(calendarEvents.billId, b))
     const event: CentralBodyEvent = {
@@ -427,6 +435,7 @@ describe('body event changes the sync records', () => {
   afterEach(() => vi.unstubAllGlobals())
   beforeEach(async () => {
     await db().insert(associationConfig).values({ key: 'state_coverage', value: '["DC"]' })
+    await knowBodyEvents(['DC'])
     current = [event()]
     stubFetch(async () => new Response(JSON.stringify({ capabilities: { DC: { bodyEvents: true, deadlines: true } }, events: current }), { headers: { 'content-type': 'application/json' } }))
   })
@@ -461,12 +470,13 @@ describe('body event changes the sync records', () => {
     expect((await changes()).map(c => [c.type, c.date, c.time])).toEqual([['added', '2026-12-02', '09:00'], ['cancelled', '2026-12-02', '09:00'], ['added', '2026-12-02', '09:00']])
   })
 
-  it('writes a cancelled change for an event central stops sending while the state still has body events', async () => {
+  it('marks an event central stops sending cancelled and writes no change, since central never really cancels by leaving one out', async () => {
     current = [event(), event({ uid: 'council-101@lims.test', eventHash: 'x' })]
     await sync()
     current = [event()]
     await sync()
-    expect((await changes()).filter(c => c.type === 'cancelled')).toEqual([{ eventUid: 'council-101@lims.test', type: 'cancelled', date: '2026-12-02', time: '09:00', prevDate: null, prevTime: null, billIds: null }])
+    expect(await db().select().from(calendarEvents).where(eq(calendarEvents.uid, 'council-101@lims.test')).get()).toMatchObject({ status: 'cancelled', sequence: 1 })
+    expect((await changes()).filter(c => c.type === 'cancelled')).toEqual([])
   })
 
   it('writes nothing for an event cancelled before the instance ever had it', async () => {
@@ -622,6 +632,124 @@ describe('a bill joining the agenda of a meeting that also moves or is cancelled
   })
 })
 
+describe('a state gaining or losing body events', () => {
+  const US_HANDLE = 'legiscan:4001'
+  let current: CentralBodyEvent[]
+  let states: string[]
+  const event = (o: Partial<CentralBodyEvent> = {}): CentralBodyEvent => ({
+    uid: 'congress-1@govinfo.test', state: 'US', kind: 'hearing', type: 'Hearing', date: '2026-12-02', time: '09:00', timezone: 'America/New_York',
+    committee: { committeeId: 'HSAP', name: 'Committee on Appropriations' }, jointWith: null, location: 'Room 2359', title: 'Appropriations hearing',
+    agenda: [{ topic: 'A bill', billNumber: 'H.R. 1' }], url: null, eventHash: 'u1', cancelled: false, bills: [US_HANDLE], covers: [], ...o,
+  })
+  const dcEvent = (o: Partial<CentralBodyEvent> = {}) => event({ uid: 'council-1@lims.test', state: 'DC', bills: ['legiscan:4002'], title: 'DC roundtable', eventHash: 'd1', ...o })
+  const sync = () => syncBodyEvents(env as any, db())
+  const changes = async () => (await db().select().from(bodyEventChanges).all()).map(c => `${c.eventUid}:${c.type}`).sort()
+  const stored = (uid: string) => db().select().from(calendarEvents).where(eq(calendarEvents.uid, uid)).get()
+  afterEach(() => vi.unstubAllGlobals())
+  beforeEach(async () => {
+    states = ['DC', 'US']
+    current = []
+    await db().insert(associationConfig).values({ key: 'state_coverage', value: '["DC","US"]' })
+    await seedBill({ billNumber: 'H.R. 1', state: 'US', priority: 'high', externalId: US_HANDLE, session: '119th Congress', sessionSlug: '119' })
+    await seedBill({ billNumber: 'B26-1', state: 'DC', priority: 'high', externalId: 'legiscan:4002', session: '2026 Regular Session', sessionSlug: '2026' })
+    stubFetch(async () => new Response(JSON.stringify({
+      capabilities: Object.fromEntries(states.map(st => [st, { bodyEvents: true, deadlines: true }])), events: current,
+    }), { headers: { 'content-type': 'application/json' } }))
+  })
+
+  it('records the first events of a gained state without a change, while a new event of a state it already had still writes one', async () => {
+    await knowBodyEvents(['DC'])
+    current = [event(), dcEvent()]
+    await sync()
+    expect(await changes()).toEqual(['council-1@lims.test:added'])
+    expect(await stored('congress-1@govinfo.test')).toMatchObject({ source: 'body', status: 'confirmed' })
+    expect((await db().select().from(calendarEventBills).all()).length).toBe(2)
+    await db().update(bodyEventChanges).set({ createdAt: RECORDED })
+    await run()
+    expect(onlySubject()).toBe('Hearing tomorrow: B26-1')
+  })
+
+  it('records a new instance\'s first sync without any change, and sends no email', async () => {
+    current = [event(), dcEvent()]
+    await sync()
+    expect(await changes()).toEqual([])
+    expect(await db().select().from(calendarEvents).all()).toHaveLength(2)
+    await run()
+    expect(sent()).toEqual([])
+  })
+
+  it('writes changes from the sync after the gain: a new meeting, a move, and a bill joining', async () => {
+    await knowBodyEvents(['DC'])
+    current = [event()]
+    await sync()
+    expect(await changes()).toEqual([])
+    const other = await seedBill({ billNumber: 'H.R. 2', state: 'US', priority: 'high', externalId: 'legiscan:4003', session: '119th Congress', sessionSlug: '119' })
+    current = [event({ date: '2026-12-03', eventHash: 'u2', bills: [US_HANDLE, 'legiscan:4003'] }), event({ uid: 'congress-2@govinfo.test', eventHash: 'v1' })]
+    await sync()
+    expect(await changes()).toEqual(['congress-1@govinfo.test:agenda', 'congress-1@govinfo.test:moved', 'congress-2@govinfo.test:added'])
+    expect(other).toBeTruthy()
+  })
+
+  it('records a state that was removed and added back without a change', async () => {
+    await knowBodyEvents(['DC', 'US'])
+    current = [event(), dcEvent()]
+    await sync()
+    expect(await changes()).toEqual(['congress-1@govinfo.test:added', 'council-1@lims.test:added'])
+    await db().delete(bodyEventChanges)
+    states = ['DC']
+    current = [dcEvent()]
+    await sync()
+    expect(await stored('congress-1@govinfo.test')).toMatchObject({ status: 'cancelled' })
+    states = ['DC', 'US']
+    current = [event({ eventHash: 'u2' }), dcEvent()]
+    await sync()
+    expect(await stored('congress-1@govinfo.test')).toMatchObject({ status: 'confirmed' })
+    expect(await changes()).toEqual([])
+    await run()
+    expect(sent()).toEqual([])
+  })
+
+  it('records the return of the only body-event state, whose events were deleted, without a change', async () => {
+    await knowBodyEvents(['US'])
+    states = ['US']
+    current = [event()]
+    await sync()
+    await db().delete(bodyEventChanges)
+    states = []
+    current = []
+    await db().delete(associationConfig).where(eq(associationConfig.key, 'state_capabilities'))
+    await knowBodyEvents(['US'])
+    await sync()
+    expect(await stored('congress-1@govinfo.test')).toBeUndefined()
+    // The cache now says no state has body events, and is old enough that the next sync asks.
+    await db().update(associationConfig).set({ value: JSON.stringify({ data: {}, cachedAt: '2020-01-01T00:00:00.000Z' }) }).where(eq(associationConfig.key, 'state_capabilities'))
+    states = ['US']
+    current = [event()]
+    await sync()
+    expect(await stored('congress-1@govinfo.test')).toMatchObject({ status: 'confirmed' })
+    expect(await changes()).toEqual([])
+  })
+
+  it('sends no email when a state leaves coverage while another keeps body events, and still sends a real cancellation', async () => {
+    await knowBodyEvents(['DC', 'US'])
+    current = [event(), dcEvent()]
+    await sync()
+    await db().delete(bodyEventChanges)
+    states = ['DC']
+    current = [dcEvent()]
+    await sync()
+    expect(await stored('congress-1@govinfo.test')).toMatchObject({ status: 'cancelled' })
+    await run()
+    expect(sent()).toEqual([])
+    // A cancellation central sends as a status still alerts.
+    current = [dcEvent({ cancelled: true, eventHash: 'd2' })]
+    await sync()
+    await db().update(bodyEventChanges).set({ createdAt: RECORDED })
+    await run()
+    expect(onlySubject()).toBe('Hearing cancelled: B26-1')
+  })
+})
+
 describe('writing a body event and its change together', () => {
   const HANDLE = 'legiscan:555'
   const OTHER = 'legiscan:556'
@@ -639,6 +767,7 @@ describe('writing a body event and its change together', () => {
   afterEach(async () => { vi.unstubAllGlobals(); await heal() })
   beforeEach(async () => {
     await db().insert(associationConfig).values({ key: 'state_coverage', value: '["DC"]' })
+    await knowBodyEvents(['DC'])
     current = [event()]
     stubFetch(async () => new Response(JSON.stringify({ capabilities: { DC: { bodyEvents: true, deadlines: true } }, events: current }), { headers: { 'content-type': 'application/json' } }))
   })
@@ -669,7 +798,7 @@ describe('writing a body event and its change together', () => {
     expect(await changes()).toEqual(['added', 'moved'])
   })
 
-  it('leaves a cancelled event confirmed when its change fails, and one central stops sending', async () => {
+  it('leaves a cancelled event confirmed when its change fails', async () => {
     current = [event(), event({ uid: 'council-201@lims.test', eventHash: 'x' })]
     await sync()
     current = [event({ cancelled: true, eventHash: 'h2' }), event({ uid: 'council-201@lims.test', eventHash: 'x' })]
@@ -680,10 +809,6 @@ describe('writing a body event and its change together', () => {
     await sync()
     expect(await row()).toMatchObject({ status: 'cancelled' })
     expect(await changes()).toEqual(['added', 'added', 'cancelled'])
-    current = [event({ cancelled: true, eventHash: 'h2' })]
-    await failChanges('cancelled')
-    await expect(sync()).rejects.toThrow()
-    expect(await db().select().from(calendarEvents).where(eq(calendarEvents.uid, 'council-201@lims.test')).get()).toMatchObject({ status: 'confirmed' })
   })
 
   it('records the bills that joined an agenda, only those, and nothing for a bill taken off', async () => {
