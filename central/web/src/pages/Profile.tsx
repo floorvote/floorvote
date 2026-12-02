@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { PageTitle } from '../components/PageTitle'
-import { Section } from '../components/Section'
 import { useAuth } from '../lib/auth'
 
 type ProfileData = { email: string; name: string; title: string }
@@ -10,7 +9,7 @@ type ProfileData = { email: string; name: string; title: string }
 const labelStyle = { display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--muted)', marginBottom: 4 } as const
 const inputStyle = {
   display: 'block', width: '100%', padding: '8px 12px', fontSize: 14, borderRadius: 6,
-  border: '1px solid #cbd5e1', color: 'var(--fg)', boxSizing: 'border-box' as const,
+  border: '1px solid var(--border)', color: 'var(--fg)', boxSizing: 'border-box' as const,
 }
 
 export default function Profile() {
@@ -21,6 +20,8 @@ export default function Profile() {
   const [loaded, setLoaded] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (savedTimer.current) clearTimeout(savedTimer.current) }, [])
   const [err, setErr] = useState<string | null>(null)
 
   useEffect(() => {
@@ -35,6 +36,8 @@ export default function Profile() {
     try {
       const p = await api<ProfileData>('/admin/dash/profile', { method: 'PUT', body: JSON.stringify({ name, title }) })
       setName(p.name); setTitle(p.title); setSaved(true); setFooterName(p.name)
+      if (savedTimer.current) clearTimeout(savedTimer.current)
+      savedTimer.current = setTimeout(() => setSaved(false), 2000)
     } catch (e: any) {
       setErr(e?.message ?? 'Save failed')
     } finally {
@@ -52,34 +55,32 @@ export default function Profile() {
         updates its copy, so you appear the same way everywhere. The title also marks you as operator
         staff, for example "Operator support."
       </p>
-      <div style={{ maxWidth: 560 }}>
-        <Section title="Your details">
-          <div style={{ padding: 20 }}>
-            <div data-field="email" style={{ marginBottom: 20 }}>
-              <span style={labelStyle}>Email</span>
-              <div style={{ fontSize: 14, overflowWrap: 'anywhere' }}>{email}</div>
-            </div>
-            <div data-field="name" style={{ marginBottom: 20 }}>
-              <label htmlFor="profile-name" style={labelStyle}>Name</label>
-              <input id="profile-name" style={inputStyle} value={name} maxLength={100} placeholder="Your name"
-                onChange={e => { setName(e.target.value); setSaved(false) }} />
-            </div>
-            <div data-field="title" style={{ marginBottom: 20 }}>
-              <label htmlFor="profile-title" style={labelStyle}>Title</label>
-              <input id="profile-title" style={inputStyle} value={title} maxLength={200} placeholder="Operator support"
-                onChange={e => { setTitle(e.target.value); setSaved(false) }} />
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-              <button type="button" onClick={save} disabled={saving}
-                style={{ padding: '8px 20px', fontSize: 14, fontWeight: 500, borderRadius: 6, cursor: 'pointer',
-                  border: 'none', background: 'var(--accent)', color: 'white', opacity: saving ? 0.6 : 1 }}>
-                {saving ? 'Saving…' : 'Save'}
-              </button>
-              {saved && <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--success)' }}>Profile saved.</span>}
-              {err && <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--danger)' }}>{err}</span>}
-            </div>
+      <div className="section-card" style={{ maxWidth: 560, padding: 20 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 20 }}>
+          <div data-field="email">
+            <span style={labelStyle}>Email</span>
+            <div style={{ fontSize: 14, overflowWrap: 'anywhere' }}>{email}</div>
           </div>
-        </Section>
+          <div data-field="name">
+            <label htmlFor="profile-name" style={labelStyle}>Name</label>
+            <input id="profile-name" style={inputStyle} value={name} maxLength={100} placeholder="Your name"
+              onChange={e => { setName(e.target.value); setSaved(false) }} />
+          </div>
+        </div>
+        <div data-field="title" style={{ marginBottom: 20 }}>
+          <label htmlFor="profile-title" style={labelStyle}>Title</label>
+          <input id="profile-title" style={{ ...inputStyle, maxWidth: 400 }} value={title} maxLength={200} placeholder="Operator support"
+            onChange={e => { setTitle(e.target.value); setSaved(false) }} />
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+          <button type="button" onClick={save} disabled={saving}
+            style={{ padding: '8px 20px', fontSize: 14, fontWeight: 500, borderRadius: 6, cursor: 'pointer',
+              border: 'none', background: 'var(--accent)', color: 'white', opacity: saving ? 0.6 : 1 }}>
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+          {saved && <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--success)' }}>Profile saved.</span>}
+          {err && <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--danger)' }}>{err}</span>}
+        </div>
       </div>
     </div>
   )

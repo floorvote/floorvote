@@ -52,9 +52,20 @@ export default function Layout() {
         </nav>
         <div style={{ fontSize: 12, color: 'var(--muted)', paddingTop: 12 }}>
           <div style={{ color: 'var(--fg)', overflowWrap: 'anywhere' }}>{identity?.name?.trim() || identity?.email}</div>
-          <NavLink to="/profile" style={{ display: 'inline-block', marginTop: 6 }}>Profile</NavLink>
-          <br />
-          <button onClick={logout} style={{ marginTop: 6, background: 'transparent', border: 'none', color: 'var(--muted)', cursor: 'pointer', padding: 0 }}>
+          <NavLink
+            to="/profile"
+            style={({ isActive }) => ({
+              display: 'block',
+              marginTop: 6,
+              padding: '6px 12px',
+              borderRadius: 6,
+              color: isActive ? 'white' : 'var(--accent)',
+              background: isActive ? 'var(--accent)' : 'transparent',
+            })}
+          >
+            Profile
+          </NavLink>
+          <button onClick={logout} style={{ display: 'block', marginTop: 6, background: 'transparent', border: 'none', color: 'var(--muted)', cursor: 'pointer', padding: 0 }}>
             Sign out
           </button>
         </div>

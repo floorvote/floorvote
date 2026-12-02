@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const calls: Array<[string, RequestInit | undefined]> = []
@@ -103,5 +103,44 @@ describe('Profile page', () => {
     render(<Profile />)
     expect(screen.getByText('Loading…')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull())
+  })
+})
+
+describe('Profile page: member-app look', () => {
+  it('has no section heading inside the card, only the page title', async () => {
+    render(<Profile />)
+    await screen.findByLabelText('Name')
+    expect(screen.getAllByRole('heading').map(h => h.textContent)).toEqual(['Profile'])
+  })
+
+  it('lays Name and Email in one two-column grid', async () => {
+    const { container } = render(<Profile />)
+    await screen.findByLabelText('Name')
+    const grid = container.querySelector('[data-field="name"]')!.parentElement!
+    expect(grid).toBe(container.querySelector('[data-field="email"]')!.parentElement)
+    expect(grid.style.gridTemplateColumns).toBe('1fr 1fr')
+  })
+
+  it('uses the border token, not a hard-coded color, on the inputs', async () => {
+    render(<Profile />)
+    const input = await screen.findByLabelText('Name')
+    expect(input.getAttribute('style')).not.toMatch(/#cbd5e1|rgb\(203, 213, 225\)/i)
+    expect(input.style.border).toContain('var(--border)')
+  })
+})
+
+describe('Profile page: saved state timing', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it('clears "Profile saved." after two seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    render(<Profile />)
+    const save = await screen.findByRole('button', { name: 'Save' })
+    await act(async () => { save.click() })
+    expect(await screen.findByText('Profile saved.')).toBeInTheDocument()
+    await act(async () => { vi.advanceTimersByTime(1900) })
+    expect(screen.getByText('Profile saved.')).toBeInTheDocument()
+    await act(async () => { vi.advanceTimersByTime(200) })
+    expect(screen.queryByText('Profile saved.')).toBeNull()
   })
 })

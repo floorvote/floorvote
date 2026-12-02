@@ -94,3 +94,19 @@ describe('central Layout footer', () => {
     expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('aria-current', 'page')
   })
 })
+
+describe('central Layout footer layout', () => {
+  it('stacks Profile and Sign out as block elements, with no line break', () => {
+    renderAt()
+    expect(sidebar().querySelector('br')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Profile' })).toHaveStyle({ display: 'block' })
+    expect(screen.getByRole('button', { name: 'Sign out' })).toHaveStyle({ display: 'block' })
+  })
+
+  it('styles the active Profile link like an active sidebar link', () => {
+    renderAt('/profile')
+    const active = screen.getByRole('link', { name: 'Profile' })
+    expect(active.style.background).toBe('var(--accent)')
+    expect(active.style.color).toBe('white')
+  })
+})
