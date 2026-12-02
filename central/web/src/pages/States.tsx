@@ -4,7 +4,7 @@ import { api } from '../lib/api'
 import { DataTable, Column } from '../components/DataTable'
 import { PageTitle } from '../components/PageTitle'
 import { Tabs } from '../components/Tabs'
-import { SessionEditor, SessionSummary, SyncSession } from '../components/SessionEditor'
+import { SessionEditor, SessionSummary, SyncSession, ScheduleDraft } from '../components/SessionEditor'
 import SyncLog from './SyncLog'
 
 type CallCoverage = 'full' | 'partial' | 'none'
@@ -165,9 +165,12 @@ const columns: Column<StateRow>[] = [
 ]
 
 type Sessions = { active: SyncSession[]; sineDie: SyncSession[] }
+type Drafts = Record<number, ScheduleDraft>
 
 /** A state's sessions: a live one with its schedule editor, a concluded one marked as not synced. */
-function StateSessions({ state, sessions, onSaved }: { state: string; sessions: Sessions | null | 'error'; onSaved: () => void }) {
+function StateSessions({ state, sessions, drafts, setDraft, onSaved }: {
+  state: string; sessions: Sessions | null | 'error'; drafts: Drafts; setDraft: (id: number, d: ScheduleDraft | null) => void; onSaved: () => void
+}) {
   if (sessions === 'error') return <div style={{ color: 'var(--danger)' }}>Couldn't load sessions.</div>
   if (sessions === null) return <div style={muted}>Loading…</div>
   const active = sessions.active.filter(s => s.state === state)
@@ -175,7 +178,7 @@ function StateSessions({ state, sessions, onSaved }: { state: string; sessions: 
   if (active.length === 0 && concluded.length === 0) return <div style={muted}>No sessions.</div>
   return (
     <div>
-      {active.map(s => <SessionEditor key={s.sessionId} s={s} onSaved={onSaved} />)}
+      {active.map(s => <SessionEditor key={s.sessionId} s={s} draft={drafts[s.sessionId]} onDraft={d => setDraft(s.sessionId, d)} onSaved={onSaved} />)}
       {concluded.map(s => (
         <div key={s.sessionId} style={{ padding: '10px 0', borderBottom: '1px solid var(--border)' }}>
           <SessionSummary s={s} />
@@ -186,7 +189,7 @@ function StateSessions({ state, sessions, onSaved }: { state: string; sessions: 
   )
 }
 
-function StatesTable() {
+function StatesTable({ drafts, setDraft }: { drafts: Drafts; setDraft: (id: number, d: ScheduleDraft | null) => void }) {
   const [rows, setRows] = useState<StateRow[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [sessions, setSessions] = useState<Sessions | null | 'error'>(null)
@@ -219,7 +222,7 @@ function StatesTable() {
                 isOpen: r => !!open[r.state],
                 onToggle: r => setOpen(prev => ({ ...prev, [r.state]: !prev[r.state] })),
                 label: r => r.state,
-                render: r => <StateSessions state={r.state} sessions={sessions} onSaved={() => { void loadRows(); void loadSessions() }} />,
+                render: r => <StateSessions state={r.state} sessions={sessions} drafts={drafts} setDraft={setDraft} onSaved={() => { void loadRows(); void loadSessions() }} />,
               }}
             />
           )}
@@ -234,6 +237,13 @@ export default function States() {
   const [params, setParams] = useSearchParams()
   // An unknown tab value falls back to the table.
   const tab = params.get('tab') === 'sync-log' ? 'sync-log' : 'states'
+  // Unsaved schedule edits live here, so neither collapsing a row nor the Sync log tab discards them.
+  const [drafts, setDrafts] = useState<Drafts>({})
+  const setDraft = (id: number, d: ScheduleDraft | null) => setDrafts(prev => {
+    const next = { ...prev }
+    if (d) next[id] = d; else delete next[id]
+    return next
+  })
 
   function select(id: string) {
     const next = new URLSearchParams(params)
@@ -246,7 +256,7 @@ export default function States() {
     <div>
       <PageTitle>States</PageTitle>
       <Tabs label="States views" tabs={TABS} active={tab} onChange={select}>
-        {tab === 'sync-log' ? <SyncLog /> : <StatesTable />}
+        {tab === 'sync-log' ? <SyncLog /> : <StatesTable drafts={drafts} setDraft={setDraft} />}
       </Tabs>
     </div>
   )

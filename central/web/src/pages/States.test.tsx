@@ -475,3 +475,42 @@ describe('States page: the health warning\'s link', () => {
     expect(await screen.findByRole('button', { name: 'Expand AA' })).toBeInTheDocument()
   })
 })
+
+describe('States page: unsaved schedule edits survive', () => {
+  const edit = () => fireEvent.click(grid('Full sync hours (ET)').getByRole('button', { name: '0' }))
+  const pressed = () => grid('Full sync hours (ET)').getByRole('button', { name: '0' }).getAttribute('aria-pressed')
+
+  it('across collapsing and expanding the row', async () => {
+    await showSessions([row({ state: 'AA' })], [session()])
+    expand('AA')
+    edit()
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse AA' }))
+    expand('AA')
+    expect(pressed()).toBe('true')
+    expect(screen.getByText('(custom)')).toBeInTheDocument()
+  })
+
+  it('across a trip to the Sync log tab and back', async () => {
+    await showSessions([row({ state: 'AA' })], [session()])
+    expand('AA')
+    edit()
+    fireEvent.click(screen.getByRole('tab', { name: 'Sync log' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'States' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Expand AA' }))
+    expect(await screen.findByText('(custom)')).toBeInTheDocument()
+    expect(pressed()).toBe('true')
+  })
+
+  it('until a save clears the draft', async () => {
+    await showSessions([row({ state: 'AA' })], [session()])
+    expand('AA')
+    edit()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(putCall()).toBeTruthy())
+    // The server now holds the edit.
+    sessionsResponse = async () => ({ active: [session({ fullSyncHours: [0, 5, 13, 23] })], sineDie: [] })
+    fireEvent.click(await screen.findByRole('button', { name: 'Collapse AA' }))
+    expand('AA')
+    expect(screen.queryByText('(custom)')).toBeNull()
+  })
+})

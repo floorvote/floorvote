@@ -26,6 +26,9 @@ export type SyncSession = {
 
 const muted = { color: 'var(--muted)' } as const
 
+/** An unsaved edit of one session's schedule, kept by the page so it outlives the editor. */
+export type ScheduleDraft = { full: number[]; raw: number[]; enabled: boolean }
+
 /** The session's name, years, bill count, and last sync, shared by live and concluded sessions. */
 export function SessionSummary({ s }: { s: SyncSession }) {
   const bills = `${s.billCount.toLocaleString()} bill${s.billCount === 1 ? '' : 's'}`
@@ -74,10 +77,19 @@ function HourGrid({ label, value, onChange }: { label: string; value: number[]; 
  * The schedule editor for one live session: full and raw sync hours, the enabled switch, and presets.
  * It keeps its own edit, so a failed save shows the error and leaves the edit in place.
  */
-export function SessionEditor({ s, onSaved }: { s: SyncSession; onSaved: () => void }) {
-  const [full, setFull] = useState<number[]>(s.fullSyncHours)
-  const [raw, setRaw] = useState<number[]>(s.rawSyncHours)
-  const [enabled, setEnabled] = useState<boolean>(s.syncEnabled)
+export function SessionEditor({ s, draft, onDraft, onSaved }: {
+  s: SyncSession
+  /** The unsaved edit, if any; the page owns it so collapsing the row or leaving the tab keeps it. */
+  draft?: ScheduleDraft
+  onDraft: (d: ScheduleDraft | null) => void
+  onSaved: () => void
+}) {
+  const full = draft?.full ?? s.fullSyncHours
+  const raw = draft?.raw ?? s.rawSyncHours
+  const enabled = draft?.enabled ?? s.syncEnabled
+  const setFull = (f: number[]) => onDraft({ full: f, raw, enabled })
+  const setRaw = (r: number[]) => onDraft({ full, raw: r, enabled })
+  const setEnabled = (e: boolean) => onDraft({ full, raw, enabled: e })
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const presets = presetsFor(s)
@@ -86,7 +98,7 @@ export function SessionEditor({ s, onSaved }: { s: SyncSession; onSaved: () => v
   function applyPreset(id: string) {
     const p = presets.find(p => p.id === id)
     if (!p) return
-    setFull(p.full); setRaw(p.raw)
+    onDraft({ full: p.full, raw: p.raw, enabled })
   }
 
   async function save() {
@@ -96,6 +108,7 @@ export function SessionEditor({ s, onSaved }: { s: SyncSession; onSaved: () => v
         method: 'PUT',
         body: JSON.stringify({ fullSyncHoursEt: full, rawSyncHoursEt: raw, syncEnabled: enabled }),
       })
+      onDraft(null)
       onSaved()
     } catch (e: any) {
       setErr(e?.message ?? 'Save failed')
