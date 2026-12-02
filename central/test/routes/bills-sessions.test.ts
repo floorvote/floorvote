@@ -18,7 +18,7 @@ async function seedSessions() {
       stateId: 39,
       yearStart: 2025,
       yearEnd: 2026,
-      sessionName: 'Rhode Island 2025-2026 Regular Session',
+      sessionName: 'Example State 2025-2026 Regular Session',
       sessionTitle: 'Regular Session',
     },
     {
@@ -27,7 +27,7 @@ async function seedSessions() {
       stateId: 39,
       yearStart: 2023,
       yearEnd: 2024,
-      sessionName: 'Rhode Island 2023-2024 Regular Session',
+      sessionName: 'Example State 2023-2024 Regular Session',
       sessionTitle: 'Regular Session',
     },
     {
@@ -82,7 +82,7 @@ describe('GET /bills/sessions', () => {
     const session = (body.sessions as Array<Record<string, unknown>>).find(s => s.sessionId === 1)
     expect(session).toMatchObject({
       sessionId: 1,
-      sessionName: 'Rhode Island 2025-2026 Regular Session',
+      sessionName: 'Example State 2025-2026 Regular Session',
       state: 'RI',
       yearStart: 2025,
       yearEnd: 2026,

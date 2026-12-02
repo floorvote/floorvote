@@ -235,7 +235,7 @@ describe('Export API', () => {
       const db = env.DB
       const rows: [string, string][] = [
         // user-facing — should be exported
-        ['association_name', '"RI Clerks"'],
+        ['association_name', '"Lakeshore Clerks"'],
         ['keywords', '["election"]'],
         ['tag_taxonomy', '[]'],
         // secret / internal / dead — should NOT be exported

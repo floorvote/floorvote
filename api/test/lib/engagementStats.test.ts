@@ -154,6 +154,7 @@ describe('computeEngagementStats bills_ai_stalled', () => {
       billNumber: `H${id}`,
       title: `t${id}`,
       state: 'RI',
+      matchType: 'keyword',
       ...overrides,
     } as typeof schema.bills.$inferInsert)
   }
@@ -161,7 +162,7 @@ describe('computeEngagementStats bills_ai_stalled', () => {
   it('reports bills stalled in AI analysis', async () => {
     const twoHoursAgo = new Date(Date.now() - 2 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ')
     const oneHourAgo = new Date(Date.now() - 1 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ')
-    await seedBill('a', { aiAttemptedAt: twoHoursAgo, aiProcessedAt: null })
+    await seedBill('a', { aiAttemptedAt: twoHoursAgo, aiProcessedAt: null, matchType: 'keyword' })
     await seedBill('b', { aiAttemptedAt: twoHoursAgo, aiProcessedAt: oneHourAgo }) // succeeded
     await seedBill('c', { aiAttemptedAt: twoHoursAgo, aiSkipReason: 'pdf_too_large' }) // permanent skip
     const db = getDb(env.DB)
@@ -179,7 +180,7 @@ describe('computeEngagementStats bills_ai_stalled', () => {
     // ~30h old: 30 * 3600 - 60s, so a floor lands on 29 rather than rounding to 30.
     // Deliberately just under the hour boundary to prove this floors, not rounds.
     const thirtyHoursAgo = new Date(Date.now() - (30 * 3600 - 60) * 1000).toISOString().slice(0, 19).replace('T', ' ')
-    await seedBill('d', { aiAttemptedAt: thirtyHoursAgo, aiProcessedAt: null })
+    await seedBill('d', { aiAttemptedAt: thirtyHoursAgo, aiProcessedAt: null, matchType: 'keyword' })
     const db = getDb(env.DB)
     const stats = await computeEngagementStats(db)
     expect(stats.bills_ai_stalled_oldest_hours).toBe(29)

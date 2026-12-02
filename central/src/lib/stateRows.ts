@@ -5,6 +5,7 @@ import { isSnapshotProvider } from '../cron/sync-snapshots'
 import { providerCapabilities } from './capabilities'
 import { monthStartDb } from './legiscanBudget'
 import { providerConfigured } from './providerRouting'
+import { loadStateSyncHealth } from './syncHealth'
 import { DEFAULT_RAW_HOURS_ET, decideMode, defaultFullHours, getCurrentEtHour } from './sync-schedule'
 import type { Db, Env } from '../types'
 
@@ -31,9 +32,6 @@ export const CALL_LOGGING: Record<string, CallCoverage> = {
   mga: 'none',
   govinfo: 'none',
 }
-
-/** A state with no read in this long is flagged. */
-const STALE_MS = 48 * 60 * 60 * 1000
 
 export interface StateRow {
   state: string
@@ -65,7 +63,7 @@ export interface StateRow {
     override: boolean
     lastRead: string | null
     nextRead: string | null
-    /** No read in 48 hours, or none at all. */
+    /** The sync health rule (lib/syncHealth.ts), the one the health endpoint warns on: only a state the sync runs can be stale. */
     stale: boolean
     /**
      * The last pass the sync log holds for the owner: when it ran, whether it finished or failed (with
@@ -160,6 +158,9 @@ export async function loadStateRows(db: Db, env: Env, now: Date = new Date()): P
   // The latest cutover not undone, per state: what planUndo undoes.
   const latestCutover = new Map<string, typeof allCutovers[number]>()
   for (const c of allCutovers) if (!latestCutover.has(c.state)) latestCutover.set(c.state, c)
+
+  // Stale comes from the one health rule, so this page and the health endpoint never disagree.
+  const syncHealth = await loadStateSyncHealth(db, now.getTime())
 
   // Moved bills, and how many of them an instance tracks: an owner that
   // full-ingests every bill (`ingestAll`) queues each one's first ingest, and
@@ -256,7 +257,7 @@ export async function loadStateRows(db: Db, env: Env, now: Date = new Date()): P
         override: active.some(s => s.fullSyncHoursEt !== null || s.rawSyncHoursEt !== null),
         lastRead,
         nextRead: nextRead(active, provider, snapshot, now),
-        stale: !lastRead || now.getTime() - new Date(lastRead).getTime() > STALE_MS,
+        stale: syncHealth.get(state)?.unhealthy ?? false,
         lastPass: pass ? { at: iso(pass.synced_at), status: pass.status, error: pass.error, billsChecked: pass.bills_checked, billsChanged: pass.bills_changed, billsQueued: pass.bills_queued } : null,
       },
       waitingFirstIngest: (provider?.ingestAll ? waiting.get(state)?.all : waiting.get(state)?.tracked) ?? 0,

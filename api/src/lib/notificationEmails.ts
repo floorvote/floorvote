@@ -17,7 +17,7 @@ const isWeekday = (v: unknown): v is number => typeof v === 'number' && Number.i
 
 /**
  * The admin's one switch for notification emails. On unless saved as false, so a value that can't be read counts as on.
- * Off stops the email digest, the week ahead email, and the emails for mentions and replies. Sign-in links, invites,
+ * Off stops the email digest, the week ahead email, hearing alerts, and the emails for mentions and replies. Sign-in links, invites,
  * email-change confirmations, and operator and outage alerts keep sending.
  */
 export async function notificationEmailsEnabled(db: AppDb): Promise<boolean> {
