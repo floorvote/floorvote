@@ -17,6 +17,7 @@ import { toHandle } from './billHandle'
 import { nowDb } from './dbTime'
 import type { Db, Env } from '../types'
 import { errorText } from '../../../shared/errorText'
+import { firstFreeSlug, sessionToSlug } from '../../../shared/sessionSlug'
 
 /**
  * Cutovers (#296): moving a state that instances already track from its
@@ -137,6 +138,33 @@ export interface CutoverPlan {
   oldBillCount: number
   /** Ids the plan handed out for keys with no central id yet, which the cutover mints. */
   provisional: Map<number, { kind: string; key: string }>
+  /** The new provider's session slugs and the old sessions that give theirs up (see `planSlugs`). */
+  slugs: SlugPlan
+}
+
+/**
+ * Where a session's slug goes in a cutover. When the new session asks for a slug an old session holds, and that
+ * old session will hold no bills after the move, the old one is renamed and the new one takes the plain slug. The
+ * old session's bills all moved, so no link to one of them changes. Otherwise slugs behave as they always have.
+ */
+export interface SlugSwap {
+  oldSessionId: number
+  oldSessionName: string
+  oldSlug: string
+  /** The slug the old session is renamed to. */
+  renamedTo: string
+  /** The new session's listed id: negative until the cutover mints it. */
+  newListedId: number
+  newSessionName: string
+  newSlug: string
+  /** What the new session held before, when it was already stored (an earlier cutover, undone). */
+  newPriorSlug: string | null
+}
+
+export interface SlugPlan {
+  swaps: SlugSwap[]
+  /** The slug each new session will hold, as central would assign it, in session id order. */
+  sessions: { listedId: number; session: string; slug: string; synced: boolean }[]
 }
 
 /** D1 caps a statement's bound value at 2 MB, and a statement at 100 KB. As in lib/rollCallVotes.ts, stay under the smaller. */
@@ -237,6 +265,56 @@ function keyed<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
     out.set(k, [...(out.get(k) ?? []), item])
   }
   return out
+}
+
+/**
+ * Which slugs a cutover assigns. Reads the state's sessions and the bills they hold, and writes nothing.
+ * `moved` are the bills the cutover moves, which leave their old sessions.
+ */
+async function planSlugs(db: Db, state: string, from: Provider, newSessions: NewSession[], moved: MovedBill[]): Promise<SlugPlan> {
+  const held = await db.select({ sessionId: sessions.sessionId, provider: sessions.provider, name: sessions.sessionName, slug: sessions.slug })
+    .from(sessions).where(eq(sessions.state, state)).all()
+  const taken = new Set(held.flatMap(r => (r.slug ? [r.slug] : [])))
+  const slugOfStored = new Map(held.map(r => [r.sessionId, r.slug]))
+  const oldSessions = held.filter(r => r.provider === from.id && r.slug)
+  const remaining = new Map<number, number>()
+  for (const chunk of idChunks(oldSessions.map(r => r.sessionId))) {
+    for (const r of await db.select({ sessionId: bills.sessionId, n: sql<number>`COUNT(*)` }).from(bills)
+      .where(sql`${bills.sessionId} IN (SELECT value FROM json_each(${chunk}))`).groupBy(bills.sessionId).all()) {
+      remaining.set(r.sessionId!, Number(r.n))
+    }
+  }
+  for (const m of moved) remaining.set(m.old.sessionId, (remaining.get(m.old.sessionId) ?? 0) - 1)
+  const swapped = new Set<number>()
+  const swaps: SlugSwap[] = []
+  const planned: SlugPlan['sessions'] = []
+  for (const n of [...newSessions].sort((a, b) => a.listed.session_id - b.listed.session_id)) {
+    const wanted = sessionToSlug(n.stored.sessionName) || 'session'
+    const prior = n.listed.session_id > 0 ? slugOfStored.get(n.listed.session_id) ?? null : null
+    const old = prior === wanted ? undefined
+      : oldSessions.find(o => o.slug === wanted && !swapped.has(o.sessionId) && (remaining.get(o.sessionId) ?? 0) <= 0)
+    let slug: string
+    if (old) {
+      swapped.add(old.sessionId)
+      const renamedTo = firstFreeSlug(`${wanted}-${from.id}`, taken)
+      taken.add(renamedTo)
+      taken.delete(wanted)
+      if (prior) taken.delete(prior)
+      taken.add(wanted)
+      swaps.push({
+        oldSessionId: old.sessionId, oldSessionName: old.name, oldSlug: wanted, renamedTo,
+        newListedId: n.listed.session_id, newSessionName: n.stored.sessionName, newSlug: wanted, newPriorSlug: prior,
+      })
+      slug = wanted
+    } else if (prior) {
+      slug = prior
+    } else {
+      slug = firstFreeSlug(wanted, taken)
+      taken.add(slug)
+    }
+    planned.push({ listedId: n.listed.session_id, session: n.stored.sessionName, slug, synced: n.synced })
+  }
+  return { swaps, sessions: planned }
 }
 
 /**
@@ -484,6 +562,7 @@ export async function planCutover(
     oldSessions,
     oldBillCount,
     provisional,
+    slugs: await planSlugs(db, state, from, newSessions, moved),
   }
 }
 
@@ -554,11 +633,12 @@ export async function applyCutover(env: Env, db: Db, plan: CutoverPlan): Promise
   // no bills there since.
   const stmts: D1PreparedStatement[] = [
     d1.prepare(`
-      INSERT INTO cutovers (id, state, from_provider, to_provider, sessions_json)
-      SELECT ?1, ?2, ?3, ?4, ?5
+      INSERT INTO cutovers (id, state, from_provider, to_provider, sessions_json, slug_swaps_json)
+      SELECT ?1, ?2, ?3, ?4, ?5, ?8
       WHERE COALESCE((SELECT provider FROM state_providers WHERE state = ?2), ?6) = ?3
         AND (SELECT COUNT(*) FROM bills WHERE state = ?2 AND provider = ?3) = ?7`)
-      .bind(id, state, from.id, to.id, JSON.stringify(plan.oldSessions), DEFAULT_PROVIDER_ID, plan.oldBillCount),
+      .bind(id, state, from.id, to.id, JSON.stringify(plan.oldSessions), DEFAULT_PROVIDER_ID, plan.oldBillCount,
+        JSON.stringify(plan.slugs.swaps.map(w => ({ ...w, newSessionId: realId(w.newListedId) })))),
     ...jsonChunks(plan.moved.map(m => [m.old.billId, m.next.record.nativeKey, m.old.sessionId, realId(m.next.session.stored.sessionId)]))
       .map(json => d1.prepare(`
         INSERT INTO cutover_bills (cutover_id, bill_id, native_key, from_session_id, to_session_id)
@@ -591,6 +671,19 @@ export async function applyCutover(env: Env, db: Db, plan: CutoverPlan): Promise
         .bind(id, v.sessionId, v.state, v.stateId, v.yearStart, v.yearEnd, v.prefile, v.sineDie, v.prior, v.special,
           v.sessionTag, v.sessionTitle, v.sessionName, v.provider)
     }),
+    // Where the old session will hold no bills, it gives up the plain slug and the new session takes it, in the
+    // same batch. Each statement refuses if another session of the state holds the slug it would take, and the
+    // new session then waits for the next slug assignment, as it always has.
+    ...plan.slugs.swaps.flatMap(w => [
+      d1.prepare(`
+        UPDATE sessions SET slug = ?3 WHERE session_id = ?2 AND slug = ?4 AND EXISTS (SELECT 1 FROM cutovers WHERE id = ?1)
+          AND NOT EXISTS (SELECT 1 FROM sessions other WHERE other.state = sessions.state AND other.slug = ?3)`)
+        .bind(id, w.oldSessionId, w.renamedTo, w.oldSlug),
+      d1.prepare(`
+        UPDATE sessions SET slug = ?3 WHERE session_id = ?2 AND slug IS ?4 AND EXISTS (SELECT 1 FROM cutovers WHERE id = ?1)
+          AND NOT EXISTS (SELECT 1 FROM sessions other WHERE other.state = sessions.state AND other.slug = ?3)`)
+        .bind(id, realId(w.newListedId), w.newSlug, w.newPriorSlug),
+    ]),
     // Each moved bill: its new provider and session. Its rows still hold the
     // old provider's data until the new provider's first ingest.
     d1.prepare(`
@@ -690,6 +783,7 @@ export async function applyUndo(env: Env, db: Db, plan: UndoPlan): Promise<void>
   const id = cutover.id
   const undone = 'EXISTS (SELECT 1 FROM cutovers WHERE id = ?1 AND undone_at IS NOT NULL)'
   const oldSessions = JSON.parse(cutover.sessionsJson) as CutoverPlan['oldSessions']
+  const swaps = JSON.parse(cutover.slugSwapsJson) as (SlugSwap & { newSessionId: number })[]
   await d1.batch([
     d1.prepare(`
       UPDATE cutovers SET undone_at = datetime('now')
@@ -709,6 +803,17 @@ export async function applyUndo(env: Env, db: Db, plan: UndoPlan): Promise<void>
       .bind(id, s.prior, s.sineDie, s.sessionId)),
     d1.prepare(`UPDATE sessions SET prior = 1, sine_die = 1 WHERE state = ?2 AND provider = ?3 AND ${undone}`)
       .bind(id, cutover.state, to.id),
+    // The slugs the cutover swapped go back: the new session gives up the plain one, and the old session takes it.
+    // A session whose slug isn't the one the cutover gave it is left alone. A new session that held none waits
+    // for the next slug assignment, which finds the plain slug taken.
+    ...swaps.flatMap(w => [
+      d1.prepare(`UPDATE sessions SET slug = ?3 WHERE session_id = ?2 AND slug = ?4 AND ${undone}`)
+        .bind(id, w.newSessionId, w.newPriorSlug, w.newSlug),
+      d1.prepare(`
+        UPDATE sessions SET slug = ?3 WHERE session_id = ?2 AND slug = ?4 AND ${undone}
+          AND NOT EXISTS (SELECT 1 FROM sessions other WHERE other.state = sessions.state AND other.slug = ?3)`)
+        .bind(id, w.oldSessionId, w.oldSlug, w.renamedTo),
+    ]),
     d1.prepare(`UPDATE people SET provider = ?2 WHERE people_id IN (SELECT people_id FROM cutover_people WHERE cutover_id = ?1) AND provider = ?3 AND ${undone}`)
       .bind(id, from.id, to.id),
     d1.prepare(`
@@ -720,6 +825,11 @@ export async function applyUndo(env: Env, db: Db, plan: UndoPlan): Promise<void>
   const row = await db.select({ undoneAt: cutovers.undoneAt }).from(cutovers).where(eq(cutovers.id, id)).get()
   if (!row?.undoneAt) {
     throw new CutoverError(409, `${cutover.state} changed provider before the undo could run. Nothing was written.`)
+  }
+  try {
+    await assignSessionSlugs(db)
+  } catch (err) {
+    console.error('[cutover] assigning session slugs after the undo failed; the next cron tick will:', errorText(err), err)
   }
   console.log(`[cutover] undid ${id}: ${cutover.state} is back on ${from.id}, ${plan.bills} bills moved back`)
 }
@@ -733,6 +843,12 @@ export function cutoverReport(plan: CutoverPlan) {
     from: plan.from.id,
     to: plan.to.id,
     sessions: plan.sessions.filter(s => s.synced).map(s => s.stored.sessionName),
+    // The slug each new session will hold, and the old sessions renamed to free the plain one.
+    slugs: {
+      new: plan.slugs.sessions.filter(s => s.synced || plan.slugs.swaps.some(w => w.newListedId === s.listedId))
+        .map(s => ({ session: s.session, slug: s.slug })),
+      renamed: plan.slugs.swaps.map(w => ({ session: w.oldSessionName, from: w.oldSlug, to: w.renamedTo })),
+    },
     bills: {
       matched: plan.moved.length,
       tracked: plan.moved.filter(m => tracked(m.old)).length,
