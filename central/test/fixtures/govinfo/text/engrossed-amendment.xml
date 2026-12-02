@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<?xml-stylesheet type="text/xsl" href="billres.xsl"?>
+<!DOCTYPE amendment-doc PUBLIC "-//US Congress//DTDs/amend.dtd//EN" "amend.dtd">
+<amendment-doc amend-type="engrossed-amendment" amend-degree="first"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+<dublinCore>
+<dc:title>119 HR 9001 IH: Example Drop Box Access Act</dc:title>
+<dc:publisher>U.S. House of Representatives</dc:publisher>
+<dc:date>2025-02-03</dc:date>
+<dc:format>text/xml</dc:format>
+<dc:language>EN</dc:language>
+<dc:rights>Pursuant to Title 17 Section 105 of the United States Code, this file is not subject to copyright protection and is in the public domain.</dc:rights>
+</dublinCore>
+</metadata>
+<engrossed-amendment-form>
+<congress display="yes">119th CONGRESS</congress><session display="yes">1st Session</session><legis-num display="yes">H. R. 9200</legis-num><current-chamber display="yes">IN THE SENATE OF THE UNITED STATES</current-chamber><action><action-date date="20250701">July 1, 2025.</action-date></action><legis-type display="yes">Amendment:</legis-type></engrossed-amendment-form><engrossed-amendment-body><section id="E1" section-type="resolved"><text>That the bill from the House of Representatives (H.R. 9200) entitled <quote>An Act to provide for example grants.</quote>, do pass with the following</text></section><amendment><amendment-instruction><text> Strike all after the first word, and insert the following: </text></amendment-instruction><amendment-block changed="added" reported-display-style="italic"><section id="E2" section-type="undesignated-section"><enum>1.</enum><header>Grants</header><text display-inline="no-display-inline">The Secretary may make example grants.</text></section></amendment-block></amendment></engrossed-amendment-body><attestation><attestation-group><attestor></attestor><role>Secretary</role></attestation-group></attestation><endorsement></endorsement></amendment-doc>

@@ -9,9 +9,9 @@ const headers = { 'x-admin-secret': 'test-secret' }
 
 type Labels = {
   state: string
-  statuses: Array<{ label: string; stage: string | null; rank: number; explainer: string; terminal?: boolean }>
-  billTypes: Array<{ value: string; label: string; explainer: string | null }>
-  eventTypes: Array<{ typeId: number; label: string; explainer: string | null }>
+  statuses: Array<{ label: string; stage: string | null; rank: number; terminal?: boolean }>
+  billTypes: Array<{ value: string; label: string }>
+  eventTypes: Array<{ typeId: number; label: string }>
   calendarName: string | null
   hasEvents: boolean
 }
@@ -27,7 +27,7 @@ beforeEach(async () => {
 })
 
 describe('GET /bills/labels', () => {
-  it('serves a LegiScan state\'s status explainers, by rank, with its bill and event types', async () => {
+  it('serves a LegiScan state\'s statuses, by rank, with its bill and event types', async () => {
     const body = await labels('ri')
     expect(body.state).toBe('RI')
     expect(body.statuses.map(s => s.label)).toEqual([
@@ -48,9 +48,8 @@ describe('GET /bills/labels', () => {
   it('serves DC\'s own statuses and types when LIMS owns DC', async () => {
     await drizzle(env.DB, { schema }).insert(schema.stateProviders).values({ state: 'DC', provider: 'lims' })
     const body = await labels('DC')
-    expect(body.statuses.find(s => s.label === 'Under Mayoral Review')?.explainer).toMatch(/10 working days/)
     expect(body.statuses.find(s => s.label === 'Deemed Approved')).toMatchObject({ stage: 'enacted' })
-    expect(body.billTypes.find(t => t.value === 'Emergency Bill')?.explainer).toMatch(/90 days/)
+    expect(body.billTypes.find(t => t.value === 'Emergency Bill')?.label).toBe('Emergency Bill')
     expect(body.calendarName).toBe('DC Council calendar')
   })
 
@@ -59,6 +58,16 @@ describe('GET /bills/labels', () => {
     expect(body.statuses.some(s => s.label === 'Under Mayoral Review')).toBe(false)
     expect(body.statuses.some(s => s.label === 'Engrossed')).toBe(true)
   })
+
+  it.each([['legiscan', 'RI'], ['lims', 'DC'], ['mga', 'MD'], ['lis', 'VA'], ['govinfo', 'US']])(
+    'serves no explainer for any status, bill type, or event type of %s',
+    async (provider, state) => {
+      await drizzle(env.DB, { schema }).insert(schema.stateProviders).values({ state, provider })
+      const body = await labels(state)
+      expect(body.statuses.length).toBeGreaterThan(0)
+      expect(JSON.stringify(body)).not.toContain('explainer')
+    },
+  )
 
   it('requires a two-letter state', async () => {
     expect((await app.request('/api/bills/labels', { headers }, env)).status).toBe(400)

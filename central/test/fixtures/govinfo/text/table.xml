@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<?xml-stylesheet type="text/xsl" href="billres.xsl"?>
+<!DOCTYPE bill PUBLIC "-//US Congress//DTDs/bill.dtd//EN" "bill.dtd">
+<bill bill-stage="Introduced-in-Senate" dms-id="SEX3" public-private="public" key="S"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+<dublinCore>
+<dc:title>119 HR 9001 IH: Example Drop Box Access Act</dc:title>
+<dc:publisher>U.S. House of Representatives</dc:publisher>
+<dc:date>2025-02-03</dc:date>
+<dc:format>text/xml</dc:format>
+<dc:language>EN</dc:language>
+<dc:rights>Pursuant to Title 17 Section 105 of the United States Code, this file is not subject to copyright protection and is in the public domain.</dc:rights>
+</dublinCore>
+</metadata>
+<form><congress display="yes">119th CONGRESS</congress><session display="yes">1st Session</session><legis-num display="yes">S. 4000</legis-num><current-chamber display="yes">IN THE SENATE OF THE UNITED STATES</current-chamber><legis-type>A BILL</legis-type><official-title display="yes">To set grant amounts by county size.</official-title></form><legis-body style="OLC"><section id="T1" section-type="section-one"><enum>1.</enum><header>Grant amounts</header><text display-inline="no-display-inline">The amount of each grant shall be determined as follows:</text><table blank-lines-before="1" table-type="" table-template-name="Generic: 1 text, 2 num" align-to-level="section" frame="none" colsep="0" rowsep="0"> <tgroup cols="3" rowsep="0"><colspec coldef="txt" colname="column1" colwidth="200pts"/><colspec coldef="fig" colname="column2" colwidth="60pts"/><colspec coldef="fig" colname="column3" colwidth="60pts"/><thead> <row><entry align="left" namest="column1" colname="column1" morerows="1"><bold>County size</bold></entry><entry align="center" namest="column2" nameend="column3"><bold>Grant</bold></entry></row> <row><entry align="right" colname="column2">Minimum</entry><entry align="right" colname="column3">Maximum</entry></row></thead> <tbody> <row><entry align="left" colname="column1">Fewer than 10,000 voters</entry><entry align="right" colname="column2">$5,000</entry><entry align="right" colname="column3">$20,000</entry></row> <row><entry align="left" colname="column1">10,000 or more voters</entry><entry align="right" colname="column2">$25,000</entry><entry align="right" colname="column3">$100,000 &amp; up</entry></row></tbody></tgroup></table><after-quoted-block display="no">Source: invented example.</after-quoted-block></section></legis-body></bill>

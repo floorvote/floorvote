@@ -10,7 +10,7 @@ import { CARD_TITLE } from '../../lib/textStyles'
 import { color, radius, fontSize, fontWeight } from '../../styles/tokens'
 import { PART_TITLE, SettingCard, SwitchRow } from './SettingCard'
 import { ScopeSelect } from '../../components/ui/ScopeSelect'
-import { DIGEST_DEFINITION, newlyFoundTitle, priorityTitle, REPLIES_DESCRIPTION, REPLIES_DESCRIPTION_APP_ONLY, SAVED_VIEWS_DESCRIPTION, weekAheadDescription } from './copy'
+import { digestDefinition, newlyFoundTitle, PRIORITIZED_TITLE, prioritizedDescription, REPLIES_DESCRIPTION, REPLIES_DESCRIPTION_APP_ONLY, SAVED_VIEWS_DESCRIPTION, VIEWS_TITLE, hearingsDescription, hearingsTitle } from './copy'
 
 interface Props {
   /** The setting id being flashed after a deep link, if any. */
@@ -140,13 +140,14 @@ export function NotificationCards({ flashed }: Props) {
           </div>
         </div>
         <div style={{ marginTop: 2, fontSize: fontSize.sm, color: color.textSlate, lineHeight: 1.5 }}>
-          {DIGEST_DEFINITION}
+          {digestDefinition(orgNoun)}
         </div>
 
         <div style={DIVIDER}>
           <SwitchRow
-            title={priorityTitle(orgNoun)}
+            title={PRIORITIZED_TITLE}
             titleId="priority-title"
+            description={prioritizedDescription(orgNoun)}
             checked={digest.on}
             disabled={locked}
             busy={digest.busy}
@@ -175,22 +176,22 @@ export function NotificationCards({ flashed }: Props) {
             transition: 'box-shadow 0.6s ease',
           }}
         >
-          <div style={PART_TITLE}>Saved views you follow</div>
+          <div style={PART_TITLE}>{VIEWS_TITLE}</div>
           <div style={{ fontSize: fontSize.sm, color: color.textSlate, lineHeight: 1.5 }}>
             {SAVED_VIEWS_DESCRIPTION.before}
             <Link to="/bills" style={{ color: color.linkBlue }}>{SAVED_VIEWS_DESCRIPTION.link}</Link>
             {SAVED_VIEWS_DESCRIPTION.after}
           </div>
           {followedFailed && (
-            <div role="alert" style={{ marginTop: 4, fontSize: fontSize.sm, color: color.textErrorRed }}>Couldn't load the saved views you follow.</div>
+            <div role="alert" style={{ marginTop: 4, fontSize: fontSize.sm, color: color.textErrorRed }}>Couldn't load the views you follow.</div>
           )}
           {followed !== null && followed.length === 0 && (
             <div style={{ marginTop: 4, fontSize: fontSize.sm, color: color.textMuted }}>
-              You don't follow any saved views yet.
+              You don't follow any views yet.
             </div>
           )}
           {followed !== null && followed.length > 0 && (
-            <ul aria-label="Saved views you follow" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '8px 0 0', padding: 0, listStyle: 'none' }}>
+            <ul aria-label={VIEWS_TITLE} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '8px 0 0', padding: 0, listStyle: 'none' }}>
               {followed.map((v) => (
                 <li
                   key={v.id}
@@ -223,9 +224,9 @@ export function NotificationCards({ flashed }: Props) {
       <SettingCard id="setting-week-ahead" flashed={flashed === 'setting-week-ahead'} dimmed={locked}>
         <SwitchRow
           titleVariant="card"
-          title="Week ahead email"
-          ariaLabel="Get the week ahead email"
-          description={weekAheadDay === undefined ? weekAheadDescription(orgNoun) : `${weekAheadDescription(orgNoun)} Sent ${weekAheadSentPhrase(weekAheadDay)}.`}
+          title={hearingsTitle(orgNoun)}
+          ariaLabel="Get hearing emails"
+          description={hearingsDescription(orgNoun, weekAheadDay === undefined ? undefined : weekAheadSentPhrase(weekAheadDay))}
           checked={weekAhead.on}
           disabled={locked}
           busy={weekAhead.busy}
