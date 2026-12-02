@@ -3,8 +3,8 @@ import type { ProviderVocabulary } from '../../../src/providers/sdk'
 /** The example provider's vocabulary: two statuses, one bill type, one event type, and five extras. */
 export const vocabulary: ProviderVocabulary = {
   statuses: {
-    1: { label: 'Introduced', stage: 'introduced', rank: 101, terminal: false, explainer: 'Filed and not yet acted on.' },
-    2: { label: 'Enacted', stage: 'enacted', rank: 701, terminal: true, explainer: 'Signed into law.' },
+    1: { label: 'Introduced', stage: 'introduced', rank: 101, terminal: false },
+    2: { label: 'Enacted', stage: 'enacted', rank: 701, terminal: true },
   },
   billTypes: { B: { label: 'Bill' } },
   eventTypes: { 1: { label: 'Meeting', kind: 'meeting' } },

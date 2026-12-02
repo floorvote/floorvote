@@ -18,7 +18,6 @@ import { isUntriagedNewMatch } from '../lib/newMatch'
 import { CompactPositionSelect } from '../components/CompactPositionSelect'
 import { StatusChip } from '../components/StatusChip'
 import { decodeStatus } from '../lib/legislativeStatus'
-import { billTypeExplainer, statusExplainer as explainStatus, useStateLabels } from '../lib/statusExplainers'
 import { getNoAnalysisMessage } from '../lib/billDetailCopy'
 import { REGENERATE_PRESERVES_DESCRIPTION } from '../lib/billDetailCopy'
 import { OverflowMenu, type OverflowMenuRow } from '../components/ui/OverflowMenu'
@@ -773,11 +772,6 @@ export function BillDetail() {
     ? companionBadge(e.billId, e.billNumber, `change-on-${e.id}`, `This change was made on ${e.billNumber}, a companion bill in this group.`)
     : null
   const multiState = useMultiState()
-  // What the bill's status means, from its state's provider vocabulary, shown
-  // on hover over the status chip.
-  // The state's explainers (GET /bills/labels): the status, bill type, and calendar entries' event types.
-  const stateLabels = useStateLabels(bill && !bill.isDraft ? bill.state : null)
-  const statusExplainer = explainStatus(stateLabels, bill ? decodeStatus(bill.status) : null)
   const [promoting, setPromoting] = useState(false)
   const [promoteError, setPromoteError] = useState<string | null>(null)
   const [pendingPromote, setPendingPromote] = useState(false)
@@ -1703,11 +1697,9 @@ export function BillDetail() {
               })()}
             />
           </div>
-          {bill.isDraft ? <DraftChip /> : (() => {
-            const chip = <StatusChip status={decodeStatus(bill.status)} describedBy={statusExplainer ? 'bill-status-explainer' : undefined} onClick={() => navigate(billsListPath({ status: [bill.status] }))} />
-            // The chip is already a focusable button, so HoverTooltip adds no tab stop; the chip points at its hidden copy.
-            return <HoverTooltip text={statusExplainer} describe={{ id: 'bill-status-explainer', interactive: true }}>{chip}</HoverTooltip>
-          })()}
+          {bill.isDraft ? <DraftChip /> : (
+            <StatusChip status={decodeStatus(bill.status)} onClick={() => navigate(billsListPath({ status: [bill.status] }))} />
+          )}
           {bill.session && (
             <SessionChip
               session={bill.session}
@@ -2045,12 +2037,7 @@ export function BillDetail() {
 
           // Collect all display items, then render with · separators only between items
           const metaItems: React.ReactNode[] = []
-          const typeExplainer = billTypeExplainer(stateLabels, bill.billType)
-          const bodyLabelEl = !bodyLabel ? null : typeExplainer
-            ? <span key="body" style={{ whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center' }}>
-                <HoverTooltip text={typeExplainer} describe={{ id: 'bill-type-explainer' }}>{bodyLabel}</HoverTooltip>
-              </span>
-            : <span key="body" style={{ whiteSpace: 'nowrap' }}>{bodyLabel}</span>
+          const bodyLabelEl = !bodyLabel ? null : <span key="body" style={{ whiteSpace: 'nowrap' }}>{bodyLabel}</span>
           if (bodyLabelEl) metaItems.push(bodyLabelEl)
           // The provider's flags (an emergency bill, a constitutional amendment)
           // are plain meta text right after the body label, which keeps its own wording.
