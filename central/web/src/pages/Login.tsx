@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { api } from '../lib/api'
 import { Turnstile } from '../components/Turnstile'
+import { PageTitle } from '../components/PageTitle'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -35,7 +36,7 @@ export default function Login() {
 
   return (
     <div style={{ maxWidth: 360, margin: '120px auto', padding: 24, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8 }}>
-      <h1 style={{ marginTop: 0, fontSize: 22 }}>Sign in to Central Admin</h1>
+      <PageTitle>Sign in to Central Admin</PageTitle>
       {sent ? (
         <p style={{ color: 'var(--muted)' }}>Check your inbox — if your email is authorized, a sign-in link is on its way.</p>
       ) : (
