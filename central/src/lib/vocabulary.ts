@@ -4,7 +4,7 @@ import { titleKey } from '../../../shared/titleCompanions'
 
 /**
  * Reading a provider's vocabulary (`Provider.vocabulary`): what core sends for
- * a status code, which codes are terminal, and the explainers `/bills/labels`
+ * a status code, which codes are terminal, and the labels `/bills/labels`
  * serves.
  */
 
@@ -39,8 +39,9 @@ export function terminalStatuses(provider: Provider): number[] {
 }
 
 /**
- * What `/bills/labels` serves for a state's provider: explainers for its
- * statuses (by rank), bill types, and event types, and its display details.
+ * What `/bills/labels` serves for a state's provider: its statuses (by rank),
+ * bill types, and event types, and its display details. None carries a
+ * description: FloorVote doesn't explain what they mean.
  * Codes and terminal flags stay in central. Instances store a bill's status
  * label, so they look statuses up by label.
  */
@@ -49,11 +50,11 @@ export function vocabularyLabels(provider: Provider) {
   return {
     statuses: Object.values(v.statuses)
       .sort((a, b) => a.rank - b.rank)
-      .map(s => ({ label: s.label, stage: s.stage, rank: s.rank, explainer: s.explainer })),
+      .map(s => ({ label: s.label, stage: s.stage, rank: s.rank })),
     billTypes: Object.entries(v.billTypes)
-      .map(([value, t]) => ({ value, label: t.label, explainer: t.explainer ?? null })),
+      .map(([value, t]) => ({ value, label: t.label })),
     eventTypes: Object.entries(v.eventTypes)
-      .map(([typeId, t]) => ({ typeId: Number(typeId), label: t.label, kind: t.kind, explainer: t.explainer ?? null })),
+      .map(([typeId, t]) => ({ typeId: Number(typeId), label: t.label, kind: t.kind })),
     calendarName: v.calendarName ?? null,
   }
 }

@@ -178,6 +178,20 @@ describe('processCentralNotification: a stub delivery of a pulled companion', ()
     expect(await rows()).toHaveLength(1)
   })
 
+  // A cutover's first pass moves a tracked bill's untracked companion to a new provider's status
+  // labels. Central sends it no stub (#1083), only its first ingest's quiet delivery: a full one
+  // with no change records. Neither the new status nor the new action is written as an update.
+  it('writes no event for the quiet delivery of a companion a cutover moved to another status label, and keeps its group', async () => {
+    serve(PULLED, 'HB 200', { status: 'Passed House' })
+    await processCentralNotification({ tenantId: 'ri', billId: PULLED, matchType: null } as never, testEnv as never, db())
+
+    expect(await eventsOf('b-pulled')).toHaveLength(0)
+    expect(await rows()).toHaveLength(0)
+    const stored = await db().select({ id: bills.id, status: bills.status, groupKey: bills.groupKey }).from(bills).all()
+    expect(stored.find(b => b.id === 'b-pulled')?.status).toBe('Passed House')
+    expect(stored.map(b => b.groupKey)).toEqual(['a-tracked', 'a-tracked'])
+  })
+
   // Two copies of one stub can be processed at once (a redelivery racing the
   // first, or a refresh-stubs pass overlapping the sync). Both read the stored
   // version before either batch lands, so both find the same movement; only the

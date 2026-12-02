@@ -33,7 +33,7 @@ function fakeResponse(metrics: Record<string, number>) {
 async function seedTwoTenants() {
   const db = drizzle(env.DB, { schema })
   await db.insert(schema.tenants).values([
-    { tenantId: 'ri', name: 'Rhode Island', apiUrl: 'https://ri.example/api', stateCoverage: '["RI"]', active: true } as any,
+    { tenantId: 'ri', name: 'Lakeshore', apiUrl: 'https://ri.example/api', stateCoverage: '["RI"]', active: true } as any,
     { tenantId: 'acme', name: 'Acme', apiUrl: 'https://acme.example/api', stateCoverage: '["RI"]', active: true } as any,
   ])
 }
@@ -185,7 +185,7 @@ describe('lastSeenAt update on successful pull', () => {
   it('updates lastSeenAt on every successful pullEngagementStats call', async () => {
     const db = drizzle(env.DB, { schema })
     await db.insert(schema.tenants).values([
-      { tenantId: 'ri', name: 'RI', stateCoverage: '["RI"]', active: true, apiUrl: 'http://ri', lastSeenAt: null } as any,
+      { tenantId: 'ri', name: 'Lakeshore', stateCoverage: '["RI"]', active: true, apiUrl: 'http://ri', lastSeenAt: null } as any,
     ])
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => fakeResponse(FULL_METRICS))
     const before = new Date(Date.now() - 1000).toISOString().slice(0, 19).replace('T', ' ')
@@ -198,7 +198,7 @@ describe('lastSeenAt update on successful pull', () => {
   it('does not update lastSeenAt when pullEngagementStats fetch fails', async () => {
     const db = drizzle(env.DB, { schema })
     await db.insert(schema.tenants).values([
-      { tenantId: 'ri', name: 'RI', stateCoverage: '["RI"]', active: true, apiUrl: 'http://ri', lastSeenAt: null } as any,
+      { tenantId: 'ri', name: 'Lakeshore', stateCoverage: '["RI"]', active: true, apiUrl: 'http://ri', lastSeenAt: null } as any,
     ])
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('boom', { status: 500 }))
     await pullEngagementStats(TEST_ENV, db)

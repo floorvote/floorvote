@@ -149,11 +149,15 @@ async function processBill(msg: BillMessage, env: Env, db: Db): Promise<void> {
     const named = msg.docIds && new Set(msg.docIds)
     const textsToDownload = named ? billWide.filter(t => named.has(t.docId)) : billWide
 
+    let retyped = false
     for (const t of textsToDownload) {
       if (t.stateLink) {
-        await downloadTextToR2(msg.billId, t.docId, t.stateLink, t.mime ?? 'text/html', provider, env, db, t.textSize, t.textHash)
+        const stored = await downloadTextToR2(msg.billId, t.docId, t.stateLink, t.mime ?? 'text/html', provider, env, db, t.textSize, t.textHash)
+        if (stored && stored.retyped) retyped = true
       }
     }
+    // A text that changed type is a change instances must fetch the bill for, which they do when updated_at moves.
+    if (retyped) await db.update(bills).set({ updatedAt: nowDb() }).where(eq(bills.billId, msg.billId))
 
     await notifyTenants(msg.billId, env, db, nowDb(), forceMetadata, forceAI, [], undefined, interactive, msg.matchProvenance)
     return
@@ -292,6 +296,7 @@ export async function ingestMeasure(
   let textHashChanged = false
   // Documents fetched again for a changed hash, and those whose old hash stays because that failed.
   const refetchedDocs = new Set<number>()
+  let retypedTexts = false
   const keptHashes = new Map<number, string>()
   // A refetch that failed with attempts left: the bill's stored change hash is cleared, so the next sync pass queues it again.
   let holdBackChangeHash = false
@@ -582,6 +587,12 @@ export async function ingestMeasure(
 
   // Upsert texts — preserve existing r2_key
   for (const t of bill.texts ?? []) {
+    // A provider with a preferred copy lists the original's type, and what is stored may be that copy's: the row keeps
+    // the type of what is stored, so the next sync doesn't call stored HTML a PDF.
+    const stored0 = provider.fetchPreferredText
+      ? await db.select({ r2Key: billTexts.r2Key, mime: billTexts.mime }).from(billTexts).where(eq(billTexts.docId, t.doc_id)).get()
+      : undefined
+    const keepMime = stored0?.r2Key && stored0.mime ? stored0.mime : t.mime
     await db.insert(billTexts).values({
       docId: t.doc_id, billId: bill.bill_id,
       date: t.date, type: t.type, typeId: t.type_id,
@@ -596,7 +607,7 @@ export async function ingestMeasure(
       target: billTexts.docId,
       set: {
         date: t.date, type: t.type,
-        mime: t.mime, stateLink: t.state_link || null,
+        mime: keepMime, stateLink: t.state_link || null,
         textSize: t.text_size || null, textHash: keptHashes.get(t.doc_id) ?? (t.text_hash || null),
         altBillText: t.alt_bill_text ?? 0,
         altStateLink: t.alt_state_link || null,
@@ -607,9 +618,12 @@ export async function ingestMeasure(
     const stored = await db.select({ r2Key: billTexts.r2Key })
       .from(billTexts).where(eq(billTexts.docId, t.doc_id)).get()
     if ((forceTextRefetch || !stored?.r2Key) && t.state_link && !refetchedDocs.has(t.doc_id) && !keptHashes.has(t.doc_id)) {
-      await downloadTextToR2(bill.bill_id, t.doc_id, t.state_link, t.mime, provider, env, db, t.text_size ?? null, t.text_hash ?? null)
+      const got = await downloadTextToR2(bill.bill_id, t.doc_id, t.state_link, t.mime, provider, env, db, t.text_size ?? null, t.text_hash ?? null)
+      if (got && got.retyped) retypedTexts = true
     }
   }
+  // The bill row is written before its texts, so a text that changed type moves updated_at now (see downloadTextToR2).
+  if (retypedTexts) await db.update(bills).set({ updatedAt: now }).where(eq(bills.billId, bill.bill_id))
 
   // Upsert supplements
   for (const s of bill.supplements ?? []) {
@@ -877,7 +891,7 @@ async function downloadTextToR2(
   billId: number,
   docId: number,
   stateLink: string,
-  mime: string,
+  declaredMime: string,
   provider: Provider,
   env: Env,
   db: Db,
@@ -885,19 +899,42 @@ async function downloadTextToR2(
   declaredHash: string | null = null,
   /** A refetch for a changed hash: the copy goes under a key naming it, and the row takes the hash with the key. */
   newVersion: string | null = null,
-): Promise<boolean> {
+): Promise<false | { retyped: boolean }> {
+  let mime = declaredMime
+  const attemptedAt = nowDb()
+
+  // Attempt 0: the provider's preferred copy of the text, when it has one (GovInfo's XML, rendered). The stored row
+  // may already say that copy's type, so the link's own extension names the original's.
+  let body: ArrayBuffer | null = null
+  let failure: string | null = null
+  if (provider.fetchPreferredText) {
+    if (/\.pdf(?:[?#]|$)/i.test(stateLink)) mime = 'application/pdf'
+    try {
+      const doc = await provider.fetchPreferredText({ docId, stateLink }, providerContext(provider, env, db))
+      const invalid = doc ? validateTextPayload(doc.bytes, doc.mime || 'text/html', null) : null
+      if (doc && !invalid) {
+        body = doc.bytes
+        mime = doc.mime || 'text/html'
+      } else if (invalid) {
+        console.warn(`[processor-ls] doc ${docId}: the ${provider.id} preferred copy was refused (${invalid}); using state_link`)
+      }
+    } catch (err) {
+      console.warn(`[processor-ls] doc ${docId}: the ${provider.id} preferred copy threw (${errorText(err)}); using state_link`)
+    }
+  }
+  const preferred = body !== null
+
   const ext = mime.includes('pdf') ? 'pdf' : 'html'
   const r2Key = newVersion
     ? `bills/legiscan-${billId}/texts/${docId}-${newVersion.replace(/[^A-Za-z0-9]/g, '').slice(0, 40)}.${ext}`
     : `bills/legiscan-${billId}/texts/${docId}.${ext}`
-  const attemptedAt = nowDb()
 
   // Attempt 1: the state's own link, with a browser UA.
-  let body: ArrayBuffer | null = null
-  let contentType = ext === 'pdf' ? 'application/pdf' : 'text/html'
-  let failure: string | null = null
+  let contentType = ext === 'pdf' ? 'application/pdf' : preferred ? 'text/html; charset=utf-8' : 'text/html'
 
-  if (!isVersionAddressable(stateLink)) {
+  if (preferred) {
+    // Already in hand.
+  } else if (!isVersionAddressable(stateLink)) {
     failure = 'state_link selects its version with a fragment, which the server never sees'
   } else try {
     const res = await safeFetch(stateLink, { headers: { 'user-agent': TEXT_FETCH_UA } })
@@ -954,6 +991,7 @@ async function downloadTextToR2(
       .where(eq(billTexts.docId, docId))
     return false
   }
+  const before = await db.select({ r2Key: billTexts.r2Key }).from(billTexts).where(eq(billTexts.docId, docId)).get()
 
   // Server often omits charset; sniff from HTML meta tag so browsers decode correctly
   if (ext === 'html' && !contentType.includes('charset')) {
@@ -965,9 +1003,19 @@ async function downloadTextToR2(
     httpMetadata: { contentType },
   })
   await db.update(billTexts)
-    .set({ r2Key, fetchError: null, fetchAttemptedAt: attemptedAt, ...(newVersion ? { textHash: newVersion } : {}) })
+    .set({
+      r2Key, fetchError: null, fetchAttemptedAt: attemptedAt, ...(newVersion ? { textHash: newVersion } : {}),
+      // What is stored is the copy's type, whichever copy it is.
+      ...(provider.fetchPreferredText ? (ext === 'pdf' ? { mime: 'application/pdf', mimeId: 2 } : { mime: 'text/html', mimeId: 1 }) : {}),
+    })
     .where(eq(billTexts.docId, docId))
-  return true
+  // A copy of another type than the one stored (HTML for a PDF, or the reverse) lives under another key: the old
+  // object is orphaned once the row points at the new one, and instances, which read the type from the row, must
+  // fetch the bill again to hear of it.
+  const extOf = (key: string) => /\.pdf$/.test(key) ? 'pdf' : 'html'
+  const retyped = !!before?.r2Key && extOf(before.r2Key) !== ext
+  if (before?.r2Key && before.r2Key !== r2Key) await env.BILLS_BUCKET.delete(before.r2Key).catch(() => {})
+  return { retyped }
 }
 
 /**
@@ -1006,7 +1054,12 @@ async function notifyTenants(
       tenantId: t.tenantId,
       billId: toHandle(billId),
       forceMetadata,
-      forceAI,
+      // A force is asked on behalf of an instance the bill matches (a promotion, a bulk seed), and every
+      // linked instance gets this delivery. On one the bill didn't match, the force would run the model
+      // on a bill nobody there tracks, or, while the bill has no text yet, record an attempt that its AI
+      // heal retries to the cap and then reports as stalled for good. An instance retries its own pulled
+      // companions itself (the heal, with `groupAnalysis`), so nothing here needs to force them.
+      forceAI: forceAI && t.matchType != null,
       matchType: (t.matchType ?? null) as 'keyword' | 'manual' | null,
       // Each instance gets only its own declaration, and none when the
       // message brings it no new match.

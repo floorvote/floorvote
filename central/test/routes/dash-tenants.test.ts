@@ -46,6 +46,69 @@ describe('GET /admin/dash/tenants', () => {
   })
 })
 
+describe('GET /admin/dash/tenants: pipeline columns', () => {
+  const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
+  const getTenants = async () => {
+    const res = await app.fetch(new Request('http://central/admin/dash/tenants', { headers: AUTH }), TEST_ENV)
+    expect(res.status).toBe(200)
+    return ((await res.json()) as any).data.tenants as any[]
+  }
+
+  it('reports each tenant\'s active flag and AI instructions state', async () => {
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.tenants).values([
+      { tenantId: 'a', name: 'A', stateCoverage: '["RI"]', active: true, aiContextPersonalized: true } as any,
+      { tenantId: 'b', name: 'B', stateCoverage: '["RI"]', active: false, aiContextPersonalized: false } as any,
+    ])
+    const [a, b] = await getTenants()
+    expect(a).toMatchObject({ id: 'a', active: true, aiContextPersonalized: true })
+    expect(b).toMatchObject({ id: 'b', active: false, aiContextPersonalized: false })
+  })
+
+  it('reports the latest stats pull with its stalled-analysis count and oldest age', async () => {
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.tenants).values([{ tenantId: 'a', name: 'A', stateCoverage: '["RI"]', active: true } as any])
+    const pulled = hoursAgo(2)
+    await db.insert(schema.tenantStats).values([
+      { tenantId: 'a', statDate: '2026-06-04', pulledAt: hoursAgo(30), billsAiStalled: 9, billsAiStalledOldestHours: 70 } as any,
+      { tenantId: 'a', statDate: '2026-06-05', pulledAt: pulled, billsAiStalled: 3, billsAiStalledOldestHours: 50 } as any,
+    ])
+    const [a] = await getTenants()
+    expect(a.lastStatsPullAt).toBe(pulled)
+    expect(a.stalledAi).toBe(3)
+    expect(a.stalledAiOldestHours).toBe(50)
+  })
+
+  it('reports no stats pull and zero stalled analyses for a tenant that never answered', async () => {
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.tenants).values([{ tenantId: 'new', name: 'New', stateCoverage: '["RI"]', active: true } as any])
+    const [t] = await getTenants()
+    expect(t.lastStatsPullAt).toBeNull()
+    expect(t.stalledAi).toBe(0)
+    expect(t.stalledAiOldestHours).toBe(0)
+  })
+
+  it('keeps one tenant\'s stats off another tenant\'s row', async () => {
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.tenants).values([
+      { tenantId: 'a', name: 'A', stateCoverage: '["RI"]', active: true } as any,
+      { tenantId: 'b', name: 'B', stateCoverage: '["RI"]', active: true } as any,
+    ])
+    await db.insert(schema.tenantStats).values([
+      { tenantId: 'a', statDate: '2026-06-05', pulledAt: hoursAgo(2), billsAiStalled: 4, billsAiStalledOldestHours: 12 } as any,
+    ])
+    const rows = await getTenants()
+    expect(rows.find(r => r.id === 'a').stalledAi).toBe(4)
+    expect(rows.find(r => r.id === 'b').stalledAi).toBe(0)
+    expect(rows.find(r => r.id === 'b').lastStatsPullAt).toBeNull()
+  })
+
+  it('no longer serves the ops-health endpoint', async () => {
+    const res = await app.fetch(new Request('http://central/admin/dash/ops-health', { headers: AUTH }), TEST_ENV)
+    expect(res.status).toBe(404)
+  })
+})
+
 describe('GET /admin/dash/tenants/:id', () => {
   it('returns full drilldown for a tenant', async () => {
     await seed()

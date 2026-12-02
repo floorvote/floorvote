@@ -674,6 +674,13 @@ describe('Status grouped by Stage — where Stage was offered', () => {
     expect(screen.getByRole('checkbox', { name: /^Enacted/ })).toHaveAttribute('aria-checked', 'false')
   })
 
+  it('groups Status on the demo-shaped credits, LegiScan plus GovInfo (#1100)', async () => {
+    await renderConfiguredDesktop(['legiscan', 'govinfo'])
+    expect(screen.queryByRole('button', { name: stageName })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: statusName }))
+    expect(screen.getByRole('checkbox', { name: /^Enacted/ })).toBeInTheDocument()
+  })
+
   it('groups Status until config names the providers, as Stage was shown before central had answered', async () => {
     await renderConfiguredDesktop(undefined)
     expect(screen.queryByRole('button', { name: stageName })).toBeNull()

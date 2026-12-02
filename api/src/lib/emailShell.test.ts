@@ -3,7 +3,7 @@ import { renderEmailShell } from './emailShell'
 
 describe('renderEmailShell', () => {
   const html = renderEmailShell({
-    instanceName: 'Rhode Island Association',
+    instanceName: 'Lakeshore Association',
     appUrl: 'https://sample.test',
     signalHtml: '<strong>Sam Ortiz</strong> mentioned you in a comment',
     dateLabel: 'Today at 2:14 PM',
@@ -16,7 +16,7 @@ describe('renderEmailShell', () => {
     expect(html).toContain('#f8fafc')
   })
   it('includes instance name, signal sentence, date, and body', () => {
-    expect(html).toContain('Rhode Island Association')
+    expect(html).toContain('Lakeshore Association')
     expect(html).toContain('mentioned you in a comment')
     expect(html).toContain('Today at 2:14 PM')
     expect(html).toContain('id="body-marker"')

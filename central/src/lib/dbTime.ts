@@ -13,3 +13,8 @@ export function nowDb(): string {
 export function dbTimeAgo(ms: number, now: Date = new Date()): string {
   return toDb(new Date(now.getTime() - ms))
 }
+
+/** Milliseconds since the epoch of a stored time: the space format, or an ISO string with a zone. */
+export function dbToMs(t: string): number {
+  return Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(t) ? t : t.replace(' ', 'T') + 'Z')
+}

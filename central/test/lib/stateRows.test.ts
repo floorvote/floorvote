@@ -220,10 +220,10 @@ describe('loadStateRows: schedule column', () => {
     expect(r.schedule.nextRead).toBe('2026-10-15T09:00:00.000Z')
   })
 
-  it('has no last read or next read for a state with no session, and is stale', async () => {
+  it('has no last read or next read for a state with no session, and is not stale, as it has nothing to read', async () => {
     await tenant('a', ['RI'])
     const r = await rowFor('RI')
-    expect(r.schedule).toMatchObject({ lastRead: null, nextRead: null, stale: true, lastPass: null, override: false })
+    expect(r.schedule).toMatchObject({ lastRead: null, nextRead: null, stale: false, lastPass: null, override: false })
   })
 
   it('marks a provider with no recent sync as stale, and a recent one as not', async () => {
@@ -258,8 +258,37 @@ describe('loadStateRows: after a cutover', () => {
     await db().insert(schema.bills).values([
       bill(1, LIMS_STATE, 'legiscan'), bill(2, LIMS_STATE, 'legiscan'), bill(3, LIMS_STATE, null), bill(4, 'RI', 'legiscan'),
     ])
+    // RI's moved bill is LegiScan's, which first-ingests only a tracked moved bill.
+    await db().insert(schema.billTenants).values({ billId: 4, tenantId: 'a', matchType: 'keyword' })
     expect((await rowFor(LIMS_STATE)).waitingFirstIngest).toBe(2)
     expect((await rowFor('RI')).waitingFirstIngest).toBe(1)
+  })
+
+  // #1082: a provider that doesn't full-ingest every bill (GovInfo, LegiScan)
+  // gives a moved bill its first ingest only once an instance tracks it, so an
+  // untracked one, sent its stub, waits for nothing.
+  it('leaves out an untracked moved bill of a provider that first-ingests only tracked ones', async () => {
+    await owner('US', 'govinfo')
+    await tenant('a', ['US'])
+    await session(1, 'US', { provider: 'govinfo' })
+    const bill = (billId: number) =>
+      ({ billId, sessionId: 1, state: 'US', stateId: 1, billNumber: `HB${billId}`, changeHash: 'h', title: 't', provider: 'govinfo', carriedFrom: 'legiscan' }) as any
+    await db().insert(schema.bills).values([bill(1), bill(2)])
+    await db().insert(schema.bills).values([bill(3)])
+    await db().insert(schema.billTenants).values([
+      { billId: 1, tenantId: 'a', matchType: 'keyword' },
+      { billId: 2, tenantId: 'a', matchType: null },
+    ])
+    expect((await rowFor('US')).waitingFirstIngest).toBe(1)
+  })
+
+  it('still counts every moved bill of a provider that full-ingests every bill', async () => {
+    await owner(LIMS_STATE, 'lims')
+    await tenant('a', [LIMS_STATE])
+    await session(1, LIMS_STATE, { provider: 'lims' })
+    await db().insert(schema.bills).values({ billId: 1, sessionId: 1, state: LIMS_STATE, stateId: 1, billNumber: 'B1', changeHash: 'h', title: 't', provider: 'lims', carriedFrom: 'legiscan' } as any)
+    await db().insert(schema.billTenants).values({ billId: 1, tenantId: 'a', matchType: null })
+    expect((await rowFor(LIMS_STATE)).waitingFirstIngest).toBe(1)
   })
 
   it('is zero when none are waiting', async () => {

@@ -3,6 +3,8 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Profile from '../src/pages/Profile'
 
+vi.mock('../src/lib/auth', () => ({ useAuth: () => ({ identity: { email: 'admin@example.com' }, setName: () => {} }) }))
+
 let saved: { name: string; title: string } = { name: 'Ada Lovelace', title: 'Operator support' }
 
 function mockFetch(putStatus = 200) {

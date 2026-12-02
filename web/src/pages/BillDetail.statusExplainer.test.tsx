@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, within, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { BillDetail } from './BillDetail'
 import * as api from '../lib/api'
@@ -176,10 +176,9 @@ const MD_LABELS = {
   ],
 }
 
-// The hover bubble is the one position:fixed copy of the text; the other is the
-// visually hidden description screen readers get.
-const bubbleWith = (text: string) => screen.getAllByText(text).find(el => el.style.position === 'fixed')
-const RECT = { top: 10, bottom: 30, left: 100, right: 200, width: 100, height: 20, x: 100, y: 10, toJSON: () => ({}) } as DOMRect
+// Lets any labels request a bill page makes finish, so a hover that would only
+// appear once they arrive has had its chance.
+const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
 
 // A state whose labels list no bill types.
 const NJ_LABELS = { ...DC_LABELS, state: 'NJ', calendarName: null, statuses: [] }
@@ -206,59 +205,44 @@ beforeEach(() => {
   vi.restoreAllMocks()
 })
 
+// An older central may still send a status or bill type description. FloorVote
+// writes no text explaining legislative procedure, so the page neither asks for
+// them nor shows one.
 describe('the status chip on a bill page', () => {
-  it('explains the status on hover, from the state\'s labels', async () => {
+  it('shows the status with no hover bubble and no description, even if the labels carry one', async () => {
     renderBillDetail({ state: 'DC', billNumber: 'B26-0400', status: 'Under Mayoral Review' })
-    await waitFor(() => {
-      fireEvent.pointerEnter(screen.getByText('Under Mayoral Review'), { pointerType: 'mouse' })
-      expect(bubbleWith(EXPLAINER)).toBeDefined()
-    })
-  })
-
-  it('opens the hover bubble above the chip, flipping below it only at the top of the page, where it would clip', async () => {
-    renderBillDetail({ state: 'DC', billNumber: 'B26-0403', status: 'Under Mayoral Review' })
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Under Mayoral Review' })).toHaveAccessibleDescription(EXPLAINER))
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(RECT)
-    fireEvent.pointerEnter(screen.getByText('Under Mayoral Review'), { pointerType: 'mouse' })
-    const bubble = bubbleWith(EXPLAINER)!
-    expect(bubble.style.top).toBe('36px')
-    expect(bubble.style.transform).not.toContain('translateY')
-  })
-
-  it('is unaffected by the term toggle: no underline, no wrapper button, and a click does not pin the explainer', async () => {
-    renderBillDetail({ state: 'DC', billNumber: 'B26-0406', status: 'Under Mayoral Review' })
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Under Mayoral Review' })).toHaveAccessibleDescription(EXPLAINER))
-    const chip = screen.getByRole('button', { name: 'Under Mayoral Review' })
-    expect(chip.closest('[style*="dotted"]')).toBeNull()
-    expect(chip.parentElement?.tagName.toLowerCase()).toBe('span')
-    expect(chip.querySelector('button')).toBeNull()
-    fireEvent.click(chip)
-    expect(bubbleWith(EXPLAINER)).toBeUndefined()
+    const chip = await screen.findByRole('button', { name: 'Under Mayoral Review' })
+    await settle()
+    expect(chip).not.toHaveAttribute('aria-describedby')
+    expect(chip).not.toHaveAccessibleDescription()
     fireEvent.pointerEnter(chip, { pointerType: 'mouse' })
-    expect(bubbleWith(EXPLAINER)).toBeDefined()
-    fireEvent.pointerLeave(chip, { pointerType: 'mouse' })
-    expect(bubbleWith(EXPLAINER)).toBeUndefined()
-  })
-
-  it('has no info button; screen readers get the explainer through aria-describedby', async () => {
-    renderBillDetail({ state: 'DC', billNumber: 'B26-0401', status: 'Under Mayoral Review' })
-    // Re-queried each time: the chip is re-created once the labels arrive.
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Under Mayoral Review' })).toHaveAccessibleDescription(EXPLAINER))
-    expect(screen.queryByRole('button', { name: /^About / })).toBeNull()
-  })
-
-  it('shows no explainer for a status the state\'s labels don\'t list', async () => {
-    // Another state, since each state's labels are fetched once per page load.
-    const spy = renderBillDetail({ state: 'VA', billNumber: 'HB 1', status: 'Something new' })
-    await waitFor(() => expect(spy).toHaveBeenCalledWith('/bills/labels?state=VA'))
-    fireEvent.pointerEnter(screen.getByText('Something new'), { pointerType: 'mouse' })
     expect(screen.queryByText(EXPLAINER)).toBeNull()
+    expect(document.getElementById('bill-status-explainer')).toBeNull()
+  })
+
+  it('opens nothing when the status chip is clicked, apart from its filter link', async () => {
+    renderBillDetail({ state: 'DC', billNumber: 'B26-0406', status: 'Under Mayoral Review' })
+    const chip = await screen.findByRole('button', { name: 'Under Mayoral Review' })
+    await settle()
+    fireEvent.click(chip)
+    expect(screen.queryByText(EXPLAINER)).toBeNull()
+  })
+
+  it('shows a status the state\'s labels don\'t list the same way', async () => {
+    renderBillDetail({ state: 'VA', billNumber: 'HB 1', status: 'Something new' })
+    await screen.findByText('Something new')
+    await settle()
+    fireEvent.pointerEnter(screen.getByText('Something new'), { pointerType: 'mouse' })
     expect(screen.queryByText('Introduced and sent to a committee.')).toBeNull()
   })
 
-  it('asks for no labels for a draft, which has no status', async () => {
-    const spy = renderBillDetail({ state: 'DC', billNumber: 'D1', status: '', isDraft: true })
+  it.each([
+    ['a draft', { billNumber: 'D1', status: '', isDraft: true }],
+    ['a filed bill', { billNumber: 'HB 407', status: 'Introduced' }],
+  ])('asks for no labels for %s: the page has no description to show from them', async (_name, overrides) => {
+    const spy = renderBillDetail({ state: 'DC', ...overrides })
     await screen.findByText('Test Bill')
+    await settle()
     expect(spy).not.toHaveBeenCalledWith(expect.stringMatching(/^\/bills\/labels/))
   })
 })
@@ -284,29 +268,23 @@ describe('deadlines and explainers on a bill page', () => {
     expect(screen.getByText('Hearings and deadlines')).toBeInTheDocument()
   })
 
-  it('explains the bill type from the state\'s labels, and shows each calendar entry as plain text', async () => {
+  it('shows the bill type as plain text, even if the labels carry a description, and each calendar entry too', async () => {
     renderBillDetail({ state: 'MD', billNumber: 'B26-0400', body: 'C', billType: 'Emergency Bill', status: 'Introduced', calendar })
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Council Emergency Bill' })).toHaveAccessibleDescription(TYPE_EXPLAINER))
-    // The hearing's definition ("a committee meeting on the bill, where the public can usually...") is gone.
+    const label = await screen.findByText('Council Emergency Bill')
+    await settle()
+    expect(screen.queryByRole('button', { name: 'Council Emergency Bill' })).toBeNull()
+    expect(label).not.toHaveAttribute('aria-describedby')
+    expect(document.getElementById('bill-type-explainer')).toBeNull()
+    fireEvent.pointerEnter(label, { pointerType: 'mouse' })
+    fireEvent.click(label)
+    expect(screen.queryByText(TYPE_EXPLAINER)).toBeNull()
+    // The hearing's definition ("a committee meeting on the bill, where the public can usually...") is gone too.
     const hearing = screen.getByText('Public Hearing')
     expect(screen.queryByRole('button', { name: 'Public Hearing' })).toBeNull()
     expect(hearing).not.toHaveAttribute('aria-describedby')
     fireEvent.pointerEnter(hearing, { pointerType: 'mouse' })
     expect(screen.queryByText(HEARING_EXPLAINER)).toBeNull()
     expect(Array.from(document.body.querySelectorAll('span')).some(el => el.style.position === 'fixed')).toBe(false)
-    fireEvent.pointerEnter(screen.getByRole('button', { name: 'Council Emergency Bill' }), { pointerType: 'mouse' })
-    expect(bubbleWith(TYPE_EXPLAINER)).toBeDefined()
-  })
-
-  it('opens and closes the bill type\'s explainer on click, with the pointer cursor', async () => {
-    renderBillDetail({ state: 'MD', billNumber: 'B26-0404', body: 'C', billType: 'Emergency Bill', status: 'Introduced', calendar })
-    await waitFor(() => expect(document.getElementById('bill-type-explainer')).toHaveTextContent(TYPE_EXPLAINER))
-    const label = screen.getByRole('button', { name: 'Council Emergency Bill' })
-    expect(label.style.cursor).toBe('pointer')
-    fireEvent.click(label)
-    expect(bubbleWith(TYPE_EXPLAINER)).toBeDefined()
-    fireEvent.click(label)
-    expect(bubbleWith(TYPE_EXPLAINER)).toBeUndefined()
   })
 
   it('opens nothing when the next deadline or a calendar entry is clicked', async () => {
@@ -318,20 +296,10 @@ describe('deadlines and explainers on a bill page', () => {
     expect(screen.queryByText(HEARING_EXPLAINER)).toBeNull()
   })
 
-  it('opens the bill type\'s hover bubble above, flipping below at the top of the page, with no info button and a described label', async () => {
-    renderBillDetail({ state: 'MD', billNumber: 'B26-0402', body: 'C', billType: 'Emergency Bill', status: 'Introduced', calendar })
-    await waitFor(() => expect(document.getElementById('bill-type-explainer')).toHaveTextContent(TYPE_EXPLAINER))
-    const label = screen.getByText('Council Emergency Bill')
-    expect(screen.queryByRole('button', { name: 'About "Council Emergency Bill"' })).toBeNull()
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(RECT)
-    fireEvent.pointerEnter(label, { pointerType: 'mouse' })
-    expect(bubbleWith(TYPE_EXPLAINER)!.style.top).toBe('36px')
-  })
-
-  it('renders a bill type with no explainer as plain text: no hover bubble, no description', async () => {
-    const spy = renderBillDetail({ state: 'NJ', billNumber: 'HB 2', body: 'C', billType: 'B', status: 'Introduced' })
-    await waitFor(() => expect(spy).toHaveBeenCalledWith('/bills/labels?state=NJ'))
+  it('renders a bill type the labels carry no description for as plain text: no hover bubble, no description', async () => {
+    renderBillDetail({ state: 'NJ', billNumber: 'HB 2', body: 'C', billType: 'B', status: 'Introduced' })
     const label = await screen.findByText('Council bill')
+    await settle()
     expect(label).not.toHaveAttribute('aria-describedby')
     expect(document.getElementById('bill-type-explainer')).toBeNull()
     fireEvent.pointerEnter(label, { pointerType: 'mouse' })

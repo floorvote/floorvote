@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:test'
+import { GOVINFO_ATTRIBUTION } from '../../../shared/dataAttribution'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { drizzle } from 'drizzle-orm/d1'
 import { eq } from 'drizzle-orm'
@@ -35,7 +36,8 @@ import { runSnapshotSync } from '../../src/cron/sync-snapshots'
 const ZIP_URL = /^https:\/\/www\.govinfo\.gov\/bulkdata\/BILLSTATUS\/(\d+)\/([a-z]+)\/BILLSTATUS-\d+-([a-z]+)\.zip$/
 // A tracked bill's own file and its text PDFs, which its ingest downloads (#617).
 const FILE_URL = /^https:\/\/www\.govinfo\.gov\/bulkdata\/BILLSTATUS\/(\d+)\/([a-z]+)\/(BILLSTATUS-\d+[a-z]+\d+\.xml)$/
-const PDF_URL = /^https:\/\/www\.govinfo\.gov\/content\/pkg\/[A-Za-z0-9-]+\/pdf\/[A-Za-z0-9-]+\.pdf$/
+const PDF_URL = /^https:\/\/www\.govinfo\.gov\/content\/pkg\/([A-Za-z0-9-]+)\/pdf\/[A-Za-z0-9-]+\.pdf$/
+const XML_URL = /^https:\/\/www\.govinfo\.gov\/content\/pkg\/([A-Za-z0-9-]+)\/xml\/\1\.xml$/
 const zipUrl = (type: string, congress = 119) => `https://www.govinfo.gov/bulkdata/BILLSTATUS/${congress}/${type}/BILLSTATUS-${congress}-${type}.zip`
 // Each type's bulk listing, which a pass between full reads reads for the files changed since the last (#616).
 const LISTING_URL = /^https:\/\/www\.govinfo\.gov\/bulkdata\/json\/BILLSTATUS\/(\d+)\/([a-z]+)$/
@@ -183,8 +185,11 @@ describe('Congress from GovInfo Bill Status', () => {
     expect(calls.filter(c => ZIP_URL.test(c.url)).map(c => [c.method, c.url])).toEqual(BILL_TYPES.map(t => ['GET', zipUrl(t)]))
     expect(calls.filter(c => LISTING_URL.test(c.url)).map(c => [c.method, c.url])).toEqual(BILL_TYPES.map(t => ['GET', listingUrl(t)]))
     // The one bill the instance's keyword matches is then read from its own file (#617), and nothing else is asked of GovInfo.
-    expect(calls.filter(c => !ZIP_URL.test(c.url) && !LISTING_URL.test(c.url) && !PDF_URL.test(c.url)).map(c => c.url))
+    expect(calls.filter(c => !ZIP_URL.test(c.url) && !LISTING_URL.test(c.url) && !PDF_URL.test(c.url) && !XML_URL.test(c.url)).map(c => c.url))
       .toEqual([HR3132_FILE])
+    // Each text version's XML is asked for beside its PDF (#1101), and for no other package.
+    const pkgs = (re: RegExp) => calls.map(c => re.exec(c.url)?.[1]).filter((p): p is string => !!p).sort()
+    expect(pkgs(XML_URL)).toEqual(pkgs(PDF_URL))
     for (const [name, number, , billType] of BILLS) {
       const b = await bill(number)
       expect(b, name).toMatchObject({ number, state: 'US', billType })
@@ -214,7 +219,7 @@ describe('Congress from GovInfo Bill Status', () => {
     expect(await bill(number)).toMatchObject({ status, statusStage: stage, statusRank: rank })
   })
 
-  it('covers every status in the Status table, with an explainer for each', async () => {
+  it('covers every status in the Status table', async () => {
     await claim()
     await syncAndIngest()
     const seen = new Set<string>()
@@ -223,7 +228,6 @@ describe('Congress from GovInfo Bill Status', () => {
 
     const labels = await getJson('/bills/labels?state=US')
     expect(labels.statuses.map((s: any) => s.label).sort()).toEqual(Object.keys(STATUSES).sort())
-    for (const s of labels.statuses) expect(s.explainer.trim(), s.label).not.toBe('')
     expect(labels.billTypes.map((t: any) => t.value).sort()).toEqual(['B', 'CR', 'JR', 'R'])
   })
 
@@ -538,14 +542,16 @@ describe('status derived from structured fields, oldest action first', () => {
 })
 
 describe('the credit', () => {
-  it('names GovInfo, GPO, the Library of Congress, the House Clerk, and the Senate, and links GovInfo', async () => {
+  it('credits Congress.gov, linked, for Congress on GovInfo, from the one shared credit', async () => {
     await claim()
     const events = await getJson('/tenants/usteam/body-events?from=2026-09-01&to=2026-09-30')
     expect(events.attribution).toEqual({ providers: [expect.objectContaining({
       id: 'govinfo',
-      name: 'GovInfo Bill Status (GPO and Library of Congress), public domain; roll calls from the House Clerk and the Senate',
-      url: 'https://www.govinfo.gov/bulkdata/BILLSTATUS',
+      name: 'Congress.gov',
+      url: 'https://www.congress.gov',
     })] })
+    // The provider declares the one shared credit, so the demo seed and the footer cannot drift from it.
+    expect(events.attribution.providers[0]).toMatchObject({ name: GOVINFO_ATTRIBUTION.name, url: GOVINFO_ATTRIBUTION.url })
     // The credit never says FloorVote publishes official data.
     expect(JSON.stringify(events.attribution)).not.toMatch(/official/i)
   })
