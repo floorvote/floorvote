@@ -14,6 +14,7 @@ const FADED_TOTAL_ALPHA = 0.35
 const LEADER_COUNT = 3
 const LABEL_MAX_CHARS = 14
 const LABEL_ROOM_PX = 112
+const LABEL_GAP_PX = 13
 
 function lastDrawnIndex(values: (number | null)[]): number {
   for (let i = values.length - 1; i >= 0; i--) if (values[i] !== null) return i
@@ -25,6 +26,11 @@ export function leaderIndexes(
   perTenant: EngagementSeries['perTenant'],
   n = LEADER_COUNT,
 ): Set<number> {
+  return new Set(rankedLeaders(perTenant, n))
+}
+
+/** Leaders as an array, highest latest value first. */
+function rankedLeaders(perTenant: EngagementSeries['perTenant'], n: number): number[] {
   const ranked = perTenant
     .map((t, i) => {
       const last = lastDrawnIndex(t.values)
@@ -32,7 +38,22 @@ export function leaderIndexes(
     })
     .filter(x => x.v > 0)
     .sort((a, b) => b.v - a.v || a.i - b.i)
-  return new Set(ranked.slice(0, n).map(x => x.i))
+  return ranked.slice(0, n).map(x => x.i)
+}
+
+/**
+ * Which end-of-line labels to draw. Candidates arrive in priority order (the
+ * total, then leaders by value); each is kept unless it would sit within
+ * `gap` pixels of a label already kept. Replaces datalabels' display: 'auto',
+ * whose tie-break favours the lower dataset index rather than the larger value.
+ */
+export function pickLabels(candidates: { i: number; y: number | undefined }[], gap = LABEL_GAP_PX): Set<number> {
+  const kept: { i: number; y: number }[] = []
+  for (const c of candidates) {
+    if (c.y === undefined || Number.isNaN(c.y)) continue
+    if (kept.every(k => Math.abs(k.y - (c.y as number)) >= gap)) kept.push({ i: c.i, y: c.y })
+  }
+  return new Set(kept.map(k => k.i))
 }
 
 function withAlpha(hex: string, alpha: number): string {
@@ -55,6 +76,7 @@ export function shortLabel(name: string): string {
 }
 
 type Ctx = { datasetIndex: number; dataIndex: number }
+type LabelCtx = Ctx & { chart: { scales: { y: { getPixelForValue: (v: number) => number } } } }
 
 export function buildEngagementChartConfig(series: EngagementSeries) {
   const datasets: any[] = series.perTenant.map(t => ({
@@ -83,8 +105,10 @@ export function buildEngagementChartConfig(series: EngagementSeries) {
   const baseColors: string[] = datasets.map(d => d.borderColor)
 
   const labelled = series.perTenant.length > 1
-  const leaders = labelled ? leaderIndexes(series.perTenant) : new Set<number>()
   const labelAt = datasets.map(d => lastDrawnIndex(d.data))
+  const labelOrder = labelled
+    ? [...(totalIndex >= 0 ? [totalIndex] : []), ...rankedLeaders(series.perTenant, LEADER_COUNT)]
+    : []
 
   const options = {
     responsive: true,
@@ -105,11 +129,15 @@ export function buildEngagementChartConfig(series: EngagementSeries) {
         },
       },
       datalabels: {
-        // The total wins any overlap; tenant labels hide on collision ('auto').
-        display: (c: Ctx): boolean | 'auto' => {
-          if (!labelled || c.dataIndex !== labelAt[c.datasetIndex]) return false
-          if (c.datasetIndex === totalIndex) return true
-          return leaders.has(c.datasetIndex) ? 'auto' : false
+        // The total wins any overlap, then leaders in order of value. Positions
+        // come from the y scale, not the points: datalabels evaluates this once
+        // per update, which on first draw is mid-animation with every point
+        // still at the baseline.
+        display: (c: LabelCtx): boolean => {
+          if (c.dataIndex !== labelAt[c.datasetIndex] || !labelOrder.includes(c.datasetIndex)) return false
+          const y = (i: number) => c.chart.scales.y.getPixelForValue(datasets[i].data[labelAt[i]])
+          const shown = pickLabels(labelOrder.map(i => ({ i, y: y(i) })))
+          return shown.has(c.datasetIndex)
         },
         formatter: (v: number, c: { datasetIndex: number }) =>
           c.datasetIndex === totalIndex ? `Total ${v}` : `${shortLabel(datasets[c.datasetIndex].label)} ${v}`,
@@ -118,6 +146,7 @@ export function buildEngagementChartConfig(series: EngagementSeries) {
         align: 'right' as const,
         anchor: 'center' as const,
         offset: 4,
+        padding: 1,
         clip: false,
       },
     },
@@ -134,16 +163,22 @@ export function buildEngagementChartConfig(series: EngagementSeries) {
       if (changed) chart.update('none')
     },
     scales: {
-      x: { display: true, ticks: { maxTicksLimit: labelled ? 4 : 6, maxRotation: 0, font: { size: 10 } } },
+      x: { display: true, ticks: { maxTicksLimit: labelled ? 4 : 6, maxRotation: 0, autoSkipPadding: 12, font: { size: 10 } } },
       y: { display: true, beginAtZero: true, ticks: { font: { size: 10 } } },
     },
   }
 
-  /** Restore every line's resting style (pointer left the chart). */
-  const resetEmphasis = (chart: any) => {
-    chart.data.datasets.forEach((d: any, i: number) => Object.assign(d, lineEmphasis(baseColors[i], i === totalIndex, i, null)))
-    chart.update('none')
+  // Chart.js doesn't call onHover when the pointer leaves the canvas, so
+  // restore resting styles on its mouseout event.
+  const resetOnLeave = {
+    id: 'engagementEmphasisReset',
+    afterEvent: (chart: any, args: { event: { type: string } }) => {
+      if (args.event.type !== 'mouseout') return
+      chart.data.datasets.forEach((d: any, i: number) =>
+        Object.assign(d, lineEmphasis(baseColors[i], i === totalIndex, i, null)))
+      chart.update('none')
+    },
   }
 
-  return { data: { labels: series.dates, datasets }, options, resetEmphasis }
+  return { data: { labels: series.dates, datasets }, options, plugins: [resetOnLeave] }
 }

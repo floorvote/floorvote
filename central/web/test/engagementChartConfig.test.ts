@@ -3,11 +3,15 @@ import {
   buildEngagementChartConfig,
   leaderIndexes,
   lineEmphasis,
+  pickLabels,
   shortLabel,
 } from '../src/lib/engagementChartConfig'
 import type { EngagementSeries } from '../src/components/EngagementChart'
 
 const dates = ['2026-11-01', '2026-11-02', '2026-11-03']
+// A fake chart with 20px per unit, so values a unit apart don't collide.
+const spread = { scales: { y: { getPixelForValue: (v: number) => 1000 - v * 20 } } }
+const at = (datasetIndex: number, dataIndex: number, chart: any = spread) => ({ datasetIndex, dataIndex, chart })
 const tenant = (id: string, values: (number | null)[], color = '#2563eb') => ({ id, name: `Tenant ${id}`, values, color })
 
 describe('leaderIndexes', () => {
@@ -82,7 +86,7 @@ describe('buildEngagementChartConfig', () => {
   const multi: EngagementSeries = {
     dates,
     perTenant: [tenant('a', [1, 2, 3]), tenant('b', [4, 5, null], '#dc2626')],
-    aggregate: [5, 7, 3],
+    aggregate: [5, 7, 12],
   }
   const single: EngagementSeries = { dates, perTenant: [tenant('a', [1, 2, 3], '#1e3a5f')] }
 
@@ -113,12 +117,28 @@ describe('buildEngagementChartConfig', () => {
     const { options } = buildEngagementChartConfig(multi)
     const display = options.plugins.datalabels.display
     // tenant a ends at index 2; tenant b's last non-null point is index 1
-    expect(display({ datasetIndex: 0, dataIndex: 2 })).toBe('auto')
-    expect(display({ datasetIndex: 0, dataIndex: 1 })).toBe(false)
-    expect(display({ datasetIndex: 1, dataIndex: 1 })).toBe('auto')
-    expect(display({ datasetIndex: 1, dataIndex: 2 })).toBe(false)
-    // the total always wins an overlap
-    expect(display({ datasetIndex: 2, dataIndex: 2 })).toBe(true)
+    expect(display(at(0, 2))).toBe(true)
+    expect(display(at(0, 1))).toBe(false)
+    expect(display(at(1, 1))).toBe(true)
+    expect(display(at(1, 2))).toBe(false)
+    expect(display(at(2, 2))).toBe(true)
+  })
+
+  it('keeps the total and the larger tenant when labels would collide', () => {
+    const s: EngagementSeries = {
+      dates: ['d'],
+      // b has the larger value but the higher dataset index
+      perTenant: [tenant('a', [6]), tenant('b', [11]), tenant('c', [30])],
+      aggregate: [47],
+    }
+    // 1px per unit: a (6) and b (11) sit 5px apart; c (30) is 17px below the total (47)
+    // so with a 13px gap c survives; shrink the scale so it collides
+    const chart = { scales: { y: { getPixelForValue: (v: number) => 500 - v * 0.6 } } }
+    const display = buildEngagementChartConfig(s).options.plugins.datalabels.display
+    expect(display(at(3, 0, chart))).toBe(true)  // total
+    expect(display(at(2, 0, chart))).toBe(false) // c (10px from the total) collides
+    expect(display(at(1, 0, chart))).toBe(true)  // b outranks a
+    expect(display(at(0, 0, chart))).toBe(false)
   })
 
   it('does not label tenants outside the top three', () => {
@@ -128,8 +148,8 @@ describe('buildEngagementChartConfig', () => {
       aggregate: [25],
     }
     const display = buildEngagementChartConfig(many).options.plugins.datalabels.display
-    expect(display({ datasetIndex: 0, dataIndex: 0 })).toBe(false)
-    expect(display({ datasetIndex: 1, dataIndex: 0 })).toBe('auto')
+    expect(display(at(0, 0))).toBe(false)
+    expect(display(at(1, 0))).toBe(true)
   })
 
   it('formats labels with a short name and the latest value', () => {
@@ -146,7 +166,7 @@ describe('buildEngagementChartConfig', () => {
 
   it('turns labels off entirely on a single-tenant chart', () => {
     const { options } = buildEngagementChartConfig(single)
-    expect(options.plugins.datalabels.display({ datasetIndex: 0, dataIndex: 2 })).toBe(false)
+    expect(options.plugins.datalabels.display(at(0, 2))).toBe(false)
   })
 
   it('draws the total last, in navy, on top of the tenant lines', () => {
@@ -195,15 +215,42 @@ describe('hover emphasis on a live chart', () => {
     ])
   })
 
-  it('resetEmphasis restores resting styles after the pointer leaves', () => {
-    const { data, options, resetEmphasis } = buildEngagementChartConfig(series)
+  it('restores resting styles when the pointer leaves the canvas', () => {
+    const { data, options, plugins } = buildEngagementChartConfig(series)
     const { chart, updates } = fakeChart(data.datasets)
     options.onHover(null, [{ datasetIndex: 2 }], chart)
-    resetEmphasis(chart)
+    plugins[0].afterEvent(chart, { event: { type: 'mouseout' } })
     expect(data.datasets.map((d: any) => [d.borderColor, d.borderWidth])).toEqual([
       ['#2563eb', 1.5], ['#dc2626', 1.5], ['#1e3a5f', 2.5],
     ])
     expect(updates()).toBe(2)
+  })
+
+  it('ignores pointer events other than leaving', () => {
+    const { data, options, plugins } = buildEngagementChartConfig(series)
+    const { chart, updates } = fakeChart(data.datasets)
+    options.onHover(null, [{ datasetIndex: 1 }], chart)
+    plugins[0].afterEvent(chart, { event: { type: 'mousemove' } })
+    expect(data.datasets[1].borderWidth).toBe(3)
+    expect(updates()).toBe(1)
+  })
+})
+
+describe('pickLabels', () => {
+  it('keeps the first candidate and drops later ones too close to a kept label', () => {
+    expect([...pickLabels([{ i: 5, y: 50 }, { i: 1, y: 55 }, { i: 2, y: 70 }], 13)]).toEqual([5, 2])
+  })
+
+  it('keeps a candidate exactly the gap away', () => {
+    expect([...pickLabels([{ i: 0, y: 0 }, { i: 1, y: 13 }], 13)]).toEqual([0, 1])
+  })
+
+  it('skips candidates with no drawn point', () => {
+    expect([...pickLabels([{ i: 0, y: undefined }, { i: 1, y: 10 }])]).toEqual([1])
+  })
+
+  it('returns nothing for no candidates', () => {
+    expect(pickLabels([]).size).toBe(0)
   })
 })
 
@@ -222,7 +269,7 @@ describe('edge cases', () => {
   it('does not label a chart with one visible tenant and a total', () => {
     const s: EngagementSeries = { dates, perTenant: [tenant('a', [1, 2, 3])], aggregate: [1, 2, 3] }
     const { options } = buildEngagementChartConfig(s)
-    expect(options.plugins.datalabels.display({ datasetIndex: 1, dataIndex: 2 })).toBe(false)
+    expect(options.plugins.datalabels.display(at(1, 2))).toBe(false)
     expect(options.layout.padding.right).toBe(0)
   })
 
@@ -234,7 +281,7 @@ describe('edge cases', () => {
     }
     const display = buildEngagementChartConfig(s).options.plugins.datalabels.display
     for (const datasetIndex of [0, 1, 2]) {
-      for (const dataIndex of [0, 1, 2]) expect(display({ datasetIndex, dataIndex })).toBe(false)
+      for (const dataIndex of [0, 1, 2]) expect(display(at(datasetIndex, dataIndex))).toBe(false)
     }
   })
 

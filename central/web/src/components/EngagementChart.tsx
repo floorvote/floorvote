@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useMemo } from 'react'
 import { Line } from 'react-chartjs-2'
 import {
   Chart as ChartJS,
@@ -14,9 +14,6 @@ import { buildEngagementChartConfig } from '../lib/engagementChartConfig'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend)
 
-// Registered per chart (below), not globally, so other charts get no labels.
-const PLUGINS = [ChartDataLabels]
-
 export type EngagementSeries = {
   dates: string[]
   perTenant: { id: string; name: string; values: (number | null)[]; color: string }[]
@@ -29,8 +26,11 @@ export function EngagementChart({ title, current, series, height = 160 }: {
   series: EngagementSeries
   height?: number
 }) {
-  const chartRef = useRef<ChartJS<'line'>>(null)
-  const { data, options, resetEmphasis } = useMemo(() => buildEngagementChartConfig(series), [series])
+  const { data, options, plugins } = useMemo(() => {
+    const config = buildEngagementChartConfig(series)
+    // Datalabels is registered per chart, not globally, so other charts get no labels.
+    return { ...config, plugins: [ChartDataLabels, ...config.plugins] }
+  }, [series])
 
   return (
     <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 6, padding: 16 }}>
@@ -38,11 +38,8 @@ export function EngagementChart({ title, current, series, height = 160 }: {
         <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--muted)' }}>{title}</div>
         <div style={{ fontSize: 18, fontWeight: 700 }}>{current?.toLocaleString() ?? '—'}</div>
       </div>
-      <div
-        style={{ height }}
-        onMouseLeave={() => { if (chartRef.current) resetEmphasis(chartRef.current) }}
-      >
-        <Line ref={chartRef} data={data} options={options as any} plugins={PLUGINS as any} />
+      <div style={{ height }}>
+        <Line data={data} options={options as any} plugins={plugins as any} />
       </div>
     </div>
   )
