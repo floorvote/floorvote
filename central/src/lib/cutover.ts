@@ -1,5 +1,5 @@
-import { and, desc, eq, gt, gte, inArray, isNull, or, sql } from 'drizzle-orm'
-import { bills, billCalendar, billTenants, cutoverBills, cutoverPeople, cutovers, keywordRegistry, people, providerIds, providerRecords, sessions } from '../db/schema'
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import { bills, billCalendar, billTenants, cutoverBills, cutoverPeople, cutovers, keywordRegistry, people, providerIds, providerRecords, sessions, tenants } from '../db/schema'
 import { matchesUnion, billMatchText } from './keywords'
 import {
   DEFAULT_PROVIDER_ID, findProvider,
@@ -129,6 +129,8 @@ export interface CutoverPlan {
   conflicts: { old: OldBill; next: NewRecord; heldAs: number }[]
   /** Keyword links the new provider's title and description won't match, which become monitor links. */
   losingMatch: { billId: number; number: string; tenantId: string }[]
+  /** Keyword matches the new provider's title and description would add: (bill, instance) pairs the instance doesn't track now. Dry run only. */
+  gainedMatch: { billId: number; number: string; tenantId: string }[]
   people: PeopleMatch<OldPerson, NewPerson>
   /** The dry run's preview of each moved bill's calendar. */
   calendar: CalendarPreview | null
@@ -443,6 +445,44 @@ export async function planCutover(
     }
   }
 
+  // Keyword matches the new provider's text would add, as its first pass
+  // will make them (cron/sync.ts): for each covering instance, a moved bill
+  // it doesn't track now (no link, or a monitor link) whose new title and
+  // description match its keywords. Matching is in memory over records the
+  // plan already holds, so it adds one bill_tenants read per chunk, one
+  // tenants read, and one keyword read per instance.
+  const gainedMatch: CutoverPlan['gainedMatch'] = []
+  if (opts.dryRun) {
+    const covering = (await db.select({ tenantId: tenants.tenantId, stateCoverage: tenants.stateCoverage }).from(tenants)
+      .where(eq(tenants.active, true)).all()).filter(t => {
+      try { const c: string[] = JSON.parse(t.stateCoverage); return c.includes('*') || c.includes(state) } catch { return false }
+    })
+    const keywords = new Map<string, string[]>()
+    for (const t of covering) {
+      const kws = (await db.select({ keyword: keywordRegistry.keyword }).from(keywordRegistry)
+        .where(eq(keywordRegistry.tenantId, t.tenantId)).all()).map(k => k.keyword.toLowerCase())
+      if (kws.length > 0) keywords.set(t.tenantId, kws)
+    }
+    if (keywords.size > 0) {
+      const tracking = new Set<string>()
+      for (const chunk of idChunks(moved.map(m => m.old.billId))) {
+        for (const l of await db.select({ billId: billTenants.billId, tenantId: billTenants.tenantId }).from(billTenants)
+          .where(and(isNotNull(billTenants.matchType), sql`${billTenants.billId} IN (SELECT value FROM json_each(${chunk}))`)).all()) {
+          tracking.add(`${l.billId}:${l.tenantId}`)
+        }
+      }
+      for (const m of moved) {
+        const open = [...keywords.keys()].filter(t => !tracking.has(`${m.old.billId}:${t}`))
+        if (open.length === 0) continue
+        const entry = await to.toEntry(m.next.record, { description: m.old.description }, ctx)
+        const haystack = billMatchText({ title: entry.title, description: entry.description, billNumber: entry.number })
+        for (const tenantId of open) {
+          if (matchesUnion(haystack, keywords.get(tenantId)!).matched) gainedMatch.push({ billId: m.old.billId, number: m.old.number, tenantId })
+        }
+      }
+    }
+  }
+
   // The measures a plan reads: for the dry run's calendar preview, each moved
   // bill with live calendar entries, and, when the provider lists no
   // legislators of its own (Maryland names them only on its bills), each
@@ -554,7 +594,7 @@ export async function planCutover(
   return {
     state, from, to,
     sessions: newSessions,
-    moved, unmatchedOld, unmatchedNew, ambiguous, conflicts, losingMatch,
+    moved, unmatchedOld, unmatchedNew, ambiguous, conflicts, losingMatch, gainedMatch,
     people: { ...matchedPeople, matched: kept },
     calendar,
     oldSessions,
@@ -950,6 +990,9 @@ export function cutoverReport(plan: CutoverPlan) {
       conflicts: plan.conflicts.map(c => ({ billId: toHandle(c.old.billId), number: c.old.number, heldAs: toHandle(c.heldAs) })),
       // Tracked bills the instance's keywords won't match under the new provider's title: they become monitored bills.
       losingMatch: plan.losingMatch.map(l => ({ ...l, billId: toHandle(l.billId) })),
+      // Bills an instance doesn't track now whose new title and description match its keywords: after the first pass it tracks them, and they get AI analysis and land in triage.
+      gainedMatch: plan.gainedMatch.map(g => ({ ...g, billId: toHandle(g.billId) })),
+      matchCounts: { gained: plan.gainedMatch.length, lost: plan.losingMatch.length },
     },
     calendar: plan.calendar && {
       ...plan.calendar,
