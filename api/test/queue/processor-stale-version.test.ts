@@ -3,7 +3,7 @@ import { env } from 'cloudflare:test'
 import { clearDb } from '../helpers'
 import { getDb } from '../../src/db/client'
 import { processCentralNotification } from '../../src/queue/processor'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { bills, billTexts, feedEvents, associationConfig, calendarEvents } from '../../src/db/schema'
 import type { TenantQueueMessage } from '../../src/types'
 
@@ -338,6 +338,20 @@ describe('an older delivery that finishes last', () => {
     // A's hearing was announced when A was found stale, so the redelivery announces nothing more.
     expect(await events()).toEqual(before)
     expect((await row())!.providerUpdatedAt).toBe(B)
+  })
+
+  it('adds nothing for a stale event written before uids, when the redelivery writes the new shape', async () => {
+    // The deploy lands between the stale delivery and its redelivery: the event it left has no uid in its metadata.
+    await overlap()
+    await getDb(env.DB).run(sql`UPDATE feed_events SET metadata = json_remove(metadata, '$.uid') WHERE type = 'hearing_added'`)
+    expect((await ofType('hearing_added')).map(e => JSON.parse(e.metadata!).uid)).toEqual([undefined])
+    const before = await events()
+
+    centralServes(fullB())
+    await deliver(messageA)
+
+    expect(await events()).toEqual(before)
+    expect(await ofType('hearing_added')).toHaveLength(1)
   })
 
   it('records A\'s routine match when B, which declares none, records the match first', async () => {

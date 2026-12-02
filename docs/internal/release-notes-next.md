@@ -237,3 +237,5 @@ Then deploy with `npm run deploy:central` (`npm run deploy` still works). Both s
 ## Short-notice hearing alerts
 
 The hourly cron now emails members when a hearing on a priority bill (or on a bill whose companion has a priority) is first recorded and starts before the end of the second business day after that, in the state's capitol time zone. Each member gets at most one email an hour, listing every such hearing. It goes to members with the week ahead switch on, and only while the admin's Email to members switch is on; demos never send it. Nothing to configure. The first run after the upgrade looks back one hour, so no backlog goes out.
+
+The same email also covers a hearing that moves into that window (its earlier new date or time falls inside it and the hearing wasn't alerted before; a change of place or description alone never alerts) and one that is cancelled after it would have alerted ("Cancelled: SB 12 hearing, Wednesday 9 a.m."). A member whose alert for a hearing hadn't gone out yet isn't sent its cancellation.
