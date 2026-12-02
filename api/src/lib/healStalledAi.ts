@@ -84,23 +84,13 @@ function stalledWhere(cutoff: string) {
   )
 }
 
-/**
- * Bills this instance owns the outcome of: tracked (has a match type), or pulled in by a companion group
- * that has a tracked member. An untracked bill with a stale attempt stamp is not the instance's problem.
- * Applies to what the instance REPORTS as stalled; the heal's own selection is unchanged.
- */
-function trackedOrPulledWhere() {
-  return sql`(${bills.matchType} IS NOT NULL OR (${bills.groupKey} IS NOT NULL AND EXISTS (
-    SELECT 1 FROM bills t WHERE t.group_key = ${bills.groupKey} AND t.match_type IS NOT NULL)))`
-}
-
 /** Count stalled bills without queueing anything. Feeds the operator dashboard. */
 export async function countStalledAiBills(db: AppDb, now: Date = new Date()): Promise<number> {
   const cutoff = toDbTime(new Date(now.getTime() - HEAL_MIN_AGE_MS))
   const row = await db
     .select({ n: sql<number>`COUNT(*)` })
     .from(bills)
-    .where(and(stalledWhere(cutoff), trackedOrPulledWhere()))
+    .where(stalledWhere(cutoff))
     .get()
   return Number(row?.n ?? 0)
 }
@@ -119,7 +109,7 @@ export async function oldestStalledAiAttemptedAt(db: AppDb, now: Date = new Date
   const row = await db
     .select({ oldest: sql<string | null>`MIN(${bills.aiAttemptedAt})` })
     .from(bills)
-    .where(and(stalledWhere(cutoff), trackedOrPulledWhere()))
+    .where(stalledWhere(cutoff))
     .get()
   return row?.oldest ?? null
 }
