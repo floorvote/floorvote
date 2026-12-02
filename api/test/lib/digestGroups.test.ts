@@ -61,18 +61,18 @@ describe('renderDigestEmail: companion groups', () => {
       ev({ billId: 'u1', billNumber: 'H 404' }),
     ])
     expect(cards(html)).toBe(2)
-    expect(text(html)).toContain('2 priority bills were updated in the last day')
-    expect(text(html)).toContain('2 priority bills were updated')
+    expect(text(html)).toContain('2 prioritized bills were updated in the last day')
+    expect(text(html)).toContain('2 prioritized bills were updated')
   })
 
-  it('counts a lone group as one priority bill, in the headline and the contents box', () => {
+  it('counts a lone group as one prioritized bill, in the headline and the contents box', () => {
     const only = render([house(), senate()])
-    expect(text(only)).toContain('1 priority bill was updated in the last day')
+    expect(text(only)).toContain('1 prioritized bill was updated in the last day')
     const both = render([house(), senate()], {
       newMatches: [{ billId: 'n1', billNumber: 'H 505', billTitle: 'A match', billState: 'RI', billSession: '2026', relevanceScore: 5 }],
     })
-    expect(text(both)).toContain('1 priority bill updated')
-    expect(text(both)).not.toContain('2 priority bills')
+    expect(text(both)).toContain('1 prioritized bill updated')
+    expect(text(both)).not.toContain('2 prioritized bills')
   })
 
   it('leaves a group\'s events unlabeled when only one member had events, as its one badge names the bill', () => {
@@ -169,7 +169,7 @@ describe('runDigest: companion groups', () => {
     expect(text(sentEmails()[0].html)).toContain('S 202: Action: Reported from committee')
   })
 
-  it('counts 3 member bills of one group and 1 other bill as 2 priority bills', async () => {
+  it('counts 3 member bills of one group and 1 other bill as 2 prioritized bills', async () => {
     // Every member holds a priority of its own (the group reads the latest), so each one's events qualify.
     await db().update(bills).set({ priority: 'medium', prioritySetAt: '2026-06-01 09:00:00' }).where(inArray(bills.id, ['b-senate', 'c-third']))
     await group('a-house', 'b-senate', 'c-third')
@@ -180,7 +180,7 @@ describe('runDigest: companion groups', () => {
 
     expect(sentEmails()[0].subject).toBe('Your daily digest: 2 updated bills')
     expect(cards(sentEmails()[0].html)).toBe(2)
-    expect(text(sentEmails()[0].html)).toContain('2 priority bills were updated in the last day')
+    expect(text(sentEmails()[0].html)).toContain('2 prioritized bills were updated in the last day')
   })
 
   it('includes an event on a member with no priority of its own when the group has one', async () => {
@@ -262,7 +262,7 @@ describe('the sample digest', () => {
     const { renderSampleEmail } = await import('../../src/lib/sampleEmails')
     const { subject, html } = renderSampleEmail('digest', APP)
     expect(subject).toBe('[Sample] Your daily digest: 3 updated bills, 3 new matches')
-    expect(text(html)).toContain('3 priority bills updated')
+    expect(text(html)).toContain('3 prioritized bills updated')
     expect(text(html)).toContain('HB 1240: Action: Passed House committee')
     expect(text(html)).toContain('S 0733: Action: Reported from committee')
     // One card for the pair: each number is in the header once.

@@ -26,7 +26,7 @@ exports[`renderDigestEmail > matches the sample digest snapshot, covering a cut 
     <tr><td colspan="2" style="padding:12px 14px 4px 14px;font-size:12px;font-weight:600;color:#5e697d;">In this digest</td></tr>
     <tr>
       <td width="16" style="padding:5px 0 5px 14px;vertical-align:middle;"><span style="display:inline-block;width:8px;height:8px;background:#1e3a5f;border-radius:2px;"></span></td>
-      <td style="padding:5px 14px 5px 4px;font-size:14px;color:#0f172a;"><a href="#digest-updates" style="color:inherit;text-decoration:none;">3 priority bills updated</a></td>
+      <td style="padding:5px 14px 5px 4px;font-size:14px;color:#0f172a;"><a href="#digest-updates" style="color:inherit;text-decoration:none;">3 prioritized bills updated</a></td>
     </tr>
 <tr>
       <td width="16" style="padding:5px 0 12px 14px;vertical-align:middle;"><span style="display:inline-block;width:8px;height:8px;background:#e8a33d;border-radius:2px;"></span></td>
@@ -36,7 +36,7 @@ exports[`renderDigestEmail > matches the sample digest snapshot, covering a cut 
 </table>
 <table id="digest-updates" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0px 0 8px 0;border-top:2px solid #1e3a5f;">
   <tbody>
-    <tr><td style="padding:12px 0 6px 0;font-size:16px;font-weight:700;color:#0f172a;">3 priority bills were updated</td></tr>
+    <tr><td style="padding:12px 0 6px 0;font-size:16px;font-weight:700;color:#0f172a;">3 prioritized bills were updated</td></tr>
     
   </tbody>
 </table>

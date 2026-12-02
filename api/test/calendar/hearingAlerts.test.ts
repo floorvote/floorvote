@@ -174,7 +174,7 @@ describe('several hearings in one hour', () => {
     await run()
     expect(sentTo()).toEqual(['also-on@example.test', 'on@example.test'])
     const m = first()
-    expect(m.subject).toBe('5 hearings soon on your priority bills')
+    expect(m.subject).toBe('5 hearings soon on your prioritized bills')
     for (const num of numbers) expect(m.html).toContain(num)
     for (let i = 0; i < 5; i++) expect(m.html).toContain(`Committee ${i}`)
   })
@@ -626,7 +626,7 @@ describe('a hearing moved', () => {
     await seedControl()
     await run()
     expect(sentTo()).toEqual(bothAlerted)
-    expect(first().subject).toBe('2 hearing updates on your priority bills')
+    expect(first().subject).toBe('2 hearing updates on your prioritized bills')
   })
 
   it('shows markup in a moved description as text', async () => {
@@ -743,7 +743,7 @@ describe('a hearing cancelled', () => {
     await run()
     expect(sentTo()).toEqual(['also-on@example.test', 'on@example.test'])
     const m = first()
-    expect(m.subject).toBe('2 hearing updates on your priority bills')
+    expect(m.subject).toBe('2 hearing updates on your prioritized bills')
     expect(m.html).toContain('Cancelled: SB 12 hearing, Wednesday 9 a.m.')
     expect(m.html).toContain('Committee on Finance')
     expect(m.html).toContain('HB 7')

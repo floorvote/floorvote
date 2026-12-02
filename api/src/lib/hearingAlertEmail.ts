@@ -69,7 +69,7 @@ const whenOf = (h: Pick<AlertHearing, 'date' | 'time'>) => (h.time ? `${formatAl
 
 /**
  * "Hearing tomorrow: SB 12" for one hearing, "Hearing moved: SB 12" or "Hearing cancelled: SB 12" for one of those,
- * "3 hearings soon on your priority bills" for several, and "3 hearing updates on your priority bills" for several
+ * "3 hearings soon on your prioritized bills" for several, and "3 hearing updates on your prioritized bills" for several
  * with a move or a cancellation among them.
  */
 export function hearingAlertSubject(hearings: AlertHearing[], now: Date): string {
@@ -79,8 +79,8 @@ export function hearingAlertSubject(hearings: AlertHearing[], now: Date): string
     if (h.movedFrom) return `Hearing moved: ${billNumbers(h)}`
     return `Hearing ${dayWord(h, now)}: ${billNumbers(h)}`
   }
-  if (hearings.some(h => h.cancelled || h.movedFrom)) return `${hearings.length} hearing updates on your priority bills`
-  return `${hearings.length} hearings soon on your priority bills`
+  if (hearings.some(h => h.cancelled || h.movedFrom)) return `${hearings.length} hearing updates on your prioritized bills`
+  return `${hearings.length} hearings soon on your prioritized bills`
 }
 
 function renderHearingCard(h: AlertHearing, appUrl: string): string {
@@ -114,12 +114,12 @@ export function renderHearingAlertEmail({ hearings, assocName, appUrl }: { heari
   const moved = hearings.filter(h => h.movedFrom).length
   const added = n - cancelled - moved
   const signalHtml = cancelled === 0 && moved === 0
-    ? (n === 1 ? 'A hearing on a priority bill was just scheduled' : `${n} hearings on priority bills were just scheduled`)
+    ? (n === 1 ? 'A hearing on a prioritized bill was just scheduled' : `${n} hearings on prioritized bills were just scheduled`)
     : added === 0 && moved === 0
-      ? (n === 1 ? 'A hearing on a priority bill was just cancelled' : `${n} hearings on priority bills were just cancelled`)
+      ? (n === 1 ? 'A hearing on a prioritized bill was just cancelled' : `${n} hearings on prioritized bills were just cancelled`)
       : added === 0 && cancelled === 0
-        ? (n === 1 ? 'A hearing on a priority bill was just moved' : `${n} hearings on priority bills were just moved`)
-        : `${n} updates on hearings of priority bills`
+        ? (n === 1 ? 'A hearing on a prioritized bill was just moved' : `${n} hearings on prioritized bills were just moved`)
+        : `${n} updates on hearings of prioritized bills`
   return renderEmailShell({
     instanceName: assocName,
     appUrl,

@@ -198,22 +198,22 @@ describe('renderDigestEmail — summary line follows the window the digest cover
   }
 
   it('daily cadence: a one-day window says "in the last day"', () => {
-    expect(signal('2026-06-09T11:00:00Z', '2026-06-10T11:00:00Z')).toBe('1 priority bill was updated in the last day')
+    expect(signal('2026-06-09T11:00:00Z', '2026-06-10T11:00:00Z')).toBe('1 prioritized bill was updated in the last day')
   })
   it('weekly cadence: a seven-day window says "in the last week"', () => {
-    expect(signal('2026-06-03T11:00:00Z', '2026-06-10T11:00:00Z')).toBe('1 priority bill was updated in the last week')
+    expect(signal('2026-06-03T11:00:00Z', '2026-06-10T11:00:00Z')).toBe('1 prioritized bill was updated in the last week')
   })
   it('a daily digest that skipped runs describes the real window', () => {
-    expect(signal('2026-06-07T11:00:00Z', '2026-06-10T11:00:00Z')).toBe('1 priority bill was updated in the last 3 days')
+    expect(signal('2026-06-07T11:00:00Z', '2026-06-10T11:00:00Z')).toBe('1 prioritized bill was updated in the last 3 days')
   })
   it('a weekly digest that skipped a run describes the real window', () => {
-    expect(signal('2026-05-27T11:00:00Z', '2026-06-10T11:00:00Z')).toBe('1 priority bill was updated in the last 14 days')
+    expect(signal('2026-05-27T11:00:00Z', '2026-06-10T11:00:00Z')).toBe('1 prioritized bill was updated in the last 14 days')
   })
   it('reads the database timestamp format the digest job passes, as UTC', () => {
-    expect(signal('2026-06-09 11:00:00', '2026-06-10 11:00:00')).toBe('1 priority bill was updated in the last day')
+    expect(signal('2026-06-09 11:00:00', '2026-06-10 11:00:00')).toBe('1 prioritized bill was updated in the last day')
   })
   it('with no window supplied, covers the default 24 hours: "in the last day"', () => {
-    expect(signal()).toBe('1 priority bill was updated in the last day')
+    expect(signal()).toBe('1 prioritized bill was updated in the last day')
   })
 })
 

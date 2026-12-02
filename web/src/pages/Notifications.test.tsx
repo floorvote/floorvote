@@ -63,7 +63,7 @@ beforeEach(() => {
 })
 
 const T = 'New bills that may be relevant to your coalition'
-const SAVED_VIEWS = "A saved view is a filtered list of bills. Follow one with the envelope beside it in the Views menu on the Bills page."
+const SAVED_VIEWS = "A view is a filtered list of bills. To follow one, click the envelope beside it in the Views menu on the Bills page."
 // The line holds a link, so match the element whose whole text is the line, not its own text nodes alone.
 const savedViewsLine = () => screen.findByText((_, el) => el?.tagName === 'DIV' && el.textContent === SAVED_VIEWS)
 const REPLIES = 'Someone replies on a bill you commented on'
@@ -82,7 +82,7 @@ describe.each(['member', 'admin', 'owner'] as const)('the Notifications page, as
     expect(screen.queryByText(/default/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('radio')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'About new bills' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'About saved views you follow' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'About views you follow' })).not.toBeInTheDocument()
   })
 
   it('has one page heading and three cards, each titled by an h2, with no headings inside them', async () => {
@@ -116,12 +116,12 @@ describe.each(['member', 'admin', 'owner'] as const)('the Notifications page, as
   it('puts the explanation of each digest part in view, with no info icons', async () => {
     renderPage()
     expect(await savedViewsLine()).toBeInTheDocument()
-    expect(screen.getByText('One email that sums up what changed on your bills since the last one.')).toBeInTheDocument()
+    expect(screen.getByText("One email that sums up activity on your coalition's bills.")).toBeInTheDocument()
     // The digest card no longer says when it's sent; How often beside the heading says that.
     expect(screen.queryByText(/Sent only when something changed/)).not.toBeInTheDocument()
-    // The priority part and New bills each have their title alone, no line under it.
+    // The first part says what it holds; New bills has its title alone, no line under it.
     expect(screen.queryByText(/^Status changes, hearings/)).not.toBeInTheDocument()
-    expect(screen.getByRole('switch', { name: 'Changes to bills marked as priorities by your coalition' })).toHaveAccessibleDescription('')
+    expect(screen.getByRole('switch', { name: 'Activity on prioritized bills' })).toHaveAccessibleDescription("Legislative activity and FloorVote activity, like comments and coalition positions.")
     expect(screen.queryByText(/just matched/)).not.toBeInTheDocument()
     expect(screen.getByRole('switch', { name: T })).toHaveAccessibleDescription('')
   })
@@ -129,7 +129,7 @@ describe.each(['member', 'admin', 'owner'] as const)('the Notifications page, as
   it.each([[5, 'Friday'], [1, 'Monday']])('names the week ahead day in the hearings card (%i)', async (day, word) => {
     cfg.config = { orgNoun: 'coalition', notificationEmailsEnabled: true, weekAheadDay: day }
     renderPage()
-    expect(await screen.findByText(`Next week's hearings on your coalition's priority bills and events on your coalition calendar, every ${word} morning. And an email right away when a hearing on a priority bill is set, moved, or cancelled with less than two business days' notice.`)).toBeInTheDocument()
+    expect(await screen.findByText(`Hearings on prioritized bills and events on your coalition calendar for the upcoming week, every ${word} morning. You'll also get an email right away when a hearing on a prioritized bill is set, moved, or cancelled with less than two business days' notice.`)).toBeInTheDocument()
   })
 
   // The app reads its settings once, after the page first draws. Until then the day isn't known, so the sentence that
@@ -137,7 +137,7 @@ describe.each(['member', 'admin', 'owner'] as const)('the Notifications page, as
   it('leaves out the day until the app settings arrive', async () => {
     cfg.config = null
     renderPage()
-    expect(await screen.findByText("Next week's hearings on your team's priority bills and events on your team calendar. And an email right away when a hearing on a priority bill is set, moved, or cancelled with less than two business days' notice.")).toBeInTheDocument()
+    expect(await screen.findByText("Hearings on prioritized bills and events on your team calendar for the upcoming week. You'll also get an email right away when a hearing on a prioritized bill is set, moved, or cancelled with less than two business days' notice.")).toBeInTheDocument()
     expect(screen.queryByText(/every \w+ morning/)).not.toBeInTheDocument()
   })
 
@@ -156,7 +156,7 @@ describe.each(['member', 'admin', 'owner'] as const)('the Notifications page, as
   it('lets each part be turned off on its own: new bills stays on with the priority part off', async () => {
     signIn(role, { emailDigestEnabled: false })
     renderPage()
-    expect(await screen.findByRole('switch', { name: 'Changes to bills marked as priorities by your coalition' })).not.toBeChecked()
+    expect(await screen.findByRole('switch', { name: 'Activity on prioritized bills' })).not.toBeChecked()
     expect(screen.getByRole('switch', { name: T })).toBeChecked()
     expect(screen.getByRole('switch', { name: T })).not.toBeDisabled()
   })
@@ -173,7 +173,7 @@ describe.each(['member', 'admin', 'owner'] as const)('the Notifications page, as
   })
 
   it.each([
-    ['setting-email-digest', 'Changes to bills marked as priorities by your coalition'],
+    ['setting-email-digest', 'Activity on prioritized bills'],
     ['setting-week-ahead', 'Get hearing emails'],
     ['setting-email-replies', 'Someone replies on a bill you commented on'],
   ])('lands #%s on its setting and flashes it', async (id, name) => {
@@ -188,7 +188,7 @@ describe.each(['member', 'admin', 'owner'] as const)('the Notifications page, as
     mock({ views })
     renderPage('/notifications#setting-saved-views')
     const row = document.getElementById('setting-saved-views') as HTMLElement
-    expect(row).toContainElement(await screen.findByRole('list', { name: 'Saved views you follow' }))
+    expect(row).toContainElement(await screen.findByRole('list', { name: 'Views you follow' }))
     await waitFor(() => expect(row.style.boxShadow).not.toBe(''))
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
   })
@@ -213,7 +213,7 @@ describe('the saved views you follow', () => {
     mock({ views })
     renderPage()
     const digest = document.getElementById('setting-email-digest') as HTMLElement
-    const list = await within(digest).findByRole('list', { name: 'Saved views you follow' })
+    const list = await within(digest).findByRole('list', { name: 'Views you follow' })
     expect(within(digest).queryByText(/^\d+ views?$/)).not.toBeInTheDocument()
     expect(within(list).getAllByRole('listitem').map(li => li.textContent?.replace('×', ''))).toEqual(['Transportation', 'Courts'])
 
@@ -228,9 +228,9 @@ describe('the saved views you follow', () => {
     mock({ views: views.map(v => ({ ...v, subscribed: false })) })
     renderPage()
     await waitFor(() => expect(api.apiFetch).toHaveBeenCalledWith('/views'))
-    expect(screen.getByText('Saved views you follow')).toBeInTheDocument()
-    expect(await screen.findByText("You don't follow any saved views yet.")).toBeInTheDocument()
-    expect(screen.queryByRole('list', { name: 'Saved views you follow' })).not.toBeInTheDocument()
+    expect(screen.getByText('Views you follow')).toBeInTheDocument()
+    expect(await screen.findByText("You don't follow any views yet.")).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Views you follow' })).not.toBeInTheDocument()
   })
 
   it('says the views could not be loaded, rather than that none are followed, when the read fails', async () => {
@@ -240,8 +240,8 @@ describe('the saved views you follow', () => {
       return {} as never
     })
     renderPage()
-    expect(await screen.findByText("Couldn't load the saved views you follow.")).toBeInTheDocument()
-    expect(screen.queryByText(/You don't follow any saved views yet/)).not.toBeInTheDocument()
+    expect(await screen.findByText("Couldn't load the views you follow.")).toBeInTheDocument()
+    expect(screen.queryByText(/You don't follow any views yet/)).not.toBeInTheDocument()
   })
 })
 

@@ -35,4 +35,4 @@ Tracking legislation comes down to the same five steps, whether you do it by han
 
 **By hand:** Check each bill's status page and each committee's hearing schedule, often weekly during session.
 
-**In FloorVote:** Status changes show up in the activity feed and in daily or weekly [email digests](/overview/what-can-it-do#notifications). Hearings on your priority bills land on a [shared calendar](/overview/what-can-it-do#shared-calendar) that members can subscribe to, and a week-ahead email flags what's coming.
+**In FloorVote:** Status changes show up in the activity feed and in daily or weekly [email digests](/overview/what-can-it-do#notifications). Hearings on your prioritized bills land on a [shared calendar](/overview/what-can-it-do#shared-calendar) that members can subscribe to, and a week-ahead email flags what's coming.
