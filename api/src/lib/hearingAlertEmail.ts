@@ -11,6 +11,8 @@ export interface AlertHearing {
   time: string | null
   location: string | null
   description: string | null
+  /** The calendar row's kind ('hearing', 'markup', 'meeting'), which names an entry with no description. */
+  kind?: string | null
   /** The state's capitol zone, which the date and time are in. */
   zone: string
   bills: { id: string; billNumber: string; state: string | null; href: string }[]
@@ -55,7 +57,7 @@ export function hearingAlertSubject(hearings: AlertHearing[], now: Date): string
 
 function renderHearingCard(h: AlertHearing, appUrl: string): string {
   const when = h.time ? `${formatAlertDate(h.date)}, ${formatAlertTime(h.time)}` : formatAlertDate(h.date)
-  const title = h.description?.trim() || 'Hearing'
+  const title = h.description?.trim() || (h.kind === 'markup' ? 'Markup' : h.kind === 'meeting' ? 'Meeting' : 'Hearing')
   const place = h.location?.trim()
   const chips = h.bills.map(b =>
     `<a href="${escHtml(b.href)}" style="text-decoration:none;">${renderBillChip({ id: b.id, billNumber: b.billNumber, state: b.state })}</a>`).join('')
