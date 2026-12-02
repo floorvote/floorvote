@@ -1,0 +1,330 @@
+import { describe, it, expect } from 'vitest'
+import { renderBillXml, checkTextPreserved, BillXmlError, MAX_XML_BYTES, type RenderReport } from '../../../src/providers/govinfo/render'
+import bill from '../../fixtures/govinfo/text/bill.xml?raw'
+import resolution from '../../fixtures/govinfo/text/resolution.xml?raw'
+import table from '../../fixtures/govinfo/text/table.xml?raw'
+import amendsLaw from '../../fixtures/govinfo/text/amends-law.xml?raw'
+import engrossedAmendment from '../../fixtures/govinfo/text/engrossed-amendment.xml?raw'
+
+// GovInfo publishes each text version as XML in Congress's bill schema, and the
+// renderer turns it into HTML a reader can use (#1101). Every fixture is invented
+// prose in the real files' structure, never real bill text.
+
+const FIXTURES = { bill, resolution, table, 'a bill that amends existing law': amendsLaw, 'an engrossed amendment': engrossedAmendment }
+
+/** The text of an XML document, written independently of the renderer: tags, the prolog, and comments out, entities decoded. */
+function xmlText(xml: string): string {
+  return xml
+    .replace(/<\?[\s\S]*?\?>/g, '').replace(/<!DOCTYPE[^>]*>/g, '').replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&#x([0-9a-f]+);/gi, (_m, h: string) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_m, d: string) => String.fromCodePoint(Number(d)))
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, '\'').replace(/&amp;/g, '&')
+}
+
+/** The text of the HTML a reader would see, written independently of the renderer: the style block and tags out, entities decoded. */
+function htmlText(html: string): string {
+  return html
+    .replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]*>/g, '')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, '\'').replace(/&amp;/g, '&')
+}
+
+const squash = (s: string) => s.replace(/\s+/g, '')
+
+describe('every kind of text version renders, and keeps every word in order', () => {
+  it.each(Object.entries(FIXTURES))('%s', (_name, xml) => {
+    const html = renderBillXml(xml)
+    expect(squash(htmlText(html))).toBe(squash(xmlText(xml)))
+    expect(checkTextPreserved(xml, html)).toBeNull()
+  })
+
+  it('renders a whole HTML document that is safe to show in a sandboxed frame with no scripts', () => {
+    for (const xml of Object.values(FIXTURES)) {
+      const html = renderBillXml(xml)
+      expect(html.startsWith('<!doctype html>')).toBe(true)
+      expect(html).toContain('<meta charset="utf-8">')
+      expect(html).not.toMatch(/<script/i)
+      expect(html).not.toMatch(/\son[a-z]+\s*=/i)
+      expect(html).not.toMatch(/javascript:/i)
+      expect(html).not.toMatch(/<(iframe|object|embed|link|img|a)\b/i)
+    }
+  })
+})
+
+describe('a bill', () => {
+  const html = renderBillXml(bill)
+
+  it('heads the document with its number, chamber, and official title', () => {
+    expect(html).toMatch(/<h1[^>]*>H\. R\. 9001<\/h1>/)
+    expect(html).toContain('IN THE HOUSE OF REPRESENTATIVES')
+    expect(html).toMatch(/<p class="fv-official-title">To require each county election office to provide secure ballot drop boxes &amp; for other purposes\.<\/p>/)
+  })
+
+  it('shows a section\'s number and heading, then its text, as one line of a section', () => {
+    expect(html).toMatch(/<div class="fv-level fv-section"><p class="fv-line"><span class="fv-enum">2\.<\/span> ?<span class="fv-header">Definitions<\/span>/)
+  })
+
+  it('nests subsections, paragraphs, and subparagraphs inside the section they belong to', () => {
+    expect(html).toMatch(/fv-paragraph[\s\S]*?fv-subparagraph[\s\S]*?administers elections; and/)
+    expect(html).toMatch(/<div class="fv-level fv-subparagraph"><p class="fv-line"><span class="fv-enum">\(A\)<\/span>/)
+  })
+
+  it('makes a title a heading, with its number and name', () => {
+    expect(html).toMatch(/<h2 class="fv-heading"><span class="fv-enum">I<\/span> ?<span class="fv-header">Drop boxes<\/span><\/h2>/)
+  })
+
+  it('renders quoted terms as quotes, so the reader sees the quotation marks the printed bill has', () => {
+    expect(html).toMatch(/<q class="fv-quote">Ballot Drop Box Access Act<\/q>/)
+  })
+
+  it('renders the table of contents as a list of entries, each at its own level', () => {
+    expect(html).toMatch(/<div class="fv-toc">/)
+    expect(html).toMatch(/<div class="fv-toc-entry fv-toc-level-section">Sec\. 2\. Definitions\.<\/div>/)
+    expect(html).toMatch(/<div class="fv-toc-entry fv-toc-level-title">TITLE I—Drop boxes<\/div>/)
+  })
+
+  it('renders continuation text as a paragraph of its own', () => {
+    expect(html).toMatch(/<p class="fv-continuation-text">The Secretary shall publish the list each year\.<\/p>/)
+  })
+
+  it('shows the sponsor, cosponsor, and committee as plain text in the action line', () => {
+    expect(html).toContain('Ms. Example')
+    expect(html).toContain('Committee on House Administration')
+  })
+
+  it('puts the document\'s metadata where it reads as such, folded away', () => {
+    expect(html).toMatch(/<details class="fv-metadata">/)
+    expect(html).toContain('119 HR 9001 IH: Example Drop Box Access Act')
+  })
+
+  it('keeps an em dash written as a character reference', () => {
+    expect(html).toContain('if the parish or borough—')
+  })
+})
+
+describe('a resolution', () => {
+  const html = renderBillXml(resolution)
+
+  it('renders each whereas clause as a paragraph of its own, in the preamble', () => {
+    expect(html).toMatch(/<div class="fv-preamble">\s*<p class="fv-whereas">Whereas poll workers serve more than 100,000 precincts each election;<\/p>/)
+    expect(html.match(/class="fv-whereas"/g)).toHaveLength(3)
+  })
+
+  it('renders the resolved clause and its numbered paragraphs', () => {
+    expect(html).toMatch(/That the House of Representatives—/)
+    expect(html).toMatch(/<span class="fv-enum">\(2\)<\/span>/)
+  })
+
+  it('renders the attestation and the clerk', () => {
+    expect(html).toContain('Passed the House of Representatives March 5, 2025.')
+    expect(html).toContain('Example Clerk,')
+  })
+})
+
+describe('a bill with a table', () => {
+  const html = renderBillXml(table)
+
+  it('renders a real table, with the heading rows as header cells and the others as data cells', () => {
+    expect(html).toMatch(/<table class="fv-table">/)
+    expect(html).toMatch(/<thead>[\s\S]*<th[^>]*>County size<\/th>[\s\S]*<\/thead>/)
+    expect(html).toMatch(/<tbody>[\s\S]*<td[^>]*>Fewer than 10,000 voters<\/td>/)
+  })
+
+  it('spans a heading over the columns it covers, and over the rows it covers', () => {
+    expect(html).toMatch(/<th colspan="2"[^>]*>Grant<\/th>/)
+    expect(html).toMatch(/<th rowspan="2"[^>]*>County size<\/th>/)
+  })
+
+  it('keeps every cell\'s figure, with a dollar sign and an ampersand escaped', () => {
+    expect(html).toContain('$25,000')
+    expect(html).toContain('$100,000 &amp; up')
+  })
+
+  it('aligns a cell the way the bill does, with a class and not a style', () => {
+    expect(html).toMatch(/<td class="fv-align-right">\$5,000<\/td>/)
+  })
+
+  it('puts a table inside a section\'s text without losing the text after it', () => {
+    expect(html).toContain('Source: invented example.')
+  })
+})
+
+describe('a bill that amends existing law', () => {
+  const html = renderBillXml(amendsLaw)
+
+  it('renders the text it inserts as a quoted block, indented, with its own structure', () => {
+    expect(html).toMatch(/<blockquote class="fv-quoted-block">[\s\S]*<span class="fv-enum">\(g\)<\/span> ?<span class="fv-header">Signature verification<\/span>/)
+  })
+
+  it('keeps a quoted block\'s closing punctuation after it', () => {
+    expect(html).toMatch(/<p class="fv-after-quoted-block">\.<\/p>\s*<\/blockquote>/)
+  })
+
+  it('nests a quoted block inside a quoted block', () => {
+    expect(html.match(/<blockquote/g)).toHaveLength(2)
+    expect(html).toMatch(/<blockquote class="fv-quoted-block">[\s\S]*<blockquote class="fv-quoted-block">[\s\S]*Nested quoted text appears here\.[\s\S]*<\/blockquote>[\s\S]*<\/blockquote>/)
+  })
+
+  it('renders the words a bill strikes and inserts as quotes', () => {
+    expect(html).toMatch(/striking <q class="fv-quote">Sec\. 301\. Standards\.<\/q> and inserting <q class="fv-quote">Sec\. 301\. Standards; signature verification\.<\/q>/)
+  })
+
+  it('renders an act name and a citation as the plain words they are, with no link', () => {
+    expect(html).toContain('(52 U.S.C. 21081)')
+    expect(html).not.toMatch(/<a\b/)
+  })
+})
+
+describe('an engrossed amendment', () => {
+  const html = renderBillXml(engrossedAmendment)
+
+  it('renders the amendment\'s instruction and the text it inserts', () => {
+    expect(html).toMatch(/<p class="fv-amendment-instruction">Strike all after the first word, and insert the following:<\/p>/)
+    expect(html).toMatch(/<div class="fv-amendment-block">[\s\S]*The Secretary may make example grants\./)
+  })
+
+  it('renders the chamber and date it was agreed', () => {
+    expect(html).toContain('IN THE SENATE OF THE UNITED STATES')
+    expect(html).toContain('July 1, 2025.')
+  })
+
+  it('names the document kind in its outer class', () => {
+    expect(html).toMatch(/<div class="fv-doc fv-amendment-doc">/)
+  })
+})
+
+describe('an element the renderer doesn\'t know', () => {
+  const wrap = (inner: string) => `<?xml version="1.0"?>\n<!DOCTYPE bill PUBLIC "-//US Congress//DTDs/bill.dtd//EN" "bill.dtd">\n<bill><legis-body><section><enum>1.</enum><header>Heading</header><text>${inner}</text></section></legis-body></bill>`
+
+  it('renders its text in place, so no word is dropped', () => {
+    const html = renderBillXml(wrap('Before <novel-element kind="x">middle words</novel-element> after.'))
+    expect(htmlText(html)).toContain('Before middle words after.')
+  })
+
+  it('renders the known elements inside it as it would anywhere else', () => {
+    const html = renderBillXml(wrap('A <novel-element>holds <quote>a quote</quote></novel-element>.'))
+    expect(html).toMatch(/<q class="fv-quote">a quote<\/q>/)
+  })
+
+  it('renders an unknown block-sized element between sections without losing its text', () => {
+    const xml = '<bill><legis-body><section><enum>1.</enum><text>One.</text></section><mystery-block>Between sections.</mystery-block><section><enum>2.</enum><text>Two.</text></section></legis-body></bill>'
+    const html = renderBillXml(xml)
+    expect(squash(htmlText(html))).toBe(squash(xmlText(xml)))
+    expect(htmlText(html).indexOf('Between sections.')).toBeGreaterThan(htmlText(html).indexOf('One.'))
+    expect(htmlText(html).indexOf('Between sections.')).toBeLessThan(htmlText(html).indexOf('Two.'))
+  })
+
+  it('reports the unknown element by name, and counts every element it saw', () => {
+    const report: RenderReport = { elements: {}, unknown: [] }
+    renderBillXml(wrap('Before <novel-element>middle</novel-element> <novel-element>again</novel-element>.'), report)
+    expect(report.unknown).toEqual(['novel-element'])
+    expect(report.elements['novel-element']).toBe(2)
+    expect(report.elements.section).toBe(1)
+    expect(report.elements.bill).toBe(1)
+  })
+
+  it('reports no unknown element for a bill made of known ones', () => {
+    for (const xml of Object.values(FIXTURES)) {
+      const report: RenderReport = { elements: {}, unknown: [] }
+      renderBillXml(xml, report)
+      expect(Object.keys(report.elements).length).toBeGreaterThan(5)
+      expect(report.unknown).toEqual([])
+    }
+  })
+
+  it('never lets an element\'s name or attributes reach the markup', () => {
+    const html = renderBillXml(wrap('Hi <script type="x" onload="alert(1)">evil()</script><img src="x" onerror="alert(2)"/> there'))
+    expect(html).not.toMatch(/<script/i)
+    expect(html).not.toMatch(/<img/i)
+    expect(html).not.toMatch(/onerror|onload/i)
+    expect(htmlText(html)).toContain('Hi evil() there')
+  })
+})
+
+describe('text that looks like markup', () => {
+  it('is escaped wherever it appears, so it shows as the characters it is', () => {
+    const xml = '<bill><legis-body><section><enum>1.</enum><text>Use &lt;script&gt;alert(1)&lt;/script&gt; and <![CDATA[<img src=x onerror=alert(2)>]]> &amp; &quot;quotes&quot; &apos;too&apos;.</text></section></legis-body></bill>'
+    const html = renderBillXml(xml)
+    expect(html).not.toMatch(/<script|<img/i)
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
+    expect(html).toContain('&lt;img src=x onerror=alert(2)&gt;')
+    expect(htmlText(html)).toContain('Use <script>alert(1)</script> and <img src=x onerror=alert(2)> & "quotes" \'too\'.')
+  })
+
+  it('is escaped in a table cell, and in the metadata', () => {
+    const xml = '<bill><metadata><dublinCore><dc:title>a &lt;b&gt; title</dc:title></dublinCore></metadata><legis-body><table><tgroup cols="1"><tbody><row><entry>&lt;i&gt;cell&lt;/i&gt;</entry></row></tbody></tgroup></table></legis-body></bill>'
+    const html = renderBillXml(xml)
+    expect(html).not.toMatch(/<b>|<i>/)
+    expect(html).toContain('a &lt;b&gt; title')
+    expect(html).toContain('&lt;i&gt;cell&lt;/i&gt;')
+  })
+
+  it('keeps text that holds non-ASCII characters, controls the parser would drop, and astral characters', () => {
+    const xml = '<bill><legis-body><section><enum>1.</enum><text>Veterans’ Affairs — Español 日本語 \u{1F3DB} and a non-breaking space.</text></section></legis-body></bill>'
+    expect(squash(htmlText(renderBillXml(xml)))).toBe(squash(xmlText(xml)))
+  })
+})
+
+describe('the text-preservation check', () => {
+  const xml = '<bill><legis-body><section><enum>1.</enum><text>The county shall report the totals.</text></section></legis-body></bill>'
+
+  it('passes the same words in the same order, whatever the markup and spacing around them', () => {
+    expect(checkTextPreserved(xml, '<div>1.\n<p>The   county shall report the <b>totals</b>.</p></div>')).toBeNull()
+  })
+
+  it('fails a word that is missing', () => {
+    expect(checkTextPreserved(xml, '<p>1. The county shall report totals.</p>')).toMatch(/missing|differs/i)
+  })
+
+  it('fails words that are in a different order', () => {
+    expect(checkTextPreserved(xml, '<p>The county shall report the totals. 1.</p>')).toEqual(expect.stringMatching(/\S/))
+  })
+
+  it('fails a word added that the XML never had', () => {
+    expect(checkTextPreserved(xml, '<p>1. The county shall not report the totals.</p>')).toEqual(expect.stringMatching(/\S/))
+  })
+
+  it('fails a word that is only later in the HTML, even when its letters appear there', () => {
+    // A check that looked for the XML's characters as a subsequence would pass this: the missing "shall" has its letters later on.
+    expect(checkTextPreserved(xml, '<p>1. The county report the totals. shall</p>')).toEqual(expect.stringMatching(/\S/))
+  })
+
+  it('does not count the style block, or markup, as text', () => {
+    expect(checkTextPreserved(xml, '<style>.x{content:"extra"}</style><p class="1.">1. The county shall report the totals.</p>')).toBeNull()
+    expect(checkTextPreserved(xml, '<p>1. The county shall report the totals.<span title="extra"></span></p>')).toBeNull()
+  })
+
+  it('says where the texts first differ, for the log', () => {
+    expect(checkTextPreserved(xml, '<p>1. The county shall report totals.</p>')).toMatch(/shall report/)
+  })
+})
+
+describe('failing closed', () => {
+  it.each([
+    ['XML that is cut off', '<bill><legis-body><section>'],
+    ['text that isn\'t XML', 'this is not XML'],
+    ['an empty document', ''],
+    ['an entity the file declares itself', '<!DOCTYPE bill [<!ENTITY boom "boom">]><bill>&boom;</bill>'],
+    ['mismatched tags', '<bill><section></bill></section>'],
+  ])('throws a BillXmlError for %s', (_what, xml) => {
+    expect(() => renderBillXml(xml)).toThrow(BillXmlError)
+  })
+
+  it('throws for a file with no text at all, which is no text version', () => {
+    expect(() => renderBillXml('<bill><legis-body/></bill>')).toThrow(BillXmlError)
+  })
+
+  it('throws for a file larger than a Worker can hold, naming the limit', () => {
+    const big = `<bill><legis-body><section><text>${'x'.repeat(MAX_XML_BYTES + 1)}</text></section></legis-body></bill>`
+    expect(() => renderBillXml(big)).toThrow(/too large/i)
+  })
+})
+
+describe('a large bill', () => {
+  it('renders a file of many thousands of sections without losing a word', () => {
+    const sections = Array.from({ length: 6000 }, (_, i) => `<section id="s${i}"><enum>${i + 1}.</enum><header>Heading ${i}</header><text>The county shall act ${i} &amp; report.</text><subsection><enum>(a)</enum><text>Sub text ${i}.</text></subsection></section>`).join('')
+    const xml = `<bill><legis-body>${sections}</legis-body></bill>`
+    const html = renderBillXml(xml)
+    expect(squash(htmlText(html))).toBe(squash(xmlText(xml)))
+  })
+})
