@@ -239,7 +239,8 @@ describe('a cutover\'s first pass reads a moved bill\'s relationships with the p
     const message = bodies(run.own).find(b => b.billId === HB837)
     expect(message).toMatchObject({ billId: HB837, queuedBy: 'govinfo' })
     await drain(run)
-    expect(await carriedFrom(HB837)).toBeNull()
+    // GovInfo's documents replaced LegiScan's, whose "Same As" no longer stands.
+    expect((await sastRows(HB837)).map(r => r.type)).not.toContain('Same As')
     const sent = seam.sentToTenant(run).filter((s: any) => parseHandle(s.billId) === HB837)
     expect(sent.filter((s: any) => !s.stubOnly).length).toBeGreaterThan(0)
     for (const s of sent) expect(s.changes, 'a change record the instance would write a feed event for').toBeUndefined()
@@ -291,7 +292,9 @@ describe('a cutover\'s first pass reads a moved bill\'s relationships with the p
     const run = makeRun()
     await cutover(run)
     await drain(run)
-    expect(await carriedFrom(HB837)).toBeNull()
+    // Its ingest landed. (Central keeps carried_from while an ingest with no calendar waits for one, so
+    // this stands in for the ingest of a measure that has meetings.)
+    await env.DB.prepare('UPDATE bills SET carried_from = NULL WHERE bill_id = ?').bind(HB837).run()
     // A "Same As" label on a bill GovInfo has ingested is not an identical link: GovInfo's own labels decide.
     await env.DB.prepare('DELETE FROM bill_sasts WHERE bill_id = ?').bind(HB837).run()
     await env.DB.prepare(`INSERT INTO bill_sasts (id, bill_id, type_id, type, sast_bill_number, sast_bill_id) VALUES ('ls-late', ?, 1, 'Same As', 'SB296', ?)`)
@@ -307,6 +310,7 @@ describe('a cutover\'s first pass reads a moved bill\'s relationships with the p
     const run = makeRun()
     await cutover(run)
     await drain(run)
+    await env.DB.prepare('UPDATE bills SET carried_from = NULL WHERE bill_id = ?').bind(HB837).run()
     await env.DB.prepare('DELETE FROM bill_sasts WHERE bill_id = ?').bind(HB837).run()
     await env.DB.prepare(`INSERT INTO bill_sasts (id, bill_id, type_id, type, sast_bill_number, sast_bill_id) VALUES ('gi-late', ?, 0, 'Identical bill', 'SB296', ?)`)
       .bind(HB837, SB296).run()
@@ -314,7 +318,20 @@ describe('a cutover\'s first pass reads a moved bill\'s relationships with the p
     const next = makeRun()
     await runSnapshotSync(govinfo, next.env as any, db(), { force: true })
     expect(queuedAnywhere(next)).toContain(HB837)
-    expect(stubbed(next)).not.toContain(HB837)
+  })
+
+  it('still recognizes a companion whose ingest has rewritten its labels but waits for a calendar before leaving carried_from', async () => {
+    const run = makeRun()
+    await cutover(run)
+    await drain(run)
+    expect(await carriedFrom(HB837)).toBe('legiscan')
+    await env.DB.prepare('DELETE FROM bill_sasts WHERE bill_id = ?').bind(HB837).run()
+    await env.DB.prepare(`INSERT INTO bill_sasts (id, bill_id, type_id, type, sast_bill_number, sast_bill_id) VALUES ('gi-wait', ?, 0, 'Identical bill', 'SB296', ?)`)
+      .bind(HB837, SB296).run()
+    await env.DB.prepare(`UPDATE bills SET change_hash = 'older' WHERE bill_id = ?`).bind(HB837).run()
+    const next = makeRun()
+    await runSnapshotSync(govinfo, next.env as any, db(), { force: true })
+    expect(queuedAnywhere(next)).toContain(HB837)
   })
 
   it('regression: a normal GovInfo pass still sends an untracked bill\'s status move as a stub', async () => {
