@@ -120,7 +120,10 @@ export const SAMPLE_INVITE_BOUNCES: BouncedAddress[] = [
 // The new address in the email-change samples. The notices to the old address show it masked.
 export const SAMPLE_NEW_EMAIL = 'dana.reed@newcounty.gov'
 
-/** A short-notice hearing alert's hearings (#1074): one meeting on two bills, and one hearing with a date and no time. */
+/**
+ * A short-notice hearing alert's entries: one meeting on two bills, one hearing with a date and no time (#1074),
+ * and a cancelled and a moved hearing (#1075).
+ */
 function sampleAlertHearings(appUrl: string): AlertHearing[] {
   const bill = (id: string, billNumber: string) => ({ id, billNumber, state: 'RI', href: `${appUrl}/RI/2026/${encodeURIComponent(billNumber)}` })
   return [
@@ -128,6 +131,10 @@ function sampleAlertHearings(appUrl: string): AlertHearing[] {
       bills: [bill('b1', 'SB 204'), bill('b2', 'HB 517')] },
     { date: '2026-06-18', time: null, location: null, description: 'Senate Judiciary Committee', kind: 'hearing', zone: 'America/New_York',
       bills: [bill('b3', 'S 0456')] },
+    { date: '2026-06-17', time: '14:00:00', location: 'State House, Room 35', description: 'House Finance Committee', kind: 'hearing', zone: 'America/New_York',
+      cancelled: true, bills: [bill('b4', 'HB 301')] },
+    { date: '2026-06-17', time: '14:00:00', location: 'State House, Room 212', description: 'Senate Committee on Health and Human Services', kind: 'hearing', zone: 'America/New_York',
+      movedFrom: { date: '2026-06-16', time: '09:00:00' }, bills: [bill('b5', 'SB 118')] },
   ]
 }
 

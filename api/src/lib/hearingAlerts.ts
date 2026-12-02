@@ -15,8 +15,8 @@ import { billUrl } from '../../../shared/sessionSlug'
  * Short-notice hearing alerts (#1074, #1075). Each hour, a member with the week ahead
  * switch on gets one email listing every hearing on a bill the team's calendar
  * shows that was first recorded since the last run and starts before the end of
- * the second business day after it was recorded, every hearing moved earlier into
- * that window, and every such hearing cancelled.
+ * the second business day after it was recorded, every hearing moved into, within, or
+ * out of that window, and every hearing cancelled inside it.
  */
 
 /** The last run's upper bound: feed events written after it are next run's. */
@@ -82,30 +82,27 @@ async function saveState(db: AppDb, cursor: string, pending: Pending): Promise<v
   }
 }
 
-/** A hearing event's date and time, as the metadata holds them. */
-function parseEventMeta(raw: string | null): { date: string | null; time: string | null; uid: string | null } {
+type Start = { date: string | null; time: string | null }
+type EventMeta = Start & { uid: string | null; from: Start | null }
+
+/** A hearing event's date and time, its uid, and for a hearing_changed the date and time it recorded moving from. */
+function parseEventMeta(raw: string | null): EventMeta {
   try {
     const v = JSON.parse(raw ?? '{}') as Record<string, unknown>
     const str = (k: string) => (typeof v[k] === 'string' ? (v[k] as string) : null)
-    return { date: str('date'), time: str('time'), uid: str('uid') }
-  } catch { return { date: null, time: null, uid: null } }
+    return { date: str('date'), time: str('time'), uid: str('uid'), from: 'prevDate' in v ? { date: str('prevDate'), time: str('prevTime') } : null }
+  } catch { return { date: null, time: null, uid: null, from: null } }
 }
 
 /**
- * Whether a hearing_changed moves its hearing into the window: its hearing wasn't alerted before (the hearing's
- * previous event, by uid, wasn't inside the window as recorded) and the new date or time is earlier than that
- * event's. A change of place or description alone moves nothing earlier. With no earlier event to compare (a hearing
- * whose first delivery wrote no news, or an event from before uids), it doesn't alert, since what it moved from is
- * unknown.
+ * What a hearing_changed moved from: the date and time its own event records, else (an event from before they were
+ * recorded, or a stale delivery's) the date and time of the hearing's latest earlier event, by uid. Null when neither
+ * exists, as for a hearing whose first delivery wrote no news; what it moved from is then unknown and it doesn't alert.
  */
-async function movedIntoWindow(
-  db: AppDb,
-  e: { eventId: string; billId: string; recordedAt: string; eventRowid: number },
-  said: { date: string | null; time: string | null; uid: string | null },
-  zone: string,
-): Promise<boolean> {
-  if (!said.uid || !said.date) return false
-  const prior = await db.select({ metadata: feedEvents.metadata, createdAt: feedEvents.createdAt }).from(feedEvents)
+async function movedFrom(db: AppDb, e: { eventId: string; billId: string; recordedAt: string; eventRowid: number }, said: EventMeta): Promise<Start | null> {
+  if (said.from) return said.from
+  if (!said.uid) return null
+  const prior = await db.select({ metadata: feedEvents.metadata }).from(feedEvents)
     .where(and(
       eq(feedEvents.billId, e.billId),
       inArray(feedEvents.type, ['hearing_added', 'hearing_changed']),
@@ -115,13 +112,13 @@ async function movedIntoWindow(
     ))
     .orderBy(sql`datetime(${feedEvents.createdAt}) DESC`, sql`${feedEvents}.rowid DESC`)
     .limit(1).get()
-  if (!prior) return false
+  if (!prior) return null
   const was = parseEventMeta(prior.metadata)
-  if (!was.date) return false
-  if (inAlertWindow({ recordedAt: fromDbTs(prior.createdAt), date: was.date, time: was.time, state: null }, zone)) return false
-  const when = (d: string, t: string | null) => `${d} ${hearingClock(t) ?? '00:00:00'}`
-  return when(said.date, said.time) < when(was.date, was.time)
+  return was.date ? { date: was.date, time: was.time } : null
 }
+
+/** A hearing's start as a sortable string; a date with no time starts at midnight. */
+const startKey = (s: { date: string; time: string | null }) => `${s.date} ${hearingClock(s.time) ?? '00:00:00'}`
 
 export type HearingAlertsResult = { recipients: number; sent: number; failed: number }
 
@@ -135,11 +132,16 @@ export type HearingAlertsResult = { recipients: number; sent: number; failed: nu
  * before uids were stored, by its four fields), and the window and the email read
  * the hearing as it is now.
  *
- * A `hearing_changed` alerts when its hearing's previous event (by uid) wasn't inside the window as recorded and the
- * new date or time is earlier. A `hearing_cancelled` alerts when the hearing, by the date and time the event
- * carries (the row is cancelled now), was inside the window, to the members whose own window holds no alert for that
- * hearing: a hearing added and cancelled in one hour, or whose alert to a member is still being retried, sends them
- * no cancellation. Whether a member's switch was on when the original went out isn't stored, so the switch now decides.
+ * A `hearing_changed` alerts when its date or time changed and the hearing started inside the window, as judged at the
+ * time the change was recorded, before or after it: moved into the window, within it, or out of it. A change of place or
+ * description alone, or a move wholly outside the window, never alerts. The event records the date and time the hearing
+ * moved from (`prevDate`, `prevTime`); an event without them is judged from the hearing's latest earlier event by uid,
+ * and with neither it doesn't alert. A hearing added in the same window is listed as new with its details as they are
+ * now, and one moved several times is listed once, from where it was to where it is. A `hearing_cancelled` alerts when
+ * the hearing, by the date and time the event carries (the row is cancelled now), was inside the window as of the
+ * cancellation, to the members whose own window holds no first alert for that hearing: a hearing added and cancelled in
+ * one hour, or whose alert to a member is still being retried, sends them no cancellation. Whether a member's switch was
+ * on when the original went out isn't stored, so the switch now decides.
  *
  * The cursor moves to that bound only after the sends. A send that throws leaves it
  * where it was, so the next run sends everything again. A member whose own send
@@ -213,46 +215,81 @@ export async function runHearingAlerts(env: Env, db: AppDb, opts: { now?: Date }
     .all()
 
   const fallbackZone = env.CALENDAR_DEFAULT_TZ || 'America/New_York'
-  type Entry = { row: (typeof rows)[number]; zone: string; cancelled: boolean; listed: boolean; date: string; time: string | null; uid: string; alertable: boolean }
+  type Entry = {
+    row: (typeof rows)[number]; zone: string; uid: string; date: string; time: string | null
+    kind: 'added' | 'moved' | 'cancelled'
+    /** Shown while its hearing stands and hasn't started (a cancellation is shown by its own event). */
+    listed: boolean
+    /** This event was the hearing's first alert, which a later cancellation in the same window is judged against. */
+    alertable: boolean
+    /** For a move: the date and time it moved from. */
+    from?: { date: string; time: string | null }
+  }
   const entries: Entry[] = []
   for (const row of rows) {
     const zone = zoneFor(row.state || env.STATE || null, fallbackZone)
     const recordedAt = fromDbTs(row.recordedAt)
     const said = parseEventMeta(row.metadata)
+    const inWindow = (s: Start) => inAlertWindow({ recordedAt, date: s.date, time: s.time, state: null }, zone)
+    const notStarted = (s: { date: string; time: string | null }) => hasNotStarted(s.date, hearingClock(s.time), localParts(nowDate, zone))
     if (row.type === 'hearing_cancelled') {
       // The row is cancelled now, so the date and time it had are the event's own.
-      if (row.status !== 'cancelled' || !said.date) continue
-      if (!inAlertWindow({ recordedAt, date: said.date, time: said.time, state: null }, zone)) continue
-      if (!hasNotStarted(said.date, hearingClock(said.time), localParts(nowDate, zone))) continue
-      entries.push({ row, zone, cancelled: true, listed: true, date: said.date, time: hearingClock(said.time), uid: row.uid, alertable: false })
-      continue
+      if (row.status !== 'cancelled' || !said.date || !inWindow(said) || !notStarted({ date: said.date, time: said.time })) continue
+      entries.push({ row, zone, uid: row.uid, kind: 'cancelled', listed: true, alertable: false, date: said.date, time: hearingClock(said.time) })
+    } else if (row.type === 'hearing_changed') {
+      // A move alerts when its date or time changed and the hearing started inside the window before or after it: into
+      // the window, within it, or out of it. A change of place or description alone, or a move wholly outside, doesn't.
+      const from = await movedFrom(db, row, said)
+      if (!said.date || !from?.date || startKey({ date: said.date, time: said.time }) === startKey({ date: from.date, time: from.time })) continue
+      const was = inWindow(from)
+      const now = inWindow(said)
+      if (!was && !now) continue
+      entries.push({
+        row, zone, uid: row.uid, kind: 'moved', date: said.date, time: hearingClock(said.time), from: { date: from.date, time: hearingClock(from.time) },
+        listed: row.status !== 'cancelled' && notStarted({ date: said.date, time: said.time }),
+        // The first the member hears of the hearing, if it was outside the window before.
+        alertable: now && !was,
+      })
+    } else {
+      // Judged by the row as it is now. A hearing cancelled since still counts as alerted, which a cancellation in the same window is judged against.
+      const alertable = inWindow(row)
+      entries.push({
+        row, zone, uid: row.uid, kind: 'added', date: row.date!, time: hearingClock(row.time), alertable,
+        listed: alertable && row.status !== 'cancelled' && notStarted({ date: row.date!, time: row.time }),
+      })
     }
-    // Would this event have alerted: its hearing inside the window as recorded, and for a move, newly so? A hearing
-    // cancelled since still counts as alerted, which a cancellation in the same window is judged against.
-    let alertable = inAlertWindow({ recordedAt, date: row.date, time: row.time, state: null }, zone)
-    if (alertable && row.type === 'hearing_changed') alertable = await movedIntoWindow(db, row, said, zone)
-    // Listed only while the hearing stands, and (for a retried member's window, which can reach back) hasn't started.
-    const listed = alertable && row.status !== 'cancelled' && hasNotStarted(row.date!, hearingClock(row.time), localParts(nowDate, zone))
-    entries.push({ row, zone, cancelled: false, listed, date: row.date!, time: hearingClock(row.time), uid: row.uid, alertable })
   }
 
   // Each recipient's hearings: those recorded in their window, one entry per real
   // meeting (the same meeting on several bills carries every bill, as the calendar shows it).
-  // A cancellation is left out when its hearing's alert is among the same window's events, since
-  // that member was never told of the hearing (it was added and cancelled in one hour, or their
-  // alert failed for now and is being retried).
+  // - A cancellation is left out when its hearing's first alert is among the same window's events, since
+  //   that member was never told of the hearing (it was added and cancelled in one hour, or their
+  //   alert failed for now and is being retried).
+  // - A hearing added in the window is listed as new, with its details as they are now, so a move in the same window adds nothing.
+  // - A hearing moved more than once in the window is listed once, from where it was when the window began to where it is now.
   const hearingsFor = (from: string): AlertHearing[] => {
-    const inWindow = (e: Entry) => fromDbTs(e.row.recordedAt) > fromDbTs(from)
-    const unsent = new Set(entries.filter(e => !e.cancelled && e.alertable && inWindow(e)).map(e => e.uid))
+    const mine = entries.filter(e => fromDbTs(e.row.recordedAt) > fromDbTs(from))
+    const unsent = new Set(mine.filter(e => e.kind !== 'cancelled' && e.alertable).map(e => e.uid))
+    const addedHere = new Set(mine.filter(e => e.kind === 'added' && e.listed).map(e => e.uid))
+    const latestMove = new Map<string, Entry>()
+    const firstMove = new Map<string, Entry>()
+    for (const e of [...mine].filter(e => e.kind === 'moved').sort((a, b) =>
+      a.row.recordedAt.localeCompare(b.row.recordedAt) || a.row.eventRowid - b.row.eventRowid)) {
+      latestMove.set(e.uid, e)
+      if (!firstMove.has(e.uid)) firstMove.set(e.uid, e)
+    }
     const byMeeting = new Map<string, AlertHearing>()
-    for (const e of entries) {
+    for (const e of mine) {
       const { row: r } = e
-      if (!e.listed || !inWindow(e)) continue
-      if (e.cancelled && unsent.has(e.uid)) continue
-      const key = `${e.cancelled ? 'cancelled' : 'on'}|${billEntryGroupKey({ kind: r.kind, date: e.date, time: e.time, description: r.description, location: r.location })}`
+      if (!e.listed) continue
+      if (e.kind === 'cancelled' && unsent.has(e.uid)) continue
+      if (e.kind === 'moved' && (addedHere.has(e.uid) || latestMove.get(e.uid) !== e)) continue
+      const origin = e.kind === 'moved' ? firstMove.get(e.uid)!.from! : undefined
+      const key = `${e.kind}|${origin ? startKey(origin) : ''}|${billEntryGroupKey({ kind: r.kind, date: e.date, time: e.time, description: r.description, location: r.location })}`
       let h = byMeeting.get(key)
       if (!h) {
-        h = { date: e.date, time: e.time, location: r.location, description: r.description, kind: r.kind, zone: e.zone, bills: [], ...(e.cancelled ? { cancelled: true } : {}) }
+        h = { date: e.date, time: e.time, location: r.location, description: r.description, kind: r.kind, zone: e.zone, bills: [],
+          ...(e.kind === 'cancelled' ? { cancelled: true } : {}), ...(origin ? { movedFrom: origin } : {}) }
         byMeeting.set(key, h)
       }
       if (!h.bills.some(b => b.id === r.billId)) {

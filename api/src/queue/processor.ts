@@ -1130,10 +1130,21 @@ function hearingEventMetadata(ch: { date: string | null, time: string | null, lo
 /**
  * A hearing event's metadata, as both the calendar reconcile and a stale delivery write it: the four fields, and the
  * uid of the hearing's calendar row, by which short-notice hearing alerts (lib/hearingAlerts.ts) find the hearing
- * after its row has changed.
+ * after its row has changed. A hearing_changed written by the reconcile also carries `prevDate` and `prevTime`, the
+ * row's date and time before the write. A stale delivery has no such row to read (the row it would find is a newer
+ * delivery's, not what this change moved from), so its hearing_changed carries none and the alert looks up the hearing's
+ * earlier event instead.
  */
-function hearingEventRecord(ch: { date: string | null, time: string | null, location: string | null, description: string | null }, uid: string): string {
-  return JSON.stringify({ date: ch.date, time: ch.time, location: ch.location, description: ch.description, uid })
+function hearingEventRecord(
+  ch: { date: string | null, time: string | null, location: string | null, description: string | null },
+  uid: string,
+  movedFrom?: { date: string | null, time: string | null },
+): string {
+  return JSON.stringify({
+    date: ch.date, time: ch.time, location: ch.location, description: ch.description, uid,
+    // A hearing_changed also names the date and time the row had before it, which the alert judges a move by.
+    ...(movedFrom ? { prevDate: movedFrom.date, prevTime: movedFrom.time } : {}),
+  })
 }
 
 async function reconcileCalendar(
@@ -1211,7 +1222,7 @@ async function reconcileCalendar(
         type: ch.changeType,
         billId: billInternalId,
         userId: 'system',
-        metadata: hearingEventRecord(ch, uid),
+        metadata: hearingEventRecord(ch, uid, ch.changeType === 'hearing_changed' && prior ? prior : undefined),
         createdAt: writtenAt,
       })),
       noteLegislativeEvent(db, billInternalId, writtenAt),

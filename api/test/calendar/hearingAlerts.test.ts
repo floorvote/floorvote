@@ -502,14 +502,14 @@ describe('a hearing moved', () => {
   })
 
   it('a room change in between leaves a later move judged as it would be without it', async () => {
-    // Added Monday for Friday, the room changed Wednesday, moved Thursday evening: still told.
+    // Added Monday for Thursday (outside the window then), the room changed Tuesday morning, moved Tuesday evening to 6 p.m.: still told.
     const bill = await prioritizedBill()
-    const friday = { ...WEDNESDAY, date: '2026-12-04' }
+    const friday = { ...WEDNESDAY, date: '2026-12-03' }
     const uid = await seedHearing(bill, friday, { recorded: '2026-11-30 15:00:00' })
     await moveHearing(bill, uid, { ...friday, location: 'Room 9' }, '2026-12-01 10:00:00', friday)
     await moveHearing(bill, uid, { ...friday, location: 'Room 9', time: '18:00:00' }, RECORDED, { ...friday, location: 'Room 9' })
     await run()
-    expect(first().html).toContain('Moved: SB 12 hearing, now Friday 6 p.m.')
+    expect(first().html).toContain('Moved: SB 12 hearing, now Thursday 6 p.m.')
   })
 
   it('falls back to the hearing\'s earlier event when the move records no previous time', async () => {
