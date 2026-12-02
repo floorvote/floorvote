@@ -5,7 +5,7 @@ import { ExternalLinkIcon } from './ExternalLinkIcon'
 import { HoverTooltip } from './HoverTooltip'
 
 /**
- * The fields of a bill's "Additional information from <provider>" panel: one
+ * The fields of a bill's "More details" box: one
  * row per extra, labeled as the provider's vocabulary labels it and shown by
  * its display type. Generic on purpose, so no provider needs UI code of its
  * own. Display only.

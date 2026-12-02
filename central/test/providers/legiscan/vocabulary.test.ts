@@ -13,11 +13,8 @@ describe('LegiScan calendar event types', () => {
     expect(calendarKind(legiscan, 10)).toBe('deadline')
   })
 
-  it('labels type 10 Deadline, with a one-sentence explainer', () => {
-    const t = legiscan.vocabulary.eventTypes[10]
-    expect(t?.label).toBe('Deadline')
-    expect(t?.explainer?.trim()).toBeTruthy()
-    expect(t?.explainer?.match(/[.!?](\s|$)/g)).toHaveLength(1)
+  it('labels type 10 Deadline', () => {
+    expect(legiscan.vocabulary.eventTypes[10]?.label).toBe('Deadline')
   })
 
   it('keeps types 1 to 3 as they were', () => {

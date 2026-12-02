@@ -134,10 +134,10 @@ describe('GET /admin/dash/states: rows', () => {
     expect(rows[0].provider).toMatchObject({ id: 'lims', otherProviders: ['legiscan'] })
   })
 
-  it('shows a state with no tenants and a provider with no recent sync as stale', async () => {
+  it('shows a state with no tenants, no live session, and no recent sync as not stale', async () => {
     await db().insert(schema.stateProviders).values({ state: LIMS_STATE, provider: 'lims' })
     const r = ((await (await get()).json()) as any).data.states[0]
     expect(r).toMatchObject({ state: LIMS_STATE, tenantCount: 0 })
-    expect(r.schedule).toMatchObject({ lastRead: null, nextRead: null, stale: true })
+    expect(r.schedule).toMatchObject({ lastRead: null, nextRead: null, stale: false })
   })
 })

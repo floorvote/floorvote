@@ -31,9 +31,7 @@ export interface Provider<K extends ProviderEnvKey = ProviderEnvKey> {
 
   /**
    * The provider's name as members and operators read it, such as "DC
-   * Council". It titles the bill page's panel of the provider's extras
-   * ("Additional information from DC Council"), so it names the publisher
-   * rather than the system.
+   * Council". It names the publisher rather than the system.
    */
   readonly displayName: string
 
@@ -125,11 +123,12 @@ export interface Provider<K extends ProviderEnvKey = ProviderEnvKey> {
   fetchPreferredText?(text: { docId: number; stateLink: string }, ctx: ProviderContext<K>): Promise<ProviderDocument | null>
 
   /**
-   * What the provider's codes mean: a label, stage, rank, terminal flag, and
-   * explainer for every status code it writes to `bills.status`, and labels
-   * for its bill and calendar event types. Kept in the provider's
-   * `vocabulary.ts`. The bill API sends each bill's label, stage, and rank,
-   * and `/bills/labels` serves the explainers.
+   * What the provider's codes are called: a label, stage, rank, and terminal
+   * flag for every status code it writes to `bills.status`, and labels for its
+   * bill and calendar event types. Kept in the provider's `vocabulary.ts`. The
+   * bill API sends each bill's label, stage, and rank. A status, bill type, or
+   * event type carries no description of what it means: that is procedure,
+   * and FloorVote doesn't explain it.
    */
   readonly vocabulary: ProviderVocabulary
 
@@ -426,8 +425,6 @@ export interface VocabularyStatus {
    * will move it. Stays in central, where it stops the details refresh.
    */
   readonly terminal: boolean
-  /** A plain-language sentence or two on what the status means for the bill. */
-  readonly explainer: string
   /** The label for the change log, when it says something else (LegiScan's "Failed/Dead"). */
   readonly changeLabel?: string
 }
@@ -435,7 +432,6 @@ export interface VocabularyStatus {
 /** A bill type or calendar event type. */
 export interface VocabularyTerm {
   readonly label: string
-  readonly explainer?: string
 }
 
 /** A calendar event type: a term, and the kind of entry it is. */
@@ -447,7 +443,11 @@ export interface VocabularyEventType extends VocabularyTerm {
 export interface VocabularyExtra {
   /** What the bill page calls it. Unique within the provider. */
   readonly label: string
-  /** What it means, shown on hover. */
+  /**
+   * Where the value comes from, shown on hover ("The latest summary written by
+   * the Congressional Research Service"). Never what it means in the
+   * legislative process: FloorVote doesn't explain procedure.
+   */
   readonly explainer?: string
   /** How the bill page shows its value. */
   readonly display: ExtraDisplay

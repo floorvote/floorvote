@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:test'
+import { GOVINFO_ATTRIBUTION } from '../../../shared/dataAttribution'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { drizzle } from 'drizzle-orm/d1'
 import { eq } from 'drizzle-orm'
@@ -218,7 +219,7 @@ describe('Congress from GovInfo Bill Status', () => {
     expect(await bill(number)).toMatchObject({ status, statusStage: stage, statusRank: rank })
   })
 
-  it('covers every status in the Status table, with an explainer for each', async () => {
+  it('covers every status in the Status table', async () => {
     await claim()
     await syncAndIngest()
     const seen = new Set<string>()
@@ -227,7 +228,6 @@ describe('Congress from GovInfo Bill Status', () => {
 
     const labels = await getJson('/bills/labels?state=US')
     expect(labels.statuses.map((s: any) => s.label).sort()).toEqual(Object.keys(STATUSES).sort())
-    for (const s of labels.statuses) expect(s.explainer.trim(), s.label).not.toBe('')
     expect(labels.billTypes.map((t: any) => t.value).sort()).toEqual(['B', 'CR', 'JR', 'R'])
   })
 
@@ -542,14 +542,16 @@ describe('status derived from structured fields, oldest action first', () => {
 })
 
 describe('the credit', () => {
-  it('names GovInfo, GPO, the Library of Congress, the House Clerk, and the Senate, and links GovInfo', async () => {
+  it('credits Congress.gov, linked, for Congress on GovInfo, from the one shared credit', async () => {
     await claim()
     const events = await getJson('/tenants/usteam/body-events?from=2026-09-01&to=2026-09-30')
     expect(events.attribution).toEqual({ providers: [expect.objectContaining({
       id: 'govinfo',
-      name: 'GovInfo Bill Status (GPO and Library of Congress), public domain; roll calls from the House Clerk and the Senate',
-      url: 'https://www.govinfo.gov/bulkdata/BILLSTATUS',
+      name: 'Congress.gov',
+      url: 'https://www.congress.gov',
     })] })
+    // The provider declares the one shared credit, so the demo seed and the footer cannot drift from it.
+    expect(events.attribution.providers[0]).toMatchObject({ name: GOVINFO_ATTRIBUTION.name, url: GOVINFO_ATTRIBUTION.url })
     // The credit never says FloorVote publishes official data.
     expect(JSON.stringify(events.attribution)).not.toMatch(/official/i)
   })

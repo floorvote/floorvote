@@ -121,11 +121,11 @@ describe('TenantApi deny-by-default forwarder', () => {
       expect(res.status).not.toBe(403)
     })
 
-    it('forwards GET /api/bills/labels, the status explainers instances show', async () => {
+    it('forwards GET /api/bills/labels, the status labels instances show', async () => {
       const res = await callTenantApi('GET', '/api/bills/labels?state=RI')
       expect(res.status).toBe(200)
-      const body = await res.json() as { statuses: { label: string; explainer: string }[] }
-      expect(body.statuses.find(s => s.label === 'Engrossed')?.explainer).toBe('Passed the chamber where it was introduced.')
+      const body = await res.json() as { statuses: { label: string; stage: string | null }[] }
+      expect(body.statuses.find(s => s.label === 'Engrossed')?.stage).toBe('passed_one_chamber')
     })
 
     it('injects x-admin-secret so the admin route auth passes (would 401 without it)', async () => {

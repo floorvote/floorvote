@@ -51,7 +51,7 @@ export interface BillExtraField {
 
 /** A bill's extras, as central's bill detail sends them: null when the bill has none. */
 export interface BillExtras {
-  /** The display name of the provider the extras come from, for the panel's title. */
+  /** The display name of the provider the extras come from. */
   providerName: string
   /** In the order the provider's vocabulary declares them. */
   fields: BillExtraField[]
