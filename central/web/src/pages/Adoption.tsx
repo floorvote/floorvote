@@ -4,7 +4,7 @@ import { PageTitle } from '../components/PageTitle'
 import { Section } from '../components/Section'
 import { EngagementChart } from '../components/EngagementChart'
 import { tenantColor } from '../lib/seriesColors'
-import { Series, metricValues, sumDown, lastValue, useExcludeInternal, useShowInactive } from '../lib/adoptionSeries'
+import { Series, metricValues, sumDown, latestTotal, useExcludeInternal, useShowInactive } from '../lib/adoptionSeries'
 
 const HIDDEN_KEY = 'adoption.hiddenTenants'
 
@@ -45,7 +45,9 @@ export default function Adoption() {
   const [savingDomains, setSavingDomains] = useState(false)
 
   useEffect(() => {
-    api<Series>(`/admin/dash/engagement/series?days=${days}`).then(setSeries)
+    let stale = false
+    api<Series>(`/admin/dash/engagement/series?days=${days}`).then(s => { if (!stale) setSeries(s) })
+    return () => { stale = true }
   }, [days])
 
   useEffect(() => {
@@ -246,7 +248,7 @@ export default function Adoption() {
                   <EngagementChart
                     key={m.key}
                     title={m.title}
-                    current={lastValue(aggregate)}
+                    current={latestTotal(perTenant.map(p => p.values))}
                     series={{ dates: series.dates, perTenant, aggregate }}
                   />
                 )

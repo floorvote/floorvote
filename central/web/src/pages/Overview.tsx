@@ -6,7 +6,7 @@ import { DataTable, Column } from '../components/DataTable'
 import { PageTitle } from '../components/PageTitle'
 import { Section } from '../components/Section'
 import { Sparkline } from '../components/Sparkline'
-import { Series, metricValues, sumDown, lastValue, useExcludeInternal, useShowInactive } from '../lib/adoptionSeries'
+import { Series, metricValues, sumDown, lastValue, latestTotal, useExcludeInternal, useShowInactive } from '../lib/adoptionSeries'
 
 type TenantLink = { id: string; name: string; url: string | null; active: boolean }
 type Warning = { kind: string; sentence: string; link: string; tenantId?: string; tenantIds?: string[] }
@@ -54,7 +54,9 @@ export default function Overview() {
   }, [])
 
   useEffect(() => {
-    api<Series>(`/admin/dash/engagement/series?days=${days}`).then(setSeries)
+    let stale = false
+    api<Series>(`/admin/dash/engagement/series?days=${days}`).then(s => { if (!stale) setSeries(s) })
+    return () => { stale = true }
   }, [days])
 
   const view = useMemo(() => {
@@ -75,8 +77,8 @@ export default function Overview() {
       }
     })
     const cards = CARDS.map(c => {
-      const aggregate = sumDown(shown.map(t => metricValues(series, c.key, t.id, excludeInternal)))
-      return { ...c, aggregate, value: lastValue(aggregate) ?? 0 }
+      const perTenant = shown.map(t => metricValues(series, c.key, t.id, excludeInternal))
+      return { ...c, aggregate: sumDown(perTenant), value: latestTotal(perTenant) ?? 0 }
     })
     return { rows, cards }
   }, [tenants, series, warnings, excludeInternal, showInactive])

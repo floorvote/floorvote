@@ -64,3 +64,14 @@ export function lastValue(arr: (number | null)[]): number | null {
   for (let i = arr.length - 1; i >= 0; i--) if (arr[i] !== null) return arr[i]
   return null
 }
+
+/** The latest total across tenants: each tenant's own latest value, summed, so a tenant that lags a date still counts. Null when none reported. */
+export function latestTotal(arrays: (number | null)[][]): number | null {
+  let sum = 0
+  let any = false
+  for (const a of arrays) {
+    const v = lastValue(a)
+    if (v !== null) { sum += v; any = true }
+  }
+  return any ? sum : null
+}

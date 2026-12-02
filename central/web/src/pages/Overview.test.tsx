@@ -9,13 +9,18 @@ const requested: string[] = []
 let warnings: Warning[] = []
 let overviewTenants: { id: string; name: string; url: string | null; active: boolean }[] = []
 let series: any = null
+let seriesFor: Record<string, any> = {}
+let gates: Record<string, Promise<void>> = {}
 
 vi.mock('../lib/api', () => ({
   api: async (path: string) => {
     requested.push(path)
     if (path === '/admin/dash/overview') return { tenants: { total: overviewTenants.length, list: overviewTenants }, bills: { fullyTracked: 0, lightweight: 0 }, apiBudget: { used: 0, limit: 1, pct: 0 } }
     if (path === '/admin/dash/health') return { warnings }
-    if (path.startsWith('/admin/dash/engagement/series')) return series
+    if (path.startsWith('/admin/dash/engagement/series')) {
+      await gates[path]
+      return seriesFor[path] ?? series
+    }
     if (path === '/admin/dash/engagement/exclude-config') return { domains: [] }
     throw new Error(`unexpected request ${path}`)
   },
@@ -59,6 +64,8 @@ beforeEach(() => {
     { id: 'idle', name: 'Idle Forum', url: 'https://idle.example.org', active: false },
   ]
   series = baseSeries()
+  seriesFor = {}
+  gates = {}
   try { localStorage.clear() } catch { /* ignore */ }
 })
 
@@ -126,6 +133,48 @@ describe('Overview: adoption cards', () => {
   })
 })
 
+describe('Overview: tenants that last reported on different dates', () => {
+  const lagging = () => {
+    const s = baseSeries()
+    s.metrics.total_members.beta = [5, 5, null as any]
+    s.metrics.total_members__excl.beta = [4, 4, null as any]
+    return s
+  }
+
+  it('makes a card equal the sum of the table rows when a tenant lags a date', async () => {
+    series = lagging()
+    await show()
+    // alpha 12 (raw fallback), beta 4 (its own latest), zero 0
+    expect(within(card('Total members')).getByText('16')).toBeInTheDocument()
+    expect(within(row(/Beta Council/)).getByRole('cell', { name: '4' })).toBeInTheDocument()
+  })
+
+  it('has Adoption show the same latest total', async () => {
+    series = lagging()
+    render(<MemoryRouter><Adoption /></MemoryRouter>)
+    await screen.findByRole('checkbox', { name: 'Exclude internal users' })
+    expect(screen.getByText('Total Members').parentElement).toHaveTextContent('16')
+  })
+})
+
+describe('Overview: range changes', () => {
+  it('ignores a slow series response for a range that is no longer selected', async () => {
+    let release!: () => void
+    gates['/admin/dash/engagement/series?days=90'] = new Promise<void>(r => { release = r })
+    const fresh = baseSeries()
+    fresh.metrics.total_members__excl.alpha = [1, 1, 1]
+    seriesFor['/admin/dash/engagement/series?days=30'] = fresh
+    render(<MemoryRouter><Overview /></MemoryRouter>)
+    await screen.findByText('Loading…')
+    await userEvent.selectOptions(screen.getByLabelText('Date range'), '30')
+    await screen.findByRole('row', { name: /Alpha Coalition/ })
+    release()
+    await new Promise(r => setTimeout(r, 20))
+    // fresh: alpha 1 + beta 4 + zero 0
+    expect(within(card('Total members')).getByText('5')).toBeInTheDocument()
+  })
+})
+
 describe('Overview: tenant table', () => {
   it('shows members and active members per tenant, excluded by default', async () => {
     await show()
@@ -143,6 +192,14 @@ describe('Overview: tenant table', () => {
     await show()
     const link = within(row(/Alpha Coalition/)).getByRole('link', { name: 'Alpha Coalition site' })
     expect(link).toHaveAttribute('href', 'https://alpha.example.org')
+  })
+
+  it.each(['JAVASCRIPT:alert(1)', '//evil.example', 'not a url', 'data:text/html,hi'])('renders no site link for %s', async (bad) => {
+    overviewTenants = overviewTenants.map(t => t.id === 'alpha' ? { ...t, url: bad } : t)
+    await show()
+    const r = row(/Alpha Coalition/)
+    expect(within(r).queryByRole('link', { name: 'Alpha Coalition site' })).toBeNull()
+    expect(within(r).getByRole('link', { name: 'Alpha Coalition' })).toBeInTheDocument()
   })
 
   it.each([['Beta Council', /Beta Council/], ['Zero Group', /Zero Group/]])('renders %s with no site link for a javascript: or ftp: address', async (name, re) => {
@@ -199,6 +256,16 @@ describe('Overview: requests', () => {
 })
 
 describe('Overview and Adoption share the toggles', () => {
+  it('keeps the defaults when storage throws', async () => {
+    const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+    try {
+      await show()
+      expect(screen.getByRole('checkbox', { name: 'Exclude internal users' })).toBeChecked()
+      expect(screen.getByRole('checkbox', { name: 'Show inactive tenants' })).not.toBeChecked()
+    } finally { get.mockRestore(); set.mockRestore() }
+  })
+
   it('keeps the exclusion choice across a remount', async () => {
     const first = await show()
     const box = screen.getByRole('checkbox', { name: 'Exclude internal users' })
