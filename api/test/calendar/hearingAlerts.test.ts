@@ -60,11 +60,12 @@ async function seedHearing(billId: string, h: Hearing = WEDNESDAY, opts: { kind?
   return uid
 }
 /** A hearing moving: its row takes the new details, and the delivery writes a hearing_changed naming the uid. */
-async function moveHearing(billId: string, uid: string, to: Hearing, recorded = RECORDED) {
+async function moveHearing(billId: string, uid: string, to: Hearing, recorded = RECORDED, from?: Hearing) {
   await db().update(calendarEvents).set(to).where(eq(calendarEvents.uid, uid))
+  // `from` is what the processor records alongside the uid: the date and time the hearing moved from.
   await db().insert(feedEvents).values({
     id: crypto.randomUUID(), type: 'hearing_changed', billId, userId: 'system',
-    metadata: JSON.stringify({ ...to, uid }), createdAt: recorded,
+    metadata: JSON.stringify({ ...to, uid, ...(from ? { prevDate: from.date, prevTime: from.time } : {}) }), createdAt: recorded,
   })
 }
 /** A hearing cancelled: the row is cancelled, and the hearing_cancelled carries the details it had, as central sends them. */
@@ -414,36 +415,58 @@ describe('saving the cursor', () => {
   })
 })
 
-// A hearing_changed alerts only when it moves a hearing into the window: it hadn't been alerted (it was outside the
-// window when its last event was recorded) and its new date or time is earlier and inside the window.
-describe('a hearing moved into the window', () => {
+// A hearing_changed alerts when its date or time changed and the hearing, before or after, started inside the window as
+// recorded: moved into the window, within it, or out of it. A change of place or description alone, or a move entirely
+// outside the window, never does. The entry reads "Moved: SB 12 hearing, now Wednesday 2 p.m." with the old time struck through.
+describe('a hearing moved', () => {
   const NEXT_WEEK: Hearing = { ...WEDNESDAY, date: '2026-12-09' }
+  const bothAlerted = ['also-on@example.test', 'on@example.test']
 
-  it('alerts a hearing moved from next week to tomorrow', async () => {
+  it('alerts a hearing moved from next week to tomorrow, naming the new and the old time', async () => {
     const bill = await prioritizedBill()
     const uid = await seedHearing(bill, NEXT_WEEK, { recorded: EARLIER })
-    await moveHearing(bill, uid, WEDNESDAY)
+    await moveHearing(bill, uid, WEDNESDAY, RECORDED, NEXT_WEEK)
     await run()
-    expect(sentTo()).toEqual(['also-on@example.test', 'on@example.test'])
-    expect(first().subject).toBe('Hearing tomorrow: SB 12')
-    expect(first().html).toContain('Wednesday, December 2')
+    expect(sentTo()).toEqual(bothAlerted)
+    expect(first().subject).toBe('Hearing moved: SB 12')
+    expect(first().html).toContain('Moved: SB 12 hearing, now Wednesday 9 a.m.')
+    expect(first().html).toContain('Wednesday, December 9, 9 a.m.')  // the old time, struck through
+    expect(first().html).toContain('line-through')
   })
 
-  it('does not alert a hearing moved from tomorrow to next week', async () => {
+  it('alerts a hearing moved within the window, from 9 a.m. to 2 p.m.', async () => {
     const bill = await prioritizedBill()
     const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER })
-    await moveHearing(bill, uid, NEXT_WEEK)
+    await moveHearing(bill, uid, { ...WEDNESDAY, time: '14:00:00' }, RECORDED, WEDNESDAY)
+    await run()
+    expect(sentTo()).toEqual(bothAlerted)
+    expect(first().html).toContain('Moved: SB 12 hearing, now Wednesday 2 p.m.')
+  })
+
+  it('alerts a hearing moved from tomorrow to next week, which members were told of', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER })
+    await moveHearing(bill, uid, NEXT_WEEK, RECORDED, WEDNESDAY)
+    await run()
+    expect(sentTo()).toEqual(bothAlerted)
+    expect(first().subject).toBe('Hearing moved: SB 12')
+    expect(first().html).toContain('Moved: SB 12 hearing, now Wednesday 9 a.m.')
+    expect(first().html).toContain('December 9')
+  })
+
+  it('does not alert a hearing moved entirely outside the window', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, NEXT_WEEK, { recorded: EARLIER })
+    await moveHearing(bill, uid, { ...NEXT_WEEK, date: '2026-12-10' }, RECORDED, NEXT_WEEK)
     await seedControl()
     await run()
     expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
   })
 
-  it('does not alert a change of room alone, on a hearing that has come into the window with time', async () => {
-    // Set Monday for Thursday (outside then), so no alert went. Tuesday only its room changes.
+  it('does not alert a change of room alone, even on a hearing inside the window', async () => {
     const bill = await prioritizedBill()
-    const thursday = { ...WEDNESDAY, date: '2026-12-03' }
-    const uid = await seedHearing(bill, thursday, { recorded: '2026-11-30 15:00:00' })
-    await moveHearing(bill, uid, { ...thursday, location: 'Room 9' })
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER })
+    await moveHearing(bill, uid, { ...WEDNESDAY, location: 'Room 9' }, RECORDED, WEDNESDAY)
     await seedControl()
     await run()
     expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
@@ -451,77 +474,120 @@ describe('a hearing moved into the window', () => {
 
   it('does not alert a change of description alone', async () => {
     const bill = await prioritizedBill()
-    const thursday = { ...WEDNESDAY, date: '2026-12-03' }
-    const uid = await seedHearing(bill, thursday, { recorded: '2026-11-30 15:00:00' })
-    await moveHearing(bill, uid, { ...thursday, description: 'Committee on Housing and Land Use' })
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER })
+    await moveHearing(bill, uid, { ...WEDNESDAY, description: 'Committee on Housing and Land Use' }, RECORDED, WEDNESDAY)
     await seedControl()
     await run()
     expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
   })
 
-  it('alerts a hearing set outside the window that moves earlier, still later in the week', async () => {
-    // Set Monday for Thursday (outside then); Tuesday moved to Wednesday.
+  it('judges a move from the previous date and time the event records, with no earlier event at all', async () => {
+    // A bill whose hearing arrived with its first delivery wrote no news: only the move's own event exists.
     const bill = await prioritizedBill()
-    const uid = await seedHearing(bill, { ...WEDNESDAY, date: '2026-12-03' }, { recorded: '2026-11-30 15:00:00' })
+    const uid = await seedHearing(bill, NEXT_WEEK, { recorded: '2026-11-20 10:00:00', type: 'hearing_changed' })
+    await db().delete(feedEvents)
+    await moveHearing(bill, uid, WEDNESDAY, RECORDED, NEXT_WEEK)
+    await run()
+    expect(sentTo()).toEqual(bothAlerted)
+    expect(first().html).toContain('Moved: SB 12 hearing, now Wednesday 9 a.m.')
+  })
+
+  it('alerts a hearing posted before uids were stored, from the previous date and time of its move', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, NEXT_WEEK, { recorded: EARLIER, noUid: true })
+    await moveHearing(bill, uid, WEDNESDAY, RECORDED, NEXT_WEEK)
+    await run()
+    expect(sentTo()).toEqual(bothAlerted)
+    expect(first().subject).toBe('Hearing moved: SB 12')
+  })
+
+  it('a room change in between leaves a later move judged as it would be without it', async () => {
+    // Added Monday for Friday, the room changed Wednesday, moved Thursday evening: still told.
+    const bill = await prioritizedBill()
+    const friday = { ...WEDNESDAY, date: '2026-12-04' }
+    const uid = await seedHearing(bill, friday, { recorded: '2026-11-30 15:00:00' })
+    await moveHearing(bill, uid, { ...friday, location: 'Room 9' }, '2026-12-01 10:00:00', friday)
+    await moveHearing(bill, uid, { ...friday, location: 'Room 9', time: '18:00:00' }, RECORDED, { ...friday, location: 'Room 9' })
+    await run()
+    expect(first().html).toContain('Moved: SB 12 hearing, now Friday 6 p.m.')
+  })
+
+  it('falls back to the hearing\'s earlier event when the move records no previous time', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, NEXT_WEEK, { recorded: EARLIER })
     await moveHearing(bill, uid, WEDNESDAY)
     await run()
-    expect(first().subject).toBe('Hearing tomorrow: SB 12')
+    expect(first().html).toContain('Moved: SB 12 hearing, now Wednesday 9 a.m.')
+    expect(first().html).toContain('Wednesday, December 9, 9 a.m.')
   })
 
-  it('does not alert a hearing moved later, though it is inside the window', async () => {
+  it('does not alert a move with neither a previous time nor an earlier event', async () => {
     const bill = await prioritizedBill()
-    const uid = await seedHearing(bill, WEDNESDAY, { recorded: '2026-11-30 15:00:00' })
-    await moveHearing(bill, uid, { ...WEDNESDAY, date: '2026-12-03' })
+    const uid = await seedHearing(bill, WEDNESDAY, { type: 'hearing_changed' })
+    await db().update(calendarEvents).set({ location: 'Room 9' }).where(eq(calendarEvents.uid, uid))
     await seedControl()
     await run()
     expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
-  })
-
-  it('does not alert a hearing that was already alerted and moves earlier in the window', async () => {
-    const bill = await prioritizedBill()
-    const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER })
-    await moveHearing(bill, uid, { ...WEDNESDAY, time: '08:00:00' })
-    await seedControl()
-    await run()
-    expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
-  })
-
-  it('alerts an earlier time on the same day when the old time was never alerted', async () => {
-    // Set Monday for Thursday 3 p.m., moved Tuesday to Thursday 9 a.m.
-    const bill = await prioritizedBill()
-    const uid = await seedHearing(bill, { ...WEDNESDAY, date: '2026-12-03', time: '15:00:00' }, { recorded: '2026-11-30 15:00:00' })
-    await moveHearing(bill, uid, { ...WEDNESDAY, date: '2026-12-03', time: '09:00:00' })
-    await run()
-    expect(first().subject).toBe('Hearing Thursday: SB 12')
   })
 
   it('does not alert a move on a bill with no priority', async () => {
     const bill = await prioritizedBill('HB 50', null)
     const uid = await seedHearing(bill, NEXT_WEEK, { recorded: EARLIER })
-    await moveHearing(bill, uid, WEDNESDAY)
+    await moveHearing(bill, uid, WEDNESDAY, RECORDED, NEXT_WEEK)
     await seedControl()
     await run()
     expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
   })
 
-  it('lists a hearing added and then moved into the window in the same hour once', async () => {
+  it('lists a hearing added and then moved in the same hour once, as a new hearing', async () => {
     const bill = await prioritizedBill()
     const uid = await seedHearing(bill, NEXT_WEEK, { recorded: '2026-12-01 19:20:00' })
-    await moveHearing(bill, uid, WEDNESDAY, '2026-12-01 19:40:00')
+    await moveHearing(bill, uid, WEDNESDAY, '2026-12-01 19:40:00', NEXT_WEEK)
     await run()
     expect(first().subject).toBe('Hearing tomorrow: SB 12')
     expect(first().html.split('Committee on Housing').length - 1).toBe(1)
+    expect(first().html).not.toContain('Moved:')
   })
 
-  it('compares against the latest earlier event, not the first', async () => {
-    // Added for tomorrow (alerted), moved out to next week, then moved back to tomorrow in this hour: it was last
-    // outside the window, so it alerts again.
+  it('lists a hearing moved twice in the hour once, from where the member last heard it was', async () => {
     const bill = await prioritizedBill()
     const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER })
-    await moveHearing(bill, uid, NEXT_WEEK, '2026-12-01 10:30:00')
-    await moveHearing(bill, uid, WEDNESDAY)
+    await moveHearing(bill, uid, { ...WEDNESDAY, time: '11:00:00' }, '2026-12-01 19:10:00', WEDNESDAY)
+    await moveHearing(bill, uid, { ...WEDNESDAY, time: '14:00:00' }, '2026-12-01 19:40:00', { ...WEDNESDAY, time: '11:00:00' })
     await run()
-    expect(first().subject).toBe('Hearing tomorrow: SB 12')
+    expect(first().subject).toBe('Hearing moved: SB 12')
+    expect(first().html.split('Moved:').length - 1).toBe(1)
+    expect(first().html).toContain('now Wednesday 2 p.m.')
+    expect(first().html).toContain('Wednesday, December 2, 9 a.m.')
+  })
+
+  it('tells a member of a cancellation after a move, and lists no move for the cancelled hearing', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER })
+    await moveHearing(bill, uid, { ...WEDNESDAY, time: '14:00:00' }, '2026-12-01 19:10:00', WEDNESDAY)
+    await cancelHearing(bill, uid, { ...WEDNESDAY, time: '14:00:00' }, '2026-12-01 19:40:00')
+    await run()
+    expect(first().subject).toBe('Hearing cancelled: SB 12')
+    expect(first().html).not.toContain('Moved:')
+  })
+
+  it('rides with a new hearing in one email', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER })
+    await moveHearing(bill, uid, { ...WEDNESDAY, time: '14:00:00' }, RECORDED, WEDNESDAY)
+    await seedControl()
+    await run()
+    expect(sentTo()).toEqual(bothAlerted)
+    expect(first().subject).toBe('2 hearing updates on your priority bills')
+  })
+
+  it('shows markup in a moved description as text', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, NEXT_WEEK, { recorded: EARLIER })
+    await moveHearing(bill, uid, { ...WEDNESDAY, description: 'Panel <b>one</b>' }, RECORDED, NEXT_WEEK)
+    await run()
+    expect(first().html).toContain('Panel &lt;b&gt;one&lt;/b&gt;')
+    expect(first().html).not.toContain('Panel <b>')
   })
 })
 
@@ -559,6 +625,19 @@ describe('a hearing cancelled', () => {
     await cancelHearing(bill, uid, { ...WEDNESDAY, time: '13:30:00' })
     await run()
     expect(first().html).toContain('Cancelled: SB 12 hearing, Wednesday 1:30 p.m.')
+  })
+
+  it('shows markup in a cancelled description as text, and no second line when it has none', async () => {
+    const a = await prioritizedBill('SB 12')
+    const b = await prioritizedBill('HB 7')
+    const ua = await seedHearing(a, { ...WEDNESDAY, description: 'Panel <b>one</b>' }, { recorded: EARLIER })
+    const ub = await seedHearing(b, { ...WEDNESDAY, description: null, time: '14:00:00' }, { recorded: EARLIER })
+    await cancelHearing(a, ua, { ...WEDNESDAY, description: 'Panel <b>one</b>' })
+    await cancelHearing(b, ub, { ...WEDNESDAY, description: null, time: '14:00:00' })
+    await run()
+    expect(first().html).toContain('Panel &lt;b&gt;one&lt;/b&gt;')
+    expect(first().html).not.toContain('Panel <b>')
+    expect(first().html).not.toMatch(/>Hearing<\/div>/)
   })
 
   it('sends nothing for a hearing that was set for next week', async () => {
