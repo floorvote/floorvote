@@ -8,7 +8,18 @@ export const DIGEST_DEFINITION = 'One email that sums up what changed on your bi
 /** The priority part's title, which reads the same in the switch's name. */
 export const priorityTitle = (orgNoun: string) => `Changes to bills marked as priorities by your ${orgNoun}`
 
+/** What the week ahead email holds, which the admin's day box also uses. */
 export const weekAheadDescription = (orgNoun: string) => `Next week's hearings on your ${orgNoun}'s priority bills and events on your ${orgNoun} calendar.`
+
+/** The hearings card's title: the week ahead email and the short-notice hearing alert share one switch. */
+export const hearingsTitle = (orgNoun: string) => `Hearings and ${orgNoun} events`
+
+/**
+ * The hearings card's sentence. The day (the phrase "every Friday morning") waits until the app's settings say what
+ * it is, so an instance with another day never flashes Friday.
+ */
+export const hearingsDescription = (orgNoun: string, sentPhrase?: string) =>
+  `${weekAheadDescription(orgNoun).slice(0, -1)}${sentPhrase ? `, ${sentPhrase}` : ''}. And an email right away when a hearing on a priority bill is set, moved, or cancelled with less than two business days' notice.`
 
 /** The part's title, which reads the same in the switch's name. */
 export const newlyFoundTitle = (orgNoun: string) => `New bills that may be relevant to your ${orgNoun}`

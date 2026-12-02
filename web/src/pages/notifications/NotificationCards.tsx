@@ -10,7 +10,7 @@ import { CARD_TITLE } from '../../lib/textStyles'
 import { color, radius, fontSize, fontWeight } from '../../styles/tokens'
 import { PART_TITLE, SettingCard, SwitchRow } from './SettingCard'
 import { ScopeSelect } from '../../components/ui/ScopeSelect'
-import { DIGEST_DEFINITION, newlyFoundTitle, priorityTitle, REPLIES_DESCRIPTION, REPLIES_DESCRIPTION_APP_ONLY, SAVED_VIEWS_DESCRIPTION, weekAheadDescription } from './copy'
+import { DIGEST_DEFINITION, newlyFoundTitle, priorityTitle, REPLIES_DESCRIPTION, REPLIES_DESCRIPTION_APP_ONLY, SAVED_VIEWS_DESCRIPTION, hearingsDescription, hearingsTitle } from './copy'
 
 interface Props {
   /** The setting id being flashed after a deep link, if any. */
@@ -223,9 +223,9 @@ export function NotificationCards({ flashed }: Props) {
       <SettingCard id="setting-week-ahead" flashed={flashed === 'setting-week-ahead'} dimmed={locked}>
         <SwitchRow
           titleVariant="card"
-          title="Week ahead email"
-          ariaLabel="Get the week ahead email"
-          description={weekAheadDay === undefined ? weekAheadDescription(orgNoun) : `${weekAheadDescription(orgNoun)} Sent ${weekAheadSentPhrase(weekAheadDay)}.`}
+          title={hearingsTitle(orgNoun)}
+          ariaLabel="Get hearing emails"
+          description={hearingsDescription(orgNoun, weekAheadDay === undefined ? undefined : weekAheadSentPhrase(weekAheadDay))}
           checked={weekAhead.on}
           disabled={locked}
           busy={weekAhead.busy}

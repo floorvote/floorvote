@@ -89,7 +89,7 @@ describe.each(['member', 'admin', 'owner'] as const)('the Notifications page, as
     renderPage()
     await screen.findByRole('switch', { name: T })
     expect(screen.getAllByRole('heading', { level: 1 }).map(h => h.textContent)).toEqual(['Notifications'])
-    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Email digest', 'Week ahead email', 'Comments'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Email digest', 'Hearings and coalition events', 'Comments'])
     expect(screen.queryAllByRole('heading', { level: 3 })).toEqual([])
     expect(document.title).toBe('Notifications | FloorVote')
   })
@@ -105,7 +105,7 @@ describe.each(['member', 'admin', 'owner'] as const)('the Notifications page, as
   it('gives each card its own box, in the order digest, week ahead, comments', async () => {
     renderPage()
     await screen.findByRole('switch', { name: T })
-    const boxes = ['Email digest', 'Week ahead email', 'Comments'].map(card)
+    const boxes = ['Email digest', 'Hearings and coalition events', 'Comments'].map(card)
     expect(boxes[0].compareDocumentPosition(boxes[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(boxes[1].compareDocumentPosition(boxes[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     for (const b of boxes) expect(b.parentElement?.closest('section')).toBeNull()
@@ -126,10 +126,10 @@ describe.each(['member', 'admin', 'owner'] as const)('the Notifications page, as
     expect(screen.getByRole('switch', { name: T })).toHaveAccessibleDescription('')
   })
 
-  it.each([[5, 'Friday'], [1, 'Monday']])('says the week ahead email is sent on its day (%i)', async (day, word) => {
+  it.each([[5, 'Friday'], [1, 'Monday']])('names the week ahead day in the hearings card (%i)', async (day, word) => {
     cfg.config = { orgNoun: 'coalition', notificationEmailsEnabled: true, weekAheadDay: day }
     renderPage()
-    expect(await screen.findByText(`Next week's hearings on your coalition's priority bills and events on your coalition calendar. Sent every ${word} morning.`)).toBeInTheDocument()
+    expect(await screen.findByText(`Next week's hearings on your coalition's priority bills and events on your coalition calendar, every ${word} morning. And an email right away when a hearing on a priority bill is set, moved, or cancelled with less than two business days' notice.`)).toBeInTheDocument()
   })
 
   // The app reads its settings once, after the page first draws. Until then the day isn't known, so the sentence that
@@ -137,8 +137,8 @@ describe.each(['member', 'admin', 'owner'] as const)('the Notifications page, as
   it('leaves out the day until the app settings arrive', async () => {
     cfg.config = null
     renderPage()
-    expect(await screen.findByText("Next week's hearings on your team's priority bills and events on your team calendar.")).toBeInTheDocument()
-    expect(screen.queryByText(/Sent every/)).not.toBeInTheDocument()
+    expect(await screen.findByText("Next week's hearings on your team's priority bills and events on your team calendar. And an email right away when a hearing on a priority bill is set, moved, or cancelled with less than two business days' notice.")).toBeInTheDocument()
+    expect(screen.queryByText(/every \w+ morning/)).not.toBeInTheDocument()
   })
 
   it('links "Bills page" in the saved views line to the Bills page', async () => {
@@ -174,7 +174,7 @@ describe.each(['member', 'admin', 'owner'] as const)('the Notifications page, as
 
   it.each([
     ['setting-email-digest', 'Changes to bills marked as priorities by your coalition'],
-    ['setting-week-ahead', 'Get the week ahead email'],
+    ['setting-week-ahead', 'Get hearing emails'],
     ['setting-email-replies', 'Someone replies on a bill you commented on'],
   ])('lands #%s on its setting and flashes it', async (id, name) => {
     renderPage(`/notifications#${id}`)
@@ -283,7 +283,7 @@ describe('when the admin turned off email to members', () => {
     for (const sw of screen.getAllByRole('switch').filter(sw => sw.getAttribute('aria-label') !== REPLIES)) expect(sw).toBeDisabled()
     expect(digestMenu()).toBeDisabled()
     for (const b of screen.getAllByRole('button', { name: /^Remove / })) expect(b).toBeDisabled()
-    for (const name of ['Email digest', 'Week ahead email']) expect(Number(card(name).style.opacity)).toBeLessThan(1)
+    for (const name of ['Email digest', 'Hearings and coalition events']) expect(Number(card(name).style.opacity)).toBeLessThan(1)
     // The person's own choices stay as saved.
     expect(screen.getByRole('switch', { name: T })).toBeChecked()
   })

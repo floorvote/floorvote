@@ -52,7 +52,7 @@ const renderPage = () => render(<MemoryRouter><Notifications /></MemoryRouter>)
 const SWITCHES = [
   { key: 'priority bills', name: 'Changes to bills marked as priorities by your coalition', sentence: /^Changes to bills marked as priorities by your coalition$/, field: 'emailDigestEnabled' },
   { key: 'new bills', name: "New bills that may be relevant to your coalition", sentence: /^New bills that may be relevant to your coalition$/, field: 'emailDigestMatchesEnabled' },
-  { key: 'week ahead', name: 'Get the week ahead email', sentence: /^Next week's hearings on your coalition's priority bills/, field: 'emailWeekAheadEnabled' },
+  { key: 'week ahead', name: 'Get hearing emails', sentence: /^Next week's hearings on your coalition's priority bills/, field: 'emailWeekAheadEnabled' },
   { key: 'replies', name: 'Someone replies on a bill you commented on', sentence: /^You get these in FloorVote and by email/, field: 'emailRepliesEnabled' },
 ]
 
