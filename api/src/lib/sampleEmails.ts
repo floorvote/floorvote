@@ -39,7 +39,7 @@ const SAMPLE_SUMMARY_FITS = [
   '- **Free state ID**: Issues a free voter ID on request.',
 ].join('\n')
 
-export const SAMPLE_ASSOC_NAME = 'Rhode Island Association of Local Election Officials'
+export const SAMPLE_ASSOC_NAME = 'Lakeshore Association of Election Officials'
 
 export const SAMPLE_WEEK_AHEAD_DAYS: WeekAheadDay[] = [
   {
@@ -47,11 +47,11 @@ export const SAMPLE_WEEK_AHEAD_DAYS: WeekAheadDay[] = [
     events: [
       { id: 'ev1', source: 'hearing', description: 'House Committee on State Government and Elections', location: 'State House, Room 101', time: '09:00', status: 'confirmed',
         bills: [
-          { id: 'b1', billNumber: 'HB 1234', state: 'RI', priority: 'high', billTitle: 'Voter ID Act' },
-          { id: 'b2', billNumber: 'HB 1240', state: 'RI', priority: 'medium', billTitle: 'Mail Ballot Drop Boxes' },
+          { id: 'b1', billNumber: 'HB 1234', state: 'XX', priority: 'high', billTitle: 'Voter ID Act' },
+          { id: 'b2', billNumber: 'HB 1240', state: 'XX', priority: 'medium', billTitle: 'Mail Ballot Drop Boxes' },
         ] },
       { id: 'ev2', source: 'hearing', description: 'Senate Judiciary Committee', location: 'State House, Room 313', time: '14:00', status: 'confirmed',
-        bills: [{ id: 'b3', billNumber: 'S 0456', state: 'RI', priority: 'low', billTitle: 'Recount Procedures' }] },
+        bills: [{ id: 'b3', billNumber: 'S 0456', state: 'XX', priority: 'low', billTitle: 'Recount Procedures' }] },
     ],
   },
   {
@@ -59,7 +59,7 @@ export const SAMPLE_WEEK_AHEAD_DAYS: WeekAheadDay[] = [
     events: [
       { id: 'ev3', source: 'custom', description: 'Association board meeting', location: 'Zoom', time: '12:00', status: 'confirmed', bills: [] },
       { id: 'ev4', source: 'hearing', description: 'House Finance Committee', location: 'State House, Room 35', time: null, status: 'confirmed',
-        bills: [{ id: 'b4', billNumber: 'HB 1502', state: 'RI', priority: 'high', billTitle: 'Election Administration Funding' }] },
+        bills: [{ id: 'b4', billNumber: 'HB 1502', state: 'XX', priority: 'high', billTitle: 'Election Administration Funding' }] },
     ],
   },
   {
@@ -70,31 +70,31 @@ export const SAMPLE_WEEK_AHEAD_DAYS: WeekAheadDay[] = [
 
 const j = (o: unknown) => JSON.stringify(o)
 export const SAMPLE_DIGEST_EVENTS: DigestEvent[] = [
-  { type: 'priority_set', metadata: j({ priority: 'high' }), createdAt: '2026-06-09 14:02:00', billId: 'b1', billNumber: 'HB 1234', billTitle: 'Voter ID Act', billState: 'RI', billSession: '2026', priority: 'high', summary: SAMPLE_SUMMARY_LONG, userName: 'Dana Reed' },
-  { type: 'bill_updated', metadata: j({ changes: [{ changeType: 'action_added', newValue: 'Passed House committee' }] }), createdAt: '2026-06-10 09:30:00', billId: 'b1', billNumber: 'HB 1234', billTitle: 'Voter ID Act', billState: 'RI', billSession: '2026', priority: 'high', summary: null, userName: null },
-  { type: 'comment_added', metadata: j({ preview: 'We should testify against this at the hearing.' }), createdAt: '2026-06-10 16:45:00', billId: 'b1', billNumber: 'HB 1234', billTitle: 'Voter ID Act', billState: 'RI', billSession: '2026', priority: 'high', summary: null, userName: 'Sam Ortiz' },
+  { type: 'priority_set', metadata: j({ priority: 'high' }), createdAt: '2026-06-09 14:02:00', billId: 'b1', billNumber: 'HB 1234', billTitle: 'Voter ID Act', billState: 'XX', billSession: '2026', priority: 'high', summary: SAMPLE_SUMMARY_LONG, userName: 'Dana Reed' },
+  { type: 'bill_updated', metadata: j({ changes: [{ changeType: 'action_added', newValue: 'Passed House committee' }] }), createdAt: '2026-06-10 09:30:00', billId: 'b1', billNumber: 'HB 1234', billTitle: 'Voter ID Act', billState: 'XX', billSession: '2026', priority: 'high', summary: null, userName: null },
+  { type: 'comment_added', metadata: j({ preview: 'We should testify against this at the hearing.' }), createdAt: '2026-06-10 16:45:00', billId: 'b1', billNumber: 'HB 1234', billTitle: 'Voter ID Act', billState: 'XX', billSession: '2026', priority: 'high', summary: null, userName: 'Sam Ortiz' },
   // Long comment, stored cut at COMMENT_PREVIEW_MAX with no trailing marker —
   // the legacy shape written before the ellipsis fix. Kept in the sample so the
   // digest QA email and the snapshot both cover a truncated comment row.
-  { type: 'comment_added', metadata: j({ preview: 'Free IDs sound simple, but our office would need a second workstation and staff coverage to issue them during peak weeks' }), createdAt: '2026-06-10 17:20:00', billId: 'b1', billNumber: 'HB 1234', billTitle: 'Voter ID Act', billState: 'RI', billSession: '2026', priority: 'high', summary: null, userName: 'Marguerite Okonkwo' },
-  { type: 'position_set', metadata: j({ position: 'Oppose' }), createdAt: '2026-06-10 11:15:00', billId: 'b2', billNumber: 'S 0456', billTitle: 'Mail Ballot Drop Boxes', billState: 'RI', billSession: '2026', priority: 'medium', summary: SAMPLE_SUMMARY_SHORT, userName: 'Dana Reed' },
+  { type: 'comment_added', metadata: j({ preview: 'Free IDs sound simple, but our office would need a second workstation and staff coverage to issue them during peak weeks' }), createdAt: '2026-06-10 17:20:00', billId: 'b1', billNumber: 'HB 1234', billTitle: 'Voter ID Act', billState: 'XX', billSession: '2026', priority: 'high', summary: null, userName: 'Marguerite Okonkwo' },
+  { type: 'position_set', metadata: j({ position: 'Oppose' }), createdAt: '2026-06-10 11:15:00', billId: 'b2', billNumber: 'S 0456', billTitle: 'Mail Ballot Drop Boxes', billState: 'XX', billSession: '2026', priority: 'medium', summary: SAMPLE_SUMMARY_SHORT, userName: 'Dana Reed' },
   // A companion group: identical bills in both chambers are one card, each event labeled by its bill.
-  { type: 'bill_updated', metadata: j({ changes: [{ changeType: 'action_added', newValue: 'Passed House committee' }] }), createdAt: '2026-06-10 10:05:00', billId: 'b8', billNumber: 'HB 1240', billTitle: 'Early Voting Site Requirements', billState: 'RI', billSession: '2026', priority: 'high', summary: 'Sets minimum hours and staffing for early voting sites in every county.', userName: null, billGroupKey: 'b8' },
-  { type: 'bill_updated', metadata: j({ changes: [{ changeType: 'action_added', newValue: 'Reported from committee' }] }), createdAt: '2026-06-10 13:40:00', billId: 'b9', billNumber: 'S 0733', billTitle: 'Early Voting Site Requirements', billState: 'RI', billSession: '2026', priority: 'high', summary: null, userName: null, billGroupKey: 'b8' },
+  { type: 'bill_updated', metadata: j({ changes: [{ changeType: 'action_added', newValue: 'Passed House committee' }] }), createdAt: '2026-06-10 10:05:00', billId: 'b8', billNumber: 'HB 1240', billTitle: 'Early Voting Site Requirements', billState: 'XX', billSession: '2026', priority: 'high', summary: 'Sets minimum hours and staffing for early voting sites in every county.', userName: null, billGroupKey: 'b8' },
+  { type: 'bill_updated', metadata: j({ changes: [{ changeType: 'action_added', newValue: 'Reported from committee' }] }), createdAt: '2026-06-10 13:40:00', billId: 'b9', billNumber: 'S 0733', billTitle: 'Early Voting Site Requirements', billState: 'XX', billSession: '2026', priority: 'high', summary: null, userName: null, billGroupKey: 'b8' },
 ]
 
 // New matches awaiting triage, the digest's second section. Relevance scores are
 // on the real 1-10 scale. The last one has no summary yet, so its card has no preview.
 export const SAMPLE_NEW_MATCHES: NewMatchDigestItem[] = [
-  { billId: 'b5', billNumber: 'HB 1602', billTitle: 'Automatic voter registration at the DMV', billState: 'RI', billSession: '2026', relevanceScore: 9, summary: 'Registers eligible residents to vote automatically when they get or renew a license, unless they opt out.' },
-  { billId: 'b6', billNumber: 'S 0712', billTitle: 'Ranked-choice voting for municipal elections', billState: 'RI', billSession: '2026', relevanceScore: 7, summary: SAMPLE_SUMMARY_PROSE },
-  { billId: 'b7', billNumber: 'HB 1455', billTitle: 'Poll worker compensation increase', billState: 'RI', billSession: '2026', relevanceScore: 5 },
+  { billId: 'b5', billNumber: 'HB 1602', billTitle: 'Automatic voter registration at the DMV', billState: 'XX', billSession: '2026', relevanceScore: 9, summary: 'Registers eligible residents to vote automatically when they get or renew a license, unless they opt out.' },
+  { billId: 'b6', billNumber: 'S 0712', billTitle: 'Ranked-choice voting for municipal elections', billState: 'XX', billSession: '2026', relevanceScore: 7, summary: SAMPLE_SUMMARY_PROSE },
+  { billId: 'b7', billNumber: 'HB 1455', billTitle: 'Poll worker compensation increase', billState: 'XX', billSession: '2026', relevanceScore: 5 },
 ]
 
 // A heavy filing day: more matches than the digest lists, so the sample shows the
 // cap (top 10 by relevance) and the "See all N new matches" link.
 const heavyDayMatch = (n: number, billNumber: string, billTitle: string, relevanceScore: number): NewMatchDigestItem =>
-  ({ billId: `b${n}`, billNumber, billTitle, billState: 'RI', billSession: '2026', relevanceScore })
+  ({ billId: `b${n}`, billNumber, billTitle, billState: 'XX', billSession: '2026', relevanceScore })
 export const SAMPLE_NEW_MATCHES_HEAVY_DAY: NewMatchDigestItem[] = [
   ...SAMPLE_NEW_MATCHES,
   heavyDayMatch(10, 'HB 1710', 'Early voting site requirements', 8),
@@ -125,7 +125,7 @@ export const SAMPLE_NEW_EMAIL = 'dana.reed@newcounty.gov'
  * and a cancelled and a moved hearing (#1075).
  */
 function sampleAlertHearings(appUrl: string): AlertHearing[] {
-  const bill = (id: string, billNumber: string) => ({ id, billNumber, state: 'RI', href: `${appUrl}/RI/2026/${encodeURIComponent(billNumber)}` })
+  const bill = (id: string, billNumber: string) => ({ id, billNumber, state: 'XX', href: `${appUrl}/XX/2026/${encodeURIComponent(billNumber)}` })
   return [
     { date: '2026-06-17', time: '09:30:00', location: 'State House, Room 101', description: 'House Committee on State Government and Elections', kind: 'hearing', zone: 'America/New_York',
       bills: [bill('b1', 'SB 204'), bill('b2', 'HB 517')] },
@@ -202,7 +202,7 @@ export function renderSampleEmail(type: SampleEmailType, appUrl: string): { subj
           appUrl,
           instanceName: SAMPLE_ASSOC_NAME,
           author: { name: 'Sam Ortiz', title: 'Town Clerk, Cranston' },
-          bill: { id: 'b1', billNumber: 'HB 1234', title: 'Voter ID Act', state: 'RI', session: '2026 Regular Session', priority: 'high', tenantSummary: SAMPLE_SUMMARY_LONG },
+          bill: { id: 'b1', billNumber: 'HB 1234', title: 'Voter ID Act', state: 'XX', session: '2026 Regular Session', priority: 'high', tenantSummary: SAMPLE_SUMMARY_LONG },
           comment: { id: 'sample-comment', createdAt: '2026-06-10 16:45:00', html: '<p>Hey <span data-type="mention" data-id="user:u2" data-label="@Dana Reed">@Dana Reed</span> — we should testify against this at Thursday\'s hearing. Can you pull the talking points?</p>' },
           via: 'user',
         }),
@@ -214,7 +214,7 @@ export function renderSampleEmail(type: SampleEmailType, appUrl: string): { subj
           appUrl,
           instanceName: SAMPLE_ASSOC_NAME,
           author: { name: 'Sam Ortiz', title: 'Town Clerk, Cranston' },
-          bill: { id: 'b1', billNumber: 'HB 1234', title: 'Voter ID Act', state: 'RI', session: '2026 Regular Session', priority: 'high', tenantSummary: SAMPLE_SUMMARY_FITS },
+          bill: { id: 'b1', billNumber: 'HB 1234', title: 'Voter ID Act', state: 'XX', session: '2026 Regular Session', priority: 'high', tenantSummary: SAMPLE_SUMMARY_FITS },
           comment: { id: 'sample-comment', createdAt: '2026-06-10 16:45:00', html: '<p>I read the amended text. Section two still lets a clerk waive the ID check, so I don\'t think we need to oppose it after all.</p>' },
           // A sample is not signed for anyone, so its mute link opens the page and goes no further.
           muteUrl: muteBillPageUrl(appUrl, 'sample'),

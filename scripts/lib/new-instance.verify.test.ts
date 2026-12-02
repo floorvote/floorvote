@@ -104,7 +104,7 @@ const DEAD_REPORT_URL = 'http://127.0.0.1:9/api/install-event'
 
 function provisionArgs(extraArgs: string[]): string[] {
   return [
-    'scripts/new-instance.sh', '--slug', 'ri', '--states', 'RI', '--name', 'Rhode Island Clerks',
+    'scripts/new-instance.sh', '--slug', 'ri', '--states', 'RI', '--name', 'Lakeshore Clerks',
     '--admin-email', 'clerk@example.org', '--admin-name', 'Jane Doe',
     '--admin-secret', 'cli-secret', '--app-url', central.url, ...extraArgs,
   ]

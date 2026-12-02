@@ -181,7 +181,7 @@ describe('a posted meeting whose agenda names a priority bill', () => {
       metadata: JSON.stringify({ date: '2026-12-02', time: '14:00:00', location: 'Room 35', description: 'Committee on Finance', uid }), createdAt: RECORDED,
     })
     await run()
-    expect(onlySubject()).toBe('2 hearings soon on your priority bills')
+    expect(onlySubject()).toBe('2 hearings soon on your prioritized bills')
     expect(first().html).toContain('Housing roundtable')
     expect(first().html).toContain('Committee on Finance')
   })
@@ -417,7 +417,7 @@ describe('a posted meeting moved or cancelled', () => {
     await postedMeeting({ description: 'New meeting' })
     await postedMeeting({ description: 'Moved meeting' }, { type: 'moved', from: NEXT_WEEK })
     await run()
-    expect(onlySubject()).toBe('2 hearing updates on your priority bills')
+    expect(onlySubject()).toBe('2 hearing updates on your prioritized bills')
   })
 })
 

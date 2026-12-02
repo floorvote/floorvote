@@ -11,7 +11,7 @@ const mkMetric = (vals: Record<string, number[]>) => vals
 const SERIES_RESPONSE = {
   data: {
     tenants: [
-      { id: 'ri', name: 'Rhode Island' },
+      { id: 'ri', name: 'Lakeshore' },
       { id: 'demo', name: 'Demo' },
     ],
     dates: ['2026-05-28'],
@@ -56,7 +56,7 @@ describe('Adoption page', () => {
   it('renders a toggle chip per tenant and persists hidden tenants', async () => {
     const { unmount } = render(<MemoryRouter><Adoption /></MemoryRouter>)
     const demoBtn = await screen.findByRole('button', { name: 'Demo' })
-    expect(screen.getByRole('button', { name: 'Rhode Island' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Lakeshore' })).toBeInTheDocument()
     expect(screen.queryByText('Show all')).not.toBeInTheDocument()
 
     fireEvent.click(demoBtn)
