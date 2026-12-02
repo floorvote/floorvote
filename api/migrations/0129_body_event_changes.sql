@@ -5,7 +5,8 @@
 -- event sync now writes one row here per change the alert job cares about.
 --
 -- type: 'added' (a new event, or one that came back after a cancellation),
--- 'moved' (its date or time changed), or 'cancelled'. date and time are the
+-- 'moved' (its date or time changed), 'cancelled', or 'agenda' (bills joined the
+-- agenda of an event already posted, named in bill_ids as a JSON list). date and time are the
 -- event's as the change left it, except for 'cancelled', where they are the
 -- ones it had. prev_date and prev_time are set for 'moved' only.
 --
@@ -21,11 +22,12 @@
 CREATE TABLE body_event_changes (
   id TEXT PRIMARY KEY,
   event_uid TEXT NOT NULL,
-  type TEXT NOT NULL CHECK (type IN ('added', 'moved', 'cancelled')),
+  type TEXT NOT NULL CHECK (type IN ('added', 'moved', 'cancelled', 'agenda')),
   date TEXT,
   time TEXT,
   prev_date TEXT,
   prev_time TEXT,
+  bill_ids TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX idx_body_event_changes_created ON body_event_changes (datetime(created_at));

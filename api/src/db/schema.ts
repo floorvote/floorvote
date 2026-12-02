@@ -602,16 +602,19 @@ export const calendarEventBills = sqliteTable('calendar_event_bills', {
  * one row per new, moved, or cancelled event, written by the hourly body event
  * sync (lib/bodyEvents.ts), since a body event writes no feed event. `date` and
  * `time` are the event's as the change left it (the old ones for a cancellation),
- * and `prevDate` and `prevTime` the ones a move left. Migration 0129.
+ * and `prevDate` and `prevTime` the ones a move left. An 'agenda' change names the bills that joined an event
+ * already posted. Migration 0129.
  */
 export const bodyEventChanges = sqliteTable('body_event_changes', {
   id: text('id').primaryKey(),
   eventUid: text('event_uid').notNull(),
-  type: text('type', { enum: ['added', 'moved', 'cancelled'] }).notNull(),
+  type: text('type', { enum: ['added', 'moved', 'cancelled', 'agenda'] }).notNull(),
   date: text('date'),
   time: text('time'),
   prevDate: text('prev_date'),
   prevTime: text('prev_time'),
+  // For 'agenda': the ids of the bills that joined the agenda, as a JSON list.
+  billIds: text('bill_ids'),
   createdAt: text('created_at').notNull().default(sql`(datetime('now'))`),
 })
 

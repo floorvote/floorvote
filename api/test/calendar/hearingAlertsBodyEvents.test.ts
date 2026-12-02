@@ -63,12 +63,12 @@ async function seedBody(o: Body = {}): Promise<string> {
   for (const billId of o.bills ?? []) await db().insert(calendarEventBills).values({ eventId: id, billId })
   return uid
 }
-type Change = { type: 'added' | 'moved' | 'cancelled'; when?: When; from?: When; recorded?: string }
+type Change = { type: 'added' | 'moved' | 'cancelled' | 'agenda'; when?: When; from?: When; recorded?: string; billIds?: string[] }
 /** The change row the sync writes. A move names where it moved from. */
 const record = (uid: string, c: Change) =>
   db().insert(bodyEventChanges).values({
     id: crypto.randomUUID(), eventUid: uid, type: c.type, date: (c.when ?? WEDNESDAY).date, time: (c.when ?? WEDNESDAY).time,
-    prevDate: c.from?.date ?? null, prevTime: c.from?.time ?? null, createdAt: c.recorded ?? RECORDED,
+    prevDate: c.from?.date ?? null, prevTime: c.from?.time ?? null, billIds: c.billIds ? JSON.stringify(c.billIds) : null, createdAt: c.recorded ?? RECORDED,
   })
 /** A new meeting on the agenda of a prioritized bill, tomorrow. Returns its uid. */
 async function postedMeeting(o: Body = {}, c: Change = { type: 'added' }, billId?: string) {
@@ -433,7 +433,7 @@ describe('body event changes the sync records', () => {
 
   it('writes an added change for a new event, and none for one that is only resent', async () => {
     await sync()
-    expect(await changes()).toEqual([{ eventUid: 'council-100@lims.test', type: 'added', date: '2026-12-02', time: '09:00', prevDate: null, prevTime: null }])
+    expect(await changes()).toEqual([{ eventUid: 'council-100@lims.test', type: 'added', date: '2026-12-02', time: '09:00', prevDate: null, prevTime: null, billIds: null }])
     await sync()
     expect(await changes()).toHaveLength(1)
   })
@@ -442,7 +442,7 @@ describe('body event changes the sync records', () => {
     await sync()
     current = [event({ date: '2026-12-03', time: '14:00', eventHash: 'h2' })]
     await sync()
-    expect((await changes())[1]).toEqual({ eventUid: 'council-100@lims.test', type: 'moved', date: '2026-12-03', time: '14:00', prevDate: '2026-12-02', prevTime: '09:00' })
+    expect((await changes())[1]).toEqual({ eventUid: 'council-100@lims.test', type: 'moved', date: '2026-12-03', time: '14:00', prevDate: '2026-12-02', prevTime: '09:00', billIds: null })
   })
 
   it('writes no change for a change of place, title, or agenda alone', async () => {
@@ -466,7 +466,7 @@ describe('body event changes the sync records', () => {
     await sync()
     current = [event()]
     await sync()
-    expect((await changes()).filter(c => c.type === 'cancelled')).toEqual([{ eventUid: 'council-101@lims.test', type: 'cancelled', date: '2026-12-02', time: '09:00', prevDate: null, prevTime: null }])
+    expect((await changes()).filter(c => c.type === 'cancelled')).toEqual([{ eventUid: 'council-101@lims.test', type: 'cancelled', date: '2026-12-02', time: '09:00', prevDate: null, prevTime: null, billIds: null }])
   })
 
   it('writes nothing for an event cancelled before the instance ever had it', async () => {
@@ -493,5 +493,173 @@ describe('body event changes the sync records', () => {
     await run()
     expect(first().subject).toBe('Hearing tomorrow: SB 5')
     expect(first().html).toContain('Housing roundtable')
+  })
+})
+
+describe('a priority bill added to a meeting already posted', () => {
+  it('alerts naming only the added bill, not one members were told of already', async () => {
+    const told = await bill('SB 60')
+    const added = await bill('HB 61')
+    const uid = await seedBody({ bills: [told, added], description: 'Revised notice' })
+    await record(uid, { type: 'added', recorded: EARLIER })
+    await record(uid, { type: 'agenda', billIds: [added] })
+    await run()
+    expect(sentTo()).toEqual(bothAlerted)
+    expect(first().subject).toBe('Hearing tomorrow: HB 61')
+    expect(first().html).toContain('Revised notice')
+    expect(first().html).not.toContain('SB 60')
+  })
+
+  it('alerts a meeting first posted with no priority bill, then given one', async () => {
+    const tracked = await bill('HB 50', null)
+    const added = await bill('SB 12')
+    const uid = await seedBody({ bills: [tracked, added] })
+    await record(uid, { type: 'added', recorded: EARLIER })
+    await record(uid, { type: 'agenda', billIds: [added] })
+    await run()
+    expect(first().subject).toBe('Hearing tomorrow: SB 12')
+    expect(first().html).not.toContain('HB 50')
+  })
+
+  it('does not alert a bill added to a meeting outside the window, or a bill the calendar does not show', async () => {
+    const far = await bill('SB 70')
+    const unprioritized = await bill('HB 71', null)
+    const a = await seedBody({ bills: [far], description: 'Far meeting', when: NEXT_WEEK })
+    await record(a, { type: 'agenda', when: NEXT_WEEK, billIds: [far] })
+    const b = await seedBody({ bills: [unprioritized], description: 'Plain meeting' })
+    await record(b, { type: 'agenda', billIds: [unprioritized] })
+    await control()
+    await run()
+    expect(first().html).not.toContain('Far meeting')
+    expect(first().html).not.toContain('Plain meeting')
+    expect(first().html).toContain('Control meeting')
+  })
+
+  it('does not alert one the rules hide, or one cancelled since', async () => {
+    const x = await bill('SB 80')
+    const hidden = await seedBody({ bills: [x], description: 'Hidden meeting', ruleMatch: 0 })
+    await record(hidden, { type: 'agenda', billIds: [x] })
+    const y = await bill('SB 81')
+    const gone = await seedBody({ bills: [y], description: 'Gone meeting', status: 'cancelled' })
+    await record(gone, { type: 'agenda', billIds: [y] })
+    await control()
+    await run()
+    expect(first().html).not.toContain('Hidden meeting')
+    expect(first().html).not.toContain('Gone meeting')
+  })
+
+  it('lists the meeting once, with every bill, when it was also added in the same hour', async () => {
+    const a = await bill('SB 90')
+    const b = await bill('HB 91')
+    const uid = await seedBody({ bills: [a, b] })
+    await record(uid, { type: 'added', recorded: '2026-12-01 19:20:00' })
+    await record(uid, { type: 'agenda', billIds: [b] })
+    await run()
+    expect(first().subject).toBe('Hearing tomorrow: HB 91, SB 90')
+    expect(count(first().html, 'Housing roundtable')).toBe(1)
+  })
+})
+
+describe('writing a body event and its change together', () => {
+  const HANDLE = 'legiscan:555'
+  const OTHER = 'legiscan:556'
+  let current: CentralBodyEvent[]
+  const event = (o: Partial<CentralBodyEvent> = {}): CentralBodyEvent => ({
+    uid: 'council-200@lims.test', state: 'DC', kind: 'hearing', type: 'Roundtable', date: '2026-12-02', time: '09:00', timezone: 'America/New_York',
+    committee: { committeeId: '1', name: 'Committee on Housing' }, jointWith: null, location: 'Room 412', title: 'Housing roundtable',
+    agenda: [{ topic: 'Tenant protections', billNumber: null }], url: null, eventHash: 'h1', cancelled: false, bills: [], covers: [], ...o,
+  })
+  const sync = () => syncBodyEvents(env as any, db())
+  const row = () => db().select().from(calendarEvents).where(eq(calendarEvents.uid, 'council-200@lims.test')).get()
+  const changes = async () => (await db().select().from(bodyEventChanges).all()).map(c => c.type)
+  const failChanges = (type: string) => env.DB.exec(`CREATE TRIGGER fail_change BEFORE INSERT ON body_event_changes WHEN NEW.type = '${type}' BEGIN SELECT RAISE(ABORT, 'change failed'); END`)
+  const heal = () => env.DB.exec('DROP TRIGGER IF EXISTS fail_change')
+  afterEach(async () => { vi.unstubAllGlobals(); await heal() })
+  beforeEach(async () => {
+    await db().insert(associationConfig).values({ key: 'state_coverage', value: '["DC"]' })
+    current = [event()]
+    stubFetch(async () => new Response(JSON.stringify({ capabilities: { DC: { bodyEvents: true, deadlines: true } }, events: current }), { headers: { 'content-type': 'application/json' } }))
+  })
+
+  it('leaves a new event unwritten when its change fails, and the next sync writes both and the alert goes out', async () => {
+    await seedBill({ billNumber: 'SB 5', state: 'DC', priority: 'high', externalId: HANDLE, session: '2026 Regular Session', sessionSlug: '2026' })
+    current = [event({ bills: [HANDLE] })]
+    await failChanges('added')
+    await expect(sync()).rejects.toThrow()
+    expect(await row()).toBeUndefined()
+    await heal()
+    await sync()
+    expect(await changes()).toEqual(['added'])
+    await db().update(bodyEventChanges).set({ createdAt: RECORDED })
+    await run()
+    expect(first().subject).toBe('Hearing tomorrow: SB 5')
+  })
+
+  it('leaves a moved event where it was when its change fails, so the next sync records the move', async () => {
+    await sync()
+    current = [event({ date: '2026-12-03', eventHash: 'h2' })]
+    await failChanges('moved')
+    await expect(sync()).rejects.toThrow()
+    expect(await row()).toMatchObject({ date: '2026-12-02' })
+    await heal()
+    await sync()
+    expect(await row()).toMatchObject({ date: '2026-12-03' })
+    expect(await changes()).toEqual(['added', 'moved'])
+  })
+
+  it('leaves a cancelled event confirmed when its change fails, and one central stops sending', async () => {
+    current = [event(), event({ uid: 'council-201@lims.test', eventHash: 'x' })]
+    await sync()
+    current = [event({ cancelled: true, eventHash: 'h2' }), event({ uid: 'council-201@lims.test', eventHash: 'x' })]
+    await failChanges('cancelled')
+    await expect(sync()).rejects.toThrow()
+    expect(await row()).toMatchObject({ status: 'confirmed' })
+    await heal()
+    await sync()
+    expect(await row()).toMatchObject({ status: 'cancelled' })
+    expect(await changes()).toEqual(['added', 'added', 'cancelled'])
+    current = [event({ cancelled: true, eventHash: 'h2' })]
+    await failChanges('cancelled')
+    await expect(sync()).rejects.toThrow()
+    expect(await db().select().from(calendarEvents).where(eq(calendarEvents.uid, 'council-201@lims.test')).get()).toMatchObject({ status: 'confirmed' })
+  })
+
+  it('records the bills that joined an agenda, only those, and nothing for a bill taken off', async () => {
+    const a = await seedBill({ billNumber: 'SB 5', state: 'DC', priority: 'high', externalId: HANDLE, session: '2026 Regular Session', sessionSlug: '2026' })
+    const b = await seedBill({ billNumber: 'HB 6', state: 'DC', priority: 'high', externalId: OTHER, session: '2026 Regular Session', sessionSlug: '2026' })
+    current = [event({ bills: [HANDLE] })]
+    await sync()
+    expect(await changes()).toEqual(['added'])  // a new event's bills are in its added change
+    current = [event({ bills: [HANDLE, OTHER], eventHash: 'h2' })]
+    await sync()
+    const agenda = (await db().select().from(bodyEventChanges).all()).filter(c => c.type === 'agenda')
+    expect(agenda.map(c => JSON.parse(c.billIds!))).toEqual([[b]])
+    expect(agenda[0]).toMatchObject({ date: '2026-12-02', time: '09:00' })
+    current = [event({ bills: [OTHER], eventHash: 'h3' })]
+    await sync()
+    expect((await changes()).filter(t => t === 'agenda')).toHaveLength(1)
+    expect(a).toBeTruthy()
+  })
+
+  it('leaves the agenda unlinked when its change fails, so the next sync records it', async () => {
+    await seedBill({ billNumber: 'SB 5', state: 'DC', priority: 'high', externalId: HANDLE, session: '2026 Regular Session', sessionSlug: '2026' })
+    await sync()
+    current = [event({ bills: [HANDLE], eventHash: 'h2' })]
+    await failChanges('agenda')
+    await expect(sync()).rejects.toThrow()
+    expect(await db().select().from(calendarEventBills).all()).toEqual([])
+    await heal()
+    await sync()
+    expect((await changes()).filter(t => t === 'agenda')).toHaveLength(1)
+  })
+
+  it('writes an agenda change for a returning event\'s new bills only through its added change', async () => {
+    await seedBill({ billNumber: 'SB 5', state: 'DC', priority: 'high', externalId: HANDLE, session: '2026 Regular Session', sessionSlug: '2026' })
+    await sync()
+    current = [event({ cancelled: true, eventHash: 'h2' })]
+    await sync()
+    current = [event({ bills: [HANDLE], eventHash: 'h3' })]
+    await sync()
+    expect(await changes()).toEqual(['added', 'cancelled', 'added'])
   })
 })
