@@ -362,7 +362,9 @@ tenantsRoutes.post('/seed-session/:tenantId', async (c) => {
     })
   }
 
-  // Keyword-matching bills → ingestor with skipFetch (downloads text to R2, then notifies tenant)
+  // Keyword-matching bills → ingestor with skipFetch (downloads text to R2, then notifies tenant). A moved bill
+  // whose first ingest hasn't run takes that ingest instead, which fetches it from its new provider (a snapshot
+  // provider's, so no metered call) and notifies the same way.
   // Sequential sends to avoid queue rate limits. A seed's matches are bulk, so
   // they stay out of the instance's feed and digest (MatchProvenance).
   const seedGroups = await groupByIngestQueue(keywordMatchIds, c.env, db)
@@ -409,7 +411,8 @@ tenantsRoutes.post('/seed-session/:tenantId', async (c) => {
 })
 
 // Re-download HTML/PDF texts to R2 for bills that lost their r2_key.
-// Uses skipFetch=true (zero LegiScan API calls). forceMetadata=false so
+// Uses skipFetch=true (zero LegiScan API calls, except that a moved bill awaiting its first ingest from its new
+// provider runs that ingest instead, which reads the provider's stored record). forceMetadata=false so
 // DEMO_MODE tenants drop the notification and don't re-run AI.
 // Only downloads text for keyword-matching bills — consistent with normal ingest.
 //

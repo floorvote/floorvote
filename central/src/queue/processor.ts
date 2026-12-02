@@ -11,7 +11,7 @@ import {
   type CalendarChange, type CalendarPlan, type CalendarRow,
 } from '../lib/billCalendar'
 import { carriedPeopleIds, measureWithCarriedPeople } from '../lib/carriedIds'
-import { clearProviderData } from '../lib/cutover'
+import { clearProviderData, holdsForeignDocuments } from '../lib/cutover'
 import { calendarCoverage } from '../lib/bodyEvents'
 import type { Env, Db, IngestorMessage, BillMessage, MatchProvenance, NotificationMessage, CalendarBlock } from '../types'
 import { insertMissingPeople, personRow } from '../lib/people'
@@ -90,7 +90,7 @@ async function processBill(msg: BillMessage, env: Env, db: Db): Promise<void> {
   // The provider that wrote the bill, by its row's `provider` column, and its
   // session, in one read. A bill central has no row for is the default's.
   const known = await db.select({
-    provider: bills.provider, sessionId: bills.sessionId, carriedFrom: bills.carriedFrom,
+    provider: bills.provider, sessionId: bills.sessionId, carriedFrom: bills.carriedFrom, carriedWaits: bills.carriedWaits,
     textsFetchedAt: bills.textsFetchedAt, detailHash: bills.detailHash,
   }).from(bills).where(eq(bills.billId, msg.billId)).get()
   const provider = getProvider(known?.provider ?? DEFAULT_PROVIDER_ID)
@@ -128,7 +128,15 @@ async function processBill(msg: BillMessage, env: Env, db: Db): Promise<void> {
     return
   }
 
-  if (msg.skipFetch) {
+  // A bill a cutover moved here holds the previous provider's texts until its first ingest replaces them
+  // (lib/cutover.ts): their links and ids mean nothing to this provider. So a skipFetch message for one, which
+  // also delivers the bill to an instance (seed-session, fetch-bills, fetch-missing-texts), becomes that
+  // first ingest, which downloads this provider's own texts and notifies the same way.
+  const awaitsFirstIngest = !!known && holdsForeignDocuments(known)
+  if (msg.skipFetch && awaitsFirstIngest) {
+    console.log(`[processor-ls] bill ${msg.billId} has not had its first ${provider.id} ingest since its cutover from ${known?.carriedFrom}; its skipFetch message becomes that ingest`)
+  }
+  if (msg.skipFetch && !awaitsFirstIngest) {
     // Data already in DB from bulk seed — skip the provider's API, just download text and notify.
     // A message that names its documents (the missing-texts sweep) downloads only
     // those; one that doesn't downloads every text of the bill with no r2_key.

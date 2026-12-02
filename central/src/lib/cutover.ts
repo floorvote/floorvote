@@ -35,9 +35,11 @@ import { firstFreeSlug, sessionToSlug } from '../../../shared/sessionSlug'
  *   they are. The new provider's key for it maps to that id in
  *   `provider_ids` and `cutover_bills`, the row's provider flips, and it moves
  *   to the new provider's session (often a `-2` slug beside the old one).
- *   Its texts, supplements, amendments, roll calls, and member votes are
- *   cleared, since the ingest upserts those by their own ids and the two
- *   providers' would otherwise mix.
+ *   Its texts, supplements, amendments, roll calls, and member votes stay as
+ *   the old provider left them until the new provider's first ingest of it
+ *   (below) clears them and writes its own, since the ingest upserts those by
+ *   their own ids and the two providers' would otherwise mix. A bill that
+ *   ingest never reaches keeps the old provider's, which still describe it.
  * - **The first ingest** of each moved bill (queue/processor.ts, flagged by
  *   `bills.carried_from`) is queued by the new provider's sync: for every
  *   moved bill when the provider full-ingests every bill (`ingestAll`), and
@@ -623,9 +625,27 @@ function clearStatements(d1: D1Database, billIds: string, binds: unknown[]): D1P
 }
 
 /**
+ * Whether a bill's texts, supplements, and votes are still those of the
+ * provider a cutover moved it off, which its first ingest from its new
+ * provider replaces (#1089). Their links and ids mean nothing to the new
+ * provider, so nothing downloads them. Not so once an undo has moved the bill
+ * back to the provider that wrote them (`carried_from` is then its own), nor
+ * while a first ingest waits for a calendar (`carried_waits` set): that one
+ * has written the new provider's own.
+ */
+export function holdsForeignDocuments(row: { provider: string; carriedFrom: string | null; carriedWaits: number | null }): boolean {
+  return row.carriedFrom !== null && row.carriedFrom !== row.provider && row.carriedWaits === null
+}
+
+/** `holdsForeignDocuments`, as a condition on `bills`. */
+export const holdsForeignDocumentsSql = sql`(${bills.carriedFrom} IS NOT NULL AND ${bills.carriedFrom} <> ${bills.provider} AND ${bills.carriedWaits} IS NULL)`
+
+/**
  * Clear what a bill's previous provider wrote that the ingest wouldn't
- * replace, in one batch. The first ingest after a cutover runs it again, in
- * case an ingest from the previous provider was already under way.
+ * replace, in one batch. A cutover leaves a moved bill's documents and votes
+ * as they are, so the first ingest after it runs this before it writes its
+ * own, which also covers an ingest from the previous provider that was under
+ * way at the cutover.
  */
 export async function clearProviderData(d1: D1Database, billIds: number[]): Promise<void> {
   if (billIds.length === 0) return
@@ -746,7 +766,6 @@ export async function applyCutover(
         session_id = (SELECT to_session_id FROM cutover_bills WHERE cutover_id = ?1 AND bill_id = bills.bill_id)
       WHERE bill_id IN (SELECT bill_id FROM cutover_bills WHERE cutover_id = ?1) AND provider = ?3`)
       .bind(id, to.id, from.id),
-    ...clearStatements(d1, 'SELECT bill_id FROM cutover_bills WHERE cutover_id = ?', [id]),
     // Matched legislators become the new provider's now, not at its first
     // session refresh, so a provider that finds sponsors among its own people
     // (LIMS, through ctx.people) has them even if that refresh fails.
@@ -896,8 +915,9 @@ export async function planUndo(env: Env, db: Db, state: string): Promise<UndoPla
 /**
  * Undo a cutover: the state goes back to its previous provider, each moved
  * bill to its old session, and the previous provider's sessions to how they
- * were. Each moved bill's data is cleared again, and its next ingest from the
- * previous provider is quiet too. In one batch, like the cutover.
+ * were. Each moved bill's next ingest from the previous provider is quiet too.
+ * What the new provider wrote is cleared; a bill it never ingested keeps the
+ * previous provider's documents. In one batch, like the cutover.
  */
 export async function applyUndo(env: Env, db: Db, plan: UndoPlan): Promise<void> {
   const { cutover, from, to } = plan
@@ -911,6 +931,14 @@ export async function applyUndo(env: Env, db: Db, plan: UndoPlan): Promise<void>
       UPDATE cutovers SET undone_at = datetime('now')
       WHERE id = ?1 AND undone_at IS NULL AND COALESCE((SELECT provider FROM state_providers WHERE state = ?2), ?3) = ?4`)
       .bind(id, cutover.state, DEFAULT_PROVIDER_ID, to.id),
+    // What the new provider wrote is cleared, before the update below changes the flag: a bill it ingested has
+    // `carried_from` null, or a wait counted (an ingest whose measure had no calendar yet keeps the flag). A bill
+    // it never ingested still holds the old provider's documents and votes, kept as they are.
+    ...clearStatements(d1,
+      `SELECT cb.bill_id FROM cutover_bills cb JOIN bills b ON b.bill_id = cb.bill_id
+        WHERE cb.cutover_id = ?1 AND b.provider = ?2 AND (b.carried_from IS NULL OR b.carried_waits IS NOT NULL)
+          AND EXISTS (SELECT 1 FROM cutovers c WHERE c.id = cb.cutover_id AND c.undone_at IS NOT NULL)`,
+      [id, to.id]),
     // A bill the new provider never ingested still holds the old provider's
     // data, so it keeps carried_from as it is.
     d1.prepare(`
@@ -918,9 +946,6 @@ export async function applyUndo(env: Env, db: Db, plan: UndoPlan): Promise<void>
         session_id = (SELECT from_session_id FROM cutover_bills WHERE cutover_id = ?1 AND bill_id = bills.bill_id)
       WHERE bill_id IN (SELECT bill_id FROM cutover_bills WHERE cutover_id = ?1) AND provider = ?3 AND ${undone}`)
       .bind(id, from.id, to.id),
-    ...clearStatements(d1,
-      `SELECT bill_id FROM cutover_bills WHERE cutover_id = ? AND EXISTS (SELECT 1 FROM cutovers c WHERE c.id = cutover_bills.cutover_id AND c.undone_at IS NOT NULL)`,
-      [id]),
     ...oldSessions.map(s => d1.prepare(`UPDATE sessions SET prior = ?2, sine_die = ?3 WHERE session_id = ?4 AND ${undone}`)
       .bind(id, s.prior, s.sineDie, s.sessionId)),
     d1.prepare(`UPDATE sessions SET prior = 1, sine_die = 1 WHERE state = ?2 AND provider = ?3 AND ${undone}`)
