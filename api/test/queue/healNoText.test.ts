@@ -276,7 +276,16 @@ describe('the AI heal and a bill whose matching delivery is shed', () => {
     expect((await row()).matchType).toBe('manual')
   })
 
-  it('records no match from a shed group analysis', async () => {
+  it('keeps the source of a match already recorded', async () => {
+    const t = testEnv()
+    await seedBill({ matchType: null, newMatchAt: '2026-01-01 00:00:00', matchProvenance: 'bulk' })
+    centralHasText(true)
+    vi.mocked(processBill).mockRejectedValue(Object.assign(new Error('Service Unavailable'), { status: 503 }))
+    await processQueue([{ body: { tenantId: 'test-org', billId: BILL_ID, matchType: 'keyword', matchProvenance: 'routine' }, attempts: 1, ack: () => {}, retry: () => {} } as any], t.env, db())
+    expect(await row()).toMatchObject({ matchType: 'keyword', matchProvenance: 'bulk' })
+  })
+
+    it('records no match from a shed group analysis', async () => {
     const t = testEnv()
     await seedBill({ matchType: null })
     centralHasText(true)
