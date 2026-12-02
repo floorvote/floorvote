@@ -21,7 +21,7 @@ function blockFor(binding: string): string[] {
 
 describe('wrangler.example.toml', () => {
   it('declares each provider queue the registry knows', () => {
-    expect(declared.map(d => d.binding).sort()).toEqual(['LIMS_INGESTOR_QUEUE', 'LIS_INGESTOR_QUEUE', 'MGA_INGESTOR_QUEUE'])
+    expect(declared.map(d => d.binding).sort()).toEqual(['GOVINFO_INGESTOR_QUEUE', 'LIMS_INGESTOR_QUEUE', 'LIS_INGESTOR_QUEUE', 'MGA_INGESTOR_QUEUE'])
   })
 
   it.each(declared)('carries a commented producer and consumer for $binding, at max_concurrency = 1, with a comment saying why', ({ binding }) => {
