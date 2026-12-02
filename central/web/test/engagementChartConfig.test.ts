@@ -155,3 +155,91 @@ describe('buildEngagementChartConfig', () => {
     expect(data.datasets[2]).toMatchObject({ label: 'Total', borderColor: '#1e3a5f', borderWidth: 2.5 })
   })
 })
+
+describe('hover emphasis on a live chart', () => {
+  const series: EngagementSeries = {
+    dates,
+    perTenant: [tenant('a', [1, 2, 3]), tenant('b', [4, 5, 6], '#dc2626')],
+    aggregate: [5, 7, 9],
+  }
+  const fakeChart = (datasets: any[]) => {
+    let updates = 0
+    return { chart: { data: { datasets }, update: () => { updates++ } }, updates: () => updates }
+  }
+
+  it('styles every line from the hovered one and redraws once', () => {
+    const { data, options } = buildEngagementChartConfig(series)
+    const { chart, updates } = fakeChart(data.datasets)
+    options.onHover(null, [{ datasetIndex: 1 }], chart)
+    expect(data.datasets.map((d: any) => d.borderWidth)).toEqual([1.5, 3, 2.5])
+    expect(data.datasets[0].borderColor).toBe('#2563eb2e')
+    expect(data.datasets[2].borderColor).toBe('#1e3a5f59')
+    expect(updates()).toBe(1)
+  })
+
+  it('does not redraw when the hovered line has not changed', () => {
+    const { data, options } = buildEngagementChartConfig(series)
+    const { chart, updates } = fakeChart(data.datasets)
+    options.onHover(null, [{ datasetIndex: 1 }], chart)
+    options.onHover(null, [{ datasetIndex: 1 }], chart)
+    expect(updates()).toBe(1)
+  })
+
+  it('restores resting styles when hover finds no line', () => {
+    const { data, options } = buildEngagementChartConfig(series)
+    const { chart } = fakeChart(data.datasets)
+    options.onHover(null, [{ datasetIndex: 0 }], chart)
+    options.onHover(null, [], chart)
+    expect(data.datasets.map((d: any) => [d.borderColor, d.borderWidth])).toEqual([
+      ['#2563eb', 1.5], ['#dc2626', 1.5], ['#1e3a5f', 2.5],
+    ])
+  })
+
+  it('resetEmphasis restores resting styles after the pointer leaves', () => {
+    const { data, options, resetEmphasis } = buildEngagementChartConfig(series)
+    const { chart, updates } = fakeChart(data.datasets)
+    options.onHover(null, [{ datasetIndex: 2 }], chart)
+    resetEmphasis(chart)
+    expect(data.datasets.map((d: any) => [d.borderColor, d.borderWidth])).toEqual([
+      ['#2563eb', 1.5], ['#dc2626', 1.5], ['#1e3a5f', 2.5],
+    ])
+    expect(updates()).toBe(2)
+  })
+})
+
+describe('edge cases', () => {
+  it('keeps a name of exactly the limit and truncates one past it', () => {
+    expect(shortLabel('a'.repeat(14))).toBe('a'.repeat(14))
+    expect(shortLabel('a'.repeat(15))).toBe(`${'a'.repeat(13)}…`)
+  })
+
+  it('shows a dash when the day total is missing', () => {
+    const s: EngagementSeries = { dates, perTenant: [tenant('a', [1, 2, 3]), tenant('b', [1, 1, 1])], aggregate: [2, null, 4] }
+    const afterBody = buildEngagementChartConfig(s).options.plugins.tooltip.callbacks.afterBody
+    expect(afterBody([{ datasetIndex: 0, dataIndex: 1 }])).toEqual(['Total: —'])
+  })
+
+  it('does not label a chart with one visible tenant and a total', () => {
+    const s: EngagementSeries = { dates, perTenant: [tenant('a', [1, 2, 3])], aggregate: [1, 2, 3] }
+    const { options } = buildEngagementChartConfig(s)
+    expect(options.plugins.datalabels.display({ datasetIndex: 1, dataIndex: 2 })).toBe(false)
+    expect(options.layout.padding.right).toBe(0)
+  })
+
+  it('labels nothing for a series that is all gaps', () => {
+    const s: EngagementSeries = {
+      dates,
+      perTenant: [tenant('a', [null, null, null]), tenant('b', [null, null, null])],
+      aggregate: [null, null, null],
+    }
+    const display = buildEngagementChartConfig(s).options.plugins.datalabels.display
+    for (const datasetIndex of [0, 1, 2]) {
+      for (const dataIndex of [0, 1, 2]) expect(display({ datasetIndex, dataIndex })).toBe(false)
+    }
+  })
+
+  it('returns no tooltip extra for an empty hover list', () => {
+    const s: EngagementSeries = { dates, perTenant: [tenant('a', [1, 2, 3]), tenant('b', [1, 1, 1])], aggregate: [2, 3, 4] }
+    expect(buildEngagementChartConfig(s).options.plugins.tooltip.callbacks.afterBody([])).toEqual([])
+  })
+})
