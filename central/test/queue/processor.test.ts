@@ -1015,21 +1015,33 @@ describe('skipFetch with docIds', () => {
     expect(fetchedLinks()).toEqual([])
   })
 
-  it('downloads nothing for a bill a cutover moved and has not ingested yet, whose texts are the previous provider\'s', async () => {
-    // The previous provider's links and ids mean nothing to the new provider, and the bill's first ingest replaces them (#1089).
+  // A bill a cutover moved holds the previous provider's texts until its first ingest (#1089). That ingest is
+  // the one that downloads, so a skipFetch message for it becomes the ingest (cron/cutover.test.ts). Texts that
+  // are the bill's own provider's are downloaded as always.
+  const moved = (over: Record<string, unknown>) => ({
+    billId: 9001, sessionId: 2154, state: 'WI', stateId: 50, billNumber: 'AB99', title: 'Moved bill',
+    changeHash: 'h', status: 1, provider: 'legiscan', ...over,
+  })
+
+  it('still downloads the texts of a bill an undo moved back to the provider that wrote them', async () => {
+    // After an undo a never-ingested bill has provider and carried_from both LegiScan: the texts are LegiScan's own.
     const db = drizzle(env.DB, { schema })
-    await db.insert(schema.bills).values({
-      billId: 9001, sessionId: 2154, state: 'WI', stateId: 50, billNumber: 'AB99', title: 'Moved bill',
-      changeHash: 'h', status: 1, provider: 'lims', carriedFrom: 'legiscan',
-    })
+    await db.insert(schema.bills).values(moved({ carriedFrom: 'legiscan' }))
     await seedFailedAndNew(db)
 
-    await processIngestorQueue(makeBatch(9001, { skipFetch: true }), makeEnv(), db)
     await processIngestorQueue(makeBatch(9001, { skipFetch: true, docIds: [4002] }), makeEnv(), db)
 
-    expect(fetchedLinks()).toEqual([])
-    expect(fallbackDocs()).toEqual([])
-    expect((await db.select().from(schema.billTexts).all()).map(t => [t.docId, t.fetchError ?? null])).toEqual([[4001, 'state_link HTTP 404'], [4002, null]])
+    expect(fetchedLinks()).toEqual([`${FAILING}/4002`])
+  })
+
+  it('still downloads the texts of a bill whose first ingest wrote them and is waiting for a calendar', async () => {
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.bills).values(moved({ provider: 'lims', carriedFrom: 'legiscan', carriedWaits: 1 }))
+    await seedFailedAndNew(db)
+
+    await processIngestorQueue(makeBatch(9001, { skipFetch: true, docIds: [4002] }), makeEnv(), db)
+
+    expect(fetchedLinks()).toEqual([`${FAILING}/4002`])
   })
 
   it('re-downloads a named text that has an r2_key when forceTextRefetch is set', async () => {

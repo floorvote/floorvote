@@ -1207,3 +1207,57 @@ describe('the documents and votes of a bill a cutover moves', () => {
     expect(await docs(B0400)).toEqual({ texts: [], supplements: [], amendments: [], rollCalls: [], votes: [] })
   })
 })
+
+// #1089: the senders that queue a `skipFetch` message to deliver a bill to an instance (seed-session, fetch-bills,
+// fetch-missing-texts) still deliver a moved bill whose first ingest hasn't run. The message becomes that ingest.
+describe('a skipFetch message for a moved bill that has not had its first ingest', () => {
+  beforeEach(async () => {
+    // Detail current at the bill's change hash, so the senders take the skipFetch path.
+    await env.DB.prepare('UPDATE bills SET detail_hash = change_hash WHERE bill_id = ?').bind(B0400).run()
+  })
+
+  async function deliveredByFirstIngest(run: Run, message: any) {
+    expect(message).toMatchObject({ billId: B0400, skipFetch: true })
+    const next = makeEnv()
+    const m = { body: message, ack: vi.fn(), retry: vi.fn() }
+    await processIngestorQueue({ messages: [m] } as any, next.env, drizzle(env.DB, { schema }))
+    expect(m.retry).not.toHaveBeenCalled()
+    // The instance got the bill, quietly, with LIMS's data and none of LegiScan's documents.
+    const sent = sentToTenant(next).filter((s: any) => s.billId === toLegacyHandle(B0400) && !s.stubOnly)
+    expect(sent).toHaveLength(1)
+    expect(sent[0].changes).toBeUndefined()
+    expect((await row('SELECT COUNT(*) AS n FROM bill_texts WHERE doc_id = 5001')).n).toBe(0)
+    expect((await row('SELECT COUNT(*) AS n FROM bill_texts WHERE bill_id = ?', B0400)).n).toBeGreaterThan(0)
+    return sent[0]
+  }
+
+  it('is delivered when seed-session queues it', async () => {
+    const run = makeEnv()
+    expect((await cutover(run, '?confirm=true')).status).toBe(200)
+    const fresh = makeEnv()
+    const res = await central('POST', `/tenants/seed-session/oca?sessionId=${limsSessionId(26)}`, fresh)
+    expect(res.status).toBe(200)
+    const message = queued(fresh.limsQueue).find(b => b.billId === B0400)
+    await deliveredByFirstIngest(fresh, message)
+  })
+
+  it('is delivered when fetch-bills queues it', async () => {
+    const run = makeEnv()
+    expect((await cutover(run, '?confirm=true')).status).toBe(200)
+    const fresh = makeEnv()
+    const res = await central('POST', '/tenants/fetch-bills/oca', fresh, { billIds: [B0400] })
+    expect(res.status).toBe(200)
+    await deliveredByFirstIngest(fresh, queued(fresh.limsQueue).find(b => b.billId === B0400))
+  })
+
+  it('is delivered when fetch-missing-texts queues it', async () => {
+    const run = makeEnv()
+    expect((await cutover(run, '?confirm=true')).status).toBe(200)
+    // The cutover's first pass cleared nothing now, so the tenant has no stored text: make that so for the sender.
+    await env.DB.prepare('UPDATE bill_texts SET r2_key = NULL WHERE bill_id = ?').bind(B0400).run()
+    const fresh = makeEnv()
+    const res = await central('POST', '/admin/fetch-missing-texts/oca', fresh)
+    expect(res.status).toBe(200)
+    await deliveredByFirstIngest(fresh, queued(fresh.limsQueue).find(b => b.billId === B0400))
+  })
+})

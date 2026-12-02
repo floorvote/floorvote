@@ -33,6 +33,8 @@ async function seedBill(billId: number, opts: {
   detailHash?: string | null
   linked?: boolean
   carriedFrom?: string | null
+  carriedWaits?: number | null
+  provider?: string
   textsFetchedAt?: string | null
   texts?: Array<{ r2Key?: string | null; attemptedAt?: string | null; stateLink?: string | null }>
 } = {}) {
@@ -41,6 +43,8 @@ async function seedBill(billId: number, opts: {
     changeHash: 'h', detailHash: opts.detailHash === undefined ? 'h' : opts.detailHash, status: 1,
     textsFetchedAt: opts.textsFetchedAt === undefined ? HOURS_AGO(5) : opts.textsFetchedAt,
     carriedFrom: opts.carriedFrom ?? null,
+    carriedWaits: opts.carriedWaits ?? null,
+    ...(opts.provider ? { provider: opts.provider } : {}),
   })
   if (opts.linked !== false) {
     await db().insert(schema.billTenants).values({
@@ -116,14 +120,25 @@ describe('queueMissingTexts', () => {
   it('leaves out a moved bill whose texts are the previous provider\'s, until its first ingest replaces them (#1089)', async () => {
     // A cutover keeps the old provider's texts on a bill until the new provider's first ingest of it. Queuing it
     // would download them through the new provider, with the old provider's links and ids.
-    await seedBill(20, { carriedFrom: 'legiscan' })
-    await seedBill(21, { carriedFrom: 'legiscan', matchType: null, fetchRequestedAt: HOURS_AGO(2) })
+    await seedBill(20, { carriedFrom: 'legiscan', provider: 'lims' })
+    await seedBill(21, { carriedFrom: 'legiscan', provider: 'lims', matchType: null, fetchRequestedAt: HOURS_AGO(2) })
     const { messages, sendBatch } = await run()
     expect(messages).toEqual([])
     expect(sendBatch).not.toHaveBeenCalled()
     // Nor does the sweep stamp them as attempted, which the first ingest would find.
     const rows = await db().select().from(schema.billTexts).all()
     expect(rows.map(r => r.fetchAttemptedAt)).toEqual([null, null])
+  })
+
+  it('queues a bill an undo moved back to the provider that wrote its texts', async () => {
+    // provider and carried_from are both LegiScan: the texts are its own.
+    await seedBill(23, { carriedFrom: 'legiscan', provider: 'legiscan' })
+    expect((await run()).messages.map(m => m.billId)).toEqual([23])
+  })
+
+  it('queues a bill whose first ingest wrote its texts and waits for a calendar', async () => {
+    await seedBill(24, { carriedFrom: 'legiscan', provider: 'lims', carriedWaits: 1 })
+    expect((await run()).messages.map(m => m.billId)).toEqual([24])
   })
 
   it('queues the bill once its first ingest has cleared carried_from, for a text that ingest left undownloaded', async () => {
