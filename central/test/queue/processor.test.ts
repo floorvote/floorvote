@@ -28,6 +28,7 @@ import { app } from '../../src/index'
 import { clearDb } from '../helpers/migrations'
 import { tenantQueueBindingName } from '../../src/lib/tenantQueue'
 import ilTooLargeRaw from '../fixtures/il/too-large-to-display.html?raw'
+import govinfoBillXml from '../fixtures/govinfo/text/bill.xml?raw'
 
 beforeEach(async () => {
   await clearDb()
@@ -1459,5 +1460,182 @@ describe('a sponsor record and the stored Bioguide id', () => {
       nickname: null, ballotpedia: null,
       bioJson: '{"social":{"biography":"https://example.test/bio"}}',
     })
+  })
+})
+
+// #1101: a GovInfo text version is stored as the HTML rendered from its XML, and as the PDF it links when there is
+// no XML, or the XML won't render without losing a word.
+describe('GovInfo texts: stored as rendered XML, with the PDF as the fallback', () => {
+  const PKG = 'BILLS-119hr9001ih'
+  const GOV = 'https://www.govinfo.gov/content/pkg'
+  const pdfLink = `${GOV}/${PKG}/pdf/${PKG}.pdf`
+  const xmlLink = `${GOV}/${PKG}/xml/${PKG}.xml`
+  const govText = {
+    doc_id: 5001, date: '2025-02-03', type: 'Introduced', type_id: 1,
+    mime: 'application/pdf', mime_id: 2, url: '', state_link: pdfLink, text_size: 0, text_hash: 'govinfo-hash',
+    alt_bill_text: 0, alt_mime: '', alt_mime_id: 0, alt_state_link: '', alt_text_size: 0, alt_text_hash: '',
+  }
+  const govBill = () => buildFixtureBill({ texts: [govText], votes: [], amendments: [], supplements: [], sasts: [] })
+  const ingestOpts = { forceMetadata: false, forceAI: false, interactive: false }
+  const row = (db: ReturnType<typeof drizzle>) => db.select().from(schema.billTexts).where(eq(schema.billTexts.docId, 5001)).get()
+  const asked = () => fetchMock.mock.calls.map(c => String(c[0]))
+
+  /** GovInfo answers a package it has no XML for with a 302 to its error page. */
+  const answers = (xml: Response | (() => Response)) => {
+    fetchMock.mockReset()
+    fetchMock.mockImplementation(async (url: unknown) => {
+      const u = String(url)
+      if (u === xmlLink) return typeof xml === 'function' ? xml() : xml
+      if (u === pdfLink) return new Response(REAL_PDF, { status: 200, headers: { 'content-type': 'application/pdf' } })
+      return new Response('unexpected', { status: 500 })
+    })
+  }
+  const xmlOk = () => new Response(govinfoBillXml, { status: 200, headers: { 'content-type': 'text/xml' } })
+  const noXml = () => new Response('', { status: 302, headers: { location: 'https://www.govinfo.gov/error' } })
+
+  it('stores the HTML rendered from the XML under an .html key, and never downloads the PDF', async () => {
+    const db = drizzle(env.DB, { schema })
+    answers(xmlOk)
+    await ingestMeasure(govBill(), getProvider('govinfo'), makeEnv(), db, ingestOpts)
+
+    const r = await row(db)
+    expect(r!.r2Key).toBe('bills/legiscan-9001/texts/5001.html')
+    expect(r!.fetchError).toBeNull()
+    expect(asked()).toEqual([xmlLink])
+    const stored = await env.BILLS_BUCKET.get(r!.r2Key!)
+    const html = await stored!.text()
+    expect(html).toContain('<h1')
+    expect(html).toContain('fv-section')
+    expect(html).toContain('Ballot Drop Box Access Act')
+    expect(stored!.httpMetadata?.contentType).toMatch(/^text\/html/)
+  })
+
+  it('tells instances the text is HTML, so they read it as a document and not as a PDF', async () => {
+    const db = drizzle(env.DB, { schema })
+    answers(xmlOk)
+    await ingestMeasure(govBill(), getProvider('govinfo'), makeEnv(), db, ingestOpts)
+
+    const r = await row(db)
+    expect(r!.mime).toBe('text/html')
+    expect(r!.mimeId).toBe(1)
+    expect(r!.stateLink, 'the link a reader can open stays the official PDF').toBe(pdfLink)
+  })
+
+  it('keeps the HTML type through the next sync of the same bill', async () => {
+    const db = drizzle(env.DB, { schema })
+    answers(xmlOk)
+    await ingestMeasure(govBill(), getProvider('govinfo'), makeEnv(), db, ingestOpts)
+    fetchMock.mockClear()
+
+    await ingestMeasure(govBill(), getProvider('govinfo'), makeEnv(), db, ingestOpts)
+
+    const r = await row(db)
+    expect(r!.mime, 'the provider still lists the PDF; the stored copy is HTML').toBe('text/html')
+    expect(r!.r2Key).toBe('bills/legiscan-9001/texts/5001.html')
+    expect(asked(), 'a stored text is not downloaded again').toEqual([])
+  })
+
+  it('stores the PDF when GovInfo has no XML for the version, and logs the fallback', async () => {
+    const db = drizzle(env.DB, { schema })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    answers(noXml)
+    await ingestMeasure(govBill(), getProvider('govinfo'), makeEnv(), db, ingestOpts)
+
+    const r = await row(db)
+    expect(r!.r2Key).toBe('bills/legiscan-9001/texts/5001.pdf')
+    expect(r!.mime).toBe('application/pdf')
+    expect(r!.fetchError, 'a fallback is not a failure').toBeNull()
+    expect(asked()).toEqual([xmlLink, pdfLink])
+    const logged = warn.mock.calls.map(c => c.join(' ')).join('\n')
+    expect(logged).toContain(PKG)
+    expect(logged).toMatch(/no XML|HTTP 302/)
+    warn.mockRestore()
+  })
+
+  it('stores the PDF when the XML is malformed, and logs why', async () => {
+    const db = drizzle(env.DB, { schema })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    answers(() => new Response('<bill><legis-body><section>cut off', { status: 200 }))
+    await ingestMeasure(govBill(), getProvider('govinfo'), makeEnv(), db, ingestOpts)
+
+    const r = await row(db)
+    expect(r!.r2Key).toBe('bills/legiscan-9001/texts/5001.pdf')
+    expect(r!.mime).toBe('application/pdf')
+    const logged = warn.mock.calls.map(c => c.join(' ')).join('\n')
+    expect(logged).toContain(PKG)
+    expect(logged).toMatch(/never closed|XML/i)
+    warn.mockRestore()
+  })
+
+  it('stores the PDF when the XML renders but fails the text-preservation check, and logs the check', async () => {
+    const db = drizzle(env.DB, { schema })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const render = await import('../../src/providers/govinfo/render')
+    const spy = vi.spyOn(render, 'checkTextPreserved').mockReturnValue('the rendered text is missing "shall report" after character 4,210')
+    answers(xmlOk)
+    await ingestMeasure(govBill(), getProvider('govinfo'), makeEnv(), db, ingestOpts)
+    spy.mockRestore()
+
+    const r = await row(db)
+    expect(r!.r2Key).toBe('bills/legiscan-9001/texts/5001.pdf')
+    const logged = warn.mock.calls.map(c => c.join(' ')).join('\n')
+    expect(logged).toContain(PKG)
+    expect(logged).toContain('missing "shall report"')
+    warn.mockRestore()
+  })
+
+  it('stores the PDF when the XML request fails outright', async () => {
+    const db = drizzle(env.DB, { schema })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    answers(() => new Response('down', { status: 404 }))
+    await ingestMeasure(govBill(), getProvider('govinfo'), makeEnv(), db, ingestOpts)
+
+    expect((await row(db))!.r2Key).toBe('bills/legiscan-9001/texts/5001.pdf')
+    warn.mockRestore()
+  })
+
+  it('goes back to the PDF, and to the PDF type, when a forced refetch finds the XML gone', async () => {
+    const db = drizzle(env.DB, { schema })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    answers(xmlOk)
+    await ingestMeasure(govBill(), getProvider('govinfo'), makeEnv(), db, ingestOpts)
+    expect((await row(db))!.mime).toBe('text/html')
+
+    answers(noXml)
+    await processIngestorQueue(makeBatch(9001, { skipFetch: true, forceTextRefetch: true }), makeEnv(), db)
+
+    const r = await row(db)
+    expect(r!.r2Key).toBe('bills/legiscan-9001/texts/5001.pdf')
+    expect(r!.mime).toBe('application/pdf')
+    expect(r!.mimeId).toBe(2)
+    const stored = await env.BILLS_BUCKET.get(r!.r2Key!)
+    expect((await stored!.text()).startsWith('%PDF')).toBe(true)
+    warn.mockRestore()
+  })
+
+  it('turns a PDF already stored into HTML on a forced refetch, under a key of its own', async () => {
+    const db = drizzle(env.DB, { schema })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    answers(noXml)
+    await ingestMeasure(govBill(), getProvider('govinfo'), makeEnv(), db, ingestOpts)
+    expect((await row(db))!.r2Key).toMatch(/\.pdf$/)
+
+    answers(xmlOk)
+    await processIngestorQueue(makeBatch(9001, { skipFetch: true, forceTextRefetch: true }), makeEnv(), db)
+
+    const r = await row(db)
+    expect(r!.r2Key).toBe('bills/legiscan-9001/texts/5001.html')
+    expect(r!.mime).toBe('text/html')
+    warn.mockRestore()
+  })
+
+  it('asks GovInfo for XML only, never for another provider\'s text', async () => {
+    const db = drizzle(env.DB, { schema })
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValue(new Response('<html>doc</html>', { status: 200, headers: { 'content-type': 'text/html' } }))
+    const text = { ...govText, mime: 'text/html', state_link: 'https://docs.legis.wi.gov/ab99.html', doc_id: 5002 }
+    await ingestMeasure(buildFixtureBill({ texts: [text], votes: [], amendments: [], supplements: [], sasts: [] }), getProvider('legiscan'), makeEnv(), db, ingestOpts)
+
+    expect(asked()).toEqual(['https://docs.legis.wi.gov/ab99.html'])
   })
 })

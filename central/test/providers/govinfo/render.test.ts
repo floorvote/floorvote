@@ -5,6 +5,7 @@ import resolution from '../../fixtures/govinfo/text/resolution.xml?raw'
 import table from '../../fixtures/govinfo/text/table.xml?raw'
 import amendsLaw from '../../fixtures/govinfo/text/amends-law.xml?raw'
 import engrossedAmendment from '../../fixtures/govinfo/text/engrossed-amendment.xml?raw'
+import amendsLawRendered from '../../fixtures/govinfo/text/amends-law.rendered.html?raw'
 
 // GovInfo publishes each text version as XML in Congress's bill schema, and the
 // renderer turns it into HTML a reader can use (#1101). Every fixture is invented
@@ -326,5 +327,14 @@ describe('a large bill', () => {
     const xml = `<bill><legis-body>${sections}</legis-body></bill>`
     const html = renderBillXml(xml)
     expect(squash(htmlText(html))).toBe(squash(xmlText(xml)))
+  })
+})
+
+describe('the rendered copy the instance tests use', () => {
+  it('is what the renderer makes of amends-law.xml now', () => {
+    // api/test/lib/claimResolution.govinfoXml.test.ts and web/src/lib/claimLinks.govinfoXml.test.ts read this file. After a
+    // change to the renderer, regenerate it: node --experimental-strip-types central/scripts/govinfo-text-corpus.mts --render
+    // central/test/fixtures/govinfo/text/amends-law.xml central/test/fixtures/govinfo/text/amends-law.rendered.html
+    expect(renderBillXml(amendsLaw)).toBe(amendsLawRendered)
   })
 })
