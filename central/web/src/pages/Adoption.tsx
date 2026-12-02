@@ -4,15 +4,9 @@ import { PageTitle } from '../components/PageTitle'
 import { Section } from '../components/Section'
 import { EngagementChart } from '../components/EngagementChart'
 import { tenantColor } from '../lib/seriesColors'
+import { Series, metricValues, sumDown, lastValue, useExcludeInternal, useShowInactive } from '../lib/adoptionSeries'
 
 const HIDDEN_KEY = 'adoption.hiddenTenants'
-const EXCLUDE_INTERNAL_KEY = 'adoption.excludeInternal'
-
-// Metrics the server offers an "internal users excluded" variant for (`<key>__excl`).
-const EXCLUDABLE = new Set([
-  'total_members', 'active_members_7d', 'active_members_30d',
-  'votes_cast', 'comments_written', 'comment_reactions',
-])
 
 function loadHidden(): Set<string> {
   try {
@@ -20,16 +14,6 @@ function loadHidden(): Set<string> {
     if (raw) return new Set(JSON.parse(raw) as string[])
   } catch { /* ignore malformed storage */ }
   return new Set()
-}
-
-function loadExcludeInternal(): boolean {
-  try { return localStorage.getItem(EXCLUDE_INTERNAL_KEY) === '1' } catch { return false }
-}
-
-type Series = {
-  tenants: { id: string; name: string }[]
-  dates: string[]
-  metrics: Record<string, Record<string, (number | null)[]>>
 }
 
 const METRIC_TITLES: { key: string; title: string; group: string }[] = [
@@ -48,37 +32,14 @@ const METRIC_TITLES: { key: string; title: string; group: string }[] = [
   { key: 'bills_ai_processed',    title: 'AI Processed Bills',    group: 'AI coverage' },
 ]
 
-function sumDown(arrays: (number | null)[][]): (number | null)[] {
-  if (arrays.length === 0) return []
-  const len = arrays[0].length
-  const out: (number | null)[] = []
-  for (let i = 0; i < len; i++) {
-    let sum = 0
-    let any = false
-    for (const a of arrays) {
-      const v = a[i]
-      if (v !== null && v !== undefined) {
-        sum += v
-        any = true
-      }
-    }
-    out.push(any ? sum : null)
-  }
-  return out
-}
-
-function lastValue(arr: (number | null)[]): number | null {
-  for (let i = arr.length - 1; i >= 0; i--) if (arr[i] !== null) return arr[i]
-  return null
-}
-
 export default function Adoption() {
   const [series, setSeries] = useState<Series | null>(null)
   const [days, setDays] = useState<number>(90)
   const [downloading, setDownloading] = useState(false)
   const [format, setFormat] = useState<'csv' | 'json'>('csv')
   const [hidden, setHidden] = useState<Set<string>>(loadHidden)
-  const [excludeInternal, setExcludeInternal] = useState<boolean>(loadExcludeInternal)
+  const [excludeInternal, setExcludeInternal] = useExcludeInternal()
+  const [showInactive, setShowInactive] = useShowInactive()
   const [excludeDomains, setExcludeDomains] = useState<string[]>([])
   const [domainDraft, setDomainDraft] = useState('')
   const [savingDomains, setSavingDomains] = useState(false)
@@ -96,10 +57,6 @@ export default function Adoption() {
   useEffect(() => {
     try { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...hidden])) } catch { /* ignore */ }
   }, [hidden])
-
-  useEffect(() => {
-    try { localStorage.setItem(EXCLUDE_INTERNAL_KEY, excludeInternal ? '1' : '0') } catch { /* ignore */ }
-  }, [excludeInternal])
 
   async function saveDomains() {
     setSavingDomains(true)
@@ -157,7 +114,8 @@ export default function Adoption() {
   if (!series) return <div style={{ color: 'var(--muted)' }}>Loading…</div>
 
   const groups = Array.from(new Set(METRIC_TITLES.map(m => m.group)))
-  const tenantsForChart = series.tenants.filter(t => !hidden.has(t.id))
+  const visibleTenants = series.tenants.filter(t => showInactive || t.active !== false)
+  const tenantsForChart = visibleTenants.filter(t => !hidden.has(t.id))
 
   return (
     <div>
@@ -203,7 +161,7 @@ export default function Adoption() {
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 24 }}>
         <span style={{ fontSize: 12, color: 'var(--muted)', marginRight: 4 }}>Tenants:</span>
-        {series.tenants.map(t => {
+        {visibleTenants.map(t => {
           const on = !hidden.has(t.id)
           const c = colorById[t.id]
           return (
@@ -248,6 +206,10 @@ export default function Adoption() {
           <input type="checkbox" checked={excludeInternal} onChange={e => setExcludeInternal(e.target.checked)} />
           Exclude internal users
         </label>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+          <input type="checkbox" checked={showInactive} onChange={e => setShowInactive(e.target.checked)} />
+          Show inactive tenants
+        </label>
         <input
           type="text"
           value={domainDraft}
@@ -276,14 +238,7 @@ export default function Adoption() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
               {metrics.map(m => {
                 const perTenant = tenantsForChart.map(t => {
-                  const base = series.metrics[m.key]?.[t.id] ?? series.dates.map(() => null)
-                  // When excluding internal users, swap in the `__excl` variant for
-                  // excludable metrics — falling back to the full value per data point
-                  // where no variant was collected (historical rows / no domains set).
-                  const excl = excludeInternal && EXCLUDABLE.has(m.key)
-                    ? series.metrics[`${m.key}__excl`]?.[t.id]
-                    : undefined
-                  const values = excl ? base.map((v, i) => (excl[i] != null ? excl[i] : v)) : base
+                  const values = metricValues(series, m.key, t.id, excludeInternal)
                   return { id: t.id, name: t.name, color: colorById[t.id], values }
                 })
                 const aggregate = sumDown(perTenant.map(p => p.values))

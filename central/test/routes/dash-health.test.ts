@@ -384,3 +384,33 @@ describe('removed checks', () => {
     expect(t.stale).toBe(false)
   })
 })
+
+describe('health: which tenant a warning belongs to', () => {
+  it('names the tenant on a stats_pull warning', async () => {
+    await tenant('a', { lastSeenAt: ago(200 * H) })
+    await stats('a', 40 * H)
+    const w = await warnings() as any[]
+    expect(w[0].tenantId).toBe('a')
+  })
+
+  it('lists every reporting tenant on the one ai_stalled warning', async () => {
+    await tenant('a'); await tenant('b'); await tenant('c')
+    await stats('a', 2 * H, 3, 50)
+    await stats('b', 2 * H, 2, 30)
+    await stats('c', 2 * H, 0, 0)
+    const w = await warnings() as any[]
+    expect(w).toHaveLength(1)
+    expect([...w[0].tenantIds].sort()).toEqual(['a', 'b'])
+  })
+
+  it('leaves tenant ids off a state_sync warning', async () => {
+    await tenant('a'); await stats('a', 2 * H)
+    const s = await session('AA')
+    await pass(s, 'AA', 1 * H, 'failed'); await pass(s, 'AA', 2 * H, 'failed'); await pass(s, 'AA', 3 * H, 'failed')
+    const w = await warnings() as any[]
+    expect(w).toHaveLength(1)
+    expect(w[0].kind).toBe('state_sync')
+    expect(w[0].tenantId).toBeUndefined()
+    expect(w[0].tenantIds).toBeUndefined()
+  })
+})
