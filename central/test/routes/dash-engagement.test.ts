@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { env } from 'cloudflare:test'
 import { drizzle } from 'drizzle-orm/d1'
+import { eq } from 'drizzle-orm'
 import * as schema from '../../src/db/schema'
 import { app } from '../../src/index'
 import { clearDb } from '../helpers/migrations'
@@ -78,8 +79,8 @@ describe('GET /admin/dash/engagement/series', () => {
     expect(res.status).toBe(200)
     const body = await res.json() as any
     expect(body.data.tenants).toEqual([
-      { id: 'acme', name: 'Acme' },
-      { id: 'ri', name: 'Lakeshore' },
+      { id: 'acme', name: 'Acme', active: true },
+      { id: 'ri', name: 'Lakeshore', active: true },
     ])
     expect(body.data.dates).toContain('2026-05-28')
     expect(body.data.metrics.total_members.ri).toEqual(expect.arrayContaining([10, 11]))
@@ -87,6 +88,20 @@ describe('GET /admin/dash/engagement/series', () => {
     // missing day for acme on 05-27 → null
     const idx27 = body.data.dates.indexOf('2026-05-27')
     expect(body.data.metrics.total_members.acme[idx27]).toBeNull()
+  })
+})
+
+describe('GET /admin/dash/engagement/series: active flag', () => {
+  it('marks an inactive tenant active: false so the pages can hide it', async () => {
+    await seedSomeStats()
+    await drizzle(env.DB, { schema }).update(schema.tenants).set({ active: false } as any).where(eq(schema.tenants.tenantId, 'acme'))
+    const res = await app.fetch(
+      new Request('http://central/admin/dash/engagement/series?days=7', { headers: AUTH }),
+      TEST_ENV,
+    )
+    const body = await res.json() as any
+    expect(body.data.tenants.find((t: any) => t.id === 'acme').active).toBe(false)
+    expect(body.data.tenants.find((t: any) => t.id === 'ri').active).toBe(true)
   })
 })
 

@@ -738,7 +738,8 @@ dashRoutes.get('/activity', async (c) => {
 dashRoutes.get('/health', async (c) => {
   const db = drizzle(c.env.DB, { schema })
   const nowMs = Date.now()
-  const warnings: Array<{ kind: 'ai_stalled' | 'state_sync' | 'stats_pull'; sentence: string; link: string }> = []
+  // tenants (ai_stalled: each tenant's own sentence) and tenantId (stats_pull) say which tenants a warning is about, so a tenant table can show its own.
+  const warnings: Array<{ kind: 'ai_stalled' | 'state_sync' | 'stats_pull'; sentence: string; link: string; tenantId?: string; tenants?: Array<{ tenantId: string; sentence: string }> }> = []
 
   const tenants = (await db.select().from(schema.tenants).all()).filter(t => t.active)
   const latest = new Map<string, typeof schema.tenantStats.$inferSelect>()
@@ -760,6 +761,10 @@ dashRoutes.get('/health', async (c) => {
       kind: 'ai_stalled',
       sentence: `AI analysis gave up on ${plural(total, 'bill')}, oldest ${plural(oldestDays, 'day')}: ${names}`,
       link: stuck.length === 1 ? `/tenants/${stuck[0].t.tenantId}` : '/tenants',
+      tenants: stuck.map(({ t, row }) => ({
+        tenantId: t.tenantId,
+        sentence: `AI analysis gave up on ${plural(Number(row!.billsAiStalled), 'bill')}, oldest ${plural(Math.floor(Number(row!.billsAiStalledOldestHours) / 24), 'day')}`,
+      })),
     })
   }
 
@@ -788,6 +793,7 @@ dashRoutes.get('/health', async (c) => {
         ? `${t.name}: stats pull is ${plural(Math.floor(age / 24), 'day')} old`
         : `${t.name}: has not answered a stats pull in ${plural(Math.floor(age / 24), 'day')}`,
       link: `/tenants/${t.tenantId}`,
+      tenantId: t.tenantId,
     })
   }
 

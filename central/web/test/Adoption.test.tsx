@@ -78,8 +78,9 @@ describe('Adoption page', () => {
     await waitFor(() => expect((input as HTMLInputElement).value).toBe('bipartisanpolicy.org'))
 
     const checkbox = screen.getByRole('checkbox', { name: /exclude internal users/i })
-    expect(screen.queryByText(/Membership and member-engagement charts exclude activity/i)).not.toBeInTheDocument()
-    fireEvent.click(checkbox)
+    // On by default, shared with Overview.
     expect(screen.getByText(/Membership and member-engagement charts exclude activity/i)).toBeInTheDocument()
+    fireEvent.click(checkbox)
+    expect(screen.queryByText(/Membership and member-engagement charts exclude activity/i)).not.toBeInTheDocument()
   })
 })
