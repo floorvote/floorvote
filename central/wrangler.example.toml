@@ -18,8 +18,6 @@ head_sampling_rate = 1
 
 [env.legiscan]
 main = "src/index.ts"
-# Older configs name src/index-legiscan.ts and migrations-legiscan, aliases that
-# still work for now. Switch them to src/index.ts and migrations.
 # routes = [{ pattern = "admin.example.com", custom_domain = true }]
 # workers_dev = true
 

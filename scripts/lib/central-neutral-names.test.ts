@@ -1,20 +1,21 @@
 // Central's provider-neutral names (#393): `src/index.ts`, `migrations/`, and
-// the `*:central` npm scripts, with the LegiScan-named ones kept as aliases so a
-// self-hoster's gitignored `central/wrangler.toml` and habits keep working.
+// the `*:central` npm scripts. The LegiScan-named aliases that #393 kept for a
+// release are gone (#627).
 //
-// Three seams: the two migrations folders hold the same files, every npm script
-// runs the same commands it did before, and wrangler itself sees the same
-// migrations and builds the same worker through either set of names.
+// Three seams: nothing in the repo names a removed path or script, every npm
+// script runs the commands it always did, and wrangler itself migrates and
+// builds the worker through a config that names the neutral paths.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { spawn } from 'node:child_process'
-import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const ROOT = join(__dirname, '../..')
 const CENTRAL = join(ROOT, 'central')
 const NEUTRAL_DIR = join(CENTRAL, 'migrations')
-const LEGACY_DIR = join(CENTRAL, 'migrations-legiscan')
+// The LegiScan name the removed paths carried. Split, so this file doesn't name them.
+const LS = 'legi' + 'scan'
 
 // Every central migration that existed when the neutral names arrived. D1
 // records an applied migration by its filename, so renaming any of these would
@@ -41,24 +42,12 @@ function sqlFiles(dir: string): string[] {
   return readdirSync(dir).filter(f => f.endsWith('.sql')).sort()
 }
 
-describe('central migrations folders', () => {
-  it('keeps migrations/ as the real folder and migrations-legiscan as a relative symlink to it', () => {
+describe('central migrations folder', () => {
+  it('is a real folder holding the migrations, with no LegiScan-named path beside it', () => {
     expect(existsSync(NEUTRAL_DIR) && lstatSync(NEUTRAL_DIR).isDirectory()).toBe(true)
-    expect(existsSync(LEGACY_DIR) && lstatSync(LEGACY_DIR).isSymbolicLink()).toBe(true)
-    // Relative, so the link resolves in any clone. A per-file symlink would not
-    // do: wrangler skips directory entries that aren't plain files.
-    expect(readlinkSync(LEGACY_DIR)).toBe('migrations')
-    expect(realpathSync(LEGACY_DIR)).toBe(realpathSync(NEUTRAL_DIR))
-  })
-
-  it('lists the same migration files, byte for byte, in both folders', () => {
-    const neutral = sqlFiles(NEUTRAL_DIR)
-    const legacy = sqlFiles(LEGACY_DIR)
-    expect(neutral.length).toBeGreaterThan(0)
-    expect(legacy).toEqual(neutral)
-    for (const file of neutral) {
-      expect(readFileSync(join(LEGACY_DIR, file), 'utf8'), file).toBe(readFileSync(join(NEUTRAL_DIR, file), 'utf8'))
-    }
+    expect(sqlFiles(NEUTRAL_DIR).length).toBeGreaterThan(0)
+    expect(readdirSync(CENTRAL).filter(f => /legiscan/i.test(f))).toEqual([])
+    expect(existsSync(join(CENTRAL, 'src', `index-${LS}.ts`))).toBe(false)
   })
 
   it('keeps every migration filename that existed at the rename', () => {
@@ -103,38 +92,39 @@ const SMOKE = 'node scripts/smoke-text.mjs'
 const BACKUP = 'bash scripts/backup-config.sh'
 const FULL_DEPLOY = [BUILD_WEB, MIGRATE_REMOTE, DEPLOY, SMOKE, BACKUP]
 
-// What each LegiScan-named script (and its generic alias) ran before #393.
-const BEFORE: Record<string, string[]> = {
+// What each script runs. `deploy` and the `migrate:` pair were generic aliases
+// of the neutral names, and stay.
+const EXPECTED: Record<string, string[]> = {
   'deploy': FULL_DEPLOY,
-  'deploy:legiscan': FULL_DEPLOY,
-  'postdeploy:legiscan': [BACKUP],
-  'smoke:legiscan': [SMOKE],
+  'deploy:central': FULL_DEPLOY,
+  'postdeploy:central': [BACKUP],
+  'smoke:central': [SMOKE],
   'migrate:local': [MIGRATE_LOCAL],
   'migrate:remote': [MIGRATE_REMOTE],
-  'migrate:legiscan:local': [MIGRATE_LOCAL],
-  'migrate:legiscan:remote': [MIGRATE_REMOTE],
+  'migrate:central:local': [MIGRATE_LOCAL],
+  'migrate:central:remote': [MIGRATE_REMOTE],
 }
 
 describe('central npm scripts', () => {
-  it.each(Object.entries(BEFORE))('npm run %s still runs the commands it ran before', (name, before) => {
-    expect(leafCommands(centralScripts(), name)).toEqual(before)
+  it.each(Object.entries(EXPECTED))('npm run %s runs the commands it always did', (name, expected) => {
+    expect(leafCommands(centralScripts(), name)).toEqual(expected)
   })
 
-  it.each([
-    ['deploy:central', 'deploy:legiscan'],
-    ['migrate:central:remote', 'migrate:legiscan:remote'],
-    ['migrate:central:local', 'migrate:legiscan:local'],
-    ['smoke:central', 'smoke:legiscan'],
-  ])('npm run %s runs what npm run %s runs', (neutral, legacy) => {
-    const scripts = centralScripts()
-    expect(scripts[neutral], `${neutral} exists`).toBeDefined()
-    expect(leafCommands(scripts, neutral)).toEqual(BEFORE[legacy])
+  it('keeps smoke:central a bare command, so a fork can override SMOKE_BASE_URL inline on it', () => {
+    expect(centralScripts()['smoke:central']).toBe(SMOKE)
+  })
+
+  it('has no LegiScan-named script left', () => {
+    const names = Object.keys(centralScripts())
+    expect(names.filter(n => /legiscan/i.test(n))).toEqual([])
+    for (const [name, body] of Object.entries(centralScripts())) {
+      expect(body, name).not.toMatch(/npm run \S*legiscan/)
+    }
   })
 
   it('backs up the config once per deploy, whichever name runs it', () => {
     const scripts = centralScripts()
-    for (const name of ['deploy', 'deploy:legiscan', 'deploy:central']) {
-      expect(scripts[name], `${name} exists`).toBeDefined()
+    for (const name of ['deploy', 'deploy:central']) {
       expect(leafCommands(scripts, name).filter(c => c === BACKUP), name).toHaveLength(1)
     }
   })
@@ -142,7 +132,33 @@ describe('central npm scripts', () => {
 
 // --- example config, docs, and helpers -----------------------------------------
 
-const OLD_NAME = /deploy:legiscan|migrate:legiscan|smoke:legiscan|postdeploy:legiscan|index-legiscan|migrations-legiscan/
+// The names #393 kept as aliases and #627 removed.
+const OLD_NAME = new RegExp(['index-', 'migrations-', 'deploy:', 'migrate:', 'smoke:', 'postdeploy:'].map(head => head + LS).join('|'))
+const RELEASE_NOTE = 'docs/internal/release-notes-next.md'
+
+function trackedFiles(): string[] {
+  const r = spawnSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  expect(r.status, r.stderr).toBe(0)
+  return r.stdout.split('\0').filter(Boolean)
+}
+
+describe('removed LegiScan-named paths and scripts', () => {
+  it('are named by no file in the repo, in its path or its text, except the release note', () => {
+    const offenders: string[] = []
+    for (const file of trackedFiles()) {
+      if (file === RELEASE_NOTE || !existsSync(join(ROOT, file))) continue
+      if (OLD_NAME.test(file)) offenders.push(`${file} (path)`)
+      const st = lstatSync(join(ROOT, file))
+      if (!st.isFile() || st.size > 2_000_000) continue
+      const buf = readFileSync(join(ROOT, file))
+      if (buf.includes(0)) continue
+      buf.toString('utf8').split('\n').forEach((line, i) => {
+        if (OLD_NAME.test(line)) offenders.push(`${file}:${i + 1}: ${line.trim().slice(0, 140)}`)
+      })
+    }
+    expect(offenders).toEqual([])
+  })
+})
 
 describe('operator-facing config and docs', () => {
   it('names the neutral entry file and migrations folder in wrangler.example.toml', () => {
@@ -151,31 +167,15 @@ describe('operator-facing config and docs', () => {
     expect(example).toMatch(/^migrations_dir = "migrations"$/m)
   })
 
-  // A line may still name an old one to say it is an alias.
-  it('uses only the neutral names in the self-hosting docs, AGENTS.md, helper scripts, and deploy workflow', () => {
-    const files = [
-      'central/wrangler.example.toml',
-      'AGENTS.md',
-      'docs/content/self-hosting/index.md',
-      'docs/content/self-hosting/operating.md',
-      'docs/content/self-hosting/tenants.md',
-      'docs/content/self-hosting/demo.md',
-      'scripts/new-instance.sh',
-      'scripts/teardown-instance.sh',
-      '.github/workflows/deploy.yml',
-    ]
-    const offenders = files.flatMap(file => readFileSync(join(ROOT, file), 'utf8').split('\n')
-      .map((line, i) => ({ line, at: `${file}:${i + 1}` }))
-      .filter(({ line }) => OLD_NAME.test(line) && !/alias/i.test(line))
-      .map(({ at, line }) => `${at}: ${line.trim()}`))
-    expect(offenders).toEqual([])
-  })
-
   it('has a release note telling operators to switch their wrangler.toml', () => {
     const note = readFileSync(join(ROOT, 'docs/internal/release-notes-next.md'), 'utf8')
     expect(note).toContain('main = "src/index.ts"')
     expect(note).toContain('migrations_dir = "migrations"')
     expect(note).toContain('npm run deploy:central')
+    expect(note).toContain(`src/index-${LS}.ts`)
+    expect(note).toContain(`migrations-${LS}/`)
+    expect(note).toMatch(/fails to deploy/)
+    expect(note).toMatch(/before you upgrade/)
   })
 })
 
@@ -204,15 +204,15 @@ function wranglerConfig(main: string, migrationsDir: string): string {
 
 describe('a local deploy rehearsal with wrangler', () => {
   let tmp: string
-  let oldConfig: string
   let neutralConfig: string
+  let removedConfig: string
 
   beforeAll(() => {
     tmp = mkdtempSync(join(tmpdir(), 'central-neutral-names-'))
-    oldConfig = join(tmp, 'old.toml')
     neutralConfig = join(tmp, 'neutral.toml')
-    writeFileSync(oldConfig, wranglerConfig('src/index-legiscan.ts', 'migrations-legiscan'))
+    removedConfig = join(tmp, 'removed.toml')
     writeFileSync(neutralConfig, wranglerConfig('src/index.ts', 'migrations'))
+    writeFileSync(removedConfig, wranglerConfig(`src/index-${LS}.ts`, `migrations-${LS}`))
   })
   afterAll(() => { rmSync(tmp, { recursive: true, force: true }) })
 
@@ -233,57 +233,35 @@ describe('a local deploy rehearsal with wrangler', () => {
   // The migration names wrangler's table lists, in order.
   const pending = (out: string) => [...out.matchAll(/│ (\d{4}_\S+\.sql) /g)].map(m => m[1])
 
-  async function migrations(command: 'list' | 'apply', config: string, persist: string) {
-    const r = await wrangler(['d1', 'migrations', command, 'central-bills-ls', '--local', '-c', config, '--persist-to', join(tmp, persist)])
-    expect(r.status, r.out).toBe(0)
-    return r.out
-  }
-
-  // Each wrangler call starts miniflare, several seconds apiece, so this makes
-  // four, two at a time: an apply under each config, then a list under the other.
-  it('applies the same migrations through either folder, and a database migrated through one has nothing to apply through the other', async () => {
+  it('migrates a database from the neutral folder, then finds nothing left to apply', async () => {
     const files = sqlFiles(NEUTRAL_DIR)
     expect(files.length).toBeGreaterThan(0)
-    // wrangler prints the pending table, then the results table.
-    const applied = (out: string) => [...new Set(pending(out))]
-
-    // An existing self-hoster's database, migrated under the old config, and a
-    // new self-hoster's, migrated under the neutral one.
-    const [viaOld, viaNeutral] = await Promise.all([
-      migrations('apply', oldConfig, 'old'),
-      migrations('apply', neutralConfig, 'neutral'),
-    ])
-    expect(applied(viaOld)).toEqual(files)
-    expect(applied(viaNeutral)).toEqual(files)
-
-    const [oldListedByNeutral, neutralListedByOld] = await Promise.all([
-      migrations('list', neutralConfig, 'old'),
-      migrations('list', oldConfig, 'neutral'),
-    ])
-    for (const out of [oldListedByNeutral, neutralListedByOld]) {
-      expect(pending(out)).toEqual([])
-      expect(out).toContain('No migrations to apply')
+    const persist = join(tmp, 'neutral')
+    const run = async (command: 'list' | 'apply') => {
+      const r = await wrangler(['d1', 'migrations', command, 'central-bills-ls', '--local', '-c', neutralConfig, '--persist-to', persist])
+      expect(r.status, r.out).toBe(0)
+      return r.out
     }
+    // wrangler prints the pending table, then the results table.
+    expect([...new Set(pending(await run('apply')))]).toEqual(files)
+    const again = await run('list')
+    expect(pending(again)).toEqual([])
+    expect(again).toContain('No migrations to apply')
   }, 300_000)
 
-  it('builds the same worker from either entry file', async () => {
-    async function build(config: string, name: string) {
-      const outdir = join(tmp, `build-${name}`)
-      const r = await wrangler(['deploy', '--dry-run', '-c', config, '--outdir', outdir, '--metafile', join(outdir, 'meta.json')])
-      expect(r.status, r.out).toBe(0)
-      const meta = JSON.parse(readFileSync(join(outdir, 'meta.json'), 'utf8')) as {
-        inputs: Record<string, unknown>
-        outputs: Record<string, { exports?: string[]; entryPoint?: string }>
-      }
-      const entry = Object.values(meta.outputs).find(o => o.entryPoint)
-      return { inputs: Object.keys(meta.inputs).sort(), exports: [...(entry?.exports ?? [])].sort() }
+  it('builds the worker, with its entrypoints, from the neutral entry file', async () => {
+    const outdir = join(tmp, 'build-neutral')
+    const r = await wrangler(['deploy', '--dry-run', '-c', neutralConfig, '--outdir', outdir, '--metafile', join(outdir, 'meta.json')])
+    expect(r.status, r.out).toBe(0)
+    const meta = JSON.parse(readFileSync(join(outdir, 'meta.json'), 'utf8')) as {
+      outputs: Record<string, { exports?: string[]; entryPoint?: string }>
     }
-    const [neutral, old] = await Promise.all([build(neutralConfig, 'neutral'), build(oldConfig, 'old')])
+    const entry = Object.values(meta.outputs).find(o => o.entryPoint)
+    expect(entry?.exports).toEqual(expect.arrayContaining(['default', 'TenantApi', 'StatsApi']))
+  }, 300_000)
 
-    expect(neutral.exports).toEqual(expect.arrayContaining(['default', 'TenantApi', 'StatsApi']))
-    expect(old.exports).toEqual(neutral.exports)
-    // The old entry adds only itself: the re-export file, around the same modules.
-    expect(old.inputs.filter(i => !neutral.inputs.includes(i)).map(i => i.split('/').pop())).toEqual(['index-legiscan.ts'])
-    expect(neutral.inputs.filter(i => !old.inputs.includes(i))).toEqual([])
+  it('refuses a config that still names the removed entry file, so an operator learns to switch before deploying', async () => {
+    const r = await wrangler(['deploy', '--dry-run', '-c', removedConfig, '--outdir', join(tmp, 'build-removed')])
+    expect(r.status, r.out).not.toBe(0)
   }, 300_000)
 })

@@ -124,9 +124,6 @@ crons = ["0 * * * *"]
 
 See `central/wrangler.example.toml` for the complete template, including optional bindings.
 
-> [!NOTE]
-> A config copied from an older example names `src/index-legiscan.ts` and `migrations-legiscan`. Those are aliases of `src/index.ts` and `migrations` and still work for now, so switch when convenient. Both name the same files, and a database migrated under one has nothing to apply under the other.
-
 ### 3. Set central secrets
 
 From inside `central/`. First generate a strong `ADMIN_SECRET` — copy the output, you'll paste it at the prompt in a moment, and save it to your password manager:

@@ -8,7 +8,7 @@ import { providerBoundary } from './eslint-provider-boundary.mjs'
 // @typescript-eslint) is shared via the root install (central is standalone, so
 // its own lockfile is intentionally not modified for dev-only lint tooling).
 export default [
-  { ignores: ['dist/**', 'migrations/**', 'migrations-legiscan/**', '.wrangler/**', 'web/**'] },
+  { ignores: ['dist/**', 'migrations/**', '.wrangler/**', 'web/**'] },
   {
     files: ['src/**/*.ts'],
     languageOptions: {

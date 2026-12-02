@@ -1,4 +1,4 @@
--- central/migrations-legiscan/0001_initial.sql
+-- central/migrations/0001_initial.sql
 
 CREATE TABLE IF NOT EXISTS sessions (
   session_id    INTEGER PRIMARY KEY,

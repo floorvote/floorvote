@@ -1,6 +1,6 @@
 # Moving a Fork onto Upstream
 
-This guide is for a downstream fork that runs DC from the Council's LIMS in production and wants to run upstream FloorVote instead. It was written for, and rehearsed on, the Open-City-Advocates fork (`oca-production` at `dfb763d`, October 2, 2026). That fork's DC work is @anotherpanacea-eng's (#206, #214, #216, #217, #218, and #254–#259), and upstream's provider model (#283) is built from it, so most of the fork's DC code now has an upstream home. Another fork that runs its own features on top of upstream can use the same steps.
+This guide is for a downstream fork that runs DC from the Council's LIMS in production and wants to run upstream FloorVote instead. It was written for, and rehearsed on, a downstream fork's production branch, as of October 2026. That fork's DC work is @anotherpanacea-eng's (#206, #214, #216, #217, #218, and #254–#259), and upstream's provider model (#283) is built from it, so most of the fork's DC code now has an upstream home. Another fork that runs its own features on top of upstream can use the same steps.
 
 Upgrade to an upstream release that includes the provider model: `main` once #358 merges (closing #303), `provider-model` until then. The commands below call it `<ref>`.
 
@@ -42,7 +42,7 @@ git cherry-pick -x <sha>   # each fork-only commit, oldest first
 
 A worktree keeps your production checkout, and its gitignored `wrangler.toml` files, as they are. Copy those files into the new worktree. They need no changes beyond the ones under "Before You Deploy."
 
-What to keep from `oca-production`:
+What to keep from your fork's production branch:
 
 | The fork's feature | Upstream | What to do |
 |---|---|---|
@@ -101,7 +101,7 @@ When upstream changes a feature you extended, such as a simpler event-rules UI (
 
 ## Before You Deploy
 
-1. **Configuration.** Your gitignored `central/wrangler.toml` names `src/index-legiscan.ts` and `migrations-legiscan`, which still work as aliases of `src/index.ts` and `migrations`. Switch to the neutral names when you like. Keep the `LIMS_API_KEY` secret (claiming DC for LIMS needs it), the hourly cron, and `LIMS_INGESTOR_QUEUE` with its consumer at `max_concurrency = 1` (LIMS answers 429 above about two concurrent requests). Compare the rest with `central/wrangler.example.toml`. Deploy central before the instances. Each instance's footer credit comes from central now (DC's from the LIMS provider's own declaration), so the LIMS credit is there when the tenant upgrades. Each instance can then drop `DATA_SOURCES = "lims"`, and one that still sets it is unaffected. Its `PROVIDER` var is no longer read. Keep your deep analysis vars if you ported that feature.
+1. **Configuration.** Your gitignored `central/wrangler.toml` must name `src/index.ts` and `migrations`. The older LegiScan-named entry file and migrations folder no longer exist, so a config that still names them fails to deploy: switch before you upgrade (see the release notes). Keep the `LIMS_API_KEY` secret (claiming DC for LIMS needs it), the hourly cron, and `LIMS_INGESTOR_QUEUE` with its consumer at `max_concurrency = 1` (LIMS answers 429 above about two concurrent requests). Compare the rest with `central/wrangler.example.toml`. Deploy central before the instances. Each instance's footer credit comes from central now (DC's from the LIMS provider's own declaration), so the LIMS credit is there when the tenant upgrades. Each instance can then drop `DATA_SOURCES = "lims"`, and one that still sets it is unaffected. Its `PROVIDER` var is no longer read. Keep your deep analysis vars if you ported that feature.
 2. **Rehearse on copies.** Export each database, read-only, from your production checkout (so wrangler finds the bindings), into a directory outside both checkouts: the exports hold members' emails and sign-in history, and `.gitignore` doesn't cover `*.sql`. A D1 export holds up the database's other queries while it runs, so start it away from the top of the hour. Then run the rehearsal from your upgrade branch, with absolute paths:
 
    ```bash
