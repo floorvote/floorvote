@@ -6,7 +6,7 @@ import { emailIconSrc } from '../../../shared/emailIcons'
 import type { EventSource } from '../../../shared/eventSource'
 import { renderEmailShell, emailButton, emailFooterLink, formatDateRange } from './emailShell'
 
-interface WeekAheadBill {
+export interface WeekAheadBill {
   id: string
   billNumber: string
   state?: string | null
@@ -52,7 +52,7 @@ function renderPriorityMarker(priority: 'high' | 'medium' | 'low' | null | undef
   return `<span title="${escHtml(PRIORITY_COLORS[priority].label)}" style="display:inline-block;width:${m.size}px;height:${m.size}px;border-radius:${m.radius}px;background:${m.fill};box-shadow:${m.ring};margin-left:6px;vertical-align:middle;flex-shrink:0;"></span>`
 }
 
-function renderBillChip(bill: WeekAheadBill): string {
+export function renderBillChip(bill: WeekAheadBill): string {
   const label = bill.state ? `${escHtml(bill.state)} ${escHtml(bill.billNumber)}` : escHtml(bill.billNumber)
   const marker = renderPriorityMarker(bill.priority)
   return `<span style="display:inline-flex;align-items:center;background:${color.billBadgeNavy};color:${color.white};font-size:${CHIP_MINI_DIMS.fontSize}px;font-weight:${fontWeight.bold};padding:${CHIP_MINI_DIMS.padding};border-radius:${CHIP_MINI_DIMS.radius}px;letter-spacing:0.02em;margin-right:4px;margin-bottom:3px;">${label}${marker}</span>`
@@ -60,7 +60,7 @@ function renderBillChip(bill: WeekAheadBill): string {
 
 // Small inline meta-line icon (clock / location / link), muted to match the web
 // agenda card. PNGs are pre-rendered (icon font unavailable in email).
-function metaIcon(icon: string, appUrl: string): string {
+export function metaIcon(icon: string, appUrl: string): string {
   return `<img src="${appUrl}/email-icons/${emailIconSrc(icon, color.textMuted)}" width="14" height="14" alt="" style="display:inline-block;vertical-align:-2px;margin-right:4px;border:0;">`
 }
 

@@ -233,3 +233,7 @@ Then deploy with `npm run deploy:central` (`npm run deploy` still works). Both s
 - **What doesn't change.** The `legiscan` wrangler environment (`--env legiscan`), the deployed worker's name (`floorvote-central-legiscan`), and your D1 database, bucket, and queue names all stay as they are.
 - **A fork that sets `SMOKE_BASE_URL` inline on `smoke:legiscan`** should already have moved it to `smoke:central`; that script no longer exists.
 - **Files of your own in `central/migrations-legiscan/`** should already be in `central/migrations/` under the same filenames. The folder (a link to `migrations/`) is gone.
+
+## Short-notice hearing alerts
+
+The hourly cron now emails members when a hearing on a priority bill (or on a bill whose companion has a priority) is first recorded and starts before the end of the second business day after that, in the state's capitol time zone. Each member gets at most one email an hour, listing every such hearing. It goes to members with the week ahead switch on, and only while the admin's Email to members switch is on; demos never send it. Nothing to configure. The first run after the upgrade looks back one hour, so no backlog goes out.

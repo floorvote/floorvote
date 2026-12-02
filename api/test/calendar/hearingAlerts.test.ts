@@ -156,7 +156,7 @@ describe('several hearings in one hour', () => {
     expect(m.html.split('Committee on Housing').length - 1).toBe(1)
     expect(m.html).toContain('SB 40')
     expect(m.html).toContain('HB 41')
-    expect(m.subject).toBe('Hearing tomorrow: SB 40, HB 41')
+    expect(m.subject).toBe('Hearing tomorrow: HB 41, SB 40')  // bills in number order
   })
 
   it('lists a hearing announced twice once', async () => {

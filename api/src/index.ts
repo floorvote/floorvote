@@ -22,6 +22,7 @@ import { runDemoReset } from './lib/demoReset'
 import { resolveDemoSeed } from './lib/demoSeeds'
 import { runDigest } from './lib/digest'
 import { runWeekAhead } from './lib/weekAhead'
+import { runHearingAlerts } from './lib/hearingAlerts'
 import { sendSampleEmail, isSampleEmailType } from './lib/sampleEmails'
 import { hashToken, secretsMatch } from './lib/crypto'
 import { isAllowedOrigin } from './lib/cors'
@@ -348,6 +349,11 @@ export default {
           console.error(`[body-events] sync failed, skipping this run: ${errorText(err)}`)
         }
       }))
+      // Short-notice hearing alerts (#1074): hearings on priority bills recorded
+      // since the last run that start within two business days. A throw leaves
+      // the cursor where it was, so the next hour sends them, and the operator
+      // hears of it. A demo never gets here (the branch above returns first).
+      ctx.waitUntil(runJob(env, 'hearing-alerts', () => runHearingAlerts(env, db, { now: new Date(event.scheduledTime) })))
       // Comment attachments (#465): uploads never posted, after a day, and
       // deleted comments' files, 30 days on. Does nothing without the bucket.
       ctx.waitUntil(runJob(env, 'attachments-purge', async () => {

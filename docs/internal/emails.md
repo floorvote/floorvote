@@ -17,6 +17,10 @@ api/src/lib/digestEmail.ts    renderDigestEmail()
                               its bill and, when the card shows more than one bill, labeled with its number (`billCardRowText`),
                               counted once in the headline, contents box, and subject (`countUpdatedBills`)
 api/src/lib/weekAheadEmail.ts renderWeekAheadEmail()
+api/src/lib/hearingAlertEmail.ts
+                              renderHearingAlertEmail() + hearingAlertSubject(): the short-notice hearing alert, sent by
+                              runHearingAlerts() (lib/hearingAlerts.ts, hourly) to members with the week ahead switch on.
+                              Its window is lib/hearingAlertWindow.ts; its cursor and retries live in association_config
 api/src/lib/mentions.ts       renderMentionEmail()
 api/src/lib/emailChangeEmail.ts
                               renderEmailChangeConfirmEmail() (to the new address) +
