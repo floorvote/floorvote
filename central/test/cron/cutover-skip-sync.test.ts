@@ -218,6 +218,48 @@ describe('after a cutover confirmed without its first sync', () => {
   })
 })
 
+describe('the sync a cutover switched off', () => {
+  const undo = () => seam.central('POST', '/admin/state-providers/US/undo-cutover?confirm=true')
+  const syncing = (flag: 0 | 1) => count('SELECT COUNT(*) AS n FROM sessions WHERE provider = ? AND sync_enabled = ?', 'govinfo', flag)
+
+  it('goes back on with the undo', async () => {
+    expect((await cutover('?confirm=true&sync=false')).status).toBe(200)
+    expect(await syncing(0)).toBe(1)
+    expect((await undo()).status).toBe(200)
+    expect(await syncing(0)).toBe(0)
+  })
+
+  it('leaves the session syncing after sync=false, an undo, and a plain confirm', async () => {
+    expect((await cutover('?confirm=true&sync=false')).status).toBe(200)
+    expect((await undo()).status).toBe(200)
+    expect((await cutover('?confirm=true')).status).toBe(200)
+    expect(await syncing(0)).toBe(0)
+    expect(await syncing(1)).toBe(1)
+  })
+
+  it('never switches on a session an operator switched off by hand', async () => {
+    expect((await cutover('?confirm=true')).status).toBe(200)
+    await env.DB.prepare("UPDATE sessions SET sync_enabled = 0 WHERE provider = 'govinfo'").run()
+    expect((await undo()).status).toBe(200)
+    expect((await cutover('?confirm=true')).status).toBe(200)
+    expect(await syncing(0)).toBe(1)
+    // Nor does an undo of a plain confirm.
+    expect((await undo()).status).toBe(200)
+    expect(await syncing(0)).toBe(1)
+  })
+
+  it('counts only the sessions this confirm switched off', async () => {
+    expect((await cutover('?confirm=true')).status).toBe(200)
+    await env.DB.prepare("UPDATE sessions SET sync_enabled = 0 WHERE provider = 'govinfo'").run()
+    expect((await undo()).status).toBe(200)
+    const body = await (await cutover('?confirm=true&sync=false')).json() as any
+    expect(body.sync.sessionsSyncOff).toBe(0)
+    // Undoing that confirm leaves the operator's switch as it was.
+    expect((await undo()).status).toBe(200)
+    expect(await syncing(0)).toBe(1)
+  })
+})
+
 describe('a cutover confirmed as before', () => {
   it('runs its first sync, which brings every bill the snapshot lists', async () => {
     const run = seam.makeRun()
