@@ -139,8 +139,9 @@ describe('call-log indexes: the dashboard reads that skip failed passes', () => 
   it('reads each state\'s last sync through an index, with no scan or sort', async () => {
     const qs = await logQueries('/admin/dash/sync/states')
     expect(qs.length).toBeGreaterThan(0)
+    // The last-three-passes read takes every status; it is the run of failures it is looking for.
+    expect(qs.filter(q => q.sql.includes('"status" = ?')).length).toBeGreaterThan(0)
     for (const q of qs) {
-      expect(q.sql).toContain('"status" = ?')
       const p = await planOf(q)
       expect(p).toMatch(/SEARCH session_sync_log USING (COVERING )?INDEX idx_session_sync_log_/)
       expect(p).not.toMatch(NOT_FULL_SCAN)
