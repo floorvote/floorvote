@@ -48,7 +48,6 @@ const fixtures: Record<string, () => unknown> = {
   '/admin/dash/tenants': () => ({ tenants: tenantList }),
   '/admin/dash/health': () => ({ warnings: [] }),
   '/admin/dash/unknown-logins': () => ({ attempts: unknownAttempts }),
-  '/admin/dash/sync/states': () => ({ states: [{ state: 'AA', activeSessions: 1, lastSyncedAt: null, lastBillChangeAt: null, stale: false }] }),
   '/admin/dash/sync/sessions': () => ({ active: [], sineDie: [] }),
   '/admin/dash/sync/keyword-union': () => ({ states: [] }),
   '/admin/dash/sync/ticks': () => ({ syncs: ticks }),
@@ -90,9 +89,7 @@ import Adoption from './Adoption'
 import Tenants from './Tenants'
 import TenantDetail from './TenantDetail'
 import States from './States'
-import Sync from './Sync'
 import Budget from './Budget'
-import Settings from './Settings'
 import Profile from './Profile'
 import Login from './Login'
 import DashVerify from './DashVerify'
@@ -117,9 +114,7 @@ describe('every page title goes through the shared PageTitle', () => {
     ['Tenants', <Tenants />, 'Tenants', '/'],
     ['Tenant detail', <TenantDetail />, 'Tenant One', '/tenants/t1'],
     ['States', <States />, 'States', '/'],
-    ['Sync', <Sync />, 'Sync', '/'],
     ['Budget', <Budget />, 'Budget', '/'],
-    ['Settings', <Settings />, 'Settings', '/'],
     ['Profile', <Profile />, 'Profile', '/'],
     ['Sign in', <Login />, 'Sign in to Central Admin', '/'],
     ['Verify sign-in', <DashVerify />, 'Sign in to Central Admin', '/?token=abc'],
@@ -141,10 +136,9 @@ describe('every page title goes through the shared PageTitle', () => {
 describe('pages that had their own section wrapper now use the shared Section', () => {
   it.each([
     ['Budget', <Budget />, 'LegiScan API'],
-    ['Settings', <Settings />, 'Sync schedules — active sessions'],
-    ['Sync', <Sync />, 'Per-state status'],
+    ['States sync log', <States />, 'Recent syncs'],
   ] as [string, React.ReactElement, string][])('%s renders its sections through the shared component', async (_n, ui, title) => {
-    renderAt(ui)
+    renderAt(ui, ui.type === States ? '/?tab=sync-log' : '/')
     const region = await screen.findByRole('region', { name: title })
     expect(region.querySelector('.section-card')).not.toBeNull()
   })
@@ -154,15 +148,6 @@ describe('pages that had their own section wrapper now use the shared Section', 
     expect(offenders).toEqual([])
   })
 
-  it('Sync keeps its sine die toggle inside a shared section', async () => {
-    const user = userEvent.setup()
-    renderAt(<Sync />)
-    const toggle = await screen.findByRole('button', { name: /Sine die sessions \(0\)/ })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    await user.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(await screen.findByText('No sine die sessions.')).toBeInTheDocument()
-  })
 })
 
 describe('Tenants uses the shared table', () => {
@@ -210,10 +195,10 @@ describe('Tenants uses the shared table', () => {
   })
 })
 
-describe('Sync recent syncs use the shared table with expandable rows', () => {
+describe('Sync log recent syncs use the shared table with expandable rows', () => {
   it('renders the sync rows in a shared table and expands a row to its bill changes', async () => {
     const user = userEvent.setup()
-    renderAt(<Sync />)
+    renderAt(<States />, '/?tab=sync-log')
     const row = await screen.findByRole('row', { name: /AA 2026/ })
     expect(row.closest('table')).toHaveClass('data-table')
     const btn = within(row).getByRole('button', { name: 'Expand AA 2026 sync' })
@@ -224,7 +209,7 @@ describe('Sync recent syncs use the shared table with expandable rows', () => {
 
   it('expands a bill within a sync to its field changes, by keyboard', async () => {
     const user = userEvent.setup()
-    renderAt(<Sync />)
+    renderAt(<States />, '/?tab=sync-log')
     await user.click(within(await screen.findByRole('row', { name: /AA 2026/ })).getByRole('button', { name: 'Expand AA 2026 sync' }))
     const billRow = (await screen.findByText('AA HB 1')).closest('tr')!
     within(billRow).getByRole('button', { name: 'Expand AA HB 1' }).focus()
@@ -235,14 +220,14 @@ describe('Sync recent syncs use the shared table with expandable rows', () => {
 
   it('disables the toggle for a pass that changed no bills', async () => {
     ticks = [{ ...syncTick, billsChanged: 0 }]
-    renderAt(<Sync />)
+    renderAt(<States />, '/?tab=sync-log')
     const row = await screen.findByRole('row', { name: /AA 2026/ })
     expect(within(row).getByRole('button')).toBeDisabled()
   })
 
   it('shows a failed pass with its error across the count columns', async () => {
     ticks = [{ ...syncTick, status: 'failed', error: 'upstream timeout', billsChanged: 0 }]
-    renderAt(<Sync />)
+    renderAt(<States />, '/?tab=sync-log')
     const row = await screen.findByRole('row', { name: /AA 2026/ })
     expect(within(row).getByText('Failed: upstream timeout')).toBeInTheDocument()
     expect(within(row).queryByText('40')).toBeNull()
@@ -250,7 +235,7 @@ describe('Sync recent syncs use the shared table with expandable rows', () => {
 
   it('shows the empty message when no syncs have run', async () => {
     ticks = []
-    renderAt(<Sync />)
+    renderAt(<States />, '/?tab=sync-log')
     expect(await screen.findByText('No syncs.')).toBeInTheDocument()
   })
 })

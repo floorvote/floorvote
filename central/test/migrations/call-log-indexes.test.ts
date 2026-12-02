@@ -110,6 +110,8 @@ describe('call-log indexes: the dashboard reads that skip failed passes', () => 
     await env.DB.batch([
       env.DB.prepare(`INSERT INTO sessions (session_id, state_id, state, year_start, year_end, session_tag, session_title, session_name, provider)
         VALUES (1, 1, 'RI', 2026, 2026, '', 'Regular', 'RI 2026', 'legiscan')`),
+      // An active tenant covering the state, so the health read has a live state to look at.
+      env.DB.prepare(`INSERT INTO tenants (tenant_id, name, state_coverage, active) VALUES ('ri', 'RI', '["RI"]', 1)`),
       ...Array.from({ length: 50 }, (_, i) => env.DB.prepare(
         `INSERT INTO session_sync_log (synced_at, state, session_id, session_name, status) VALUES (?, 'RI', 1, 'RI 2026', ?)`)
         .bind(`2026-10-${String(1 + (i % 14)).padStart(2, '0')} 05:00:00`, i % 5 === 0 ? 'failed' : 'ok')),
@@ -137,7 +139,7 @@ describe('call-log indexes: the dashboard reads that skip failed passes', () => 
   })
 
   it('reads each state\'s last sync through an index, with no scan or sort', async () => {
-    const qs = await logQueries('/admin/dash/sync/states')
+    const qs = await logQueries('/admin/dash/health')
     expect(qs.length).toBeGreaterThan(0)
     // The last-three-passes read takes every status; it is the run of failures it is looking for.
     expect(qs.filter(q => q.sql.includes('"status" = ?')).length).toBeGreaterThan(0)

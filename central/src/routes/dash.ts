@@ -267,57 +267,6 @@ function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`
 }
 
-dashRoutes.get('/sync/states', async (c) => {
-  const db = drizzle(c.env.DB, { schema })
-
-  // Show every state with at least one session, not the union of tenant coverages.
-  // This naturally includes wildcards (`*`) and surfaces all states the central is actually syncing.
-  const stateRows = await db.selectDistinct({ state: schema.sessions.state }).from(schema.sessions).all()
-  const states = new Set(stateRows.map(r => r.state))
-
-  // Stale only for a state with a live session (lib/syncHealth.ts): one with nothing to sync has no read to miss.
-  const syncHealth = await loadStateSyncHealth(db)
-
-  const result = []
-  for (const state of states) {
-    const activeSessionsRow = await db
-      .select({ n: sql<number>`COUNT(*)` })
-      .from(schema.sessions)
-      .where(and(eq(schema.sessions.state, state), eq(schema.sessions.syncEnabled, true)))
-      .get()
-
-    const lastSync = await db
-      .select({ at: schema.sessionSyncLog.syncedAt })
-      .from(schema.sessionSyncLog)
-      .where(and(eq(schema.sessionSyncLog.state, state), eq(schema.sessionSyncLog.status, 'ok')))
-      .orderBy(desc(schema.sessionSyncLog.syncedAt))
-      .limit(1)
-      .get()
-
-    const lastBillChange = await db
-      .select({ at: schema.billChangeLog.detectedAt })
-      .from(schema.billChangeLog)
-      .innerJoin(schema.bills, eq(schema.bills.billId, schema.billChangeLog.billId))
-      .where(eq(schema.bills.state, state))
-      .orderBy(desc(schema.billChangeLog.detectedAt))
-      .limit(1)
-      .get()
-
-    const stale = syncHealth.get(state)?.unhealthy ?? false
-
-    result.push({
-      state,
-      activeSessions: Number(activeSessionsRow?.n ?? 0),
-      lastSyncedAt: lastSync?.at ?? null,
-      lastBillChangeAt: lastBillChange?.at ?? null,
-      stale,
-    })
-  }
-  result.sort((a, b) => a.state.localeCompare(b.state))
-
-  return c.json({ data: { states: result }, meta: { generatedAt: new Date().toISOString() } })
-})
-
 // One row per state central covers: its provider and health (lib/stateRows.ts).
 // Read only, behind the same requireAdmin as the rest of the dashboard.
 dashRoutes.get('/states', async (c) => {
