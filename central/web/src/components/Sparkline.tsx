@@ -1,5 +1,3 @@
-import { useState } from 'react'
-
 type Point = { label: string; value: number }
 
 export function Sparkline({
@@ -14,7 +12,6 @@ export function Sparkline({
   height?: number
 }) {
   const data: Point[] = points ?? (values ?? []).map((v, i) => ({ label: String(i), value: v }))
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null)
 
   if (data.length === 0) return <div style={{ width, height }} />
 
@@ -43,23 +40,18 @@ export function Sparkline({
     ? data.map((_, i) => i)
     : [0, Math.floor((data.length - 1) / 2), data.length - 1]
 
-  function handleMove(e: React.MouseEvent<SVGElement>) {
-    const rect = e.currentTarget.getBoundingClientRect()
-    const x = e.clientX - rect.left - padLeft
-    const idx = Math.round(x / stepX)
-    if (idx >= 0 && idx < data.length) setHoverIdx(idx)
-    else setHoverIdx(null)
-  }
-
-  const hover = hoverIdx !== null ? xy(hoverIdx, data[hoverIdx].value) : null
+  const first = data[0]
+  const last = data[data.length - 1]
+  const ends = (d: Point) => (showAxes ? `${d.value.toLocaleString()} (${d.label})` : d.value.toLocaleString())
+  const summary = `Trend from ${ends(first)} to ${ends(last)}`
 
   return (
     <svg
       width={width}
       height={height}
       style={{ display: 'block', overflow: 'visible' }}
-      onMouseMove={handleMove}
-      onMouseLeave={() => setHoverIdx(null)}
+      role="img"
+      aria-label={summary}
     >
       {showAxes && (
         <>
@@ -90,34 +82,6 @@ export function Sparkline({
         </>
       )}
       <polyline points={linePoints} fill="none" stroke="var(--accent)" strokeWidth={1.5} />
-      {/* Invisible hit area so the cursor can hover the full plot region even where the line isn't */}
-      <rect
-        x={padLeft}
-        y={padTop}
-        width={plotW}
-        height={plotH}
-        fill="transparent"
-      />
-      {hover && (
-        <>
-          <line x1={hover.x} y1={padTop} x2={hover.x} y2={padTop + plotH} stroke="var(--muted)" strokeWidth={1} strokeDasharray="2,2" />
-          <circle cx={hover.x} cy={hover.y} r={3} fill="var(--accent)" stroke="white" strokeWidth={1} />
-          {(() => {
-            const text = `${data[hoverIdx!].label}: ${data[hoverIdx!].value.toLocaleString()}`
-            const approxW = text.length * 6 + 12
-            const tx = Math.min(Math.max(hover.x - approxW / 2, padLeft), padLeft + plotW - approxW)
-            const ty = Math.max(padTop, hover.y - 26)
-            return (
-              <g>
-                <rect x={tx} y={ty} width={approxW} height={18} rx={3} fill="#1f2937" />
-                <text x={tx + approxW / 2} y={ty + 12} textAnchor="middle" fontSize={11} fill="white">
-                  {text}
-                </text>
-              </g>
-            )
-          })()}
-        </>
-      )}
     </svg>
   )
 }
