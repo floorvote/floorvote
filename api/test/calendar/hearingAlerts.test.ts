@@ -59,6 +59,23 @@ async function seedHearing(billId: string, h: Hearing = WEDNESDAY, opts: { kind?
   })
   return uid
 }
+/** A hearing moving: its row takes the new details, and the delivery writes a hearing_changed naming the uid. */
+async function moveHearing(billId: string, uid: string, to: Hearing, recorded = RECORDED) {
+  await db().update(calendarEvents).set(to).where(eq(calendarEvents.uid, uid))
+  await db().insert(feedEvents).values({
+    id: crypto.randomUUID(), type: 'hearing_changed', billId, userId: 'system',
+    metadata: JSON.stringify({ ...to, uid }), createdAt: recorded,
+  })
+}
+/** A hearing cancelled: the row is cancelled, and the hearing_cancelled carries the details it had, as central sends them. */
+async function cancelHearing(billId: string, uid: string, was: Hearing, recorded = RECORDED) {
+  await db().update(calendarEvents).set({ status: 'cancelled' }).where(eq(calendarEvents.uid, uid))
+  await db().insert(feedEvents).values({
+    id: crypto.randomUUID(), type: 'hearing_cancelled', billId, userId: 'system',
+    metadata: JSON.stringify({ ...was, uid }), createdAt: recorded,
+  })
+}
+const EARLIER = '2026-12-01 10:00:00'  // an hour before the cursor's reach: an alert (if any) already went
 const updateRow = (uid: string, set: Partial<Hearing>) => db().update(calendarEvents).set(set).where(eq(calendarEvents.uid, uid))
 
 let n = 0
@@ -224,7 +241,7 @@ describe('what does not alert', () => {
     expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
   })
 
-  it('a hearing_changed event (a later ticket alerts those)', async () => {
+  it('a hearing_changed with no earlier event to say what it moved from', async () => {
     await seedHearing(await prioritizedBill(), WEDNESDAY, { type: 'hearing_changed' })
     await seedControl()
     await run()
@@ -394,5 +411,273 @@ describe('saving the cursor', () => {
     await expect(runHearingAlerts(env as any, d, { now: NOW })).rejects.toThrow('SQLITE_BUSY')
     expect(batch.mock.calls.length).toBeGreaterThan(1)
     expect(await cursor()).toBe('2026-12-01 19:00:00')
+  })
+})
+
+// A hearing_changed alerts only when it moves a hearing into the window: it hadn't been alerted (it was outside the
+// window when its last event was recorded) and its new date or time is earlier and inside the window.
+describe('a hearing moved into the window', () => {
+  const NEXT_WEEK: Hearing = { ...WEDNESDAY, date: '2026-12-09' }
+
+  it('alerts a hearing moved from next week to tomorrow', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, NEXT_WEEK, { recorded: EARLIER })
+    await moveHearing(bill, uid, WEDNESDAY)
+    await run()
+    expect(sentTo()).toEqual(['also-on@example.test', 'on@example.test'])
+    expect(first().subject).toBe('Hearing tomorrow: SB 12')
+    expect(first().html).toContain('Wednesday, December 2')
+  })
+
+  it('does not alert a hearing moved from tomorrow to next week', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER })
+    await moveHearing(bill, uid, NEXT_WEEK)
+    await seedControl()
+    await run()
+    expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
+  })
+
+  it('does not alert a change of room alone, on a hearing that has come into the window with time', async () => {
+    // Set Monday for Thursday (outside then), so no alert went. Tuesday only its room changes.
+    const bill = await prioritizedBill()
+    const thursday = { ...WEDNESDAY, date: '2026-12-03' }
+    const uid = await seedHearing(bill, thursday, { recorded: '2026-11-30 15:00:00' })
+    await moveHearing(bill, uid, { ...thursday, location: 'Room 9' })
+    await seedControl()
+    await run()
+    expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
+  })
+
+  it('does not alert a change of description alone', async () => {
+    const bill = await prioritizedBill()
+    const thursday = { ...WEDNESDAY, date: '2026-12-03' }
+    const uid = await seedHearing(bill, thursday, { recorded: '2026-11-30 15:00:00' })
+    await moveHearing(bill, uid, { ...thursday, description: 'Committee on Housing and Land Use' })
+    await seedControl()
+    await run()
+    expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
+  })
+
+  it('alerts a hearing set outside the window that moves earlier, still later in the week', async () => {
+    // Set Monday for Thursday (outside then); Tuesday moved to Wednesday.
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, { ...WEDNESDAY, date: '2026-12-03' }, { recorded: '2026-11-30 15:00:00' })
+    await moveHearing(bill, uid, WEDNESDAY)
+    await run()
+    expect(first().subject).toBe('Hearing tomorrow: SB 12')
+  })
+
+  it('does not alert a hearing moved later, though it is inside the window', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: '2026-11-30 15:00:00' })
+    await moveHearing(bill, uid, { ...WEDNESDAY, date: '2026-12-03' })
+    await seedControl()
+    await run()
+    expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
+  })
+
+  it('does not alert a hearing that was already alerted and moves earlier in the window', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER })
+    await moveHearing(bill, uid, { ...WEDNESDAY, time: '08:00:00' })
+    await seedControl()
+    await run()
+    expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
+  })
+
+  it('alerts an earlier time on the same day when the old time was never alerted', async () => {
+    // Set Monday for Thursday 3 p.m., moved Tuesday to Thursday 9 a.m.
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, { ...WEDNESDAY, date: '2026-12-03', time: '15:00:00' }, { recorded: '2026-11-30 15:00:00' })
+    await moveHearing(bill, uid, { ...WEDNESDAY, date: '2026-12-03', time: '09:00:00' })
+    await run()
+    expect(first().subject).toBe('Hearing Thursday: SB 12')
+  })
+
+  it('does not alert a move on a bill with no priority', async () => {
+    const bill = await prioritizedBill('HB 50', null)
+    const uid = await seedHearing(bill, NEXT_WEEK, { recorded: EARLIER })
+    await moveHearing(bill, uid, WEDNESDAY)
+    await seedControl()
+    await run()
+    expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
+  })
+
+  it('lists a hearing added and then moved into the window in the same hour once', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, NEXT_WEEK, { recorded: '2026-12-01 19:20:00' })
+    await moveHearing(bill, uid, WEDNESDAY, '2026-12-01 19:40:00')
+    await run()
+    expect(first().subject).toBe('Hearing tomorrow: SB 12')
+    expect(first().html.split('Committee on Housing').length - 1).toBe(1)
+  })
+
+  it('compares against the latest earlier event, not the first', async () => {
+    // Added for tomorrow (alerted), moved out to next week, then moved back to tomorrow in this hour: it was last
+    // outside the window, so it alerts again.
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER })
+    await moveHearing(bill, uid, NEXT_WEEK, '2026-12-01 10:30:00')
+    await moveHearing(bill, uid, WEDNESDAY)
+    await run()
+    expect(first().subject).toBe('Hearing tomorrow: SB 12')
+  })
+})
+
+describe('a hearing cancelled', () => {
+  const NEXT_WEEK: Hearing = { ...WEDNESDAY, date: '2026-12-09' }
+
+  it('tells members with the switch on, and no one with it off', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER })
+    await cancelHearing(bill, uid, WEDNESDAY)
+    await run()
+    expect(sentTo()).toEqual(['also-on@example.test', 'on@example.test'])
+    expect(first().subject).toBe('Hearing cancelled: SB 12')
+    expect(first().html).toContain('Cancelled: SB 12 hearing, Wednesday 9 a.m.')
+    expect(sent().every(m => m.purpose === 'bulk')).toBe(true)
+  })
+
+  it('names a markup or meeting by its kind, and a date-only one without a time', async () => {
+    const markup = await prioritizedBill('SB 12')
+    const meeting = await prioritizedBill('HB 7')
+    const a = await seedHearing(markup, WEDNESDAY, { recorded: EARLIER, kind: 'markup' })
+    const b = await seedHearing(meeting, { ...WEDNESDAY, time: null }, { recorded: EARLIER, kind: 'meeting' })
+    await cancelHearing(markup, a, WEDNESDAY)
+    await cancelHearing(meeting, b, { ...WEDNESDAY, time: null })
+    await run()
+    expect(first().html).toContain('Cancelled: SB 12 markup, Wednesday 9 a.m.')
+    expect(first().html).toContain('Cancelled: HB 7 meeting, Wednesday')
+    expect(first().html).not.toContain('Cancelled: HB 7 meeting, Wednesday 0')
+  })
+
+  it('reads the old date and time from the event, since the row is cancelled now', async () => {
+    // The row's own date was changed by nothing; the event holds the details it was cancelled with.
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER })
+    await cancelHearing(bill, uid, { ...WEDNESDAY, time: '13:30:00' })
+    await run()
+    expect(first().html).toContain('Cancelled: SB 12 hearing, Wednesday 1:30 p.m.')
+  })
+
+  it('sends nothing for a hearing that was set for next week', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, NEXT_WEEK, { recorded: EARLIER })
+    await cancelHearing(bill, uid, NEXT_WEEK)
+    await seedControl()
+    await run()
+    expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
+  })
+
+  it('sends nothing for a hearing on a bill with no priority', async () => {
+    const bill = await prioritizedBill('HB 50', null)
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER })
+    await cancelHearing(bill, uid, WEDNESDAY)
+    await seedControl()
+    await run()
+    expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
+  })
+
+  it('sends nothing for a deadline', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER, kind: 'deadline' })
+    await cancelHearing(bill, uid, WEDNESDAY)
+    await seedControl()
+    await run()
+    expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
+  })
+
+  it('sends nothing for a hearing that has already started', async () => {
+    const bill = await prioritizedBill()
+    const today = { ...WEDNESDAY, date: '2026-12-01', time: '10:00:00' }
+    const uid = await seedHearing(bill, today, { recorded: '2026-12-01 12:00:00' })
+    await cancelHearing(bill, uid, today)
+    await seedControl()
+    await run()
+    expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
+  })
+
+  it('does not send the same cancellation twice', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER })
+    await cancelHearing(bill, uid, WEDNESDAY)
+    await run()
+    resetMail()
+    await run(LATER)
+    expect(sent()).toEqual([])
+  })
+
+  it('rides with a new hearing in one email, listing both', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER })
+    await cancelHearing(bill, uid, WEDNESDAY)
+    await seedHearing(await prioritizedBill('HB 7'), { ...WEDNESDAY, description: 'Committee on Finance', time: '14:00:00' })
+    await run()
+    expect(sentTo()).toEqual(['also-on@example.test', 'on@example.test'])
+    const m = first()
+    expect(m.subject).toBe('2 hearing updates on your priority bills')
+    expect(m.html).toContain('Cancelled: SB 12 hearing, Wednesday 9 a.m.')
+    expect(m.html).toContain('Committee on Finance')
+    expect(m.html).toContain('HB 7')
+  })
+
+  it('sends nothing for a hearing added and cancelled in the same hour', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: '2026-12-01 19:10:00' })
+    await cancelHearing(bill, uid, WEDNESDAY, '2026-12-01 19:40:00')
+    await seedControl()
+    await run()
+    expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
+  })
+
+  it('sends no cancellation to a member whose alert for the hearing failed for now and is retried', async () => {
+    // Hour 1: the hearing is added and the send to one member fails for now. Hour 2: it is cancelled. That member
+    // never heard of it, so is told of neither.
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: '2026-12-01 19:30:00' })
+    mail.sendBatch.mockImplementationOnce(async (messages: PurposeMessage[]): Promise<BatchResult> => ({
+      sent: 1, failed: 1, skipped: 0,
+      results: messages.map(m => m.to.includes('on@example.test')
+        ? { ok: false as const, provider: 'resend' as const, error: 'outage', permanent: false, attempts: [] }
+        : { ok: true as const, provider: 'resend' as const, attempts: [] }),
+    }))
+    await run()
+    resetMail()
+    await cancelHearing(bill, uid, WEDNESDAY, '2026-12-01 20:30:00')
+    await run(new Date('2026-12-01T21:00:00Z'))
+    // The member whose alert went out is told of the cancellation. The other, whose didn't, isn't.
+    expect(sentTo()).toEqual(['also-on@example.test'])
+    expect(first().subject).toBe('Hearing cancelled: SB 12')
+  })
+
+  it('tells a member of a cancellation when the original went out in an earlier hour', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: '2026-12-01 19:30:00' })
+    await run()
+    resetMail()
+    await cancelHearing(bill, uid, WEDNESDAY, '2026-12-01 20:30:00')
+    await run(new Date('2026-12-01T21:00:00Z'))
+    expect(sentTo()).toEqual(['also-on@example.test', 'on@example.test'])
+    expect(first().subject).toBe('Hearing cancelled: SB 12')
+  })
+
+  it('sends nothing with Email to members off, and does not send the cancellation when turned back on', async () => {
+    await save('notification_emails_enabled', 'false')
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER })
+    await cancelHearing(bill, uid, WEDNESDAY)
+    await run()
+    await save('notification_emails_enabled', 'true')
+    await run(LATER)
+    expect(sent()).toEqual([])
+  })
+
+  it('on a demo instance sends nothing', async () => {
+    const bill = await prioritizedBill()
+    const uid = await seedHearing(bill, WEDNESDAY, { recorded: EARLIER })
+    await cancelHearing(bill, uid, WEDNESDAY)
+    await run(NOW, { ...env, DEMO_MODE: 'true' })
+    expect(sent()).toEqual([])
   })
 })
