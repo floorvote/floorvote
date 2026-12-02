@@ -52,6 +52,12 @@ export interface RateLimitedFetchOptions {
    * its budget, and its caller retries through the queue.
    */
   retryTransient?: boolean
+  /**
+   * Return a 429 as it came, with no wait and no retry, for a caller that
+   * does its own waiting (providers/govinfo/retry.ts). Without it a 429 is
+   * retried here, and thrown once retries are exhausted.
+   */
+  return429?: boolean
 }
 
 interface TokenBucket {
@@ -152,7 +158,7 @@ export async function rateLimitedFetch(
       attempt--
       continue
     }
-    if (res.status !== 429) return res
+    if (res.status !== 429 || opts.return429) return res
 
     if (attempt >= maxRetries) {
       throw new Error(`Rate limited (429): giving up after ${attempt} retries`)

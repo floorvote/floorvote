@@ -1,4 +1,4 @@
-import { rateLimitedFetch } from '../sdk'
+import { fetchWithRetry } from './retry'
 import { parseHistoricalMembers, parseHouseRollCall, parseSenateMembers, parseSenateRollCall, type RecordedVote, type RollCall } from './rollcalls'
 import { readZip } from './zip'
 
@@ -67,7 +67,7 @@ export async function readBillStatusZip(
 ): Promise<{ found: boolean; entries: number; modified: string | null }> {
   const url = billStatusZipUrl(congress, type)
   try {
-    const res = await rateLimitedFetch(url, { headers: { Accept: 'application/zip' } },
+    const res = await fetchWithRetry(url, { headers: { Accept: 'application/zip' } },
       { ratePerSec: GOVINFO_RATE_PER_SEC, bucketKey: 'govinfo', onRequest })
     if (res.status === 404) {
       await res.body?.cancel().catch(() => {})
@@ -122,7 +122,7 @@ export async function readBillStatusListing(
 ): Promise<{ files: ListedBillFile[]; zipModified: string | null }> {
   const url = billStatusListingUrl(congress, type)
   try {
-    const res = await rateLimitedFetch(url, { headers: { Accept: 'application/json' } },
+    const res = await fetchWithRetry(url, { headers: { Accept: 'application/json' } },
       { ratePerSec: GOVINFO_RATE_PER_SEC, bucketKey: 'govinfo', onRequest })
     if (res.status !== 200) {
       await res.body?.cancel().catch(() => {})
@@ -180,7 +180,7 @@ export async function fetchBillStatusFile(
 ): Promise<string> {
   const url = billStatusFileUrl(congress, type, number)
   try {
-    const res = await rateLimitedFetch(url, { headers: { Accept: 'application/xml' } },
+    const res = await fetchWithRetry(url, { headers: { Accept: 'application/xml' } },
       { ratePerSec: GOVINFO_RATE_PER_SEC, bucketKey: 'govinfo', onRequest })
     if (res.status !== 200) {
       await res.body?.cancel().catch(() => {})
@@ -238,7 +238,7 @@ const fresh = <T>(k: Kept<T> | null | undefined): k is Kept<T> => !!k && Date.no
 async function fetchText(url: string, accept: string, bucketKey: string, what: string, onRequest?: () => void): Promise<string> {
   try {
     // A redirect isn't followed: an answer of 30x is no 200, so one off the host that was asked fails closed.
-    const res = await rateLimitedFetch(url, { headers: { Accept: accept }, redirect: 'manual' },
+    const res = await fetchWithRetry(url, { headers: { Accept: accept }, redirect: 'manual' },
       { ratePerSec: ROLL_CALL_RATE_PER_SEC, bucketKey, onRequest })
     if (res.status !== 200) {
       await res.body?.cancel().catch(() => {})
