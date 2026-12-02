@@ -133,6 +133,7 @@ describe('a posted meeting whose agenda names a priority bill', () => {
     await run(new Date('2026-12-04T07:00:00Z'))
     expect(sent()).toEqual([])
     resetMail()
+    await db().delete(associationConfig).where(eq(associationConfig.key, 'last_hearing_alert_at'))
     await postedMeeting({ when: tuesday, timezone: 'America/New_York' }, { type: 'added', when: tuesday, recorded: at })
     await run(new Date('2026-12-04T07:00:00Z'))
     expect(sentTo()).toEqual(bothAlerted)

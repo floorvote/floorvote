@@ -1,6 +1,7 @@
 import { and, eq, exists, inArray, ne, sql } from 'drizzle-orm'
-import { associationConfig, bills, calendarEvents, feedEvents, sessions, users } from '../db/schema'
+import { associationConfig, bills, bodyEventChanges, calendarEventBills, calendarEvents, feedEvents, sessions, users } from '../db/schema'
 import { prioritizedBillEntry, billEntryGroupKey } from './calendarVisibility'
+import { groupHasPriority } from './teamFields'
 import { notificationEmailsEnabled } from './notificationEmails'
 import { resolveAssocName, senderFor, unsubscribeHeaders } from './email'
 import { toDbTs } from './dbTime'
@@ -12,7 +13,7 @@ import { PRODUCT_NAME } from '../../../shared/brand'
 import { billUrl } from '../../../shared/sessionSlug'
 
 /**
- * Short-notice hearing alerts (#1074, #1075). Each hour, a member with the week ahead
+ * Short-notice hearing alerts (#1074, #1075, #1076). Each hour, a member with the week ahead
  * switch on gets one email listing every hearing on a bill the team's calendar
  * shows that was first recorded since the last run and starts before the end of
  * the second business day after it was recorded, every hearing moved into, within, or
@@ -117,6 +118,12 @@ async function movedFrom(db: AppDb, e: { eventId: string; billId: string; record
   return was.date ? { date: was.date, time: was.time } : null
 }
 
+/** A time zone name the runtime knows, else null. */
+function validZone(zone: string | null): string | null {
+  if (!zone) return null
+  try { new Intl.DateTimeFormat('en-CA', { timeZone: zone }); return zone } catch { return null }
+}
+
 /** A hearing's start as a sortable string; a date with no time starts at midnight. */
 const startKey = (s: { date: string; time: string | null }) => `${s.date} ${hearingClock(s.time) ?? '00:00:00'}`
 
@@ -150,6 +157,9 @@ export type HearingAlertsResult = { recipients: number; sent: number; failed: nu
  * sent again. A permanent failure (a bad or suppressed address) isn't retried.
  * With the admin's switch off, the cursor moves and nothing is sent, so turning
  * it back on sends nothing stale. Never runs on a demo.
+ *
+ * A posted meeting (a body event) follows the same rules, read from the `body_event_changes` rows the body event sync
+ * writes, in the meeting's own time zone, when its agenda names a bill the calendar shows (see below).
  *
  * Nothing claims the window before sending: two runs at once (a duplicated cron
  * fire) would both send. That errs toward a duplicate over a lost alert, as does
@@ -215,8 +225,11 @@ export async function runHearingAlerts(env: Env, db: AppDb, opts: { now?: Date }
     .all()
 
   const fallbackZone = env.CALENDAR_DEFAULT_TZ || 'America/New_York'
+  type BillRef = AlertHearing['bills'][number]
   type Entry = {
-    row: (typeof rows)[number]; zone: string; uid: string; date: string; time: string | null
+    /** When the change was recorded, and its order among changes recorded at the same time. */
+    recordedAt: string; rowid: number
+    zone: string; uid: string; date: string; time: string | null
     kind: 'added' | 'moved' | 'cancelled'
     /** Shown while its hearing stands and hasn't started (a cancellation is shown by its own event). */
     listed: boolean
@@ -224,41 +237,107 @@ export async function runHearingAlerts(env: Env, db: AppDb, opts: { now?: Date }
     alertable: boolean
     /** For a move: the date and time it moved from. */
     from?: { date: string; time: string | null }
+    /** What the entry shows, and the bills it names: one for a bill's hearing, the agenda's prioritized bills for a posted meeting. */
+    show: { kind: string | null; description: string | null; location: string | null }
+    bills: BillRef[]
+    /** Entries with the same group are the same real meeting: a bill's hearings by the calendar's grouping, a posted meeting by its uid. */
+    group: string
+  }
+  const billRef = (r: { billId: string; billNumber: string; state: string | null; session: string | null; sessionSlug: string | null }): BillRef => ({
+    id: r.billId, billNumber: r.billNumber, state: r.state,
+    href: `${env.APP_URL}${encodeURI(billUrl({ id: r.billId, state: r.state, session: r.session, sessionSlug: r.sessionSlug, billNumber: r.billNumber }))}`,
+  })
+  /**
+   * What one recorded change of a hearing or posted meeting comes to, or null when it alerts no one. `row` is the
+   * calendar row as it is now, `said` the date and time the change recorded, and `moved` (a move's) where it moved from.
+   */
+  const classify = (c: { type: 'added' | 'moved' | 'cancelled'; recordedAt: string; zone: string; row: { uid: string; status: string; date: string | null; time: string | null }; said: Start; moved: Start | null }):
+    Pick<Entry, 'kind' | 'date' | 'time' | 'listed' | 'alertable' | 'from'> | null => {
+    const { row, said, moved, zone } = c
+    const recordedAt = fromDbTs(c.recordedAt)
+    const inWindow = (s: Start) => inAlertWindow({ recordedAt, date: s.date, time: s.time, state: null }, zone)
+    const notStarted = (s: { date: string; time: string | null }) => hasNotStarted(s.date, hearingClock(s.time), localParts(nowDate, zone))
+    if (c.type === 'cancelled') {
+      // The row is cancelled now, so the date and time it had are the event's own.
+      if (row.status !== 'cancelled' || !said.date || !inWindow(said) || !notStarted({ date: said.date, time: said.time })) return null
+      return { kind: 'cancelled', listed: true, alertable: false, date: said.date, time: hearingClock(said.time) }
+    }
+    if (c.type === 'moved') {
+      // A move alerts when its date or time changed and the hearing started inside the window before or after it: into
+      // the window, within it, or out of it. A change of place or description alone, or a move wholly outside, doesn't.
+      if (!said.date || !moved?.date || startKey({ date: said.date, time: said.time }) === startKey({ date: moved.date, time: moved.time })) return null
+      const was = inWindow(moved)
+      const now = inWindow(said)
+      if (!was && !now) return null
+      // Listed where the row is now, as an added entry is: an older delivery's event can name a time the hearing has left.
+      return {
+        kind: 'moved', date: row.date!, time: hearingClock(row.time), from: { date: moved.date, time: hearingClock(moved.time) },
+        listed: row.status !== 'cancelled' && notStarted({ date: row.date!, time: row.time }),
+        // The first the member hears of the hearing, if it was outside the window before.
+        alertable: now && !was,
+      }
+    }
+    // Judged by the row as it is now. A hearing cancelled since still counts as alerted, which a cancellation in the same window is judged against.
+    const alertable = inWindow(row)
+    return { kind: 'added', date: row.date!, time: hearingClock(row.time), alertable, listed: alertable && row.status !== 'cancelled' && notStarted({ date: row.date!, time: row.time }) }
   }
   const entries: Entry[] = []
   for (const row of rows) {
     const zone = zoneFor(row.state || env.STATE || null, fallbackZone)
-    const recordedAt = fromDbTs(row.recordedAt)
     const said = parseEventMeta(row.metadata)
-    const inWindow = (s: Start) => inAlertWindow({ recordedAt, date: s.date, time: s.time, state: null }, zone)
-    const notStarted = (s: { date: string; time: string | null }) => hasNotStarted(s.date, hearingClock(s.time), localParts(nowDate, zone))
-    if (row.type === 'hearing_cancelled') {
-      // The row is cancelled now, so the date and time it had are the event's own.
-      if (row.status !== 'cancelled' || !said.date || !inWindow(said) || !notStarted({ date: said.date, time: said.time })) continue
-      entries.push({ row, zone, uid: row.uid, kind: 'cancelled', listed: true, alertable: false, date: said.date, time: hearingClock(said.time) })
-    } else if (row.type === 'hearing_changed') {
-      // A move alerts when its date or time changed and the hearing started inside the window before or after it: into
-      // the window, within it, or out of it. A change of place or description alone, or a move wholly outside, doesn't.
-      const from = await movedFrom(db, row, said)
-      if (!said.date || !from?.date || startKey({ date: said.date, time: said.time }) === startKey({ date: from.date, time: from.time })) continue
-      const was = inWindow(from)
-      const now = inWindow(said)
-      if (!was && !now) continue
-      // Listed where the row is now, as an added entry is: an older delivery's event can name a time the hearing has left.
-      entries.push({
-        row, zone, uid: row.uid, kind: 'moved', date: row.date!, time: hearingClock(row.time), from: { date: from.date, time: hearingClock(from.time) },
-        listed: row.status !== 'cancelled' && notStarted({ date: row.date!, time: row.time }),
-        // The first the member hears of the hearing, if it was outside the window before.
-        alertable: now && !was,
-      })
-    } else {
-      // Judged by the row as it is now. A hearing cancelled since still counts as alerted, which a cancellation in the same window is judged against.
-      const alertable = inWindow(row)
-      entries.push({
-        row, zone, uid: row.uid, kind: 'added', date: row.date!, time: hearingClock(row.time), alertable,
-        listed: alertable && row.status !== 'cancelled' && notStarted({ date: row.date!, time: row.time }),
-      })
+    const type = row.type === 'hearing_cancelled' ? 'cancelled' : row.type === 'hearing_changed' ? 'moved' : 'added'
+    const e = classify({ type, recordedAt: row.recordedAt, zone, row, said, moved: type === 'moved' ? await movedFrom(db, row, said) : null })
+    if (!e) continue
+    entries.push({
+      ...e, recordedAt: row.recordedAt, rowid: row.eventRowid, zone, uid: row.uid,
+      show: { kind: row.kind, description: row.description, location: row.location }, bills: [billRef(row)],
+      group: billEntryGroupKey({ kind: row.kind, date: e.date, time: e.time, description: row.description, location: row.location }),
+    })
+  }
+
+  // Posted meetings (#1076): a body event writes no feed event, so the sync's body_event_changes rows stand in for
+  // them. A meeting alerts when its agenda names a bill whose entry the calendar shows (a bill with a priority, or in a
+  // group with one), and the instance's event rules haven't hidden it: a meeting shown only through an admin's
+  // committee filter never does. Its bills are those prioritized ones. A bill's own hearing that the meeting covers is
+  // no entry here (prioritizedBillEntry), so the meeting is listed once.
+  const bodyRows = recipients.length === 0 ? [] : await db
+    .select({
+      rowid: sql<number>`${bodyEventChanges}.rowid`, type: bodyEventChanges.type, recordedAt: bodyEventChanges.createdAt,
+      changeDate: bodyEventChanges.date, changeTime: bodyEventChanges.time, prevDate: bodyEventChanges.prevDate, prevTime: bodyEventChanges.prevTime,
+      eventId: calendarEvents.id, uid: calendarEvents.uid, status: calendarEvents.status, date: calendarEvents.date, time: calendarEvents.time,
+      location: calendarEvents.location, description: calendarEvents.description, kind: calendarEvents.kind, timezone: calendarEvents.timezone,
+    })
+    .from(bodyEventChanges)
+    .innerJoin(calendarEvents, and(eq(calendarEvents.uid, bodyEventChanges.eventUid), eq(calendarEvents.source, 'body')))
+    .where(and(
+      sql`datetime(${bodyEventChanges.createdAt}) > datetime(${earliest})`,
+      sql`datetime(${bodyEventChanges.createdAt}) <= datetime(${bound})`,
+      sql`${calendarEvents.ruleMatch} IS NOT 0`,
+    ))
+    .orderBy(calendarEvents.date, calendarEvents.time, calendarEvents.uid)
+    .all()
+  const agenda = new Map<string, BillRef[]>()
+  const eventIds = [...new Set(bodyRows.map(r => r.eventId))]
+  for (let i = 0; i < eventIds.length; i += 80) {
+    for (const r of await db
+      .select({ eventId: calendarEventBills.eventId, billId: bills.id, billNumber: bills.billNumber, state: bills.state, session: bills.session, sessionSlug: bills.sessionSlug })
+      .from(calendarEventBills)
+      .innerJoin(bills, eq(bills.id, calendarEventBills.billId))
+      .where(and(inArray(calendarEventBills.eventId, eventIds.slice(i, i + 80)), groupHasPriority(bills)))
+      .orderBy(bills.billNumber).all()) {
+      agenda.set(r.eventId, [...(agenda.get(r.eventId) ?? []), billRef(r)])
     }
+  }
+  for (const r of bodyRows) {
+    const named = agenda.get(r.eventId)
+    if (!named?.length) continue
+    const zone = validZone(r.timezone) ?? zoneFor(env.STATE || null, fallbackZone)
+    const e = classify({
+      type: r.type, recordedAt: r.recordedAt, zone, row: r, said: { date: r.changeDate, time: r.changeTime },
+      moved: r.prevDate ? { date: r.prevDate, time: r.prevTime } : null,
+    })
+    if (!e) continue
+    entries.push({ ...e, recordedAt: r.recordedAt, rowid: r.rowid, zone, uid: r.uid, show: { kind: r.kind, description: r.description, location: r.location }, bills: named, group: `meeting|${r.uid}` })
   }
 
   // Each recipient's hearings: those recorded in their window, one entry per real
@@ -269,35 +348,32 @@ export async function runHearingAlerts(env: Env, db: AppDb, opts: { now?: Date }
   // - A hearing added in the window is listed as new, with its details as they are now, so a move in the same window adds nothing.
   // - A hearing moved more than once in the window is listed once, from where it was when the window began to where it is now, and not at all if that is the same place.
   const hearingsFor = (from: string): AlertHearing[] => {
-    const mine = entries.filter(e => fromDbTs(e.row.recordedAt) > fromDbTs(from))
+    const mine = entries.filter(e => fromDbTs(e.recordedAt) > fromDbTs(from))
     const unsent = new Set(mine.filter(e => e.kind !== 'cancelled' && e.alertable).map(e => e.uid))
     const addedHere = new Set(mine.filter(e => e.kind === 'added' && e.listed).map(e => e.uid))
     const latestMove = new Map<string, Entry>()
     const firstMove = new Map<string, Entry>()
     for (const e of [...mine].filter(e => e.kind === 'moved').sort((a, b) =>
-      a.row.recordedAt.localeCompare(b.row.recordedAt) || a.row.eventRowid - b.row.eventRowid)) {
+      a.recordedAt.localeCompare(b.recordedAt) || a.rowid - b.rowid)) {
       latestMove.set(e.uid, e)
       if (!firstMove.has(e.uid)) firstMove.set(e.uid, e)
     }
     const byMeeting = new Map<string, AlertHearing>()
     for (const e of mine) {
-      const { row: r } = e
       if (!e.listed) continue
       if (e.kind === 'cancelled' && unsent.has(e.uid)) continue
       if (e.kind === 'moved' && (addedHere.has(e.uid) || latestMove.get(e.uid) !== e)) continue
       const origin = e.kind === 'moved' ? firstMove.get(e.uid)!.from! : undefined
       // Moved and moved back, or an older event after a newer one: the hearing is where the member was told it was.
       if (origin && startKey(origin) === startKey({ date: e.date, time: e.time })) continue
-      const key = `${e.kind}|${origin ? startKey(origin) : ''}|${billEntryGroupKey({ kind: r.kind, date: e.date, time: e.time, description: r.description, location: r.location })}`
+      const key = `${e.kind}|${origin ? startKey(origin) : ''}|${e.group}`
       let h = byMeeting.get(key)
       if (!h) {
-        h = { date: e.date, time: e.time, location: r.location, description: r.description, kind: r.kind, zone: e.zone, bills: [],
+        h = { date: e.date, time: e.time, location: e.show.location, description: e.show.description, kind: e.show.kind, zone: e.zone, bills: [],
           ...(e.kind === 'cancelled' ? { cancelled: true } : {}), ...(origin ? { movedFrom: origin } : {}) }
         byMeeting.set(key, h)
       }
-      if (!h.bills.some(b => b.id === r.billId)) {
-        h.bills.push({ id: r.billId, billNumber: r.billNumber, state: r.state, href: `${env.APP_URL}${encodeURI(billUrl({ id: r.billId, state: r.state, session: r.session, sessionSlug: r.sessionSlug, billNumber: r.billNumber }))}` })
-      }
+      for (const b of e.bills) if (!h.bills.some(x => x.id === b.id)) h.bills.push(b)
     }
     return [...byMeeting.values()]
   }

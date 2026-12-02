@@ -1,5 +1,5 @@
-import { and, eq, gte, inArray, isNotNull, lte } from 'drizzle-orm'
-import { associationConfig, bills, calendarEventBills, calendarEvents } from '../db/schema'
+import { and, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm'
+import { associationConfig, bills, bodyEventChanges, calendarEventBills, calendarEvents } from '../db/schema'
 import { centralFetch } from './centralFetch'
 import { hearingUid } from './hearingUid'
 import { nowDb } from './dbTime'
@@ -33,6 +33,10 @@ import type { AppDb, Env } from '../types'
  * events asks every hour like any other, so a state claimed after the
  * instance's first sync shows its events within the hour. That costs one
  * central call an hour.
+ *
+ * Each new, moved, or cancelled event also writes a row in body_event_changes
+ * (a body event writes no feed event), which the hourly short-notice alert job
+ * reads (lib/hearingAlerts.ts, #1076). Rows older than a month are deleted.
  *
  * It also brings the attribution of the providers those states come from
  * (`data_attribution`, which GET /config serves for the footer's data credit),
@@ -252,11 +256,17 @@ async function reconcileBodyEvents(
   const result: BodyEventSyncResult = { upserted: 0, cancelled: 0, removed: 0, covered: 0 }
   const incoming = new Map(events.map(e => [e.uid, e]))
 
-  type Existing = { id: string; uid: string; sequence: number; eventHash: string | null; status: string; source: string; kind: string | null; ruleFacets: string | null }
+  type Existing = { id: string; uid: string; sequence: number; eventHash: string | null; status: string; source: string; kind: string | null; ruleFacets: string | null; date: string | null; time: string | null }
   const cols = {
     id: calendarEvents.id, uid: calendarEvents.uid, sequence: calendarEvents.sequence, eventHash: calendarEvents.eventHash,
     status: calendarEvents.status, source: calendarEvents.source, kind: calendarEvents.kind, ruleFacets: calendarEvents.ruleFacets,
+    date: calendarEvents.date, time: calendarEvents.time,
   }
+  // What the short-notice alert job reads (#1076). An event taken over from a fork's own rows is not news.
+  const note = (uid: string, type: 'added' | 'moved' | 'cancelled', at: { date: string | null; time: string | null }, from?: { date: string | null; time: string | null }) =>
+    db.insert(bodyEventChanges).values({
+      id: crypto.randomUUID(), eventUid: uid, type, date: at.date, time: at.time, prevDate: from?.date ?? null, prevTime: from?.time ?? null, createdAt: now,
+    })
   const existing = new Map<string, Existing>()
   for (const r of await db.select(cols).from(calendarEvents)
     .where(and(eq(calendarEvents.source, 'body'), gte(calendarEvents.date, from), lte(calendarEvents.date, to))).all()) existing.set(r.uid, r)
@@ -290,6 +300,7 @@ async function reconcileBodyEvents(
     if (!prior) {
       id = crypto.randomUUID()
       await db.insert(calendarEvents).values({ id, uid: e.uid, sequence: 0, createdAt: now, ...values })
+      await note(e.uid, 'added', e)
       result.upserted++
     } else {
       id = prior.id
@@ -298,6 +309,11 @@ async function reconcileBodyEvents(
       if (bump || prior.source !== 'body' || prior.kind !== e.kind || prior.ruleFacets !== values.ruleFacets) {
         await db.update(calendarEvents).set({ ...values, sequence: bump ? prior.sequence + 1 : prior.sequence })
           .where(eq(calendarEvents.id, id))
+      }
+      if (prior.source === 'body') {
+        if (status === 'cancelled' && prior.status !== 'cancelled') await note(e.uid, 'cancelled', prior)
+        else if (status === 'confirmed' && prior.status === 'cancelled') await note(e.uid, 'added', e)
+        else if (status === 'confirmed' && (prior.date !== e.date || prior.time !== e.time)) await note(e.uid, 'moved', e, prior)
       }
       if (bump) {
         if (status === 'cancelled') result.cancelled++
@@ -318,9 +334,12 @@ async function reconcileBodyEvents(
   if (anyBodyEvents) {
     for (const r of missing.filter(m => m.status !== 'cancelled')) {
       await db.update(calendarEvents).set({ status: 'cancelled', sequence: r.sequence + 1, updatedAt: now }).where(eq(calendarEvents.id, r.id))
+      await note(r.uid, 'cancelled', r)
       result.cancelled++
     }
   }
+
+  await db.delete(bodyEventChanges).where(sql`datetime(${bodyEventChanges.createdAt}) < datetime('now', '-30 days')`)
 
   // A cover clears when its event is removed, or missing and so just cancelled
   // here: a bill entry stays hidden only behind an event central still sends.
