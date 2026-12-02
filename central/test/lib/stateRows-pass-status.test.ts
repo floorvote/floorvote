@@ -92,7 +92,14 @@ describe('loadStateRows: the last pass\'s time, status, and error', () => {
   })
 })
 
+// Staleness is the health rule (lib/syncHealth.ts), which looks only at states an active tenant covers.
+const coverLims = () => db().insert(schema.tenants).values({
+  tenantId: 'cov', name: 'Tenant cov', stateCoverage: JSON.stringify([LIMS_STATE]), active: true, apiUrl: 'http://cov',
+} as any)
+
 describe('loadStateRows: a failed pass is not a read', () => {
+  beforeEach(coverLims)
+
   it('keeps the last read at the last session stamp and the state stale, when only failures are logged', async () => {
     await session(1, LIMS_STATE, 'lims', { lastSyncedAt: null })
     await pass(1, LIMS_STATE, '2026-10-14 13:00:00', { status: 'failed', error: 'boom', billsChecked: 0 })

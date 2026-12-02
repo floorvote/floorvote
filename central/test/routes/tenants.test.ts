@@ -102,6 +102,72 @@ describe('POST /tenants/reprocess/:tenantId — targeted billIds', () => {
   })
 })
 
+// D1 binds at most 100 parameters per statement, and the tenant id takes one of them.
+describe('POST /tenants/reprocess/:tenantId — more ids than one statement can bind', () => {
+  /** Links `count` bills (ids 1000..) to tenant `ri`, each with a hearing, a few rows per statement. */
+  async function seedMany(count: number) {
+    const db = drizzle(env.DB, { schema })
+    const ids = Array.from({ length: count }, (_, i) => 1000 + i)
+    const stmts: any[] = []
+    for (const id of ids) {
+      stmts.push(
+        db.insert(schema.bills).values({ billId: id, sessionId: 1, state: 'RI', stateId: 44, billNumber: `H${id}`, title: `Bill ${id}`, changeHash: `h${id}`, status: 1 }),
+        db.insert(schema.billTenants).values({ billId: id, tenantId: 'ri', matchType: 'keyword' }),
+        db.insert(schema.billCalendar).values({ id: `c${id}`, billId: id, typeId: 1, type: 'Hearing', date: '2026-06-04', time: '14:00:00', location: 'R35', description: 'Cmte', eventHash: `e${id}` }),
+      )
+    }
+    for (let i = 0; i < stmts.length; i += 90) await db.batch(stmts.slice(i, i + 90) as [any, ...any[]])
+    return ids
+  }
+  const post = (env2: any, billIds: number[]) => app.fetch(
+    new Request('http://central/api/tenants/reprocess/ri', { method: 'POST', headers: AUTH, body: JSON.stringify({ billIds }) }), env2)
+
+  it('queues all 150 ids of a targeted reprocess, each with its calendar block', async () => {
+    const ids = await seedMany(150)
+    const { env2, sent } = queueEnv()
+    const res = await post(env2, ids)
+    expect(res.status).toBe(200)
+    expect((await res.json() as any).queued).toBe(150)
+    expect(sent.map(m => m.billId).sort()).toEqual(ids.map(id => `legiscan:${id}`).sort())
+    expect(sent.every(m => m.calendar?.events?.length === 1)).toBe(true)
+  })
+
+  it('queues exactly 100 ids, the edge of one chunk', async () => {
+    const ids = await seedMany(100)
+    const { env2, sent } = queueEnv()
+    const res = await post(env2, ids)
+    expect(res.status).toBe(200)
+    expect(sent).toHaveLength(100)
+  })
+
+  it('queues 101 ids, one past a chunk', async () => {
+    const ids = await seedMany(101)
+    const { env2, sent } = queueEnv()
+    expect((await post(env2, ids)).status).toBe(200)
+    expect(sent).toHaveLength(101)
+  })
+
+  it('queues 250 ids, and skips the ones the tenant is not linked to', async () => {
+    const ids = await seedMany(250)
+    const { env2, sent } = queueEnv()
+    const res = await post(env2, [...ids, 900001, 900002, 900003])
+    expect(res.status).toBe(200)
+    expect((await res.json() as any).queued).toBe(250)
+    expect(sent).toHaveLength(250)
+    expect(sent.some(m => m.billId === 'legiscan:900001')).toBe(false)
+  })
+
+  it('does not queue another tenant\'s bills among many ids', async () => {
+    const ids = await seedMany(120)
+    const db = drizzle(env.DB, { schema })
+    await db.update(schema.billTenants).set({ tenantId: 'nj' }).where(eq(schema.billTenants.billId, 1000))
+    const { env2, sent } = queueEnv()
+    expect((await post(env2, ids)).status).toBe(200)
+    expect(sent).toHaveLength(119)
+    expect(sent.some(m => m.billId === 'legiscan:1000')).toBe(false)
+  })
+})
+
 describe('POST /tenants/reprocess/:tenantId — dynamic delivery (no static binding)', () => {
   afterEach(() => vi.restoreAllMocks())
 
@@ -611,6 +677,28 @@ describe('POST /tenants/fetch-bills/:tenantId — fetch bills without tracking t
       const res = await post(env2, [601])
       expect((await res.json() as any).queued).toBe(1)
       expect(sent).toEqual([{ billId: 601, queuedBy: 'legiscan' }])
+    })
+
+    it('fetches 150 such bills in one ask without a D1 parameter error, stamping each one asked for', async () => {
+      await seedLinked()
+      const db = drizzle(env.DB, { schema })
+      const ids = Array.from({ length: 150 }, (_, i) => 2000 + i)
+      const stmts: any[] = []
+      for (const id of ids) {
+        stmts.push(
+          db.insert(schema.bills).values({ billId: id, sessionId: 1, state: 'RI', stateId: 44, billNumber: `H${id}`, title: `T${id}`, changeHash: 'h1', detailHash: 'h0', status: 1 }),
+          db.insert(schema.billTenants).values({ billId: id, tenantId: 'ri', matchType: null }),
+          db.insert(schema.billTexts).values({ docId: id, billId: id, date: '2026-01-01', type: 'Introduced' }),
+        )
+      }
+      for (let i = 0; i < stmts.length; i += 90) await db.batch(stmts.slice(i, i + 90) as [any, ...any[]])
+      const { env2, sent } = ingestorEnv()
+      const res = await post(env2, ids)
+      expect(res.status).toBe(200)
+      expect((await res.json() as any).queued).toBe(150)
+      expect(sent).toHaveLength(150)
+      const stamped = await env.DB.prepare('SELECT COUNT(*) AS n FROM bills WHERE bill_id >= 2000 AND texts_requested_at IS NOT NULL').first<{ n: number }>()
+      expect(stamped!.n).toBe(150)
     })
 
     it('is still held off for a day after its last fetch', async () => {

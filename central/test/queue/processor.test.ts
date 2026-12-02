@@ -1094,6 +1094,87 @@ describe('match provenance fan-out', () => {
 })
 
 
+// A forced analysis is asked on behalf of an instance the bill matches (a
+// promotion, a bulk seed). The bill's other linked instances still get the
+// delivery, but not the force: on one the bill didn't match, a force runs the
+// model on a bill nobody there tracks, or, while the bill has no text yet,
+// records an attempt its AI heal retries to the cap and then reports as
+// stalled for good.
+describe('forced analysis fan-out', () => {
+  async function linkTenants(db: ReturnType<typeof drizzle>, links: Record<string, 'keyword' | 'manual' | null>) {
+    await db.insert(schema.sessions).values({
+      sessionId: 2154, state: 'WI', stateId: 50,
+      yearStart: 2025, yearEnd: 2026,
+      sessionName: '2025-2026 Regular', sessionTitle: '2025-2026 Regular', sessionTag: '',
+      prefile: 0, sineDie: 0, prior: 0, special: 0,
+    })
+    const queues: Record<string, { send: ReturnType<typeof vi.fn>; sendBatch: ReturnType<typeof vi.fn> }> = {}
+    const bindings: Record<string, unknown> = {}
+    for (const [tenantId, matchType] of Object.entries(links)) {
+      await db.insert(schema.tenants).values({ tenantId, name: tenantId, stateCoverage: '["WI"]', active: true })
+      await db.insert(schema.billTenants).values({ billId: 9001, tenantId, matchType })
+      queues[tenantId] = { send: vi.fn().mockResolvedValue(undefined), sendBatch: vi.fn() }
+      bindings[tenantQueueBindingName(tenantId)] = queues[tenantId]
+    }
+    return { e: { ...makeEnv(), ...bindings }, queues }
+  }
+  const sentTo = (q: { send: ReturnType<typeof vi.fn> }) => q.send.mock.calls[0][0]
+
+  it('forces the analysis only where the bill matches, on the skip-fetch path', async () => {
+    const db = drizzle(env.DB, { schema })
+    const { e, queues } = await linkTenants(db, { 'prov-a': 'manual', 'prov-b': null, 'prov-c': 'keyword' })
+
+    await processIngestorQueue(makeBatch(9001, { skipFetch: true, forceAI: true }), e, db)
+
+    expect(sentTo(queues['prov-a']).forceAI).toBe(true)
+    expect(sentTo(queues['prov-b']).forceAI).toBe(false)
+    expect(sentTo(queues['prov-c']).forceAI).toBe(true)
+  })
+
+  it('forces the analysis only where the bill matches, on the full ingest path', async () => {
+    const db = drizzle(env.DB, { schema })
+    const { e, queues } = await linkTenants(db, { 'prov-a': 'manual', 'prov-b': null })
+    vi.mocked(legiscan.getBill).mockResolvedValue(buildFixtureBill())
+
+    await processIngestorQueue(makeBatch(9001, { forceAI: true }), e, db)
+
+    expect(sentTo(queues['prov-a']).forceAI).toBe(true)
+    expect(sentTo(queues['prov-b']).forceAI).toBe(false)
+  })
+
+  it('still delivers the bill, with its null match type, to the instance it did not match', async () => {
+    const db = drizzle(env.DB, { schema })
+    const { e, queues } = await linkTenants(db, { 'prov-a': 'manual', 'prov-b': null })
+
+    await processIngestorQueue(makeBatch(9001, { skipFetch: true, forceAI: true }), e, db)
+
+    expect(queues['prov-b'].send).toHaveBeenCalledTimes(1)
+    expect(sentTo(queues['prov-b']).matchType).toBeNull()
+    expect(sentTo(queues['prov-b']).billId).toBe(sentTo(queues['prov-a']).billId)
+  })
+
+  it('keeps a metadata force for every linked instance', async () => {
+    const db = drizzle(env.DB, { schema })
+    const { e, queues } = await linkTenants(db, { 'prov-a': 'keyword', 'prov-b': null })
+
+    await processIngestorQueue(makeBatch(9001, { skipFetch: true, forceMetadata: true, forceAI: true }), e, db)
+
+    expect(sentTo(queues['prov-a']).forceMetadata).toBe(true)
+    expect(sentTo(queues['prov-b']).forceMetadata).toBe(true)
+    expect(sentTo(queues['prov-b']).forceAI).toBe(false)
+  })
+
+  it('forces nothing when the message asks for no force', async () => {
+    const db = drizzle(env.DB, { schema })
+    const { e, queues } = await linkTenants(db, { 'prov-a': 'keyword', 'prov-b': null })
+
+    await processIngestorQueue(makeBatch(9001, { skipFetch: true }), e, db)
+
+    expect(sentTo(queues['prov-a']).forceAI).toBe(false)
+    expect(sentTo(queues['prov-b']).forceAI).toBe(false)
+  })
+})
+
 // A document whose provider hash changed under the same doc id (#603). The
 // hash is what instances compare a claim source's pin with, and an instance
 // refetches a bill only when its `updated_at` moved, so a hash change alone

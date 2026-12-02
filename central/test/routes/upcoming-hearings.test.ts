@@ -136,4 +136,41 @@ describe('GET /tenants/:tenantId/upcoming-hearings', () => {
     const body = await res.json() as any[]
     expect(body.find(h => h.eventHash === 'eh-other')).toBeUndefined()
   })
+
+  it('scopes to 150 billIds without a D1 parameter error, returning only the linked ones', async () => {
+    await seed()
+    const ids = Array.from({ length: 150 }, (_, i) => i + 1)
+    const res = await app.request(
+      `/api/tenants/t1/upcoming-hearings?billIds=${ids.join(',')}`,
+      { headers: { 'x-admin-secret': 'test-secret' } },
+      env,
+    )
+    expect(res.status).toBe(200)
+    const body = await res.json() as any[]
+    expect(body.map(b => b.eventHash)).toEqual(['eh-today', 'eh-future'])
+  })
+
+  it('scopes to exactly the 1000-id cap', async () => {
+    await seed()
+    const ids = Array.from({ length: 1200 }, (_, i) => i + 1)
+    const res = await app.request(
+      `/api/tenants/t1/upcoming-hearings?billIds=${ids.join(',')}`,
+      { headers: { 'x-admin-secret': 'test-secret' } },
+      env,
+    )
+    expect(res.status).toBe(200)
+    expect((await res.json() as any[]).map(b => b.eventHash)).toEqual(['eh-today', 'eh-future'])
+  })
+
+  it('still excludes a linked bill that is not among 150 scoped ids', async () => {
+    await seed()
+    const ids = Array.from({ length: 150 }, (_, i) => i + 1000)
+    const res = await app.request(
+      `/api/tenants/t1/upcoming-hearings?billIds=${ids.join(',')}`,
+      { headers: { 'x-admin-secret': 'test-secret' } },
+      env,
+    )
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual([])
+  })
 })
