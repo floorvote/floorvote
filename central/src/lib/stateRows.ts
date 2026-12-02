@@ -244,7 +244,8 @@ export async function loadStateRows(db: Db, env: Env, now: Date = new Date()): P
         override: active.some(s => s.fullSyncHoursEt !== null || s.rawSyncHoursEt !== null),
         lastRead,
         nextRead: nextRead(active, provider, snapshot, now),
-        stale: !lastRead || now.getTime() - new Date(lastRead).getTime() > STALE_MS,
+        // Only a state with a live session can miss a read.
+        stale: active.length > 0 && (!lastRead || now.getTime() - new Date(lastRead).getTime() > STALE_MS),
         lastPass: pass ? { at: iso(pass.synced_at), status: pass.status, error: pass.error, billsChecked: pass.bills_checked, billsChanged: pass.bills_changed, billsQueued: pass.bills_queued } : null,
       },
       waitingFirstIngest: waiting.get(state) ?? 0,

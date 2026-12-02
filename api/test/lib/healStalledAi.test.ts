@@ -115,7 +115,7 @@ describe('healStalledAiBills selection', () => {
   })
 
   it('countStalledAiBills counts qualifying bills without queueing', async () => {
-    await seedBill('h1'); await seedBill('h2', { aiSkipReason: 'pdf_too_large' })
+    await seedBill('h1', { matchType: 'keyword' }); await seedBill('h2', { aiSkipReason: 'pdf_too_large' })
     expect(await countStalledAiBills(getDb(env.DB), NOW)).toBe(1)
   })
 })

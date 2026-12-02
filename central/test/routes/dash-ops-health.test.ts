@@ -51,12 +51,11 @@ describe('GET /admin/dash/ops-health', () => {
     expect(ri.aiContextPersonalized).toBe(true)
 
     const stale = body.data.tenants.find((t: any) => t.tenantId === 'stale')
-    expect(stale.stale).toBe(true) // never delivered a bill + lastSeen old
+    expect(stale.stale).toBe(true) // never answered a stats pull
     expect(stale.aiContextPersonalized).toBe(false)
     expect(stale.problems).toEqual(
       expect.arrayContaining([
-        expect.stringContaining('No bills delivered in'),
-        expect.stringContaining('Not seen in'),
+        expect.stringContaining('Stats pull is'),
       ]),
     )
 
@@ -130,12 +129,12 @@ describe('GET /admin/dash/ops-health', () => {
     const adjourned = body.data.tenants.find((t: any) => t.tenantId === 'adjourned')
     expect(adjourned.expectsBills).toBe(false)
     expect(adjourned.problems).not.toEqual(expect.arrayContaining([expect.stringContaining('No bills delivered')]))
-    // The suppression is narrow — a tenant that never phones home still needs
-    // to be flagged for that, sine die or not.
-    expect(adjourned.problems).toEqual(expect.arrayContaining([expect.stringContaining('Not seen in')]))
+    // A tenant that never answers the stats pull is still flagged, sine die or not.
+    expect(adjourned.problems).toEqual(expect.arrayContaining([expect.stringContaining('Stats pull is')]))
+    expect(adjourned.problems).not.toEqual(expect.arrayContaining([expect.stringContaining('Not seen')]))
   })
 
-  it('keeps the bill-delivery problem for a tenant covering an in-session state', async () => {
+  it('no longer reports a bill-delivery problem for a tenant covering an in-session state', async () => {
     const db = drizzle(env.DB, { schema })
     const old = new Date(Date.now() - 200 * 60 * 60 * 1000).toISOString() // ~8d ago
     const recent = new Date(Date.now() - 60 * 60 * 1000).toISOString()
@@ -151,7 +150,7 @@ describe('GET /admin/dash/ops-health', () => {
     const body = await res.json() as any
     const insession = body.data.tenants.find((t: any) => t.tenantId === 'insession')
     expect(insession.expectsBills).toBe(true)
-    expect(insession.problems).toEqual(expect.arrayContaining([expect.stringContaining('No bills delivered')]))
+    expect(insession.problems.some((p: string) => p.includes('No bills delivered'))).toBe(false)
   })
 
   it('expects bills for a wildcard-coverage tenant when any state is in session', async () => {
