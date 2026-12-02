@@ -103,16 +103,12 @@ export const vocabulary: ProviderVocabulary = {
       explainer: 'The latest summary written by the Congressional Research Service of the Library of Congress. It describes the bill\'s most significant provisions, and the label says which version of the bill it covers.',
     },
     publicLaw: {
-      label: 'Public law', display: 'identifier',
+      label: 'Public law', display: 'identifier', placement: 'meta',
       explainer: 'The law\'s number: the Congress that enacted it and its order, such as 119-15. A private law is numbered the same way.',
     },
     policyArea: {
-      label: 'Policy area', display: 'text',
+      label: 'Policy area', display: 'text', placement: 'meta',
       explainer: 'The one broad subject the Congressional Research Service files the measure under.',
-    },
-    costEstimate: {
-      label: 'Cost estimate', display: 'link',
-      explainer: 'The Congressional Budget Office\'s estimate of what the measure would cost, which the CBO publishes for most measures a committee reports.',
     },
   },
 
