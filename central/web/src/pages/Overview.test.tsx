@@ -4,17 +4,19 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
 // Fixture names, URLs, and numbers are synthetic.
-type Warning = { kind: string; sentence: string; link: string; tenantId?: string; tenantIds?: string[] }
+type Warning = { kind: string; sentence: string; link: string; tenantId?: string; tenants?: { tenantId: string; sentence: string }[] }
 const requested: string[] = []
 let warnings: Warning[] = []
 let overviewTenants: { id: string; name: string; url: string | null; active: boolean }[] = []
 let series: any = null
 let seriesFor: Record<string, any> = {}
 let gates: Record<string, Promise<void>> = {}
+let failRequest: string | null = null
 
 vi.mock('../lib/api', () => ({
   api: async (path: string) => {
     requested.push(path)
+    if (failRequest && path.startsWith(failRequest)) throw new Error('boom')
     if (path === '/admin/dash/overview') return { tenants: { total: overviewTenants.length, list: overviewTenants }, bills: { fullyTracked: 0, lightweight: 0 }, apiBudget: { used: 0, limit: 1, pct: 0 } }
     if (path === '/admin/dash/health') return { warnings }
     if (path.startsWith('/admin/dash/engagement/series')) {
@@ -66,6 +68,7 @@ beforeEach(() => {
   series = baseSeries()
   seriesFor = {}
   gates = {}
+  failRequest = null
   try { localStorage.clear() } catch { /* ignore */ }
 })
 
@@ -230,13 +233,60 @@ describe('Overview: tenant table', () => {
   it('shows OK for a healthy tenant and the sentence for a tenant with a warning', async () => {
     warnings = [
       { kind: 'stats_pull', sentence: 'Alpha Coalition: stats pull is 3 days old', link: '/tenants/alpha', tenantId: 'alpha' },
-      { kind: 'ai_stalled', sentence: 'AI analysis gave up on 2 bills, oldest 3 days: Beta Council (2)', link: '/tenants/beta', tenantIds: ['beta'] },
+      { kind: 'ai_stalled', sentence: 'AI analysis gave up on 2 bills, oldest 3 days: Beta Council (2)', link: '/tenants/beta', tenants: [{ tenantId: 'beta', sentence: 'AI analysis gave up on 2 bills, oldest 3 days' }] },
     ]
     await show()
     await screen.findByRole('region', { name: 'Warnings' })
     expect(within(row(/Alpha Coalition/)).getByText('Alpha Coalition: stats pull is 3 days old')).toBeInTheDocument()
     expect(within(row(/Beta Council/)).getByText(/AI analysis gave up on 2 bills/)).toBeInTheDocument()
     expect(within(row(/Zero Group/)).getByText('OK')).toBeInTheDocument()
+  })
+
+  it('shows each tenant only its own stalled-AI sentence, while the box keeps the combined one', async () => {
+    const combined = 'AI analysis gave up on 7 bills, oldest 5 days: Alpha Coalition (3), Beta Council (4)'
+    warnings = [{
+      kind: 'ai_stalled', sentence: combined, link: '/tenants',
+      tenants: [
+        { tenantId: 'alpha', sentence: 'AI analysis gave up on 3 bills, oldest 2 days' },
+        { tenantId: 'beta', sentence: 'AI analysis gave up on 4 bills, oldest 5 days' },
+      ],
+    }]
+    await show()
+    const box = await screen.findByRole('region', { name: 'Warnings' })
+    expect(within(box).getByRole('link', { name: combined })).toBeInTheDocument()
+    const alpha = row(/Alpha Coalition/)
+    expect(within(alpha).getByText('AI analysis gave up on 3 bills, oldest 2 days')).toBeInTheDocument()
+    expect(alpha.textContent).not.toContain('Beta Council')
+    expect(alpha.textContent).not.toContain('7 bills')
+    const beta = row(/Beta Council/)
+    expect(within(beta).getByText('AI analysis gave up on 4 bills, oldest 5 days')).toBeInTheDocument()
+    expect(beta.textContent).not.toContain('Alpha Coalition')
+    expect(within(row(/Zero Group/)).getByText('OK')).toBeInTheDocument()
+  })
+
+  it('shows loading, not the empty state, while the tenant data is in flight', async () => {
+    let release!: () => void
+    gates['/admin/dash/engagement/series?days=90'] = new Promise<void>(r => { release = r })
+    render(<MemoryRouter><Overview /></MemoryRouter>)
+    expect(await screen.findByText('Loading…')).toBeInTheDocument()
+    expect(screen.queryByText('No tenants.')).toBeNull()
+    release()
+    await screen.findByRole('row', { name: /Alpha Coalition/ })
+    expect(screen.queryByText('Loading…')).toBeNull()
+  })
+
+  it('shows an error, not the empty state, when the tenant request fails', async () => {
+    failRequest = '/admin/dash/overview'
+    render(<MemoryRouter><Overview /></MemoryRouter>)
+    expect(await screen.findByText("Couldn't load tenants.")).toBeInTheDocument()
+    expect(screen.queryByText('No tenants.')).toBeNull()
+    expect(screen.queryByText('Loading…')).toBeNull()
+  })
+
+  it('shows an error when the series request fails', async () => {
+    failRequest = '/admin/dash/engagement/series'
+    render(<MemoryRouter><Overview /></MemoryRouter>)
+    expect(await screen.findByText("Couldn't load tenants.")).toBeInTheDocument()
   })
 
   it('shows an empty state with no tenants', async () => {

@@ -9,7 +9,7 @@ import { Sparkline } from '../components/Sparkline'
 import { Series, metricValues, sumDown, lastValue, latestTotal, useExcludeInternal, useShowInactive } from '../lib/adoptionSeries'
 
 type TenantLink = { id: string; name: string; url: string | null; active: boolean }
-type Warning = { kind: string; sentence: string; link: string; tenantId?: string; tenantIds?: string[] }
+type Warning = { kind: string; sentence: string; link: string; tenantId?: string; tenants?: { tenantId: string; sentence: string }[] }
 
 const CARDS: { key: string; label: string }[] = [
   { key: 'active_members_7d', label: 'Active members (7d)' },
@@ -43,28 +43,30 @@ type Row = { tenant: TenantLink; members: number; active: number; trend: (number
 export default function Overview() {
   const [tenants, setTenants] = useState<TenantLink[] | null>(null)
   const [series, setSeries] = useState<Series | null>(null)
+  const [failed, setFailed] = useState(false)
   const [warnings, setWarnings] = useState<Warning[]>([])
   const [days, setDays] = useState(90)
   const [excludeInternal, setExcludeInternal] = useExcludeInternal()
   const [showInactive, setShowInactive] = useShowInactive()
 
   useEffect(() => {
-    api<{ tenants: { list: TenantLink[] } }>('/admin/dash/overview').then(d => setTenants(d?.tenants?.list ?? []))
+    api<{ tenants: { list: TenantLink[] } }>('/admin/dash/overview').then(d => setTenants(d?.tenants?.list ?? []), () => setFailed(true))
     api<{ warnings: Warning[] }>('/admin/dash/health').then(d => setWarnings(d?.warnings ?? [])).catch(() => setWarnings([]))
   }, [])
 
   useEffect(() => {
     let stale = false
-    api<Series>(`/admin/dash/engagement/series?days=${days}`).then(s => { if (!stale) setSeries(s) })
+    api<Series>(`/admin/dash/engagement/series?days=${days}`).then(s => { if (!stale) setSeries(s) }, () => { if (!stale) setFailed(true) })
     return () => { stale = true }
   }, [days])
 
   const view = useMemo(() => {
     if (!tenants || !series) return null
     const shown = tenants.filter(t => showInactive || t.active)
-    const healthFor = (id: string) => warnings
-      .filter(w => w.tenantId === id || w.tenantIds?.includes(id))
-      .map(w => w.sentence)
+    const healthFor = (id: string) => warnings.flatMap(w => {
+      if (w.tenantId === id) return [w.sentence]
+      return (w.tenants ?? []).filter(t => t.tenantId === id).map(t => t.sentence)
+    })
     const rows: Row[] = shown.map(tenant => {
       const total = metricValues(series, 'total_members', tenant.id, excludeInternal)
       const active = metricValues(series, 'active_members_7d', tenant.id, excludeInternal)
@@ -154,7 +156,9 @@ export default function Overview() {
         </section>
       )}
 
-      {!view ? (
+      {failed ? (
+        <div style={{ color: 'var(--danger)' }}>Couldn't load tenants.</div>
+      ) : !view ? (
         <div style={{ color: 'var(--muted)' }}>Loading…</div>
       ) : (
         <>
