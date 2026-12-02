@@ -27,6 +27,7 @@ describe('idx_bills_ai_stalled query plan', () => {
          AND ai_skip_reason IS NULL
          AND ai_attempted_at < ?
          AND ai_heal_attempts < ?
+         AND (match_type IS NOT NULL OR EXISTS (SELECT 1 FROM bills tracked WHERE tracked.group_key = bills.group_key AND tracked.match_type IS NOT NULL))
        ORDER BY ai_attempted_at
        LIMIT 50`,
     ).bind('2026-01-01 00:00:00', 5).all<{ detail: string }>()
@@ -45,5 +46,7 @@ describe('idx_bills_ai_stalled query plan', () => {
       plan.includes('SCAN'),
       `expected no table scan in the plan but got:\n${plan}`,
     ).toBe(false)
+    // The heal's "only bills this instance analyzes" check looks up the group by its key.
+    expect(plan, `expected the group lookup to use idx_bills_group_key but got:\n${plan}`).toContain('idx_bills_group_key')
   })
 })

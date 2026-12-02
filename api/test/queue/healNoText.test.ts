@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { clearDb } from '../helpers'
+import { clearDb, stubFetch } from '../helpers'
 import { getDb } from '../../src/db/client'
-import { associationConfig, bills } from '../../src/db/schema'
+import { associationConfig, bills, feedEvents } from '../../src/db/schema'
 import { processCentralNotification, processQueue } from '../../src/queue/processor'
 import { countStalledAiBills, healStalledAiBills, HEAL_MAX_ATTEMPTS } from '../../src/lib/healStalledAi'
 import { processBill } from '../../src/lib/llm'
@@ -62,14 +62,14 @@ function testEnv(extra: Record<string, unknown> = {}) {
 
 /** What central answers with: the bill with its text, or the same bill before any text exists. */
 function centralHasText(hasText: boolean) {
-  vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
+  stubFetch((url) => {
     if (url.includes('/text')) {
-      return Promise.resolve(hasText
-        ? { ok: true, json: async () => ({ type: 'html', content: '<p>Bill text</p>' }) }
-        : { ok: false, status: 404, json: async () => ({}) })
+      return hasText
+        ? new Response(JSON.stringify({ type: 'html', content: '<p>Bill text</p>' }))
+        : new Response('{}', { status: 404 })
     }
-    return Promise.resolve({ ok: true, json: async () => (hasText ? centralBill : { ...centralBill, texts: [], textHash: null, textR2Key: null }) })
-  }))
+    return new Response(JSON.stringify(hasText ? centralBill : { ...centralBill, texts: [], textHash: null, textR2Key: null }))
+  })
 }
 
 async function seedBill(overrides: Partial<typeof bills.$inferInsert> = {}) {
@@ -115,6 +115,8 @@ describe('the AI heal and a bill central holds no text for', () => {
       await processCentralNotification({ tenantId: 'test-org', billId: BILL_ID, forceAI: true }, t.env, db())
     }
     expect(processBill).not.toHaveBeenCalled()
+    // Nothing for the heal to force: the bill is waiting for its text.
+    expect(t.sent).toHaveLength(0)
 
     // The text arrives, and the model provider sheds the delivery that brings it.
     centralHasText(true)
@@ -129,15 +131,28 @@ describe('the AI heal and a bill central holds no text for', () => {
     expect(await row()).toMatchObject({ tenantSummary: ANALYSIS.summary, aiHealAttempts: 0, aiAttemptedAt: null })
   })
 
+  it('does the same when central lists a text but sends no hash for it', async () => {
+    const t = testEnv()
+    await seedBill({ aiHealAttempts: 3, aiAttemptedAt: '2026-01-01 00:00:00' })
+    stubFetch((url) => url.includes('/text')
+      ? new Response('{}', { status: 404 })
+      : new Response(JSON.stringify({ ...centralBill, textHash: null })))
+
+    await processCentralNotification({ tenantId: 'test-org', billId: BILL_ID, forceAI: true }, t.env, db())
+
+    expect(processBill).not.toHaveBeenCalled()
+    expect(await row()).toMatchObject({ aiHealAttempts: 0, aiAttemptedAt: null })
+  })
+
   it('releases a bill the heal had given up on when a forced pass finds central has no text', async () => {
     const t = testEnv()
-    await seedBill({ aiHealAttempts: HEAL_MAX_ATTEMPTS, aiAttemptedAt: '2026-01-01 00:00:00' })
+    await seedBill({ aiHealAttempts: HEAL_MAX_ATTEMPTS, aiAttemptedAt: '2026-01-01 00:00:00', aiError: 'AI provider shed (attempt 3, status 503); will retry' })
     centralHasText(false)
 
     await processCentralNotification({ tenantId: 'test-org', billId: BILL_ID, forceAI: true }, t.env, db())
 
     expect(processBill).not.toHaveBeenCalled()
-    expect(await row()).toMatchObject({ aiHealAttempts: 0, aiAttemptedAt: null, aiProcessedAt: null })
+    expect(await row()).toMatchObject({ aiHealAttempts: 0, aiAttemptedAt: null, aiError: null, aiProcessedAt: null })
   })
 
   it('does not count a bill waiting for its text as stalled', async () => {
@@ -211,6 +226,63 @@ describe('the AI heal and a bill central holds no text for', () => {
     expect(after.aiHealAttempts).toBe(2)
     expect(after.aiAttemptedAt).not.toBeNull()
     expect(after.aiAttemptedAt).not.toBe('2026-01-01 00:00:00')
+  })
+})
+
+describe('the AI heal and a bill whose matching delivery is shed', () => {
+  beforeEach(async () => {
+    await clearDb()
+    vi.clearAllMocks()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-03-02T06:00:00Z'))
+    await db().insert(associationConfig).values({ key: 'keywords', value: JSON.stringify(['election']) })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  // A stub central had not matched, then matches (a keyword edit, a promote).
+  // The delivery bringing the match is shed on every queue retry, so the match
+  // never reaches the bill unless the shed records it, and the heal retries only matched bills.
+  it.each([
+    ['keyword', { matchType: 'keyword' as const, forceAI: true }],
+    ['manual', { matchType: 'manual' as const, matchProvenance: 'routine' as const }],
+  ])('retries a %s match, and records it once', async (matchType, delivered) => {
+    const t = testEnv()
+    await seedBill({ matchType: null })
+    centralHasText(true)
+    vi.mocked(processBill).mockRejectedValue(Object.assign(new Error('Service Unavailable'), { status: 503 }))
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      await processQueue([{ body: { tenantId: 'test-org', billId: BILL_ID, ...delivered }, attempts: attempt, ack: () => {}, retry: () => {} } as any], t.env, db())
+    }
+    expect(await row()).toMatchObject({ matchType, aiProcessedAt: null, newMatchAt: null })
+
+    vi.mocked(processBill).mockResolvedValue(ANALYSIS as any)
+    expect((await healCycle(t)).queued).toBe(1)
+
+    const after = await row()
+    expect(after).toMatchObject({ matchType, tenantSummary: ANALYSIS.summary, aiHealAttempts: 0 })
+    if ('matchProvenance' in delivered) expect(after.matchProvenance).toBe(delivered.matchProvenance)
+    const matched = await db().select().from(feedEvents).where(eq(feedEvents.type, 'bill_matched')).all()
+    expect(matched).toHaveLength(matchType === 'keyword' ? 1 : 0)
+  })
+
+  it('leaves the match type a bill already has', async () => {
+    const t = testEnv()
+    await seedBill({ matchType: 'manual' })
+    centralHasText(true)
+    vi.mocked(processBill).mockRejectedValue(Object.assign(new Error('Service Unavailable'), { status: 503 }))
+    await processQueue([{ body: { tenantId: 'test-org', billId: BILL_ID, matchType: 'keyword' }, attempts: 1, ack: () => {}, retry: () => {} } as any], t.env, db())
+    expect((await row()).matchType).toBe('manual')
+  })
+
+  it('records no match from a shed group analysis', async () => {
+    const t = testEnv()
+    await seedBill({ matchType: null })
+    centralHasText(true)
+    vi.mocked(processBill).mockRejectedValue(Object.assign(new Error('Service Unavailable'), { status: 503 }))
+    await processQueue([{ body: { tenantId: 'test-org', billId: BILL_ID, groupAnalysis: true, matchType: 'keyword' }, attempts: 1, ack: () => {}, retry: () => {} } as any], t.env, db())
+    expect((await row()).matchType).toBeNull()
   })
 })
 

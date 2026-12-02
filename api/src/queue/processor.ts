@@ -114,22 +114,31 @@ export function shedRetryDelay(baseSeconds: number, attempts: number): number {
 
 async function recordShedAttempt(
   db: AppDb,
-  billId: string,
+  msg: TenantQueueMessage,
   attempts: number,
   err: AiShedError,
 ): Promise<void> {
   const detail = err.detail ? ` — ${err.detail}` : ''
   const note = `AI provider shed (attempt ${attempts}, status ${err.status ?? 'unknown'}); will retry${detail}`
+  // The match the shed delivery brought, on a bill that had none. A shed throws
+  // before the upsert that would store it, and the AI heal retries only bills
+  // that match (lib/healStalledAi.ts), so without it a bill that matched in a
+  // shed delivery is never analyzed. Its source goes with it, as the upsert
+  // keeps it until the match is recorded. A group analysis brings no match.
+  const match = msg.matchType && !msg.groupAnalysis ? {
+    matchType: sql`COALESCE(${bills.matchType}, ${msg.matchType})`,
+    ...(msg.matchProvenance ? { matchProvenance: sql`CASE WHEN ${bills.matchType} IS NULL AND ${bills.newMatchAt} IS NULL THEN ${msg.matchProvenance} ELSE ${bills.matchProvenance} END` } : {}),
+  } : {}
   try {
     // Deliberately does NOT touch lastAiTextHash, matching the transient-failure
     // branch of the upsert: the next pass must retry rather than dedup itself
     // into permanent silence. A later success clears aiError.
     await db.update(bills)
-      .set({ aiAttemptedAt: nowDb(), aiError: note.slice(0, 300) })
-      .where(inArray(bills.externalId, handleForms(billId)))
+      .set({ aiAttemptedAt: nowDb(), aiError: note.slice(0, 300), ...match })
+      .where(inArray(bills.externalId, handleForms(msg.billId)))
       .run()
   } catch (recordErr) {
-    console.error(`[processor] could not record shed for ${billId}:`, recordErr)
+    console.error(`[processor] could not record shed for ${msg.billId}:`, recordErr)
   }
 }
 
@@ -187,7 +196,7 @@ export async function processQueue(
       message.ack()
     } catch (err) {
       if (err instanceof AiShedError) {
-        await recordShedAttempt(db, message.body.billId, message.attempts, err)
+        await recordShedAttempt(db, message.body, message.attempts, err)
         console.warn(
           `[processor] AI gateway shed for ${message.body.billId}`
           + ` (status ${err.status ?? 'unknown'})`
@@ -919,10 +928,12 @@ async function applyCentralBill(
       // claim lib/companionAnalysis.ts queues it by, and clearing that would
       // let every delivery in the group queue it again.
       aiAttemptedAt: null,
+      aiError: null,
       aiHealAttempts: 0,
     } : msg.forceAI && !shouldRunAi ? {
-      // Any other forceAI pass that declined to run AI: a demo tenant, or a
-      // group analysis with no full text. It produced no result, no skip
+      // Any other forceAI pass that declined to run AI: a demo tenant's (one
+      // with no text takes the branch above), or a group analysis with no
+      // full text. It produced no result, no skip
       // reason and no error, so without this branch the row keeps whatever
       // ai_attempted_at it already had, and healStalledAiBills(), which
       // selects on `ai_attempted_at < now - HEAL_MIN_AGE_MS`, would see an
