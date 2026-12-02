@@ -33,6 +33,7 @@ vi.mock('../../src/lib/sync-schedule', async () => {
 vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('no network in this test') }))
 
 import { assignSessionSlugs } from '../../src/lib/sessionSlugs'
+import { applyCutover, planCutover } from '../../src/lib/cutover'
 import { tenantQueueBindingName } from '../../src/lib/tenantQueue'
 import { exampleFeed, type ExampleRecord } from '../providers/example'
 
@@ -191,6 +192,51 @@ describe('the session slug a cutover gives the new session', () => {
       expect((await slugs()).map(s => [s.provider, s.slug])).toEqual([['legiscan', '2026-legiscan'], ['example', '2026']])
       await confirmUndo()
       expect((await slugs()).map(s => [s.provider, s.slug])).toEqual([['legiscan', '2026'], ['example', '2026-2']])
+    })
+
+    it('undoes a cutover whose new session\'s prior slug another session has taken since, leaving it to the next assignment', async () => {
+      await confirm()
+      await confirmUndo()
+      await confirm()
+      await env.DB.prepare(`INSERT INTO sessions (session_id, state_id, state, year_start, year_end, session_tag, session_title, session_name, provider, slug)
+        VALUES (3199, ?, 'ZZ', 2020, 2020, '', 'x', '2020 Regular Session', 'legiscan', '2026-2')`).bind(STATE_ID).run()
+      await confirmUndo()
+      const all = await slugs()
+      expect(all.find(s => s.provider === 'legiscan' && s.id === LS_SESSION)!.slug).toBe('2026')
+      expect(all.find(s => s.provider === 'example')!.slug).toBe('2026-3')
+    })
+
+    it('reports the slugs the confirm wrote', async () => {
+      const body = await confirm()
+      expect(body.slugs).toEqual({
+        new: [{ session: '2026 Session', slug: '2026' }],
+        renamed: [{ session: '2026 Regular Session', from: '2026', to: '2026-legiscan' }],
+      })
+    })
+
+    it('renames nothing and reports it when the old session\'s new name is taken after the plan was made', async () => {
+      const db = drizzle(env.DB, { schema })
+      const plan = await planCutover(makeEnv().env, db, 'ZZ', 'example', { dryRun: false })
+      expect(plan.slugs.swaps).toHaveLength(1)
+      await env.DB.prepare(`INSERT INTO sessions (session_id, state_id, state, year_start, year_end, session_tag, session_title, session_name, provider, slug)
+        VALUES (3199, ?, 'ZZ', 2020, 2020, '', 'x', '2020 Regular Session', 'legiscan', '2026-legiscan')`).bind(STATE_ID).run()
+      const done = await applyCutover(makeEnv().env, db, plan)
+      expect(done.slugs).toEqual({ new: [{ session: '2026 Session', slug: '2026-2' }], renamed: [] })
+      expect(await slugOf('legiscan', LS_SESSION)).toBe('2026')
+      expect(await slugOf('example')).toBe('2026-2')
+    })
+
+    it('never leaves the plain slug held by no session: the rename waits on the new session\'s slug landing too', async () => {
+      await confirm()
+      await confirmUndo()   // the new session now holds 2026-2
+      const db = drizzle(env.DB, { schema })
+      const plan = await planCutover(makeEnv().env, db, 'ZZ', 'example', { dryRun: false })
+      expect(plan.slugs.swaps[0].newPriorSlug).toBe('2026-2')
+      await env.DB.prepare(`UPDATE sessions SET slug = 'changed' WHERE provider = 'example'`).run()
+      const done = await applyCutover(makeEnv().env, db, plan)
+      expect(done.slugs.renamed).toEqual([])
+      expect(await slugOf('legiscan', LS_SESSION)).toBe('2026')
+      expect(await slugOf('example')).toBe('changed')
     })
 
     it('leaves the slugs alone when a cutover is refused', async () => {
