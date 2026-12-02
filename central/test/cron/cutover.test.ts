@@ -1156,3 +1156,53 @@ describe('seeding a session for an instance', () => {
     expect(ok.status).toBe(200)
   })
 })
+
+// #1089: a confirm deletes no moved bill's documents or votes. A bill's first
+// ingest from the new provider clears the old provider's and writes its own.
+describe('the documents and votes of a bill a cutover moves', () => {
+  const docs = async (billId: number) => ({
+    texts: (await env.DB.prepare('SELECT doc_id AS id FROM bill_texts WHERE bill_id = ? ORDER BY doc_id').bind(billId).all<any>()).results.map(r => r.id),
+    supplements: (await env.DB.prepare('SELECT supplement_id AS id FROM bill_supplements WHERE bill_id = ?').bind(billId).all<any>()).results.map(r => r.id),
+    amendments: (await env.DB.prepare('SELECT amendment_id AS id FROM bill_amendments WHERE bill_id = ?').bind(billId).all<any>()).results.map(r => r.id),
+    rollCalls: (await env.DB.prepare('SELECT roll_call_id AS id FROM roll_calls WHERE bill_id = ?').bind(billId).all<any>()).results.map(r => r.id),
+    votes: (await env.DB.prepare('SELECT roll_call_id AS id FROM roll_call_votes WHERE roll_call_id IN (SELECT roll_call_id FROM roll_calls WHERE bill_id = ?)').bind(billId).all<any>()).results.map(r => r.id),
+  })
+
+  it('stay on a tracked bill at the confirm, and LIMS\'s first ingest of it replaces them with none left over', async () => {
+    const run = makeEnv()
+    expect((await cutover(run, '?confirm=true')).status).toBe(200)
+    expect(await docs(B0400)).toEqual({ texts: [5001], supplements: [6001], amendments: [7001], rollCalls: [8001], votes: [8001] })
+
+    await drain(run.limsQueue, run)
+    const after = await docs(B0400)
+    expect(after.texts.length).toBeGreaterThan(0)
+    expect(after.texts).not.toContain(5001)
+    expect(after.supplements).not.toContain(6001)
+    expect(after.amendments).not.toContain(7001)
+    expect(after.rollCalls).not.toContain(8001)
+    expect(after.votes).not.toContain(8001)
+  })
+
+  it('stay on an untracked bill at the confirm too', async () => {
+    await env.DB.prepare(`INSERT INTO bill_texts (doc_id, bill_id, date, type, mime, state_link) VALUES (5003, ?, '2025-01-06', 'Introduced', 'application/pdf', 'https://lims.dccouncil.gov/downloads/LIMS/5003.pdf')`).bind(B0001).run()
+    await env.DB.prepare(`INSERT INTO roll_calls (roll_call_id, bill_id, date, description, yea, nay) VALUES (8003, ?, '2025-01-07', 'Final Reading', 13, 0)`).bind(B0001).run()
+    const run = makeEnv()
+    expect((await cutover(run, '?confirm=true')).status).toBe(200)
+    expect(await docs(B0001)).toMatchObject({ texts: [5003], rollCalls: [8003] })
+  })
+
+  it('stay on a moved bill through an undo that lands before its first LIMS ingest', async () => {
+    const run = makeEnv()
+    expect((await cutover(run, '?confirm=true')).status).toBe(200)
+    expect((await undo(run, '?confirm=true')).status).toBe(200)
+    expect(await docs(B0400)).toEqual({ texts: [5001], supplements: [6001], amendments: [7001], rollCalls: [8001], votes: [8001] })
+  })
+
+  it('go from a bill LIMS ingested when an undo moves it back, as before', async () => {
+    const run = makeEnv()
+    expect((await cutover(run, '?confirm=true')).status).toBe(200)
+    await drain(run.limsQueue, run)
+    expect((await undo(run, '?confirm=true')).status).toBe(200)
+    expect(await docs(B0400)).toEqual({ texts: [], supplements: [], amendments: [], rollCalls: [], votes: [] })
+  })
+})

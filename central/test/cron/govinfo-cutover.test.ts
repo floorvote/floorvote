@@ -201,3 +201,100 @@ describe('a cutover of Congress to GovInfo', () => {
     expect(await byBioguide(ids.JOHNSON)).toEqual([{ people_id: JOHNSON, provider: 'legiscan' }])
   })
 })
+
+// #1089: the confirm deletes none of a moved bill's documents or votes. A bill
+// keeps LegiScan's texts, supplements, amendments, roll calls, and member votes
+// until GovInfo's first ingest of it clears them and writes its own, so a bill
+// GovInfo never ingests again still shows LegiScan's, which describe the same bill.
+describe('the documents and votes of a bill a cutover to GovInfo moves', () => {
+  const LS_TEXT = { hb43: 6143, hb2: 6102 }
+  const LS_SUPP = { hb43: 6243, hb2: 6202 }
+  const LS_AMEND = { hb43: 6343, hb2: 6302 }
+  const LS_ROLL = { hb43: 6443, hb2: 6402 }
+
+  beforeEach(async () => {
+    // What LegiScan's ingests and its weekly vote load left on each bill.
+    for (const [key, billId] of [['hb43', HB43], ['hb2', HB2]] as const) {
+      await db().insert(schema.billTexts).values({
+        docId: LS_TEXT[key], billId, date: '2025-01-06', type: 'Introduced', mime: 'application/pdf',
+        stateLink: `https://example.test/legiscan-${key}.pdf`,
+      })
+      await db().insert(schema.billSupplements).values({ supplementId: LS_SUPP[key], billId, type: 'Fiscal Note', title: `LegiScan note ${key}` })
+      await db().insert(schema.billAmendments).values({ amendmentId: LS_AMEND[key], billId, title: `LegiScan amendment ${key}` })
+      await db().insert(schema.rollCalls).values({ rollCallId: LS_ROLL[key], billId, date: '2025-02-03', description: 'Passage', yea: 220, nay: 210 })
+      await db().insert(schema.rollCallVotes).values({ id: `${LS_ROLL[key]}-${BURCHETT}`, rollCallId: LS_ROLL[key], peopleId: BURCHETT, voteId: 1, voteText: 'Yea' })
+    }
+  })
+
+  const counts = async (billId: number) => ({
+    texts: (await env.DB.prepare('SELECT COUNT(*) AS n FROM bill_texts WHERE bill_id = ?').bind(billId).first<any>()).n,
+    supplements: (await env.DB.prepare('SELECT COUNT(*) AS n FROM bill_supplements WHERE bill_id = ?').bind(billId).first<any>()).n,
+    amendments: (await env.DB.prepare('SELECT COUNT(*) AS n FROM bill_amendments WHERE bill_id = ?').bind(billId).first<any>()).n,
+    rollCalls: (await env.DB.prepare('SELECT COUNT(*) AS n FROM roll_calls WHERE bill_id = ?').bind(billId).first<any>()).n,
+    votes: (await env.DB.prepare('SELECT COUNT(*) AS n FROM roll_call_votes WHERE roll_call_id IN (SELECT roll_call_id FROM roll_calls WHERE bill_id = ?)').bind(billId).first<any>()).n,
+  })
+  const kept = { texts: 1, supplements: 1, amendments: 1, rollCalls: 1, votes: 1 }
+  const ids = async (sql: string, billId: number) => (await env.DB.prepare(sql).bind(billId).all<any>()).results.map(r => r.id)
+
+  async function confirmOnly() {
+    const run = seam.makeRun()
+    const res = await cutover('?confirm=true', run)
+    expect(res.status, await res.clone().text()).toBe(200)
+    return run
+  }
+
+  it('keeps every moved bill\'s texts, supplements, amendments, roll calls, and member votes at the confirm', async () => {
+    await confirmOnly()
+    expect(await counts(HB43)).toEqual(kept)
+    expect(await counts(HB2)).toEqual(kept)
+    // Moved to GovInfo and waiting for its first ingest, with LegiScan's documents on show.
+    expect(await env.DB.prepare('SELECT provider, carried_from FROM bills WHERE bill_id = ?').bind(HB2).first())
+      .toEqual({ provider: 'govinfo', carried_from: 'legiscan' })
+    const page = await seam.getJson(`/bills/${toHandle(HB2)}`)
+    expect(page.texts.map((t: any) => t.docId)).toContain(String(LS_TEXT.hb2))
+    expect(page.votes.length).toBeGreaterThan(0)
+  })
+
+  it('replaces a bill\'s LegiScan documents and votes at its first GovInfo ingest, with none left over', async () => {
+    const run = await confirmOnly()
+    await seam.ingest([HB43], run)
+    expect(await ids('SELECT doc_id AS id FROM bill_texts WHERE bill_id = ?', HB43)).not.toContain(LS_TEXT.hb43)
+    expect(await ids('SELECT supplement_id AS id FROM bill_supplements WHERE bill_id = ?', HB43)).not.toContain(LS_SUPP.hb43)
+    expect(await ids('SELECT amendment_id AS id FROM bill_amendments WHERE bill_id = ?', HB43)).not.toContain(LS_AMEND.hb43)
+    expect(await ids('SELECT roll_call_id AS id FROM roll_calls WHERE bill_id = ?', HB43)).not.toContain(LS_ROLL.hb43)
+    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM roll_call_votes WHERE roll_call_id = ?').bind(LS_ROLL.hb43).first<any>()).n).toBe(0)
+    expect((await counts(HB43)).texts).toBeGreaterThan(0)
+  })
+
+  it('leaves a bill GovInfo has not ingested with LegiScan\'s documents when another bill is ingested', async () => {
+    const run = await confirmOnly()
+    await seam.ingest([HB43], run)
+    expect(await counts(HB2)).toEqual(kept)
+    expect(await env.DB.prepare('SELECT carried_from FROM bills WHERE bill_id = ?').bind(HB2).first()).toEqual({ carried_from: 'legiscan' })
+  })
+
+  it('leaves the kept documents of a bill nobody ingested as they are through an undo', async () => {
+    await confirmOnly()
+    const res = await seam.central('POST', '/admin/state-providers/US/undo-cutover?confirm=true')
+    expect(res.status, await res.clone().text()).toBe(200)
+    expect(await counts(HB43)).toEqual(kept)
+    expect(await counts(HB2)).toEqual(kept)
+    expect(await ids('SELECT doc_id AS id FROM bill_texts WHERE bill_id = ?', HB2)).toEqual([LS_TEXT.hb2])
+  })
+
+  it('leaves an uningested bill\'s kept documents as they are through an undo after another bill was ingested', async () => {
+    const run = await confirmOnly()
+    await seam.ingest([HB43], run)
+    const res = await seam.central('POST', '/admin/state-providers/US/undo-cutover?confirm=true')
+    expect(res.status, await res.clone().text()).toBe(200)
+    expect(await counts(HB2)).toEqual(kept)
+  })
+
+  it('clears what GovInfo wrote on a bill it ingested, when an undo moves it back', async () => {
+    const run = await confirmOnly()
+    await seam.ingest([HB43], run)
+    const res = await seam.central('POST', '/admin/state-providers/US/undo-cutover?confirm=true')
+    expect(res.status, await res.clone().text()).toBe(200)
+    expect(await counts(HB43)).toEqual({ texts: 0, supplements: 0, amendments: 0, rollCalls: 0, votes: 0 })
+  })
+})

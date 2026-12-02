@@ -1015,6 +1015,23 @@ describe('skipFetch with docIds', () => {
     expect(fetchedLinks()).toEqual([])
   })
 
+  it('downloads nothing for a bill a cutover moved and has not ingested yet, whose texts are the previous provider\'s', async () => {
+    // The previous provider's links and ids mean nothing to the new provider, and the bill's first ingest replaces them (#1089).
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.bills).values({
+      billId: 9001, sessionId: 2154, state: 'WI', stateId: 50, billNumber: 'AB99', title: 'Moved bill',
+      changeHash: 'h', status: 1, provider: 'lims', carriedFrom: 'legiscan',
+    })
+    await seedFailedAndNew(db)
+
+    await processIngestorQueue(makeBatch(9001, { skipFetch: true }), makeEnv(), db)
+    await processIngestorQueue(makeBatch(9001, { skipFetch: true, docIds: [4002] }), makeEnv(), db)
+
+    expect(fetchedLinks()).toEqual([])
+    expect(fallbackDocs()).toEqual([])
+    expect((await db.select().from(schema.billTexts).all()).map(t => [t.docId, t.fetchError ?? null])).toEqual([[4001, 'state_link HTTP 404'], [4002, null]])
+  })
+
   it('re-downloads a named text that has an r2_key when forceTextRefetch is set', async () => {
     const db = drizzle(env.DB, { schema })
     await db.insert(schema.billTexts).values([

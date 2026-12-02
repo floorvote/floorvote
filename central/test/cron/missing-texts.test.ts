@@ -32,6 +32,7 @@ async function seedBill(billId: number, opts: {
   fetchRequestedAt?: string | null
   detailHash?: string | null
   linked?: boolean
+  carriedFrom?: string | null
   textsFetchedAt?: string | null
   texts?: Array<{ r2Key?: string | null; attemptedAt?: string | null; stateLink?: string | null }>
 } = {}) {
@@ -39,6 +40,7 @@ async function seedBill(billId: number, opts: {
     billId, sessionId: 1, state: 'WI', stateId: 0, billNumber: `AB${billId}`, title: `Bill ${billId}`,
     changeHash: 'h', detailHash: opts.detailHash === undefined ? 'h' : opts.detailHash, status: 1,
     textsFetchedAt: opts.textsFetchedAt === undefined ? HOURS_AGO(5) : opts.textsFetchedAt,
+    carriedFrom: opts.carriedFrom ?? null,
   })
   if (opts.linked !== false) {
     await db().insert(schema.billTenants).values({
@@ -109,6 +111,24 @@ describe('queueMissingTexts', () => {
   it('leaves out a lead whose request has lapsed', async () => {
     await seedBill(17, { matchType: null, fetchRequestedAt: HOURS_AGO(24 * 100) })
     expect((await run()).messages).toEqual([])
+  })
+
+  it('leaves out a moved bill whose texts are the previous provider\'s, until its first ingest replaces them (#1089)', async () => {
+    // A cutover keeps the old provider's texts on a bill until the new provider's first ingest of it. Queuing it
+    // would download them through the new provider, with the old provider's links and ids.
+    await seedBill(20, { carriedFrom: 'legiscan' })
+    await seedBill(21, { carriedFrom: 'legiscan', matchType: null, fetchRequestedAt: HOURS_AGO(2) })
+    const { messages, sendBatch } = await run()
+    expect(messages).toEqual([])
+    expect(sendBatch).not.toHaveBeenCalled()
+    // Nor does the sweep stamp them as attempted, which the first ingest would find.
+    const rows = await db().select().from(schema.billTexts).all()
+    expect(rows.map(r => r.fetchAttemptedAt)).toEqual([null, null])
+  })
+
+  it('queues the bill once its first ingest has cleared carried_from, for a text that ingest left undownloaded', async () => {
+    await seedBill(22, { carriedFrom: null })
+    expect((await run()).messages.map(m => m.billId)).toEqual([22])
   })
 
   it('leaves out a text with no state link, which nothing can download', async () => {
