@@ -1,0 +1,157 @@
+import { describe, it, expect } from 'vitest'
+import {
+  buildEngagementChartConfig,
+  leaderIndexes,
+  lineEmphasis,
+  shortLabel,
+} from '../src/lib/engagementChartConfig'
+import type { EngagementSeries } from '../src/components/EngagementChart'
+
+const dates = ['2026-11-01', '2026-11-02', '2026-11-03']
+const tenant = (id: string, values: (number | null)[], color = '#2563eb') => ({ id, name: `Tenant ${id}`, values, color })
+
+describe('leaderIndexes', () => {
+  it('picks the three tenants with the highest latest value', () => {
+    const perTenant = [
+      tenant('a', [9, 9, 1]),
+      tenant('b', [0, 0, 7]),
+      tenant('c', [0, 0, 3]),
+      tenant('d', [0, 0, 5]),
+      tenant('e', [0, 0, 2]),
+    ]
+    expect([...leaderIndexes(perTenant)].sort()).toEqual([1, 2, 3])
+  })
+
+  it('uses the last non-null value when the series ends in gaps', () => {
+    const perTenant = [tenant('a', [1, 8, null]), tenant('b', [0, 2, 3])]
+    expect([...leaderIndexes(perTenant, 1)]).toEqual([0])
+  })
+
+  it('skips tenants whose latest value is zero or missing', () => {
+    const perTenant = [tenant('a', [5, 0, 0]), tenant('b', [null, null, null]), tenant('c', [0, 0, 1])]
+    expect([...leaderIndexes(perTenant)]).toEqual([2])
+  })
+
+  it('breaks ties by tenant order', () => {
+    const perTenant = [tenant('a', [4]), tenant('b', [4]), tenant('c', [4]), tenant('d', [4])]
+    expect([...leaderIndexes(perTenant)].sort()).toEqual([0, 1, 2])
+  })
+
+  it('returns everyone when there are fewer tenants than the limit', () => {
+    expect([...leaderIndexes([tenant('a', [1]), tenant('b', [2])])].sort()).toEqual([0, 1])
+  })
+})
+
+describe('lineEmphasis', () => {
+  it('leaves every line at its base style when nothing is hovered', () => {
+    expect(lineEmphasis('#2563eb', false, 0, null)).toEqual({ borderColor: '#2563eb', borderWidth: 1.5 })
+    expect(lineEmphasis('#1e3a5f', true, 3, null)).toEqual({ borderColor: '#1e3a5f', borderWidth: 2.5 })
+  })
+
+  it('thickens the hovered line and fades the others', () => {
+    expect(lineEmphasis('#2563eb', false, 1, 1)).toEqual({ borderColor: '#2563eb', borderWidth: 3 })
+    const other = lineEmphasis('#dc2626', false, 2, 1)
+    expect(other.borderColor).toBe('#dc26262e')
+    expect(other.borderWidth).toBe(1.5)
+  })
+
+  it('fades the total less than tenant lines when a tenant is hovered', () => {
+    const total = lineEmphasis('#1e3a5f', true, 3, 0)
+    expect(total.borderColor).toBe('#1e3a5f59')
+    expect(total.borderWidth).toBe(2.5)
+  })
+
+  it('emphasizes the total when it is the hovered line', () => {
+    expect(lineEmphasis('#1e3a5f', true, 3, 3)).toEqual({ borderColor: '#1e3a5f', borderWidth: 3 })
+  })
+})
+
+describe('shortLabel', () => {
+  it('keeps short names whole', () => {
+    expect(shortLabel('City of Alder')).toBe('City of Alder')
+  })
+
+  it('truncates long names with an ellipsis', () => {
+    const s = shortLabel('Granite State Clerks Network')
+    expect(s).toBe('Granite State…')
+    expect(s.length).toBeLessThanOrEqual(14)
+  })
+})
+
+describe('buildEngagementChartConfig', () => {
+  const multi: EngagementSeries = {
+    dates,
+    perTenant: [tenant('a', [1, 2, 3]), tenant('b', [4, 5, null], '#dc2626')],
+    aggregate: [5, 7, 3],
+  }
+  const single: EngagementSeries = { dates, perTenant: [tenant('a', [1, 2, 3], '#1e3a5f')] }
+
+  it('hovers the nearest line instead of listing every tenant', () => {
+    const { options } = buildEngagementChartConfig(multi)
+    expect(options.interaction).toEqual({ mode: 'nearest', axis: 'xy', intersect: false })
+  })
+
+  it('appends the day total to a tenant tooltip', () => {
+    const { options } = buildEngagementChartConfig(multi)
+    const afterBody = options.plugins.tooltip.callbacks.afterBody
+    expect(afterBody([{ datasetIndex: 0, dataIndex: 1 }])).toEqual(['Total: 7'])
+  })
+
+  it('does not repeat the total when the total line is hovered', () => {
+    const { options } = buildEngagementChartConfig(multi)
+    const afterBody = options.plugins.tooltip.callbacks.afterBody
+    expect(afterBody([{ datasetIndex: 2, dataIndex: 1 }])).toEqual([])
+  })
+
+  it('adds no total line to a chart without an aggregate', () => {
+    const { options } = buildEngagementChartConfig(single)
+    const afterBody = options.plugins.tooltip.callbacks.afterBody
+    expect(afterBody([{ datasetIndex: 0, dataIndex: 1 }])).toEqual([])
+  })
+
+  it('labels leaders and the total at their last drawn point only', () => {
+    const { options } = buildEngagementChartConfig(multi)
+    const display = options.plugins.datalabels.display
+    // tenant a ends at index 2; tenant b's last non-null point is index 1
+    expect(display({ datasetIndex: 0, dataIndex: 2 })).toBe('auto')
+    expect(display({ datasetIndex: 0, dataIndex: 1 })).toBe(false)
+    expect(display({ datasetIndex: 1, dataIndex: 1 })).toBe('auto')
+    expect(display({ datasetIndex: 1, dataIndex: 2 })).toBe(false)
+    // the total always wins an overlap
+    expect(display({ datasetIndex: 2, dataIndex: 2 })).toBe(true)
+  })
+
+  it('does not label tenants outside the top three', () => {
+    const many: EngagementSeries = {
+      dates: ['d'],
+      perTenant: [tenant('a', [1]), tenant('b', [9]), tenant('c', [8]), tenant('d', [7])],
+      aggregate: [25],
+    }
+    const display = buildEngagementChartConfig(many).options.plugins.datalabels.display
+    expect(display({ datasetIndex: 0, dataIndex: 0 })).toBe(false)
+    expect(display({ datasetIndex: 1, dataIndex: 0 })).toBe('auto')
+  })
+
+  it('formats labels with a short name and the latest value', () => {
+    const { options } = buildEngagementChartConfig(multi)
+    const formatter = options.plugins.datalabels.formatter
+    expect(formatter(3, { datasetIndex: 0 })).toBe('Tenant a 3')
+    expect(formatter(3, { datasetIndex: 2 })).toBe('Total 3')
+  })
+
+  it('reserves right-hand room for labels only on multi-tenant charts', () => {
+    expect(buildEngagementChartConfig(multi).options.layout.padding.right).toBeGreaterThan(0)
+    expect(buildEngagementChartConfig(single).options.layout.padding.right).toBe(0)
+  })
+
+  it('turns labels off entirely on a single-tenant chart', () => {
+    const { options } = buildEngagementChartConfig(single)
+    expect(options.plugins.datalabels.display({ datasetIndex: 0, dataIndex: 2 })).toBe(false)
+  })
+
+  it('draws the total last, in navy, on top of the tenant lines', () => {
+    const { data } = buildEngagementChartConfig(multi)
+    expect(data.datasets).toHaveLength(3)
+    expect(data.datasets[2]).toMatchObject({ label: 'Total', borderColor: '#1e3a5f', borderWidth: 2.5 })
+  })
+})
