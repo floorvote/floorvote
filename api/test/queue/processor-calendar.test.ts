@@ -131,6 +131,23 @@ describe('processCentralNotification — calendar mirror', () => {
     expect(fe.some(e => e.type === 'hearing_added')).toBe(true)
   })
 
+  // Hearing alerts (#1074) find an event's hearing by its uid, so a later change to the row can't lose it.
+  it('stores the hearing\'s calendar uid in each hearing feed event\'s metadata', async () => {
+    const send = (type: 'hearing_added' | 'hearing_changed' | 'hearing_cancelled', location: string) => {
+      const block = calendarBlock(type)
+      for (const e of [...block.events, ...block.changes]) e.location = location
+      return processCentralNotification({ tenantId: 'ri', billId: 'legiscan:999', calendar: block } as any, testEnv as any, getDb(env.DB))
+    }
+    await send('hearing_added', 'Room 35')
+    await send('hearing_changed', 'Room 36')
+    await send('hearing_cancelled', 'Room 36')
+    const uid = (await getDb(env.DB).select().from(calendarEvents).where(eq(calendarEvents.billId, billId)).get())!.uid
+    const fe = await getDb(env.DB).select().from(feedEvents).where(eq(feedEvents.billId, billId)).all()
+    const hearingEvents = fe.filter(e => e.type.startsWith('hearing_'))
+    expect(hearingEvents.map(e => e.type).sort()).toEqual(['hearing_added', 'hearing_cancelled', 'hearing_changed'])
+    expect(hearingEvents.map(e => JSON.parse(e.metadata).uid)).toEqual([uid, uid, uid])
+  })
+
   it('bumps sequence on hearing_changed (same identity, new hash)', async () => {
     await processCentralNotification(
       { tenantId: 'ri', billId: 'legiscan:999', calendar: calendarBlock('hearing_added') } as any,

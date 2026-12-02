@@ -319,6 +319,12 @@ describe('an older delivery that finishes last', () => {
     expect(await ofType('no_priority_updates')).toHaveLength(1)
   })
 
+  it('stores the hearing\'s uid in the metadata of A\'s stale hearing event', async () => {
+    await overlap()
+    const uid = (await getDb(env.DB).select().from(calendarEvents).get())!.uid
+    expect((await ofType('hearing_added')).map(e => JSON.parse(e.metadata!).uid)).toEqual([uid])
+  })
+
   it('adds nothing when A\'s message is delivered again after it was found stale', async () => {
     await overlap()
     const before = await events()

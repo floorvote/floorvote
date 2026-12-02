@@ -3,7 +3,7 @@ import { eq, sql } from 'drizzle-orm'
 import { env } from 'cloudflare:test'
 import { clearDb, seedUser, seedSession, seedBill, seedCalendarEvent } from '../helpers'
 import { getDb } from '../../src/db/client'
-import { associationConfig, bills, feedEvents, users } from '../../src/db/schema'
+import { associationConfig, bills, calendarEvents, feedEvents, users } from '../../src/db/schema'
 import { runHearingAlerts } from '../../src/lib/hearingAlerts'
 import { mail, resetMail } from '../mail'
 import type { BatchResult, PurposeMessage } from '../../../shared/emailSender'
@@ -43,15 +43,23 @@ const seedControl = async () => seedHearing(await prioritizedBill('SB 99'), { ..
 type Hearing = { date: string; time: string | null; location: string | null; description: string | null }
 const WEDNESDAY: Hearing = { date: '2026-12-02', time: '09:00:00', location: 'Room 412', description: 'Committee on Housing' }
 
-/** A hearing on a bill: its calendar row, and the feed event the delivery that brought it wrote. */
-async function seedHearing(billId: string, h: Hearing = WEDNESDAY, opts: { kind?: string | null; recorded?: string; type?: 'hearing_added' | 'hearing_changed' } = {}) {
-  await seedCalendarEvent(billId, { kind: opts.kind === undefined ? 'hearing' : opts.kind, date: h.date, time: h.time as string, location: h.location as string, description: h.description as string })
+/**
+ * A hearing on a bill: its calendar row, and the feed event the delivery that brought it wrote, which names the row's
+ * uid as the processor writes it. `noUid` writes an event from before uids were stored. Returns the row's uid.
+ */
+async function seedHearing(billId: string, h: Hearing = WEDNESDAY, opts: { kind?: string | null; recorded?: string; type?: 'hearing_added' | 'hearing_changed'; noUid?: boolean } = {}) {
+  const uid = `hearing-${crypto.randomUUID()}@test`
+  await seedCalendarEvent(billId, { uid, kind: opts.kind === undefined ? 'hearing' : opts.kind, date: h.date, time: h.time as string, location: h.location as string, description: h.description as string })
+  // The helper fills a null field with a default: store the hearing's own nulls.
+  await db().update(calendarEvents).set({ time: h.time, location: h.location, description: h.description }).where(eq(calendarEvents.uid, uid))
   await db().insert(feedEvents).values({
     id: crypto.randomUUID(), type: opts.type ?? 'hearing_added', billId, userId: 'system',
-    metadata: JSON.stringify({ date: h.date, time: h.time, location: h.location, description: h.description }),
+    metadata: JSON.stringify({ date: h.date, time: h.time, location: h.location, description: h.description, ...(opts.noUid ? {} : { uid }) }),
     createdAt: opts.recorded ?? RECORDED,
   })
+  return uid
 }
+const updateRow = (uid: string, set: Partial<Hearing>) => db().update(calendarEvents).set(set).where(eq(calendarEvents.uid, uid))
 
 let n = 0
 const prioritizedBill = (billNumber = 'SB 12', priority: 'high' | 'medium' | 'low' | null = 'high') =>
@@ -120,7 +128,7 @@ describe('the admin switch', () => {
     await seedHearing(await prioritizedBill())
     expect(await run()).toEqual({ skipped: 'off' })
     expect(sent()).toEqual([])
-    expect(await cursor()).toBe('2026-12-01 20:00:00')
+    expect(await cursor()).toBe('2026-12-01 19:55:00')  // five minutes behind the tick
   })
 
   it('turned back on, sends no stale alert, only what was recorded since', async () => {
@@ -232,7 +240,7 @@ describe('the cursor', () => {
     resetMail()
     await run(LATER)
     expect(sent()).toEqual([])
-    expect(await cursor()).toBe('2026-12-01 21:00:00')
+    expect(await cursor()).toBe('2026-12-01 20:55:00')
   })
 
   it('does not move when the send fails outright, so the next run sends', async () => {
@@ -293,5 +301,98 @@ describe('on a demo instance', () => {
     expect(await run(NOW, { ...env, DEMO_MODE: 'true' })).toEqual({ skipped: 'off' })
     expect(mail.sendBatch).not.toHaveBeenCalled()
     expect(sent()).toEqual([])
+  })
+})
+
+// A hearing's details can change between its hearing_added and the run (a room filled in, a field flipped from null to
+// empty, or a stale delivery's older copy). The event finds its hearing by uid and the email reads the row as it is now.
+describe('finding the hearing an event announced', () => {
+  it('still alerts a hearing whose room changed before the run, with the new room', async () => {
+    const uid = await seedHearing(await prioritizedBill())
+    await updateRow(uid, { location: 'Room 9' })
+    await run()
+    expect(sentTo()).toEqual(['also-on@example.test', 'on@example.test'])
+    expect(first().html).toContain('Room 9')
+    expect(first().html).not.toContain('Room 412')
+  })
+
+  it('still alerts a hearing whose description changed before the run, with the new description', async () => {
+    const uid = await seedHearing(await prioritizedBill())
+    await updateRow(uid, { description: 'Committee on Housing and Land Use' })
+    await run()
+    expect(first().html).toContain('Committee on Housing and Land Use')
+  })
+
+  it('still alerts when a field flipped from null to empty', async () => {
+    const uid = await seedHearing(await prioritizedBill(), { ...WEDNESDAY, location: null })
+    await updateRow(uid, { location: '' })
+    await run()
+    expect(onlySubject()).toBe('Hearing tomorrow: SB 12')
+  })
+
+  it('alerts a stale delivery\'s event, whose copy is older than the row', async () => {
+    // The older message's hearing_added is written after a newer delivery reconciled the row.
+    const uid = await seedHearing(await prioritizedBill(), { ...WEDNESDAY, location: 'Room 1' }, { recorded: '2026-12-01 19:45:00' })
+    await updateRow(uid, { location: 'Room 2' })
+    await run()
+    expect(first().html).toContain('Room 2')
+  })
+
+  it('matches an event from before uids by its four fields', async () => {
+    await seedHearing(await prioritizedBill(), WEDNESDAY, { noUid: true })
+    await run()
+    expect(onlySubject()).toBe('Hearing tomorrow: SB 12')
+  })
+
+  it('judges the window by the row as it is now', async () => {
+    const uid = await seedHearing(await prioritizedBill())
+    await updateRow(uid, { date: '2026-12-09' })
+    await seedControl()
+    await run()
+    expect(onlySubject()).toBe('Hearing tomorrow: SB 99')
+  })
+
+  it('lists two same-field hearings on one bill once', async () => {
+    const bill = await prioritizedBill()
+    const same = { ...WEDNESDAY, location: null, description: null }
+    await seedHearing(bill, same, { noUid: true })
+    await seedHearing(bill, same, { kind: 'markup', noUid: true })
+    await run()
+    expect(sentTo()).toEqual(['also-on@example.test', 'on@example.test'])
+    expect(onlySubject()).toBe('Hearing tomorrow: SB 12')
+  })
+})
+
+describe('the cursor boundary', () => {
+  it('leaves an event stamped in the last five minutes to the next hour, not to never', async () => {
+    await seedHearing(await prioritizedBill(), WEDNESDAY, { recorded: '2026-12-01 19:57:00' })
+    await run()
+    expect(sent()).toEqual([])
+    await run(LATER)
+    expect(sentTo()).toEqual(['also-on@example.test', 'on@example.test'])
+  })
+})
+
+describe('saving the cursor', () => {
+  it('retries a save that fails (a busy database) instead of resending next hour', async () => {
+    await seedHearing(await prioritizedBill())
+    const d = db()
+    vi.spyOn(d, 'batch').mockRejectedValueOnce(new Error('D1_ERROR: database is locked: SQLITE_BUSY'))
+    await runHearingAlerts(env as any, d, { now: NOW })
+    expect(sent()).toHaveLength(2)
+    expect(await cursor()).toBe('2026-12-01 19:55:00')
+    resetMail()
+    await run(LATER)
+    expect(sent()).toEqual([])
+  })
+
+  it('throws after a few failed saves, leaving the cursor where it was', async () => {
+    await save(CURSOR_KEY, '2026-12-01 19:00:00')
+    await seedHearing(await prioritizedBill())
+    const d = db()
+    const batch = vi.spyOn(d, 'batch').mockRejectedValue(new Error('D1_ERROR: database is locked: SQLITE_BUSY'))
+    await expect(runHearingAlerts(env as any, d, { now: NOW })).rejects.toThrow('SQLITE_BUSY')
+    expect(batch.mock.calls.length).toBeGreaterThan(1)
+    expect(await cursor()).toBe('2026-12-01 19:00:00')
   })
 })
