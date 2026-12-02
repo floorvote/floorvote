@@ -51,7 +51,7 @@ export function dayWord(h: Pick<AlertHearing, 'date' | 'zone'>, now: Date): stri
 }
 
 const billNumbers = (h: AlertHearing) => h.bills.map(b => b.billNumber).join(', ')
-/** What an entry is called by its kind: "hearing" in a sentence, "Hearing" as a card's title when it has no description. */
+/** What an entry is called by its kind, lowercase for a sentence: "hearing", "markup", or "meeting". */
 const kindWord = (h: Pick<AlertHearing, 'kind'>) => (h.kind === 'markup' ? 'markup' : h.kind === 'meeting' ? 'meeting' : 'hearing')
 const weekdayAndTime = (h: Pick<AlertHearing, 'date' | 'time'>) => `${weekdayOf(h.date)}${h.time ? ` ${formatAlertTime(h.time)}` : ''}`
 
@@ -85,7 +85,8 @@ export function hearingAlertSubject(hearings: AlertHearing[], now: Date): string
 
 function renderHearingCard(h: AlertHearing, appUrl: string): string {
   const description = h.description?.trim()
-  const name = description || (h.kind === 'markup' ? 'Markup' : h.kind === 'meeting' ? 'Meeting' : 'Hearing')
+  const kind = kindWord(h)
+  const name = description || `${kind[0].toUpperCase()}${kind.slice(1)}`
   const title = h.cancelled ? cancelledLine(h) : h.movedFrom ? movedLine(h) : name
   const place = h.location?.trim()
   const muted = `font-size:${fontSize.xs}px;color:${color.textMuted};margin-top:2px;`

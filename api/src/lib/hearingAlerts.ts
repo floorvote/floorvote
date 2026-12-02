@@ -244,9 +244,10 @@ export async function runHearingAlerts(env: Env, db: AppDb, opts: { now?: Date }
       const was = inWindow(from)
       const now = inWindow(said)
       if (!was && !now) continue
+      // Listed where the row is now, as an added entry is: an older delivery's event can name a time the hearing has left.
       entries.push({
-        row, zone, uid: row.uid, kind: 'moved', date: said.date, time: hearingClock(said.time), from: { date: from.date, time: hearingClock(from.time) },
-        listed: row.status !== 'cancelled' && notStarted({ date: said.date, time: said.time }),
+        row, zone, uid: row.uid, kind: 'moved', date: row.date!, time: hearingClock(row.time), from: { date: from.date, time: hearingClock(from.time) },
+        listed: row.status !== 'cancelled' && notStarted({ date: row.date!, time: row.time }),
         // The first the member hears of the hearing, if it was outside the window before.
         alertable: now && !was,
       })
@@ -266,7 +267,7 @@ export async function runHearingAlerts(env: Env, db: AppDb, opts: { now?: Date }
   //   that member was never told of the hearing (it was added and cancelled in one hour, or their
   //   alert failed for now and is being retried).
   // - A hearing added in the window is listed as new, with its details as they are now, so a move in the same window adds nothing.
-  // - A hearing moved more than once in the window is listed once, from where it was when the window began to where it is now.
+  // - A hearing moved more than once in the window is listed once, from where it was when the window began to where it is now, and not at all if that is the same place.
   const hearingsFor = (from: string): AlertHearing[] => {
     const mine = entries.filter(e => fromDbTs(e.row.recordedAt) > fromDbTs(from))
     const unsent = new Set(mine.filter(e => e.kind !== 'cancelled' && e.alertable).map(e => e.uid))
@@ -285,6 +286,8 @@ export async function runHearingAlerts(env: Env, db: AppDb, opts: { now?: Date }
       if (e.kind === 'cancelled' && unsent.has(e.uid)) continue
       if (e.kind === 'moved' && (addedHere.has(e.uid) || latestMove.get(e.uid) !== e)) continue
       const origin = e.kind === 'moved' ? firstMove.get(e.uid)!.from! : undefined
+      // Moved and moved back, or an older event after a newer one: the hearing is where the member was told it was.
+      if (origin && startKey(origin) === startKey({ date: e.date, time: e.time })) continue
       const key = `${e.kind}|${origin ? startKey(origin) : ''}|${billEntryGroupKey({ kind: r.kind, date: e.date, time: e.time, description: r.description, location: r.location })}`
       let h = byMeeting.get(key)
       if (!h) {
