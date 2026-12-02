@@ -391,6 +391,103 @@ describe('a cutover\'s dry run', () => {
   })
 })
 
+describe('a cutover\'s dry run: keyword matches it would gain', () => {
+  const dry = async () => (await (await cutover(makeEnv())).json() as any).bills
+  const addKeyword = (tenantId: string, keyword: string) =>
+    env.DB.prepare(`INSERT INTO keyword_registry (tenant_id, keyword) VALUES (?, ?)`).bind(tenantId, keyword).run()
+
+  it('lists an untracked bill whose new title matches an instance\'s keywords, and keeps a tracked bill that still matches out of both lists', async () => {
+    // LegiScan's title for B26-0001 is "Something else"; LIMS's is a rent stabilization act.
+    await addKeyword('oca', 'rent stabilized')
+    const bills = await dry()
+    expect(bills.gainedMatch).toEqual([{ billId: toHandle(B0001), number: 'B26-0001', tenantId: 'oca' }])
+    // B26-0400 is tracked through "neglect", which LIMS's title still has.
+    expect(bills.losingMatch).toEqual([])
+    expect(JSON.stringify(bills.gainedMatch)).not.toContain(toHandle(B0400))
+  })
+
+  it('reports nothing gained when no keyword matches the new titles', async () => {
+    const bills = await dry()
+    expect(bills.gainedMatch).toEqual([])
+  })
+
+  it('counts both the gained and the lost matches', async () => {
+    await addKeyword('oca', 'rent stabilized')
+    await addKeyword('oca', 'legiscan-only-term')
+    await env.DB.prepare(`UPDATE bills SET title = 'Legiscan-only-term act' WHERE bill_id = ?`).bind(B0400).run()
+    await env.DB.prepare(`DELETE FROM keyword_registry WHERE tenant_id = 'oca' AND keyword = 'neglect'`).run()
+    await env.DB.prepare(`UPDATE bill_tenants SET match_type = 'keyword' WHERE bill_id = ?`).bind(B0400).run()
+    const bills = await dry()
+    expect(bills.losingMatch).toEqual([{ billId: toHandle(B0400), number: 'B26-0400', tenantId: 'oca' }])
+    expect(bills.gainedMatch).toEqual([{ billId: toHandle(B0001), number: 'B26-0001', tenantId: 'oca' }])
+    expect(bills.matchCounts).toEqual({ gained: 1, lost: 1 })
+  })
+
+  it('counts zero for both when nothing changes', async () => {
+    expect((await dry()).matchCounts).toEqual({ gained: 0, lost: 0 })
+  })
+
+  it('lists a bill once per instance that would newly track it', async () => {
+    await env.DB.prepare(`INSERT INTO tenants (tenant_id, name, state_coverage, active) VALUES ('wide', 'Wide', '["*"]', 1), ('other', 'Other', '["MD"]', 1), ('idle', 'Idle', '["DC"]', 0)`).run()
+    for (const t of ['wide', 'other', 'idle']) await addKeyword(t, 'rent stabilized')
+    await addKeyword('oca', 'rent stabilized')
+    const bills = await dry()
+    expect(bills.gainedMatch.map((g: any) => [g.number, g.tenantId]).sort())
+      .toEqual([['B26-0001', 'oca'], ['B26-0001', 'wide']])
+    expect(bills.matchCounts.gained).toBe(2)
+  })
+
+  it('lists a tracked bill under an instance that doesn\'t yet track it', async () => {
+    await env.DB.prepare(`INSERT INTO tenants (tenant_id, name, state_coverage, active) VALUES ('wide', 'Wide', '["DC"]', 1)`).run()
+    await addKeyword('wide', 'neglect')
+    const bills = await dry()
+    expect(bills.gainedMatch).toEqual([{ billId: toHandle(B0400), number: 'B26-0400', tenantId: 'wide' }])
+  })
+
+  it('leaves out a bill an instance tracks by hand, and one it already tracks by keyword', async () => {
+    await addKeyword('oca', 'rent stabilized')
+    await env.DB.prepare(`UPDATE bill_tenants SET match_type = 'manual' WHERE bill_id = ?`).bind(B0001).run()
+    expect((await dry()).gainedMatch).toEqual([])
+    await env.DB.prepare(`UPDATE bill_tenants SET match_type = 'keyword' WHERE bill_id = ?`).bind(B0001).run()
+    expect((await dry()).gainedMatch).toEqual([])
+  })
+
+  it('lists a bill the instance holds no link for', async () => {
+    await addKeyword('oca', 'rent stabilized')
+    await env.DB.prepare(`DELETE FROM bill_tenants WHERE bill_id = ?`).bind(B0001).run()
+    expect((await dry()).gainedMatch).toEqual([{ billId: toHandle(B0001), number: 'B26-0001', tenantId: 'oca' }])
+  })
+
+  it('matches a wildcard keyword and respects word boundaries, as the sync does', async () => {
+    await addKeyword('oca', 'rent')
+    expect((await dry()).gainedMatch).toEqual([{ billId: toHandle(B0001), number: 'B26-0001', tenantId: 'oca' }])
+    await env.DB.prepare(`DELETE FROM keyword_registry WHERE tenant_id = 'oca' AND keyword = 'rent'`).run()
+    await addKeyword('oca', 'stabil')
+    expect((await dry()).gainedMatch).toEqual([])
+    await env.DB.prepare(`DELETE FROM keyword_registry WHERE tenant_id = 'oca'`).run()
+    await addKeyword('oca', '*')
+    expect((await dry()).gainedMatch).toEqual([{ billId: toHandle(B0001), number: 'B26-0001', tenantId: 'oca' }])
+  })
+
+  it('predicts what the first sync links', async () => {
+    await addKeyword('oca', 'rent stabilized')
+    const predicted = (await dry()).gainedMatch
+    const run = makeEnv()
+    expect((await cutover(run, '?confirm=true')).status).toBe(200)
+    const gained = (await env.DB.prepare(`SELECT bill_id, tenant_id FROM bill_tenants WHERE match_type = 'keyword' AND bill_id IN (?, ?)`).bind(B0400, B0001).all()).results
+    expect(gained.map((r: any) => [r.bill_id, r.tenant_id]).sort()).toEqual([[B0001, 'oca'], [B0400, 'oca']])
+    expect(predicted.map((g: any) => g.billId)).toEqual([toHandle(B0001)])
+  })
+
+  it('writes nothing', async () => {
+    await addKeyword('oca', 'rent stabilized')
+    const before = await snapshotTables()
+    await dry()
+    expect(await snapshotTables()).toEqual(before)
+  })
+})
+
+
 describe('a cutover', () => {
   async function cutOver() {
     const run = makeEnv()
