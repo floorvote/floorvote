@@ -20,6 +20,8 @@ api/src/lib/weekAheadEmail.ts renderWeekAheadEmail()
 api/src/lib/hearingAlertEmail.ts
                               renderHearingAlertEmail() + hearingAlertSubject(): the short-notice hearing alert, sent by
                               runHearingAlerts() (lib/hearingAlerts.ts, hourly) to members with the week ahead switch on.
+                              Its entries are a new hearing, a move ("Moved: SB 12 hearing, now Wednesday 2 p.m.") and a cancellation ("Cancelled: ..."); the subject
+                              is "Hearing tomorrow: SB 12", "Hearing moved: ...", "Hearing cancelled: ...", or "N hearing updates on your priority bills".
                               Its window is lib/hearingAlertWindow.ts; its cursor and retries live in association_config.
                               Each hearing feed event's metadata names its calendar row's uid, by which the job finds it
 api/src/lib/mentions.ts       renderMentionEmail()

@@ -148,6 +148,25 @@ describe('processCentralNotification — calendar mirror', () => {
     expect(hearingEvents.map(e => JSON.parse(e.metadata).uid)).toEqual([uid, uid, uid])
   })
 
+  // A hearing alert judges a move by what the hearing moved from, which only the write that changes the row knows.
+  it('stores the date and time a hearing moved from in its hearing_changed event, and in no other', async () => {
+    const send = (type: 'hearing_added' | 'hearing_changed', date: string, time: string | null) => {
+      const block = calendarBlock(type)
+      for (const e of [...block.events, ...block.changes]) Object.assign(e, { date, time })
+      return processCentralNotification({ tenantId: 'ri', billId: 'legiscan:999', calendar: block } as any, testEnv as any, getDb(env.DB))
+    }
+    await send('hearing_added', '2026-06-04', '14:00:00')
+    await send('hearing_changed', '2026-06-09', '09:00:00')
+    await send('hearing_changed', '2026-06-09', null)
+    const fe = (await getDb(env.DB).select().from(feedEvents).where(eq(feedEvents.billId, billId)).all()).filter(e => e.type.startsWith('hearing_'))
+    const meta = (type: string) => fe.filter(e => e.type === type).map(e => JSON.parse(e.metadata))
+    expect(meta('hearing_added')[0]).not.toHaveProperty('prevDate')
+    expect(meta('hearing_changed').map(m => [m.date, m.time, m.prevDate, m.prevTime])).toEqual([
+      ['2026-06-09', '09:00:00', '2026-06-04', '14:00:00'],
+      ['2026-06-09', null, '2026-06-09', '09:00:00'],
+    ])
+  })
+
   it('bumps sequence on hearing_changed (same identity, new hash)', async () => {
     await processCentralNotification(
       { tenantId: 'ri', billId: 'legiscan:999', calendar: calendarBlock('hearing_added') } as any,

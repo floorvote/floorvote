@@ -766,7 +766,7 @@ exports[`email conformance — every sample type shares the shell contract > hea
   </div>
 
             <p style="margin:0;font-size:12px;font-weight:600;color:#5e697d;">Rhode Island Association of Local Election Officials</p>
-            <p style="margin:18px 0 0;font-size:18px;font-weight:700;color:#0f172a;line-height:1.35;">2 hearings on priority bills were just scheduled</p>
+            <p style="margin:18px 0 0;font-size:18px;font-weight:700;color:#0f172a;line-height:1.35;">4 updates on hearings of priority bills</p>
             
           </td></tr>
           <tr><td style="padding:6px 20px 28px;">
@@ -778,8 +778,20 @@ exports[`email conformance — every sample type shares the shell contract > hea
 </div><div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.04);margin-bottom:8px;padding:10px 12px;">
   <div style="font-size:12px;font-weight:600;color:#0f172a;">Senate Judiciary Committee</div>
   <div style="font-size:10px;color:#667386;margin-top:2px;"><img src="https://sample.test/email-icons/schedule__667386.png" width="14" height="14" alt="" style="display:inline-block;vertical-align:-2px;margin-right:4px;border:0;">Thursday, June 18</div>
-  
   <div style="display:flex;flex-wrap:wrap;margin-top:3px;"><a href="https://sample.test/RI/2026/S%200456" style="text-decoration:none;"><span style="display:inline-flex;align-items:center;background:#1e3a5f;color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;letter-spacing:0.02em;margin-right:4px;margin-bottom:3px;">RI S 0456</span></a></div>
+</div><div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.04);margin-bottom:8px;padding:10px 12px;">
+  <div style="font-size:12px;font-weight:600;color:#0f172a;">Cancelled: HB 301 hearing, Wednesday 2 p.m.</div>
+  <div style="font-size:10px;color:#667386;margin-top:2px;">House Finance Committee</div>
+  <div style="font-size:10px;color:#667386;margin-top:2px;text-decoration:line-through;"><img src="https://sample.test/email-icons/schedule__667386.png" width="14" height="14" alt="" style="display:inline-block;vertical-align:-2px;margin-right:4px;border:0;">Wednesday, June 17, 2 p.m.</div>
+  <div style="font-size:10px;color:#667386;margin-top:2px;"><img src="https://sample.test/email-icons/location_on__667386.png" width="14" height="14" alt="" style="display:inline-block;vertical-align:-2px;margin-right:4px;border:0;">State House, Room 35</div>
+  <div style="display:flex;flex-wrap:wrap;margin-top:3px;"><a href="https://sample.test/RI/2026/HB%20301" style="text-decoration:none;"><span style="display:inline-flex;align-items:center;background:#1e3a5f;color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;letter-spacing:0.02em;margin-right:4px;margin-bottom:3px;">RI HB 301</span></a></div>
+</div><div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.04);margin-bottom:8px;padding:10px 12px;">
+  <div style="font-size:12px;font-weight:600;color:#0f172a;">Moved: SB 118 hearing, now Wednesday 2 p.m.</div>
+  <div style="font-size:10px;color:#667386;margin-top:2px;">Senate Committee on Health and Human Services</div>
+  <div style="font-size:10px;color:#667386;margin-top:2px;text-decoration:line-through;"><img src="https://sample.test/email-icons/schedule__667386.png" width="14" height="14" alt="" style="display:inline-block;vertical-align:-2px;margin-right:4px;border:0;">Tuesday, June 16, 9 a.m.</div>
+  <div style="font-size:10px;color:#667386;margin-top:2px;"><img src="https://sample.test/email-icons/schedule__667386.png" width="14" height="14" alt="" style="display:inline-block;vertical-align:-2px;margin-right:4px;border:0;">Wednesday, June 17, 2 p.m.</div>
+  <div style="font-size:10px;color:#667386;margin-top:2px;"><img src="https://sample.test/email-icons/location_on__667386.png" width="14" height="14" alt="" style="display:inline-block;vertical-align:-2px;margin-right:4px;border:0;">State House, Room 212</div>
+  <div style="display:flex;flex-wrap:wrap;margin-top:3px;"><a href="https://sample.test/RI/2026/SB%20118" style="text-decoration:none;"><span style="display:inline-flex;align-items:center;background:#1e3a5f;color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;letter-spacing:0.02em;margin-right:4px;margin-bottom:3px;">RI SB 118</span></a></div>
 </div>
             <div style="margin-top:18px;"><a href="https://sample.test/calendar" style="display:inline-block;background:#3b82f6;color:#fff;text-decoration:none;font-size:14px;font-weight:600;padding:12px 24px;border-radius:6px;">View calendar</a></div>
           </td></tr>
