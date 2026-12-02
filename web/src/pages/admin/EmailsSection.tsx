@@ -16,7 +16,7 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 // The dropdown's choices, Sunday (0) to Saturday (6), as week_ahead_day stores them.
 const DAY_OPTIONS = DAYS.map((label, i) => ({ value: String(i), label }))
 
-const CONFIRM_OFF = 'Turn off email to members? No one will get the email digest, the week ahead email, or mention and reply emails until you turn it back on. Sign-in links and invites still send.'
+const CONFIRM_OFF = 'Turn off email to members? No one will get the email digest, the week ahead email, hearing alerts, or mention and reply emails until you turn it back on. Sign-in links and invites still send.'
 const SAVE_ERROR = "Couldn't save that change. Try again."
 
 interface Props {
@@ -89,7 +89,7 @@ function EmailsControls({ emailsEnabled, weekAheadDay }: Omit<Props, 'loading'>)
           <div>
             <div style={SETTING_BOX_TITLE}>Send email to members</div>
             <div style={SETTING_BOX_DESC}>
-              The email digest, the week ahead email, and emails about mentions and replies. Each person chooses which of these they get on their Notifications tab. Sign-in links and invites always send.
+              The email digest, the week ahead email, hearing alerts, and emails about mentions and replies. Each person chooses which of these they get on their Notifications tab. Sign-in links and invites always send.
             </div>
           </div>
           <IosToggle checked={on} disabled={demoLocked} busy={saving} onChange={changeEmails} ariaLabel="Send email to members" />

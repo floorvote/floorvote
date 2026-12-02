@@ -50,7 +50,7 @@ What to keep from your fork's production branch:
 | Council calendar sync, `/bills/council-events`, the instance's Council mirror (`api/src/lib/councilCalendar.ts`) | Body events (#297) | Drop it |
 | Council calendar settings (`CouncilCalendarSettings`) | Event rules (#298) | Drop it |
 | DC deadlines | Deadline calendar entries (#295) | Drop it |
-| DC explainers for bill types and statuses | The status vocabulary and `/bills/labels` (#291) | Drop it |
+| DC explainers for bill types and statuses | Removed: FloorVote writes no procedural explainers (#1099); the vocabulary keeps labels | Drop it |
 | Per-member votes on bill pages | Upstream since #214 | Drop it |
 | A roundtable linked to its hearing notice | Body event agenda links (#297) | Drop it |
 | Council directory, committees, membership history, and the People page (central 0022–0024, `dccouncil-directory.ts`, `council-changes.ts`, `/bills/council-directory`) | None | Cherry-pick it |

@@ -128,14 +128,14 @@ describe('renderDigestEmail: saved view sections', () => {
     const t = text(html)
     expect(t).toContain('Your digest for the last day')
     expect(t).toContain('In this digest')
-    expect(t).toContain('1 priority bill updated')
+    expect(t).toContain('1 prioritized bill updated')
     expect(t).toContain('1 new match')
     expect(t).toContain('1 bill in Transportation')
   })
 
   it('leaves a digest with no views as it was', () => {
     const plain = render([], { events: [ev({ billId: 'p1', billNumber: 'H 900', priority: 'high' })] })
-    expect(text(plain)).toContain('1 priority bill was updated in the last day')
+    expect(text(plain)).toContain('1 prioritized bill was updated in the last day')
     expect(text(plain)).not.toContain('In your')
   })
 })
@@ -264,7 +264,7 @@ describe('runDigest: saved views', () => {
     const mine = to('ada@example.com')[0]
     const html = mine.html
     const t = text(html)
-    expect(t).toContain('1 priority bill was updated')
+    expect(t).toContain('1 prioritized bill was updated')
     expect(t).toContain('In your Transportation view')
     expect(cards(html)).toBe(2)
     // H 101's card is above the view section, and the view lists only H 202.
@@ -329,7 +329,7 @@ describe('runDigest: saved views', () => {
     expect(mine.subject).toBe('Your daily digest: 2 updated bills, 1 new match, 3 bills in your saved views')
     const t = text(mine.html)
     expect(t).toContain('Your digest for the last day')
-    expect(t).toContain('2 priority bills updated')
+    expect(t).toContain('2 prioritized bills updated')
     expect(t).toContain('1 new match')
     expect(t).toContain('3 bills in Transportation')
     // Everyone else's subject is as #638 left it.

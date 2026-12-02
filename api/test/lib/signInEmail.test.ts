@@ -200,10 +200,10 @@ describe('what it reads from config', () => {
   it('names the association from the env when there is no config row', async () => {
     await env.DB.prepare(`DELETE FROM association_config WHERE key = 'association_name'`).run()
     const cf = fakeBinding('ok')
-    await sendSignInLink(baseEnv({ EMAIL_PROVIDER: 'cloudflare', EMAIL: cf.binding, ASSOCIATION_NAME: 'RI Clerks' }), getDb(env.DB),
+    await sendSignInLink(baseEnv({ EMAIL_PROVIDER: 'cloudflare', EMAIL: cf.binding, ASSOCIATION_NAME: 'Lakeshore Clerks' }), getDb(env.DB),
       { to: 'a@b.com', link: 'invite', url: 'https://x.test/invite?token=xyz', userId: 'user-1' })
-    expect(String(cf.sent[0].text)).toContain('RI Clerks')
-    expect(String(cf.sent[0].html)).toContain('RI Clerks')
+    expect(String(cf.sent[0].text)).toContain('Lakeshore Clerks')
+    expect(String(cf.sent[0].html)).toContain('Lakeshore Clerks')
   })
 
   it('uses org_noun from config for the invite body when no association name is set', async () => {
@@ -247,8 +247,8 @@ describe('sendSignInLinkLogged', () => {
 })
 
 describe('the sign-in message', () => {
-  const login = () => buildSignInMessage({ to: 'a@b.com', link: 'login', magicLinkUrl: 'https://x.test/auth?token=abc', appUrl: 'https://x.test', assocName: 'RI Clerks' })
-  const invite = () => buildSignInMessage({ to: 'a@b.com', link: 'invite', magicLinkUrl: 'https://x.test/invite?token=xyz', appUrl: 'https://x.test', assocName: 'RI Clerks' })
+  const login = () => buildSignInMessage({ to: 'a@b.com', link: 'login', magicLinkUrl: 'https://x.test/auth?token=abc', appUrl: 'https://x.test', assocName: 'Lakeshore Clerks' })
+  const invite = () => buildSignInMessage({ to: 'a@b.com', link: 'invite', magicLinkUrl: 'https://x.test/invite?token=xyz', appUrl: 'https://x.test', assocName: 'Lakeshore Clerks' })
 
   it('puts the sign-in URL in the text part without referencing a (nonexistent) button', () => {
     const m = login()
@@ -261,7 +261,7 @@ describe('the sign-in message', () => {
   it('names the association and includes the invite URL in an invite', () => {
     const m = invite()
     expect(m.text).toContain('https://x.test/invite?token=xyz')
-    expect(m.text).toContain('RI Clerks')
+    expect(m.text).toContain('Lakeshore Clerks')
     // Self-recovery line: missing the invite isn't a dead end. It points at the
     // login page (APP_URL) so a spam-filtered invite is recoverable.
     expect(m.text).toContain('request a new sign-in link')
@@ -269,7 +269,7 @@ describe('the sign-in message', () => {
     expect(m.html).toContain('request a new sign-in link')
     expect(m.html).toContain('href="https://x.test"')
     // The shell masthead shows the instance name, and the CTA the invite button label.
-    expect(m.html).toContain('RI Clerks')
+    expect(m.html).toContain('Lakeshore Clerks')
     expect(m.html).toContain('Accept your invitation')
   })
 

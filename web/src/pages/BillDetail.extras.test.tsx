@@ -182,7 +182,7 @@ beforeEach(() => {
 describe('the provider extras panel on a bill page', () => {
   it('shows each extra under the provider\'s name, by its display type', async () => {
     renderBillDetail({ state: 'DC', billNumber: 'B26-0001', extras: EXTRAS })
-    const toggle = await screen.findByRole('button', { name: /Additional information from DC Council LIMS/ })
+    const toggle = await screen.findByRole('button', { name: /^More details/ })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
@@ -199,7 +199,7 @@ describe('the provider extras panel on a bill page', () => {
   it('explains an extra on hover over its label, with no info button', async () => {
     const explainer = 'The number the act took when it became law.'
     renderBillDetail({ state: 'DC', billNumber: 'B26-0001', extras: EXTRAS })
-    fireEvent.click(await screen.findByRole('button', { name: /Additional information from/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^More details/ }))
     expect(screen.queryByRole('button', { name: /^About / })).toBeNull()
     const label = screen.getByRole('button', { name: 'D.C. Law number' })
     expect(label).toHaveAccessibleDescription(explainer)
@@ -211,7 +211,7 @@ describe('the provider extras panel on a bill page', () => {
     const explainer = 'The number the act took when it became law.'
     const shown = () => screen.getAllByText(explainer).some(el => el.style.position === 'fixed')
     renderBillDetail({ state: 'DC', billNumber: 'B26-0001', extras: EXTRAS })
-    fireEvent.click(await screen.findByRole('button', { name: /Additional information from/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^More details/ }))
     const label = screen.getByRole('button', { name: 'D.C. Law number' })
     expect(label.style.cursor).toBe('pointer')
     fireEvent.click(label)
@@ -225,7 +225,7 @@ describe('the provider extras panel on a bill page', () => {
       state: 'DC', billNumber: 'B26-0001',
       extras: { providerName: 'DC Council LIMS', fields: [{ key: 'packet', label: 'Packet', explainer: null, display: 'link', value: 'javascript:alert(1)' }] },
     })
-    await screen.findByRole('button', { name: /Additional information from/ })
+    await screen.findByRole('button', { name: /^More details/ })
     expect(screen.getByText('javascript:alert(1)').closest('a')).toBeNull()
   })
 
@@ -234,14 +234,37 @@ describe('the provider extras panel on a bill page', () => {
       state: 'DC', billNumber: 'B26-0001',
       extras: { providerName: 'DC Council LIMS', fields: [{ key: 'note', label: 'Note', explainer: null, display: 'text', value: 'First paragraph.\nSecond paragraph.' }] },
     })
-    await screen.findByRole('button', { name: /Additional information from/ })
+    await screen.findByRole('button', { name: /^More details/ })
     expect(screen.getByText(/First paragraph\./)).toHaveStyle({ whiteSpace: 'pre-line' })
+  })
+
+  it.each(['GovInfo Bill Status', 'Maryland General Assembly', 'Virginia General Assembly', 'DC Council LIMS'])(
+    'titles the box "More details" for %s, without the provider\'s name', async providerName => {
+      renderBillDetail({ extras: extrasOf(providerName, [field('summary', 'Summary', 'A summary.')]) })
+      const toggle = await screen.findByRole('button', { name: /More details/ })
+      expect(toggle).toHaveTextContent(/^More details/)
+      expect(toggle).not.toHaveTextContent(providerName)
+      expect(screen.queryByText(/Additional information from/)).toBeNull()
+      fireEvent.click(toggle)
+      expect(screen.getByText('A summary.')).toBeInTheDocument()
+    })
+
+  it('does not render the box when every extra is placed elsewhere', async () => {
+    renderBillDetail({
+      extras: extrasOf('GovInfo Bill Status', [
+        field('publicLaw', 'Public law', '119-21', { display: 'identifier', placement: 'meta' }),
+        field('policyArea', 'Policy area', 'Taxation', { placement: 'meta' }),
+      ]),
+    })
+    expect(await screen.findByTestId('extra-meta-publicLaw')).toBeInTheDocument()
+    expect(screen.getByTestId('extra-meta-policyArea')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /More details/ })).toBeNull()
   })
 
   it('isn\'t there when the bill has no extras', async () => {
     renderBillDetail({ extras: null })
     await screen.findByText('Test Bill')
-    expect(screen.queryByText(/Additional information from/)).toBeNull()
+    expect(screen.queryByText(/^More details/)).toBeNull()
   })
 })
 
@@ -250,7 +273,7 @@ describe('the provider extras panel on a bill page', () => {
 const field = (key: string, label: string, value: string, over: Record<string, unknown> = {}) =>
   ({ key, label, explainer: null, display: 'text', value, ...over })
 const extrasOf = (providerName: string, fields: unknown[]) => ({ providerName, fields })
-const foldOut = () => screen.queryByRole('button', { name: /Additional information from/ })
+const foldOut = () => screen.queryByRole('button', { name: /^More details/ })
 
 describe('extras placed in the meta row, the detail list, and as flags', () => {
   const dc = extrasOf('DC Council LIMS', [
@@ -390,7 +413,7 @@ describe('extras placed in the meta row, the detail list, and as flags', () => {
       ]),
     })
     expect(await screen.findByTestId('extra-meta-chapter')).toBeInTheDocument()
-    fireEvent.click(await screen.findByRole('button', { name: /Additional information from Example General Assembly/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^More details/ }))
     expect(screen.getByText('Summary as introduced')).toBeInTheDocument()
     expect(screen.getByText('A bill to study widgets.')).toBeInTheDocument()
     // The chapter is not repeated in the fold-out.
@@ -410,7 +433,7 @@ describe('extras placed in the meta row, the detail list, and as flags', () => {
     expect(await screen.findByTestId('extra-meta-m')).toHaveTextContent('Meta label: meta value')
     expect(screen.getByTestId('extras-detail')).toHaveTextContent('Detail labeldetail value')
     expect(screen.getByTestId('extra-flag-f')).toHaveTextContent('Flag label')
-    const toggle = screen.getByRole('button', { name: /Additional information from Example Legislature/ })
+    const toggle = screen.getByRole('button', { name: /^More details/ })
     expect(toggle).toHaveTextContent('2')
     fireEvent.click(toggle)
     expect(screen.getByText('Panel label')).toBeInTheDocument()
@@ -431,7 +454,7 @@ describe('extras placed in the meta row, the detail list, and as flags', () => {
 
   it('shows every field in the fold-out for a payload with no placement, as before', async () => {
     renderBillDetail({ state: 'DC', billNumber: 'B26-0001', extras: EXTRAS })
-    fireEvent.click(await screen.findByRole('button', { name: /Additional information from DC Council LIMS/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^More details/ }))
     for (const label of ['D.C. Law number', 'Effective date', 'Introduction packet', 'Withdrawn by']) expect(screen.getByText(label)).toBeInTheDocument()
     expect(screen.queryByTestId('extra-meta-lawNumber')).toBeNull()
     expect(screen.queryByTestId('extras-detail')).toBeNull()
@@ -442,7 +465,7 @@ describe('extras placed in the meta row, the detail list, and as flags', () => {
       state: 'DC', billNumber: 'B26-0001',
       extras: extrasOf('DC Council LIMS', [field('x', 'Banner thing', 'banner value', { placement: 'banner' })]),
     })
-    fireEvent.click(await screen.findByRole('button', { name: /Additional information from DC Council LIMS/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^More details/ }))
     expect(screen.getByText('banner value')).toBeInTheDocument()
   })
 

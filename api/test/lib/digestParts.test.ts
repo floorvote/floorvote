@@ -147,11 +147,11 @@ describe('runDigest: the three parts', () => {
     await runDigest(env as never, db())
 
     const a = text(to('with@example.com')[0].html)
-    expect(a).toContain('1 priority bill was updated')
+    expect(a).toContain('1 prioritized bill was updated')
     expect(a).not.toContain('In your Transportation view')
     expect(to('with@example.com')[0].subject).toBe('Your daily digest: 1 updated bill')
     const b = text(to('without@example.com')[0].html)
-    expect(b).not.toContain('priority bill was updated')
+    expect(b).not.toContain('prioritized bill was updated')
     expect(b).toContain('In your Transportation view')
     expect(b).toContain('P 1')
     expect(to('without@example.com')[0].subject).toBe('Your daily digest: 1 bill in your saved views')

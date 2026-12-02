@@ -4,7 +4,7 @@ import { MENTION_STYLE } from '../../../shared/mentionStyle'
 
 const base: MentionEmailInput = {
   appUrl: 'https://x.test',
-  instanceName: 'Rhode Island Association',
+  instanceName: 'Lakeshore Association',
   author: { name: 'Sam Ortiz', title: 'Town Clerk, Cranston' },
   bill: { id: 'b1', billNumber: 'HB 1234', title: 'Voter ID Act', state: 'RI', session: '2026 Regular Session', priority: 'high', tenantSummary: 'Requires photo identification to vote.' },
   comment: { id: 'c9', createdAt: '2026-06-10 16:45:00', html: '<p>Hey <span data-type="mention" data-id="user:u2" data-label="@Dana">@Dana</span> — testify?</p>' },

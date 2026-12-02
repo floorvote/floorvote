@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PRODUCT_NAME, SOURCE_URL, LICENSE_NAME, LICENSE_URL } from '../../../shared/brand'
-import { LEGISCAN_ATTRIBUTION, type DataAttribution, type ProviderCredit } from '../../../shared/dataAttribution'
+import { LEGISCAN_ATTRIBUTION, orderCredits, type DataAttribution, type ProviderCredit } from '../../../shared/dataAttribution'
 import { legalDocsVisible } from '../lib/legalVisibility'
 import { useDemo } from '../context/DemoContext'
 import { useConfig, type OperatorConfig } from '../context/ConfigContext'
@@ -99,7 +99,7 @@ export function OperatorBranding({
   const showPrivacy = propShowPrivacy ?? visible.showPrivacy
   // An empty list never reaches the footer: a data credit always renders.
   const configured = propDataCredits ?? config?.attribution?.providers
-  const dataCredits = configured && configured.length > 0 ? configured : DEFAULT_CREDITS
+  const dataCredits = configured && configured.length > 0 ? orderCredits(configured) : DEFAULT_CREDITS
   const dark = useIsDark()
   // Which files have errored, and which src has loaded. An img is shown only once
   // its current src has loaded, so a missing file never paints a broken image and a
