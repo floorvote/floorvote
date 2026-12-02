@@ -642,7 +642,12 @@ describe('a state gaining or losing body events', () => {
     agenda: [{ topic: 'A bill', billNumber: 'H.R. 1' }], url: null, eventHash: 'u1', cancelled: false, bills: [US_HANDLE], covers: [], ...o,
   })
   const dcEvent = (o: Partial<CentralBodyEvent> = {}) => event({ uid: 'council-1@lims.test', state: 'DC', bills: ['legiscan:4002'], title: 'DC roundtable', eventHash: 'd1', ...o })
-  const sync = () => syncBodyEvents(env as any, db())
+  // The sync stamps its change rows with the clock, so it runs at the moment the job's NOW is a few minutes after.
+  const sync = async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-01T19:30:00Z'))
+    try { return await syncBodyEvents(env as any, db()) } finally { vi.useRealTimers() }
+  }
   const changes = async () => (await db().select().from(bodyEventChanges).all()).map(c => `${c.eventUid}:${c.type}`).sort()
   const stored = (uid: string) => db().select().from(calendarEvents).where(eq(calendarEvents.uid, uid)).get()
   afterEach(() => vi.unstubAllGlobals())
@@ -672,10 +677,10 @@ describe('a state gaining or losing body events', () => {
   it('records a new instance\'s first sync without any change, and sends no email', async () => {
     current = [event(), dcEvent()]
     await sync()
-    expect(await changes()).toEqual([])
-    expect(await db().select().from(calendarEvents).all()).toHaveLength(2)
     await run()
     expect(sent()).toEqual([])
+    expect(await changes()).toEqual([])
+    expect(await db().select().from(calendarEvents).all()).toHaveLength(2)
   })
 
   it('writes changes from the sync after the gain: a new meeting, a move, and a bill joining', async () => {
@@ -704,9 +709,9 @@ describe('a state gaining or losing body events', () => {
     current = [event({ eventHash: 'u2' }), dcEvent()]
     await sync()
     expect(await stored('congress-1@govinfo.test')).toMatchObject({ status: 'confirmed' })
-    expect(await changes()).toEqual([])
     await run()
     expect(sent()).toEqual([])
+    expect(await changes()).toEqual([])
   })
 
   it('records the return of the only body-event state, whose events were deleted, without a change', async () => {
