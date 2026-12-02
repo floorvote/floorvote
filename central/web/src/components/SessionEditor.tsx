@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { api } from '../lib/api'
 import { presetsFor, matchPreset } from '../lib/syncPresets'
+import { relative, absolute } from '../lib/time'
 
-type SessionRow = {
+/** One session as the sessions endpoint (`/admin/dash/sync/sessions`) sends it. */
+export type SyncSession = {
   sessionId: number
   state: string
   sessionName: string
@@ -22,25 +24,37 @@ type SessionRow = {
   sineDie: boolean
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+const muted = { color: 'var(--muted)' } as const
+
+/** An unsaved edit of one session's schedule, kept by the page so it outlives the editor. */
+export type ScheduleDraft = { full: number[]; raw: number[]; enabled: boolean }
+
+/** The session's name, years, bill count, and last sync, shared by live and concluded sessions. */
+export function SessionSummary({ s }: { s: SyncSession }) {
+  const bills = `${s.billCount.toLocaleString()} bill${s.billCount === 1 ? '' : 's'}`
   return (
-    <div style={{ marginBottom: 24 }}>
-      <h2 style={{ fontSize: 16, marginBottom: 8 }}>{title}</h2>
-      <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 6, overflow: 'hidden' }}>{children}</div>
-    </div>
+    <>
+      <strong style={{ fontSize: 14 }}>{s.sessionName}</strong>
+      {' '}
+      <span style={{ ...muted, fontSize: 13 }}>
+        {s.yearStart}–{s.yearEnd} · {bills} ·{' '}
+        <span title={absolute(s.lastSyncedAt)}>{s.lastSyncedAt ? `Last synced ${relative(s.lastSyncedAt)}` : 'Never synced'}</span>
+      </span>
+    </>
   )
 }
 
-function HourGrid({ value, onChange }: { value: number[]; onChange: (hrs: number[]) => void }) {
+function HourGrid({ label, value, onChange }: { label: string; value: number[]; onChange: (hrs: number[]) => void }) {
   const set = new Set(value)
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', gap: 4, maxWidth: 420 }}>
+    <div role="group" aria-label={label} style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', gap: 4, maxWidth: 420 }}>
       {Array.from({ length: 24 }, (_, h) => {
         const on = set.has(h)
         return (
           <button
             key={h}
             type="button"
+            aria-pressed={on}
             onClick={() => {
               const next = new Set(set)
               if (on) next.delete(h); else next.add(h)
@@ -59,10 +73,23 @@ function HourGrid({ value, onChange }: { value: number[]; onChange: (hrs: number
   )
 }
 
-function SessionEditor({ s, onSaved }: { s: SessionRow; onSaved: () => void }) {
-  const [full, setFull] = useState<number[]>(s.fullSyncHours)
-  const [raw, setRaw] = useState<number[]>(s.rawSyncHours)
-  const [enabled, setEnabled] = useState<boolean>(s.syncEnabled)
+/**
+ * The schedule editor for one live session: full and raw sync hours, the enabled switch, and presets.
+ * It keeps its own edit, so a failed save shows the error and leaves the edit in place.
+ */
+export function SessionEditor({ s, draft, onDraft, onSaved }: {
+  s: SyncSession
+  /** The unsaved edit, if any; the page owns it so collapsing the row or leaving the tab keeps it. */
+  draft?: ScheduleDraft
+  onDraft: (d: ScheduleDraft | null) => void
+  onSaved: () => void
+}) {
+  const full = draft?.full ?? s.fullSyncHours
+  const raw = draft?.raw ?? s.rawSyncHours
+  const enabled = draft?.enabled ?? s.syncEnabled
+  const setFull = (f: number[]) => onDraft({ full: f, raw, enabled })
+  const setRaw = (r: number[]) => onDraft({ full, raw: r, enabled })
+  const setEnabled = (e: boolean) => onDraft({ full, raw, enabled: e })
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const presets = presetsFor(s)
@@ -71,7 +98,7 @@ function SessionEditor({ s, onSaved }: { s: SessionRow; onSaved: () => void }) {
   function applyPreset(id: string) {
     const p = presets.find(p => p.id === id)
     if (!p) return
-    setFull(p.full); setRaw(p.raw)
+    onDraft({ full: p.full, raw: p.raw, enabled })
   }
 
   async function save() {
@@ -81,6 +108,7 @@ function SessionEditor({ s, onSaved }: { s: SessionRow; onSaved: () => void }) {
         method: 'PUT',
         body: JSON.stringify({ fullSyncHoursEt: full, rawSyncHoursEt: raw, syncEnabled: enabled }),
       })
+      onDraft(null)
       onSaved()
     } catch (e: any) {
       setErr(e?.message ?? 'Save failed')
@@ -90,9 +118,9 @@ function SessionEditor({ s, onSaved }: { s: SessionRow; onSaved: () => void }) {
   }
 
   return (
-    <div style={{ padding: 16, borderBottom: '1px solid var(--border)' }}>
+    <div style={{ padding: '12px 0', borderBottom: '1px solid var(--border)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <strong style={{ fontSize: 14 }}>{s.state} — <span>{s.sessionName}</span></strong>
+        <div><SessionSummary s={s} /></div>
         <label style={{ fontSize: 13, color: 'var(--muted)' }}>
           <input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} /> sync enabled
         </label>
@@ -110,11 +138,11 @@ function SessionEditor({ s, onSaved }: { s: SessionRow; onSaved: () => void }) {
         </span>
       </div>
       <div style={{ marginTop: 12, fontSize: 12, color: 'var(--muted)' }}>Full sync hours (ET)</div>
-      <div style={{ marginTop: 4 }}><HourGrid value={full} onChange={setFull} /></div>
+      <div style={{ marginTop: 4 }}><HourGrid label="Full sync hours (ET)" value={full} onChange={setFull} /></div>
       {!s.snapshot && (
         <>
           <div style={{ marginTop: 12, fontSize: 12, color: 'var(--muted)' }}>Raw sync hours (ET)</div>
-          <div style={{ marginTop: 4 }}><HourGrid value={raw} onChange={setRaw} /></div>
+          <div style={{ marginTop: 4 }}><HourGrid label="Raw sync hours (ET)" value={raw} onChange={setRaw} /></div>
         </>
       )}
       {err && <div style={{ marginTop: 8, color: 'var(--danger)', fontSize: 13 }}>{err}</div>}
@@ -125,36 +153,6 @@ function SessionEditor({ s, onSaved }: { s: SessionRow; onSaved: () => void }) {
           {saving ? 'Saving…' : 'Save'}
         </button>
       </div>
-    </div>
-  )
-}
-
-export default function Settings() {
-  const [active, setActive] = useState<SessionRow[]>([])
-  const [sineDie, setSineDie] = useState<SessionRow[]>([])
-
-  function load() {
-    api<{ active: SessionRow[]; sineDie: SessionRow[] }>('/admin/dash/sync/sessions').then(r => {
-      setActive(r.active); setSineDie(r.sineDie)
-    })
-  }
-  useEffect(() => { load() }, [])
-
-  return (
-    <div>
-      <h1 style={{ fontSize: 22, marginBottom: 16 }}>Settings</h1>
-      <Section title="Sync schedules — active sessions">
-        {active.length === 0 && <div style={{ padding: 16, color: 'var(--muted)' }}>No active sessions.</div>}
-        {active.map(s => <SessionEditor key={s.sessionId} s={s} onSaved={load} />)}
-      </Section>
-      <Section title="Sine die sessions">
-        {sineDie.length === 0 && <div style={{ padding: 16, color: 'var(--muted)' }}>None.</div>}
-        {sineDie.map(s => (
-          <div key={s.sessionId} style={{ padding: '10px 16px', borderBottom: '1px solid var(--border)', fontSize: 13, color: 'var(--muted)' }}>
-            {s.state} — <span>{s.sessionName}</span> · concluded — not synced
-          </div>
-        ))}
-      </Section>
     </div>
   )
 }

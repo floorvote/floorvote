@@ -515,7 +515,7 @@ describe('DC calendar entries', () => {
       identityKey: 'id:deadline:mayor-response', kind: 'deadline', description: 'Mayor\'s response due',
     }))
     const labels = await getJson('/bills/labels?state=DC')
-    expect(labels.eventTypes).toContainEqual({ typeId: 10, label: 'Deadline', kind: 'deadline', explainer: expect.any(String) })
+    expect(labels.eventTypes).toContainEqual({ typeId: 10, label: 'Deadline', kind: 'deadline' })
   })
 
   it('keeps the identities DC subscribers already have for entries stored before identities were, ordinal and all', async () => {

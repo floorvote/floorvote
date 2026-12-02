@@ -108,17 +108,17 @@ describe('renderDigestEmail: the top of the email', () => {
     it('shows an "In this digest" box with one row per kind and its count', () => {
       const html = render({ events: updates(2), newMatches: matches(3) })
       expect(html).toContain('In this digest')
-      expect(html).toContain('2 priority bills updated')
+      expect(html).toContain('2 prioritized bills updated')
       expect(html).toContain('3 new matches')
     })
     it('singular counts in the contents box', () => {
       const html = render({ events: updates(1), newMatches: matches(1) })
-      expect(html).toContain('1 priority bill updated')
+      expect(html).toContain('1 prioritized bill updated')
       expect(html).toContain('1 new match<')
     })
     it('counts bills, not events, for the updates row', () => {
       const html = render({ events: [ev(), ev({ type: 'position_set', metadata: JSON.stringify({ position: 'Support' }) }), ...updates(2).slice(1)], newMatches: matches(3) })
-      expect(html).toContain('2 priority bills updated')
+      expect(html).toContain('2 prioritized bills updated')
     })
     it('counts every new match in the box, not just the ten the section lists', () => {
       const html = render({ events: updates(2), newMatches: matches(37) })
@@ -126,7 +126,7 @@ describe('renderDigestEmail: the top of the email', () => {
     })
     it('each box row links to its section by anchor', () => {
       const html = render({ events: updates(2), newMatches: matches(3) })
-      expect(html).toMatch(/<a href="#digest-updates"[^>]*>[^<]*2 priority bills updated/)
+      expect(html).toMatch(/<a href="#digest-updates"[^>]*>[^<]*2 prioritized bills updated/)
       expect(html).toMatch(/<a href="#digest-new-matches"[^>]*>[^<]*3 new matches/)
     })
     it('every anchor in the email matches a section id, and each id is unique', () => {
@@ -139,7 +139,7 @@ describe('renderDigestEmail: the top of the email', () => {
       const html = render({ events: updates(2), newMatches: matches(3) })
       const box = html.slice(html.indexOf('In this digest'), html.lastIndexOf('<table', html.indexOf('id="digest-updates"')))
       const text = box.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
-      expect(text).toBe('In this digest 2 priority bills updated 3 new matches')
+      expect(text).toBe('In this digest 2 prioritized bills updated 3 new matches')
     })
     it('puts the contents box above both sections, updates before new matches', () => {
       const html = render({ events: updates(2), newMatches: matches(3) })
@@ -155,12 +155,12 @@ describe('renderDigestEmail: the top of the email', () => {
   describe('only updates', () => {
     it('keeps the headline as before, with no contents box and no anchors', () => {
       const html = render({ events: updates(2) })
-      expect(headline(html)).toBe('2 priority bills were updated in the last day')
+      expect(headline(html)).toBe('2 prioritized bills were updated in the last day')
       expect(html).not.toContain('In this digest')
       expect(html).not.toContain('href="#')
     })
     it('weekly and singular wording', () => {
-      expect(headline(render({ events: updates(1), ...WEEK }))).toBe('1 priority bill was updated in the last week')
+      expect(headline(render({ events: updates(1), ...WEEK }))).toBe('1 prioritized bill was updated in the last week')
     })
     it('an empty matches list is the same as none', () => {
       const html = render({ events: updates(2), newMatches: [] })
@@ -189,11 +189,11 @@ describe('renderDigestEmail: the top of the email', () => {
 })
 
 describe('renderDigestEmail: section headers', () => {
-  it('updates: "2 priority bills were updated" under a 2px navy top rule', () => {
+  it('updates: "2 prioritized bills were updated" under a 2px navy top rule', () => {
     const html = render({ events: updates(2), newMatches: matches(3) })
     expect(html).toMatch(new RegExp(`id="digest-updates"[^>]*border-top:2px solid ${color.billBadgeNavy}`))
     const section = html.slice(html.indexOf('id="digest-updates"'), html.indexOf('id="digest-new-matches"'))
-    expect(section).toContain('2 priority bills were updated')
+    expect(section).toContain('2 prioritized bills were updated')
   })
   it('new matches: "3 new matches" under a 2px Honey top rule', () => {
     const html = render({ events: updates(2), newMatches: matches(3) })
@@ -213,7 +213,7 @@ describe('renderDigestEmail: section headers', () => {
   })
   it('singular headers', () => {
     const html = render({ events: updates(1), newMatches: matches(1) })
-    expect(html).toContain('1 priority bill was updated')
+    expect(html).toContain('1 prioritized bill was updated')
     expect(html).toMatch(/>\s*1 new match\s*</)
   })
   it('a one-kind email still opens its section with the header and rule', () => {

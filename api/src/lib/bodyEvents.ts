@@ -1,5 +1,6 @@
-import { and, eq, gte, inArray, isNotNull, lte } from 'drizzle-orm'
-import { associationConfig, bills, calendarEventBills, calendarEvents } from '../db/schema'
+import type { BatchItem as DrizzleBatchItem } from 'drizzle-orm/batch'
+import { and, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm'
+import { associationConfig, bills, bodyEventChanges, calendarEventBills, calendarEvents } from '../db/schema'
 import { centralFetch } from './centralFetch'
 import { hearingUid } from './hearingUid'
 import { nowDb } from './dbTime'
@@ -33,6 +34,11 @@ import type { AppDb, Env } from '../types'
  * events asks every hour like any other, so a state claimed after the
  * instance's first sync shows its events within the hour. That costs one
  * central call an hour.
+ *
+ * Each new, moved, or cancelled event also writes a row in body_event_changes
+ * (a body event writes no feed event), which the hourly short-notice alert job
+ * reads (lib/hearingAlerts.ts, #1076). Rows older than a month are deleted. A state's first events after it gains
+ * body events write none (they aren't news), and an event central stops sending is marked cancelled without one.
  *
  * It also brings the attribution of the providers those states come from
  * (`data_attribution`, which GET /config serves for the footer's data credit),
@@ -204,10 +210,6 @@ export async function syncBodyEvents(env: Env, db: AppDb): Promise<BodyEventSync
   }
   const capabilities = body.capabilities as Record<string, StateCapabilities>
 
-  const cache = JSON.stringify({ data: capabilities, cachedAt: new Date().toISOString() }) // ts-write-ok: cache metadata inside a JSON config blob, never SQL-sorted
-  await db.insert(associationConfig).values({ key: CAPABILITIES_KEY, value: cache })
-    .onConflictDoUpdate({ target: associationConfig.key, set: { value: cache } })
-
   // A central that predates attribution sends none: keep what we have.
   const attribution = cleanAttribution(body.attribution)
   if (attribution) {
@@ -230,7 +232,16 @@ export async function syncBodyEvents(env: Env, db: AppDb): Promise<BodyEventSync
     }
   }
 
-  return reconcileBodyEvents(env, db, body.events as CentralBodyEvent[], from, to, anyBodyEvents(capabilities))
+  // A state with body events now that had none in the capabilities cached before this sync (an instance's first sync,
+  // a state added to coverage, one added back, or one whose provider now publishes them) has its events recorded with
+  // no change rows: they aren't news, and each would otherwise alert as newly posted (#1076).
+  const quiet = new Set(Object.keys(capabilities).filter(st => capabilities[st]?.bodyEvents && !known?.data[st]?.bodyEvents))
+  const result = await reconcileBodyEvents(env, db, body.events as CentralBodyEvent[], from, to, anyBodyEvents(capabilities), quiet)
+  // Cached only after the events are in, so a first sync that throws partway is still a first sync the next hour.
+  const cache = JSON.stringify({ data: capabilities, cachedAt: new Date().toISOString() }) // ts-write-ok: cache metadata inside a JSON config blob, never SQL-sorted
+  await db.insert(associationConfig).values({ key: CAPABILITIES_KEY, value: cache })
+    .onConflictDoUpdate({ target: associationConfig.key, set: { value: cache } })
+  return result
 }
 
 /**
@@ -246,17 +257,25 @@ export async function syncBodyEvents(env: Env, db: AppDb): Promise<BodyEventSync
  * deleted, so its SEQUENCE keeps rising if it comes back.
  */
 async function reconcileBodyEvents(
-  env: Env, db: AppDb, events: CentralBodyEvent[], from: string, to: string, anyBodyEvents: boolean,
+  env: Env, db: AppDb, events: CentralBodyEvent[], from: string, to: string, anyBodyEvents: boolean, quiet: ReadonlySet<string>,
 ): Promise<BodyEventSyncResult> {
   const now = nowDb()
   const result: BodyEventSyncResult = { upserted: 0, cancelled: 0, removed: 0, covered: 0 }
   const incoming = new Map(events.map(e => [e.uid, e]))
 
-  type Existing = { id: string; uid: string; sequence: number; eventHash: string | null; status: string; source: string; kind: string | null; ruleFacets: string | null }
+  type Existing = { id: string; uid: string; sequence: number; eventHash: string | null; status: string; source: string; kind: string | null; ruleFacets: string | null; date: string | null; time: string | null }
   const cols = {
     id: calendarEvents.id, uid: calendarEvents.uid, sequence: calendarEvents.sequence, eventHash: calendarEvents.eventHash,
     status: calendarEvents.status, source: calendarEvents.source, kind: calendarEvents.kind, ruleFacets: calendarEvents.ruleFacets,
+    date: calendarEvents.date, time: calendarEvents.time,
   }
+  // What the short-notice alert job reads (#1076). An event taken over from a fork's own rows is not news.
+  // Each is written in one batch with the event write it describes, so neither lands without the other.
+  const note = (uid: string, type: 'added' | 'moved' | 'cancelled' | 'agenda', at: { date: string | null; time: string | null }, from?: { date: string | null; time: string | null }, billIds?: string[]) =>
+    db.insert(bodyEventChanges).values({
+      id: crypto.randomUUID(), eventUid: uid, type, date: at.date, time: at.time, prevDate: from?.date ?? null, prevTime: from?.time ?? null,
+      billIds: billIds ? JSON.stringify(billIds) : null, createdAt: now,
+    })
   const existing = new Map<string, Existing>()
   for (const r of await db.select(cols).from(calendarEvents)
     .where(and(eq(calendarEvents.source, 'body'), gte(calendarEvents.date, from), lte(calendarEvents.date, to))).all()) existing.set(r.uid, r)
@@ -286,25 +305,42 @@ async function reconcileBodyEvents(
       description: bodyEventDescription(e), details: bodyEventDetails(e), url: e.url,
       timezone: e.timezone, eventHash: e.eventHash, ruleFacets: JSON.stringify(bodyEventFacets(e)), updatedAt: now,
     }
+    const wantBills = [...new Set(e.bills.map(h => billByHandle.get(normalizeHandle(h))).filter((b): b is string => !!b))]
+    // The first events of a state that just gained body events are recorded, not announced.
+    const track = !quiet.has(e.state)
+    const writes: BatchItem[] = []
     let id: string
+    let relinked: Awaited<ReturnType<typeof planRelink>>
     if (!prior) {
       id = crypto.randomUUID()
-      await db.insert(calendarEvents).values({ id, uid: e.uid, sequence: 0, createdAt: now, ...values })
+      relinked = await planRelink(db, id, wantBills)
+      writes.push(db.insert(calendarEvents).values({ id, uid: e.uid, sequence: 0, createdAt: now, ...values }))
+      if (track) writes.push(note(e.uid, 'added', e))
       result.upserted++
     } else {
       id = prior.id
+      relinked = await planRelink(db, id, wantBills)
       const bump = (prior.eventHash ?? '') !== e.eventHash || prior.status !== status
-      // The hash covers everything shown, so an unchanged event costs no write.
-      if (bump || prior.source !== 'body' || prior.kind !== e.kind || prior.ruleFacets !== values.ruleFacets) {
-        await db.update(calendarEvents).set({ ...values, sequence: bump ? prior.sequence + 1 : prior.sequence })
-          .where(eq(calendarEvents.id, id))
+      const notes: BatchItem[] = []
+      let namesEveryBill = false
+      if (prior.source === 'body' && track) {
+        if (status === 'cancelled' && prior.status !== 'cancelled') notes.push(note(e.uid, 'cancelled', prior))
+        else if (status === 'confirmed' && prior.status === 'cancelled') { notes.push(note(e.uid, 'added', e)); namesEveryBill = true }
+        else if (status === 'confirmed' && (prior.date !== e.date || prior.time !== e.time)) notes.push(note(e.uid, 'moved', e, prior))
+        // Bills that joined the agenda of an event already posted are news of their own, unless the event itself is (it names every bill).
+        if (status === 'confirmed' && !namesEveryBill && relinked.added.length > 0) notes.push(note(e.uid, 'agenda', e, undefined, relinked.added))
       }
+      // The hash covers everything shown, so an unchanged event costs no write.
+      if (bump || notes.length > 0 || prior.source !== 'body' || prior.kind !== e.kind || prior.ruleFacets !== values.ruleFacets) {
+        writes.push(db.update(calendarEvents).set({ ...values, sequence: bump ? prior.sequence + 1 : prior.sequence }).where(eq(calendarEvents.id, id)))
+      }
+      writes.push(...notes)
       if (bump) {
         if (status === 'cancelled') result.cancelled++
         else result.upserted++
       }
     }
-    await relink(db, id, e.bills.map(h => billByHandle.get(normalizeHandle(h))).filter((b): b is string => !!b))
+    await runBatch(db, [...writes, ...relinked.statements])
   }
 
   // Events central no longer sends for this instance.
@@ -317,10 +353,14 @@ async function reconcileBodyEvents(
   result.removed = removed.length
   if (anyBodyEvents) {
     for (const r of missing.filter(m => m.status !== 'cancelled')) {
+      // Central never drops an event it has, so one it stops sending isn't a real cancellation (a coverage or
+      // provider change, or an event past the window): no change row, and so no alert. A real one is sent as a status.
       await db.update(calendarEvents).set({ status: 'cancelled', sequence: r.sequence + 1, updatedAt: now }).where(eq(calendarEvents.id, r.id))
       result.cancelled++
     }
   }
+
+  await db.delete(bodyEventChanges).where(sql`datetime(${bodyEventChanges.createdAt}) < datetime('now', '-30 days')`)
 
   // A cover clears when its event is removed, or missing and so just cancelled
   // here: a bill entry stays hidden only behind an event central still sends.
@@ -335,14 +375,30 @@ async function reconcileBodyEvents(
   return result
 }
 
-/** Point an event's bill links at `billIds`, writing only when they differ. */
-async function relink(db: AppDb, eventId: string, billIds: string[]): Promise<void> {
+type BatchItem = DrizzleBatchItem<'sqlite'>
+
+/** Send statements as one batch (one transaction), or nothing for none. */
+async function runBatch(db: AppDb, statements: BatchItem[]): Promise<void> {
+  if (statements.length > 0) await db.batch(statements as [BatchItem, ...BatchItem[]])
+}
+
+/**
+ * The statements that point an event's bill links at `billIds` (none when they already match), and the bills the
+ * event gains by them. The caller sends them with the event's own write.
+ */
+async function planRelink(db: AppDb, eventId: string, billIds: string[]): Promise<{ added: string[]; statements: BatchItem[] }> {
   const current = (await db.select({ billId: calendarEventBills.billId }).from(calendarEventBills)
     .where(eq(calendarEventBills.eventId, eventId)).all()).map(r => r.billId).sort()
   const want = [...new Set(billIds)].sort()
-  if (current.length === want.length && current.every((id, i) => id === want[i])) return
-  await db.delete(calendarEventBills).where(eq(calendarEventBills.eventId, eventId))
-  for (const chunk of chunks(want, 40)) await db.insert(calendarEventBills).values(chunk.map(billId => ({ eventId, billId })))
+  if (current.length === want.length && current.every((id, i) => id === want[i])) return { added: [], statements: [] }
+  const had = new Set(current)
+  return {
+    added: want.filter(id => !had.has(id)),
+    statements: [
+      db.delete(calendarEventBills).where(eq(calendarEventBills.eventId, eventId)),
+      ...chunks(want, 40).map(chunk => db.insert(calendarEventBills).values(chunk.map(billId => ({ eventId, billId })))),
+    ],
+  }
 }
 
 /**

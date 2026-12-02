@@ -147,11 +147,11 @@ dashEngagementRoutes.get('/series', async (c) => {
   const dates = buildDateRange(since, days)
 
   const tenantRows = await db
-    .select({ tenantId: schema.tenants.tenantId, name: schema.tenants.name })
+    .select({ tenantId: schema.tenants.tenantId, name: schema.tenants.name, active: schema.tenants.active })
     .from(schema.tenants)
     .orderBy(asc(schema.tenants.tenantId))
     .all()
-  const tenants = tenantRows.map(t => ({ id: t.tenantId, name: t.name }))
+  const tenants = tenantRows.map(t => ({ id: t.tenantId, name: t.name, active: t.active }))
 
   const statsRows = await db
     .select()

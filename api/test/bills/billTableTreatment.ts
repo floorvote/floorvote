@@ -22,4 +22,5 @@ export const TREATMENT: Record<string, Treatment> = {
   companion_suggestion_dismissals: { link: 'cascade', delete: 'cascade', reason: 'Drafts are never suggested a companion; only a direct API call writes a row, which is meaningless once the draft goes.' },
   bill_identical_links: { link: 'not-applicable', delete: 'not-applicable', reason: 'Keyed by external handle, not bill id, and a draft has no external id.' },
   public_reports: { link: 'not-applicable', delete: 'not-applicable', reason: 'bill_ids is a JSON list with no foreign key; no code path writes a report, so none names a draft.' },
+  body_event_changes: { link: 'not-applicable', delete: 'not-applicable', reason: 'bill_ids is a JSON list with no foreign key, written by the body event sync from bills linked to central events; a draft has no external id, so none names one.' },
 }

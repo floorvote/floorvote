@@ -53,18 +53,18 @@ describe('GET /admin/dash/overview: last sync', () => {
   })
 })
 
-describe('GET /admin/dash/sync/states: stale', () => {
+describe('GET /admin/dash/states: stale', () => {
   it('stays stale when the only recent pass failed', async () => {
     await log(ago(200 * 3_600_000))
     await log(ago(60_000), { status: 'failed', error: 'boom', billsChecked: 0, billsChanged: 0, billsQueued: 0 })
-    const ri = (await get('/admin/dash/sync/states')).states.find((s: any) => s.state === 'RI')
-    expect(ri.stale).toBe(true)
+    const ri = (await get('/admin/dash/states')).states.find((s: any) => s.state === 'RI')
+    expect(ri.schedule.stale).toBe(true)
   })
 
   it('is fresh after a pass that finished', async () => {
     await log(ago(60_000))
-    const ri = (await get('/admin/dash/sync/states')).states.find((s: any) => s.state === 'RI')
-    expect(ri.stale).toBe(false)
+    const ri = (await get('/admin/dash/states')).states.find((s: any) => s.state === 'RI')
+    expect(ri.schedule.stale).toBe(false)
   })
 })
 

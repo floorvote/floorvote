@@ -16,7 +16,7 @@
 #   ./scripts/new-instance.sh \
 #     --slug ri \
 #     --states RI \
-#     --name "Rhode Island Town and City Clerks Association" \
+#     --name "Lakeshore Association of Election Officials" \
 #     --admin-email clerk@example.com \
 #     --admin-name "Jane Doe" \
 #     [--email-provider cloudflare|resend] \

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../lib/api'
+import { PageTitle } from '../components/PageTitle'
 
 // Two-step magic-link interstitial (scanner pre-fetch protection). The emailed
 // link is a GET that only redirects here; this page POSTs to consume the token,
@@ -38,7 +39,7 @@ export default function DashVerify() {
 
   return (
     <div style={card}>
-      <h1 style={{ marginTop: 0, fontSize: 22 }}>Sign in to Central Admin</h1>
+      <PageTitle>Sign in to Central Admin</PageTitle>
       {error ? (
         <>
           <p style={{ color: 'var(--danger)', fontSize: 13 }}>{error}</p>

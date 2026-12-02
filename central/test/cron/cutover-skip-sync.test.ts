@@ -269,7 +269,10 @@ describe('a cutover confirmed as before', () => {
     expect(body.sync.passes).toBeDefined()
     expect(body.sync.skipped).toBeUndefined()
     expect(await billCount()).toBe(snapshotSize)
-    expect(seam.queuedIds(run)).toEqual(expect.arrayContaining(HELD))
+    // The default first sync queues only tracked moved bills (and their companions) for a first ingest (#1082); untracked ones reach instances as stubs.
+    expect(seam.queuedIds(run)).toEqual(expect.arrayContaining([TRACKED]))
+    expect(seam.queuedIds(run)).not.toEqual(expect.arrayContaining([UNTRACKED_A]))
+    expect(seam.queuedIds(run)).not.toEqual(expect.arrayContaining([UNTRACKED_B]))
   })
 
   it('leaves the new provider\'s sessions with their sync on', async () => {

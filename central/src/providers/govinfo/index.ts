@@ -8,7 +8,8 @@ import {
 } from './map'
 import { entriesByBill, holdingCommittees, isWarm, keptMeetings, meetingBodyEvent, readMeetings } from './meetings'
 import { vocabulary } from './vocabulary'
-import { errorText, sha256Hex, type MeasureCalendarEntry, type Provider, type ProviderContext, type ProviderRecord, type ProviderSnapshot, type SyncSession } from '../sdk'
+import { fetchRenderedText } from './text'
+import { errorText, GOVINFO_ATTRIBUTION, sha256Hex, type MeasureCalendarEntry, type Provider, type ProviderContext, type ProviderRecord, type ProviderSnapshot, type SyncSession } from '../sdk'
 
 /**
  * Congress from GovInfo's Bill Status bulk data (client.ts, map.ts): one zip of
@@ -42,18 +43,25 @@ import { errorText, sha256Hex, type MeasureCalendarEntry, type Provider, type Pr
 export const govinfo: Provider<'CONGRESS_API_KEY'> = {
   id: 'govinfo',
   displayName: 'GovInfo Bill Status',
-  // Public domain data asks for no credit, so this names the sources as the
-  // spec words them, and never says FloorVote publishes official data. Footers
-  // render only the name for an unlicensed credit, so the name carries the line.
-  attribution: {
-    name: 'GovInfo Bill Status (GPO and Library of Congress), public domain; roll calls from the House Clerk and the Senate',
-    url: 'https://www.govinfo.gov/bulkdata/BILLSTATUS',
-  },
+  // Public domain data asks for no credit. The data is the Library of Congress's, the same Congress.gov shows, so the
+  // shared credit names Congress.gov, short like LegiScan's.
+  attribution: GOVINFO_ATTRIBUTION,
   coverage: { maintainers: ['wtadler'] },
   envKeys: ['CONGRESS_API_KEY'],
+  // A cutover of Congress moves tens of thousands of bills; their own queue keeps their ingests from holding up LegiScan's.
+  ingestQueue: 'GOVINFO_INGESTOR_QUEUE',
   states: [GOVINFO_STATE],
   // A bill's measure carries every roll call its actions link, so one its file no longer links is dropped with its member votes.
   replacesRollCalls: true,
+
+  /**
+   * A version's text as HTML rendered from its XML, when GovInfo has the XML and it renders without losing a word
+   * (text.ts, #1101). Core stores it in place of the PDF `state_link` names, and the PDF otherwise.
+   */
+  async fetchPreferredText({ stateLink }) {
+    const rendered = await fetchRenderedText(stateLink)
+    return rendered ? { bytes: new TextEncoder().encode(rendered.html).buffer as ArrayBuffer, mime: 'text/html' } : null
+  },
 
   /** One session: the Congress in session today. Core marks an earlier one prior and sine die once it is no longer listed. */
   async listSessions(_state, ctx) {

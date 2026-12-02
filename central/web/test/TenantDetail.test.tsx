@@ -10,7 +10,7 @@ beforeEach(() => {
     if (u.includes('/admin/dash/engagement/tenants/ri')) {
       return new Response(JSON.stringify({
         data: {
-          tenant: { id: 'ri', name: 'Rhode Island' },
+          tenant: { id: 'ri', name: 'Lakeshore' },
           dates: ['2026-05-28'],
           metrics: {
             total_members: [12],
@@ -35,7 +35,7 @@ beforeEach(() => {
     if (u.includes('/admin/dash/tenants/ri')) {
       return new Response(JSON.stringify({
         data: {
-          tenant: { id: 'ri', name: 'RI', states: ['RI'], aiContextPersonalized: false },
+          tenant: { id: 'ri', name: 'Lakeshore', states: ['RI'], aiContextPersonalized: false },
           matchTypeBreakdown: { keyword: 5, manual: 2, null: 1 },
           textStatusBreakdown: { not_checked: 1, no_texts: 0, available: 7 },
           keywordEffectiveness: [{ keyword: 'election', billCount: 3, pct: 37.5 }],

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { env } from 'cloudflare:test'
 import { drizzle } from 'drizzle-orm/d1'
+import { eq } from 'drizzle-orm'
 import * as schema from '../../src/db/schema'
 import { app } from '../../src/index'
 import { clearDb } from '../helpers/migrations'
@@ -24,7 +25,7 @@ const AUTH = { Authorization: 'Bearer sek' }
 async function seedSomeStats() {
   const db = drizzle(env.DB, { schema })
   await db.insert(schema.tenants).values([
-    { tenantId: 'ri', name: 'Rhode Island', apiUrl: 'https://ri.example/api', stateCoverage: '["RI"]', active: true } as any,
+    { tenantId: 'ri', name: 'Lakeshore', apiUrl: 'https://ri.example/api', stateCoverage: '["RI"]', active: true } as any,
     { tenantId: 'acme', name: 'Acme', apiUrl: 'https://acme.example/api', stateCoverage: '["RI"]', active: true } as any,
   ])
   await db.insert(schema.tenantStats).values([
@@ -78,8 +79,8 @@ describe('GET /admin/dash/engagement/series', () => {
     expect(res.status).toBe(200)
     const body = await res.json() as any
     expect(body.data.tenants).toEqual([
-      { id: 'acme', name: 'Acme' },
-      { id: 'ri', name: 'Rhode Island' },
+      { id: 'acme', name: 'Acme', active: true },
+      { id: 'ri', name: 'Lakeshore', active: true },
     ])
     expect(body.data.dates).toContain('2026-05-28')
     expect(body.data.metrics.total_members.ri).toEqual(expect.arrayContaining([10, 11]))
@@ -90,11 +91,25 @@ describe('GET /admin/dash/engagement/series', () => {
   })
 })
 
+describe('GET /admin/dash/engagement/series: active flag', () => {
+  it('marks an inactive tenant active: false so the pages can hide it', async () => {
+    await seedSomeStats()
+    await drizzle(env.DB, { schema }).update(schema.tenants).set({ active: false } as any).where(eq(schema.tenants.tenantId, 'acme'))
+    const res = await app.fetch(
+      new Request('http://central/admin/dash/engagement/series?days=7', { headers: AUTH }),
+      TEST_ENV,
+    )
+    const body = await res.json() as any
+    expect(body.data.tenants.find((t: any) => t.id === 'acme').active).toBe(false)
+    expect(body.data.tenants.find((t: any) => t.id === 'ri').active).toBe(true)
+  })
+})
+
 describe('GET /admin/dash/engagement/series — excluded variants', () => {
   it('exposes <metric>__excl from excluded_json, null where a row has none', async () => {
     const db = drizzle(env.DB, { schema })
     await db.insert(schema.tenants).values([
-      { tenantId: 'ri', name: 'Rhode Island', apiUrl: 'https://ri.example/api', stateCoverage: '["RI"]', active: true } as any,
+      { tenantId: 'ri', name: 'Lakeshore', apiUrl: 'https://ri.example/api', stateCoverage: '["RI"]', active: true } as any,
     ])
     await db.insert(schema.tenantStats).values([
       { tenantId: 'ri', statDate: '2026-05-27', totalMembers: 10, votesCast: 30 } as any, // no excluded_json
@@ -143,7 +158,7 @@ describe('GET /admin/dash/engagement/tenants/:id', () => {
     )
     expect(res.status).toBe(200)
     const body = await res.json() as any
-    expect(body.data.tenant).toEqual({ id: 'ri', name: 'Rhode Island' })
+    expect(body.data.tenant).toEqual({ id: 'ri', name: 'Lakeshore' })
     expect(body.data.metrics.total_members).toEqual(expect.arrayContaining([10, 11]))
   })
 
@@ -208,7 +223,7 @@ describe('POST /admin/dash/engagement/refresh/:id', () => {
   it('triggers a single-tenant pull and returns the upserted row', async () => {
     const db = drizzle(env.DB, { schema })
     await db.insert(schema.tenants).values([
-      { tenantId: 'ri', name: 'Rhode Island', apiUrl: 'https://ri.example/api', stateCoverage: '["RI"]', active: true } as any,
+      { tenantId: 'ri', name: 'Lakeshore', apiUrl: 'https://ri.example/api', stateCoverage: '["RI"]', active: true } as any,
     ])
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
       data: { computedAt: '2026-05-29T06:00:00Z', metrics: { total_members: 42, votes_cast: 100 } },
@@ -227,7 +242,7 @@ describe('POST /admin/dash/engagement/refresh/:id', () => {
   it('returns 502 when tenant fetch fails', async () => {
     const db = drizzle(env.DB, { schema })
     await db.insert(schema.tenants).values([
-      { tenantId: 'ri', name: 'Rhode Island', apiUrl: 'https://ri.example/api', stateCoverage: '["RI"]', active: true } as any,
+      { tenantId: 'ri', name: 'Lakeshore', apiUrl: 'https://ri.example/api', stateCoverage: '["RI"]', active: true } as any,
     ])
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('boom', { status: 500 }))
     const res = await app.fetch(

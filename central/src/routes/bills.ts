@@ -64,9 +64,9 @@ billsRoutes.get('/sessions', async (c) => {
   return c.json({ sessions })
 })
 
-// Explainers for a state's statuses, bill types, and event types, and its
+// Labels for a state's statuses, bill types, and event types, and its
 // display details, from the vocabulary of the provider that owns the state
-// (state_providers). Instances show the explainers as tooltips. Registered
+// (state_providers). They carry no explainers. Registered
 // before GET /:id.
 billsRoutes.get('/labels', async (c) => {
   const state = c.req.query('state')?.toUpperCase()

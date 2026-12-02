@@ -59,6 +59,14 @@ export type Env = {
    * to INGESTOR_QUEUE when unset.
    */
   LIS_INGESTOR_QUEUE?: Queue
+  /**
+   * Ingestor queue for Congress (GovInfo) bills, so a cutover's first ingests
+   * never hold up LegiScan's. Each ingest reads a Bill Status file and its
+   * roll calls, and downloads every text's PDF, through clients that pace
+   * per isolate, so run this queue's consumer at max_concurrency = 1. Falls
+   * back to INGESTOR_QUEUE when unset.
+   */
+  GOVINFO_INGESTOR_QUEUE?: Queue
   ADMIN_SECRET: string
   OPERATOR_NAME: string
   RESEND_API_KEY?: string

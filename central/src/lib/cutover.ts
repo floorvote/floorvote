@@ -41,8 +41,11 @@ import { firstFreeSlug, sessionToSlug } from '../../../shared/sessionSlug'
  *   their own ids and the two providers' would otherwise mix. A bill that
  *   ingest never reaches keeps the old provider's, which still describe it.
  * - **The first ingest** of each moved bill (queue/processor.ts, flagged by
- *   `bills.carried_from`) is queued by the new provider's sync, for every
- *   moved bill, tracked or not, on the queue `ingestQueueFor` gives it: its
+ *   `bills.carried_from`) is queued by the new provider's sync: for every
+ *   moved bill when the provider full-ingests every bill (`ingestAll`), and
+ *   otherwise (GovInfo) for a tracked one, or the identical companion of
+ *   one, while the rest get stubs until an instance tracks them (#1082). It
+ *   goes on the queue `ingestQueueFor` gives the provider: its
  *   own when it declares one and it is bound, and otherwise the shared
  *   ingestor queue LegiScan's bills use. It sends instances no changes, and
  *   carries the bill's calendar entries over (`carryCalendar`): an entry
