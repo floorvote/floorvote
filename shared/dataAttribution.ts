@@ -41,3 +41,15 @@ export const LEGISCAN_ATTRIBUTION: DataAttribution = {
   note: 'Legislative data comes from LegiScan under the Creative Commons Attribution 4.0 license, which allows anyone to reuse it with credit.',
   license: { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
 }
+
+/**
+ * The credit for Congress's bill data on GovInfo. The data is the Library of
+ * Congress's Bill Status data, the same data Congress.gov shows, and GovInfo
+ * is only the bulk channel. It reads short, like LegiScan's, and public
+ * domain data asks for no license link. The govinfo provider declares it and
+ * the demo seed uses it, so the two cannot drift.
+ */
+export const GOVINFO_ATTRIBUTION: DataAttribution = {
+  name: 'Congress.gov',
+  url: 'https://www.congress.gov',
+}

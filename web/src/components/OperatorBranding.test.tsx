@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { OperatorBranding } from './OperatorBranding'
 import { ConfigContext, type AppConfig } from '../context/ConfigContext'
 import { SOURCE_URL, LICENSE_URL } from '../../../shared/brand'
-import type { ProviderCredit } from '../../../shared/dataAttribution'
+import { GOVINFO_ATTRIBUTION, type ProviderCredit } from '../../../shared/dataAttribution'
 import { setColorMode, watchSystemColorMode } from '../lib/colorMode'
 
 const full = { name: 'Example Org', url: 'https://example.org/elections', contactEmails: ['ops@example.org'] }
@@ -208,6 +208,13 @@ describe('OperatorBranding data credit by provider', () => {
     expect(screen.getByRole('link', { name: 'LegiScan' })).toHaveAttribute('href', 'https://legiscan.com')
     expect(screen.getByRole('link', { name: 'CC BY 4.0' })).toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/')
     expect(screen.getByRole('link', { name: 'DC Council LIMS' })).toBeInTheDocument()
+  })
+
+  it('credits Congress.gov, linked and short, beside LegiScan for an instance on GovInfo (#1100)', () => {
+    renderWithConfig([legiscan, { id: 'govinfo', ...GOVINFO_ATTRIBUTION }])
+    expect(screen.getByRole('link', { name: 'Congress.gov' })).toHaveAttribute('href', 'https://www.congress.gov')
+    expect(screen.getByRole('link', { name: 'LegiScan' })).toBeInTheDocument()
+    expect(screen.getByText(/Data:/).textContent).toMatch(/^Data: LegiScan \(CC BY 4\.0\).*, Congress\.gov$/)
   })
 
   it('credits a provider the web app has never heard of from its declaration alone', () => {
