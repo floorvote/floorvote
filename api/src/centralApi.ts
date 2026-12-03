@@ -34,8 +34,11 @@ export class CentralApi extends WorkerEntrypoint<Env> {
     return demoResetAndSeed(this.env)
   }
 
-  /** Freeze a dated demo's bills at its date. Throws on any other instance: `freezeDemoBills` decides, not the caller. */
-  async demoFreeze(): Promise<DemoFreezeResult> {
+  /**
+   * Freeze a dated demo's bills at its date. Rejects on any other instance: `freezeDemoBills` decides, not the caller.
+   * Not `async`: it hands back the step's own promise, so a refusal is one rejection for the caller to handle.
+   */
+  demoFreeze(): Promise<DemoFreezeResult> {
     return freezeDemoBills(this.env)
   }
 
