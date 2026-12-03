@@ -307,6 +307,22 @@ describe('BillTextPanel: the highlight ring is not cropped (#696)', () => {
     expect(css).not.toMatch(/outline-offset:\s*[0-9]/)
   })
 
+  // The frame focuses the passage on load with no input of its own, which the browser draws as :focus-visible even
+  // after a mouse click. The panel marks a passage a pointer asked for, so only a keyboard reader sees the ring.
+  it('marks a passage a mouse click opened, so it draws no ring', async () => {
+    document.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    render(<BillTextPanel billId="a100" texts={[TEXT_A]} externalOpen passage={own()} />)
+    await passageFrame()
+    expect(passageDoc().getElementById(PASSAGE_ID)?.hasAttribute('data-fv-pointer')).toBe(true)
+  })
+
+  it('leaves a passage the keyboard opened unmarked, so it keeps its ring', async () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    render(<BillTextPanel billId="a100" texts={[TEXT_A]} externalOpen passage={own()} />)
+    await passageFrame()
+    expect(passageDoc().getElementById(PASSAGE_ID)?.hasAttribute('data-fv-pointer')).toBe(false)
+  })
+
   it('shows no quote box for an HTML passage: the highlight in the text is the quote', async () => {
     render(<BillTextPanel billId="a100" texts={[TEXT_A]} externalOpen passage={own()} />)
     await passageFrame()

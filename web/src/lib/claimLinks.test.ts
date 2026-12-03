@@ -194,7 +194,7 @@ describe('markPassage', () => {
   it('shows a focus ring on the focused highlight, from its own style, which the bill\'s CSS can\'t take away', () => {
     const doc = parseDoc(markPassage(BILL, passageIn(BILL, 'Section 2.')) ?? '')
     const css = doc.head.querySelector('style[data-fv-passage]')?.textContent ?? ''
-    expect(css).toMatch(new RegExp(`#${PASSAGE_ID}:focus-visible\\{outline:[^}]*!important`))
+    expect(css).toMatch(new RegExp(`#${PASSAGE_ID}:not\\(\\[data-fv-pointer\\]\\):focus-visible\\{outline:[^}]*!important`))
     expect(css).toMatch(/mark\[data-fv-passage\]\{background:[^;]*!important/)
   })
 
@@ -229,7 +229,7 @@ describe('markPassage', () => {
       for (const dark of [false, true]) {
         document.documentElement.classList.toggle('dark', dark)
         const css = cssOf()
-        expect(css, dark ? 'dark' : 'light').toContain(`#${PASSAGE_ID}:focus-visible{outline:2px solid #1e3a5f !important;outline-offset:-2px}`)
+        expect(css, dark ? 'dark' : 'light').toContain(`#${PASSAGE_ID}:not([data-fv-pointer]):focus-visible{outline:2px solid #1e3a5f !important;outline-offset:-2px}`)
       }
       document.documentElement.classList.remove('dark')
     })
