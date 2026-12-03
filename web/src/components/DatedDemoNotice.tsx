@@ -43,8 +43,8 @@ export function DatedDemoNotice({ demoDate }: { demoDate: string }) {
 /**
  * The permanent one-line marker. It sits in the column flow above the page, as
  * the banner does, so it is in view on every page without covering a control,
- * and the scroll containers below it keep their own sticky headers. A quiet
- * strip on the page surface with an amber rule under it. A link cannot live
+ * and the scroll containers below it keep their own sticky headers. A pale
+ * honey strip with a Honey rule under it. A link cannot live
  * inside a button, so the strip is a plain container: the word "Demo." is the
  * button that reopens the welcome, the sentence is text, and FloorVote.org is a
  * link. Nothing dismisses it, and it is no live region: it is read once, in place.
@@ -59,9 +59,9 @@ function DemoMarker({ demoDate, onOpenWelcome }: { demoDate: string; onOpenWelco
       className="demo-marker"
       data-testid="demo-marker"
       style={{
-        background: color.surfaceMuted,
+        background: color.bgWarnSoft,
         color: color.textPrimary,
-        borderBottom: `2px solid ${color.accentAmber}`,
+        borderBottom: `1px solid ${color.accentAmber}`,
         padding: narrow ? '5px 8px' : '6px 16px',
         textAlign: 'center',
         fontSize: fontSize.sm,

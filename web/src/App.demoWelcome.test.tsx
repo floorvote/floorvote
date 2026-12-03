@@ -334,12 +334,12 @@ describe('dated demo: the marker', () => {
     expect(screen.queryByRole('button', { name: /dismiss/i })).not.toBeInTheDocument()
   })
 
-  it('is a quiet strip: page surface, normal text, an amber rule, and no fill of its own', () => {
+  it('is a pale honey strip with normal text and a Honey rule under it', () => {
     markSeen()
     renderSlot(DATED)
     const el = marker()!
-    expect(el.style.background).toBe(color.surfaceMuted)
-    expect(el.style.borderBottom).toContain('2px solid')
+    expect(el.style.background).toBe(color.bgWarnSoft)
+    expect(el.style.borderBottom).toContain('1px solid')
     expect(el.style.position).toBe('')
   })
 
