@@ -1,0 +1,224 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { fireEvent, render, screen, within, cleanup } from '@testing-library/react'
+import { color as lightColor } from '../../shared/tokens'
+import { darkColor } from './styles/colorModes'
+import { contrast, resolveColor } from './test/colorTokens'
+
+// The dated demo's welcome screen and permanent marker (#1139), which replace
+// the dismissible banner only on a demo whose config carries a demo date. Every
+// dated-demo test here has a twin asserting the undated demo and the normal
+// instance are unchanged.
+const { demo, auth } = vi.hoisted(() => ({
+  demo: { demoMode: true, demoLocked: true, settled: true },
+  auth: { user: { name: 'Ada Quill', title: 'Research Lead' } as { name: string; title: string | null } | null },
+}))
+vi.mock('./context/DemoContext', () => ({ useDemo: () => demo }))
+vi.mock('./hooks/useAuth', () => ({ useAuth: () => auth }))
+
+import { DemoBanner } from './App'
+import { ConfigContext, type AppConfig } from './context/ConfigContext'
+
+const SEEN_KEY = 'floorvote:demo:welcomeSeen'
+
+// Names and a date unlike the real seed's, so a literal in the copy fails.
+const DATED = { associationName: 'Demo — Great Plains Compact', orgNoun: 'compact', demoBanner: 'This is a demo.', demoDate: '2025-11-20' }
+const UNDATED = { associationName: 'Demo — Great Plains Compact', orgNoun: 'compact', demoBanner: 'This is a demo.' }
+
+function renderSlot(config: Record<string, unknown> | null, container?: HTMLElement) {
+  const value = { config: config as AppConfig | null, multiState: false, loading: config === null }
+  return render(<ConfigContext.Provider value={value}><DemoBanner /></ConfigContext.Provider>, container ? { container } : undefined)
+}
+
+const marker = () => screen.queryByTestId('demo-marker')
+const welcome = () => screen.queryByRole('dialog')
+
+beforeEach(() => {
+  localStorage.clear()
+  sessionStorage.clear()
+  demo.demoMode = true
+  auth.user = { name: 'Ada Quill', title: 'Research Lead' }
+})
+afterEach(() => {
+  cleanup()
+  document.getElementById('root')?.remove()
+})
+
+describe('dated demo: the welcome screen', () => {
+  it('opens on a first visit and names the persona, their title, the organization, and the demo date from config', () => {
+    renderSlot(DATED)
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveAccessibleName('Welcome to the FloorVote demo')
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
+    expect(dialog).toHaveTextContent('You are exploring as Ada Quill, Research Lead at the fictional Great Plains Compact.')
+    expect(dialog).toHaveTextContent('The bills and their histories, as of November 20, 2025.')
+    expect(dialog).toHaveTextContent('The compact and its discussion.')
+    expect(dialog).toHaveTextContent('Anything you change resets every few hours.')
+  })
+
+  it('leaves the title out when the persona has none', () => {
+    auth.user = { name: 'Ada Quill', title: null }
+    renderSlot(DATED)
+    expect(screen.getByRole('dialog')).toHaveTextContent('You are exploring as Ada Quill at the fictional Great Plains Compact.')
+  })
+
+  it('does not open again in this browser once closed, across sessions', () => {
+    const first = renderSlot(DATED)
+    fireEvent.click(screen.getByRole('button', { name: 'Start exploring' }))
+    expect(welcome()).not.toBeInTheDocument()
+    expect(localStorage.getItem(SEEN_KEY)).toBe('true')
+    first.unmount()
+    sessionStorage.clear() // a new session
+    renderSlot(DATED)
+    expect(welcome()).not.toBeInTheDocument()
+    expect(marker()).toBeInTheDocument()
+  })
+
+  it('puts first focus on its primary button', () => {
+    renderSlot(DATED)
+    expect(screen.getByRole('button', { name: 'Start exploring' })).toHaveFocus()
+  })
+
+  it('closes on Escape and remembers it', () => {
+    renderSlot(DATED)
+    expect(welcome()).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(welcome()).not.toBeInTheDocument()
+    expect(localStorage.getItem(SEEN_KEY)).toBe('true')
+  })
+
+  it('traps focus by making the page behind it inert, then returns focus to where it was', () => {
+    const root = document.createElement('div')
+    root.id = 'root'
+    document.body.appendChild(root)
+    const outside = document.createElement('button')
+    outside.textContent = 'Bills'
+    document.body.appendChild(outside)
+    outside.focus()
+
+    renderSlot(DATED, root)
+    expect(root).toHaveAttribute('inert')
+    expect(root).not.toContainElement(screen.getByRole('dialog'))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(root).not.toHaveAttribute('inert')
+    expect(outside).toHaveFocus()
+    outside.remove()
+  })
+})
+
+describe('dated demo: the marker', () => {
+  it('shows one line naming the demo, the persona, and the date of the legislative record', () => {
+    localStorage.setItem(SEEN_KEY, 'true')
+    renderSlot(DATED)
+    expect(marker()).toHaveTextContent(/^Demo\s*Viewing as Ada Quill\. Legislative record as of November 20, 2025\.$/)
+  })
+
+  it('shortens to fit one line on a phone, keeping the persona and the date', () => {
+    localStorage.setItem(SEEN_KEY, 'true')
+    const wide = window.matchMedia
+    window.matchMedia = ((query: string) => ({ ...wide(query), matches: true })) as typeof window.matchMedia
+    try {
+      renderSlot(DATED)
+      expect(marker()).toHaveTextContent(/^Demo\s*Viewing as Ada Quill\. Record as of Nov 20, 2025\.$/)
+    } finally {
+      window.matchMedia = wide
+    }
+  })
+
+  it('is in view while the welcome screen is still open', () => {
+    renderSlot(DATED)
+    expect(welcome()).toBeInTheDocument()
+    expect(marker()).toBeInTheDocument()
+  })
+
+  it('has no dismiss control, or any control at all', () => {
+    localStorage.setItem(SEEN_KEY, 'true')
+    renderSlot(DATED)
+    expect(marker()).toBeInTheDocument()
+    expect(within(marker()!).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(marker()!).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('stays when the old banner was dismissed in this session', () => {
+    localStorage.setItem(SEEN_KEY, 'true')
+    sessionStorage.setItem('demo-banner-dismissed', 'true')
+    renderSlot(DATED)
+    expect(marker()).toBeInTheDocument()
+  })
+
+  it('is not a live region, so a screen reader does not announce it again on every page', () => {
+    localStorage.setItem(SEEN_KEY, 'true')
+    renderSlot(DATED)
+    expect(marker()).toBeInTheDocument()
+    const el = marker()!
+    for (const node of [el, ...el.querySelectorAll('*')]) {
+      expect(node).not.toHaveAttribute('aria-live')
+      expect(['status', 'alert', 'log', 'marquee', 'timer']).not.toContain(node.getAttribute('role'))
+    }
+  })
+
+  it('replaces the dismissible banner', () => {
+    localStorage.setItem(SEEN_KEY, 'true')
+    renderSlot(DATED)
+    expect(screen.queryByText('This is a demo.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /dismiss/i })).not.toBeInTheDocument()
+  })
+
+  it('reads at AA contrast in both color modes, on a fill the page does not use for its own surfaces', () => {
+    localStorage.setItem(SEEN_KEY, 'true')
+    renderSlot(DATED)
+    expect(marker()).toBeInTheDocument()
+    const el = marker()!
+    for (const mode of ['light', 'dark'] as const) {
+      const bg = resolveColor(el.style.background, mode)
+      expect(contrast(resolveColor(el.style.color, mode), bg), `${mode} text`).toBeGreaterThanOrEqual(4.5)
+      const palette = mode === 'light' ? lightColor : darkColor
+      // Stands apart from the page, the cards, the old banner, and the navy chrome beside it.
+      for (const surface of [palette.surfaceMuted, palette.white, palette.bgInfo, palette.brandNavy]) {
+        expect(contrast(bg, surface), `${mode} fill against ${surface}`).toBeGreaterThanOrEqual(1.9)
+      }
+    }
+  })
+})
+
+describe('undated demo: today\'s banner, unchanged', () => {
+  it('shows the banner with its Dismiss button and neither new element', () => {
+    renderSlot(UNDATED)
+    expect(screen.getByText('This is a demo.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /dismiss/i })).toBeInTheDocument()
+    expect(welcome()).not.toBeInTheDocument()
+    expect(marker()).not.toBeInTheDocument()
+    expect(localStorage.getItem(SEEN_KEY)).toBeNull()
+  })
+
+  it('still dismisses for the session only', () => {
+    renderSlot(UNDATED)
+    fireEvent.click(screen.getByRole('button', { name: /dismiss/i }))
+    expect(screen.queryByText('This is a demo.')).not.toBeInTheDocument()
+    expect(sessionStorage.getItem('demo-banner-dismissed')).toBe('true')
+    expect(localStorage.length).toBe(0)
+  })
+})
+
+describe('non-demo instance', () => {
+  it('renders nothing, even if a demo date reached config', () => {
+    demo.demoMode = false
+    const { container } = renderSlot({ ...DATED })
+    expect(container).toBeEmptyDOMElement()
+    expect(welcome()).not.toBeInTheDocument()
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('renders nothing on an ordinary config', () => {
+    demo.demoMode = false
+    const { container } = renderSlot({ associationName: 'Great Plains Compact', orgNoun: 'compact' })
+    expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('before config has loaded', () => {
+  it('renders nothing on a demo, dated or not', () => {
+    const { container } = renderSlot(null)
+    expect(container).toBeEmptyDOMElement()
+    expect(welcome()).not.toBeInTheDocument()
+  })
+})
