@@ -206,7 +206,16 @@ This loads the bills into central only. Linking them to a team and running AI su
 
 ## Optional: use a legislature's own data
 
-Every state starts on LegiScan, and **you don't need to do anything to stay on it**. For a few states (see [State coverage](/contributing/state-coverage)), FloorVote can read the legislature's own data instead. An admin switches a state over with a claim, `POST /api/admin/state-providers/:state` with the provider's name and the `x-admin-secret` header, which central refuses while instances track bills in that state from the current provider (and DC's claim is refused until `LIMS_API_KEY` is set). Congress's committee hearings and markups come from the Congress.gov API, and only when you set the optional `CONGRESS_API_KEY` secret (a free api.data.gov key): without it Congress's bills and votes still sync, with an empty calendar. [Congress from GovInfo](/self-hosting/congress) walks through turning that on, including the deadline for a deployment that already tracks Congress. The [provider guide](/contributing/providers) describes the claim, and `docs/internal/sync-pipeline.md` in the repository covers moving a state that teams already track.
+Every state starts on LegiScan, and **you don't need to do anything to stay on it**. For a few states (see [State coverage](/contributing/state-coverage)), FloorVote can read the legislature's own data instead. Nothing switches on its own: setting a key doesn't move a state. An admin switches a state over with a claim, `POST /api/admin/state-providers/:state` with the provider's name and the `x-admin-secret` header. Central refuses a claim while instances track bills in that state from the current provider; moving those takes a cutover.
+
+| State | Provider | Key to claim it | Optional key |
+|---|---|---|---|
+| Maryland | `mga` | None | None |
+| Virginia | `lis` | None | `LIS_API_KEY` (a registered LIS API key), for bill text. Without it, Virginia bills have no text. The API's terms allow non-commercial use only. |
+| DC | `lims` | `LIMS_API_KEY` (a DC Council LIMS developer key) | None |
+| Congress (US) | `govinfo` | None | `CONGRESS_API_KEY` (a free api.data.gov key), for committee hearings and markups. Without it, bills and votes still sync, with an empty calendar. |
+
+Set each key with `wrangler secret put <NAME> --env legiscan` in `central/`. [Congress from GovInfo](/self-hosting/congress) walks through moving Congress, including the January 3, 2027 deadline for a deployment that already tracks it. The [provider guide](/contributing/providers) describes the claim, and `docs/internal/sync-pipeline.md` in the repository covers moving a state that teams already track.
 
 ## Next steps
 
