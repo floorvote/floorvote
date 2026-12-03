@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { fireEvent, render, screen, within, cleanup } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { color as lightColor } from '../../shared/tokens'
 import { darkColor } from './styles/colorModes'
 import { contrast, resolveColor } from './test/colorTokens'
@@ -64,8 +66,14 @@ describe('dated demo: the welcome screen', () => {
   it('scrolls inside the card on a short screen, so the button stays reachable', () => {
     renderSlot(DATED)
     const card = screen.getByRole('dialog')
-    expect(card.style.maxHeight).toBe('calc(100vh - 32px)')
     expect(card.style.overflowY).toBe('auto')
+    // jsdom does not load mobile.css, so pin the class and its rule: the visible
+    // viewport (100dvh), with 100vh first as the fallback, never 100vh alone,
+    // which on a phone reaches under the browser's own bars.
+    expect(card).toHaveClass('demo-welcome-card')
+    expect(card.style.maxHeight).toBe('')
+    const css = readFileSync(resolve(__dirname, 'styles/mobile.css'), 'utf8')
+    expect(css).toMatch(/\.demo-welcome-card\s*\{\s*max-height:\s*calc\(100vh - 32px\);\s*max-height:\s*calc\(100dvh - 32px\);\s*\}/)
   })
 
   it('leaves the title out when the persona has none', () => {

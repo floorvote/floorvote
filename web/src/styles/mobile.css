@@ -118,6 +118,15 @@
   height: 100dvh;
 }
 
+/* The dated demo's welcome card (DatedDemoNotice) is never taller than the
+   visible viewport less the dialog's 16px margins, and scrolls inside itself, so
+   its button stays reachable on a short screen. 100dvh for the same reason as
+   .app-layout above: 100vh reaches under a phone's browser bars. */
+.demo-welcome-card {
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+}
+
 /* In-app navigation (e.g. opening a bill from the list) shows a wait cursor
    until the prefetch resolves. Setting document.body.style.cursor alone loses
    to elements that declare their own cursor — bill rows use cursor: pointer —

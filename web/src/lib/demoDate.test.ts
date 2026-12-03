@@ -26,6 +26,10 @@ describe('demoDateOf with an impossible day', () => {
   it('keeps a leap day', () => {
     expect(demoDateOf({ demoDate: '2028-02-29' })).toBe('2028-02-29')
   })
+
+  it('rejects February 29 in a year that is not a leap year', () => {
+    expect(demoDateOf({ demoDate: '2026-02-29' })).toBeNull()
+  })
 })
 
 describe('demoOrgName', () => {

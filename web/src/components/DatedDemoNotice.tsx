@@ -118,8 +118,11 @@ function DemoWelcome({ name, title, date, onClose }: { name: string; title: stri
       labelledBy="demo-welcome-title"
       describedBy="demo-welcome-body"
       initialFocus={startRef}
-      // A short screen scrolls inside the card, so the button is always reachable.
-      cardStyle={{ width: 556, padding: 28, maxHeight: 'calc(100vh - 32px)', overflowY: 'auto', boxSizing: 'border-box' }}
+      // A short screen scrolls inside the card, so the button is always
+      // reachable. The max height is the class's (mobile.css): it needs 100dvh
+      // with a 100vh fallback, which an inline style cannot say.
+      cardClassName="demo-welcome-card"
+      cardStyle={{ width: 556, padding: 28, overflowY: 'auto', boxSizing: 'border-box' }}
     >
       <div style={{ fontSize: fontSize.sm, marginBottom: 14 }}>
         <span style={DEMO_LABEL} aria-hidden="true">Demo</span>

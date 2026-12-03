@@ -12,12 +12,14 @@ interface DialogProps {
   describedBy?: string
   initialFocus?: 'first' | 'container' | RefObject<HTMLElement | null>
   cardStyle?: CSSProperties
+  /** A class on the card, for a rule inline styles cannot hold (a `vh` value with a `dvh` override). */
+  cardClassName?: string
   dismissOnBackdrop?: boolean
   children: ReactNode
 }
 
 export function Dialog({
-  onClose, label, labelledBy, describedBy, initialFocus = 'first', cardStyle, dismissOnBackdrop = true, children,
+  onClose, label, labelledBy, describedBy, initialFocus = 'first', cardStyle, cardClassName, dismissOnBackdrop = true, children,
 }: DialogProps) {
   const cardRef = useRef<HTMLDivElement>(null)
   useFocusTrap({ active: true, containerRef: cardRef, onEscape: onClose, initialFocus })
@@ -32,6 +34,7 @@ export function Dialog({
     >
       <div
         ref={cardRef}
+        className={cardClassName}
         role="dialog"
         aria-modal="true"
         aria-label={labelledBy ? undefined : label}
