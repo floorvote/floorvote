@@ -57,6 +57,21 @@ Run it after the demo's first reset, so the analysis reads the seed's AI instruc
 
 Seed each covered state's full session (`scripts/seed-legiscan.ts --from-dir` with the whole bulk dataset and `--tenant`), not a slice of it. A seed's companion-bill comments land only when both bills of a pair are in the tenant, and a companion that doesn't match the keywords arrives only as part of its full session, because a demo never pulls companions on its own.
 
+### Loading a whole Congress into a demo's central
+
+A federal bill the demo's instance does not track is a stub in central: a title, a status, and a last action, with no history. Load a whole Congress (the 119th has about 20,300 bills) without touching any other instance that central serves by running `scripts/seed-govinfo-stubs.ts`, which reads GovInfo's public Bill Status zips (no key, no LegiScan request) and inserts only the rows central does not hold. It links no instance, queues nothing, and never changes a bill central already holds, so a second run changes nothing.
+
+```bash
+# Count first, from the eight zips GovInfo publishes. Writes nothing.
+npx tsx scripts/seed-govinfo-stubs.ts --dry-run
+# Then load, leaving out the bills central already holds (one native key like 119/HR3132, or one central bill id, a line each).
+npx tsx scripts/seed-govinfo-stubs.ts --remote --skip-file held.txt --db-name <central D1> --env <wrangler environment>
+```
+
+Central must have synced the Congress once, because the script reads the session's id from `provider_ids`. `--from-dir <path>` reads zips you downloaded, and `--local` writes the local database. Link the bills to the demo's instance afterward with `POST /api/tenants/seed-session/<tenant-id>?sessionId=<id>&skipQueue=true`.
+
+The record the script writes keeps each bill's dated status changes and actions, so the freeze below can date a stub: a stub introduced after the date is deleted, and one whose status changed after it gets the earlier status and last action.
+
 ### Freezing a dated demo's bills
 
 A demo whose seed declares a date shows the legislature as it stood on that day. Its bills arrive from central in their current state, so once they have all arrived, freeze them. Wait until the instance's queue consumer has been idle (no bill delivery for a few minutes): the step stops deliveries the moment it starts, so a bill still on its way never arrives, and a delivery already being stored can write a status over the one the step set.

@@ -1,5 +1,5 @@
 import { sha256Hex, type CentralMeasure, type MeasureCalendarEntry, type SyncEntry } from '../sdk'
-import { child, childText, deriveStatus } from './status'
+import { actionItems, child, childText, deriveStatus } from './status'
 import type { ResolvedDetail } from './detail'
 import type { ResolvedVotes } from './votes'
 import { parseXml, XmlError, type XmlNode } from './xml'
@@ -60,6 +60,17 @@ export interface GovInfoRecord {
   /** The date of the action that brought the bill to its status. */
   statusDate: string
   latestAction: { date: string; text: string } | null
+  /**
+   * Every status the bill has held, oldest first, with the date it took it (status.ts): what a calendar day's
+   * status is read from (asOf.ts). Absent on a record stored before it was kept, which has only the status it
+   * holds now.
+   */
+  progress?: [date: string, status: number][]
+  /**
+   * The bill's dated actions as the feed lists them, newest first, each text cut to `ACTION_TEXT_MAX`:
+   * what the last action on a calendar day is read from (asOf.ts). Absent as `progress` is.
+   */
+  actions?: [date: string, text: string][]
   /** The bill's page on congress.gov. */
   url: string
   /**
@@ -84,6 +95,9 @@ export interface GovInfoRecord {
 const HASH_SKIPS = ['updateDate', 'updateDateIncludingText', 'dublinCore'] as const
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/** The most of an action's text a record keeps: a few hundred bytes a bill, not a copy of the file. */
+export const ACTION_TEXT_MAX = 280
 
 /** The file isn't Bill Status XML for the bill it should be. */
 export function invalidBillFile(file: string, why: string): Error {
@@ -156,6 +170,10 @@ export async function parseBillFile(
     status: derived.status,
     statusDate: derived.date,
     latestAction: latestText && DATE.test(latestDate) ? { date: latestDate, text: latestText } : null,
+    progress: derived.steps,
+    actions: actionItems(bill)
+      .map((a): [string, string] => [childText(a, 'actionDate'), childText(a, 'text').slice(0, ACTION_TEXT_MAX)])
+      .filter(([date, text]) => DATE.test(date) && text !== ''),
     url: `https://www.congress.gov/bill/${ordinal(congress)}-congress/${info.slug}/${number}`,
     modified,
   }
