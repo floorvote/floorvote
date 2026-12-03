@@ -143,7 +143,7 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
 
   // Canonical association config.
   await batch([
-    db.prepare(`INSERT OR REPLACE INTO association_config (key, value) VALUES ('association_name', ?)`).bind(JSON.stringify(`Demo — ${seed.associationName}`)),
+    db.prepare(`INSERT OR REPLACE INTO association_config (key, value) VALUES ('association_name', ?)`).bind(JSON.stringify(demoAssociationName(seed))),
     db.prepare(`INSERT OR REPLACE INTO association_config (key, value) VALUES ('ai_context', ?)`).bind(seed.aiContext),
     db.prepare(`INSERT OR REPLACE INTO association_config (key, value) VALUES ('relevance_question', ?)`).bind(seed.relevanceQuestion),
     db.prepare(`INSERT OR REPLACE INTO association_config (key, value) VALUES ('tag_taxonomy', ?)`).bind(JSON.stringify(seed.tagTaxonomy)),
@@ -443,4 +443,13 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
            WHERE ${BILL_BY_HANDLE} IS NOT NULL`
         ).bind(e.id, `${e.id}@example.com`, ...spellings(e.externalId), e.source, dateFromNow(e.offsetDays, calendarBaseMs), e.time, e.location, e.description, ...spellings(e.externalId)),
   ))
+}
+
+/**
+ * The organization name a demo shows. A dated demo keeps a marker on every page
+ * that says "Demo", so its name is the seed's own; any other demo carries the
+ * `Demo — ` prefix, its only standing sign once the banner is dismissed.
+ */
+export function demoAssociationName(seed: Pick<DemoSeed, 'associationName' | 'date'>): string {
+  return seed.date ? seed.associationName : `Demo — ${seed.associationName}`
 }
