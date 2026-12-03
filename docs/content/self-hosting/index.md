@@ -215,7 +215,7 @@ Every state starts on LegiScan, and **you don't need to do anything to stay on i
 | DC | `lims` | `LIMS_API_KEY` (a DC Council LIMS developer key) | None |
 | Congress (US) | `govinfo` | None | `CONGRESS_API_KEY` (a free api.data.gov key), for committee hearings and markups. Without it, bills and votes still sync, with an empty calendar. |
 
-Set each key with `wrangler secret put <NAME> --env legiscan` in `central/`. [Congress from GovInfo](/self-hosting/congress) walks through moving Congress, including what changes when the 120th Congress begins on January 3, 2027. For Maryland, Virginia, or DC, `docs/internal/sync-pipeline.md` in the repository covers moving a state that teams already track.
+Set each key with `wrangler secret put <NAME> --env legiscan` in `central/`. [Congress from GovInfo](/self-hosting/congress) walks through moving Congress. For Maryland, Virginia, or DC, `docs/internal/sync-pipeline.md` in the repository covers moving a state that teams already track.
 
 ## Next steps
 
