@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { renderBillXml, checkTextPreserved } from '../../../src/providers/govinfo/render'
 import { billHtmlToText } from '../../../../shared/billHtmlToText'
-import { MARKS, anyMarkPattern, isDroppedMark, unregisteredMarks } from '../../../../shared/renderMarks'
+import { MARKS, anyMarkPattern, unregisteredMarks, type MarkName } from '../../../../shared/renderMarks'
 
 // The marks the renderer adds (quotation marks, heading punctuation, section labels) are defined once, in
 // shared/renderMarks.ts, and the renderer, billHtmlToText, and the web's citation highlighting all read that table.
@@ -61,10 +61,21 @@ describe('every mark the renderer emits is in the table', () => {
 })
 
 describe('the model\'s text of a rendered page is the XML\'s words', () => {
+  // Which marks the model's text keeps and which it drops is written out here, not read from the registry's `dropped`
+  // flags, so flipping a flag (the section sign's included) fails these tests instead of moving them along with it.
+  const KEPT: MarkName[] = ['quote', 'open', 'close']
+  const DROPPED: MarkName[] = ['sep', 'section', 'sectionRun', 'usc']
+
+  it('has the registry drop exactly the marks that are the printed page\'s and not the bill\'s words', () => {
+    expect((Object.keys(MARKS) as MarkName[]).filter((n) => MARKS[n].dropped).sort()).toEqual([...DROPPED].sort())
+    expect((Object.keys(MARKS) as MarkName[]).filter((n) => !MARKS[n].dropped).sort()).toEqual([...KEPT].sort())
+  })
+
   /** The page with the marks the model keeps (the quotation marks) taken out, since the XML has none of them. */
+  const keptClasses = KEPT.map((n) => MARKS[n].cls)
   const withoutKeptMarks = (html: string) => html.replace(anyMarkPattern, (span) => {
-    const [, cls, text] = /class="([^"]*)">([^<]*)</.exec(span)!
-    return isDroppedMark(cls, text) ? span : ''
+    const cls = /class="([^"]*)"/.exec(span)![1]
+    return keptClasses.includes(cls) ? '' : span
   })
 
   it.each(all)('%s', (_name, xml) => {

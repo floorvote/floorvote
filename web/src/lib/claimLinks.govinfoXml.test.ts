@@ -62,9 +62,12 @@ describe('highlighting a citation in a GovInfo text rendered from XML', () => {
     expect(marked(doc).join('')).toContain('2. Signature verification')
   })
 
-  // Every mark the model's text leaves out, from the registry (shared/renderMarks.ts) and not one hand-picked: a quote
-  // across it finds the passage, and the mark spans the mark's text.
-  const droppedKinds = (Object.keys(MARKS) as MarkName[]).filter((n) => MARKS[n].dropped)
+  // Every mark the model's text leaves out: a quote across it finds the passage, and the mark spans the mark's text. The
+  // kinds are listed here and checked against the registry's flags, so flipping one (the section sign's included) fails.
+  const droppedKinds: MarkName[] = ['sep', 'section', 'sectionRun', 'usc']
+  it('drops exactly these kinds, as the registry says', () => {
+    expect((Object.keys(MARKS) as MarkName[]).filter((n) => MARKS[n].dropped).sort()).toEqual([...droppedKinds].sort())
+  })
   it.each(droppedKinds.flatMap((name) => MARKS[name].texts.map((text) => [name, text] as const)))('marks a passage across a "%s" mark holding "%s"', (name, text) => {
     const html = `<!doctype html><html><body><p>The county shall act${renderMark(name, text)}Each office shall comply</p></body></html>`
     const matched = billHtmlToText(html)
