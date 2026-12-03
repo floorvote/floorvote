@@ -70,6 +70,7 @@ The space format is UTC, but **`new Date("2026-06-06 14:00:00")` parses it as *l
   }
   ```
 
+- `relativeTime` shows minutes, hours, "Yesterday", and days through six days, then a short date ("Oct 14", with the year when it is not the current one) in the viewer's local time zone. Every relative time in the web app, the notifications panel and the admin pages included, goes through it; do not write another formatter.
 - `relativeTime`/`absoluteTime` (`web/src/lib/time.ts`) and the feed day-group sort
   (`shared/feedUtils.ts`) route through it.
 - **Day bucketing / "Today"–"Yesterday" labels must use the *local* calendar day, not a UTC `.slice(0, 10)`.** Slicing the UTC string buckets a 7pm-EDT event into the next UTC day, so it shows as "Yesterday" to evening users west of UTC while `relativeTime` still says "54m ago". Use `epochToLocalDay(ms)` / `dbTsToLocalDay(ts)` from `shared/time.ts` (the feed day-group key and `formatDayLabel` do). This applies only to **viewer-facing** day labels — backend UTC-day aggregation (central analytics) and floating wall-clock dates (hearings, see §2) are deliberately *not* localized.

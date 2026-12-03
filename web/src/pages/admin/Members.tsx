@@ -9,7 +9,7 @@ import { HoverTooltip } from '../../components/HoverTooltip'
 import { HintText } from '../../components/HintText'
 import { CARD } from '../../lib/cardStyle'
 import { CARD_TITLE, FORM_LABEL, HELPER_TEXT } from '../../lib/textStyles'
-import { relativeTime, absoluteTime, feedTsToEpoch } from '../../lib/time'
+import { relativeTime, absoluteTime } from '../../lib/time'
 import { displayName, accountRoleChip, accountRoleLabel, ROLE_CHIP, ROLE_CHIP_X, sortRoles } from '../../lib/chipStyles'
 import { MemberNameCell } from '../../components/MemberNameCell'
 import { usePageTitle } from '../../hooks/usePageTitle'
@@ -148,16 +148,6 @@ function DeliveryPill({ entry }: { entry: DeliveryEntry }): React.ReactElement<a
     return <span style={deliveryPillStyle('delivered')}>delivered</span>
   }
   return <span style={deliveryPillStyle('neutral')}>{entry.status}</span>
-}
-
-function relativeTimeFromEpoch(ts: string): string {
-  const ms = Date.now() - feedTsToEpoch(ts)
-  const minutes = Math.floor(ms / 60000)
-  if (minutes < 60) return minutes <= 1 ? 'Just now' : `${minutes}m ago`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h ago`
-  const days = Math.floor(hours / 24)
-  return days === 1 ? 'Yesterday' : `${days}d ago`
 }
 
 // How long the count line's copy feedback stays up before clearing itself.
@@ -1585,7 +1575,7 @@ export function Members() {
                               title={absoluteTime(event.createdAt)}
                               style={{ fontSize: fontSize.sm, color: color.textMuted, whiteSpace: 'nowrap', marginLeft: 16, flexShrink: 0 }}
                             >
-                              {relativeTimeFromEpoch(event.createdAt)}
+                              {relativeTime(event.createdAt)}
                             </div>
                           </div>
                         )
