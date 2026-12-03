@@ -25,6 +25,7 @@ import { resolveStoredHandle } from '../lib/storedHandle'
 import type { AppDb, Env, TenantQueueMessage } from '../types'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { errorText } from '../../../shared/errorText'
+import { engagedKeywordBillIds, staleKeywordOutcome } from '../lib/staleKeywordMatch'
 
 class AiShedError extends Error {
   constructor(
@@ -342,6 +343,38 @@ function storedIsNewer(incoming: SQL | string): SQL<number> {
 }
 
 /**
+ * A bill held as a keyword match that central has stopped matching: the admin keyword resync's rule
+ * (lib/staleKeywordMatch.ts). With no engagement and no priority it goes to null (monitored only);
+ * with either it becomes 'manual', and central is told so it keeps the bill. Its analysis is left as
+ * it is: AI never re-runs for a bill with no match type, and a manual bill keeps the one it had.
+ * Returns the match type now stored.
+ */
+async function settleStaleKeywordMatch(
+  env: Env,
+  db: AppDb,
+  bill: { id: string; externalId: string; priority: string | null },
+): Promise<'manual' | null> {
+  const outcome = staleKeywordOutcome(bill, await engagedKeywordBillIds(db, bill.id))
+  // Only while the row still holds 'keyword', so a concurrent promote to manual isn't undone.
+  await db.update(bills).set({ matchType: outcome }).where(and(eq(bills.id, bill.id), eq(bills.matchType, 'keyword')))
+  if (outcome === 'manual') {
+    // Central is told only of a protect; its own decision already says null. A failure here must
+    // not fail the delivery, which would retry the whole bill: log it, as the resync route does.
+    try {
+      const res = await centralFetch(env, `/admin/update-bill-match-types/${env.TENANT_ID}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ updates: [{ externalId: legacyHandle(bill.externalId), matchType: 'manual' }] }),
+      })
+      if (!res.ok) console.warn(`[processor] central update-bill-match-types returned ${res.status} for ${bill.externalId}`)
+    } catch (err) {
+      console.error(`[processor] central update-bill-match-types failed for ${bill.externalId}:`, errorText(err), err)
+    }
+  }
+  return outcome
+}
+
+/**
  * Store what central sent for the bill, and analyze it when it should be.
  * 'stale' when a full delivery read an older version than the one stored: it
  * stored none of that version, and recorded only its own changes
@@ -373,6 +406,13 @@ async function applyCentralBill(
     newMatchAt: bills.newMatchAt,
     matchProvenance: bills.matchProvenance,
   }).from(bills).where(eq(bills.externalId, msg.billId)).get()
+
+  // Central says it no longer matches a bill this tenant holds as a keyword match. Settle that
+  // before any path below, even one that returns early on an unchanged version: the label is
+  // central's decision, not a change in the bill.
+  if (existing && msg.matchType === null && !msg.groupAnalysis && existing.matchType === 'keyword') {
+    existing.matchType = await settleStaleKeywordMatch(env, db, { id: existing.id, externalId: msg.billId, priority: existing.priority })
+  }
 
   // Stub-only path: upsert metadata, mark as stub, skip text fetch + AI entirely
   if (msg.stubOnly) {
