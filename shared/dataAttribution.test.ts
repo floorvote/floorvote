@@ -39,3 +39,11 @@ describe('the order of an instance\'s data credits', () => {
     expect(orderCredits([dc])).toEqual([dc])
   })
 })
+
+describe('LegiScan\'s license note', () => {
+  it('speaks of LegiScan\'s own data, not of where an instance\'s data comes from', () => {
+    expect(LEGISCAN_ATTRIBUTION.note).toBe(
+      'LegiScan publishes its data under the Creative Commons Attribution 4.0 license, which lets anyone reuse it with credit.',
+    )
+  })
+})

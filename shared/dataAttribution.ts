@@ -38,7 +38,7 @@ export interface Attribution {
 export const LEGISCAN_ATTRIBUTION: DataAttribution = {
   name: 'LegiScan',
   url: 'https://legiscan.com',
-  note: 'Legislative data comes from LegiScan under the Creative Commons Attribution 4.0 license, which allows anyone to reuse it with credit.',
+  note: 'LegiScan publishes its data under the Creative Commons Attribution 4.0 license, which lets anyone reuse it with credit.',
   license: { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
 }
 
