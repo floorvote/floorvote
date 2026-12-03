@@ -13,6 +13,7 @@ import { billUrl } from '../../../shared/sessionSlug'
 import { filedSlug } from '../lib/sessionSlug'
 import { collectPriorityLegiscanIds, backfillCalendar } from '../lib/calendarBackfill'
 import { nowDb } from '../lib/dbTime'
+import { demoToday } from '../lib/demoClock'
 import { loadEventRules, parseFacets } from '../lib/eventRules'
 import { eventMatchesRules } from '../../../shared/eventRules'
 import { PRODUCT_NAME } from '../../../shared/brand'
@@ -29,8 +30,6 @@ const linksBills = (source: EventSource) => source === 'custom' || source === 'b
 /** Event ids per IN list, under D1's 100 bound parameters a query. */
 const LINK_CHUNK = 80
 
-const daysFromNow = (offsetDays: number) => new Date(Date.now() + offsetDays * 86400_000).toISOString().slice(0, 10)
-const daysAgo = (offsetDays: number) => new Date(Date.now() - offsetDays * 86400_000).toISOString().slice(0, 10)
 
 function sanitizeUrl(u: string | null | undefined): { ok: true; value: string | null } | { ok: false } {
   if (u == null) return { ok: true, value: null }
@@ -111,9 +110,9 @@ calendarRouter.get('/events', requireAuth, async (c) => {
   const db = getDb(c.env.DB)
   const rawFrom = c.req.query('from')
   const rawTo = c.req.query('to')
-  const from = rawFrom && DATE_RE.test(rawFrom) ? rawFrom : daysFromNow(-90)
-  const to = rawTo && DATE_RE.test(rawTo) ? rawTo : daysFromNow(365)
-  const cancelCutoff = daysAgo(2)
+  const from = rawFrom && DATE_RE.test(rawFrom) ? rawFrom : demoToday(c.env, -90)
+  const to = rawTo && DATE_RE.test(rawTo) ? rawTo : demoToday(c.env, 365)
+  const cancelCutoff = demoToday(c.env, -2)
 
   const rows = await db
     .select({
@@ -468,8 +467,8 @@ calendarRouter.get('/feed/:slugIcs', async (c) => {
   const stored = await db.select().from(associationConfig).where(eq(associationConfig.key, 'calendar_feed_slug')).get()
   if (!stored?.value || !constantTimeEqual(stored.value, slug)) return c.text('Not found', 404)
 
-  const confirmedCutoff = daysAgo(7)   // confirmed: last 7 days + all future
-  const cancelCutoff = daysAgo(2)      // cancelled: only within a 2-day grace, then drop
+  const confirmedCutoff = demoToday(c.env, -7)   // confirmed: last 7 days + all future
+  const cancelCutoff = demoToday(c.env, -2)      // cancelled: only within a 2-day grace, then drop
   const rows = await db
     .select({
       uid: calendarEvents.uid, sequence: calendarEvents.sequence, status: calendarEvents.status,

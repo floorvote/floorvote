@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
-import { buildMonthMatrix, bucketEventsByDate, isPastDate, todayIso, type CalendarEvent } from './calendarGrid'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { buildMonthMatrix, bucketEventsByDate, isPastDate, setDemoDate, todayIso, type CalendarEvent } from './calendarGrid'
 import { epochToLocalDay } from '../../../shared/time'
 
 describe('buildMonthMatrix', () => {
@@ -56,6 +56,51 @@ describe('date helpers', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-06-09T00:30:00Z'))
     expect(todayIso()).toBe(epochToLocalDay(Date.now()))
+  })
+})
+
+// The Demo date (#1132): on a demo whose seed declares one, config carries it and it is today,
+// for every viewer at every hour. With none, today is the viewer's own day on the real clock.
+describe('today on a demo date', () => {
+  const REAL = new Date(2026, 11, 3, 21, 30) // local evening, December 3, 2026
+
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(REAL) })
+  afterEach(() => { vi.useRealTimers(); setDemoDate(undefined) })
+
+  it('is the demo date', () => {
+    setDemoDate('2026-03-06')
+    expect(todayIso()).toBe('2026-03-06')
+  })
+
+  it('stays the demo date as the real clock crosses midnight', () => {
+    setDemoDate('2026-03-06')
+    vi.setSystemTime(new Date(2026, 11, 4, 0, 30))
+    expect(todayIso()).toBe('2026-03-06')
+  })
+
+  it('reads a hearing five days after the demo date as upcoming and one the month before as past', () => {
+    setDemoDate('2026-03-06')
+    expect(isPastDate('2026-03-11')).toBe(false)
+    expect(isPastDate('2026-03-06')).toBe(false)
+    expect(isPastDate('2026-03-05')).toBe(true)
+    expect(isPastDate('2026-02-17')).toBe(true)
+  })
+
+  it('reads a day between the demo date and the real today as upcoming', () => {
+    setDemoDate('2026-03-06')
+    expect(isPastDate('2026-06-02')).toBe(false)
+  })
+
+  it('is the viewer local day on the real clock with no demo date', () => {
+    expect(todayIso()).toBe('2026-12-03')
+    expect(isPastDate('2026-03-11')).toBe(true)
+    expect(isPastDate('2026-12-03')).toBe(false)
+  })
+
+  it('goes back to the real clock when the demo date is cleared', () => {
+    setDemoDate('2026-03-06')
+    setDemoDate(undefined)
+    expect(todayIso()).toBe('2026-12-03')
   })
 })
 
