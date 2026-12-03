@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono'
+import { engagedKeywordBillIds, staleKeywordOutcome, settleStaleKeywordBill, tellCentralMatchTypes } from '../lib/staleKeywordMatch'
 import { eq, desc, sql, and, or, isNull, isNotNull, inArray, ne, gt, like } from 'drizzle-orm'
 import { requireAuth, requireAdmin, requireOwner } from '../middleware/auth'
 import { getDb } from '../db/client'
@@ -1015,50 +1016,23 @@ adminApiRouter.post('/keyword-resync', async (c) => {
   let protectedAsManual = 0
 
   if (staleBills.length > 0) {
-    // Query engagement for ALL keyword bills (no inArray — avoids D1 ~100 bind-param limit
-    // when the stale set is large). Filter to stale subset in memory afterward.
-    const engagedRows = await db
-      .selectDistinct({ id: bills.id })
-      .from(bills)
-      .leftJoin(memberVotes, eq(memberVotes.billId, bills.id))
-      .leftJoin(officialPositions, eq(officialPositions.billId, bills.id))
-      .leftJoin(comments, and(eq(comments.billId, bills.id), isNull(comments.deletedAt)))
-      .leftJoin(notes, and(eq(notes.billId, bills.id), ne(notes.content, '')))
-      .where(and(
-        eq(bills.matchType, 'keyword'),
-        or(isNotNull(memberVotes.id), isNotNull(officialPositions.id), isNotNull(comments.id), isNotNull(notes.id)),
-      ))
-      .all()
-    const engagedIds = new Set(engagedRows.map(r => r.id))
-
-    const toManual = staleBills.filter(b => engagedIds.has(b.id) || b.priority != null)
-    const toDemote = staleBills.filter(b => !engagedIds.has(b.id) && b.priority == null)
-
-    const updateStmts = [
-      ...toManual.map(b => db.update(bills).set({ matchType: 'manual' }).where(eq(bills.id, b.id))),
-      ...toDemote.map(b => db.update(bills).set({ matchType: null }).where(eq(bills.id, b.id))),
-    ]
-    for (let i = 0; i < updateStmts.length; i += 100) {
-      await db.batch(updateStmts.slice(i, i + 100) as [any, ...any[]])
+    // One statement per stale bill decides and writes (settleStaleKeywordBill), so engagement that
+    // lands mid-pass isn't missed. A bill no longer 'keyword' (promoted meanwhile) returns no row.
+    const settled: Array<{ id: string; matchType: 'keyword' | 'manual' | null }> = []
+    for (let i = 0; i < staleBills.length; i += 100) {
+      const results = await db.batch(
+        staleBills.slice(i, i + 100).map(b => settleStaleKeywordBill(db, b.id)) as [any, ...any[]],
+      )
+      for (const rows of results) settled.push(...rows)
     }
-
-    demoted = toDemote.length
-    protectedAsManual = toManual.length
-
-    const centralUpdates: Array<{ externalId: string; matchType: 'manual' | null }> = [
-      ...toManual.map(b => ({ externalId: legacyHandle(b.externalId!), matchType: 'manual' as const })),
-      ...toDemote.map(b => ({ externalId: legacyHandle(b.externalId!), matchType: null })),
-    ]
-    try {
-      const mtRes = await centralFetch(c.env, `/admin/update-bill-match-types/${c.env.TENANT_ID}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ updates: centralUpdates }),
-      })
-      if (!mtRes.ok) console.warn(`[keyword-resync] central update-bill-match-types returned ${mtRes.status}`)
-    } catch (err) {
-      console.error('[keyword-resync] central update-bill-match-types failed:', errorText(err), err)
+    const staleById = new Map(staleBills.map(b => [b.id, b]))
+    const centralUpdates: Array<{ externalId: string; matchType: 'manual' | null }> = []
+    for (const r of settled) {
+      centralUpdates.push({ externalId: legacyHandle(staleById.get(r.id)!.externalId!), matchType: r.matchType as 'manual' | null })
+      if (r.matchType === 'manual') protectedAsManual++
+      else demoted++
     }
+    if (centralUpdates.length > 0) await tellCentralMatchTypes(c.env, centralUpdates, 'keyword-resync')
   }
 
   return c.json({
@@ -1114,22 +1088,10 @@ adminApiRouter.post('/keyword-resync-preview', async (c) => {
   let wouldProtect = 0
 
   if (staleBills.length > 0) {
-    // Query engagement for ALL keyword bills (no inArray — avoids D1 ~100 bind-param limit).
-    const engagedRows = await db
-      .selectDistinct({ id: bills.id })
-      .from(bills)
-      .leftJoin(memberVotes, eq(memberVotes.billId, bills.id))
-      .leftJoin(officialPositions, eq(officialPositions.billId, bills.id))
-      .leftJoin(comments, and(eq(comments.billId, bills.id), isNull(comments.deletedAt)))
-      .leftJoin(notes, and(eq(notes.billId, bills.id), ne(notes.content, '')))
-      .where(and(
-        eq(bills.matchType, 'keyword'),
-        or(isNotNull(memberVotes.id), isNotNull(officialPositions.id), isNotNull(comments.id), isNotNull(notes.id)),
-      ))
-      .all()
-    const engagedIds = new Set(engagedRows.map(r => r.id))
-    wouldDemote = staleBills.filter(b => !engagedIds.has(b.id) && b.priority == null).length
-    wouldProtect = staleBills.filter(b => engagedIds.has(b.id) || b.priority != null).length
+    // Engagement for ALL keyword bills (no inArray: D1's ~100 bind-param limit); filtered to the stale subset in memory.
+    const engagedIds = await engagedKeywordBillIds(db)
+    wouldDemote = staleBills.filter(b => staleKeywordOutcome(b, engagedIds) === null).length
+    wouldProtect = staleBills.filter(b => staleKeywordOutcome(b, engagedIds) === 'manual').length
   }
 
   return c.json({ wouldAdd, wouldDemote, wouldProtect })

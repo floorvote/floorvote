@@ -25,6 +25,7 @@ import { resolveStoredHandle } from '../lib/storedHandle'
 import type { AppDb, Env, TenantQueueMessage } from '../types'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { errorText } from '../../../shared/errorText'
+import { settleStaleKeywordBill, tellCentralMatchTypes } from '../lib/staleKeywordMatch'
 
 class AiShedError extends Error {
   constructor(
@@ -342,6 +343,32 @@ function storedIsNewer(incoming: SQL | string): SQL<number> {
 }
 
 /**
+ * A bill held as a keyword match that central has stopped matching: the admin keyword resync's rule
+ * (lib/staleKeywordMatch.ts). With no engagement and no priority it goes to null (monitored only);
+ * with either it becomes 'manual', and central is told so it keeps the bill. Its analysis is left as
+ * it is: AI never re-runs for a bill with no match type, and a manual bill keeps the one it had.
+ * Returns the match type now stored.
+ */
+async function settleStaleKeywordMatch(
+  env: Env,
+  db: AppDb,
+  bill: { id: string; externalId: string },
+): Promise<'keyword' | 'manual' | null> {
+  // One statement decides and writes (lib/staleKeywordMatch.ts). No row back means the bill no
+  // longer held 'keyword', a concurrent promote, so what is stored now stands.
+  const [settled] = await settleStaleKeywordBill(db, bill.id)
+  if (!settled) {
+    return (await db.select({ matchType: bills.matchType }).from(bills).where(eq(bills.id, bill.id)).get())?.matchType ?? null
+  }
+  // Central is told only of a protect; its own decision already says null. A failure is logged,
+  // not thrown: it must not fail the delivery, which would retry the whole bill.
+  if (settled.matchType === 'manual') {
+    await tellCentralMatchTypes(env, [{ externalId: legacyHandle(bill.externalId), matchType: 'manual' }], 'processor')
+  }
+  return settled.matchType
+}
+
+/**
  * Store what central sent for the bill, and analyze it when it should be.
  * 'stale' when a full delivery read an older version than the one stored: it
  * stored none of that version, and recorded only its own changes
@@ -373,6 +400,22 @@ async function applyCentralBill(
     newMatchAt: bills.newMatchAt,
     matchProvenance: bills.matchProvenance,
   }).from(bills).where(eq(bills.externalId, msg.billId)).get()
+
+  // Central says it no longer matches a bill this tenant holds as a keyword match. Settle that
+  // before any path below, even one that returns early on an unchanged version: the label is
+  // central's decision, not a change in the bill.
+  if (existing && msg.matchType === null && !msg.groupAnalysis && existing.matchType === 'keyword') {
+    existing.matchType = await settleStaleKeywordMatch(env, db, { id: existing.id, externalId: msg.billId })
+  }
+
+  // A bill stored as manual is tracked whatever central says of its keywords, so a delivery that
+  // carries null for it is handled as 'manual': its new version is analyzed (the F5+B5 gate). This
+  // covers the delivery that just protected it, and the ones after it that still carry null: a
+  // retry after an AI shed, or central never having learned of the protect. Without it the version
+  // is stored unanalyzed and the next delivery skips it as unchanged, leaving the summary stale.
+  if (existing?.matchType === 'manual' && msg.matchType === null && !msg.groupAnalysis) {
+    msg = { ...msg, matchType: 'manual' }
+  }
 
   // Stub-only path: upsert metadata, mark as stub, skip text fetch + AI entirely
   if (msg.stubOnly) {
@@ -956,7 +999,9 @@ async function applyCentralBill(
   // running the model again if it ran (its result went down with the batch). Apart, a write that failed after
   // the bill's upsert left the rest of the version missing, and the redelivery was skipped as unchanged.
   //
-  // Nothing before the batch writes (bar a cut-off count, above), and what runs after it (the calendar here,
+  // Nothing before the batch writes (bar a cut-off count, above, and the settle of a keyword match
+  // central no longer holds, at the top of applyCentralBill: one idempotent statement, so a redelivery
+  // finds the row already settled), and what runs after it (the calendar here,
   // and the companion and title-key syncs in processCentralNotification) runs on the skip path too, so a
   // redelivery after the commit still does it.
   const isNew = !existing
