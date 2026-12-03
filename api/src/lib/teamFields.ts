@@ -312,8 +312,8 @@ export type FieldChange = FieldChangedMetadata & { billId: string }
  * the bill where it was set, by the person who made it. The analysis's tags are
  * not recorded: the bill's comment thread shows only changes people made.
  */
-export async function recordFieldChanges(db: AppDb, changes: readonly FieldChange[], actorUserId: string): Promise<void> {
-  const now = nowDb()
+export async function recordFieldChanges(db: AppDb, changes: readonly FieldChange[], actorUserId: string, at?: string): Promise<void> {
+  const now = at ?? nowDb()
   const events = changes.filter(c => !sameValue(c.old, c.new)).map(({ billId, ...change }) => {
     const metadata: FieldChangedMetadata = {
       field: change.field,

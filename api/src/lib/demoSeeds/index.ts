@@ -1,10 +1,11 @@
 import type { DemoSeed } from './types'
-import { LAKE_MICHIGAN_SEED } from './lakeMichigan'
+import { LAKE_MICHIGAN_SEED, LAKE_MICHIGAN_2026_03_SEED } from './lakeMichigan'
 
 export type { DemoSeed } from './types'
 
 export const DEMO_SEEDS: Record<string, DemoSeed> = {
   'lake-michigan': LAKE_MICHIGAN_SEED,
+  'lake-michigan-2026-03': LAKE_MICHIGAN_2026_03_SEED,
 }
 
 /** Used when a demo tenant leaves DEMO_SEED unset. */
