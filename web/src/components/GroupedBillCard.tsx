@@ -2,7 +2,7 @@ import { useState, useRef, useLayoutEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { GroupedBillEvents } from '../lib/feedUtils'
 import { useVerticalResize, ResizeHandle } from './ResizeHandle'
-import { relativeTime, absoluteTime, isUnreadItem } from '../lib/time'
+import { feedRowTime, isUnreadItem } from '../lib/time'
 import { billUrl as buildBillUrl } from '../lib/sessionSlug'
 import { BillBadge } from './BillBadge'
 import { DraftChip } from './DraftChip'
@@ -229,11 +229,14 @@ export function GroupedBillCard({ group, seenAt = null, currentUserId = null, is
                 lineHeight: 1.4,
               }}>{billCardRowText(row)}</span>
 
-              {row.showTime && (
-                <span title={absoluteTime(row.createdAt)} style={{ fontSize: fontSize.sm, color: color.textMuted, flexShrink: 0 }}>
-                  {relativeTime(row.createdAt)}
-                </span>
-              )}
+              {row.showTime && (() => {
+                const t = feedRowTime(row.createdAt, row.legislative)
+                return (
+                  <span title={t.title} style={{ fontSize: fontSize.sm, color: color.textMuted, flexShrink: 0 }}>
+                    {t.text}
+                  </span>
+                )
+              })()}
               {unread && (
                 <span style={{
                   width: 8, height: 8, borderRadius: '50%', background: color.accentBlue,

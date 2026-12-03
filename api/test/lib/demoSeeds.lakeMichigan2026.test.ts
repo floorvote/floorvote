@@ -547,12 +547,26 @@ describe('lake-michigan-2026-03: the feed opens on a mix of legislative and team
   const groupOf = new Map(LM26_COMPANION_BILLS.map(c => [c.externalId, c.companionOf]))
   const card = (e: DemoSeedFeedEvent) => `${groupOf.get(e.externalId!) ?? e.externalId}|${e.daysAgo}`
 
-  it('has five legislative and five team events among the newest ten', () => {
+  // The newest ten: the real actions of the last two days, and the team's talk about them. A US bill's card needs a
+  // team row among them (the record has no federal action that week), which costs one real action its place.
+  it('has four legislative and six team events among the newest ten', () => {
     const first = newestFirst.slice(0, 10)
-    expect(first.filter(e => !isTeam(e)).length).toBe(5)
-    expect(first.filter(isTeam).length).toBe(5)
+    expect(first.filter(e => !isTeam(e)).length).toBe(4)
+    expect(first.filter(isTeam).length).toBe(6)
     // And not buried: a legislative event is among the newest two.
     expect(newestFirst.slice(0, 2).some(e => !isTeam(e))).toBe(true)
+  })
+
+  it('has a US bill among the first three cards, though the record has no federal action that week', () => {
+    const cards: string[] = []
+    for (const e of newestFirst) { if (!cards.includes(card(e))) cards.push(card(e)) }
+    const firstThree = cards.slice(0, 3)
+    const federal = (key: string) => LM26_BILLS.find(b => b.externalId === key.split('|')[0])?.jurisdiction === 'US'
+    expect(firstThree.filter(federal).length).toBeGreaterThanOrEqual(1)
+    const key = firstThree.find(federal)!
+    // Its card is team rows only: nothing federal was real that week.
+    expect(newestFirst.filter(e => card(e) === key).every(isTeam)).toBe(true)
+    expect(legislativeEvents.filter(e => e.daysAgo <= 4 && LM26_BILLS.find(b => b.externalId === e.externalId)?.jurisdiction === 'US')).toEqual([])
   })
 
   it('opens on a bill that shows both: the newest card holds a real action and the team talking about the bill', () => {
@@ -566,5 +580,58 @@ describe('lake-michigan-2026-03: the feed opens on a mix of legislative and team
     expect(newestAt).toBeLessThanOrEqual(0)
     // Every legislative event in the newest ten is a real action on its own day: the guards above hold for the rest.
     for (const e of newestFirst.slice(0, 10).filter(e => !isTeam(e))) expect(changesOf(e).length, e.id).toBeGreaterThan(0)
+  })
+})
+
+describe('lake-michigan-2026-03: timing audit', () => {
+  const dayOf = (daysAgo: number) => dateOf(daysAgo)
+  const stampOf = (r: { daysAgo: number; minutesLater?: number }) => -r.daysAgo * 1440 + (r.minutesLater ?? 0)
+  const happened = (externalId: string, date: string) => {
+    const bill = recordBill(externalId)
+    return legislativeEvents.some(e => e.externalId === externalId && dayOf(e.daysAgo) === date)
+      || (bill !== undefined && hearingsOf(bill).some(h => h.date === date))
+  }
+  const previousDay = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - DAY).toISOString().slice(0, 10)
+
+  it('says "today" only on a day its bill acted or was heard, and "yesterday" only the day after', () => {
+    const wrong: string[] = []
+    for (const c of seed.comments) {
+      const text = stripHtml(c.content)
+      const date = dayOf(c.daysAgo)
+      if (/\btoday\b/i.test(text) && !happened(c.externalId, date)) wrong.push(`${c.id} says "today" on ${date}: ${text}`)
+      if (/\byesterday\b/i.test(text) && !happened(c.externalId, previousDay(date))) wrong.push(`${c.id} says "yesterday" on ${date}: ${text}`)
+    }
+    expect(wrong).toEqual([])
+  })
+
+  it('names no hour of the day in a row on the date itself, which sits at the start of the day', () => {
+    const wrong = seed.comments.filter(c => c.daysAgo === 0 && /morning|afternoon|evening|tonight|\bnoon\b|this hour/i.test(stripHtml(c.content)))
+    expect(wrong.map(c => c.id)).toEqual([])
+  })
+
+  it('stamps team comments within a working day, and no two on different bills at the same minute in the last week', () => {
+    const odd = seed.comments.filter(c => c.daysAgo > 0 && ((c.minutesLater ?? 0) < 9 * 60 || (c.minutesLater ?? 0) > 18 * 60))
+    expect(odd.map(c => `${c.id} at ${c.minutesLater}`)).toEqual([])
+    const seen = new Map<string, string>()
+    const same: string[] = []
+    for (const c of seed.comments.filter(c => c.daysAgo >= 1 && c.daysAgo <= 7)) {
+      const key = `${c.daysAgo}|${c.minutesLater}`
+      const earlier = seen.get(key)
+      if (earlier && earlier !== c.externalId) same.push(`${c.id} and a comment on ${name(earlier)} at ${dayOf(c.daysAgo)} minute ${c.minutesLater}`)
+      seen.set(key, c.externalId)
+    }
+    expect(same).toEqual([])
+  })
+
+  it('stamps every reaction after the comment it answers, and every reply after what it replies to', () => {
+    const comments = new Map(seed.comments.map(c => [c.id, c]))
+    const early = seed.reactions.filter(r => {
+      const c = comments.get(r.commentId)!
+      // A comment with minutes is answered on a later instant. One on the date itself shares its start of day.
+      return stampOf(r) < stampOf(c) || (stampOf(r) === stampOf(c) && (c.minutesLater ?? 0) > 0)
+    })
+    expect(early.map(r => r.id)).toEqual([])
+    // A mention is read off its comment, so it carries the comment's own instant.
+    for (const m of seed.mentions) expect(stampOf(m), m.id).toBe(stampOf(comments.get(m.commentId)!) - (comments.get(m.commentId)!.minutesLater ?? 0))
   })
 })

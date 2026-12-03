@@ -101,7 +101,7 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [JOSH, '2026-01-29', 0, 'Introduced yesterday by Sen. Singh. It regulates onsite wastewater systems, with assessments and evaluations. High.'],
     [JOSH, '2026-02-05', 0, 'Taking Monitor for now. Who pays for the evaluations, owners or counties, is the open question.'],
     [SOFIA, '2026-02-05', 15, 'Agreed. I would want the cost answer before we go to Support.'],
-    [DEVON, '2026-02-27', LATE - 50, 'Prep call done. Wade has our testimony for the hearing on Tuesday.'],
+    [DEVON, '2026-02-27', LATE + 10, 'Prep call done. Wade has our testimony for the hearing on Tuesday.'],
     [JOSH, '2026-03-03', LATE + 10, 'Testified at the hearing today. Our testimony is on file, and I marked it submitted here.'],
     [RENEE, '2026-03-03', LATE + 25, 'Nice work. I will post a short recap for members tomorrow.'],
   ]),
@@ -122,8 +122,9 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [KAREN, '2026-02-19', LATE + 20, '93 to 0. Moving this to High, and I will set our position in the morning.'],
     [KAREN, '2026-02-20', 0, 'Support, officially. Trevor, please read Substitute Amendment 2 against our rulemaking concerns.'],
     [TREVOR, '2026-02-27', LATE, 'Referred in the Senate to Natural Resources, Veteran and Military Affairs.'],
-    [SOFIA, '2026-03-06', 0, 'The Senate committee took executive action yesterday. I will tell the coalition call this afternoon.'],
-    // Nobody has reacted to the March 6 committee report yet. Joint Finance is not mentioned: the bill was
+    [SOFIA, '2026-03-06', 0, 'The Senate committee recommended concurrence, 5 to 0. I will take it to the coalition call.'],
+    // Nobody has reacted to the March 6 committee report yet. Sofia's comment is on the report's own day, and says
+    // nothing that depends on the hour: a row on the seed's date sits at the start of the day. Joint Finance is not mentioned: the bill was
     // not referred there until March 10.
   ]),
 
@@ -184,8 +185,8 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [JOSH, '2026-01-13', 0, 'Lead testing for drinking water in school buildings. High, and we support it.'],
     [GRACE, '2026-01-13', 12, 'I will pull what the state already requires of schools so we can show the gap.'],
     [JOSH, '2026-02-27', 0, 'Nearly eight weeks and no hearing in House Public Health. Moving this down to Medium.'],
-    [MARCUS, '2026-03-03', 0, `${at(JOSH)} parents in Lake County keep asking about this one. Should I tell them it has stalled?`],
-    [JOSH, '2026-03-03', 15, 'Yes. Tell them it has not had a hearing and we are still asking for one.'],
+    [MARCUS, '2026-03-03', 10, `${at(JOSH)} parents in Lake County keep asking about this one. Should I tell them it has stalled?`],
+    [JOSH, '2026-03-03', 30, 'Yes. Tell them it has not had a hearing and we are still asking for one.'],
   ]),
 
   // IN SB0006: first reading to the Governor's signature in under three months.
@@ -196,7 +197,7 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [GRACE, '2026-02-17', LATE, 'House Utilities adopted its committee report today, amend do pass.'],
     [MIGUEL, '2026-02-23', LATE, 'Passed the House 91 to 2.'],
     [GRACE, '2026-02-25', LATE, 'The Senate concurred 45 to 0. Next stop is the Governor.'],
-    [GRACE, '2026-03-04', LATE, 'Signed today as Public Law 65.'],
+    [GRACE, '2026-03-04', LATE + 5, 'Signed today as Public Law 65.'],
     [KAREN, '2026-03-04', LATE + 15, 'Congratulations, all. Grace, can you draft a note to members?'],
     [GRACE, '2026-03-04', LATE + 45, 'The member note is drafted. Renee has it for an edit.'],
   ]),
@@ -213,11 +214,12 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [AARON, '2026-01-06', 0, 'The GLRI Act. In the Water Resources and Environment Subcommittee for a year. High regardless.'],
     [KAREN, '2026-01-07', 0, 'Support, officially. This is the core federal program for our work.'],
     [TANYA, '2026-01-28', 0, 'Several of our partner grants depend on GLRI funding, so I am watching this closely.'],
-    [AARON, '2026-03-04', 0, `${at(JOSH)} the Senate companion is SB528. Can we track the two together?`],
-    [JOSH, '2026-03-04', 20, 'Yes. They show as one group here.'],
+    [AARON, '2026-03-04', 30, `${at(JOSH)} the Senate companion is SB528. Can we track the two together?`],
+    [JOSH, '2026-03-04', 50, 'Yes. They show as one group here.'],
+    [AARON, '2026-03-05', LATE + 20, 'Asked the subcommittee staff about a date for HB284. Nothing is set yet, so we keep watching.'],
   ]),
   ...thread(BILL.usSb528, 'us-sb528', [
-    [AARON, '2026-03-04', 25, 'Senate companion of HB284. Our position and discussion are on the House bill.'],
+    [AARON, '2026-03-04', 55, 'Senate companion of HB284. Our position and discussion are on the House bill.'],
   ]),
 
   // US HB583: the same subcommittee, the same year.
@@ -231,8 +233,8 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
   ...thread(BILL.usHb6668, 'us-hb6668', [
     [TREVOR, '2026-01-12', 0, 'Introduced in December: federal clean water standards for PFAS. Medium, for the Contaminants group.'],
     [AARON, '2026-02-02', LATE, 'Referred to the Water Resources and Environment Subcommittee today.'],
-    [VARSHA, '2026-03-03', 0, 'Taking Monitor. I want to see how it fits with the Wisconsin PFAS bill before we go further.'],
-    [TREVOR, '2026-03-03', 15, 'Fair. I will compare the two next week.'],
+    [VARSHA, '2026-03-03', 25, 'Taking Monitor. I want to see how it fits with the Wisconsin PFAS bill before we go further.'],
+    [TREVOR, '2026-03-03', 40, 'Fair. I will compare the two next week.'],
   ]),
   // US SB1523: reported in October 2025 and waiting on the Senate calendar.
   ...thread(BILL.usSb1523, 'us-sb1523', [
