@@ -14,6 +14,7 @@
     "migrate:local": "npm run migrate:central:local",
     "migrate:remote": "npm run migrate:central:remote",
     "migrate:central:local": "wrangler d1 migrations apply central-bills-ls --local --env legiscan",
+    "premigrate:central:remote": "node scripts/check-config.mjs",
     "migrate:central:remote": "wrangler d1 migrations apply central-bills-ls --remote --env legiscan"
   },
   "dependencies": {

@@ -90,7 +90,9 @@ const DEPLOY = 'wrangler deploy --env legiscan'
 // fork can set it (or blank it) inline on its own copy of the script.
 const SMOKE = 'node scripts/smoke-text.mjs'
 const BACKUP = 'bash scripts/backup-config.sh'
-const FULL_DEPLOY = [BUILD_WEB, MIGRATE_REMOTE, DEPLOY, SMOKE, BACKUP]
+// Stops before remote migrations, and so before a deploy, on a config that names a removed path.
+const CHECK_CONFIG = 'node scripts/check-config.mjs'
+const FULL_DEPLOY = [BUILD_WEB, CHECK_CONFIG, MIGRATE_REMOTE, DEPLOY, SMOKE, BACKUP]
 
 // What each script runs. `deploy` and the `migrate:` pair were generic aliases
 // of the neutral names, and stay.
@@ -100,9 +102,9 @@ const EXPECTED: Record<string, string[]> = {
   'postdeploy:central': [BACKUP],
   'smoke:central': [SMOKE],
   'migrate:local': [MIGRATE_LOCAL],
-  'migrate:remote': [MIGRATE_REMOTE],
+  'migrate:remote': [CHECK_CONFIG, MIGRATE_REMOTE],
   'migrate:central:local': [MIGRATE_LOCAL],
-  'migrate:central:remote': [MIGRATE_REMOTE],
+  'migrate:central:remote': [CHECK_CONFIG, MIGRATE_REMOTE],
 }
 
 describe('central npm scripts', () => {

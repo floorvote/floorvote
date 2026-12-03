@@ -68,6 +68,8 @@ npm run deploy:central      # `npm run deploy` is an alias
 
 **Deploy ordering:** central first when adding endpoints tenants need; tenants first when removing endpoints; central first as safe default.
 
+**Any release upgrades to the latest in one deploy.** Operators may skip releases, and they shouldn't have to read release notes to do it safely. A change that would otherwise need an in-between release (a removed config path or npm script, a dropped column an older Worker still reads) either keeps working across the skip, or adds a check that stops the deploy before it changes anything and prints the fix, as `central/scripts/check-config.mjs` does. Data must come through unchanged. A brief window of errors while the new Worker goes live is acceptable, since `deploy.sh` applies migrations first.
+
 See [`docs/content/self-hosting/index.md`](docs/content/self-hosting/index.md) for full setup (D1, Queue, secrets, first admin user).
 
 ### Secrets and tokens
