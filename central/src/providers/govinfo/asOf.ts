@@ -13,7 +13,7 @@ import type { GovInfoRecord } from './map'
  * progress ends at the status the record holds, and otherwise it is the
  * record's own status when that has held since the day (a record stored before
  * progress was kept has no more than that). The last action is the newest
- * action on or before the day, and is left out of the answer, not guessed,
+ * action on or before the day (by date, not by the feed's order), and is left out of the answer, not guessed,
  * when the record holds no actions and its latest action is after the day.
  */
 
@@ -38,7 +38,8 @@ function statusOn(r: GovInfoRecord, date: string): RecordAsOf['status'] {
   const steps = Array.isArray(r.progress) ? r.progress.filter(s => Array.isArray(s) && DATE.test(s[0]) && typeof s[1] === 'number') : []
   const last = steps[steps.length - 1]
   if (!last || last[1] !== r.status) return null
-  const held = steps.filter(s => s[0] <= date).pop()
+  // The one with the latest date on or before the day, whatever order the feed listed them in; the later one on a tie.
+  const held = steps.filter(s => s[0] <= date).reduce<[string, number] | null>((best, s) => (best === null || s[0] >= best[0] ? s : best), null)
   return held ? { status: held[1], statusDate: held[0] } : null
 }
 
@@ -46,7 +47,8 @@ function statusOn(r: GovInfoRecord, date: string): RecordAsOf['status'] {
 function lastActionOn(r: GovInfoRecord, date: string): RecordAsOf['lastAction'] {
   if (r.latestAction && r.latestAction.date <= date) return { date: r.latestAction.date, text: r.latestAction.text }
   if (!Array.isArray(r.actions)) return undefined
-  // The feed lists the newest first, so the first one on or before the day is the last action of it.
-  const held = r.actions.find(a => Array.isArray(a) && DATE.test(a[0]) && a[0] <= date)
+  // The latest date on or before the day, whatever order the feed listed them in; the one listed first on a tie.
+  const held = r.actions.reduce<[string, string] | null>(
+    (best, a) => (Array.isArray(a) && DATE.test(a[0]) && a[0] <= date && (best === null || a[0] > best[0]) ? a : best), null)
   return held ? { date: held[0], text: held[1] } : null
 }

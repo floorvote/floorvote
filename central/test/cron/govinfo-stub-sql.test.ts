@@ -46,7 +46,7 @@ async function recorded(): Promise<StubBill[]> {
   const out: StubBill[] = []
   for (const [name, xml] of fixtureFiles) {
     const type = fileType(name).toUpperCase() as CongressBillType
-    out.push(await parseBillFile(name, xml, { congress: 119, type }, MODIFIED))
+    out.push(await parseBillFile(name, xml, { congress: 119, type }, MODIFIED, { dated: true }))
   }
   return out
 }
@@ -61,7 +61,11 @@ async function stored() {
   const strip = ({ bill_id: _b, created_at: _c, updated_at: _u, id: _i, ...rest }: Record<string, unknown>) => rest
   return {
     ids: (await all(`SELECT kind, native_key FROM provider_ids WHERE provider = 'govinfo' AND kind = 'bill' ORDER BY native_key`)),
-    records: (await all(`SELECT * FROM provider_records ORDER BY native_key`)).map(strip),
+    // The loader's record also keeps the dated fields the sync's does not (map.ts's `dated` option): compare without them.
+    records: (await all(`SELECT * FROM provider_records ORDER BY native_key`)).map(strip).map(r => {
+      const { progress: _p, actions: _a, ...raw } = JSON.parse(r.raw_json as string)
+      return { ...r, raw_json: JSON.stringify(raw) }
+    }),
     bills: (await all(`SELECT i.native_key AS native_key, b.* FROM bills b JOIN provider_ids i ON i.id = b.bill_id ORDER BY i.native_key`)).map(strip),
   }
 }
@@ -108,8 +112,13 @@ describe('the statements that load a Congress without the snapshot sync', () => 
     ]
     const before = await rows()
     expect(before[2]).toHaveLength(fixtureFiles.size)
+    // The script itself links no instance.
+    expect(await count('bill_tenants')).toBe(0)
     await seam.sync()
     expect(await rows()).toEqual(before)
+    // The sync does: it links every listed bill to every instance tracking US, keyword match or none (#1150's
+    // documented risk), which is why it must not run on the demo's central after the load.
+    expect(await count('bill_tenants')).toBe(fixtureFiles.size)
   })
 
   it('write nothing the second time', async () => {
@@ -153,6 +162,52 @@ describe('the statements that load a Congress without the snapshot sync', () => 
     expect(bills).toHaveLength(fixtureFiles.size - 2)
   })
 
+  // A cutover from LegiScan files a matched bill under its carried LegiScan id, while provider_ids still holds the
+  // id the provider minted for the key (lib/carriedIds.ts).
+  describe('for a bill a cutover carried from LegiScan', () => {
+    const KEY = '119/HR3132'
+    const carriedBill = async (withRecord: boolean) => {
+      await withSession(3000000001)
+      await env.DB.prepare(`INSERT INTO provider_ids (id, provider, kind, native_key) VALUES (3000000010, 'govinfo', 'bill', ?)`).bind(KEY).run()
+      await env.DB.prepare(`INSERT INTO cutovers (id, state, from_provider, to_provider) VALUES ('c1', 'US', 'legiscan', 'govinfo')`).run()
+      await env.DB.prepare(`INSERT INTO cutover_bills (cutover_id, bill_id, native_key, from_session_id, to_session_id) VALUES ('c1', 777, ?, 1, 3000000001)`).bind(KEY).run()
+      await env.DB.prepare(`INSERT INTO bills (bill_id, change_hash, session_id, state, state_id, bill_number, title, status, provider) VALUES (777, 'ls', 1, 'US', 0, 'HB3132', 'Carried', 402, 'legiscan')`).run()
+      if (withRecord) {
+        await env.DB.prepare(`INSERT INTO provider_records (bill_id, provider, native_key, session_id, raw_json, raw_hash) VALUES (777, 'govinfo', ?, 3000000001, '{"old":true}', 'old-hash')`).bind(KEY).run()
+      }
+    }
+    const rowsFor777 = async () => [
+      (await env.DB.prepare('SELECT * FROM bills WHERE bill_id = 777').all()).results,
+      (await env.DB.prepare('SELECT * FROM provider_records WHERE bill_id = 777').all()).results,
+    ]
+
+    it('does not abort the load when the sync already stored its record under the carried id', async () => {
+      await carriedBill(true)
+      const before = await rowsFor777()
+      await run(govinfoStubStatements(await recorded()))
+      expect(await rowsFor777()).toEqual(before)
+      // No second bill for it, and the rest of the Congress loaded.
+      expect(await count(`provider_records WHERE native_key = '${KEY}'`)).toBe(1)
+      expect(await count(`bills WHERE bill_number = 'HB3132' OR bill_id = 3000000010`)).toBe(1)
+      expect(await count('bills')).toBe(fixtureFiles.size)
+    })
+
+    it('does not make a second bill for it when the cutover has not stored a record for it yet', async () => {
+      await carriedBill(false)
+      await run(govinfoStubStatements(await recorded()))
+      expect(await count('bills WHERE bill_id = 3000000010')).toBe(0)
+      expect(await count(`provider_records WHERE native_key = '${KEY}'`)).toBe(0)
+      expect(await count('bills')).toBe(fixtureFiles.size)
+    })
+
+    it('still loads a bill whose cutover was undone', async () => {
+      await carriedBill(false)
+      await env.DB.prepare(`UPDATE cutovers SET undone_at = datetime('now')`).run()
+      await run(govinfoStubStatements(await recorded()))
+      expect(await count('bills WHERE bill_id = 3000000010')).toBe(1)
+    })
+  })
+
   it('link no instance and queue nothing', async () => {
     await seam.addTenant('US', ['veterans'])
     await withSession(3000000001)
@@ -165,6 +220,14 @@ describe('the statements that load a Congress without the snapshot sync', () => 
   it('fail when the session is not in central, so no bill is written without one', async () => {
     await expect(run(govinfoStubStatements(await recorded()))).rejects.toThrow()
     expect((await env.DB.prepare('SELECT count(*) AS n FROM bills').first<{ n: number }>())!.n).toBe(0)
+  })
+
+  it('refuse a skip list too long to keep a statement far under D1\'s limit, naming what to do instead', async () => {
+    const ids = (n: number) => new Set(Array.from({ length: n }, (_, i) => String(3000000100 + i)))
+    const bills = await recorded()
+    // The most it takes keeps every statement under the limit with room to spare.
+    for (const st of govinfoStubStatements(bills, { skip: ids(1000) })) expect(st.length).toBeLessThan(60_000)
+    expect(() => govinfoStubStatements(bills, { skip: ids(1001) })).toThrow(/native keys/)
   })
 
   it('keep every statement one statement of bounded size, far under D1\'s 100 KB', async () => {

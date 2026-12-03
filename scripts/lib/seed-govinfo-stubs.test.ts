@@ -32,8 +32,8 @@ const options = (over: Partial<StubOptions> = {}): StubOptions => ({
 
 describe('parseArgs', () => {
   it('reads the source, the place to write, the skip list, and the dry run', () => {
-    const o = parseArgs(['--from-dir', '/data', '--remote', '--skip', '119/HR2,3000000001', '--skip', '119/S5', '--dry-run', '--congress', '118', '--bills-per-file', '40'])
-    expect(o).toMatchObject({ fromDir: '/data', location: '--remote', dryRun: true, congress: 118, billsPerFile: 40, dbName: 'central-bills-ls', wranglerEnv: 'legiscan' })
+    const o = parseArgs(['--from-dir', '/data', '--remote', '--db-name', 'central-demo', '--env', 'demo', '--skip', '119/HR2,3000000001', '--skip', '119/S5', '--dry-run', '--congress', '118', '--bills-per-file', '40'])
+    expect(o).toMatchObject({ fromDir: '/data', location: '--remote', dryRun: true, congress: 118, billsPerFile: 40, dbName: 'central-demo', wranglerEnv: 'demo' })
     expect([...o.skip].sort()).toEqual(['119/HR2', '119/S5', '3000000001'])
   })
 
@@ -47,6 +47,17 @@ describe('parseArgs', () => {
     expect(() => parseArgs(['--from-dir', '/data'])).toThrow(/--local or --remote/)
     expect(() => parseArgs(['--local', '--remote'])).toThrow(/--local or --remote/)
     expect(parseArgs(['--from-dir', '/data', '--dry-run']).dryRun).toBe(true)
+  })
+
+  // The defaults are the primary central's database (seed-legiscan's): a remote write must name its own.
+  it('refuses a remote write that does not name both the database and the environment', () => {
+    expect(() => parseArgs(['--remote'])).toThrow(/--db-name and --env/)
+    expect(() => parseArgs(['--remote', '--db-name', 'central-demo'])).toThrow(/--env/)
+    expect(() => parseArgs(['--remote', '--env', 'demo'])).toThrow(/--db-name/)
+    expect(parseArgs(['--remote', '--db-name', 'central-demo', '--env', 'demo'])).toMatchObject({ location: '--remote', dbName: 'central-demo', wranglerEnv: 'demo' })
+    // A local write and a dry run touch no remote database, so the defaults stand.
+    expect(parseArgs(['--local'])).toMatchObject({ dbName: 'central-bills-ls', wranglerEnv: 'legiscan' })
+    expect(parseArgs(['--dry-run']).location).toBeNull()
   })
 
   it('refuses what it does not know, so a typo does not become a write', () => {
@@ -67,6 +78,8 @@ describe('readBillsFromDir', () => {
       for await (const b of readBillsFromDir(dir, 119)) got.push({ key: `${b.record.congress}/${b.record.type}${b.record.number}`, hash: b.hash, record: b.record })
       expect(got.map(g => g.key).sort()).toEqual(['119/HR7895', '119/HR837', '119/S2503'])
       const expected = await parseBillFile('x', fixture('hr837'), { congress: 119, type: 'HR' }, null)
+      // The loader asks for the dated fields the production sync's records do not have.
+      expect(got.find(g => g.key === '119/HR837')!.record).toMatchObject({ progress: expect.any(Array), actions: expect.any(Array) })
       expect(got.find(g => g.key === '119/HR837')).toMatchObject({ hash: expected.hash, record: expect.objectContaining({ title: expected.record.title, introducedDate: '2025-01-31' }) })
     } finally { rmSync(dir, { recursive: true }) }
   })
@@ -122,5 +135,20 @@ describe('loadStubs', () => {
     expect(result).toMatchObject({ read: 3, skipped: 1, loaded: 2, byType: { HR: 2, S: 1 } })
     expect(logs.join('\n')).toMatch(/dry run/i)
     expect(logs.join('\n')).toMatch(/3 read, 1 skipped, 2 to load/)
+  })
+
+  it('says a dry run cannot apply id skips, when there are any', async () => {
+    const { logs } = await load(options({ dryRun: true, skip: new Set(['3000000001']) }))
+    expect(logs.join('\n')).toMatch(/id skips not applied in a dry run/)
+    expect((await load(options({ dryRun: true, skip: new Set(['119/S2503']) }))).logs.join('\n')).not.toMatch(/id skips/)
+  })
+
+  // The sync, run on the central later, would link every loaded bill to every instance tracking US.
+  it('ends a write by saying the snapshot sync must not run on that central, and why', async () => {
+    const written = (await load(options())).logs.join('\n')
+    expect(written).toMatch(/GovInfo snapshot sync/)
+    expect(written).toMatch(/every instance tracking US/)
+    expect(written).toMatch(/Congress\.gov key/)
+    expect((await load(options({ dryRun: true }))).logs.join('\n')).not.toMatch(/must not run/)
   })
 })

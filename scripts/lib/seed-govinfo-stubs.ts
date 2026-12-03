@@ -52,6 +52,8 @@ export function parseArgs(argv: string[]): StubOptions {
   }
   let local = false
   let remote = false
+  let dbGiven = false
+  let envGiven = false
   const value = (i: number, flag: string): string => {
     const v = argv[i + 1]
     if (v === undefined || v.startsWith('--')) throw new Error(`${flag} needs a value`)
@@ -71,17 +73,28 @@ export function parseArgs(argv: string[]): StubOptions {
       }
     } else if (a === '--congress') o.congress = Number.parseInt(value(i++, a), 10)
     else if (a === '--bills-per-file') o.billsPerFile = Number.parseInt(value(i++, a), 10)
-    else if (a === '--db-name') o.dbName = value(i++, a)
-    else if (a === '--env') o.wranglerEnv = value(i++, a)
+    else if (a === '--db-name') { o.dbName = value(i++, a); dbGiven = true }
+    else if (a === '--env') { o.wranglerEnv = value(i++, a); envGiven = true }
     else throw new Error(`Unknown argument: ${a}`)
   }
   if (!Number.isInteger(o.congress) || o.congress < 1) throw new Error('--congress must be a Congress number')
   if (!Number.isInteger(o.billsPerFile) || o.billsPerFile < 1) throw new Error('--bills-per-file must be a positive number')
   if (local && remote) throw new Error('Pass --local or --remote, not both')
+  // The defaults are the primary central's database (as seed-legiscan's are), and this load is for one demo's central.
+  if (remote && !(dbGiven && envGiven)) {
+    throw new Error(`A --remote write needs --db-name and --env, both given (${[dbGiven ? '' : '--db-name', envGiven ? '' : '--env'].filter(Boolean).join(' and ')} missing): the defaults are the primary central's database`)
+  }
   if (local || remote) o.location = local ? '--local' : '--remote'
   else if (!o.dryRun) throw new Error('Pass --local or --remote, to say which database to write (or --dry-run to count)')
   return o
 }
+
+/** What an operator must know once a load has finished, in the closing output. */
+export const AFTER_LOAD = [
+  'Do not run the GovInfo snapshot sync on this central now (no forced sync, and not the hourly cron).',
+  '  It links every bill it lists to every instance tracking US and queues their keyword matches, so it would link all of these stubs to those instances.',
+  '  It would also rewrite a stub whose file has changed without the dated fields, and every stub if the central has a Congress.gov key (CONGRESS_API_KEY).',
+].join('\n')
 
 const upper = (type: string) => type.toUpperCase() as CongressBillType
 const utf8 = new TextDecoder('utf-8', { fatal: true })
@@ -89,7 +102,7 @@ const utf8 = new TextDecoder('utf-8', { fatal: true })
 /** One zip's bills, each parsed as the sync parses it. `modified` is the zip's own build time, when it is known. */
 async function billsOfZip(read: (onFile: (name: string, xml: string) => Promise<void>) => Promise<unknown>, congress: number, type: string): Promise<StubBill[]> {
   const out: StubBill[] = []
-  await read(async (name, xml) => { out.push(await parseBillFile(name, xml, { congress, type: upper(type) }, null)) })
+  await read(async (name, xml) => { out.push(await parseBillFile(name, xml, { congress, type: upper(type) }, null, { dated: true })) })
   return out
 }
 
@@ -122,7 +135,7 @@ export async function* readBillsFromDir(dir: string, congress: number): AsyncGen
   }
   for (const name of names) {
     const m = new RegExp(`^BILLSTATUS-${congress}([a-z]+)\\d+\\.xml$`).exec(name)
-    if (m) yield await parseBillFile(name, readFileSync(join(dir, name), 'utf8'), { congress, type: upper(m[1]) }, null)
+    if (m) yield await parseBillFile(name, readFileSync(join(dir, name), 'utf8'), { congress, type: upper(m[1]) }, null, { dated: true })
   }
 }
 
@@ -131,7 +144,7 @@ export async function* readBillsFromGovInfo(congress: number, log: (line: string
   for (const type of GOVINFO_TYPES) {
     const out: StubBill[] = []
     const zip = await readBillStatusZip(congress, type, async (name, xml, modified) => {
-      out.push(await parseBillFile(name, xml, { congress, type: upper(type) }, modified))
+      out.push(await parseBillFile(name, xml, { congress, type: upper(type) }, modified, { dated: true }))
     })
     if (!zip.found) log(`  The ${type} zip answered 404: no ${type} bills`)
     yield* out
@@ -167,7 +180,9 @@ export async function loadStubs(
     if (pending.length >= opts.billsPerFile) flush()
   }
   flush()
-  io.log(`${opts.dryRun ? 'Dry run: nothing written. ' : ''}${result.read} read, ${result.skipped} skipped, ${result.loaded} ${opts.dryRun ? 'to load' : 'loaded'}`)
+  const idSkips = [...opts.skip].some(s => /^\d+$/.test(s))
+  io.log(`${opts.dryRun ? 'Dry run: nothing written. ' : ''}${result.read} read, ${result.skipped} skipped, ${result.loaded} ${opts.dryRun ? 'to load' : 'loaded'}${opts.dryRun && idSkips ? ' (id skips not applied in a dry run)' : ''}`)
   io.log(`  By type: ${Object.entries(result.byType).map(([t, n]) => `${t} ${n}`).join(', ')}`)
+  if (!opts.dryRun) io.log(AFTER_LOAD)
   return result
 }

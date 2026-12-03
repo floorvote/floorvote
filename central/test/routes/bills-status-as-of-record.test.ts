@@ -20,7 +20,7 @@ describe('POST /bills/status-as-of for a stub with a stored record', () => {
   const stored = async (billId: number, name: string, type: CongressBillType, opts: { history?: boolean; provider?: string; record?: boolean } = {}) => {
     const db = drizzle(env.DB, { schema })
     const xml = fixtureFiles.get(`BILLSTATUS-119${name}.xml`)!
-    const { record, hash } = await parseBillFile(`BILLSTATUS-119${name}.xml`, xml, { congress: 119, type }, null)
+    const { record, hash } = await parseBillFile(`BILLSTATUS-119${name}.xml`, xml, { congress: 119, type }, null, { dated: true })
     const e = toGovInfoEntry(record, billId, hash)
     await db.insert(schema.bills).values({
       billId, changeHash: hash, sessionId: 3000000001, state: 'US', stateId: 0, provider: opts.provider ?? 'govinfo',

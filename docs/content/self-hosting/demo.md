@@ -68,9 +68,13 @@ npx tsx scripts/seed-govinfo-stubs.ts --dry-run
 npx tsx scripts/seed-govinfo-stubs.ts --remote --skip-file held.txt --db-name <central D1> --env <wrangler environment>
 ```
 
-Central must have synced the Congress once, because the script reads the session's id from `provider_ids`. `--from-dir <path>` reads zips you downloaded, and `--local` writes the local database. Link the bills to the demo's instance afterward with `POST /api/tenants/seed-session/<tenant-id>?sessionId=<id>&skipQueue=true`.
+A `--remote` write needs both `--db-name` and `--env`, and the script prints the database it is about to write. Run it against the demo's own central, never the primary one. Central must have synced the Congress once, because the script reads the session's id from `provider_ids`. `--from-dir <path>` reads zips you downloaded, and `--local` writes the local database. Link the bills to the demo's instance afterward with `POST /api/tenants/seed-session/<tenant-id>?sessionId=<id>&skipQueue=true`.
 
-The record the script writes keeps each bill's dated status changes and actions, so the freeze below can date a stub: a stub introduced after the date is deleted, and one whose status changed after it gets the earlier status and last action.
+Before loading, confirm `CONGRESS_API_KEY` is not set on that central. With a key, the sync adds each bill's meetings to the hash it compares, which the script does not, so the sync would see every stub as changed.
+
+Do not run the GovInfo snapshot sync on that central after the load: no forced sync (`POST /admin/providers/govinfo/sync`), and not the hourly cron (confirm GovInfo does not own US there, or that the cron does not reach it). The sync links every bill it lists to every instance tracking US and queues their keyword matches, so it would link all of the stubs to the demo's instances, which is what the script avoids. It would also rewrite any stub whose file has changed without the dated fields below, since only the script stores them.
+
+The record the script writes keeps each bill's dated status changes and actions, so the freeze below can date a stub: a stub introduced after the date is deleted, and one whose status changed after it gets the earlier status and last action. The sync's records never have these fields, so a production central is unchanged.
 
 ### Freezing a dated demo's bills
 

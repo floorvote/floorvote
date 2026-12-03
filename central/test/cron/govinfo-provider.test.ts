@@ -270,15 +270,6 @@ describe('Congress from GovInfo Bill Status', () => {
       originChamber: 'H', currentChamber: 'H',
       status: 402, statusDate: '2025-05-01',
       latestAction: { date: '2025-05-06', text: 'Ordered to be Reported by the Yeas and Nays: 12 - 11.' },
-      // What a calendar day's status and last action are read from (#1150): each status change, and each dated action.
-      progress: [['2025-05-01', 401], ['2025-05-01', 402]],
-      actions: [
-        ['2025-05-06', 'Ordered to be Reported by the Yeas and Nays: 12 - 11.'],
-        ['2025-05-06', 'Committee Consideration and Mark-up Session Held'],
-        ['2025-05-01', 'Referred to the House Committee on Veterans\' Affairs.'],
-        ['2025-05-01', 'Introduced in House'],
-        ['2025-05-01', 'Introduced in House'],
-      ],
       url: 'https://www.congress.gov/bill/119th-congress/house-bill/3132',
       modified: '2026-10-17T00:19:30Z',
     })

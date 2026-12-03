@@ -217,11 +217,13 @@ billsRoutes.post('/status-as-of', async (c) => {
     const firstAction = new Map(firsts.map(f => [f.billId, f.first]))
     // A stub with no history is placed from the compact record its provider stores for it, for a provider that reads one.
     const stubs = rows.filter(r => !firstAction.has(r.billId) && findProvider(r.provider)?.asOfRecord).map(r => r.billId)
-    const records = new Map((stubs.length === 0 ? [] : await db.select({ billId: schema.providerRecords.billId, rawJson: schema.providerRecords.rawJson })
-      .from(schema.providerRecords).where(inArray(schema.providerRecords.billId, stubs)).all()).map(r => [r.billId, r.rawJson]))
+    const records = new Map((stubs.length === 0 ? [] : await db.select({ billId: schema.providerRecords.billId, provider: schema.providerRecords.provider, rawJson: schema.providerRecords.rawJson })
+      .from(schema.providerRecords).where(inArray(schema.providerRecords.billId, stubs)).all()).map(r => [r.billId, r]))
     for (const row of rows) {
       const provider = findProvider(row.provider) ?? getProvider(DEFAULT_PROVIDER_ID)
-      const fromRecord = records.has(row.billId) ? provider.asOfRecord?.(parseRecord(records.get(row.billId)!), date) : null
+      // Only the record the bill's own provider wrote.
+      const stored = records.get(row.billId)
+      const fromRecord = stored && stored.provider === row.provider ? provider.asOfRecord?.(parseRecord(stored.rawJson), date) : null
       if (fromRecord) {
         byId[String(row.billId)] = {
           introducedAfter: fromRecord.introducedAfter,
