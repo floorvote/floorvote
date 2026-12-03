@@ -412,6 +412,10 @@ async function applyCentralBill(
   // central's decision, not a change in the bill.
   if (existing && msg.matchType === null && !msg.groupAnalysis && existing.matchType === 'keyword') {
     existing.matchType = await settleStaleKeywordMatch(env, db, { id: existing.id, externalId: msg.billId, priority: existing.priority })
+    // A bill protected as manual is tracked from here on, so this delivery treats it as matched:
+    // its new version is analyzed now, because the next delivery (which carries 'manual') would
+    // find the version stored and skip it, leaving the summary stale.
+    if (existing.matchType === 'manual') msg = { ...msg, matchType: 'manual' }
   }
 
   // Stub-only path: upsert metadata, mark as stub, skip text fetch + AI entirely

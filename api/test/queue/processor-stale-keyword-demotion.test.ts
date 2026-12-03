@@ -11,7 +11,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { clearDb, seedBill, seedUser, seedComment } from '../helpers'
+import { clearDb, seedBill, seedUser, seedComment, stubFetch } from '../helpers'
 import { getDb } from '../../src/db/client'
 import { processCentralNotification } from '../../src/queue/processor'
 import { bills, memberVotes, officialPositions, comments, notes } from '../../src/db/schema'
@@ -61,17 +61,15 @@ type MatchTypeCall = { url: string; updates: Array<{ externalId: string; matchTy
 /** Central serves the bill and answers the match-type update, unless `matchTypeStatus` says to fail it. */
 function stubCentral(opts: { bill?: Record<string, unknown>; matchTypeStatus?: number | 'throw' } = {}) {
   const calls: MatchTypeCall[] = []
-  const spy = vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input)
+  const spy = stubFetch((url, init) => {
     if (url.includes('/admin/update-bill-match-types/')) {
       calls.push({ url, updates: JSON.parse(String(init?.body)).updates })
-      if (opts.matchTypeStatus === 'throw') return Promise.reject(new TypeError('central unreachable'))
-      return Promise.resolve(new Response('{}', { status: opts.matchTypeStatus ?? 200 }))
+      if (opts.matchTypeStatus === 'throw') throw new TypeError('central unreachable')
+      return new Response('{}', { status: opts.matchTypeStatus ?? 200 })
     }
-    if (url.includes('/text')) return Promise.resolve(new Response(JSON.stringify({ type: 'html', content: '<p>Text</p>' }), { status: 200 }))
-    return Promise.resolve(new Response(JSON.stringify(centralBill(opts.bill)), { status: 200 }))
+    if (url.includes('/text')) return new Response(JSON.stringify({ type: 'html', content: '<p>Text</p>' }), { status: 200 })
+    return new Response(JSON.stringify(centralBill(opts.bill)), { status: 200 })
   })
-  vi.stubGlobal('fetch', spy)
   return { calls, spy }
 }
 
@@ -287,6 +285,61 @@ describe('a delivery with matchType null for a bill held as keyword', () => {
       expect(errorSpy.mock.calls.length + warnSpy.mock.calls.length).toBeGreaterThan(0)
       errorSpy.mockRestore()
       warnSpy.mockRestore()
+    })
+  })
+
+  describe('and the delivery brings a new version', () => {
+    const NEW_VERSION = { updatedAt: '2026-06-09T16:45:00Z', textHash: 'hash-two' }
+
+    it('analyzes a bill it protects as manual on that version, so the summary is not left stale', async () => {
+      const id = await seedHeldBill({ priority: 'high' })
+      stubCentral({ bill: NEW_VERSION })
+
+      await deliver({ matchType: null })
+
+      const after = await row(id)
+      expect(after?.matchType).toBe('manual')
+      const { processBill } = await import('../../src/lib/llm')
+      expect(processBill).toHaveBeenCalledTimes(1)
+      expect(after?.tenantSummary).toBe('Fresh summary')
+      expect(after?.lastAiTextHash).toBe('hash-two')
+    })
+
+    it('then skips the unchanged version on the next manual delivery', async () => {
+      const id = await seedHeldBill({ priority: 'high' })
+      stubCentral({ bill: NEW_VERSION })
+
+      await deliver({ matchType: null })
+      await deliver({ matchType: 'manual' })
+
+      const { processBill } = await import('../../src/lib/llm')
+      expect(processBill).toHaveBeenCalledTimes(1)
+      expect((await row(id))?.tenantSummary).toBe('Fresh summary')
+    })
+
+    it('runs no AI for a demoted bill', async () => {
+      const id = await seedHeldBill()
+      stubCentral({ bill: NEW_VERSION })
+
+      await deliver({ matchType: null })
+
+      const after = await row(id)
+      expect(after?.matchType).toBeNull()
+      expect(after?.tenantSummary).toBe(STALE_SUMMARY)
+      const { processBill } = await import('../../src/lib/llm')
+      expect(processBill).not.toHaveBeenCalled()
+    })
+
+    it('runs no AI for a protected bill whose text did not change', async () => {
+      const id = await seedHeldBill({ priority: 'high' })
+      await getDb(env.DB).update(bills).set({ lastAiTextHash: 'hash-one' }).where(eq(bills.id, id))
+      stubCentral({ bill: { updatedAt: '2026-06-09T16:45:00Z' } })
+
+      await deliver({ matchType: null })
+
+      expect((await row(id))?.matchType).toBe('manual')
+      const { processBill } = await import('../../src/lib/llm')
+      expect(processBill).not.toHaveBeenCalled()
     })
   })
 
