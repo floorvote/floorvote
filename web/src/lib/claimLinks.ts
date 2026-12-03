@@ -415,12 +415,19 @@ export function markPassage(html: string, passage: Passage | readonly Passage[])
   return doctypeOf(doc) + doc.documentElement.outerHTML
 }
 
+/** The GovInfo renderer's punctuation after a heading, as `HEADING_MARK` finds it in the HTML. */
+function isHeadingMark(el: Element | null): boolean {
+  return el?.tagName === 'SPAN' && el.getAttribute('class') === 'fv-mark fv-mark-sep' && (el.textContent ?? '').length <= 3
+}
+
 /** Highlight one passage in the parsed document, with the scroll target on it when `target`. False when it isn't found. */
 function markOne(doc: Document, html: string, passage: Passage, target: boolean): boolean {
   const needle = squash(passage.matched)
   if (needle.length === 0) return false
   // Every text node `billHtmlToText` reads (all but script and style), with
-  // where each character of the squashed text came from.
+  // where each character of the squashed text came from. The GovInfo renderer's heading punctuation
+  // (`billHtmlToText` leaves it out) is a node with no characters, so a passage across a heading still
+  // matches and its mark spans the punctuation.
   const nodes: Text[] = []
   const chars: string[] = []
   const nodeAt: number[] = []
@@ -432,6 +439,7 @@ function markOne(doc: Document, html: string, passage: Passage, target: boolean)
     if (tag === 'SCRIPT' || tag === 'STYLE') continue
     const node = n as Text
     nodes.push(node)
+    if (isHeadingMark(parent)) continue
     const data = node.data
     for (let i = 0; i < data.length; i++) {
       if (/\s/.test(data[i])) continue

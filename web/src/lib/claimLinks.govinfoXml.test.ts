@@ -31,6 +31,13 @@ describe('highlighting a citation in a GovInfo text rendered from XML', () => {
     expect(doc.querySelectorAll('[id]').length).toBeGreaterThan(0)
   })
 
+  // The renderer adds the printed bill's ".\u2014" after a heading (#1124), which the model doesn't read: a quote
+  // from a heading into its text, made before or after, still finds the passage, and the mark spans the punctuation.
+  it('marks a passage that runs from a heading into its text, the punctuation between them included', () => {
+    const doc = parse(markPassage(rendered, passageOf('Requirement An election office shall compare the signature'))!)
+    expect(marked(doc).join('')).toBe('Requirement.\u2014An election office shall compare the signature')
+  })
+
   it('marks a passage inside the text a bill inserts into existing law', () => {
     const doc = parse(markPassage(rendered, passageOf('Nested quoted text appears here.'))!)
     expect(marked(doc).join('')).toContain('Nested quoted text appears here.')
