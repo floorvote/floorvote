@@ -10,6 +10,7 @@ import { stripHtml, COMMENT_PREVIEW_MAX, LEGISLATIVE_EVENT_TYPES } from '../../.
 import {
   RECORD_BILLS, RECORD_ACTIONS, RECORD_HEARINGS, RECORD_FEDERAL_BILLS, type RecordBill,
 } from '../fixtures/lakeMichigan2026Record'
+import { RECORD_WINDOW_BILLS, RECORD_WINDOW_ACTIONS } from '../fixtures/lakeMichigan2026RecordWindow'
 
 /**
  * Guards for the dated Lake Michigan seed (#1138): its legislative content is the real
@@ -24,9 +25,11 @@ const DAY = 86400_000
 const dateOf = (daysAgo: number) => new Date(Date.parse(`${SEED_DATE}T00:00:00Z`) - daysAgo * DAY).toISOString().slice(0, 10)
 const dateAhead = (offsetDays: number) => dateOf(-offsetDays)
 
-const recordBillByHandle = new Map<number, RecordBill>(RECORD_BILLS.map(b => [b.billId, b]))
+// A bill the seed names only as a companion is known from a narrower export: what it did from March 2 through 6.
+const windowBills: RecordBill[] = RECORD_WINDOW_BILLS.map(b => ({ ...b, provider: 'legiscan', status: 0, statusDate: '', progress: [] }))
+const recordBillByHandle = new Map<number, RecordBill>([...RECORD_BILLS, ...windowBills].map(b => [b.billId, b]))
 const recordBill = (externalId: string) => recordBillByHandle.get(parseHandle(externalId)!)
-const actionsOf = (b: RecordBill) => RECORD_ACTIONS.filter(a => a.state === b.state && a.billNumber === b.billNumber)
+const actionsOf = (b: RecordBill) => [...RECORD_ACTIONS, ...RECORD_WINDOW_ACTIONS].filter(a => a.state === b.state && a.billNumber === b.billNumber)
 const hearingsOf = (b: RecordBill) => RECORD_HEARINGS.filter(h => h.state === b.state && h.billNumber === b.billNumber)
 const name = (externalId: string) => {
   const b = recordBill(externalId)
@@ -226,6 +229,12 @@ describe('lake-michigan-2026-03: every bill existed on the date', () => {
     const companions = new Map(LM26_COMPANION_BILLS.map(c => [c.externalId, c]))
     for (const c of LM26_COMPANION_BILLS) {
       expect(tracked, `${c.billNumber} is the companion of a tracked bill`).toContain(c.companionOf)
+      if (c.jurisdiction === 'WI') {
+        // Known from its actions in the week before the date: an action on or before it shows it existed.
+        const first = actionsOf(recordBill(c.externalId)!).map(a => a.date).sort()[0]
+        expect(first && first <= SEED_DATE, `${c.billNumber} first action ${first}`).toBe(true)
+        continue
+      }
       const fed = RECORD_FEDERAL_BILLS.find(f => c.jurisdiction === 'US' && f.billNumber === c.billNumber)
       expect(fed, `${c.jurisdiction} ${c.billNumber} has no record`).toBeDefined()
       expect(fed!.introduced <= SEED_DATE, `${c.billNumber} introduced ${fed!.introduced}`).toBe(true)
@@ -536,10 +545,10 @@ describe('lake-michigan-2026-03: the feed opens on a mix of legislative and team
   const groupOf = new Map(LM26_COMPANION_BILLS.map(c => [c.externalId, c.companionOf]))
   const card = (e: DemoSeedFeedEvent) => `${groupOf.get(e.externalId!) ?? e.externalId}|${e.daysAgo}`
 
-  it('has at least three legislative and three team events among the newest ten', () => {
+  it('has five legislative and five team events among the newest ten', () => {
     const first = newestFirst.slice(0, 10)
-    expect(first.filter(e => !isTeam(e)).length).toBeGreaterThanOrEqual(3)
-    expect(first.filter(isTeam).length).toBeGreaterThanOrEqual(3)
+    expect(first.filter(e => !isTeam(e)).length).toBe(5)
+    expect(first.filter(isTeam).length).toBe(5)
     // And not buried: a legislative event is among the newest two.
     expect(newestFirst.slice(0, 2).some(e => !isTeam(e))).toBe(true)
   })

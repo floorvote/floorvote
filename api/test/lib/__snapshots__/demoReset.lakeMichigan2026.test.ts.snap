@@ -312,7 +312,7 @@ exports[`a reset to the lake-michigan-2026-03 seed > matches the recorded snapsh
 {"id":"lm26-r-wi-ab131-5-la2","comment_id":"lm26-c-wi-ab131-5","user_id":"lm-user-la2","emoji":"👍","created_at":"2026-02-20 06:00:00","deleted_at":null}
 {"id":"lm26-r-wi-sb56-3-la2","comment_id":"lm26-c-wi-sb56-3","user_id":"lm-user-la2","emoji":"👍","created_at":"2026-01-28 06:00:00","deleted_at":null}
 {"id":"lm26-r-wi-sb628-3-dep","comment_id":"lm26-c-wi-sb628-3","user_id":"lm-user-dep","emoji":"👍","created_at":"2026-02-20 06:00:00","deleted_at":null}
-### feed_events (185)
+### feed_events (187)
 {"id":"lm26-fe-c-il-hb1175-1","type":"comment_added","bill_id":"bill-1906052","user_id":"lm-user-dep","metadata":"{\\"commentId\\":\\"lm26-c-il-hb1175-1\\",\\"preview\\":\\"Coal ash protections for the Great Lakes. Back in Rules since last April, but High for us.\\"}","suppressed":0,"created_at":"2025-12-15 15:00:00"}
 {"id":"lm26-fe-c-il-hb1175-2","type":"comment_added","bill_id":"bill-1906052","user_id":"lm-user-gov","metadata":"{\\"commentId\\":\\"lm26-c-il-hb1175-2\\",\\"preview\\":\\"Rules approved it for consideration today, 5 to 0. First movement in ten months.\\"}","suppressed":0,"created_at":"2026-02-11 22:00:00"}
 {"id":"lm26-fe-c-il-hb1175-3","type":"comment_added","bill_id":"bill-1906052","user_id":"lm-user-gov","metadata":"{\\"commentId\\":\\"lm26-c-il-hb1175-3\\",\\"preview\\":\\"On the calendar for second reading. I will check in with the sponsor's office.\\"}","suppressed":0,"created_at":"2026-02-13 22:00:00"}
@@ -485,6 +485,8 @@ exports[`a reset to the lake-michigan-2026-03 seed > matches the recorded snapsh
 {"id":"lm26-fe-u-wi-ab131-2026-02-27","type":"bill_updated","bill_id":"bill-2006749","user_id":"system","metadata":"{\\"changes\\":[{\\"changeType\\":\\"action_added\\",\\"oldValue\\":null,\\"newValue\\":\\"Read first time and referred to committee on Natural Resources, Veteran and Military Affairs\\",\\"detail\\":\\"2026-02-27\\"}]}","suppressed":0,"created_at":"2026-02-27 06:00:00"}
 {"id":"lm26-fe-u-wi-ab131-2026-03-05","type":"bill_updated","bill_id":"bill-2006749","user_id":"system","metadata":"{\\"changes\\":[{\\"changeType\\":\\"action_added\\",\\"oldValue\\":null,\\"newValue\\":\\"Executive action taken\\",\\"detail\\":\\"2026-03-05\\"}]}","suppressed":0,"created_at":"2026-03-05 06:00:00"}
 {"id":"lm26-fe-u-wi-ab131-2026-03-06","type":"bill_updated","bill_id":"bill-2006749","user_id":"system","metadata":"{\\"changes\\":[{\\"changeType\\":\\"action_added\\",\\"oldValue\\":null,\\"newValue\\":\\"Report concurrence recommended by Committee on Natural Resources, Veteran and Military Affairs, Ayes 5, Noes 0\\",\\"detail\\":\\"2026-03-06\\"},{\\"changeType\\":\\"action_added\\",\\"oldValue\\":null,\\"newValue\\":\\"Available for scheduling\\",\\"detail\\":\\"2026-03-06\\"}]}","suppressed":0,"created_at":"2026-03-06 06:00:00"}
+{"id":"lm26-fe-u-wi-sb128-2026-03-05","type":"bill_updated","bill_id":"bill-2007625","user_id":"system","metadata":"{\\"changes\\":[{\\"changeType\\":\\"action_added\\",\\"oldValue\\":null,\\"newValue\\":\\"Executive action taken\\",\\"detail\\":\\"2026-03-05\\"}]}","suppressed":0,"created_at":"2026-03-05 06:00:00"}
+{"id":"lm26-fe-u-wi-sb128-2026-03-06","type":"bill_updated","bill_id":"bill-2007625","user_id":"system","metadata":"{\\"changes\\":[{\\"changeType\\":\\"action_added\\",\\"oldValue\\":null,\\"newValue\\":\\"Report passage as amended recommended by Committee on Natural Resources, Veteran and Military Affairs, Ayes 5, Noes 0\\",\\"detail\\":\\"2026-03-06\\"},{\\"changeType\\":\\"action_added\\",\\"oldValue\\":null,\\"newValue\\":\\"Report adoption of Senate Substitute Amendment 2 recommended by Committee on Natural Resources, Veteran and Military Affairs, Ayes 5, Noes 0\\",\\"detail\\":\\"2026-03-06\\"},{\\"changeType\\":\\"action_added\\",\\"oldValue\\":null,\\"newValue\\":\\"Available for scheduling\\",\\"detail\\":\\"2026-03-06\\"}]}","suppressed":0,"created_at":"2026-03-06 06:00:00"}
 {"id":"lm26-fe-u-wi-sb628-2025-12-18","type":"bill_updated","bill_id":"bill-2052600","user_id":"system","metadata":"{\\"changes\\":[{\\"changeType\\":\\"action_added\\",\\"oldValue\\":null,\\"newValue\\":\\"Public hearing held\\",\\"detail\\":\\"2025-12-18\\"}]}","suppressed":0,"created_at":"2025-12-18 06:00:00"}
 {"id":"lm26-fe-u-wi-sb628-2026-01-02","type":"bill_updated","bill_id":"bill-2052600","user_id":"system","metadata":"{\\"changes\\":[{\\"changeType\\":\\"action_added\\",\\"oldValue\\":null,\\"newValue\\":\\"Fiscal estimate received\\",\\"detail\\":\\"2026-01-02\\"}]}","suppressed":0,"created_at":"2026-01-02 06:00:00"}
 {"id":"lm26-fe-u-wi-sb628-2026-02-17","type":"bill_updated","bill_id":"bill-2052600","user_id":"system","metadata":"{\\"changes\\":[{\\"changeType\\":\\"action_added\\",\\"oldValue\\":null,\\"newValue\\":\\"Senate Amendment 1 offered by Senator James\\",\\"detail\\":\\"2026-02-17\\"}]}","suppressed":0,"created_at":"2026-02-17 06:00:00"}
@@ -626,7 +628,7 @@ exports[`a reset to the lake-michigan-2026-03 seed > matches the recorded snapsh
 {"id":"lm-view-high-mi-wi","name":"High priority in Michigan and Wisconsin","query":"priority=high&state=MI&state=WI","created_by":"demo-user","display_order":2,"created_at":"<sql-now>","updated_at":"<sql-now>","slug":"high-priority-in-michigan-and-wisconsin","previous_slug":null}
 {"id":"lm-view-infrastructure-open","name":"Infrastructure bills with no position","query":"field.working-group=Infrastructure&position=none","created_by":"demo-user","display_order":1,"created_at":"<sql-now>","updated_at":"<sql-now>","slug":"infrastructure-bills-with-no-position","previous_slug":null}
 {"id":"lm-view-water-supply-or-contaminants","name":"Drinking water or contaminants","query":"match=any&tag=Drinking+Water&tag=Lead+Service+Lines&field.working-group=Contaminants","created_by":"demo-user","display_order":0,"created_at":"<sql-now>","updated_at":"<sql-now>","slug":"drinking-water-or-contaminants","previous_slug":null}
-### bills (22)
+### bills (23)
 {"id":"bill-1906052","priority":"medium","priority_set_at":null}
 {"id":"bill-1910159","priority":"high","priority_set_at":null}
 {"id":"bill-1933798","priority":"medium","priority_set_at":null}
@@ -635,6 +637,7 @@ exports[`a reset to the lake-michigan-2026-03 seed > matches the recorded snapsh
 {"id":"bill-1979645","priority":"medium","priority_set_at":null}
 {"id":"bill-2006749","priority":"high","priority_set_at":null}
 {"id":"bill-2006944","priority":"medium","priority_set_at":null}
+{"id":"bill-2007625","priority":null,"priority_set_at":null}
 {"id":"bill-2027870","priority":"low","priority_set_at":null}
 {"id":"bill-2029026","priority":"medium","priority_set_at":null}
 {"id":"bill-2041788","priority":"low","priority_set_at":null}

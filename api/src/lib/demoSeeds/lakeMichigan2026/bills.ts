@@ -38,6 +38,7 @@ export const BILL = {
   // Companions, not tracked themselves (LM26_COMPANION_BILLS).
   usSb528: 'legiscan:1966402',
   usSb3457: 'legiscan:2058679',
+  wiSb128: 'legiscan:2007625',
 } as const
 
 /**
@@ -107,9 +108,10 @@ export const LM26_BILLS: Array<{
  * into the demo so each pair forms a group. The team's rows on them say only that the two
  * are companions. A row on a bill the instance lacks no-ops.
  *
- * The undated seed also engages two Wisconsin companions (SB128, AB59). They are left out
- * here until their histories are exported: the record this seed is checked against does not
- * hold when they were introduced.
+ * The undated seed also engages two Wisconsin companions (SB128, AB59). SB128, the Senate side
+ * of AB131, is here for what it really did in the last two days: it reported out of the same
+ * Senate committee on March 5 and 6. The team's rows are on AB131. AB59 is left out: nothing
+ * in the record this seed is checked against shows it acted, or existed, on the date.
  */
 export const LM26_COMPANION_BILLS: Array<{
   externalId: string
@@ -120,6 +122,7 @@ export const LM26_COMPANION_BILLS: Array<{
 }> = [
   { externalId: BILL.usSb528, jurisdiction: 'US', billNumber: 'SB528', companionOf: BILL.usHb284 },
   { externalId: BILL.usSb3457, jurisdiction: 'US', billNumber: 'SB3457', companionOf: BILL.usHb6668 },
+  { externalId: BILL.wiSb128, jurisdiction: 'WI', billNumber: 'SB128', companionOf: BILL.wiAb131 },
 ]
 
 // ── Legislative activity: the real record ────────────────────────────────────
@@ -201,6 +204,14 @@ export const LM26_BILL_UPDATED_EVENTS: DemoSeedFeedEvent[] = [
   // The date itself: the newest thing in the feed.
   acted(BILL.wiAb131, 'wi-ab131', '2026-03-06', [
     'Report concurrence recommended by Committee on Natural Resources, Veteran and Military Affairs, Ayes 5, Noes 0',
+    'Available for scheduling',
+  ]),
+
+  // WI SB128, AB131's Senate companion: the same committee, the same two days. Its events join AB131's card.
+  acted(BILL.wiSb128, 'wi-sb128', '2026-03-05', ['Executive action taken']),
+  acted(BILL.wiSb128, 'wi-sb128', '2026-03-06', [
+    'Report passage as amended recommended by Committee on Natural Resources, Veteran and Military Affairs, Ayes 5, Noes 0',
+    'Report adoption of Senate Substitute Amendment 2 recommended by Committee on Natural Resources, Veteran and Military Affairs, Ayes 5, Noes 0',
     'Available for scheduling',
   ]),
 
