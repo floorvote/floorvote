@@ -1,14 +1,15 @@
-// The dated demo (#1132): a demo whose seed declares a date shows the
-// legislative record as of that day. This file is the web app's one read of
-// that date from GET /config for the welcome screen and the marker.
+// The dated demo (#1132): a demo whose seed declares a demo date shows the
+// legislative record as of that day. This file is the one read of that date
+// from GET /config for the welcome screen and the marker.
+import type { AppConfig } from '../context/ConfigContext'
 
 /**
  * The demo date as a calendar day ("2026-03-06"), or null when config has not
- * loaded or the instance is not a dated demo. The config route sends the field
- * only on a dated demo, so null is the answer everywhere else.
+ * loaded or the instance is not running a dated seed. The config route sends
+ * `demoDate` only on a dated demo, so null is the answer everywhere else.
  */
-export function demoDateOf(config: unknown): string | null {
-  const value = (config as { demoDate?: unknown } | null)?.demoDate
+export function demoDateOf(config: Pick<AppConfig, 'demoDate'> | null): string | null {
+  const value = config?.demoDate
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null
 }
 

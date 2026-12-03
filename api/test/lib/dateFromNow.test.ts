@@ -87,18 +87,23 @@ describe('every seed survives the snap without a past/future flip', () => {
 // perturbation — bumping demo-hearing-1 from 2 to 3 left every recomputing
 // assertion green.) So the offsets are pinned here as literals, which is what a
 // golden value has to be. Changing a seed offset must change this table too.
+const LAKE_MICHIGAN_OFFSETS: Record<string, number> = {
+  'lm-hearing-1': 9, 'lm-hearing-2': 5, 'lm-hearing-3': 2,
+  'lm-hearing-4': 13, 'lm-hearing-5': 18, 'lm-hearing-6': 26,
+  // One subcommittee hearing taking up three bills, a row per bill.
+  'lm-hearing-7': 11, 'lm-hearing-8': 11, 'lm-hearing-9': 11,
+  'lm-event-1': -5, 'lm-event-2': 3, 'lm-event-3': 16, 'lm-event-4': 40,
+  // Past entries — the calendar previously held only lm-event-1 behind today.
+  'lm-hearing-past-1': -27, 'lm-hearing-past-2': -6,
+  'lm-event-past-1': -29, 'lm-event-past-2': -18,
+  'lm-event-past-3': -33, 'lm-event-past-4': -47,
+}
+
 const EXPECTED_OFFSETS: Record<string, Record<string, number>> = {
-  'lake-michigan': {
-    'lm-hearing-1': 9, 'lm-hearing-2': 5, 'lm-hearing-3': 2,
-    'lm-hearing-4': 13, 'lm-hearing-5': 18, 'lm-hearing-6': 26,
-    // One subcommittee hearing taking up three bills, a row per bill.
-    'lm-hearing-7': 11, 'lm-hearing-8': 11, 'lm-hearing-9': 11,
-    'lm-event-1': -5, 'lm-event-2': 3, 'lm-event-3': 16, 'lm-event-4': 40,
-    // Past entries — the calendar previously held only lm-event-1 behind today.
-    'lm-hearing-past-1': -27, 'lm-hearing-past-2': -6,
-    'lm-event-past-1': -29, 'lm-event-past-2': -18,
-    'lm-event-past-3': -33, 'lm-event-past-4': -47,
-  },
+  'lake-michigan': LAKE_MICHIGAN_OFFSETS,
+  // Reuses the same calendar for now (the dated seed's real hearings come in #1138). The offsets
+  // count from its date, March 6, 2026, rather than from the reset.
+  'lake-michigan-2026-03': LAKE_MICHIGAN_OFFSETS,
 }
 
 describe('calendar offsets are pinned', () => {

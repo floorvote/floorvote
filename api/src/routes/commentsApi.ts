@@ -7,6 +7,7 @@ import { syncMentionsOnEdit } from '../lib/mentions'
 import { notifyAuthorOfReaction } from '../lib/reactions'
 import { sanitizeCommentHtml } from '../lib/sanitizeHtml'
 import { nowDb } from '../lib/dbTime'
+import { demoNowDb } from '../lib/demoClock'
 import { attachmentSummaryText, loadCommentAttachments, softDeleteCommentAttachments } from '../lib/attachments'
 import { isReactionEmoji } from '../../../shared/reactionEmojis'
 import { COMMENT_PREVIEW_MAX, stripHtml, truncateWithEllipsis } from '../../../shared/feedUtils'
@@ -137,13 +138,13 @@ commentsApiRouter.post('/:id/reactions', async (c) => {
       commentId,
       userId: currentUser.id,
       emoji: body.emoji,
-      createdAt: nowDb(),
+      createdAt: demoNowDb(c.env),
     })
     .onConflictDoNothing()
 
   // Always attempted: the notification outlives the reaction, so a re-add is
   // already recorded and the unique index turns this into a no-op.
-  await notifyAuthorOfReaction(db, comment, currentUser.id, body.emoji)
+  await notifyAuthorOfReaction(db, comment, currentUser.id, body.emoji, c.env)
 
   return c.json({ ok: true })
 })

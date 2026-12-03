@@ -202,9 +202,9 @@ describe('runDemoReset with the default seed', () => {
     await clearDb()
   })
 
-  it('is the only registered seed', () => {
+  it('registers the current demo seed and the dated one beside it', () => {
     expect(seed.slug).toBe('lake-michigan')
-    expect(Object.keys(DEMO_SEEDS)).toEqual(['lake-michigan'])
+    expect(Object.keys(DEMO_SEEDS)).toEqual(['lake-michigan', 'lake-michigan-2026-03'])
   })
 
   it('defaults to lake-michigan when DEMO_SEED is unset', () => {

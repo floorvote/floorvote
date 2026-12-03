@@ -114,3 +114,14 @@ export const LAKE_MICHIGAN_SEED: DemoSeed = {
     },
   ],
 }
+
+/**
+ * The same organization, roster, and content as `lake-michigan`, with it being March 6, 2026 (#1132).
+ * A second seed beside the first, chosen by DEMO_SEED, so the current demo is untouched. Its content
+ * is replaced with real legislative activity only in later tickets; until then it is the same.
+ */
+export const LAKE_MICHIGAN_2026_03_SEED: DemoSeed = {
+  ...LAKE_MICHIGAN_SEED,
+  slug: 'lake-michigan-2026-03',
+  date: '2026-03-06',
+}

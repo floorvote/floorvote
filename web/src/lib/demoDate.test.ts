@@ -12,7 +12,7 @@ describe('demoDateOf', () => {
     expect(demoDateOf({})).toBeNull()
     expect(demoDateOf({ demoDate: '' })).toBeNull()
     expect(demoDateOf({ demoDate: '2026-03-06T00:00:00Z' })).toBeNull()
-    expect(demoDateOf({ demoDate: 20260306 })).toBeNull()
+    expect(demoDateOf({ demoDate: 20260306 } as unknown as { demoDate?: string })).toBeNull()
   })
 })
 
