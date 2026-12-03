@@ -3,8 +3,7 @@ import { fireEvent, render, screen, within, cleanup } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { color as lightColor } from '../../shared/tokens'
-import { darkColor } from './styles/colorModes'
+import { color } from './styles/tokens'
 import { contrast, resolveColor } from './test/colorTokens'
 
 // The dated demo's welcome screen and permanent marker (#1139), which replace
@@ -66,9 +65,11 @@ describe('dated demo: the welcome screen', () => {
     expect(dialog).toHaveAccessibleName('Welcome to the FloorVote demo')
     expect(dialog).toHaveAttribute('aria-modal', 'true')
     expect(dialog).toHaveTextContent('You are exploring as Ada Quill, Research Lead at the fictional Great Plains Compact.')
-    expect(dialog).toHaveTextContent('The bills and their histories, as of November 20, 2025.')
-    expect(dialog).toHaveTextContent('The compact and its discussion.')
+    expect(dialog).toHaveTextContent('The bills are real, with bill histories frozen at November 20, 2025.')
     expect(dialog).toHaveTextContent('Anything you change resets every few hours.')
+    // Three plain paragraphs, no table or definition list.
+    expect(dialog.querySelectorAll('p')).toHaveLength(3)
+    expect(dialog.querySelector('dl, table')).toBeNull()
   })
 
   it('describes itself to a screen reader with its body copy', () => {
@@ -215,22 +216,30 @@ describe('dated demo: when the welcome comes back', () => {
 })
 
 describe('dated demo: the marker', () => {
-  it('shows one line naming the demo, the persona, and the date of the legislative record', () => {
-    markSeen()
-    renderSlot(DATED)
-    expect(marker()).toHaveTextContent(/^Demo\s*Viewing as Ada Quill\. Legislative record as of November 20, 2025\.$/)
-  })
-
-  it('shortens to fit one line on a phone, keeping the persona and the date', () => {
-    markSeen()
+  const narrowScreen = (run: () => void) => {
     const wide = window.matchMedia
     window.matchMedia = ((query: string) => ({ ...wide(query), matches: true })) as typeof window.matchMedia
     try {
-      renderSlot(DATED)
-      expect(marker()).toHaveTextContent(/^Demo\s*Viewing as Ada Quill\. Record as of Nov 20, 2025\.$/)
+      run()
     } finally {
       window.matchMedia = wide
     }
+  }
+
+  it('shows one line naming the demo, the date of the legislative record, and where to learn more', () => {
+    markSeen()
+    renderSlot(DATED)
+    expect(marker()).toHaveTextContent(/^Demo\. Legislative record as of November 20, 2025\. Learn more at FloorVote\.org\.$/)
+    expect(marker()).not.toHaveTextContent('Viewing as')
+  })
+
+  it('shortens to fit one line on a phone, keeping the link', () => {
+    markSeen()
+    narrowScreen(() => {
+      renderSlot(DATED)
+      expect(marker()).toHaveTextContent(/^Demo\. Record as of Nov 20, 2025\. FloorVote\.org$/)
+      expect(within(marker()!).getByRole('link', { name: 'FloorVote.org' })).toHaveAttribute('href', 'https://floorvote.org')
+    })
   })
 
   it('is in view while the welcome screen is still open', () => {
@@ -239,33 +248,50 @@ describe('dated demo: the marker', () => {
     expect(marker()).toBeInTheDocument()
   })
 
-  it('has no dismiss control: it is one button, and nothing in or around it removes it', () => {
+  it('links to FloorVote.org in a new tab', () => {
+    markSeen()
+    renderSlot(DATED)
+    const link = within(marker()!).getByRole('link', { name: 'Learn more at FloorVote.org.' })
+    expect(link).toHaveAttribute('href', 'https://floorvote.org')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link.getAttribute('rel')).toMatch(/noopener/)
+  })
+
+  it('is a plain container, with the link outside the button and no dismiss control', () => {
     markSeen()
     const { container } = renderSlot(DATED)
-    expect(within(container).getAllByRole('button')).toEqual([marker()])
-    expect(within(marker()!).queryByRole('button')).not.toBeInTheDocument()
-    expect(within(marker()!).queryByRole('link')).not.toBeInTheDocument()
+    expect(marker()!.tagName).toBe('DIV')
+    expect(within(container).getAllByRole('button')).toEqual([screen.getByTestId('demo-marker-about')])
+    expect(within(screen.getByTestId('demo-marker-about')).queryByRole('link')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /dismiss|close|hide/i })).not.toBeInTheDocument()
   })
 
-  it('is a real button whose name says what it shows and what it does', () => {
+  it('has a real "Demo." button whose name says what it shows and what it does', () => {
     markSeen()
     renderSlot(DATED)
-    const button = screen.getByRole('button', { name: 'Demo. Viewing as Ada Quill. Legislative record as of November 20, 2025. About this demo' })
-    expect(button).toBe(marker())
+    const button = screen.getByRole('button', { name: 'Demo. About this demo' })
+    expect(button).toBe(screen.getByTestId('demo-marker-about'))
+    expect(button).toHaveTextContent('Demo.')
     expect(button.tagName).toBe('BUTTON')
     expect(button).toHaveAttribute('type', 'button')
   })
 
-  it('reopens the welcome when clicked, and is still there after it closes again', () => {
+  it('reopens the welcome when "Demo." is clicked, and is still there after it closes again', () => {
     markSeen()
     renderSlot(DATED)
     expect(welcome()).not.toBeInTheDocument()
-    fireEvent.click(marker()!)
+    fireEvent.click(screen.getByTestId('demo-marker-about'))
     expect(screen.getByRole('dialog')).toHaveAccessibleName('Welcome to the FloorVote demo')
     fireEvent.click(screen.getByRole('button', { name: 'Start exploring' }))
     expect(welcome()).not.toBeInTheDocument()
     expect(marker()).toBeInTheDocument()
+  })
+
+  it('does not reopen the welcome when the sentence is clicked', () => {
+    markSeen()
+    renderSlot(DATED)
+    fireEvent.click(marker()!)
+    expect(welcome()).not.toBeInTheDocument()
   })
 
   it('reopens the welcome from the keyboard and takes focus back when it closes', async () => {
@@ -273,12 +299,12 @@ describe('dated demo: the marker', () => {
     renderSlot(DATED)
     const user = userEvent.setup()
     await user.tab()
-    expect(marker()).toHaveFocus()
+    expect(screen.getByTestId('demo-marker-about')).toHaveFocus()
     await user.keyboard('{Enter}')
     expect(welcome()).toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(welcome()).not.toBeInTheDocument()
-    expect(marker()).toHaveFocus()
+    expect(screen.getByTestId('demo-marker-about')).toHaveFocus()
     await user.keyboard(' ')
     expect(welcome()).toBeInTheDocument()
   })
@@ -308,19 +334,24 @@ describe('dated demo: the marker', () => {
     expect(screen.queryByRole('button', { name: /dismiss/i })).not.toBeInTheDocument()
   })
 
-  it('reads at AA contrast in both color modes, on a fill the page does not use for its own surfaces', () => {
+  it('is a quiet strip: page surface, normal text, an amber rule, and no fill of its own', () => {
     markSeen()
     renderSlot(DATED)
-    expect(marker()).toBeInTheDocument()
     const el = marker()!
+    expect(el.style.background).toBe(color.surfaceMuted)
+    expect(el.style.borderBottom).toContain('2px solid')
+    expect(el.style.position).toBe('')
+  })
+
+  it('reads at AA contrast in both color modes, text and link', () => {
+    markSeen()
+    renderSlot(DATED)
+    const el = marker()!
+    const link = within(el).getByRole('link')
     for (const mode of ['light', 'dark'] as const) {
       const bg = resolveColor(el.style.background, mode)
       expect(contrast(resolveColor(el.style.color, mode), bg), `${mode} text`).toBeGreaterThanOrEqual(4.5)
-      const palette = mode === 'light' ? lightColor : darkColor
-      // Stands apart from the page, the cards, the old banner, and the navy chrome beside it.
-      for (const surface of [palette.surfaceMuted, palette.white, palette.bgInfo, palette.brandNavy]) {
-        expect(contrast(bg, surface), `${mode} fill against ${surface}`).toBeGreaterThanOrEqual(1.9)
-      }
+      expect(contrast(resolveColor(link.style.color, mode), bg), `${mode} link`).toBeGreaterThanOrEqual(4.5)
     }
   })
 })
