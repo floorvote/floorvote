@@ -77,6 +77,24 @@ describe('billHtmlToText', () => {
       .toBe('Short title\nThis Act')
   })
 
+  // The renderer also labels a section as the printed bill does ("SECTION 1.", "SEC. 2."), in a mark span of its own.
+  it('leaves out the label the GovInfo renderer puts before a section\'s number, keeping the number apart from the heading', () => {
+    expect(billHtmlToText('<p class="fv-line"><span class="fv-mark fv-mark-sec">SEC.</span> <span class="fv-enum">2.</span> <span class="fv-header">Definitions</span><span class="fv-mark fv-mark-sep">.</span></p><p>In this Act:</p>'))
+      .toBe('2. Definitions\nIn this Act:')
+    expect(billHtmlToText('<p class="fv-line"><span class="fv-mark fv-mark-sec">SECTION</span> <span class="fv-enum">1.</span></p>')).toBe('1.')
+    expect(billHtmlToText('<p class="fv-line"><span class="fv-mark fv-mark-sec-run">Sec.</span> <span class="fv-enum">101.</span></p><p>Such amounts.</p>')).toBe('101.\nSuch amounts.')
+  })
+
+  it('reads a section\'s number and heading as the XML has them, with or without the label', () => {
+    const body = '<span class="fv-enum">2.</span> <span class="fv-header">Definitions</span>'
+    expect(billHtmlToText(`<p><span class="fv-mark fv-mark-sec">SEC.</span> ${body}</p>`)).toBe(billHtmlToText(`<p>${body}</p>`))
+  })
+
+  it('keeps a bill\'s own words in a label-classed span that is not the renderer\'s label', () => {
+    expect(billHtmlToText('<p><span class="fv-mark fv-mark-sec">a bill\'s own words</span></p>')).toBe('a bill\'s own words')
+    expect(billHtmlToText('<p><span class="fv-mark fv-mark-sec">SEC. 9</span></p>')).toBe('SEC. 9')
+  })
+
   it('keeps the quotation marks the GovInfo renderer adds, which the model reads', () => {
     expect(billHtmlToText('<p>the <span class="fv-quote"><span class="fv-mark">\u201c</span>Act<span class="fv-mark">\u201d</span></span>.</p>'))
       .toBe('the \u201c Act \u201d .')

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { billHtmlToText } from '../../../shared/billHtmlToText'
+import { MARKS, renderMark, type MarkName } from '../../../shared/renderMarks'
 import { markPassage } from './claimLinks'
 // A GovInfo text version rendered from its XML by central (#1101): central/test/fixtures/govinfo/text/amends-law.xml,
 // invented prose in the real files' structure. Central's renderer test keeps this copy current.
@@ -36,6 +37,44 @@ describe('highlighting a citation in a GovInfo text rendered from XML', () => {
   it('marks a passage that runs from a heading into its text, the punctuation between them included', () => {
     const doc = parse(markPassage(rendered, passageOf('Requirement An election office shall compare the signature'))!)
     expect(marked(doc).join('')).toBe('Requirement.\u2014An election office shall compare the signature')
+  })
+
+  // The renderer also labels a section "SECTION 1." or "SEC. 2." (the printed bill's), in a mark the model doesn't read:
+  // a quote across the label finds the passage, and the mark spans the label.
+  it('marks a passage that runs from a section\'s number into its heading, the label before it left out of the match', () => {
+    expect(rendered).toContain('<span class="fv-mark fv-mark-sec">SEC.</span> <span class="fv-enum">2.</span>')
+    const doc = parse(markPassage(rendered, passageOf('2. Signature verification'))!)
+    expect(marked(doc).join('')).toBe('2. Signature verification')
+  })
+
+  it('marks a quote that begins at the first section\'s number, which follows the "SECTION" label', () => {
+    expect(rendered).toContain('<span class="fv-mark fv-mark-sec">SECTION</span> <span class="fv-enum">1.</span>')
+    const doc = parse(markPassage(rendered, passageOf('1. Short title'))!)
+    expect(marked(doc).join('')).toBe('1. Short title')
+  })
+
+  it('marks a passage that runs across the end of one section and into the next one\'s label', () => {
+    const across = TEXT.slice(TEXT.indexOf('Signature Verification Act'), TEXT.indexOf('2. Signature verification') + '2. Signature verification'.length)
+    expect(across).toContain('\n2. Signature')
+    const doc = parse(markPassage(rendered, passageOf(across))!)
+    expect(marked(doc).join('').replace(/\s+/g, ' ')).toContain('Signature Verification Act')
+    expect(marked(doc).join('')).toContain('SEC.')
+    expect(marked(doc).join('')).toContain('2. Signature verification')
+  })
+
+  // Every mark the model's text leaves out, from the registry (shared/renderMarks.ts) and not one hand-picked: a quote
+  // across it finds the passage, and the mark spans the mark's text.
+  const droppedKinds = (Object.keys(MARKS) as MarkName[]).filter((n) => MARKS[n].dropped)
+  it.each(droppedKinds.flatMap((name) => MARKS[name].texts.map((text) => [name, text] as const)))('marks a passage across a "%s" mark holding "%s"', (name, text) => {
+    const html = `<!doctype html><html><body><p>The county shall act${renderMark(name, text)}Each office shall comply</p></body></html>`
+    const matched = billHtmlToText(html)
+    expect(matched).not.toContain(text)
+    const marks = parse(markPassage(html, { matched, quoteAt: { start: 0, end: matched.length } })!)
+    expect(marked(marks).join('')).toBe(`The county shall act${text}Each office shall comply`)
+  })
+
+  it('does not take a label for words: a passage of only "SEC." is not found', () => {
+    expect(markPassage(rendered, { matched: 'SEC. 2.', quoteAt: { start: 0, end: 7 } })).toBeNull()
   })
 
   it('marks a passage inside the text a bill inserts into existing law', () => {

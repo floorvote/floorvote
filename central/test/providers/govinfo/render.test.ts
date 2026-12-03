@@ -30,6 +30,9 @@ function htmlText(html: string): string {
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, '\'').replace(/&amp;/g, '&')
 }
 
+/** The page without the marks the renderer adds (quotation marks, heading punctuation, section labels), which the XML doesn't have. */
+const withoutMarks = (html: string) => html.replace(/<span class="fv-mark(?: [a-z-]+)?">[^<]*<\/span>/g, '')
+
 const mark = (c: string) => `<span class="fv-mark">${c}</span>`
 /** An inline quote as the renderer marks it: its quotation marks are text the XML doesn't have, in marks the check ignores. */
 const quotedHtml = (open: string, text: string, close: string) => `<span class="fv-quote">${mark(open)}${text}${mark(close)}</span>`
@@ -67,7 +70,7 @@ describe('a bill', () => {
   })
 
   it('shows a section\'s number and heading on a line of their own, and its text on the next', () => {
-    expect(html).toMatch(/<div class="fv-level fv-section"><p class="fv-line"><span class="fv-enum">2\.<\/span> <span class="fv-header">Definitions<\/span><span class="fv-mark fv-mark-sep">\.<\/span><\/p><p class="fv-text">In this Act:<\/p>/)
+    expect(html).toMatch(/<div class="fv-level fv-section"><p class="fv-line"><span class="fv-mark fv-mark-sec">SEC\.<\/span> <span class="fv-enum">2\.<\/span> <span class="fv-header">Definitions<\/span><span class="fv-mark fv-mark-sep">\.<\/span><\/p><p class="fv-text">In this Act:<\/p>/)
   })
 
   it('nests subsections, paragraphs, and subparagraphs inside the section they belong to', () => {
@@ -215,7 +218,7 @@ describe('an element the renderer doesn\'t know', () => {
   it('renders an unknown block-sized element between sections without losing its text', () => {
     const xml = '<bill><legis-body><section><enum>1.</enum><text>One.</text></section><mystery-block>Between sections.</mystery-block><section><enum>2.</enum><text>Two.</text></section></legis-body></bill>'
     const html = renderBillXml(xml)
-    expect(squash(htmlText(html))).toBe(squash(xmlText(xml)))
+    expect(squash(htmlText(withoutMarks(html)))).toBe(squash(xmlText(xml)))
     expect(htmlText(html).indexOf('Between sections.')).toBeGreaterThan(htmlText(html).indexOf('One.'))
     expect(htmlText(html).indexOf('Between sections.')).toBeLessThan(htmlText(html).indexOf('Two.'))
   })
@@ -410,6 +413,139 @@ describe('the punctuation after a heading, as the printed bill has it', () => {
   })
 })
 
+describe('the prefix the printed bill puts before a section\'s number', () => {
+  const doc = (inner: string) => `<bill><legis-body>${inner}</legis-body></bill>`
+  /** The words a reader sees, with their spacing, and a space where a paragraph ends. */
+  const words = (xml: string) => htmlText(renderBillXml(xml).replace(/<\/(p|h\d)>/g, ' ')).replace(/\s+/g, ' ')
+  /** The label as the renderer marks it, up to the number's span. */
+  const prefix = (text: string, cls = 'fv-mark-sec') => `<span class="fv-mark ${cls}">${text}</span> <span class="fv-enum">`
+
+  // The printed bill (checked against GovInfo's text and PDF of H.R. 5371, H.R. 1968, S. 1071, and an introduced
+  // Senate bill) opens the bill's first section "SECTION 1." and the rest "SEC. n.", whatever title or division they are in.
+  it('labels the first section of the bill "SECTION", and the sections after it "SEC."', () => {
+    const html = renderBillXml(bill)
+    expect(html).toContain(`<p class="fv-line">${prefix('SECTION')}1.</span>`)
+    expect(html).toContain(`<p class="fv-line">${prefix('SEC.')}2.</span>`)
+  })
+
+  it('reads as the printed bill does once the marks are text: "SECTION 1. Short title" and "SEC. 2. Definitions"', () => {
+    const text = words(bill)
+    expect(text).toContain('SECTION 1. Short title; table of contents.')
+    expect(text).toContain('SEC. 2. Definitions.')
+  })
+
+  it('keeps a real space between the label and the number, outside the mark', () => {
+    expect(renderBillXml(bill)).toContain('fv-mark-sec">SEC.</span> <span class="fv-enum">2.')
+  })
+
+  it('does not restart in a title or a division: a section there is "SEC." with the number the bill gives it', () => {
+    const html = renderBillXml(bill)
+    expect(html).toContain(`<p class="fv-line">${prefix('SEC.')}101.</span>`)
+    expect(html).not.toContain('SECTION</span> <span class="fv-enum">101.')
+    const xml = doc('<division><enum>A</enum><header>One</header><section section-type="section-one"><enum>1.</enum><header>First</header><text>Words.</text></section><section><enum>2.</enum><header>Second</header><text>More.</text></section></division><division><enum>B</enum><header>Two</header><section><enum>101.</enum><header>Third</header><text>Even more.</text></section></division>')
+    const text = words(xml)
+    expect(text).toContain('SECTION 1. First.')
+    expect(text).toContain('SEC. 2. Second.')
+    expect(text).toContain('SEC. 101. Third.')
+  })
+
+  it('labels a section inside a quoted block "SEC." too, after the block\'s opening quotation mark', () => {
+    const xml = doc('<section section-type="section-one"><enum>1.</enum><header>Amendment</header><text>Insert:</text><quoted-block><section><enum>17.</enum><header>Leasing of parcels</header><text>The Secretary shall lease.</text></section></quoted-block></section>')
+    const html = renderBillXml(xml)
+    expect(html).toContain(`<p class="fv-line"><span class="fv-mark">“</span>${prefix('SEC.')}17.</span>`)
+    expect(words(xml)).toContain('“SEC. 17. Leasing of parcels.')
+    expect(checkTextPreserved(xml, html)).toBeNull()
+  })
+
+  it('labels a quoted section "SECTION" when the XML marks it as a first section, as the printed bill does', () => {
+    const xml = doc('<section><enum>3.</enum><header>Substitute</header><text>Strike all and insert:</text><quoted-block><section section-type="section-one"><enum>1.</enum><header>Findings</header><text>Congress finds.</text></section></quoted-block></section>')
+    expect(renderBillXml(xml)).toContain(`${prefix('SECTION')}1.</span>`)
+  })
+
+  it('goes by the XML marking the first section, not by the number: a first section numbered otherwise is still "SECTION"', () => {
+    const xml = doc('<section section-type="section-one"><enum>7301.</enum><header>Credentials</header><text>Words.</text></section><section><enum>1.</enum><header>Not first</header><text>Words.</text></section>')
+    const text = words(xml)
+    expect(text).toContain('SECTION 7301. Credentials.')
+    expect(text).toContain('SEC. 1. Not first.')
+  })
+
+  it('prints a section with no heading as "Sec.", and a first section with no heading as "Section", in the mixed case the printed bill uses', () => {
+    const xml = doc('<section section-type="section-one"><enum>1.</enum><text>This Act may be cited as the Example Act.</text></section><section><enum>101.</enum><text display-inline="yes-display-inline">Such amounts as may be necessary.</text></section>')
+    const html = renderBillXml(xml)
+    expect(html).toContain(`${prefix('Section', 'fv-mark-sec-run')}1.</span>`)
+    expect(html).toContain(`${prefix('Sec.', 'fv-mark-sec-run')}101.</span>`)
+    expect(words(xml)).toContain('Section 1. This Act may be cited')
+    expect(words(xml)).toContain('Sec. 101. Such amounts')
+    expect(checkTextPreserved(xml, html)).toBeNull()
+  })
+
+  it('adds nothing to a section that has no number', () => {
+    const xml = doc('<section section-type="undesignated-section"><text>The following sums are hereby appropriated.</text></section>')
+    expect(renderBillXml(xml)).not.toContain('<span class="fv-mark fv-mark-sec')
+    expect(checkTextPreserved(xml, renderBillXml(xml))).toBeNull()
+  })
+
+  it('adds nothing to a numbered part below a section, or to a title\'s number', () => {
+    const html = renderBillXml(bill)
+    expect(html).not.toMatch(/fv-mark-sec[^>]*>[^<]*<\/span> <span class="fv-enum">\(/)
+    expect(html).toMatch(/<h2 class="fv-heading"><span class="fv-enum">I<\/span>/)
+  })
+
+  it('makes the label a mark, so the text the check compares is still only the XML\'s', () => {
+    for (const xml of [bill, amendsLaw]) {
+      const html = renderBillXml(xml)
+      expect(html).toContain('<span class="fv-mark fv-mark-sec">SEC.</span>')
+      expect(checkTextPreserved(xml, html)).toBeNull()
+    }
+  })
+
+  it('still fails the check when a section\'s own words are dropped beside the label', () => {
+    const html = renderBillXml(bill).replace('Duty to provide drop boxes', '')
+    expect(checkTextPreserved(bill, html)).not.toBeNull()
+  })
+
+  it('does not let a label written in the XML\'s own text hide words from the check', () => {
+    const xml = doc('<section><enum>1.</enum><header>Heading</header><text>&lt;span class="fv-mark fv-mark-sec"&gt;SEC.&lt;/span&gt; hidden</text></section>')
+    expect(checkTextPreserved(xml, renderBillXml(xml))).toBeNull()
+    expect(checkTextPreserved(xml, renderBillXml(xml).replace('hidden', ''))).not.toBeNull()
+  })
+})
+
+// The printed bill sets a section's heading and a title's or division's in capitals at full size, and the headings
+// below them (a subsection's, a part's or chapter's) and the "Sec." of a section with no heading in small capitals.
+describe('the capitals and small capitals of the printed bill\'s headings', () => {
+  const style = /<style>([\s\S]*?)<\/style>/.exec(renderBillXml(bill))![1]
+  /** The declarations of the first rule whose selector list contains `selector`. */
+  const rule = (selector: string): string => {
+    for (const m of style.matchAll(/([^{}]+)\{([^}]*)\}/g)) if (m[1].split(',').includes(selector)) return m[2]
+    return ''
+  }
+
+  it('sets the label a section with no heading has in small capitals, with CSS and not by changing its text', () => {
+    expect(rule('.fv-mark-sec-run')).toContain('font-variant:small-caps')
+  })
+
+  it('sets the headings below a section in small capitals', () => {
+    expect(rule('.fv-line .fv-header')).toContain('font-variant:small-caps')
+  })
+
+  it('sets a part, chapter, or subpart heading in small capitals', () => {
+    expect(rule('h3.fv-heading')).toContain('font-variant:small-caps')
+    expect(rule('h4.fv-heading')).toContain('font-variant:small-caps')
+  })
+
+  it('sets a section\'s heading, and a title\'s or division\'s, in capitals', () => {
+    expect(rule('.fv-section>.fv-line .fv-header')).toContain('text-transform:uppercase')
+    expect(rule('h2.fv-heading')).toContain('text-transform:uppercase')
+  })
+
+  it('leaves the XML\'s case in the page\'s text', () => {
+    const html = renderBillXml(bill)
+    expect(html).toContain('<span class="fv-header">Definitions</span>')
+    expect(html).toContain('<span class="fv-header">Drop boxes</span>')
+  })
+})
+
 describe('quotation marks', () => {
   /** The words a reader sees, marks included. */
   const read = (xml: string) => squash(htmlText(renderBillXml(xml)))
@@ -501,7 +637,7 @@ describe('text that looks like markup', () => {
 
   it('keeps text that holds non-ASCII characters, controls the parser would drop, and astral characters', () => {
     const xml = '<bill><legis-body><section><enum>1.</enum><text>Veterans’ Affairs — Español 日本語 \u{1F3DB} and a non-breaking space.</text></section></legis-body></bill>'
-    expect(squash(htmlText(renderBillXml(xml)))).toBe(squash(xmlText(xml)))
+    expect(squash(htmlText(withoutMarks(renderBillXml(xml))))).toBe(squash(xmlText(xml)))
   })
 })
 

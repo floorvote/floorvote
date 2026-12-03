@@ -1,4 +1,5 @@
 import { parseXml, XmlError, type XmlNode } from './xml'
+import { anyMarkPattern, markSelector, renderMark, type MarkName } from '../sdk'
 
 /**
  * Renders a GovInfo text version, which GovInfo publishes as XML in Congress's
@@ -127,7 +128,7 @@ class Renderer {
   constructor(private readonly report: RenderReport | undefined) {}
 
   // ---- Quotation marks. The XML leaves them to the stylesheet; GPO's billres.xsl prints them, and so does this. They are
-  // text in `fv-mark` spans, which the text-preservation check ignores, so it still sees every word of the XML and nothing else.
+  // text in marks (shared/renderMarks.ts is the one place a mark is defined, and the one to add one), which the text-preservation check ignores, so it still sees every word of the XML and nothing else.
 
   /** How many quoted blocks, inline quotes, and continuation texts enclose the element being rendered. */
   private blocks = 0
@@ -136,8 +137,9 @@ class Renderer {
   /** Each open quoted block's closing mark, spent by its first after-quoted-block, else after its last part. */
   private closers: { mark: string; used: boolean }[] = []
 
-  private mark(c: string, extra = ''): string {
-    return `<span class="fv-mark${extra}">${c}</span>`
+  /** A mark's span. The marks are defined in shared/renderMarks.ts, the one place to add one. */
+  private mark(c: string, kind: MarkName = 'quote'): string {
+    return renderMark(kind, c)
   }
 
   /** The opening and closing marks of an inline quote or term: single inside a quoted block or another quote, else double. */
@@ -275,11 +277,11 @@ class Renderer {
     this.closers.push(frame)
     const first = content.find((c): c is XmlNode => typeof c !== 'string')
     const opensItself = !(first && LEVELS.has(first.name) && first.attrs['display-inline'] !== 'yes-display-inline')
-    const open = opensItself ? this.mark(depth === 1 ? '\u201c' : '\u2018', ' fv-mark-open') : ''
+    const open = opensItself ? this.mark(depth === 1 ? '\u201c' : '\u2018', 'open') : ''
     const inner = this.flow(content, P)
     this.closers.pop()
     this.blocks--
-    const close = frame.used ? '' : this.mark(frame.mark, ' fv-mark-close')
+    const close = frame.used ? '' : this.mark(frame.mark, 'close')
     return `<blockquote class="fv-quoted-block">${open}${inner}${close}</blockquote>`
   }
 
@@ -300,7 +302,7 @@ class Renderer {
     const header = [...label].reverse().find((c) => c.name === 'header')
     const heading = header ? textOf(header).trim() : ''
     const sep = header ? separator(heading, section) : ''
-    const labelHtml = label.map((c) => this.inline(c) + (c === header && sep ? this.mark(sep, ' fv-mark-sep') : '')).join(' ')
+    const labelHtml = label.map((c) => (section && c.name === 'enum' ? sectionLabel(node, header !== undefined) + ' ' : '') + this.inline(c) + (c === header && sep ? this.mark(sep, 'sep') : '')).join(' ')
     if (section) {
       const line = `<p class="fv-line">${open}${labelHtml}</p>`
       return `${parts}${line}${this.flow(text, ['<p class="fv-text">', '</p>'], true)}${this.flow(rest, P)}</div>`
@@ -402,6 +404,16 @@ class Renderer {
 const P: [string, string] = ['<p class="fv-p">', '</p>']
 
 /**
+ * What the printed bill puts before a numbered section's number, as a mark, with the space after it a real one. The
+ * bill's first section, which the XML marks, is "SECTION"; the others are "SEC."; both are capitals when the section has a
+ * heading, and "Section" and "Sec." (set in small capitals) when it has none.
+ */
+function sectionLabel(node: XmlNode, headed: boolean): string {
+  const first = node.attrs['section-type'] === 'section-one'
+  return headed ? renderMark('section', first ? 'SECTION' : 'SEC.') : renderMark('sectionRun', first ? 'Section' : 'Sec.')
+}
+
+/**
  * What the printed bill puts after a heading: a period after a section's, and a period and an em dash after a lower
  * part's. A heading that already ends in a period takes only the dash, and one that ends in other punctuation, nothing.
  */
@@ -422,13 +434,17 @@ body{font:16px/1.55 Georgia,"Times New Roman",serif;max-width:46rem;margin:1.5re
 .fv-p,.fv-text,.fv-line{margin:.45rem 0}
 .fv-level{margin:.6rem 0}
 .fv-level .fv-level{margin-left:1.4rem}
-.fv-line .fv-header{font-weight:600}
+.fv-line .fv-header{font-weight:600;font-variant:small-caps}
+.fv-section>.fv-line .fv-header{font-variant:normal;text-transform:uppercase}
+${markSelector('sectionRun')}{font-variant:small-caps}
 .fv-heading{text-align:center;font-size:1.1rem;margin:1.2rem 0 .5rem}
+h2.fv-heading{text-transform:uppercase}
+h3.fv-heading,h4.fv-heading{font-variant:small-caps}
 .fv-heading .fv-header{display:block;font-weight:600}
 .fv-quoted-block{margin:.5rem 0 .5rem 1.2rem;padding-left:.8rem;border-left:3px solid #ccc;color:#333}
 .fv-term,.fv-proviso{font-style:italic}
-.fv-mark-open{float:left;margin-left:-.5em}
-.fv-quoted-block>.fv-mark-close{display:block;margin-top:-.4rem}
+${markSelector('open')}{float:left;margin-left:-.5em}
+.fv-quoted-block>${markSelector('close')}{display:block;margin-top:-.4rem}
 .fv-header-in-text{font-weight:600}
 .fv-toc{margin:.6rem 0 .6rem 1rem}
 .fv-toc-entry{margin:.1rem 0}
@@ -504,8 +520,8 @@ const squash = (s: string): string => s.replace(/\s+/g, '')
 function pageText(html: string): string {
   return html
     .replace(/<style[\s\S]*?<\/style>/g, '')
-    // The quotation marks the renderer adds, which the XML doesn't have. Text from the XML can't forge one: its `<` is escaped.
-    .replace(/<span class="fv-mark(?: [a-z-]+)?">[^<]*<\/span>/g, '')
+    // The marks the renderer adds, which the XML doesn't have (shared/renderMarks.ts). Text from the XML can't forge one: its `<` is escaped.
+    .replace(anyMarkPattern, '')
     .replace(/<[^>]*>/g, '')
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, '\'')
     .replace(/&amp;/g, '&')
