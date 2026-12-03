@@ -3,6 +3,7 @@ import { requireAuth } from '../middleware/auth'
 import { getDb } from '../db/client'
 import { listNotifications, markAllRead, markCommentRead, markBillRead } from '../lib/notifications'
 import type { AppEnv } from '../types'
+import { demoNowDb } from '../lib/demoClock'
 
 export const notificationsRouter = new Hono<AppEnv>()
 notificationsRouter.use('*', requireAuth)
@@ -18,16 +19,16 @@ notificationsRouter.get('/', async (c) => {
 })
 
 notificationsRouter.post('/mark-read', async (c) => {
-  await markAllRead(getDb(c.env.DB), c.get('user').id)
+  await markAllRead(getDb(c.env.DB), c.get('user').id, demoNowDb(c.env))
   return c.json({ ok: true })
 })
 
 notificationsRouter.post('/mark-read/:commentId', async (c) => {
-  await markCommentRead(getDb(c.env.DB), c.get('user').id, c.req.param('commentId'))
+  await markCommentRead(getDb(c.env.DB), c.get('user').id, c.req.param('commentId'), demoNowDb(c.env))
   return c.json({ ok: true })
 })
 
 notificationsRouter.post('/mark-read-by-bill/:billId', async (c) => {
-  await markBillRead(getDb(c.env.DB), c.get('user').id, c.req.param('billId'))
+  await markBillRead(getDb(c.env.DB), c.get('user').id, c.req.param('billId'), demoNowDb(c.env))
   return c.json({ ok: true })
 })

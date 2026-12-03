@@ -76,6 +76,10 @@ The space format is UTC, but **`new Date("2026-06-06 14:00:00")` parses it as *l
 - **Day bucketing / "Today"–"Yesterday" labels must use the *local* calendar day, not a UTC `.slice(0, 10)`.** Slicing the UTC string buckets a 7pm-EDT event into the next UTC day, so it shows as "Yesterday" to evening users west of UTC while `relativeTime` still says "54m ago". Use `epochToLocalDay(ms)` / `dbTsToLocalDay(ts)` from `shared/time.ts` (the feed day-group key and `formatDayLabel` do). This applies only to **viewer-facing** day labels — backend UTC-day aggregation (central analytics) and floating wall-clock dates (hearings, see §2) are deliberately *not* localized.
 - Any new display/comparison helper (relative-time labels, sorting, "is this newer than X") must route through this normalization.
 
+## The demo clock
+
+A demo whose seed declares a date (the Demo date, `docs/content/self-hosting/demo.md`) reads and stamps time against it. This is display and stamping only: the server and database clocks are not moved. `api/src/lib/demoClock.ts` is the one place that answers "what is now" on the server, as the demo's now on a dated demo and the real clock everywhere else. A route a demo visitor may write through (`DEMO_WRITE_ALLOWLIST`) stamps with `demoNowDb(env)`, or spreads `demoCreatedAt(env)` into an insert that otherwise relies on the column default, so a non-demo instance's rows are written exactly as before. In the web app, `displayNow()` in `web/src/lib/time.ts` is the one place that answers "what is now for display"; it is the real clock minus the offset `GET /config` reports, and zero everywhere else. Do not use either for sessions, auth, rate limits, caches, or the reset schedule.
+
 ## Why this matters
 
 Mixed formats in a column silently break `ORDER BY`, `MAX`, and string comparisons — hence this convention.

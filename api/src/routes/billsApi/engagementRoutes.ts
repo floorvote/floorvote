@@ -14,7 +14,7 @@ import { COMMENT_PREVIEW_MAX, stripHtml, truncateWithEllipsis } from '../../../.
 import { sanitizeCommentHtml } from '../../lib/sanitizeHtml'
 import { attachmentSummaryText, attachToComment, checkAttachable, loadCommentAttachments } from '../../lib/attachments'
 import type { AppEnv } from '../../types'
-import { nowDb } from '../../lib/dbTime'
+import { demoCreatedAt, demoNowDb } from '../../lib/demoClock'
 import { activeUser } from '../../lib/accountDeletion'
 import { resolveCustomFieldValues } from '../../lib/customFieldValues'
 import { displayName } from '../../lib/displayName'
@@ -56,7 +56,7 @@ export function registerEngagementRoutes(router: Hono<AppEnv>) {
       .where(and(eq(memberVotes.billId, id), eq(memberVotes.userId, currentUser.id)))
       .get()
 
-    const now = nowDb()
+    const now = demoNowDb(c.env)
     if (existing) {
       // Rewritten rather than updated in place, so its rowid follows this
       // write. A companion group resolves a member's vote to the latest on any
@@ -114,7 +114,7 @@ export function registerEngagementRoutes(router: Hono<AppEnv>) {
     // Stored on this bill, and the most recent in its companion group, so the
     // whole group reads it.
     const old = (await loadGroupTeamValues(db, id)).position?.position ?? null
-    const now = nowDb()
+    const now = demoNowDb(c.env)
     const existing = await db.select().from(officialPositions).where(eq(officialPositions.billId, id)).get()
     if (existing) {
       await db.update(officialPositions)
@@ -137,8 +137,9 @@ export function registerEngagementRoutes(router: Hono<AppEnv>) {
       billId: id,
       userId: currentUser.id,
       metadata: JSON.stringify({ position: body.position }),
+      ...demoCreatedAt(c.env),
     })
-    await recordFieldChanges(db, [{ billId: id, field: 'position', label: 'position', old, new: body.position }], currentUser.id)
+    await recordFieldChanges(db, [{ billId: id, field: 'position', label: 'position', old, new: body.position }], currentUser.id, now)
 
     return c.json({ position: body.position })
   })
@@ -156,7 +157,7 @@ export function registerEngagementRoutes(router: Hono<AppEnv>) {
     await db.update(feedEvents)
       .set({ suppressed: true })
       .where(and(inGroupOf(feedEvents.billId, id), eq(feedEvents.type, 'position_set')))
-    await recordFieldChanges(db, [{ billId: id, field: 'position', label: 'position', old, new: null }], c.get('user').id)
+    await recordFieldChanges(db, [{ billId: id, field: 'position', label: 'position', old, new: null }], c.get('user').id, demoNowDb(c.env))
     return new Response(null, { status: 204 })
   })
 
@@ -261,7 +262,7 @@ export function registerEngagementRoutes(router: Hono<AppEnv>) {
     const content = sanitizeCommentHtml(text)
 
     const commentId = crypto.randomUUID()
-    const now = nowDb()
+    const now = demoNowDb(c.env)
     await db.insert(comments).values({
       id: commentId,
       billId: id,
@@ -351,7 +352,7 @@ export function registerEngagementRoutes(router: Hono<AppEnv>) {
     if (new TextEncoder().encode(content).length > 51_200) {
       return c.json({ error: 'Note too long (max 50 KB)' }, 400)
     }
-    const now = nowDb()
+    const now = demoNowDb(c.env)
 
     const upsert = db.insert(notes)
       .values({
@@ -408,7 +409,7 @@ export function registerEngagementRoutes(router: Hono<AppEnv>) {
     const fieldIds = resolved.values.map(v => v.fieldId)
     const labelOf = new Map(fieldIds.length === 0 ? [] : (await db.select({ id: customFieldDefinitions.id, name: customFieldDefinitions.name })
       .from(customFieldDefinitions).where(inArray(customFieldDefinitions.id, fieldIds)).all()).map(d => [d.id, d.name]))
-    const now = nowDb()
+    const now = demoNowDb(c.env)
     for (const { fieldId, value: storeValue } of resolved.values) {
       if (storeValue === null) {
         await db.delete(billCustomFieldValues)
@@ -427,7 +428,7 @@ export function registerEngagementRoutes(router: Hono<AppEnv>) {
     }
     await recordFieldChanges(db, resolved.values.map(({ fieldId, value }) => ({
       billId, field: 'customField' as const, fieldId, label: labelOf.get(fieldId) ?? fieldId, old: before.get(fieldId)?.value ?? null, new: value,
-    })), currentUser.id)
+    })), currentUser.id, now)
 
     return c.json({ ok: true })
   })

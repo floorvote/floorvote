@@ -208,6 +208,39 @@ describe('GET /config', () => {
     expect(body.demoBanner).toBe('Test banner')
   })
 
+  // The Demo date (#1132): a seed that declares one makes the demo read as that day.
+  describe('the demo date', () => {
+    const configOf = async (bindings: object) => {
+      const res = await app.request('/api/config', { headers: { Cookie: cookie } }, bindings)
+      return await res.json() as { demoDate?: string; demoOffsetDays?: number }
+    }
+
+    it('is reported on a demo running a seed that declares one, with the offset from the real day', async () => {
+      const body = await configOf({ ...env, DEMO_MODE: 'true', DEMO_SEED: 'lake-michigan-2026-03' })
+      const expected = Math.round((Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date())) - Date.parse('2026-03-06')) / 86400_000)
+      expect(body.demoDate).toBe('2026-03-06')
+      expect(body.demoOffsetDays).toBe(expected)
+    })
+
+    it('is left out on a demo whose seed declares none', async () => {
+      const body = await configOf({ ...env, DEMO_MODE: 'true', DEMO_SEED: 'lake-michigan' })
+      expect(body).not.toHaveProperty('demoDate')
+      expect(body).not.toHaveProperty('demoOffsetDays')
+    })
+
+    it('is left out on a demo that names no seed', async () => {
+      const body = await configOf({ ...env, DEMO_MODE: 'true' })
+      expect(body).not.toHaveProperty('demoDate')
+      expect(body).not.toHaveProperty('demoOffsetDays')
+    })
+
+    it('is left out on an instance that is not a demo, even one that names the dated seed', async () => {
+      const body = await configOf({ ...env, DEMO_SEED: 'lake-michigan-2026-03' })
+      expect(body).not.toHaveProperty('demoDate')
+      expect(body).not.toHaveProperty('demoOffsetDays')
+    })
+  })
+
   // ── GET /config must never rewrite the four AI-config keys ─────────────────
   //
   // A demo tenant's ai_context / relevance_question / tag_taxonomy / keywords come
