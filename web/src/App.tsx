@@ -35,6 +35,7 @@ import { UnsavedTextProvider } from './lib/unsavedText'
 import { legalDocs, hasTerms, hasPrivacy } from './lib/legalDocs'
 import { useFocusTrap } from './lib/useFocusTrap'
 import { demoDateOf } from './lib/demoDate'
+import { demoBootstrap } from './lib/demoBootstrap'
 import { DatedDemoNotice } from './components/DatedDemoNotice'
 import { billsListPath } from '../../shared/billFilter'
 import { useState, useRef, useContext, lazy, Suspense } from 'react'
@@ -44,7 +45,7 @@ import { useState, useRef, useContext, lazy, Suspense } from 'react'
 // 0 on every other instance, so nothing remounts there.
 function DemoClockOutlet() {
   const { config } = useContext(ConfigContext)
-  return <Outlet key={config?.demoOffsetDays ?? 0} />
+  return <Outlet key={config ? (config.demoOffsetDays ?? 0) : (demoBootstrap()?.demoOffsetDays ?? 0)} />
 }
 
 // Exported for App.demoBanner.test.tsx, which pins the "render nothing until
@@ -57,7 +58,8 @@ function DemoClockOutlet() {
 export function DemoBanner() {
   const { demoMode } = useDemo()
   const { config } = useContext(ConfigContext)
-  const demoDate = demoDateOf(config)
+  // Before /config answers, the page's own demo facts; once it has, only config's.
+  const demoDate = config ? demoDateOf(config) : (demoBootstrap()?.demoDate ?? null)
   if (demoMode && demoDate) return <DatedDemoNotice demoDate={demoDate} />
   return <DismissibleDemoBanner />
 }

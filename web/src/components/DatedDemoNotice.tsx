@@ -8,6 +8,7 @@ import { useConfig } from '../context/ConfigContext'
 import { useIsBreakpoint } from '../hooks/use-is-breakpoint'
 import { formatLongDate, formatShortDate } from '../lib/calendarDate'
 import { demoOrgName } from '../lib/demoDate'
+import { demoBootstrap } from '../lib/demoBootstrap'
 import { demoSnapshotKey, rememberWelcomeClosed, welcomeSeenRecently } from '../lib/demoWelcomeSeen'
 import { Dialog } from './ui/Dialog'
 
@@ -18,10 +19,15 @@ import { Dialog } from './ui/Dialog'
 // App.tsx renders this only when the instance is a demo and config carries a
 // demo date.
 
+// The organization's name: config's once it has answered, else the page's own (lib/demoBootstrap.ts).
+function associationNameNow(config: ReturnType<typeof useConfig>['config']): string | undefined {
+  return config ? config.associationName : demoBootstrap()?.associationName
+}
+
 export function DatedDemoNotice({ demoDate }: { demoDate: string }) {
   const { user } = useAuth()
   const { config } = useConfig()
-  const snapshot = demoSnapshotKey(demoDate, config)
+  const snapshot = demoSnapshotKey(demoDate, { associationName: associationNameNow(config) })
   // Read once, when the page loads. Date.now(), not the display clock: see lib/demoWelcomeSeen.ts.
   const [open, setOpen] = useState(() => !welcomeSeenRecently(snapshot, Date.now()))
   const date = formatLongDate(demoDate)
@@ -90,7 +96,7 @@ function DemoMarker({ demoDate, onOpenWelcome }: { demoDate: string; onOpenWelco
 function DemoWelcome({ name, title, date, onClose }: { name: string; title: string | null; date: string; onClose: () => void }) {
   const { config } = useConfig()
   const startRef = useRef<HTMLButtonElement>(null)
-  const org = demoOrgName(config?.associationName)
+  const org = demoOrgName(associationNameNow(config))
   const paragraph: CSSProperties = { fontSize: fontSize.base, lineHeight: 1.5, color: color.textPrimary, margin: '0 0 12px' }
 
   return (
