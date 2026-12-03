@@ -397,6 +397,14 @@ describe('the punctuation after a heading, as the printed bill has it', () => {
     expect(words(xml)).toContain('Committee on Agriculture: Mr. Example.')
   })
 
+  // Found by the corpus run: an appropriations heading's text was taken as the heading's own and dropped.
+  it('keeps the text after a division\'s heading, as in an appropriations act', () => {
+    const xml = '<bill><legis-body><title><enum>I</enum><header>Department of Agriculture</header><appropriations-small><header>Rural health</header><text>For an additional amount, $1,000.</text></appropriations-small></title></legis-body></bill>'
+    const html = renderBillXml(xml)
+    expect(words(xml)).toContain('Rural health For an additional amount, $1,000.')
+    expect(checkTextPreserved(xml, html)).toBeNull()
+  })
+
   it('draws the dash as text, not with the stylesheet', () => {
     expect(renderBillXml(bill)).not.toContain('::after{content:" \\2014 "}')
   })

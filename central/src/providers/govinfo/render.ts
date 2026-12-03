@@ -289,7 +289,7 @@ class Renderer {
    * below a section, and a period with the text on a line of its own after a section's.
    */
   private level(node: XmlNode): string {
-    const { label, text, rest } = this.lead(node.content ?? [])
+    const { label, text, rest } = this.lead(node.content ?? [], true)
     const open = this.blocks > 0 && node.attrs['display-inline'] !== 'yes-display-inline' ? this.mark(this.blocks === 1 ? '\u201c' : '\u2018') : ''
     const parts = `<div class="fv-level fv-${slug(node.name)}">`
     if (label.length === 0) {
@@ -311,16 +311,17 @@ class Renderer {
   }
 
   private headed(node: XmlNode, level: number): string {
-    const { label, rest } = this.lead(node.content ?? [])
+    const { label, rest } = this.lead(node.content ?? [], false)
     const heading = label.length > 0 ? `<h${level} class="fv-heading">${label.map((c) => this.inline(c)).join(' ')}</h${level}>` : ''
     return `<div class="fv-level fv-${slug(node.name)}">${heading}${this.flow(rest, P)}</div>`
   }
 
   /**
-   * The number and heading an element opens with (`label`, without the whitespace between them), the content of the
-   * first text after them, if it comes next, and what follows.
+   * The number and heading an element opens with (`label`, without the whitespace between them), with `withText` the
+   * content of the first text after them, if it comes next, and what follows. A division's heading takes no text: its
+   * text is a paragraph of its own.
    */
-  private lead(content: Content): { label: XmlNode[]; text: Content; rest: Content } {
+  private lead(content: Content, withText: boolean): { label: XmlNode[]; text: Content; rest: Content } {
     const label: XmlNode[] = []
     let text: Content = []
     let i = 0
@@ -331,7 +332,7 @@ class Renderer {
         break
       }
       if (c.name === 'enum' || c.name === 'header' || c.name === 'rules-clause-header') { label.push(c); continue }
-      if (c.name === 'text') {
+      if (withText && c.name === 'text') {
         text = c.content ?? []
         this.seen('text')
         i++
