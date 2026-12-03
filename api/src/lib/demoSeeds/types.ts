@@ -157,6 +157,13 @@ export type DemoSeedSavedView = {
 
 export type DemoSeed = {
   slug: string
+  /** The seed's "today" (the Demo date): a calendar day, YYYY-MM-DD. Optional. When present the reset
+   *  computes every seeded timestamp from it instead of from the real clock, so seeded dates stay put
+   *  between resets, and the demo reads times and stamps visitor writes against it (lib/demoClock.ts).
+   *  Omit for a demo that is as current as its last reset. */
+  date?: string
+  /** The IANA zone the demo date is read in (default America/Chicago). Only meaningful with `date`. */
+  timeZone?: string
   /** Rendered with the `Demo — ` prefix applied by the machinery. */
   associationName: string
   /** Rendered verbatim in the dismissible demo banner (App.tsx's DemoBanner). */

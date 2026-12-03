@@ -39,7 +39,7 @@ export type NewNotification = {
  *
  * Returns the ids of the recipients actually written, so a caller emails only them.
  */
-export async function writeNotifications(db: Db, rows: NewNotification[]): Promise<Set<string>> {
+export async function writeNotifications(db: Db, rows: NewNotification[], stamp: { createdAt?: string } = {}): Promise<Set<string>> {
   const written = new Set<string>()
   if (rows.length === 0) return written
   const values = rows.map(r => ({
@@ -50,6 +50,7 @@ export async function writeNotifications(db: Db, rows: NewNotification[]): Promi
     commentId: r.commentId,
     actorId: r.actorId,
     data: JSON.stringify(r.data),
+    ...stamp,
   }))
   // Each row binds one parameter per column, so an @everyone on a larger
   // instance is split to stay under D1's limit.
@@ -378,22 +379,22 @@ async function listReactionGroups(db: Db, recipientId: string): Promise<Reaction
 }
 
 /** Marks every unread notification of the member's read (the panel opened). */
-export async function markAllRead(db: Db, recipientId: string): Promise<void> {
+export async function markAllRead(db: Db, recipientId: string, at: string = nowDb()): Promise<void> {
   await db.update(notifications)
-    .set({ readAt: nowDb() })
+    .set({ readAt: at })
     .where(and(eq(notifications.recipientId, recipientId), isNull(notifications.readAt)))
 }
 
 /** Marks the member's notifications about one comment read. */
-export async function markCommentRead(db: Db, recipientId: string, commentId: string): Promise<void> {
+export async function markCommentRead(db: Db, recipientId: string, commentId: string, at: string = nowDb()): Promise<void> {
   await db.update(notifications)
-    .set({ readAt: nowDb() })
+    .set({ readAt: at })
     .where(and(eq(notifications.recipientId, recipientId), eq(notifications.commentId, commentId), isNull(notifications.readAt)))
 }
 
 /** Marks the member's notifications about one bill read (its page opened). */
-export async function markBillRead(db: Db, recipientId: string, billId: string): Promise<void> {
+export async function markBillRead(db: Db, recipientId: string, billId: string, at: string = nowDb()): Promise<void> {
   await db.update(notifications)
-    .set({ readAt: nowDb() })
+    .set({ readAt: at })
     .where(and(eq(notifications.recipientId, recipientId), eq(notifications.billId, billId), isNull(notifications.readAt)))
 }

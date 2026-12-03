@@ -2,13 +2,15 @@ import type { DemoSeed } from './demoSeeds'
 import { FIELD_CHANGED, type FieldChangedMetadata } from '../../../shared/teamFields'
 import { legacyHandle, normalizeHandle } from '../../../shared/billHandle'
 import { NO_PRIORITY_UPDATES } from '../../../shared/feedUtils'
+import { seedAnchorMs, seedNowMs } from './demoClock'
+import { toDbTs } from './dbTime'
 
 /** N days ago in the SQLite space format that stored timestamps require.
  *  Counts BACKWARD: positive n is the past, and n = 0 is now. This is the seed's
  *  default convention (every `…DaysAgo` / `daysAgo` field). Note the opposite
  *  sign to dateFromNow below. */
-const daysAgoDb = (n: number, minutesLater = 0) =>
-  new Date(Date.now() - n * 86400_000 + minutesLater * 60_000).toISOString().slice(0, 19).replace('T', ' ')
+const daysAgoDb = (n: number, minutesLater = 0, nowMs: number = Date.now()) =>
+  new Date(nowMs - n * 86400_000 + minutesLater * 60_000).toISOString().slice(0, 19).replace('T', ' ')
 
 /**
  * A date-only (YYYY-MM-DD) offset from today, for calendar rows, snapped off the
@@ -63,6 +65,14 @@ const spellings = (externalId: string): [string, string] => [legacyHandle(extern
  * this file.
  */
 export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void> {
+  // A seed that declares a date (the Demo date) counts its day offsets from the start of that
+  // date, so every seeded timestamp is the same on every reset. Without one, from the real clock
+  // at each call, as before. Session and link expiry, and the reset's own bookkeeping, stay on
+  // the real clock either way.
+  const anchorMs = seedAnchorMs(seed)
+  const daysAgo = (n: number, minutesLater = 0) => daysAgoDb(n, minutesLater, anchorMs ?? Date.now())
+  // Calendar rows are date-only: noon UTC on the seed date lands on that day in any zone.
+  const calendarBaseMs = seed.date ? Date.parse(`${seed.date}T12:00:00Z`) : undefined
   // D1 throws "No SQL statements detected" on an empty batch, and a seed may
   // legitimately carry none of a given row type (no mentions, no custom fields).
   const batch = async (stmts: D1PreparedStatement[]) => {
@@ -103,7 +113,7 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
   // Canonical seed users
   await batch(seed.users.map((u) =>
     db.prepare(`INSERT OR REPLACE INTO users (id, email, name, role, title, created_at, can_vote) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-      .bind(u.id, u.email, u.name, u.role, u.title, daysAgoDb(u.createdDaysAgo), u.canVote ? 1 : 0),
+      .bind(u.id, u.email, u.name, u.role, u.title, daysAgo(u.createdDaysAgo), u.canVote ? 1 : 0),
   ))
 
   // Canonical roles
@@ -197,7 +207,7 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
   const sessionExpires = new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 19).replace('T', ' ')
   await batch(seed.users.map((u) =>
     db.prepare(`INSERT OR REPLACE INTO sessions (id, user_id, token_hash, expires_at, last_active) VALUES (?, ?, ?, ?, ?)`)
-      .bind(`demo-sess-${u.id}`, u.id, `demo-token-${u.id}`, sessionExpires, daysAgoDb(u.lastActiveDaysAgo)),
+      .bind(`demo-sess-${u.id}`, u.id, `demo-token-${u.id}`, sessionExpires, daysAgo(u.lastActiveDaysAgo)),
   ))
 
   // Step 3c: Seed a *used* magic link per persona so they count as accepted
@@ -208,7 +218,7 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
   // roster. used_at is set to each persona's last_active for a realistic curve.
   await batch(seed.users.map((u) =>
     db.prepare(`INSERT OR REPLACE INTO magic_links (id, user_id, token_hash, expires_at, used_at) VALUES (?, ?, ?, ?, ?)`)
-      .bind(`demo-ml-${u.id}`, u.id, `demo-mltoken-${u.id}`, sessionExpires, daysAgoDb(u.lastActiveDaysAgo)),
+      .bind(`demo-ml-${u.id}`, u.id, `demo-mltoken-${u.id}`, sessionExpires, daysAgo(u.lastActiveDaysAgo)),
   ))
 
   // Step 4: Re-seed engagement data. Every bill-linked insert uses the
@@ -248,7 +258,7 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
   // not created_at, so both come from the seed: left to its default, updated_at is
   // the moment of the reset and every seeded position reads as just set (#884).
   await batch(seed.positions.map((p) => {
-    const setAt = daysAgoDb(p.daysAgo, p.minutesLater)
+    const setAt = daysAgo(p.daysAgo, p.minutesLater)
     return db.prepare(
       `INSERT OR IGNORE INTO official_positions (id, bill_id, position, set_by, created_at, updated_at)
        SELECT ?, ${BILL_BY_HANDLE}, ?, ?, ?, ?
@@ -258,7 +268,7 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
 
   // Member votes spread across several bills
   await batch(seed.votes.map((v) => {
-    const ts = daysAgoDb(v.daysAgo)
+    const ts = daysAgo(v.daysAgo)
     return db.prepare(
       `INSERT OR IGNORE INTO member_votes (id, bill_id, user_id, position, created_at, updated_at)
        SELECT ?, ${BILL_BY_HANDLE}, ?, ?, ?, ?
@@ -272,7 +282,7 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
       `INSERT OR IGNORE INTO comments (id, bill_id, user_id, content, created_at)
        SELECT ?, ${BILL_BY_HANDLE}, ?, ?, ?
        WHERE ${BILL_BY_HANDLE} IS NOT NULL`
-    ).bind(c.id, ...spellings(c.externalId), c.userId, c.content, daysAgoDb(c.daysAgo, c.minutesLater), ...spellings(c.externalId)),
+    ).bind(c.id, ...spellings(c.externalId), c.userId, c.content, daysAgo(c.daysAgo, c.minutesLater), ...spellings(c.externalId)),
   ))
 
   // Mention notifications — one row per (comment, notified user), unread, from
@@ -285,7 +295,7 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
       `INSERT OR IGNORE INTO notifications (id, recipient_id, kind, bill_id, comment_id, actor_id, data, created_at)
        SELECT ?, ?, 'mention', bill_id, id, user_id, json_object('sourceType', ?, 'sourceId', ?), ?
        FROM comments WHERE id = ? LIMIT 1`
-    ).bind(m.id, m.userId, m.sourceType, m.sourceId, daysAgoDb(m.daysAgo), m.commentId),
+    ).bind(m.id, m.userId, m.sourceType, m.sourceId, daysAgo(m.daysAgo), m.commentId),
   ))
 
   // Reactions hang off comments, so they only land for comments that landed —
@@ -297,7 +307,7 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
       `INSERT OR IGNORE INTO comment_reactions (id, comment_id, user_id, emoji, created_at)
        SELECT ?, id, ?, ?, ?
        FROM comments WHERE id = ? LIMIT 1`
-    ).bind(r.id, r.userId, r.emoji, daysAgoDb(r.daysAgo), r.commentId),
+    ).bind(r.id, r.userId, r.emoji, daysAgo(r.daysAgo), r.commentId),
   ))
 
   // Feed events
@@ -307,7 +317,7 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
        SELECT ?, ?, ${BILL_BY_HANDLE}, ?, ?, ?
        WHERE ${BILL_BY_HANDLE} IS NOT NULL`
     ).bind(e.id, e.type, ...spellings(e.externalId), e.userId, JSON.stringify(e.metadata), at, ...spellings(e.externalId))
-  await batch(seed.feedEvents.map((e) => feedEventInsert(e, daysAgoDb(e.daysAgo, e.minutesLater))))
+  await batch(seed.feedEvents.map((e) => feedEventInsert(e, daysAgo(e.daysAgo, e.minutesLater))))
 
   // Legislative activity on bills with no priority (#925), and the row it makes. The
   // queue processor writes the day's no-priority updates row with the first
@@ -319,7 +329,7 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
   // companion group with one (#945). The days come from
   // the stored timestamps, not the seed's day offsets, so a reset just after
   // midnight UTC keeps one row per day the events really landed on.
-  const noPriority = (seed.noPriorityEvents ?? []).map((e) => ({ e, at: daysAgoDb(e.daysAgo, e.minutesLater) }))
+  const noPriority = (seed.noPriorityEvents ?? []).map((e) => ({ e, at: daysAgo(e.daysAgo, e.minutesLater) }))
   await batch(noPriority.map(({ e, at }) => feedEventInsert(e, at)))
   const noPriorityDays = new Map<string, { at: string; externalIds: Set<string> }>()
   for (const { e, at } of noPriority) {
@@ -344,7 +354,11 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
   // past timestamps, so a "now" baseline keeps the Feed nav dot dark for fresh
   // demo visitors — without this, the re-created demo-user row has a null
   // last_seen_feed, which lights the dot after every reset.
-  await db.prepare(`UPDATE users SET last_seen_feed = datetime('now') WHERE id = 'demo-user'`).run()
+  // On a dated demo "now" is the demo's now, so a visitor's later events read as new to it.
+  await (anchorMs === null
+    ? db.prepare(`UPDATE users SET last_seen_feed = datetime('now') WHERE id = 'demo-user'`)
+    : db.prepare(`UPDATE users SET last_seen_feed = ? WHERE id = 'demo-user'`).bind(toDbTs(new Date(seedNowMs(seed))))
+  ).run()
 
   // Custom field values — spread across bills so filtering produces results
   await batch(seed.customFieldValues.map((v) =>
@@ -352,7 +366,7 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
       `INSERT OR IGNORE INTO bill_custom_field_values (bill_id, field_id, value, set_by, updated_at)
        SELECT ${BILL_BY_HANDLE}, ?, ?, ?, ?
        WHERE ${BILL_BY_HANDLE} IS NOT NULL`
-    ).bind(...spellings(v.externalId), v.fieldId, v.value, v.setBy, daysAgoDb(v.daysAgo), ...spellings(v.externalId)),
+    ).bind(...spellings(v.externalId), v.fieldId, v.value, v.setBy, daysAgo(v.daysAgo), ...spellings(v.externalId)),
   ))
 
   // Activity lines: the seed's team field changes, in the metadata shape recordFieldChanges
@@ -372,17 +386,26 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
       `INSERT OR IGNORE INTO team_events (id, bill_id, type, actor_user_id, metadata, created_at)
        SELECT ?, ${BILL_BY_HANDLE}, ?, ?, ?, ?
        WHERE ${BILL_BY_HANDLE} IS NOT NULL`
-    ).bind(c.id, ...spellings(c.externalId), FIELD_CHANGED, c.userId, JSON.stringify(metadata), daysAgoDb(c.daysAgo, c.minutesLater), ...spellings(c.externalId))
+    ).bind(c.id, ...spellings(c.externalId), FIELD_CHANGED, c.userId, JSON.stringify(metadata), daysAgo(c.daysAgo, c.minutesLater), ...spellings(c.externalId))
   }))
 
   // Personal notes for demo-user
-  await batch(seed.notes.map((n) =>
-    db.prepare(
-      `INSERT OR IGNORE INTO notes (id, bill_id, user_id, content, created_at)
-       SELECT ?, ${BILL_BY_HANDLE}, 'demo-user', ?, ?
-       WHERE ${BILL_BY_HANDLE} IS NOT NULL`
-    ).bind(n.id, ...spellings(n.externalId), n.content, daysAgoDb(n.daysAgo), ...spellings(n.externalId)),
-  ))
+  await batch(seed.notes.map((n) => {
+    const at = daysAgo(n.daysAgo)
+    // updated_at is left to its default on an undated seed, as it always has been. A dated one
+    // sets it, or every note would read as updated on the real day of the reset.
+    return anchorMs === null
+      ? db.prepare(
+          `INSERT OR IGNORE INTO notes (id, bill_id, user_id, content, created_at)
+           SELECT ?, ${BILL_BY_HANDLE}, 'demo-user', ?, ?
+           WHERE ${BILL_BY_HANDLE} IS NOT NULL`
+        ).bind(n.id, ...spellings(n.externalId), n.content, at, ...spellings(n.externalId))
+      : db.prepare(
+          `INSERT OR IGNORE INTO notes (id, bill_id, user_id, content, created_at, updated_at)
+           SELECT ?, ${BILL_BY_HANDLE}, 'demo-user', ?, ?, ?
+           WHERE ${BILL_BY_HANDLE} IS NOT NULL`
+        ).bind(n.id, ...spellings(n.externalId), n.content, at, at, ...spellings(n.externalId))
+  }))
 
   // Saved views: wipe and re-insert, so a view a visitor deleted, rewrote, or added
   // comes back as seeded. Ids and slugs are fixed in the seed, which keeps a shared
@@ -407,11 +430,11 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
       ? db.prepare(
           `INSERT OR IGNORE INTO calendar_events (id, uid, bill_id, source, sequence, date, time, location, description, status, event_hash)
            VALUES (?, ?, NULL, ?, 0, ?, ?, ?, ?, 'confirmed', NULL)`
-        ).bind(e.id, `${e.id}@example.com`, e.source, dateFromNow(e.offsetDays), e.time, e.location, e.description)
+        ).bind(e.id, `${e.id}@example.com`, e.source, dateFromNow(e.offsetDays, calendarBaseMs), e.time, e.location, e.description)
       : db.prepare(
           `INSERT OR IGNORE INTO calendar_events (id, uid, bill_id, source, sequence, date, time, location, description, status, event_hash)
            SELECT ?, ?, ${BILL_BY_HANDLE}, ?, 0, ?, ?, ?, ?, 'confirmed', NULL
            WHERE ${BILL_BY_HANDLE} IS NOT NULL`
-        ).bind(e.id, `${e.id}@example.com`, ...spellings(e.externalId), e.source, dateFromNow(e.offsetDays), e.time, e.location, e.description, ...spellings(e.externalId)),
+        ).bind(e.id, `${e.id}@example.com`, ...spellings(e.externalId), e.source, dateFromNow(e.offsetDays, calendarBaseMs), e.time, e.location, e.description, ...spellings(e.externalId)),
   ))
 }

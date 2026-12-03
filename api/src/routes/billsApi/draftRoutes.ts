@@ -12,6 +12,7 @@ import { centralFetch } from '../../lib/centralFetch'
 import { backfillCalendar } from '../../lib/calendarBackfill'
 import { parseHandle } from '../../../../shared/billHandle'
 import { nowDb } from '../../lib/dbTime'
+import { demoCreatedAt, demoNowDb } from '../../lib/demoClock'
 import { nextDraftNumber, findNumberCollision } from '../../lib/draftNumber'
 import { resolveCustomFieldValues } from '../../lib/customFieldValues'
 import { inGroupOf } from '../../lib/companionGroups'
@@ -26,9 +27,9 @@ import { errorText } from '../../../../shared/errorText'
 // preserves the original attribution. Shared by the dismiss and priority routes.
 // Stored on this bill only: a companion group reads as triaged when any member
 // is (groupUntriaged in lib/teamFields.ts), and a split restores each bill's own.
-async function latchTriaged(db: ReturnType<typeof getDb>, id: string, userId: string): Promise<void> {
+async function latchTriaged(db: ReturnType<typeof getDb>, id: string, userId: string, at: string): Promise<void> {
   await db.update(bills)
-    .set({ triagedAt: nowDb(), triagedBy: userId })
+    .set({ triagedAt: at, triagedBy: userId })
     .where(and(eq(bills.id, id), isNull(bills.triagedAt)))
 }
 
@@ -310,23 +311,24 @@ export function registerDraftRoutes(router: Hono<AppEnv>) {
     // reads it. Cleared on every member, so an older priority on a companion
     // doesn't come back.
     const old = (await loadGroupTeamValues(db, id)).priority?.priority ?? null
-    const now = nowDb()
+    const now = demoNowDb(c.env)
     await db.update(bills)
       .set({ priority, prioritySetAt: now, updatedAt: now })
       .where(priority ? eq(bills.id, id) : inGroupOf(bills.id, id))
-    await recordFieldChanges(db, [{ billId: id, field: 'priority', label: 'priority', old, new: priority }], userId)
+    await recordFieldChanges(db, [{ billId: id, field: 'priority', label: 'priority', old, new: priority }], userId, now)
     let promoted = false
     if (priority) {
       // Setting a priority is an act of triage — latch the match as triaged so
       // clearing the priority later doesn't send it back to the New queue. The
       // latch on this bill triages its whole companion group.
-      await latchTriaged(db, id, userId)
+      await latchTriaged(db, id, userId, now)
       await db.insert(feedEvents).values({
         id: crypto.randomUUID(),
         type: 'priority_set',
         billId: id,
         userId,
         metadata: JSON.stringify({ priority }),
+        ...demoCreatedAt(c.env),
       })
       const row = await db.select({ externalId: bills.externalId, matchType: bills.matchType })
         .from(bills).where(eq(bills.id, id)).get()
@@ -361,7 +363,7 @@ export function registerDraftRoutes(router: Hono<AppEnv>) {
     const { id } = c.req.param()
     const bill = await db.select({ id: bills.id }).from(bills).where(eq(bills.id, id)).get()
     if (!bill) return c.json({ error: 'Bill not found' }, 404)
-    await latchTriaged(db, id, c.get('user').id)
+    await latchTriaged(db, id, c.get('user').id, demoNowDb(c.env))
     return c.json({ ok: true })
   })
 }

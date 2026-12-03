@@ -8,6 +8,8 @@
 // rows into one (lib/notifications.ts).
 import type { getDb } from '../db/client'
 import { writeNotifications } from './notifications'
+import type { DemoEnv } from './demoClock'
+import { demoCreatedAt } from './demoClock'
 
 type Db = ReturnType<typeof getDb>
 
@@ -16,6 +18,7 @@ export async function notifyAuthorOfReaction(
   comment: { id: string; billId: string; userId: string },
   reactorId: string,
   emoji: string,
+  env: DemoEnv,
 ): Promise<void> {
   // Reacting to your own comment tells you nothing.
   if (comment.userId === reactorId) return
@@ -26,5 +29,5 @@ export async function notifyAuthorOfReaction(
     commentId: comment.id,
     actorId: reactorId,
     data: { emoji },
-  }])
+  }], demoCreatedAt(env))
 }
