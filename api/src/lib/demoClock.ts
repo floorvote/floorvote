@@ -26,7 +26,11 @@ const zoneOf = (seed: SeedDate) => seed.timeZone ?? DEFAULT_DEMO_TIME_ZONE
 
 /** The calendar day at `ms` in `timeZone`, as YYYY-MM-DD. */
 function dayInZone(ms: number, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms))
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+      .formatToParts(new Date(ms)).map((x) => [x.type, x.value]),
+  )
+  return `${p.year}-${p.month}-${p.day}`
 }
 
 /** How far `timeZone` is ahead of UTC at `ms`, in milliseconds (negative in the Americas). */

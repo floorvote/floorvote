@@ -19,7 +19,7 @@ let demoOffsetMs = 0
 
 /** Set from GET /config's `demoOffsetDays` when it loads; undefined (an instance with no demo date) clears it. */
 export function setDemoOffsetDays(days: number | undefined): void {
-  demoOffsetMs = (days ?? 0) * 86400_000
+  demoOffsetMs = Number.isFinite(days) ? (days as number) * 86400_000 : 0
 }
 
 export function displayNow(): number {

@@ -164,6 +164,14 @@ describe('relativeTime: a demo date', () => {
     expect(new Date(displayNow()).getDate()).toBe(6)
   })
 
+  it('ignores an offset that is not a number rather than turning every time into NaN', () => {
+    setDemoOffsetDays('272' as unknown as number)
+    expect(Number.isNaN(displayNow())).toBe(false)
+    setDemoOffsetDays(NaN)
+    expect(displayNow()).toBe(REAL.getTime())
+    expect(relativeTime(at(2026, 11, 1))).toBe('2d ago')
+  })
+
   it('stamps a write the page shows before the server answers with the same now', () => {
     setDemoOffsetDays(OFFSET)
     expect(displayNowIso()).toBe(new Date(2026, 2, 6, 12).toISOString())
