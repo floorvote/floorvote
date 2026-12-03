@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { renderBillXml, checkTextPreserved, BillXmlError, MAX_XML_BYTES, type RenderReport } from '../../../src/providers/govinfo/render'
+import { anyMarkPattern } from '../../../../shared/renderMarks'
 import bill from '../../fixtures/govinfo/text/bill.xml?raw'
 import resolution from '../../fixtures/govinfo/text/resolution.xml?raw'
 import table from '../../fixtures/govinfo/text/table.xml?raw'
@@ -31,7 +32,7 @@ function htmlText(html: string): string {
 }
 
 /** The page without the marks the renderer adds (quotation marks, heading punctuation, section labels), which the XML doesn't have. */
-const withoutMarks = (html: string) => html.replace(/<span class="fv-mark(?: [a-z-]+)?">[^<]*<\/span>/g, '')
+const withoutMarks = (html: string) => html.replace(anyMarkPattern, '')
 
 const mark = (c: string) => `<span class="fv-mark">${c}</span>`
 /** An inline quote as the renderer marks it: its quotation marks are text the XML doesn't have, in marks the check ignores. */
@@ -511,8 +512,10 @@ describe('the prefix the printed bill puts before a section\'s number', () => {
   })
 })
 
-// The printed bill sets a section's heading and a title's or division's in capitals at full size, and the headings
-// below them (a subsection's, a part's or chapter's) and the "Sec." of a section with no heading in small capitals.
+// The printed bill sets a section's heading and a title's or division's in capitals, and the headings below them (a
+// subsection's, a part's or chapter's) and the "Sec." of a section with no heading in small capitals. All of it is
+// `font-variant: small-caps` here, never `text-transform`, because Chrome and Safari copy transformed text in its
+// transformed case, and small caps keep the XML's case in what is copied. A subtitle's heading is bold mixed case in print.
 describe('the capitals and small capitals of the printed bill\'s headings', () => {
   const style = /<style>([\s\S]*?)<\/style>/.exec(renderBillXml(bill))![1]
   /** The declarations of the first rule whose selector list contains `selector`. */
@@ -525,24 +528,105 @@ describe('the capitals and small capitals of the printed bill\'s headings', () =
     expect(rule('.fv-mark-sec-run')).toContain('font-variant:small-caps')
   })
 
-  it('sets the headings below a section in small capitals', () => {
+  it('sets the headings of a section and below it in small capitals', () => {
     expect(rule('.fv-line .fv-header')).toContain('font-variant:small-caps')
   })
 
-  it('sets a part, chapter, or subpart heading in small capitals', () => {
-    expect(rule('h3.fv-heading')).toContain('font-variant:small-caps')
-    expect(rule('h4.fv-heading')).toContain('font-variant:small-caps')
+  it('sets a title\'s or division\'s heading, and a part\'s or chapter\'s, in small capitals', () => {
+    expect(rule('h2.fv-heading')).toContain('font-variant:small-caps')
+    expect(rule('.fv-part>.fv-heading')).toContain('font-variant:small-caps')
+    expect(rule('.fv-chapter>.fv-heading')).toContain('font-variant:small-caps')
   })
 
-  it('sets a section\'s heading, and a title\'s or division\'s, in capitals', () => {
-    expect(rule('.fv-section>.fv-line .fv-header')).toContain('text-transform:uppercase')
-    expect(rule('h2.fv-heading')).toContain('text-transform:uppercase')
+  it('leaves a subtitle\'s heading as it is, which the printed bill sets in bold mixed case', () => {
+    for (const sel of ['h3.fv-heading', 'h4.fv-heading', '.fv-subtitle>.fv-heading']) expect(rule(sel)).not.toContain('small-caps')
+  })
+
+  it('leaves a section quoted into the U.S. Code in mixed case', () => {
+    expect(rule('.fv-section-usc>.fv-line .fv-header')).toContain('font-variant:normal')
+  })
+
+  it('never changes case with text-transform, so copied text keeps the XML\'s case', () => {
+    expect(style).not.toContain('text-transform')
   })
 
   it('leaves the XML\'s case in the page\'s text', () => {
     const html = renderBillXml(bill)
     expect(html).toContain('<span class="fv-header">Definitions</span>')
     expect(html).toContain('<span class="fv-header">Drop boxes</span>')
+  })
+})
+
+describe('a section with an empty number, as a resolution\'s operative section has', () => {
+  const doc = (inner: string) => `<resolution><resolution-body>${inner}</resolution-body></resolution>`
+  const noLabel = (xml: string) => {
+    const html = renderBillXml(xml)
+    expect(html).not.toContain('<span class="fv-mark fv-mark-sec')
+    expect(checkTextPreserved(xml, html)).toBeNull()
+    return html
+  }
+
+  it('gets no label, for an empty element in any spelling, with or without the XML marking it undesignated', () => {
+    for (const enumXml of ['<enum/>', '<enum></enum>', '<enum> </enum>']) {
+      noLabel(doc(`<section section-type="undesignated-section" display-inline="yes-display-inline">${enumXml}<text>That Congress—</text></section>`))
+      noLabel(doc(`<section>${enumXml}<text>That Congress—</text></section>`))
+    }
+  })
+
+  it('gets no label when a heading follows the empty number, and the heading is kept', () => {
+    const html = noLabel(doc('<section section-type="undesignated-section"><enum/><header>Disapproval</header><text>That Congress disapproves.</text></section>'))
+    expect(html).toContain('Disapproval')
+  })
+
+  it('leaves no line of only a label above the text', () => {
+    expect(noLabel(doc('<section section-type="undesignated-section"><enum/><text>That Congress—</text></section>'))).toContain('That Congress')
+  })
+})
+
+describe('a section quoted into the U.S. Code, which print opens with a section sign', () => {
+  const doc = (inner: string) => `<bill><legis-body><section section-type="section-one"><enum>1.</enum><header>Amendment</header><text>Insert:</text>${inner}</section></legis-body></bill>`
+  const usc = (inner: string, attrs = 'style="USC"') => `<quoted-block ${attrs}>${inner}</quoted-block>`
+  const sec = '<section><enum>50924.</enum><header>Space launch fees</header><text>The Secretary shall set fees.</text></section>'
+  const words = (xml: string) => htmlText(renderBillXml(xml).replace(/<\/(p|h\d)>/g, ' ')).replace(/\s+/g, ' ')
+
+  it('labels it with a section sign, as a mark, and a real space before the number', () => {
+    const html = renderBillXml(doc(usc(sec)))
+    expect(html).toContain('<span class="fv-mark fv-mark-usc">§</span> <span class="fv-enum">50924.</span>')
+    expect(html).not.toContain('fv-mark-sec">SEC.</span> <span class="fv-enum">50924.')
+  })
+
+  it('reads as the printed bill does, § 50924. and its heading, with no period after the heading', () => {
+    expect(words(doc(usc(sec)))).toContain('“§ 50924. Space launch fees The Secretary shall set fees.')
+  })
+
+  it('marks the section so its heading is not set in capitals', () => {
+    expect(renderBillXml(doc(usc(sec)))).toContain('<div class="fv-level fv-section fv-section-usc">')
+  })
+
+  it('does the same for a quoted block the XML styles as a codification, and for one with no heading', () => {
+    expect(renderBillXml(doc(usc(sec, 'style="other" other-style="codification-quoted"')))).toContain('fv-mark-usc">§</span>')
+    expect(renderBillXml(doc(usc('<section><enum>12.</enum><text>Plain.</text></section>')))).toContain('fv-mark-usc">§</span> <span class="fv-enum">12.</span>')
+  })
+
+  it('leaves the other styles of quoted block with "SEC." in capitals', () => {
+    for (const attrs of ['style="OLC"', 'style="traditional"', 'style="other" other-style="something-else"', '']) {
+      const html = renderBillXml(doc(usc(sec, attrs)))
+      expect(html, attrs).toContain('fv-mark-sec">SEC.</span> <span class="fv-enum">50924.</span>')
+      expect(html, attrs).not.toContain('fv-mark-usc')
+    }
+  })
+
+  it('goes by the nearest quoted block: an OLC block inside a USC block, and a section after one, are "SEC."', () => {
+    const inner = usc(`<section><enum>9.</enum><header>Outer</header><text>Text.</text></section>${usc(sec, 'style="OLC"')}`)
+    const html = renderBillXml(`<bill><legis-body><section><enum>2.</enum><header>First</header><text>Words.</text>${inner}</section><section><enum>3.</enum><header>After</header><text>More.</text></section></legis-body></bill>`)
+    expect(html).toContain('fv-mark-usc">§</span> <span class="fv-enum">9.</span>')
+    expect(html).toContain('fv-mark-sec">SEC.</span> <span class="fv-enum">50924.</span>')
+    expect(html).toContain('fv-mark-sec">SEC.</span> <span class="fv-enum">3.</span>')
+  })
+
+  it('keeps every word, so the check passes', () => {
+    const xml = doc(usc(sec))
+    expect(checkTextPreserved(xml, renderBillXml(xml))).toBeNull()
   })
 })
 

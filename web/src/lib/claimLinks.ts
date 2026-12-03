@@ -425,7 +425,7 @@ export function markPassage(html: string, passage: Passage | readonly Passage[])
  * A mark central's GovInfo renderer adds that `billHtmlToText` leaves out (the punctuation after a heading, the label
  * before a section's number). Which marks those are is defined in shared/renderMarks.ts, the one place to add one.
  */
-function isHeadingMark(el: Element | null): boolean {
+function isDroppedMarkEl(el: Element | null): boolean {
   return el?.tagName === 'SPAN' && isDroppedMark(el.getAttribute('class'), el.textContent ?? '')
 }
 
@@ -448,7 +448,7 @@ function markOne(doc: Document, html: string, passage: Passage, target: boolean)
     if (tag === 'SCRIPT' || tag === 'STYLE') continue
     const node = n as Text
     nodes.push(node)
-    if (isHeadingMark(parent)) continue
+    if (isDroppedMarkEl(parent)) continue
     const data = node.data
     for (let i = 0; i < data.length; i++) {
       if (/\s/.test(data[i])) continue

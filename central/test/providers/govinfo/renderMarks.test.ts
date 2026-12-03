@@ -16,6 +16,8 @@ const synthetic: Record<string, string> = {
   'every mark': '<bill><legis-body>'
     + '<section section-type="section-one"><enum>1.</enum><header>Findings</header><text>Words with <quote>a quote</quote>.</text></section>'
     + '<section><enum>2.</enum><header>Amendment</header><text>Insert:</text><quoted-block><section><enum>3.</enum><header>Inner</header><text>Text.</text></section></quoted-block></section>'
+    + '<section><enum>8.</enum><header>Code</header><text>Insert:</text><quoted-block style="USC"><section><enum>50924.</enum><header>Fees</header><text>Text.</text></section></quoted-block></section>'
+    + '<section section-type="undesignated-section"><enum/><text>That Congress agrees.</text></section>'
     + '<section><enum>4.</enum><text display-inline="yes-display-inline">A section with no heading.</text></section>'
     + '<section section-type="section-one"><enum>5.</enum><text>A first section with no heading.</text></section>'
     + '<section><enum>6.</enum><text>Strike:</text><quoted-block><text>Bare text opens its own mark.</text></quoted-block></section>'
@@ -78,23 +80,39 @@ describe('the model\'s text of a rendered page is the XML\'s words', () => {
 })
 
 describe('nothing outside the table spells a mark', () => {
+  // Sources and stylesheets across the repo, tests and the registry itself aside. Comments are not stripped, so a class
+  // written after a `//` is found too: a comment points at the registry without spelling a class. Not covered: a class
+  // built by concatenation (the exhaustiveness and round-trip tests above catch that when it is rendered), and docs.
   const sources = {
-    ...import.meta.glob(['../../../src/**/*.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }),
+    ...import.meta.glob(['../../../src/**/*.{ts,tsx,css,scss,html}'], { query: '?raw', import: 'default', eager: true }),
+    ...import.meta.glob(['../../../web/src/**/*.{ts,tsx,css,scss,html}', '!../../../web/src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }),
     ...import.meta.glob(['../../../../shared/*.{ts,tsx}', '!../../../../shared/*.test.{ts,tsx}', '!../../../../shared/renderMarks.ts'], { query: '?raw', import: 'default', eager: true }),
-    ...import.meta.glob(['../../../../web/src/**/*.{ts,tsx}', '!../../../../web/src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }),
-    ...import.meta.glob(['../../../../api/src/**/*.ts'], { query: '?raw', import: 'default', eager: true }),
+    ...import.meta.glob(['../../../../web/src/**/*.{ts,tsx,css,scss,html}', '!../../../../web/src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }),
+    ...import.meta.glob(['../../../../api/src/**/*.{ts,css,html}'], { query: '?raw', import: 'default', eager: true }),
+    ...import.meta.glob(['../../../../root/src/**/*.{ts,css,html}'], { query: '?raw', import: 'default', eager: true }),
+    ...import.meta.glob(['../../../../scripts/**/*.{ts,mjs,sh}'], { query: '?raw', import: 'default', eager: true }),
   } as Record<string, string>
 
   it('finds the source files', () => {
-    expect(Object.keys(sources).length).toBeGreaterThan(50)
-    expect(Object.keys(sources).some((p) => p.endsWith('govinfo/render.ts'))).toBe(true)
-    expect(Object.keys(sources).some((p) => p.endsWith('claimLinks.ts'))).toBe(true)
+    const paths = Object.keys(sources)
+    expect(paths.length).toBeGreaterThan(50)
+    expect(paths.some((p) => p.endsWith('govinfo/render.ts'))).toBe(true)
+    expect(paths.some((p) => p.endsWith('claimLinks.ts'))).toBe(true)
+    expect(paths.some((p) => p.endsWith('govinfo-text-corpus.ts'))).toBe(true)
+    expect(paths.some((p) => /\.s?css$/.test(p))).toBe(true)
   })
 
   it('has no mark class and no section-label span written in any of them', () => {
     const offenders = Object.entries(sources)
-      .filter(([, text]) => /fv-mark|>\s*(?:SECTION|SEC\.)\s*</.test(text.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')))
+      .filter(([, text]) => /fv-mark|>\s*(?:SECTION|SEC\.)\s*</.test(text))
       .map(([path]) => path)
     expect(offenders).toEqual([])
+  })
+
+  it('would catch a class written in a stylesheet, after a "//" on a line, or in a comment', () => {
+    const spelled = /fv-mark|>\s*(?:SECTION|SEC\.)\s*</
+    expect(spelled.test('.fv-mark-sec{color:red}')).toBe(true)
+    expect(spelled.test("const u = 'https://example.org'; const c = 'fv-mark-sep'")).toBe(true)
+    expect(spelled.test('// the fv-mark-sep class')).toBe(true)
   })
 })

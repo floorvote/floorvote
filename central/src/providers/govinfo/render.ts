@@ -136,6 +136,8 @@ class Renderer {
   private continuations = 0
   /** Each open quoted block's closing mark, spent by its first after-quoted-block, else after its last part. */
   private closers: { mark: string; used: boolean }[] = []
+  /** Whether each open quoted block's text is quoted into the U.S. Code, whose sections the printed bill opens with a section sign. */
+  private codes: boolean[] = []
 
   /** A mark's span. The marks are defined in shared/renderMarks.ts, the one place to add one. */
   private mark(c: string, kind: MarkName = 'quote'): string {
@@ -275,11 +277,13 @@ class Renderer {
     const depth = ++this.blocks
     const frame = { mark: depth === 1 ? '\u201d' : '\u2019', used: false }
     this.closers.push(frame)
+    this.codes.push(node.attrs.style === 'USC' || (node.attrs.style === 'other' && node.attrs['other-style'] === 'codification-quoted'))
     const first = content.find((c): c is XmlNode => typeof c !== 'string')
     const opensItself = !(first && LEVELS.has(first.name) && first.attrs['display-inline'] !== 'yes-display-inline')
     const open = opensItself ? this.mark(depth === 1 ? '\u201c' : '\u2018', 'open') : ''
     const inner = this.flow(content, P)
     this.closers.pop()
+    this.codes.pop()
     this.blocks--
     const close = frame.used ? '' : this.mark(frame.mark, 'close')
     return `<blockquote class="fv-quoted-block">${open}${inner}${close}</blockquote>`
@@ -293,16 +297,21 @@ class Renderer {
   private level(node: XmlNode): string {
     const { label, text, rest } = this.lead(node.content ?? [], true)
     const open = this.blocks > 0 && node.attrs['display-inline'] !== 'yes-display-inline' ? this.mark(this.blocks === 1 ? '\u201c' : '\u2018') : ''
-    const parts = `<div class="fv-level fv-${slug(node.name)}">`
+    const section = node.name === 'section'
+    // A section with a number: one the XML leaves empty (a resolution's operative section) has no label in print.
+    const enumNode = section ? label.find((c) => c.name === 'enum') : undefined
+    const numbered = enumNode !== undefined && textOf(enumNode).trim() !== '' && node.attrs['section-type'] !== 'undesignated-section'
+    const code = numbered && this.codes[this.codes.length - 1] === true
+    const parts = `<div class="fv-level fv-${slug(node.name)}${code ? ' fv-section-usc' : ''}">`
     if (label.length === 0) {
       const line = text.length > 0 ? this.flow(text, [`<p class="fv-line">${open}`, '</p>'], true) : ''
       return `${parts}${line}${this.flow(rest, P)}</div>`
     }
-    const section = node.name === 'section'
     const header = [...label].reverse().find((c) => c.name === 'header')
     const heading = header ? textOf(header).trim() : ''
-    const sep = header ? separator(heading, section) : ''
-    const labelHtml = label.map((c) => (section && c.name === 'enum' ? sectionLabel(node, header !== undefined) + ' ' : '') + this.inline(c) + (c === header && sep ? this.mark(sep, 'sep') : '')).join(' ')
+    // A section quoted into the U.S. Code has no period after its heading.
+    const sep = header && !code ? separator(heading, section) : ''
+    const labelHtml = label.map((c) => (numbered && c === enumNode ? sectionLabel(node, header !== undefined, code) + ' ' : '') + this.inline(c) + (c === header && sep ? this.mark(sep, 'sep') : '')).join(' ')
     if (section) {
       const line = `<p class="fv-line">${open}${labelHtml}</p>`
       return `${parts}${line}${this.flow(text, ['<p class="fv-text">', '</p>'], true)}${this.flow(rest, P)}</div>`
@@ -408,7 +417,8 @@ const P: [string, string] = ['<p class="fv-p">', '</p>']
  * bill's first section, which the XML marks, is "SECTION"; the others are "SEC."; both are capitals when the section has a
  * heading, and "Section" and "Sec." (set in small capitals) when it has none.
  */
-function sectionLabel(node: XmlNode, headed: boolean): string {
+function sectionLabel(node: XmlNode, headed: boolean, code: boolean): string {
+  if (code) return renderMark('usc', '\u00a7')
   const first = node.attrs['section-type'] === 'section-one'
   return headed ? renderMark('section', first ? 'SECTION' : 'SEC.') : renderMark('sectionRun', first ? 'Section' : 'Sec.')
 }
@@ -435,11 +445,10 @@ body{font:16px/1.55 Georgia,"Times New Roman",serif;max-width:46rem;margin:1.5re
 .fv-level{margin:.6rem 0}
 .fv-level .fv-level{margin-left:1.4rem}
 .fv-line .fv-header{font-weight:600;font-variant:small-caps}
-.fv-section>.fv-line .fv-header{font-variant:normal;text-transform:uppercase}
+.fv-section-usc>.fv-line .fv-header{font-variant:normal}
 ${markSelector('sectionRun')}{font-variant:small-caps}
 .fv-heading{text-align:center;font-size:1.1rem;margin:1.2rem 0 .5rem}
-h2.fv-heading{text-transform:uppercase}
-h3.fv-heading,h4.fv-heading{font-variant:small-caps}
+h2.fv-heading,.fv-part>.fv-heading,.fv-chapter>.fv-heading{font-variant:small-caps}
 .fv-heading .fv-header{display:block;font-weight:600}
 .fv-quoted-block{margin:.5rem 0 .5rem 1.2rem;padding-left:.8rem;border-left:3px solid #ccc;color:#333}
 .fv-term,.fv-proviso{font-style:italic}

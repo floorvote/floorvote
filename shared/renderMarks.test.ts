@@ -75,8 +75,17 @@ describe('what is not a mark', () => {
       '<span class="fv-mark fv-mark-sec-run">SEC.</span>',
       '<span class="fv-header">SEC.</span>',
       '<span class="fv-mark fv-mark-new">.</span>',
+      // The texts hold regex metacharacters ("." in "SEC." and ".—"); an unescaped one would match any character.
+      '<span class="fv-mark fv-mark-sep">x</span>',
+      '<span class="fv-mark fv-mark-sep">x—</span>',
+      '<span class="fv-mark fv-mark-sec">SECX</span>',
+      '<span class="fv-mark fv-mark-sec">SEC,</span>',
+      '<span class="fv-mark fv-mark-sec-run">Secx</span>',
+      '<span class="fv-mark fv-mark-usc">S</span>',
+      '<span class="fv-markXfv-mark-sep">.</span>',
     ]) {
       expect(html.replace(droppedMarkPattern, '')).toBe(html)
+      expect(html.replace(anyMarkPattern, '')).toBe(html)
       const el = parse(html).querySelector('span')!
       expect(isDroppedMark(el.getAttribute('class'), el.textContent ?? '')).toBe(false)
     }

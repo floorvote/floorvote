@@ -39,6 +39,8 @@ export const MARKS = {
   sep: { cls: 'fv-mark fv-mark-sep', texts: ['.', '—', '.—'], dropped: true },
   /** The label before a numbered section's number: capitals when the section has a heading. */
   section: { cls: 'fv-mark fv-mark-sec', texts: ['SECTION', 'SEC.'], dropped: true },
+  /** The section sign a section quoted into the U.S. Code opens with, where print has no "SEC.". */
+  usc: { cls: 'fv-mark fv-mark-usc', texts: ['\u00a7'], dropped: true },
   /** The same for a section with no heading, in the mixed case the printed bill sets in small capitals. */
   sectionRun: { cls: 'fv-mark fv-mark-sec-run', texts: ['Section', 'Sec.'], dropped: true },
 } as const satisfies Record<string, MarkKind>
@@ -58,7 +60,7 @@ export function markSelector(kind: MarkName): string {
   return `.${classes[classes.length - 1]}`
 }
 
-const escapeRegExp =(s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 function patternOf(kinds: readonly MarkKind[]): RegExp {
   const parts = kinds.map((k) => `<span class="${escapeRegExp(k.cls)}">(?:${k.texts.map(escapeRegExp).join('|')})</span>`)
