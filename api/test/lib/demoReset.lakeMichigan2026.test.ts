@@ -1,7 +1,8 @@
 // The dated Lake Michigan seed through a real reset (#1138): what a visitor's instance holds.
 //
 // GOLDEN SNAPSHOT: __snapshots__/demoReset.lakeMichigan2026.test.ts.snap is every row the
-// reset writes for this seed, with its real dates, since the seed's "today" never moves.
+// reset writes for this seed, with its real dates. The seed declares its date, so the reset
+// writes the same rows whatever day this runs, and no clock is faked here.
 // Regenerate (`vitest -u`) only when you changed the seed on purpose, and read the diff:
 // a legislative row that moved is a claim about the public record.
 import { describe, it, expect, beforeEach } from 'vitest'
@@ -11,7 +12,7 @@ import { parseHandle } from '../../../shared/billHandle'
 import { LAKE_MICHIGAN_2026_03_SEED as seed, LAKE_MICHIGAN_2026_03_DATE as SEED_DATE } from '../../src/lib/demoSeeds/lakeMichigan2026'
 import { LM26_BILLS, LM26_COMPANION_BILLS } from '../../src/lib/demoSeeds/lakeMichigan2026/bills'
 import { RECORD_BILLS, RECORD_HEARINGS } from '../fixtures/lakeMichigan2026Record'
-import { resetToLakeMichigan2026, SEED_DATE_NOON } from '../fixtures/lakeMichigan2026Reset'
+import { resetToLakeMichigan2026, SEED_DATE_START } from '../fixtures/lakeMichigan2026Reset'
 
 const BILLS = [...LM26_BILLS, ...LM26_COMPANION_BILLS]
 
@@ -72,7 +73,7 @@ describe('a reset to the lake-michigan-2026-03 seed', () => {
       ['bill_custom_field_values', 'updated_at'], ['notes', 'created_at'], ['users', 'created_at'], ['sessions', 'last_active'],
     ]
     for (const [table, column] of stamped) {
-      const late = await all(`SELECT * FROM ${table} WHERE ${column} > '${SEED_DATE_NOON}'`)
+      const late = await all(`SELECT * FROM ${table} WHERE ${column} > '${SEED_DATE_START}'`)
       expect(late, `${table}.${column}`).toEqual([])
       const some = await env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<{ n: number }>()
       expect(some!.n, `${table} has rows`).toBeGreaterThan(0)
@@ -99,10 +100,10 @@ describe('a reset to the lake-michigan-2026-03 seed', () => {
   })
 
   it('matches the recorded snapshot', async () => {
-    // Written by the SQL clock, which the reset's pinned date does not reach.
+    // The real clock on purpose: session and link expiry, column defaults, and the demo's now (the feed's seen mark).
     const SQL_CLOCK = new Set([
       'users.last_active', 'users.last_seen_feed', 'roles.created_at', 'custom_field_definitions.created_at',
-      'custom_field_definitions.updated_at', 'notes.updated_at', 'calendar_events.created_at', 'calendar_events.updated_at', 'saved_views.created_at', 'saved_views.updated_at',
+      'custom_field_definitions.updated_at', 'sessions.expires_at', 'magic_links.expires_at', 'calendar_events.created_at', 'calendar_events.updated_at', 'saved_views.created_at', 'saved_views.updated_at',
     ])
     const tables = [
       'users', 'roles', 'user_roles', 'custom_field_definitions', 'sessions', 'magic_links', 'official_positions',

@@ -14,8 +14,9 @@ import {
   LM26_TEAM_FIELD_CHANGES,
 } from './bills'
 import { LM26_COMMENTS, LM26_MENTIONS, LM26_NOTES, LM26_REACTIONS, LM26_VOTES } from './discussion'
+import { LAKE_MICHIGAN_2026_03_DATE } from './dates'
 
-export { LAKE_MICHIGAN_2026_03_DATE } from './dates'
+export { LAKE_MICHIGAN_2026_03_DATE }
 
 /** One comment_added event per comment, with the preview derived so it cannot drift from its comment. */
 const commentEvents: DemoSeedFeedEvent[] = LM26_COMMENTS.map((c) => {
@@ -61,8 +62,8 @@ const voteMilestones: DemoSeedFeedEvent[] = Object.entries(
  * The undated `lake-michigan` seed moves real bills' activity to wherever "today" is. This
  * one does not move anything: every legislative action and hearing is on its real date
  * (bills.ts), and the same fictional organization and staff discuss them in the weeks
- * before (discussion.ts). Its days-ago numbers count back from that date, so it reads true
- * only when the reset anchors to the date.
+ * before (discussion.ts). Its days-ago numbers count back from that date, which it declares
+ * as its `date`, so the reset writes the same real dates whatever day it runs.
  *
  * It has no `noPriorityEvents`: the record it is checked against covers the tracked bills
  * only, so activity on other bills would be unverified.
@@ -70,6 +71,7 @@ const voteMilestones: DemoSeedFeedEvent[] = Object.entries(
 export const LAKE_MICHIGAN_2026_03_SEED: DemoSeed = {
   ...LM_ORG,
   slug: 'lake-michigan-2026-03',
+  date: LAKE_MICHIGAN_2026_03_DATE,
   bannerText:
     'This is a demo set on March 6, 2026. The bills, their actions, and their hearings are real, as they stood ' +
     'that day in Michigan, Wisconsin, Illinois, Indiana, and Congress. The organization, its staff, and their ' +

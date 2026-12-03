@@ -5,7 +5,6 @@ import { clearDb, seedBill, seedSession } from '../helpers'
 import { runDemoReset } from '../../src/lib/demoReset'
 import { DEMO_SEEDS, type DemoSeed } from '../../src/lib/demoSeeds'
 import { LM_BILLS } from '../../src/lib/demoSeeds/lakeMichigan/bills'
-import { LAKE_MICHIGAN_2026_03_SEED } from '../../src/lib/demoSeeds/lakeMichigan2026'
 import { LM26_BILLS } from '../../src/lib/demoSeeds/lakeMichigan2026/bills'
 import { BILL_FILTER_DEFS } from '../../../shared/billFilter'
 
@@ -74,7 +73,7 @@ const CASES: Array<{
   {
     // The dated seed (#1138) keeps the four views, and its priorities and positions are those of 2026-03-06, so the
     // counts differ. The environment-committees count is 4: WI AB131, MI HB5308, IL HB5268, and IL HB1175.
-    slug: 'lake-michigan-2026-03', seed: LAKE_MICHIGAN_2026_03_SEED, fixtures: LM26_FIXTURES, referrals: LM26_REFERRALS,
+    slug: 'lake-michigan-2026-03', seed: DEMO_SEEDS['lake-michigan-2026-03'], fixtures: LM26_FIXTURES, referrals: LM26_REFERRALS,
     expectedTotals: {
       'drinking-water-or-contaminants': 10, 'infrastructure-bills-with-no-position': 3,
       'high-priority-in-michigan-and-wisconsin': 3, 'environment-committees-high-and-medium-priority': 4,

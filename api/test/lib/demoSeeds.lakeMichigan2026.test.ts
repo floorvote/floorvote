@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { LAKE_MICHIGAN_2026_03_SEED as seed, LAKE_MICHIGAN_2026_03_DATE as SEED_DATE } from '../../src/lib/demoSeeds/lakeMichigan2026'
+import { DEMO_SEEDS } from '../../src/lib/demoSeeds'
 import { LM26_BILLS, LM26_COMPANION_BILLS } from '../../src/lib/demoSeeds/lakeMichigan2026/bills'
 import { LM_USERS, LM_ROLES, LM_USER_ROLES, LM_CUSTOM_FIELDS } from '../../src/lib/demoSeeds/lakeMichigan/roster'
 import { LM_ORG } from '../../src/lib/demoSeeds/lakeMichigan/org'
@@ -157,8 +158,11 @@ describe('lake-michigan-2026-03: nothing is dated after 2026-03-06 but the heari
       ...seed.notes.map(r => ({ what: `note ${r.id}`, ...r })),
       ...seed.teamFieldChanges.map(r => ({ what: `field change ${r.id}`, ...r })),
     ]
+    // The reset counts from the start of the date in the seed's zone (lib/demoClock.ts). A row on the date itself
+    // with minutes would be ahead of the demo's now just after midnight, and a row anywhere with negative minutes
+    // would land on the evening before its day.
     const late = rows
-      .filter(r => r.daysAgo < 0 || (r.daysAgo === 0 && (r.minutesLater ?? 0) > 0))
+      .filter(r => r.daysAgo < 0 || (r.daysAgo === 0 && (r.minutesLater ?? 0) !== 0) || (r.minutesLater ?? 0) < 0)
       .map(r => `${r.what}: ${r.daysAgo} days ago, ${r.minutesLater ?? 0} minutes later`)
     expect(rows.length).toBeGreaterThan(300)
     // The calendar: nothing ahead of the date but hearings.
@@ -274,6 +278,9 @@ describe('lake-michigan-2026-03: every bill existed on the date', () => {
 describe('lake-michigan-2026-03: the team is the Lake Michigan Alliance, in the weeks before the date', () => {
   it('keeps the organization and the roster as they are, and says what is real in place of the old disclaimer', () => {
     expect(seed.slug).toBe('lake-michigan-2026-03')
+    // The seed the slug resolves to, declaring its date so the reset and the demo clock count from it (#1134).
+    expect(DEMO_SEEDS['lake-michigan-2026-03']).toBe(seed)
+    expect(seed.date).toBe(SEED_DATE)
     expect(seed.associationName).toBe(LM_ORG.associationName)
     expect(seed.users).toBe(LM_USERS)
     expect(seed.roles).toBe(LM_ROLES)

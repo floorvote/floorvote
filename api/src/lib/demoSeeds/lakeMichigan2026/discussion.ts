@@ -45,15 +45,15 @@ const atTeam = (roleId: string): string => {
 }
 
 /**
- * One bill's thread, oldest first. Each line is who, the day, the minutes after the seed's
- * time of day (which order a comment against that day's action, a field change, or a reply),
- * and what they wrote. A comment gets its id from its place in the thread: `lm26-c-wi-ab131-4`.
+ * One bill's thread, oldest first. Each line is who, the day, the minutes into the working
+ * day (which order a comment against a field change or a reply, see `on`), and what they
+ * wrote. A comment on the seed's date itself takes no minutes, so each bill has at most one. A comment gets its id from its place in the thread: `lm26-c-wi-ab131-4`.
  */
 type Line = [userId: string, date: string, minutes: number, text: string]
 const thread = (externalId: string, slug: string, lines: Line[]): DemoSeedComment[] =>
   lines.map(([userId, date, minutes, text], i) => ({
     id: `lm26-c-${slug}-${i + 1}`, externalId, userId, content: `<p>${text}</p>`,
-    ...on(date, minutes === 0 ? undefined : minutes),
+    ...on(date, minutes),
   }))
 
 export const LM26_COMMENTS: DemoSeedComment[] = [
@@ -79,15 +79,14 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [JOSH, '2026-03-04', 0, 'The committee hears this March 11 at noon. Moving it to High and taking a Support position.'],
     [DEVON, '2026-03-04', 12, 'I will draft testimony by Monday. The prevention and remediation decals are our main point.'],
     [RENEE, '2026-03-05', 0, 'I will come to Lansing on the 11th and handle any press.'],
-    [DEVON, '2026-03-06', -120, 'First draft of the testimony is in the shared folder. Comments welcome before Monday.'],
+    [DEVON, '2026-03-06', 0, 'First draft of the testimony is in the shared folder. Comments welcome before Monday.'],
   ]),
 
   // MI HB5674: a day old.
   ...thread(BILL.miHb5674, 'mi-hb5674', [
     [JOSH, '2026-03-05', 60, 'Introduced today: changes to the clean drinking water rules for schools and child care centers. Medium for now.'],
     [GRACE, '2026-03-05', 75, 'Same ground as Indiana HB1124 and Wisconsin AB129. Worth reading the three side by side.'],
-    [TREVOR, '2026-03-06', -90, `${atTeam('lm-role-mi')} it went to Government Operations, not a health committee. Do we know anyone there?`],
-    [DEVON, '2026-03-06', -60, 'Not well. I will ask around today.'],
+    [TREVOR, '2026-03-06', 0, `${atTeam('lm-role-mi')} it went to Government Operations, not a health committee. Do we know anyone there?`],
   ]),
 
   // MI SB0771: introduced in January, heard March 3.
@@ -118,8 +117,7 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [TREVOR, '2026-02-27', 20, 'Referred in the Senate to Natural Resources, Veteran and Military Affairs.'],
     [SOFIA, '2026-03-05', 30, 'The Senate committee took executive action today. Waiting on the report.'],
     // The March 11 Joint Finance session is on the calendar, and nobody here names it: the bill was not
-    // referred to Joint Finance until March 10.
-    [TREVOR, '2026-03-06', -45, 'Still waiting on the committee report from yesterday. I will post it here when it is out.'],
+    // referred to Joint Finance until March 10. Nobody has reacted to the March 6 committee report yet either.
   ]),
 
   // WI SB56: law since July 2025.
@@ -169,8 +167,8 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [MARINA, '2026-03-04', 30, 'Re-assigned to Local Government.'],
     // Nor does anyone name its March 11 hearing: the record does not say when that was posted.
     [PAUL, '2026-03-05', 0, 'Now that it has a committee, I am watching the Local Government notices for a hearing date.'],
-    [MARINA, '2026-03-06', -150, 'I will file our witness slip in support as soon as a hearing is posted.'],
-    [VARSHA, '2026-03-06', -140, 'Thank you. I will plan to be in Springfield for it.'],
+    [MARINA, '2026-03-05', 20, 'I will file our witness slip in support as soon as a hearing is posted.'],
+    [VARSHA, '2026-03-06', 0, 'Thank you, Marina. I will plan to be in Springfield for the hearing.'],
   ]),
 
   // IN HB1124: referred in January and never heard.
@@ -252,8 +250,8 @@ export const LM26_MENTIONS: DemoSeedMention[] = LM26_COMMENTS.flatMap(c =>
   }))
 
 // ── Reactions ────────────────────────────────────────────────────────────────
-// A reaction lands after its comment: the same day when the comment has no minutes or is
-// earlier in the day, otherwise the next weekday.
+// A reaction has no minutes, so it sits at the start of its day. It lands on the weekday after
+// its comment, or the same day for a comment on the seed's date.
 const DAY = 86400_000
 const weekdayAfter = (daysAgo: number): number => {
   let d = daysAgo - 1
@@ -276,7 +274,6 @@ export const LM26_REACTIONS: DemoSeedReaction[] = [
   ...reactions('in-sb0006-8', [[GRACE, '🙏']]),
   ...reactions('wi-ab131-4', [[TREVOR, '🎉'], [VARSHA, '🎉'], [NINA, '🎉'], [JOSH, '👍']]),
   ...reactions('wi-ab131-5', [[SOFIA, '👍']]),
-  ...reactions('wi-ab131-9', [[SOFIA, '👀']]),
   ...reactions('mi-sb0771-5', [[KAREN, '👍'], [DEVON, '👍'], [SOFIA, '👍'], [VARSHA, '👍']]),
   ...reactions('mi-sb0771-6', [[JOSH, '❤️']]),
   ...reactions('mi-hb5308-3', [[DEVON, '👍'], [KAREN, '👍']]),

@@ -1,6 +1,7 @@
 /**
  * The dated Lake Michigan seed's "today": the calendar day this demo is set on.
  *
+ * It is the seed's `date` (the Demo date), which the reset and the demo clock count from.
  * The seed format says when in days (`daysAgo`, `offsetDays`), so this seed's rows mean
  * days before or after this date, and the helpers below let the seed's source name the
  * real day instead: `on('2026-02-19')` is the row's `daysAgo: 15`. A reviewer checking a
@@ -19,6 +20,24 @@ const utcMidnight = (date: string): number => {
 export const daysBefore = (date: string): number =>
   Math.round((utcMidnight(LAKE_MICHIGAN_2026_03_DATE) - utcMidnight(date)) / DAY)
 
-/** When a seeded row happened: `date`, and for ordering within the day, minutes after the seed's time of day. */
-export const on = (date: string, minutes?: number): { daysAgo: number; minutesLater?: number } =>
-  ({ daysAgo: daysBefore(date), ...(minutes !== undefined ? { minutesLater: minutes } : {}) })
+/** When the team's day starts, in minutes after midnight: 9:00 in the seed's time zone. */
+const WORKDAY_START = 9 * 60
+
+/**
+ * When a row the team wrote happened: `date`, at `minutes` into the working day.
+ *
+ * The reset counts from the start of the seed's date in its time zone (lib/demoClock.ts), so a
+ * row with no minutes sits at midnight. That is where the legislative events are, and it puts
+ * the team's rows after the action they are about. A row on the date itself takes no minutes:
+ * the demo's now is the real time of day, and a visitor early in the morning would otherwise
+ * see it in the future.
+ */
+export const on = (date: string, minutes = 0): { daysAgo: number; minutesLater?: number } => {
+  const daysAgo = daysBefore(date)
+  if (minutes < 0) throw new Error(`${date}: negative minutes would land on the day before`)
+  if (daysAgo === 0) {
+    if (minutes !== 0) throw new Error(`${date}: a row on the seed's date takes no minutes`)
+    return { daysAgo }
+  }
+  return { daysAgo, minutesLater: WORKDAY_START + minutes }
+}

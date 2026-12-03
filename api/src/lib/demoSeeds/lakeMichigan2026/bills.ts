@@ -246,13 +246,13 @@ const hearing = (
   externalId: string, slug: string, date: string, time: string, location: string, description: string,
 ): DemoSeedCalendarEvent => ({
   id: `lm26-hearing-${slug}-${date}`, externalId, source: 'hearing',
-  offsetDays: -daysBefore(date), time: `${time}:00`, location, description,
+  offsetDays: 0 - daysBefore(date), time: `${time}:00`, location, description,
 })
 const teamEvent = (
   id: string, date: string, time: string | null, location: string | null, description: string, externalId: string | null = null,
 ): DemoSeedCalendarEvent => ({
   id: `lm26-event-${id}`, externalId, source: 'custom',
-  offsetDays: -daysBefore(date), time: time === null ? null : `${time}:00`, location, description,
+  offsetDays: 0 - daysBefore(date), time: time === null ? null : `${time}:00`, location, description,
 })
 
 const WI_SENATE_NR = 'Senate Natural Resources, Veteran and Military Affairs'
