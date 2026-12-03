@@ -1,5 +1,6 @@
 import { createBrowserRouter, createRoutesFromElements, RouterProvider, Route, Navigate, Outlet, useLocation, useMatches } from 'react-router-dom'
-import { color, fontSize } from './styles/tokens'
+import { color, fontSize, fontWeight } from './styles/tokens'
+import { PRODUCT_SITE_NAME, PRODUCT_SITE_URL } from '../../shared/brand'
 import { AuthProvider } from './context/AuthContext'
 import { DemoProvider, useDemo } from './context/DemoContext'
 import { NotificationsProvider } from './context/NotificationsContext'
@@ -70,7 +71,11 @@ export function DemoBanner() {
       color: color.linkBlue,
       flexShrink: 0,
     }}>
-      <span>{text}</span>
+      <span>
+        <span>{text}</span>
+        {' '}Learn more at{' '}
+        <a href={PRODUCT_SITE_URL} style={{ color: 'inherit', fontWeight: fontWeight.semibold, textDecoration: 'underline' }}>{PRODUCT_SITE_NAME}</a>.
+      </span>
       <button
         onClick={dismiss}
         style={{ background: 'none', border: 'none', color: color.linkBlue, cursor: 'pointer', padding: '0 4px', fontSize: fontSize.lg, lineHeight: 1 }}

@@ -8,6 +8,15 @@
  */
 export const PRODUCT_NAME = 'FloorVote'
 
+/**
+ * The project's own site, which a demo's banner links back to. It is the
+ * product's address, not the operator's, so it stays the same on every deployment.
+ */
+export const PRODUCT_SITE_URL = 'https://floorvote.org'
+
+/** The site's address as the banner shows it, camel-cased like "Congress.gov". */
+export const PRODUCT_SITE_NAME = 'FloorVote.org'
+
 export const PRODUCT_NAME_WORDMARK = { primary: 'Floor', accent: 'Vote' } as const
 
 /**
