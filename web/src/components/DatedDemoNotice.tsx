@@ -8,32 +8,16 @@ import { useConfig } from '../context/ConfigContext'
 import { useIsBreakpoint } from '../hooks/use-is-breakpoint'
 import { formatLongDate, formatShortDate } from '../lib/calendarDate'
 import { demoOrgName } from '../lib/demoDate'
+import { demoSnapshotKey, rememberWelcomeClosed, welcomeSeenRecently } from '../lib/demoWelcomeSeen'
 import { DEFAULT_ORG_NOUN, titleCase } from '../lib/orgNoun'
 import { Dialog } from './ui/Dialog'
 
 // What a dated demo (#1132) shows in place of the dismissible banner: a welcome
-// screen, once per browser, and a marker that stays. App.tsx renders this only
-// when the instance is a demo and config carries a demo date.
-
-// Per browser, not per session: the welcome should not come back on every
-// visit. A demo reset does not clear it.
-const SEEN_KEY = 'floorvote:demo:welcomeSeen'
-
-function welcomeSeen(): boolean {
-  try {
-    return localStorage.getItem(SEEN_KEY) === 'true'
-  } catch {
-    return false
-  }
-}
-
-function rememberWelcomeSeen(): void {
-  try {
-    localStorage.setItem(SEEN_KEY, 'true')
-  } catch {
-    // Storage is off (private browsing): the welcome shows again next visit.
-  }
-}
+// screen and a marker that stays. The welcome opens on a first visit, again 7
+// days after the visitor last closed it, again for a new snapshot
+// (lib/demoWelcomeSeen.ts), and whenever the visitor presses the marker.
+// App.tsx renders this only when the instance is a demo and config carries a
+// demo date.
 
 // The word "Demo" as the marker and the welcome both show it, so the strip
 // reads as the same thing the welcome introduced.
@@ -48,19 +32,22 @@ const DEMO_LABEL: CSSProperties = {
 
 export function DatedDemoNotice({ demoDate }: { demoDate: string }) {
   const { user } = useAuth()
-  const [seen, setSeen] = useState(welcomeSeen)
+  const { config } = useConfig()
+  const snapshot = demoSnapshotKey(demoDate, config)
+  // Read once, when the page loads. Date.now(), not the display clock: see lib/demoWelcomeSeen.ts.
+  const [open, setOpen] = useState(() => !welcomeSeenRecently(snapshot, Date.now()))
   const date = formatLongDate(demoDate)
 
   function closeWelcome() {
-    rememberWelcomeSeen()
-    setSeen(true)
+    rememberWelcomeClosed(snapshot, Date.now())
+    setOpen(false)
   }
 
   return (
     <>
-      <DemoMarker name={user?.name} demoDate={demoDate} />
+      <DemoMarker name={user?.name} demoDate={demoDate} onOpenWelcome={() => setOpen(true)} />
       {/* Waits for the signed-in member, so the welcome never opens without a name. */}
-      {!seen && user && <DemoWelcome name={user.name} title={user.title} date={date} onClose={closeWelcome} />}
+      {open && user && <DemoWelcome name={user.name} title={user.title} date={date} onClose={closeWelcome} />}
     </>
   )
 }
@@ -70,16 +57,31 @@ export function DatedDemoNotice({ demoDate }: { demoDate: string }) {
  * the banner does, so it is in view on every page without covering a control,
  * and the scroll containers below it keep their own sticky headers. Honey with
  * navy text: the one fill the page uses for no surface of its own, in either
- * color mode. No live region and no control: it is read once, in place.
+ * color mode. It is one button that reopens the welcome, with no way to remove
+ * it, and no live region: it is read once, in place.
  */
-function DemoMarker({ name, demoDate }: { name: string | undefined; demoDate: string }) {
+function DemoMarker({ name, demoDate, onOpenWelcome }: { name: string | undefined; demoDate: string; onOpenWelcome: () => void }) {
   const narrow = useIsBreakpoint('max', 768)
+  const viewing = name ? `Viewing as ${name}. ` : ''
+  // A phone's one line has room for the short form only.
+  const record = narrow ? `Record as of ${formatShortDate(demoDate)}.` : `Legislative record as of ${formatLongDate(demoDate)}.`
   return (
-    <div
+    <button
+      type="button"
+      className="demo-marker"
       data-testid="demo-marker"
+      onClick={onOpenWelcome}
+      // The visible words, then what pressing it does. The long form either way.
+      aria-label={`Demo. ${viewing}Legislative record as of ${formatLongDate(demoDate)}. About this demo`}
+      title="About this demo"
       style={{
         background: color.accentAmber,
         color: color.brandNavy,
+        border: 'none',
+        margin: 0,
+        width: '100%',
+        fontFamily: 'inherit',
+        cursor: 'pointer',
         padding: narrow ? '5px 8px' : '6px 16px',
         display: 'flex',
         flexWrap: 'wrap',
@@ -93,12 +95,8 @@ function DemoMarker({ name, demoDate }: { name: string | undefined; demoDate: st
       }}
     >
       <span style={DEMO_LABEL}>Demo</span>
-      <span>
-        {name && <>Viewing as {name}. </>}
-        {/* A phone's one line has room for the short form only. */}
-        {narrow ? `Record as of ${formatShortDate(demoDate)}.` : `Legislative record as of ${formatLongDate(demoDate)}.`}
-      </span>
-    </div>
+      <span className="demo-marker-text">{viewing}{record}</span>
+    </button>
   )
 }
 

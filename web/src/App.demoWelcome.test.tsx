@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { fireEvent, render, screen, within, cleanup } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { color as lightColor } from '../../shared/tokens'
@@ -31,16 +32,29 @@ function renderSlot(config: Record<string, unknown> | null, container?: HTMLElem
   return render(<ConfigContext.Provider value={value}><DemoBanner /></ConfigContext.Provider>, container ? { container } : undefined)
 }
 
+// What identifies DATED's snapshot in the stored record: its demo date and organization.
+const SNAPSHOT = '2025-11-20|Demo — Great Plains Compact'
+const DAY = 86_400_000
+const NOW = Date.parse('2026-12-03T15:00:00Z')
+
+/** Record that this browser closed the welcome for a snapshot, `daysAgo` real days ago. */
+function markSeen(daysAgo = 0, snapshot = SNAPSHOT) {
+  localStorage.setItem(SEEN_KEY, JSON.stringify({ snapshot, closedAt: Date.now() - daysAgo * DAY }))
+}
+
 const marker = () => screen.queryByTestId('demo-marker')
 const welcome = () => screen.queryByRole('dialog')
 
 beforeEach(() => {
+  // Only Date is faked, so the real clock's reading is fixed and testing-library's waits still run.
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW })
   localStorage.clear()
   sessionStorage.clear()
   demo.demoMode = true
   auth.user = { name: 'Ada Quill', title: 'Research Lead' }
 })
 afterEach(() => {
+  vi.useRealTimers()
   cleanup()
   document.getElementById('root')?.remove()
 })
@@ -86,7 +100,7 @@ describe('dated demo: the welcome screen', () => {
     const first = renderSlot(DATED)
     fireEvent.click(screen.getByRole('button', { name: 'Start exploring' }))
     expect(welcome()).not.toBeInTheDocument()
-    expect(localStorage.getItem(SEEN_KEY)).toBe('true')
+    expect(JSON.parse(localStorage.getItem(SEEN_KEY)!)).toEqual({ snapshot: SNAPSHOT, closedAt: Date.now() })
     first.unmount()
     sessionStorage.clear() // a new session
     renderSlot(DATED)
@@ -104,7 +118,7 @@ describe('dated demo: the welcome screen', () => {
     expect(welcome()).toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(welcome()).not.toBeInTheDocument()
-    expect(localStorage.getItem(SEEN_KEY)).toBe('true')
+    expect(JSON.parse(localStorage.getItem(SEEN_KEY)!)).toEqual({ snapshot: SNAPSHOT, closedAt: Date.now() })
   })
 
   it('traps focus by making the page behind it inert, then returns focus to where it was', () => {
@@ -126,15 +140,89 @@ describe('dated demo: the welcome screen', () => {
   })
 })
 
+describe('dated demo: when the welcome comes back', () => {
+  it('stays closed for the rest of the week after the visitor closes it', () => {
+    markSeen(6.9)
+    renderSlot(DATED)
+    expect(welcome()).not.toBeInTheDocument()
+    expect(marker()).toBeInTheDocument()
+  })
+
+  it('opens again 7 days after the visitor last closed it', () => {
+    markSeen(7)
+    renderSlot(DATED)
+    expect(welcome()).toBeInTheDocument()
+  })
+
+  it('counts the 7 days from the last close, so closing it again starts the week over', () => {
+    markSeen(8)
+    const first = renderSlot(DATED)
+    fireEvent.click(screen.getByRole('button', { name: 'Start exploring' }))
+    first.unmount()
+    vi.setSystemTime(NOW + 6 * DAY)
+    renderSlot(DATED)
+    expect(welcome()).not.toBeInTheDocument()
+  })
+
+  it('counts real days, though the demo\'s own today never moves', () => {
+    // demoOffsetDays grows by one each real day, so the display clock stays on the demo date.
+    markSeen()
+    const first = renderSlot({ ...DATED, demoOffsetDays: 378 })
+    expect(welcome()).not.toBeInTheDocument()
+    first.unmount()
+    vi.setSystemTime(NOW + 7 * DAY)
+    renderSlot({ ...DATED, demoOffsetDays: 385 })
+    expect(welcome()).toBeInTheDocument()
+  })
+
+  it('opens again for everyone when the snapshot has a new demo date', () => {
+    markSeen()
+    renderSlot({ ...DATED, demoDate: '2026-02-12' })
+    expect(welcome()).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Start exploring' }))
+    expect(JSON.parse(localStorage.getItem(SEEN_KEY)!).snapshot).toBe('2026-02-12|Demo — Great Plains Compact')
+  })
+
+  it('opens again when the snapshot is of a different organization', () => {
+    markSeen()
+    renderSlot({ ...DATED, associationName: 'Demo — Ozark Rivers League' })
+    expect(welcome()).toBeInTheDocument()
+  })
+
+  it('does not open again just because the demo reset', () => {
+    markSeen(1)
+    renderSlot({ ...DATED, demoResetAt: '2026-12-03T12:00:00.000Z' })
+    expect(welcome()).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['the old format', 'true'],
+    ['not JSON', '{snapshot'],
+    ['JSON null', 'null'],
+    ['a bare number', '1796310000000'],
+    ['an array', '[]'],
+    ['no close time', JSON.stringify({ snapshot: SNAPSHOT })],
+    ['a close time that is not a number', JSON.stringify({ snapshot: SNAPSHOT, closedAt: 'yesterday' })],
+    ['a close time that is not finite', '{"snapshot":"' + SNAPSHOT + '","closedAt":1e999}'],
+    ['a close time in the future', JSON.stringify({ snapshot: SNAPSHOT, closedAt: NOW + DAY })],
+    ['no snapshot', JSON.stringify({ closedAt: NOW })],
+  ])('treats a stored value that is %s as not seen, without throwing', (_what, stored) => {
+    localStorage.setItem(SEEN_KEY, stored)
+    renderSlot(DATED)
+    expect(welcome()).toBeInTheDocument()
+    expect(marker()).toBeInTheDocument()
+  })
+})
+
 describe('dated demo: the marker', () => {
   it('shows one line naming the demo, the persona, and the date of the legislative record', () => {
-    localStorage.setItem(SEEN_KEY, 'true')
+    markSeen()
     renderSlot(DATED)
     expect(marker()).toHaveTextContent(/^Demo\s*Viewing as Ada Quill\. Legislative record as of November 20, 2025\.$/)
   })
 
   it('shortens to fit one line on a phone, keeping the persona and the date', () => {
-    localStorage.setItem(SEEN_KEY, 'true')
+    markSeen()
     const wide = window.matchMedia
     window.matchMedia = ((query: string) => ({ ...wide(query), matches: true })) as typeof window.matchMedia
     try {
@@ -151,23 +239,59 @@ describe('dated demo: the marker', () => {
     expect(marker()).toBeInTheDocument()
   })
 
-  it('has no dismiss control, or any control at all', () => {
-    localStorage.setItem(SEEN_KEY, 'true')
-    renderSlot(DATED)
-    expect(marker()).toBeInTheDocument()
+  it('has no dismiss control: it is one button, and nothing in or around it removes it', () => {
+    markSeen()
+    const { container } = renderSlot(DATED)
+    expect(within(container).getAllByRole('button')).toEqual([marker()])
     expect(within(marker()!).queryByRole('button')).not.toBeInTheDocument()
     expect(within(marker()!).queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /dismiss|close|hide/i })).not.toBeInTheDocument()
+  })
+
+  it('is a real button whose name says what it shows and what it does', () => {
+    markSeen()
+    renderSlot(DATED)
+    const button = screen.getByRole('button', { name: 'Demo. Viewing as Ada Quill. Legislative record as of November 20, 2025. About this demo' })
+    expect(button).toBe(marker())
+    expect(button.tagName).toBe('BUTTON')
+    expect(button).toHaveAttribute('type', 'button')
+  })
+
+  it('reopens the welcome when clicked, and is still there after it closes again', () => {
+    markSeen()
+    renderSlot(DATED)
+    expect(welcome()).not.toBeInTheDocument()
+    fireEvent.click(marker()!)
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Welcome to the FloorVote demo')
+    fireEvent.click(screen.getByRole('button', { name: 'Start exploring' }))
+    expect(welcome()).not.toBeInTheDocument()
+    expect(marker()).toBeInTheDocument()
+  })
+
+  it('reopens the welcome from the keyboard and takes focus back when it closes', async () => {
+    markSeen()
+    renderSlot(DATED)
+    const user = userEvent.setup()
+    await user.tab()
+    expect(marker()).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(welcome()).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(welcome()).not.toBeInTheDocument()
+    expect(marker()).toHaveFocus()
+    await user.keyboard(' ')
+    expect(welcome()).toBeInTheDocument()
   })
 
   it('stays when the old banner was dismissed in this session', () => {
-    localStorage.setItem(SEEN_KEY, 'true')
+    markSeen()
     sessionStorage.setItem('demo-banner-dismissed', 'true')
     renderSlot(DATED)
     expect(marker()).toBeInTheDocument()
   })
 
   it('is not a live region, so a screen reader does not announce it again on every page', () => {
-    localStorage.setItem(SEEN_KEY, 'true')
+    markSeen()
     renderSlot(DATED)
     expect(marker()).toBeInTheDocument()
     const el = marker()!
@@ -178,14 +302,14 @@ describe('dated demo: the marker', () => {
   })
 
   it('replaces the dismissible banner', () => {
-    localStorage.setItem(SEEN_KEY, 'true')
+    markSeen()
     renderSlot(DATED)
     expect(screen.queryByText('This is a demo.')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /dismiss/i })).not.toBeInTheDocument()
   })
 
   it('reads at AA contrast in both color modes, on a fill the page does not use for its own surfaces', () => {
-    localStorage.setItem(SEEN_KEY, 'true')
+    markSeen()
     renderSlot(DATED)
     expect(marker()).toBeInTheDocument()
     const el = marker()!
