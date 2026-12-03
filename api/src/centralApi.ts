@@ -5,6 +5,7 @@ import { eq, desc } from 'drizzle-orm'
 import { computeEngagementSnapshot, type EngagementSnapshot } from './lib/engagementSnapshot'
 import { refreshMetadata } from './lib/refreshMetadata'
 import { demoResetAndSeed } from './lib/demoResetAndSeed'
+import { freezeDemoBills, type DemoFreezeResult } from './lib/demoFreeze'
 import { registerWithCentral } from './cron/sync'
 import { runDigest } from './lib/digest'
 import { sendSampleEmail, isSampleEmailType, type SampleSendResult } from './lib/sampleEmails'
@@ -31,6 +32,11 @@ export class CentralApi extends WorkerEntrypoint<Env> {
 
   async demoReset(): Promise<{ ok: boolean; billsSeeded: boolean }> {
     return demoResetAndSeed(this.env)
+  }
+
+  /** Freeze a dated demo's bills at its date. Throws on any other instance: `freezeDemoBills` decides, not the caller. */
+  async demoFreeze(): Promise<DemoFreezeResult> {
+    return freezeDemoBills(this.env)
   }
 
   async runDigestNow(): Promise<{ ok: boolean; recipients: number; sent: number; failed: number }> {
