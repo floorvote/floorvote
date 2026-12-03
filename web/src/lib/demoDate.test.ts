@@ -16,6 +16,18 @@ describe('demoDateOf', () => {
   })
 })
 
+describe('demoDateOf with an impossible day', () => {
+  it('is null for a well-shaped date that is not on the calendar', () => {
+    expect(demoDateOf({ demoDate: '2026-13-45' })).toBeNull()
+    expect(demoDateOf({ demoDate: '2026-02-30' })).toBeNull()
+    expect(demoDateOf({ demoDate: '2026-00-10' })).toBeNull()
+  })
+
+  it('keeps a leap day', () => {
+    expect(demoDateOf({ demoDate: '2028-02-29' })).toBe('2028-02-29')
+  })
+})
+
 describe('demoOrgName', () => {
   it('drops the "Demo — " prefix the reset puts on the organization name', () => {
     expect(demoOrgName('Demo — Lake Michigan Alliance')).toBe('Lake Michigan Alliance')

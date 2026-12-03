@@ -113,13 +113,21 @@ function DemoWelcome({ name, title, date, onClose }: { name: string; title: stri
   const row: CSSProperties = { display: 'grid', gridTemplateColumns: '84px 1fr', gap: 12, padding: '10px 0', borderTop: `1px solid ${color.borderDefault}` }
 
   return (
-    <Dialog onClose={onClose} labelledBy="demo-welcome-title" initialFocus={startRef} cardStyle={{ width: 500, padding: 28 }}>
+    <Dialog
+      onClose={onClose}
+      labelledBy="demo-welcome-title"
+      describedBy="demo-welcome-body"
+      initialFocus={startRef}
+      // A short screen scrolls inside the card, so the button is always reachable.
+      cardStyle={{ width: 556, padding: 28, maxHeight: 'calc(100vh - 32px)', overflowY: 'auto', boxSizing: 'border-box' }}
+    >
       <div style={{ fontSize: fontSize.sm, marginBottom: 14 }}>
         <span style={DEMO_LABEL} aria-hidden="true">Demo</span>
       </div>
       <h2 id="demo-welcome-title" style={{ fontSize: fontSize.xxl, fontWeight: fontWeight.bold, color: color.textPrimary, margin: '0 0 10px' }}>
         Welcome to the {PRODUCT_NAME} demo
       </h2>
+      <div id="demo-welcome-body">
       <p style={{ fontSize: fontSize.base, lineHeight: 1.5, color: color.textPrimary, margin: '0 0 18px' }}>
         You are exploring as {name}{title ? `, ${title}` : ''} at the fictional {org}.
       </p>
@@ -137,6 +145,7 @@ function DemoWelcome({ name, title, date, onClose }: { name: string; title: stri
           <dd style={DETAIL}>Anything you change resets every few hours.</dd>
         </div>
       </dl>
+      </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button
           ref={startRef}

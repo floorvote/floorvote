@@ -55,6 +55,19 @@ describe('dated demo: the welcome screen', () => {
     expect(dialog).toHaveTextContent('Anything you change resets every few hours.')
   })
 
+  it('describes itself to a screen reader with its body copy', () => {
+    renderSlot(DATED)
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveAccessibleDescription(/You are exploring as Ada Quill, Research Lead at the fictional Great Plains Compact\..*Anything you change resets every few hours\./)
+  })
+
+  it('scrolls inside the card on a short screen, so the button stays reachable', () => {
+    renderSlot(DATED)
+    const card = screen.getByRole('dialog')
+    expect(card.style.maxHeight).toBe('calc(100vh - 32px)')
+    expect(card.style.overflowY).toBe('auto')
+  })
+
   it('leaves the title out when the persona has none', () => {
     auth.user = { name: 'Ada Quill', title: null }
     renderSlot(DATED)
@@ -196,6 +209,16 @@ describe('undated demo: today\'s banner, unchanged', () => {
     expect(screen.queryByText('This is a demo.')).not.toBeInTheDocument()
     expect(sessionStorage.getItem('demo-banner-dismissed')).toBe('true')
     expect(localStorage.length).toBe(0)
+  })
+})
+
+describe('a demo whose date is not a real calendar day', () => {
+  it('falls back to the banner and shows neither new element', () => {
+    renderSlot({ ...UNDATED, demoDate: '2026-13-45' })
+    expect(screen.getByText('This is a demo.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /dismiss/i })).toBeInTheDocument()
+    expect(welcome()).not.toBeInTheDocument()
+    expect(marker()).not.toBeInTheDocument()
   })
 })
 
