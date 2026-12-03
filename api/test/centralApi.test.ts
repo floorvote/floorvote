@@ -86,6 +86,17 @@ describe('CentralApi.demoFreeze()', () => {
     expect(await stored()).toEqual([])
   })
 
+  it('takes the number of rounds a slice is, and says it is not done while bills are left', async () => {
+    for (let i = 0; i < 100; i++) await seedBill({ id: `bill-${String(i).padStart(3, '0')}`, externalId: `bill:${i + 1}`, state: 'MI', billNumber: `HB ${i + 1}`, lastActionDate: '2026-03-10' })
+    stubFetch(async (url) => url.endsWith('/api/bills/status-as-of')
+      ? new Response(JSON.stringify({ date: '2026-03-06', byId: {} }), { status: 200 })
+      : new Response('{}', { status: 200 }))
+    const entry = new CentralApi(createExecutionContext(), { ...env, ...central, DEMO_MODE: 'true', DEMO_SEED: 'lake-michigan-2026-03' } as any)
+    expect(await entry.demoFreeze({ rounds: 1 })).toMatchObject({ done: false, bills: 90 })
+    expect(await entry.demoFreeze({ rounds: 1 })).toMatchObject({ done: false, bills: 100 })
+    expect(await entry.demoFreeze({ rounds: 1 })).toMatchObject({ done: true, bills: 100 })
+  })
+
   it.each([
     ['a normal instance', {}],
     ['a demo whose seed has no date', { DEMO_MODE: 'true', DEMO_SEED: 'lake-michigan' }],

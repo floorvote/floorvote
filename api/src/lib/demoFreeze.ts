@@ -27,8 +27,12 @@ import type { AppDb, Env } from '../types'
  *
  * It never guesses. A bill whose status on the cutoff central can't give (a
  * federal bill whose status changed since: central keeps no dated status
- * events for GovInfo) is left whole and named in the result, as is a bill with
- * no dated action. AI summaries are never touched: one written from a text
+ * events for GovInfo, or a Wisconsin bill vetoed since) is deleted like one
+ * introduced later and counted as `unresolvedDropped`, since a demo bill
+ * showing a later status is worse than a missing one. Not when the seed
+ * tracks it or a person's work hangs off it (`protectedBills`): that bill is
+ * kept whole and named by id in `unresolvedProtected`, for the seed to be fixed.
+ * A bill central doesn't hold, or has no dated action for, is left whole. AI summaries are never touched: one written from a text
  * dated after the cutoff is counted, and regenerating it is the owner's call.
  *
  * It asks central two things about each bill (`POST /bills/status-as-of`):
@@ -51,12 +55,34 @@ import type { AppDb, Env } from '../types'
  * gone. It refuses to run anywhere `demoCutoffDate` gives no date, which is
  * every instance but a dated demo.
  *
- * D1 allows a Worker 1,000 queries an invocation and counts a batch as one, so
- * a round costs three however many bills it rewrites.
+ * One call does a slice, not the whole set (2,125 bills took 5.9 s, which is
+ * about 0.25 s a round). A round costs three D1 queries and one call to central
+ * however many bills it rewrites, and a Worker invocation may make 1,000 of
+ * those, so the whole set in one call stops at about 22,000 bills even before
+ * the regrouping a deletion costs. A request on the demo's own domain also gets
+ * 100 seconds before Cloudflare answers 524. So a call takes `rounds` rounds
+ * (SLICE_ROUNDS unless it asks for fewer or more, up to MAX_SLICE_ROUNDS),
+ * writes where it stopped, and says whether it is done; the caller calls again
+ * until it is. The cursor and the running counts live in one `association_config`
+ * row (`DEMO_FREEZE_PROGRESS_KEY`) that is written in each round's own
+ * transaction, so a call that dies resumes from its last whole round and the
+ * counts never count a round twice.
+ *
+ * The instance is marked frozen (`DEMO_FREEZE_KEY`) only when the last slice
+ * finds no bill left, in the same transaction that clears the progress row. A
+ * freeze under way already drops deliveries, as `demoBillsFrozen` reads either
+ * row, so no delivery rewrites a bill behind the cursor. Once marked, a call
+ * starts a new pass from the first bill, which finds nothing to change.
  */
 
-/** The association_config row that marks a dated demo's bills frozen. Its value is the cutoff. */
+/** The association_config row that marks a dated demo's bills frozen, written when every bill is done. Its value is the cutoff. */
 export const DEMO_FREEZE_KEY = 'demo_bills_frozen'
+
+/**
+ * The association_config row a freeze under way keeps: where it stopped and what it has done so far, as JSON.
+ * Absent before a freeze starts and after one is done.
+ */
+export const DEMO_FREEZE_PROGRESS_KEY = 'demo_freeze_progress'
 
 /**
  * The association_config row naming the companion groups that lost a bill and
@@ -68,24 +94,64 @@ const REGROUP_KEY = 'demo_freeze_regroup'
 const CHUNK = 90
 /** Groups recomputed between two writes of what is left to recompute. */
 const REGROUP_CHUNK = 20
+/** Rounds a call takes when it doesn't say: 25 rounds of 90 bills, about 6 s and 100 queries at the measured pace. */
+export const SLICE_ROUNDS = 25
+/** The most rounds a call may take, so no request asks for more than a Worker invocation can do. */
+export const MAX_SLICE_ROUNDS = 50
+
+export type DemoFreezeOptions = {
+  /** Rounds of bills this call takes (a whole number from 1 to MAX_SLICE_ROUNDS). Default SLICE_ROUNDS. */
+  rounds?: number
+}
+
+/** What a freeze has done so far, over every call of the pass, and where it stopped. */
+type Progress = {
+  /** The id of the last bill a whole round covered: the next call starts after it. Empty before the first round. */
+  after: string
+  bills: number
+  deleted: number
+  trimmed: number
+  unchanged: number
+  unresolved: Array<{ state: string; billNumber: string }>
+  unresolvedDropped: number
+  unresolvedProtected: ProtectedBill[]
+  undated: number
+}
+
+/** An unresolved bill the step kept because the seed tracks it or a person's work hangs off it. */
+export type ProtectedBill = { id: string; state: string; billNumber: string }
 
 export type DemoFreezeResult = {
   /** The day the bills were frozen at (YYYY-MM-DD). */
   cutoff: string
-  /** Central bills this run looked at, the deleted ones included. */
+  /** Whether every bill is done and the instance is marked frozen. When false, call again. */
+  done: boolean
+  /** The id of the last bill done so far, or null before the first. Only for watching a freeze move. */
+  cursor: string | null
+  /** Central bills looked at so far in this pass, over every call, the deleted ones included. */
   bills: number
   /** Bills introduced after the cutoff, deleted with their dependent rows. */
   deleted: number
-  /** Bills whose status, last action, history, or texts this run cut back. */
+  /** Bills whose status, last action, history, or texts this pass cut back. */
   trimmed: number
   /** Bills already as they were on the cutoff. */
   unchanged: number
-  /** Bills left whole because central couldn't give their status on the cutoff, or doesn't hold them. */
+  /** Bills left whole because central doesn't hold them, or couldn't give their status on the cutoff and the bill is protected (below). */
   unresolved: Array<{ state: string; billNumber: string }>
+  /**
+   * Bills deleted, with everything that hangs off them, because central couldn't give their status on the cutoff:
+   * a bill showing a later status is worse in a demo than a missing one. Counted apart from `deleted`.
+   */
+  unresolvedDropped: number
+  /**
+   * Bills central couldn't place that were kept: the seed gives them a priority, or they carry a comment, vote,
+   * position, note, field value, or calendar entry. The seed or the content needs changing, so they are named by id.
+   */
+  unresolvedProtected: ProtectedBill[]
   /** Bills left whole because central has no dated action to place them by. */
   undated: number
-  /** Kept bills whose AI summary was written from a text that isn't among their texts dated on or before the cutoff. */
-  summariesFromLaterText: number
+  /** Kept bills whose AI summary was written from a text that isn't among their texts dated on or before the cutoff. Null until done. */
+  summariesFromLaterText: number | null
 }
 
 type Held = { status: string; statusStage: string | null; statusRank: number; statusDate: string }
@@ -99,56 +165,74 @@ const dayOf = (value: unknown): string | null => typeof value === 'string' && DA
 
 /**
  * Whether this instance has stopped taking bill deliveries: a dated demo whose
- * bills were frozen. False, without reading anything, on every other instance.
+ * bills were frozen, or are being. False, without reading anything, on every
+ * other instance.
  */
 export async function demoBillsFrozen(env: Pick<Env, 'DEMO_MODE' | 'DEMO_SEED'>, db: AppDb): Promise<boolean> {
   if (!demoCutoffDate(env)) return false
-  const row = await db.select({ key: associationConfig.key }).from(associationConfig).where(eq(associationConfig.key, DEMO_FREEZE_KEY)).get()
+  const row = await db.select({ key: associationConfig.key }).from(associationConfig)
+    .where(inArray(associationConfig.key, [DEMO_FREEZE_KEY, DEMO_FREEZE_PROGRESS_KEY])).get()
   return !!row
 }
 
-export async function freezeDemoBills(env: Env): Promise<DemoFreezeResult> {
+export async function freezeDemoBills(env: Env, options: DemoFreezeOptions = {}): Promise<DemoFreezeResult> {
   // Intrinsic guard, as demoResetAndSeed has: this deletes bills, and every caller reaches it through here.
   const cutoff = demoCutoffDate(env)
   if (!cutoff) throw new Error('not a dated demo: only a demo whose seed declares a date freezes its bills')
   const db = getDb(env.DB)
+  const asked = Math.floor(Number(options.rounds ?? SLICE_ROUNDS))
+  const maxRounds = Math.min(MAX_SLICE_ROUNDS, Math.max(1, Number.isFinite(asked) ? asked : SLICE_ROUNDS))
 
-  // Marked first, so no delivery rewrites a bill this run has already been past.
-  const marker = JSON.stringify(cutoff)
-  await db.insert(associationConfig).values({ key: DEMO_FREEZE_KEY, value: marker })
-    .onConflictDoUpdate({ target: associationConfig.key, set: { value: marker } })
+  // Deliveries stop from the first call: the progress row counts, so no delivery rewrites a bill this pass has been past.
+  const progress = await readProgress(db) ?? await startProgress(db)
 
-  // The groups an earlier run broke and failed before recomputing.
+  // The groups an earlier round or run broke and failed before recomputing.
   await regroup(db, await groupsToRecompute(db))
 
-  const result: DemoFreezeResult = { cutoff, bills: 0, deleted: 0, trimmed: 0, unchanged: 0, unresolved: [], undated: 0, summariesFromLaterText: 0 }
-  let after = ''
-  for (;;) {
+  let rounds = 0
+  let finished = false
+  while (rounds < maxRounds) {
     const rows = await db.select({
       id: bills.id, externalId: bills.externalId, state: bills.state, billNumber: bills.billNumber,
       status: bills.status, statusStage: bills.statusStage, statusRank: bills.statusRank,
       lastAction: bills.lastAction, lastActionDate: bills.lastActionDate, history: bills.history,
       textR2Key: bills.textR2Key, groupKey: bills.groupKey,
     }).from(bills)
-      .where(and(eq(bills.isDraft, false), isNotNull(bills.externalId), gt(bills.id, after)))
+      .where(and(eq(bills.isDraft, false), isNotNull(bills.externalId), gt(bills.id, progress.after)))
       .orderBy(bills.id).limit(CHUNK).all()
-    if (rows.length === 0) break
-    after = rows[rows.length - 1].id
+    if (rows.length === 0) {
+      finished = true
+      break
+    }
+    rounds++
+    const round = { bills: 0, deleted: 0, trimmed: 0, unchanged: 0, undated: 0, unresolvedDropped: 0, unresolved: [] as Progress['unresolved'], unresolvedProtected: [] as ProtectedBill[] }
 
     const central = rows.filter(row => isHandle(row.externalId))
-    result.bills += central.length
+    round.bills = central.length
     const asOf = central.length > 0 ? await standingOn(env, central.map(r => r.externalId!), cutoff) : new Map<number, AsOf>()
 
     const introducedLater: typeof rows = []
+    const cannotPlace: typeof rows = []
     const kept: Array<{ row: (typeof rows)[number]; history: HistoryEntry[]; held: Held }> = []
     for (const row of central) {
       const answer = asOf.get(parseHandle(row.externalId)!)
       if (answer?.introducedAfter === true) introducedLater.push(row)
       // Nothing places the bill: central has no dated action for it.
-      else if (answer && answer.introducedAfter === null) result.undated++
+      else if (answer && answer.introducedAfter === null) round.undated++
       // Central doesn't hold the bill, or can't say what its status was.
-      else if (!answer?.status) result.unresolved.push({ state: row.state, billNumber: row.billNumber })
+      // Central doesn't hold the bill: nothing says what it was, and it stays.
+      else if (!answer) round.unresolved.push({ state: row.state, billNumber: row.billNumber })
+      // Central holds it and can't say what its status was.
+      else if (!answer.status) cannotPlace.push(row)
       else kept.push({ row, history: parseHistory(row.history), held: answer.status })
+    }
+    // A bill that can't be shown as it was goes, unless the seed tracks it or someone's work hangs off it.
+    const protectedIds = await protectedBills(db, cannotPlace.map(r => r.id))
+    const dropped = cannotPlace.filter(r => !protectedIds.has(r.id))
+    for (const row of cannotPlace) {
+      if (!protectedIds.has(row.id)) continue
+      round.unresolved.push({ state: row.state, billNumber: row.billNumber })
+      round.unresolvedProtected.push({ id: row.id, state: row.state, billNumber: row.billNumber })
     }
     const texts = await textCounts(db, kept.map(k => k.row.id), cutoff)
 
@@ -159,8 +243,8 @@ export async function freezeDemoBills(env: Env): Promise<DemoFreezeResult> {
       // No text is left once the later ones go, so the bill had none on the cutoff.
       if (count && count.later > 0 && count.kept === 0 && row.textR2Key !== null) Object.assign(set, { textR2Key: null, textStatus: 'no_texts' })
       if (Object.keys(set).length > 0) statements.push(db.update(bills).set(set).where(eq(bills.id, row.id)))
-      if (Object.keys(set).length > 0 || (count?.later ?? 0) > 0) result.trimmed++
-      else result.unchanged++
+      if (Object.keys(set).length > 0 || (count?.later ?? 0) > 0) round.trimmed++
+      else round.unchanged++
     }
     if (kept.length > 0) {
       statements.push(db.delete(billTexts).where(and(
@@ -168,20 +252,100 @@ export async function freezeDemoBills(env: Env): Promise<DemoFreezeResult> {
         sql`substr(${billTexts.date}, 1, 10) > ${cutoff}`,
       )))
     }
-    const brokenGroups = [...new Set(introducedLater.flatMap(r => (r.groupKey ? [r.groupKey] : [])))]
-    if (introducedLater.length > 0) {
-      statements.push(...deleteStatements(db, introducedLater.map(r => ({ id: r.id, externalId: r.externalId! }))))
+    const going = [...introducedLater, ...dropped]
+    const brokenGroups = [...new Set(going.flatMap(r => (r.groupKey ? [r.groupKey] : [])))]
+    if (going.length > 0) {
+      statements.push(...deleteStatements(db, going.map(r => ({ id: r.id, externalId: r.externalId! }))))
       // Written down with the deletions, since nothing else records which groups they broke.
       if (brokenGroups.length > 0) statements.push(setGroupsToRecompute(db, brokenGroups))
     }
-    // One transaction a round: a round's bills are all cut back and deleted, or none are.
-    if (statements.length > 0) await db.batch(statements as unknown as Parameters<AppDb['batch']>[0])
-    result.deleted += introducedLater.length
+    round.deleted = introducedLater.length
+    round.unresolvedDropped = dropped.length
+    // Where this pass stands once the round is in, written with the round: a round's bills are all cut back and
+    // deleted and counted, or none are, and a call that dies here resumes after the last round that was.
+    const next: Progress = {
+      after: rows[rows.length - 1].id,
+      bills: progress.bills + round.bills, deleted: progress.deleted + round.deleted, trimmed: progress.trimmed + round.trimmed,
+      unchanged: progress.unchanged + round.unchanged, undated: progress.undated + round.undated,
+      unresolved: [...progress.unresolved, ...round.unresolved], unresolvedDropped: progress.unresolvedDropped + round.unresolvedDropped,
+      unresolvedProtected: [...progress.unresolvedProtected, ...round.unresolvedProtected],
+    }
+    statements.push(setProgress(db, next))
+    await db.batch(statements as unknown as Parameters<AppDb['batch']>[0])
+    Object.assign(progress, next)
     await regroup(db, brokenGroups)
   }
 
-  result.summariesFromLaterText = await countSummariesFromLaterText(db, cutoff)
-  return result
+  const result: DemoFreezeResult = {
+    cutoff, done: false, cursor: progress.after === '' ? null : progress.after,
+    bills: progress.bills, deleted: progress.deleted, trimmed: progress.trimmed, unchanged: progress.unchanged,
+    unresolved: progress.unresolved, unresolvedDropped: progress.unresolvedDropped, unresolvedProtected: progress.unresolvedProtected,
+    undated: progress.undated, summariesFromLaterText: null,
+  }
+  if (!finished) return result
+
+  // The last slice: no bill is left, so the instance is frozen, and what the pass kept is no longer needed.
+  const summariesFromLaterText = await countSummariesFromLaterText(db, cutoff)
+  const marker = JSON.stringify(cutoff)
+  await db.batch([
+    db.insert(associationConfig).values({ key: DEMO_FREEZE_KEY, value: marker })
+      .onConflictDoUpdate({ target: associationConfig.key, set: { value: marker } }),
+    db.delete(associationConfig).where(eq(associationConfig.key, DEMO_FREEZE_PROGRESS_KEY)),
+  ])
+  return { ...result, done: true, summariesFromLaterText }
+}
+
+/** Where a pass under way stands, or null when none is. */
+async function readProgress(db: AppDb): Promise<Progress | null> {
+  const row = await db.select({ value: associationConfig.value }).from(associationConfig).where(eq(associationConfig.key, DEMO_FREEZE_PROGRESS_KEY)).get()
+  if (!row) return null
+  try {
+    const p = JSON.parse(row.value) as Partial<Progress>
+    return {
+      after: typeof p.after === 'string' ? p.after : '',
+      bills: Number(p.bills) || 0, deleted: Number(p.deleted) || 0, trimmed: Number(p.trimmed) || 0,
+      unchanged: Number(p.unchanged) || 0, undated: Number(p.undated) || 0,
+      unresolved: Array.isArray(p.unresolved) ? p.unresolved : [],
+      unresolvedDropped: Number(p.unresolvedDropped) || 0,
+      unresolvedProtected: Array.isArray(p.unresolvedProtected) ? p.unresolvedProtected : [],
+    }
+  } catch {
+    // A row nothing can read: the pass starts over, which is safe, as every round finds what is already done and leaves it.
+    return null
+  }
+}
+
+/** Begin a pass from the first bill. */
+async function startProgress(db: AppDb): Promise<Progress> {
+  const fresh: Progress = { after: '', bills: 0, deleted: 0, trimmed: 0, unchanged: 0, unresolved: [], unresolvedDropped: 0, unresolvedProtected: [], undated: 0 }
+  await setProgress(db, fresh)
+  return fresh
+}
+
+/** The statement that records where a pass stands. */
+function setProgress(db: AppDb, progress: Progress) {
+  const value = JSON.stringify(progress)
+  return db.insert(associationConfig).values({ key: DEMO_FREEZE_PROGRESS_KEY, value })
+    .onConflictDoUpdate({ target: associationConfig.key, set: { value } })
+}
+
+/**
+ * Which of these bills the step must not delete for want of a status: the seed gives it a priority, or it carries
+ * a comment, member vote, official position, note, custom field value, or calendar entry. A reset has already
+ * written the seed's content, so this is the tracked bills and the ones the team's story uses.
+ */
+async function protectedBills(db: AppDb, billIds: string[]): Promise<Set<string>> {
+  if (billIds.length === 0) return new Set()
+  const rows = await db.all(sql`SELECT b.id AS id FROM bills b
+    WHERE b.id IN (SELECT value FROM json_each(${JSON.stringify(billIds)}))
+      AND (b.priority IS NOT NULL
+        OR EXISTS (SELECT 1 FROM comments x WHERE x.bill_id = b.id)
+        OR EXISTS (SELECT 1 FROM member_votes x WHERE x.bill_id = b.id)
+        OR EXISTS (SELECT 1 FROM official_positions x WHERE x.bill_id = b.id)
+        OR EXISTS (SELECT 1 FROM notes x WHERE x.bill_id = b.id)
+        OR EXISTS (SELECT 1 FROM bill_custom_field_values x WHERE x.bill_id = b.id)
+        OR EXISTS (SELECT 1 FROM calendar_event_bills x WHERE x.bill_id = b.id))`) as Array<{ id: string }>
+  return new Set(rows.map(r => r.id))
 }
 
 /** The companion groups an earlier round or run broke and hasn't recomputed. */

@@ -5,7 +5,7 @@ import { eq, desc } from 'drizzle-orm'
 import { computeEngagementSnapshot, type EngagementSnapshot } from './lib/engagementSnapshot'
 import { refreshMetadata } from './lib/refreshMetadata'
 import { demoResetAndSeed } from './lib/demoResetAndSeed'
-import { freezeDemoBills, type DemoFreezeResult } from './lib/demoFreeze'
+import { freezeDemoBills, type DemoFreezeOptions, type DemoFreezeResult } from './lib/demoFreeze'
 import { registerWithCentral } from './cron/sync'
 import { runDigest } from './lib/digest'
 import { sendSampleEmail, isSampleEmailType, type SampleSendResult } from './lib/sampleEmails'
@@ -36,10 +36,11 @@ export class CentralApi extends WorkerEntrypoint<Env> {
 
   /**
    * Freeze a dated demo's bills at its date. Rejects on any other instance: `freezeDemoBills` decides, not the caller.
+   * One slice a call: call again while the answer says `done: false`.
    * Not `async`: it hands back the step's own promise, so a refusal is one rejection for the caller to handle.
    */
-  demoFreeze(): Promise<DemoFreezeResult> {
-    return freezeDemoBills(this.env)
+  demoFreeze(options?: DemoFreezeOptions): Promise<DemoFreezeResult> {
+    return freezeDemoBills(this.env, options)
   }
 
   async runDigestNow(): Promise<{ ok: boolean; recipients: number; sent: number; failed: number }> {
