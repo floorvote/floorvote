@@ -7,7 +7,7 @@ import {
   bills, billTexts, comments, commentReactions, memberVotes, officialPositions, notes, feedEvents,
   calendarEvents, calendarEventBills, teamEvents, billSubjects, billMutes, notifications, billIdenticalLinks, associationConfig,
 } from '../../src/db/schema'
-import { freezeDemoBills, DEMO_FREEZE_KEY } from '../../src/lib/demoFreeze'
+import { freezeDemoBills, DEMO_FREEZE_KEY, DEMO_FREEZE_PROGRESS_KEY } from '../../src/lib/demoFreeze'
 import { recomputeGroups } from '../../src/lib/companionGroups'
 import { clearDb, seedBill, seedBillText, seedUser, seedComment, seedCalendarEvent, stubFetch } from '../helpers'
 
@@ -43,6 +43,8 @@ let fetchSpy: ReturnType<typeof stubFetch>
 /** Which of a test's calls for statuses the stubbed central answers 503 (1 is the first). 0: none. */
 let centralDownOnCall: number
 let statusCalls: number
+/** The central bill ids each call for statuses asked about, in order. */
+let statusRequests: string[][]
 
 const INTRODUCED: Held = { status: 'Introduced', statusStage: 'introduced', statusRank: 103, statusDate: '2025-12-02' }
 const PASSED: Held = { status: 'Passed', statusStage: 'enacted', statusRank: 701, statusDate: '2026-03-04' }
@@ -55,10 +57,12 @@ beforeEach(async () => {
   centralBill = null
   centralDownOnCall = 0
   statusCalls = 0
+  statusRequests = []
   fetchSpy = stubFetch(async (url, init) => {
     if (url.endsWith('/api/bills/status-as-of')) {
       if (++statusCalls === centralDownOnCall) return new Response('down', { status: 503 })
       const { ids, date } = JSON.parse(String(init?.body)) as { ids: string[]; date: string }
+      statusRequests.push(ids.map(id => id.replace(/^(bill|legiscan):/, '')))
       const byId: Record<string, { introducedAfter: boolean | null; status: Held }> = {}
       for (const id of ids) {
         const n = id.replace(/^(bill|legiscan):/, '')
@@ -216,7 +220,7 @@ describe('freezeDemoBills on a dated demo', () => {
     expect(result).toMatchObject({ bills: 1, unchanged: 1, trimmed: 0, deleted: 0, summariesFromLaterText: 0 })
   })
 
-  it('leaves a bill whole, and names it, when central cannot say what its status was on the date', async () => {
+  it('drops a bill, and counts it apart, when central cannot say what its status was on the date', async () => {
     // A federal bill whose status changed after the date: central holds no dated status events for it.
     const id = await seedBill({
       id: 'bill-federal', externalId: 'bill:4', state: 'US', billNumber: 'HB 10', status: 'Passed House', statusStage: 'passed_one_chamber', statusRank: 301,
@@ -225,11 +229,55 @@ describe('freezeDemoBills on a dated demo', () => {
     })
     await seedBillText(id, { docId: '4002', date: '2026-06-01' })
     heldByBill['4'] = null
+    const result = await freezeDemoBills(dated)
+    expect(await billRow(id)).toBeUndefined()
+    expect(await getDb(env.DB).select().from(billTexts).all()).toHaveLength(0)
+    expect(result).toMatchObject({ bills: 1, trimmed: 0, deleted: 0, unchanged: 0, unresolvedDropped: 1, unresolved: [], unresolvedProtected: [] })
+  })
+
+  async function seedUnresolved(over: Record<string, unknown> = {}) {
+    const id = await seedBill({
+      id: 'bill-vetoed', externalId: 'bill:6', state: 'WI', billNumber: 'AB 6', status: 'Vetoed', statusStage: 'vetoed', statusRank: 801,
+      lastAction: 'Vetoed', lastActionDate: '2026-06-02',
+      history: [{ date: '2025-01-09', action: 'Introduced', chamber: 'A' }, { date: '2026-06-02', action: 'Vetoed', chamber: 'A' }], ...over,
+    })
+    heldByBill['6'] = null
+    return id
+  }
+
+  it.each([
+    ['a priority', async (id: string) => { await getDb(env.DB).update(bills).set({ priority: 'high' }).where(eq(bills.id, id)) }],
+    ['a comment', async (id: string) => { await seedComment(id, await seedUser()) }],
+    ['a note', async (id: string) => { await getDb(env.DB).insert(notes).values({ id: 'note6', billId: id, userId: await seedUser(), content: 'n' } as any) }],
+  ])('keeps an unresolved bill that has %s, whole, and reports it', async (_name, give) => {
+    const id = await seedUnresolved()
+    await give(id)
     const before = await billRow(id)
     const result = await freezeDemoBills(dated)
     expect(await billRow(id)).toEqual(before)
-    expect(await getDb(env.DB).select().from(billTexts).all()).toHaveLength(1)
-    expect(result).toMatchObject({ bills: 1, trimmed: 0, deleted: 0, unchanged: 0, unresolved: [{ state: 'US', billNumber: 'HB 10' }] })
+    expect(result).toMatchObject({ unresolvedDropped: 0, unresolved: [{ state: 'WI', billNumber: 'AB 6' }], unresolvedProtected: [{ id, state: 'WI', billNumber: 'AB 6' }] })
+  })
+
+  it('drops an unresolved bill with what hangs off it, and takes it out of its companion group', async () => {
+    const kept = await seedUnchangedBill()
+    const id = await seedUnresolved()
+    const db = getDb(env.DB)
+    await db.insert(billIdenticalLinks).values({ externalId: 'bill:3', companionExternalId: 'bill:6' })
+    await db.update(bills).set({ groupKey: kept }).where(inArray(bills.id, [kept, id]))
+    await db.insert(feedEvents).values({ id: 'f6', type: 'bill_added', billId: id, userId: await seedUser() })
+    const result = await freezeDemoBills(dated)
+    expect(await billRow(id)).toBeUndefined()
+    expect(await db.select().from(feedEvents).all()).toEqual([])
+    expect((await billRow(kept))?.groupKey).toBeNull()
+    expect(result).toMatchObject({ deleted: 0, unresolvedDropped: 1 })
+  })
+
+  it('drops an unresolved bill once, in any slicing', async () => {
+    await seedUnresolved()
+    await seedUnchangedBill()
+    expect(await freezeDemoBills(dated, { rounds: 1 })).toMatchObject({ done: false, unresolvedDropped: 1 })
+    expect(await freezeDemoBills(dated, { rounds: 1 })).toMatchObject({ done: true, unresolvedDropped: 1 })
+    expect(await freezeDemoBills(dated)).toMatchObject({ done: true, unresolvedDropped: 0 })
   })
 
   it('says a bill has no text when its only texts are dated after the date', async () => {
@@ -280,7 +328,9 @@ describe('freezeDemoBills on a dated demo', () => {
     centralDownOnCall = 1
     await expect(freezeDemoBills(dated)).rejects.toThrow(/503/)
     expect(await billRow(id)).toEqual(before)
-    expect(await getDb(env.DB).select().from(associationConfig).where(eq(associationConfig.key, DEMO_FREEZE_KEY)).all()).toHaveLength(1)
+    // Deliveries are stopped from the first slice, but the instance is not marked frozen until every bill is done.
+    expect(await getDb(env.DB).select().from(associationConfig).where(eq(associationConfig.key, DEMO_FREEZE_KEY)).all()).toHaveLength(0)
+    expect(await getDb(env.DB).select().from(associationConfig).where(eq(associationConfig.key, DEMO_FREEZE_PROGRESS_KEY)).all()).toHaveLength(1)
     await freezeDemoBills(dated)
     expect((await billRow(id))?.status).toBe('Introduced')
   })
@@ -323,7 +373,174 @@ describe('a run that failed partway, run again', () => {
   })
 })
 
+// A freeze over thousands of bills can't be one request: it would pass the queries and subrequests a Worker invocation
+// may make, and the 100 seconds Cloudflare waits for a response. So a call does a slice and can be called again.
+describe('a freeze in bounded slices', () => {
+  const ALL = 200
+  /** Bills of every kind the step handles: introduced later, cut back, unresolved, and unchanged. */
+  async function seedMany() {
+    for (let i = 0; i < ALL; i++) {
+      const n = 3000 + i
+      const id = `slice-${String(i).padStart(3, '0')}`
+      const kind = i % 5
+      if (kind === 0) {
+        introducedAfter.add(String(n))
+        await seedBill({ id, externalId: `bill:${n}`, state: 'MI', billNumber: `HB ${n}`, lastActionDate: '2026-03-10', history: [{ date: '2026-03-10', action: 'Introduced', chamber: 'H' }] })
+      } else if (kind === 1) {
+        heldByBill[String(n)] = INTRODUCED
+        await seedBill({
+          id, externalId: `bill:${n}`, state: 'MI', billNumber: `HB ${n}`, status: 'Engrossed', statusStage: 'passed_one_chamber', statusRank: 301,
+          lastAction: 'Passed House', lastActionDate: '2026-04-29',
+          history: [{ date: '2025-12-02', action: 'Introduced', chamber: 'H' }, { date: '2026-04-29', action: 'Passed House', chamber: 'H' }],
+        })
+      } else if (kind === 2) {
+        heldByBill[String(n)] = null
+        await seedBill({ id, externalId: `bill:${n}`, state: 'US', billNumber: `HB ${n}`, status: 'Passed House', lastActionDate: '2026-06-02' })
+      } else {
+        heldByBill[String(n)] = INTRODUCED
+        await seedBill({
+          id, externalId: `bill:${n}`, state: 'IN', billNumber: `SB ${n}`, status: 'Introduced', statusStage: 'introduced', statusRank: 103,
+          lastAction: 'Introduced', lastActionDate: '2025-12-02', history: [{ date: '2025-12-02', action: 'Introduced', chamber: 'S' }],
+        })
+      }
+    }
+  }
+  /** What the step decides about each bill. */
+  const outcome = () => getDb(env.DB).select({
+    id: bills.id, status: bills.status, statusStage: bills.statusStage, statusRank: bills.statusRank, lastAction: bills.lastAction,
+    lastActionDate: bills.lastActionDate, history: bills.history, groupKey: bills.groupKey, textStatus: bills.textStatus,
+  }).from(bills).orderBy(bills.id).all()
+  const configKeys = async () => (await getDb(env.DB).select({ key: associationConfig.key }).from(associationConfig).all()).map(r => r.key)
+  /** Runs slices of `rounds` until one says it is done. */
+  async function driveToDone(rounds: number) {
+    const slices = []
+    for (;;) {
+      const slice = await freezeDemoBills(dated, { rounds })
+      slices.push(slice)
+      if (slice.done) return slices
+      // Not marked frozen until every bill is done, but deliveries already stop.
+      expect(await configKeys()).not.toContain(DEMO_FREEZE_KEY)
+      expect(await configKeys()).toContain(DEMO_FREEZE_PROGRESS_KEY)
+      expect(slices.length).toBeLessThan(10)
+    }
+  }
+
+  it('does a slice a call, and ends with the bills one pass leaves', async () => {
+    await seedMany()
+    const slices = await driveToDone(1)
+    // 200 bills at 90 a round: three rounds, then the call that finds none left.
+    expect(slices.map(s => s.done)).toEqual([false, false, false, true])
+    expect(slices.map(s => s.bills)).toEqual([90, 180, 200, 200])
+    const sliced = await outcome()
+    const last = slices[slices.length - 1]
+    expect(await configKeys()).toContain(DEMO_FREEZE_KEY)
+    expect(await configKeys()).not.toContain(DEMO_FREEZE_PROGRESS_KEY)
+    expect(last).toMatchObject({ cutoff: CUTOFF, done: true, bills: ALL, deleted: 40, unresolvedDropped: 40, trimmed: 40, unchanged: 80, summariesFromLaterText: 0 })
+    expect(last.unresolved).toHaveLength(0)
+
+    // The same bills in one pass.
+    await clearDb()
+    introducedAfter = new Set()
+    heldByBill = {}
+    await seedMany()
+    const once = await freezeDemoBills(dated)
+    expect(once.done).toBe(true)
+    expect(await outcome()).toEqual(sliced)
+    expect(once).toEqual(last)
+  })
+
+  it('asks central about each bill once, picking up after the last bill of the slice before', async () => {
+    await seedMany()
+    await driveToDone(1)
+    const asked = statusRequests.flat()
+    expect(asked).toHaveLength(ALL)
+    expect(new Set(asked).size).toBe(ALL)
+  })
+
+  it('resumes from the last whole round when a slice fails, and loses nothing', async () => {
+    await seedMany()
+    expect(await freezeDemoBills(dated, { rounds: 1 })).toMatchObject({ done: false, bills: 90 })
+    centralDownOnCall = 2
+    await expect(freezeDemoBills(dated, { rounds: 1 })).rejects.toThrow(/503/)
+    const asked = statusRequests.length
+    const resumed = await freezeDemoBills(dated, { rounds: 1 })
+    // The first round isn't asked about again.
+    expect(statusRequests[asked]).not.toContain('3000')
+    expect(resumed).toMatchObject({ done: false, bills: 180 })
+    await driveToDone(1)
+    expect(await outcome()).toHaveLength(ALL - 80)
+  })
+
+  it('is a no-op when run again after it is done', async () => {
+    await seedMany()
+    const first = await freezeDemoBills(dated, { rounds: 1000 })
+    expect(first.done).toBe(true)
+    const once = await dump()
+    const again = await freezeDemoBills(dated)
+    expect(again).toMatchObject({ done: true, deleted: 0, trimmed: 0, unchanged: ALL - 40 - 40 })
+    expect(await dump()).toEqual(once)
+  })
+
+  it('takes no more rounds than it was asked for, at least one', async () => {
+    for (let i = 0; i < 3 * 90; i++) await seedBill({ id: `bulk-${String(i).padStart(3, '0')}`, externalId: `bill:${5000 + i}`, state: 'MI', billNumber: `HB ${5000 + i}` })
+    const slice = await freezeDemoBills(dated, { rounds: 0 })
+    expect(slice.bills).toBe(90)
+    expect(slice.done).toBe(false)
+    expect((await freezeDemoBills(dated, { rounds: 1.9 })).bills).toBe(90 + 90)
+  })
+
+  it('takes no delivery while a freeze is under way, as it takes none once frozen', async () => {
+    await seedMany()
+    await freezeDemoBills(dated, { rounds: 1 })
+    const before = await billRow('slice-004')
+    centralBill = {
+      billId: 'legiscan:3004', sessionId: 's', sessionName: '2026', yearStart: 2026, yearEnd: 2026, state: 'IN', number: 'SB 3004', title: 'T', abstract: null,
+      status: 'Chaptered', statusStage: 'enacted', statusRank: 703, statusDate: '2026-07-01', lastAction: 'Effective', lastActionDate: '2026-07-01',
+      updatedAt: '2026-07-01 00:00:00', stateUrl: null, textHash: null, textR2Key: null, texts: [], actions: [], sponsors: [], votes: [], relatedBills: [],
+    }
+    const message = { body: { tenantId: 'test-org', billId: 'bill:3004', forceMetadata: true }, attempts: 1, ack: vi.fn(), retry: vi.fn() }
+    await worker.queue({ messages: [message] } as any, dated)
+    expect(await billRow('slice-004')).toEqual(before)
+  })
+
+  it('takes the number of rounds from the internal route, and says whether it is done', async () => {
+    await seedMany()
+    const call = (body?: object) => app.request('/api/internal/demo-freeze', {
+      method: 'POST', headers: { 'x-admin-secret': 'test-secret-word', 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}),
+    }, dated)
+    const first = await call({ rounds: 1 })
+    expect(first.status).toBe(200)
+    expect(await first.json()).toMatchObject({ ok: true, done: false, bills: 90 })
+    // No body: the default slice, which finishes a set this size.
+    expect(await (await call()).json()).toMatchObject({ ok: true, done: true, bills: ALL, deleted: 40 })
+  })
+
+  it('refuses a normal instance and an undated demo the same, with slices asked for', async () => {
+    await seedMany()
+    const before = await dump()
+    for (const instanceEnv of [normal, undatedDemo]) {
+      await expect(freezeDemoBills(instanceEnv, { rounds: 1 })).rejects.toThrow(/dated demo/)
+    }
+    const res = await app.request('/api/internal/demo-freeze', {
+      method: 'POST', headers: { 'x-admin-secret': 'test-secret-word', 'content-type': 'application/json' }, body: JSON.stringify({ rounds: 1 }),
+    }, normal)
+    expect(res.status).toBe(404)
+    expect(await dump()).toEqual(before)
+    expect(statusRequests).toEqual([])
+  })
+})
+
 describe('freezeDemoBills anywhere else', () => {
+  it.each([['a normal instance', normal], ['a demo whose seed has no date', undatedDemo]])('keeps a bill central cannot place on %s, as it does today', async (_name, instanceEnv) => {
+    const id = await seedBill({ id: 'bill-vetoed', externalId: 'bill:6', state: 'WI', billNumber: 'AB 6', status: 'Vetoed', lastActionDate: '2026-06-02' })
+    heldByBill['6'] = null
+    const before = await dump()
+    await expect(freezeDemoBills(instanceEnv)).rejects.toThrow(/dated demo/)
+    expect(await dump()).toEqual(before)
+    expect(await billRow(id)).toBeDefined()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
   it.each([
     ['a normal instance', normal],
     ['a demo whose seed has no date', undatedDemo],

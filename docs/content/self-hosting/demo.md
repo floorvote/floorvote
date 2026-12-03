@@ -61,20 +61,25 @@ Seed each covered state's full session (`scripts/seed-legiscan.ts --from-dir` wi
 
 A demo whose seed declares a date shows the legislature as it stood on that day. Its bills arrive from central in their current state, so once they have all arrived, freeze them. Wait until the instance's queue consumer has been idle (no bill delivery for a few minutes): the step stops deliveries the moment it starts, so a bill still on its way never arrives, and a delivery already being stored can write a status over the one the step set.
 
+The step does a slice of the bills a call (25 rounds of 90 bills by default, about 6 seconds) and answers `done: false` until every bill is done, so a large set takes several calls. Call it until it says `done: true`:
+
 ```bash
-curl -X POST "$DEMO/api/internal/demo-freeze" -H "x-admin-secret: $CENTRAL_ADMIN_SECRET"
+until curl -sf -X POST "$DEMO/api/internal/demo-freeze" -H "x-admin-secret: $CENTRAL_ADMIN_SECRET" \
+    -H "content-type: application/json" -d '{"rounds": 25}' | tee /dev/stderr | grep -q '"done":true'; do sleep 1; done
 ```
 
-The step deletes every bill introduced after the date, with its comments, votes, and other rows. It sets each remaining bill's status, last action, action history, and texts back to what they were on the date. From then on the instance ignores every bill delivery from central, forced ones included. The answer counts what it deleted and trimmed, and names the bills it left untouched because central could not say what their status was on the date (a federal bill whose status has changed since). It never changes an AI summary: it counts the ones written from a text dated after the date, so you can decide whether to run them again.
+`rounds` is optional (1 to 50, default 25). Each answer carries the running counts for the whole pass and `cursor`, the last bill done. A call that fails (central unreachable, a timeout) changes nothing beyond its last whole round: call again and it resumes there. The instance stops taking deliveries from the first call, but is marked frozen (the `demo_bills_frozen` row) only when the last slice finds no bill left, so `done: true` is the only sign that the whole set was frozen. Each slice costs about 100 D1 queries and calls to central, well inside the 1,000 a Worker invocation may make, which a single pass over about 22,000 bills would not be.
+
+The step deletes every bill introduced after the date, with its comments, votes, and other rows. It sets each remaining bill's status, last action, action history, and texts back to what they were on the date. From then on the instance ignores every bill delivery from central, forced ones included. The answer counts what it deleted and trimmed, and counts the bills it deleted because central could not say what their status was on the date (`unresolvedDropped`: a federal bill whose status has changed since, a Wisconsin bill vetoed since), since a bill showing a later status is worse than a missing one. A bill like that is kept, and named by id in `unresolvedProtected`, when the seed gives it a priority or it carries a comment, vote, position, note, field value, or calendar entry: change the seed or the content, then run the freeze again. It never changes an AI summary: it counts the ones written from a text dated after the date, so you can decide whether to run them again.
 
 Then check the run:
 
-1. Run it a second time. The second answer should report `deleted: 0` and `trimmed: 0`. If it reports more, a delivery was still being stored during the first run, and the second run has now corrected it.
+1. Run it again until it says `done: true`. The second pass's answer should report `deleted: 0` and `trimmed: 0`. If it reports more, a delivery was still being stored during the first run, and the second run has now corrected it.
 2. Compare the counts with central. The first answer's `bills` (which includes the deleted ones) should equal the number of bills central links to the instance: `SELECT COUNT(*) FROM bill_tenants WHERE tenant_id = '<tenant-id>'` on central's database. So should the second answer's `bills` plus the first answer's `deleted`. A smaller number means some bills had not arrived when the step stopped deliveries. In that case undo the step (below), let the deliveries finish, and run it again.
 
-This route, with `CENTRAL_ADMIN_SECRET`, is the only way to run the step today. The instance's `CentralApi` binding has a `demoFreeze()` method that runs the same step, but nothing calls it yet, so an instance that holds no `CENTRAL_ADMIN_SECRET` cannot be frozen until central gains a route that does.
+This route, with `CENTRAL_ADMIN_SECRET`, is the only way to run the step today. The instance's `CentralApi` binding has a `demoFreeze({ rounds })` method that runs one slice of the same step, but nothing calls it yet, so an instance that holds no `CENTRAL_ADMIN_SECRET` cannot be frozen until central gains a route that does.
 
-It is safe to run again, including after a run that failed partway: the next run finishes it. It refuses to run on anything but a demo whose seed has a date. To undo it, delete the `demo_bills_frozen` row from the instance's `association_config` table, then have central send the bills again (`POST /api/tenants/reprocess/<tenant-id>` on central, repeated with the `nextOffset` it returns until `hasMore` is false). Central still links the deleted bills to the instance, so they come back.
+It is safe to run again, including after a run that failed partway: the next run finishes it. It refuses to run on anything but a demo whose seed has a date. To undo it, delete the `demo_bills_frozen` row (and the `demo_freeze_progress` row, if a freeze was left unfinished) from the instance's `association_config` table, then have central send the bills again (`POST /api/tenants/reprocess/<tenant-id>` on central, repeated with the `nextOffset` it returns until `hasMore` is false). Central still links the deleted bills to the instance, so they come back.
 
 ## Choosing the demo content
 

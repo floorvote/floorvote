@@ -182,13 +182,16 @@ app.post('/api/internal/demo-reset', async (c) => {
 })
 
 // Freeze a dated demo's stored bills at its date (lib/demoFreeze.ts): run by
-// hand once the bills have arrived, and safe to run again. A demo whose seed
+// hand once the bills have arrived, a slice a call until it says done, and safe to run again. A demo whose seed
 // has no date is refused here, and the step itself throws anywhere but a dated demo.
 app.post('/api/internal/demo-freeze', async (c) => {
   if (c.env.DEMO_MODE !== 'true') return c.json({ error: 'Not found' }, 404)
   if (await internalAuthFail(c)) return c.json({ error: 'unauthorized' }, 401)
   if (!demoCutoffDate(c.env)) return c.json({ error: 'This demo\'s seed has no date, so its bills are not frozen' }, 409)
-  return c.json({ ok: true, ...(await freezeDemoBills(c.env)) })
+  // One slice a call (`rounds` bills-of-90 rounds, optional): `done: false` means call again.
+  const body = await c.req.json<{ rounds?: unknown }>().catch(() => ({} as { rounds?: unknown }))
+  const rounds = typeof body.rounds === 'number' ? body.rounds : undefined
+  return c.json({ ok: true, ...(await freezeDemoBills(c.env, { rounds })) })
 })
 
 app.post('/api/internal/run-digest', async (c) => {
