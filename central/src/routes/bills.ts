@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { drizzle } from 'drizzle-orm/d1'
-import { eq, and, desc, inArray, isNull } from 'drizzle-orm'
+import { eq, and, desc, inArray, isNull, sql } from 'drizzle-orm'
 import * as schema from '../db/schema'
 import { secretsMatch } from '../lib/auth'
 import { textCacheKey, getCachedText, putCachedText } from '../lib/billTextCache'
@@ -170,11 +170,13 @@ billsRoutes.post('/rich-batch', async (c) => {
 /** The most bills one `status-as-of` call reads, so each call is one bounded query. */
 const STATUS_AS_OF_MAX = 100
 
-// The status each of a batch of bills held on a calendar day, in the words the
-// bill route sends (label, stage, rank), or null for a bill whose status that
-// day can't be read from what central stores (lib/statusAsOf.ts). Read only. A
-// dated demo instance calls it once, when it is built, to trim its stored
-// bills to its date. Registered before GET /:id (different method, no conflict).
+// Where each of a batch of bills stood on a calendar day: whether it had been
+// introduced by then (its earliest action is on or before the day), and the
+// status it held, in the words the bill route sends (label, stage, rank), or
+// null when that can't be read from what central stores (lib/statusAsOf.ts).
+// It sends no date after the day: a later introduction is a yes or no. Read
+// only. A dated demo instance calls it once, when it is built, to set its
+// stored bills to its date. Registered before GET /:id (different method).
 billsRoutes.post('/status-as-of', async (c) => {
   const body = await c.req.json().catch(() => ({})) as { ids?: unknown; date?: unknown }
   const date = typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : null
@@ -183,17 +185,33 @@ billsRoutes.post('/status-as-of', async (c) => {
   if (rawIds.length > STATUS_AS_OF_MAX) return c.json({ error: `at most ${STATUS_AS_OF_MAX} ids` }, 400)
   const numericIds = [...new Set(rawIds.map(id => parseHandle(String(id))).filter((n): n is number => n !== null))]
 
-  const byId: Record<string, (StatusFields & { statusDate: string }) | null> = {}
+  type AsOf = {
+    /** Whether the bill's earliest action is after the day. Null: it has no dated action. */
+    introducedAfter: boolean | null
+    status: (StatusFields & { statusDate: string }) | null
+  }
+  const byId: Record<string, AsOf> = {}
   if (numericIds.length > 0) {
     const db = drizzle(c.env.DB, { schema })
-    const rows = await db.select({
-      billId: schema.bills.billId, provider: schema.bills.provider, status: schema.bills.status,
-      statusDate: schema.bills.statusDate, progressJson: schema.bills.progressJson,
-    }).from(schema.bills).where(inArray(schema.bills.billId, numericIds)).all()
+    const [rows, firsts] = await Promise.all([
+      db.select({
+        billId: schema.bills.billId, provider: schema.bills.provider, status: schema.bills.status,
+        statusDate: schema.bills.statusDate, progressJson: schema.bills.progressJson,
+      }).from(schema.bills).where(inArray(schema.bills.billId, numericIds)).all(),
+      db.select({ billId: schema.billHistory.billId, first: sql<string | null>`min(substr(${schema.billHistory.date}, 1, 10))` })
+        .from(schema.billHistory)
+        .where(and(inArray(schema.billHistory.billId, numericIds), sql`${schema.billHistory.date} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'`))
+        .groupBy(schema.billHistory.billId).all(),
+    ])
+    const firstAction = new Map(firsts.map(f => [f.billId, f.first]))
     for (const row of rows) {
       const provider = findProvider(row.provider) ?? getProvider(DEFAULT_PROVIDER_ID)
       const held = statusAsOf(provider, row, date)
-      byId[String(row.billId)] = held ? { ...statusFields(provider, held.status), statusDate: held.statusDate } : null
+      const first = firstAction.get(row.billId) ?? null
+      byId[String(row.billId)] = {
+        introducedAfter: first === null ? null : first > date,
+        status: held ? { ...statusFields(provider, held.status), statusDate: held.statusDate } : null,
+      }
     }
   }
   return c.json({ date, byId })

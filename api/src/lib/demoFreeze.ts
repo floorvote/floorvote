@@ -17,8 +17,8 @@ import type { AppDb, Env } from '../types'
  * cutoff). Its bills arrive from central in their current state, so once they
  * have arrived this step, run by hand when the instance is built:
  *
- * - deletes each bill introduced after the cutoff (its earliest action is
- *   later), with everything that hangs off it,
+ * - deletes each bill introduced after the cutoff (central says its earliest
+ *   action is later), with everything that hangs off it,
  * - sets each other bill's status, stage, and rank to the ones central says it
  *   held on the cutoff, drops the actions and texts dated after it, and sets
  *   the last action to the last one left,
@@ -31,9 +31,17 @@ import type { AppDb, Env } from '../types'
  * no dated action. AI summaries are never touched: one written from a text
  * dated after the cutoff is counted, and regenerating it is the owner's call.
  *
- * It reads `bills.history` and `bill_texts`, which the instance already holds,
- * and asks central only for the status (`POST /bills/status-as-of`), since the
- * status vocabulary lives there.
+ * It asks central two things about each bill (`POST /bills/status-as-of`):
+ * whether it was introduced after the cutoff, and the status it held on it. The
+ * instance can tell neither. Its deliveries pass the dated demo's filter
+ * (lib/centralAsOf.ts), which stores a later bill with no history at all, and
+ * the status vocabulary lives in central.
+ *
+ * The filter already cuts a delivery's actions, last action, and texts to the
+ * cutoff, so on a demo that was dated from its first delivery this step finds
+ * none of those to cut. It still cuts them, from `bills.history` and
+ * `bill_texts`, for a demo whose bills were stored before it was dated (an
+ * existing demo switched to a dated seed).
  *
  * Safe to run again: a second run finds nothing after the cutoff and writes
  * nothing. It refuses to run anywhere `demoCutoffDate` gives no date, which is
@@ -57,15 +65,17 @@ export type DemoFreezeResult = {
   trimmed: number
   /** Bills already as they were on the cutoff. */
   unchanged: number
-  /** Bills left whole because central couldn't give their status on the cutoff. */
+  /** Bills left whole because central couldn't give their status on the cutoff, or doesn't hold them. */
   unresolved: Array<{ state: string; billNumber: string }>
-  /** Bills left whole because they hold no dated action to place them by. */
+  /** Bills left whole because central has no dated action to place them by. */
   undated: number
   /** Kept bills whose AI summary was written from a text that isn't among their texts dated on or before the cutoff. */
   summariesFromLaterText: number
 }
 
 type Held = { status: string; statusStage: string | null; statusRank: number; statusDate: string }
+/** Central's answer for one bill. `introducedAfter` null: central has no dated action for it. `status` null: central can't say. */
+type AsOf = { introducedAfter: boolean | null; status: Held | null }
 type HistoryEntry = { date?: unknown; action?: unknown }
 
 const DAY = /^\d{4}-\d{2}-\d{2}/
@@ -108,29 +118,26 @@ export async function freezeDemoBills(env: Env): Promise<DemoFreezeResult> {
     if (rows.length === 0) break
     after = rows[rows.length - 1].id
 
-    const introducedLater: typeof rows = []
-    const dated: Array<{ row: (typeof rows)[number]; history: HistoryEntry[] }> = []
-    for (const row of rows) {
-      if (!isHandle(row.externalId)) continue
-      result.bills++
-      const history = parseHistory(row.history)
-      const days = history.map(h => dayOf(h.date)).filter((d): d is string => d !== null)
-      if (days.length === 0) result.undated++
-      else if (days.reduce((a, b) => (a < b ? a : b)) > cutoff) introducedLater.push(row)
-      else dated.push({ row, history })
-    }
+    const central = rows.filter(row => isHandle(row.externalId))
+    result.bills += central.length
+    const asOf = central.length > 0 ? await standingOn(env, central.map(r => r.externalId!), cutoff) : new Map<number, AsOf>()
 
-    const held = dated.length > 0 ? await statusesOn(env, dated.map(d => d.row.externalId!), cutoff) : new Map<number, Held | null>()
-    const kept = dated.filter(({ row }) => {
-      if (held.get(parseHandle(row.externalId)!)) return true
-      result.unresolved.push({ state: row.state, billNumber: row.billNumber })
-      return false
-    })
+    const introducedLater: typeof rows = []
+    const kept: Array<{ row: (typeof rows)[number]; history: HistoryEntry[]; held: Held }> = []
+    for (const row of central) {
+      const answer = asOf.get(parseHandle(row.externalId)!)
+      if (answer?.introducedAfter === true) introducedLater.push(row)
+      // Nothing places the bill: central has no dated action for it.
+      else if (answer && answer.introducedAfter === null) result.undated++
+      // Central doesn't hold the bill, or can't say what its status was.
+      else if (!answer?.status) result.unresolved.push({ state: row.state, billNumber: row.billNumber })
+      else kept.push({ row, history: parseHistory(row.history), held: answer.status })
+    }
     const texts = await textCounts(db, kept.map(k => k.row.id), cutoff)
 
     const statements: unknown[] = []
-    for (const { row, history } of kept) {
-      const set = trimmedFields(row, history, held.get(parseHandle(row.externalId)!)!, cutoff)
+    for (const { row, history, held } of kept) {
+      const set = trimmedFields(row, history, held, cutoff)
       const count = texts.get(row.id)
       // No text is left once the later ones go, so the bill had none on the cutoff.
       if (count && count.later > 0 && count.kept === 0 && row.textR2Key !== null) Object.assign(set, { textR2Key: null, textStatus: 'no_texts' })
@@ -173,15 +180,15 @@ function parseHistory(raw: string | null): HistoryEntry[] {
   }
 }
 
-/** The status each bill held on `date`, by central bill id, from central. Null: central can't say. Missing: central doesn't hold the bill. */
-async function statusesOn(env: Env, handles: string[], date: string): Promise<Map<number, Held | null>> {
+/** Where each bill stood on `date`, by central bill id, from central. Missing: central doesn't hold the bill. */
+async function standingOn(env: Env, handles: string[], date: string): Promise<Map<number, AsOf>> {
   const res = await centralFetch(env, '/bills/status-as-of', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ ids: handles, date }),
   })
   if (!res.ok) throw new Error(`Central API returned ${res.status} for the bills' statuses on ${date}`)
-  const body = await res.json() as { byId?: Record<string, Held | null> }
+  const body = await res.json() as { byId?: Record<string, AsOf> }
   return new Map(Object.entries(body.byId ?? {}).map(([id, value]) => [Number(id), value]))
 }
 

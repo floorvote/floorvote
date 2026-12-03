@@ -27,6 +27,9 @@ const normal = { ...base } as any
 type Held = { status: string; statusStage: string | null; statusRank: number; statusDate: string } | null
 /** What the stubbed central says each bill's status was on the date, by central bill id. */
 let heldByBill: Record<string, Held>
+/** The central bill ids the stubbed central says were introduced after the date, and those it has no dated action for. */
+let introducedAfter: Set<string>
+let undatedInCentral: Set<string>
 /** What the stubbed central serves for `GET /bills/:id`, when a test delivers a bill. */
 let centralBill: Record<string, unknown> | null
 let fetchSpy: ReturnType<typeof stubFetch>
@@ -37,14 +40,18 @@ const PASSED: Held = { status: 'Passed', statusStage: 'enacted', statusRank: 701
 beforeEach(async () => {
   await clearDb()
   heldByBill = {}
+  introducedAfter = new Set()
+  undatedInCentral = new Set()
   centralBill = null
   fetchSpy = stubFetch(async (url, init) => {
     if (url.endsWith('/api/bills/status-as-of')) {
       const { ids, date } = JSON.parse(String(init?.body)) as { ids: string[]; date: string }
-      const byId: Record<string, Held> = {}
+      const byId: Record<string, { introducedAfter: boolean | null; status: Held }> = {}
       for (const id of ids) {
         const n = id.replace(/^(bill|legiscan):/, '')
-        if (n in heldByBill) byId[n] = heldByBill[n]
+        if (introducedAfter.has(n)) byId[n] = { introducedAfter: true, status: null }
+        else if (undatedInCentral.has(n)) byId[n] = { introducedAfter: null, status: heldByBill[n] ?? null }
+        else if (n in heldByBill) byId[n] = { introducedAfter: false, status: heldByBill[n] }
       }
       return new Response(JSON.stringify({ date, byId }), { status: 200 })
     }
@@ -114,6 +121,7 @@ async function seedLaterBill(): Promise<string> {
     lastAction: 'Introduced', lastActionDate: '2026-03-10', history: [{ date: '2026-03-10', action: 'Introduced', chamber: 'H' }],
   })
   await seedBillText(id, { docId: '2001', date: '2026-03-10' })
+  introducedAfter.add('2')
   const commentId = await seedComment(id, userId)
   await db.insert(commentReactions).values({ id: 'r1', commentId, userId, emoji: '👍' })
   await db.insert(notifications).values({ id: 'n1', recipientId: userId, kind: 'mention', billId: id, commentId, actorId: userId, data: '{}' } as any)
@@ -361,5 +369,64 @@ describe('bill deliveries from central', () => {
     centralBill = movedOn()
     await deliver(normal, {})
     expect((await billRow(id))?.status).toBe('Chaptered')
+  })
+})
+
+// The dated demo's own filter (lib/centralAsOf.ts) cuts a delivery's actions and texts to the date before they
+// are stored, and leaves the status as central has it today. These run a real delivery through it, then the step.
+describe('after a delivery through the dated demo\'s filter', () => {
+  const delivered = (n: number, over: Record<string, unknown>) => ({
+    billId: `legiscan:${n}`, sessionId: 's', sessionName: '2026', yearStart: 2026, yearEnd: 2026, state: 'MI', number: `HB ${n}`, title: 'Delivered bill',
+    abstract: null, updatedAt: '2026-07-01 00:00:00', stateUrl: null, textHash: null, textR2Key: null, texts: [], sponsors: [], votes: [], relatedBills: [],
+    ...over,
+  })
+  const deliver = async (n: number) => {
+    const message = { body: { tenantId: 'test-org', billId: `bill:${n}`, forceMetadata: true }, attempts: 1, ack: vi.fn(), retry: vi.fn() }
+    await worker.queue({ messages: [message] } as any, dated)
+    expect(message.retry).not.toHaveBeenCalled()
+    return getDb(env.DB).select().from(bills).where(inArray(bills.externalId, [`bill:${n}`, `legiscan:${n}`])).get()
+  }
+
+  it('deletes a bill introduced after the date, which the filter stored with no history to place it by', async () => {
+    centralBill = delivered(7, {
+      status: 'Introduced', statusStage: 'introduced', statusRank: 103, statusDate: '2026-03-10', lastAction: 'Introduced', lastActionDate: '2026-03-10',
+      actions: [{ description: 'Introduced', date: '2026-03-10', chamber: 'H', classification: [], order: 1 }],
+      texts: [{ docId: '7001', note: 'Introduced', date: '2026-03-10', links: [] }],
+    })
+    const stored = await deliver(7)
+    expect(stored).toMatchObject({ billNumber: 'HB 7', history: null, lastActionDate: null })
+    introducedAfter.add('7')
+    const result = await freezeDemoBills(dated)
+    expect(await getDb(env.DB).select().from(bills).all()).toEqual([])
+    expect(result).toMatchObject({ bills: 1, deleted: 1, undated: 0 })
+  })
+
+  it('sets the status of a bill whose history the filter already cut, and has nothing else to cut', async () => {
+    centralBill = delivered(8, {
+      status: 'Engrossed', statusStage: 'passed_one_chamber', statusRank: 301, statusDate: '2026-04-29', lastAction: 'Passed House', lastActionDate: '2026-04-29',
+      actions: [
+        { description: 'Introduced', date: '2025-12-02', chamber: 'H', classification: [], order: 1 },
+        { description: 'Passed House', date: '2026-04-29', chamber: 'H', classification: [], order: 2 },
+      ],
+      texts: [{ docId: '8001', note: 'Introduced', date: '2025-12-02', links: [] }, { docId: '8002', note: 'Engrossed', date: '2026-04-29', links: [] }],
+    })
+    const stored = await deliver(8)
+    // The filter's work: one action and one text left. Not the filter's: today's status.
+    expect(stored).toMatchObject({ status: 'Engrossed', lastAction: 'Introduced', lastActionDate: '2025-12-02' })
+    expect(JSON.parse(stored!.history!)).toHaveLength(1)
+    expect(await getDb(env.DB).select({ docId: billTexts.docId }).from(billTexts).all()).toEqual([{ docId: '8001' }])
+    heldByBill['8'] = INTRODUCED
+    const result = await freezeDemoBills(dated)
+    expect(await billRow(stored!.id)).toEqual({ ...stored, status: 'Introduced', statusStage: 'introduced', statusRank: 103 })
+    expect(result).toMatchObject({ bills: 1, trimmed: 1, deleted: 0 })
+  })
+
+  it('leaves whole a bill central has no dated action for, since nothing places it', async () => {
+    const id = await seedBill({ id: 'bill-undated', externalId: 'bill:9', state: 'MI', billNumber: 'HB 9', status: 'Introduced' })
+    undatedInCentral.add('9')
+    const before = await billRow(id)
+    const result = await freezeDemoBills(dated)
+    expect(await billRow(id)).toEqual(before)
+    expect(result).toMatchObject({ bills: 1, undated: 1, deleted: 0, trimmed: 0 })
   })
 })

@@ -33,6 +33,13 @@ async function seed() {
     { ...base, billId: 201, state: 'US', billNumber: 'HB10', provider: 'govinfo', status: 402, statusDate: '2025-01-09', progressJson: '[]' },
     { ...base, billId: 202, state: 'US', billNumber: 'HB11', provider: 'govinfo', status: 404, statusDate: '2026-06-01', progressJson: '[]' },
   ]) await db.insert(schema.bills).values(row)
+  // 101 was introduced before the date and acted on after it. 104 was introduced after it. 105 has no dated action.
+  for (const row of [
+    { id: 'h1', billId: 101, date: '2025-12-02', action: 'Introduced', seq: 1 },
+    { id: 'h2', billId: 101, date: '2026-04-29', action: 'Passed House', seq: 2 },
+    { id: 'h3', billId: 102, date: '2026-03-06', action: 'On the date itself', seq: 1 },
+    { id: 'h4', billId: 104, date: '2026-03-10', action: 'Introduced', seq: 1 },
+  ]) await db.insert(schema.billHistory).values(row)
 }
 
 const post = (body: unknown, headers: Record<string, string> = { 'x-admin-secret': 'test-secret' }) =>
@@ -50,20 +57,30 @@ describe('POST /bills/status-as-of', () => {
     const res = await post({ ids: ['bill:101'], date: '2026-03-06' })
     expect(res.status).toBe(200)
     const body = await res.json() as any
-    expect(body.byId['101']).toEqual({ status: 'Introduced', statusStage: 'introduced', statusRank: 103, statusDate: '2025-12-02' })
+    expect(body.byId['101'].status).toEqual({ status: 'Introduced', statusStage: 'introduced', statusRank: 103, statusDate: '2025-12-02' })
   })
 
   it('gives the current status when it has not changed since the date', async () => {
     await seed()
     const body = await (await post({ ids: ['legiscan:102', 201], date: '2026-03-06' })).json() as any
-    expect(body.byId['102']).toEqual({ status: 'Passed', statusStage: 'enacted', statusRank: 701, statusDate: '2026-03-04' })
-    expect(body.byId['201']).toEqual({ status: 'In committee', statusStage: 'in_committee', statusRank: 201, statusDate: '2025-01-09' })
+    expect(body.byId['102'].status).toEqual({ status: 'Passed', statusStage: 'enacted', statusRank: 701, statusDate: '2026-03-04' })
+    expect(body.byId['201'].status).toEqual({ status: 'In committee', statusStage: 'in_committee', statusRank: 201, statusDate: '2025-01-09' })
   })
 
   it('gives null, never a guess, when the status on the date cannot be read', async () => {
     await seed()
     const body = await (await post({ ids: [103, 104, 105, 202], date: '2026-03-06' })).json() as any
-    expect(body.byId).toEqual({ '103': null, '104': null, '105': null, '202': null })
+    expect(Object.fromEntries(Object.entries(body.byId).map(([id, b]: [string, any]) => [id, b.status]))).toEqual({ '103': null, '104': null, '105': null, '202': null })
+  })
+
+  it('says whether a bill was introduced after the date, by its earliest action, and never sends that later date', async () => {
+    await seed()
+    const res = await post({ ids: [101, 102, 104, 105], date: '2026-03-06' })
+    const text = await res.text()
+    const body = JSON.parse(text) as any
+    expect(Object.fromEntries(Object.entries(body.byId).map(([id, b]: [string, any]) => [id, b.introducedAfter])))
+      .toEqual({ '101': false, '102': false, '104': true, '105': null })
+    expect(text).not.toContain('2026-03-10')
   })
 
   it('leaves out a bill central does not hold', async () => {
