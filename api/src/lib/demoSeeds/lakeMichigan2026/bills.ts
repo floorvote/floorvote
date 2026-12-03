@@ -363,11 +363,12 @@ const LM26_FIELD_CHANGE_ROWS: FieldChangeRow[] = [
   field(BILL.wiSb628, VARSHA, GROUP, 'Contaminants', '2025-12-23', 44),
   pos(BILL.wiSb628, VARSHA, 'Support', '2026-01-06', 3),
   prio(BILL.wiSb628, VARSHA, 'low', 'medium', '2026-02-20', 33),
-  // IL HB1175
+  // IL HB1175: High when we started, Medium after two and a half weeks on the second reading calendar with no floor date.
   prio(BILL.ilHb1175, VARSHA, null, 'high', '2025-12-15', 3),
   pos(BILL.ilHb1175, VARSHA, 'Support', '2025-12-15', 4),
   field(BILL.ilHb1175, VARSHA, FISCAL, 'Unknown', '2025-12-15', 5),
   field(BILL.ilHb1175, VARSHA, GROUP, 'Habitat', '2025-12-15', 6),
+  prio(BILL.ilHb1175, VARSHA, 'high', 'medium', '2026-03-02', 3),
   // IL HB2516: in effect since August.
   prio(BILL.ilHb2516, VARSHA, null, 'medium', '2025-12-15', 33),
   pos(BILL.ilHb2516, VARSHA, 'Support', '2025-12-15', 34),
@@ -376,10 +377,10 @@ const LM26_FIELD_CHANGE_ROWS: FieldChangeRow[] = [
   // IL HB5268: a month old, and nobody has taken a position.
   prio(BILL.ilHb5268, VARSHA, null, 'medium', '2026-02-06', 3),
   field(BILL.ilHb5268, VARSHA, GROUP, 'Infrastructure', '2026-02-06', 4),
-  // IL SB4025: High from the day we saw it, Support when it got its first committee.
+  // IL SB4025: High from the day we saw it, Amend when it got its first committee: the lead line funds should reach disadvantaged communities first.
   prio(BILL.ilSb4025, VARSHA, null, 'high', '2026-02-09', 3),
   field(BILL.ilSb4025, VARSHA, GROUP, 'Infrastructure', '2026-02-09', 4),
-  pos(BILL.ilSb4025, VARSHA, 'Support', '2026-02-24', AFTER_THE_DAY + 3),
+  pos(BILL.ilSb4025, VARSHA, 'Amend', '2026-02-24', AFTER_THE_DAY + 3),
   field(BILL.ilSb4025, VARSHA, FISCAL, 'Significant (>$100K)', '2026-02-24', AFTER_THE_DAY + 4),
   // IN HB1124: High in January, down to Medium after eight weeks without a hearing.
   prio(BILL.inHb1124, JOSH, null, 'high', '2026-01-13', 3),

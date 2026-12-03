@@ -85,15 +85,14 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [DEVON, '2026-01-08', 0, 'No hearing yet in House Natural Resources and Tourism. I am watching the committee notices.'],
     [JOSH, '2026-03-04', 0, 'The committee hears this March 11 at noon. Moving it to High and taking a Support position.'],
     [DEVON, '2026-03-04', 12, 'I will draft testimony by Monday. The prevention and remediation decals are our main point.'],
-    [RENEE, '2026-03-05', 0, 'I will come to Lansing on the 11th and handle any press.'],
-    [DEVON, '2026-03-06', 0, 'First draft of the testimony is in the shared folder. Comments welcome before Monday.'],
+    [RENEE, '2026-03-04', 40, 'I will come to Lansing on the 11th and handle any press.'],
   ]),
 
   // MI HB5674: a day old.
   ...thread(BILL.miHb5674, 'mi-hb5674', [
     [JOSH, '2026-03-05', LATE, 'Introduced today: changes to the clean drinking water rules for schools and child care centers. Medium for now.'],
     [GRACE, '2026-03-05', LATE + 15, 'Same ground as Indiana HB1124 and Wisconsin AB129. Worth reading the three side by side.'],
-    [TREVOR, '2026-03-06', 0, `${atTeam('lm-role-mi')} it went to Government Operations, not a health committee. Do we know anyone there?`],
+    [TREVOR, '2026-03-05', LATE + 30, `${atTeam('lm-role-mi')} it went to Government Operations, not a health committee. Do we know anyone there?`],
   ]),
 
   // MI SB0771: introduced in January, heard March 3.
@@ -122,7 +121,7 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [KAREN, '2026-02-19', LATE + 20, '93 to 0. Moving this to High, and I will set our position in the morning.'],
     [KAREN, '2026-02-20', 0, 'Support, officially. Trevor, please read Substitute Amendment 2 against our rulemaking concerns.'],
     [TREVOR, '2026-02-27', LATE, 'Referred in the Senate to Natural Resources, Veteran and Military Affairs.'],
-    [SOFIA, '2026-03-05', LATE, 'The Senate committee took executive action today. Waiting on the report.'],
+    [SOFIA, '2026-03-06', 0, 'The Senate committee took executive action yesterday. I will tell the coalition call this afternoon.'],
     // Nobody has reacted to the March 6 committee report yet. Joint Finance is not mentioned: the bill was
     // not referred there until March 10.
   ]),
@@ -149,6 +148,7 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [MARINA, '2026-02-11', LATE, 'Rules approved it for consideration today, 5 to 0. First movement in ten months.'],
     [MARINA, '2026-02-13', LATE, 'On the calendar for second reading. I will check in with the sponsor\'s office.'],
     [PAUL, '2026-02-13', LATE + 15, 'Good. Send me the current text and I will reread it before it is called.'],
+    [VARSHA, '2026-03-02', 0, 'Moving this to Medium. It has sat on the second reading calendar since February 13 with no floor date.'],
   ]),
 
   // IL HB2516: law since August 2025.
@@ -170,12 +170,12 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
   // nothing about when that was posted, which the record does not hold, and does not name the date.
   ...thread(BILL.ilSb4025, 'il-sb4025', [
     [VARSHA, '2026-02-09', 0, 'Filed Friday by Sen. Villivalam: lead service line replacement. High from the start.'],
-    [VARSHA, '2026-02-24', LATE, 'Assigned to Appropriations today. Taking Support.'],
+    [VARSHA, '2026-02-24', LATE, 'Assigned to Appropriations today. Taking Amend: disadvantaged communities should go first.'],
     [MARINA, '2026-03-03', LATE, 'Re-referred to Assignments today. It looks like it is changing committees.'],
     [MARINA, '2026-03-04', LATE, 'Re-assigned to Local Government.'],
-    [PAUL, '2026-03-05', 0, 'Now that it is in Local Government, I will reread the bill before it is heard.'],
-    [MARINA, '2026-03-05', 20, 'I will file our witness slip in support.'],
-    [VARSHA, '2026-03-06', 0, 'Thank you, Marina. I will be in Springfield for the hearing.'],
+    [PAUL, '2026-03-04', LATE + 20, 'Now that it is in Local Government, I will reread the bill before it is heard.'],
+    [MARINA, '2026-03-04', LATE + 35, 'I will file our witness slip with our amendment request.'],
+    [VARSHA, '2026-03-04', LATE + 50, 'Thank you, Marina. I will be in Springfield for the hearing.'],
   ]),
 
   // IN HB1124: referred in January and never heard.
@@ -183,8 +183,8 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [JOSH, '2026-01-13', 0, 'Lead testing for drinking water in school buildings. High, and we support it.'],
     [GRACE, '2026-01-13', 12, 'I will pull what the state already requires of schools so we can show the gap.'],
     [JOSH, '2026-02-27', 0, 'Nearly eight weeks and no hearing in House Public Health. Moving this down to Medium.'],
-    [MARCUS, '2026-03-05', 0, `${at(JOSH)} parents in Lake County keep asking about this one. Should I tell them it has stalled?`],
-    [JOSH, '2026-03-05', 15, 'Yes. Tell them it has not had a hearing and we are still asking for one.'],
+    [MARCUS, '2026-03-03', 0, `${at(JOSH)} parents in Lake County keep asking about this one. Should I tell them it has stalled?`],
+    [JOSH, '2026-03-03', 15, 'Yes. Tell them it has not had a hearing and we are still asking for one.'],
   ]),
 
   // IN SB0006: first reading to the Governor's signature in under three months.
@@ -197,7 +197,7 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [GRACE, '2026-02-25', LATE, 'The Senate concurred 45 to 0. Next stop is the Governor.'],
     [GRACE, '2026-03-04', LATE, 'Signed today as Public Law 65.'],
     [KAREN, '2026-03-04', LATE + 15, 'Congratulations, all. Grace, can you draft a note to members?'],
-    [GRACE, '2026-03-05', 0, 'The member note is drafted. Renee has it for an edit.'],
+    [GRACE, '2026-03-04', LATE + 45, 'The member note is drafted. Renee has it for an edit.'],
   ]),
 
   // IN SB0188: filed and withdrawn in a week.
@@ -282,7 +282,6 @@ export const LM26_REACTIONS: DemoSeedReaction[] = [
   ...reactions('mi-sb0771-5', [[KAREN, '👍'], [DEVON, '👍'], [SOFIA, '👍'], [VARSHA, '👍']]),
   ...reactions('mi-sb0771-6', [[JOSH, '❤️']]),
   ...reactions('mi-hb5308-3', [[DEVON, '👍'], [KAREN, '👍']]),
-  ...reactions('mi-hb5308-6', [[JOSH, '👍'], [RENEE, '👀']]),
   ...reactions('mi-hb5674-2', [[JOSH, '💯'], [TREVOR, '👍']]),
   ...reactions('mi-hb4427-3', [[JOSH, '👍']]),
   ...reactions('il-sb4025-5', [[MARINA, '👍']]),
@@ -312,8 +311,8 @@ export const LM26_VOTES: DemoSeed['votes'] = [
   ]),
   ...votes(BILL.miHb4768, 'mi-hb4768', [[JOSH, 'neutral', '2025-12-08'], [TREVOR, 'support', '2026-01-05']]),
   ...votes(BILL.miHb5308, 'mi-hb5308', [
-    [JOSH, 'support', '2026-03-04'], [DEVON, 'support', '2026-03-04'], [RENEE, 'support', '2026-03-05'],
-    [KAREN, 'support', '2026-03-05'], [SOFIA, 'support', '2026-03-05'],
+    [JOSH, 'support', '2026-03-04'], [DEVON, 'support', '2026-03-04'], [RENEE, 'support', '2026-03-04'],
+    [KAREN, 'support', '2026-03-04'], [SOFIA, 'support', '2026-03-04'],
   ]),
   ...votes(BILL.miHb5674, 'mi-hb5674', [[GRACE, 'support', '2026-03-06'], [TREVOR, 'support', '2026-03-06']]),
   ...votes(BILL.miSb0771, 'mi-sb0771', [
@@ -338,7 +337,7 @@ export const LM26_VOTES: DemoSeed['votes'] = [
   ...votes(BILL.ilHb5268, 'il-hb5268', [[VARSHA, 'neutral', '2026-02-06'], [MARINA, 'neutral', '2026-02-24'], [PAUL, 'neutral', '2026-03-03']]),
   ...votes(BILL.ilSb4025, 'il-sb4025', [
     [VARSHA, 'support', '2026-02-09'], [MARINA, 'support', '2026-02-24'], [JOSH, 'support', '2026-03-04'],
-    [KAREN, 'support', '2026-03-04'], [PAUL, 'support', '2026-03-05'], [SOFIA, 'support', '2026-03-05'],
+    [KAREN, 'support', '2026-03-04'], [PAUL, 'support', '2026-03-04'], [SOFIA, 'support', '2026-03-04'],
   ]),
   ...votes(BILL.inHb1124, 'in-hb1124', [[JOSH, 'support', '2026-01-13'], [GRACE, 'support', '2026-01-13'], [KAREN, 'support', '2026-01-14']]),
   ...votes(BILL.inSb0006, 'in-sb0006', [
