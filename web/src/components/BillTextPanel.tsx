@@ -9,7 +9,6 @@ import { parseHandle } from '../../../shared/billHandle'
 import type { GroupBillTexts } from '../../../shared/companionGroups'
 import { orderGroupTexts } from '../lib/groupTexts'
 import { claimGlow, CLAIM_GLOW_FLASH } from '../lib/claimGlow'
-import { lastInputWasPointer } from '../lib/inputModality'
 import { focusPassage, markPassage, scrollToPassage, type ClaimDocument, type PageQuote, type Passage, type Span } from '../lib/claimLinks'
 import { describePageTarget, looksLikePdf, pdfPageTarget } from '../lib/pdfPages'
 import { color, radius, fontSize, fontWeight } from '../styles/tokens'
@@ -228,7 +227,7 @@ export function BillTextPanel({ billId, texts, externalOpen, requestedDocId, req
   // Null when the passage isn't in the document.
   const requestShown = activePassage && activePassage.document.docId === selectedDocId ? activePassage : null
   const passageShown = requestShown && !isPdfRequest(requestShown) ? requestShown : null
-  const marked = useMemo(() => (passageShown && content !== null ? markPassage(content, [passageShown, ...(passageShown.rest ?? [])], { pointer: lastInputWasPointer() }) : null), [passageShown, content])
+  const marked = useMemo(() => (passageShown && content !== null ? markPassage(content, [passageShown, ...(passageShown.rest ?? [])]) : null), [passageShown, content])
   const passageMissing = passageShown !== null && content !== null && marked === null
   // Each passage frame goes to the passage on its first load, since going there
   // loads it again. Focus moves to it once per request, so a frame shown again

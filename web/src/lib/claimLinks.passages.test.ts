@@ -100,20 +100,8 @@ describe('the passage focus ring', () => {
   const css = () => parseDoc(markPassage(BILL, passageIn(P2))!).head.querySelector('style[data-fv-passage]')!.textContent!
 
   it('shows on :focus-visible, so a mouse reader sees no ring', () => {
-    expect(css()).toContain(`#${PASSAGE_ID}:not([data-fv-pointer]):focus-visible{outline:2px solid`)
+    expect(css()).toContain(`#${PASSAGE_ID}:focus-visible{outline:2px solid`)
     expect(css()).not.toContain(`#${PASSAGE_ID}:focus{`)
-  })
-
-  // A frame loaded at the passage's fragment focuses it with no input of its own, which the browser counts as
-  // :focus-visible, so a mouse click drew the ring too. The page knows how the passage was asked for, and marks it.
-  it('marks a passage a mouse click asked for, so it gets no ring', () => {
-    const mark = parseDoc(markPassage(BILL, passageIn(P2), { pointer: true })!).getElementById(PASSAGE_ID)!
-    expect(mark.hasAttribute('data-fv-pointer')).toBe(true)
-  })
-
-  it('leaves a passage the keyboard asked for unmarked, so it keeps its ring', () => {
-    expect(parseDoc(markPassage(BILL, passageIn(P2), { pointer: false })!).getElementById(PASSAGE_ID)!.hasAttribute('data-fv-pointer')).toBe(false)
-    expect(parseDoc(markPassage(BILL, passageIn(P2))!).getElementById(PASSAGE_ID)!.hasAttribute('data-fv-pointer')).toBe(false)
   })
 
   it('has no rule that outlines every mark', () => {

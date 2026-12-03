@@ -305,10 +305,8 @@ const PASSAGE_CSS = `mark[data-fv-passage]{background:${PASSAGE_FRAME.fill} !imp
   + `#${PASSAGE_ID}{scroll-margin-top:40px !important}`
   // The ring is drawn inside the mark (a negative offset). A ring outside it was cut off by the frame's edge
   // wherever the bill's text runs to that edge, as it does on the right (#696).
-  // Only :focus-visible, so a keyboard reader sees the ring and a mouse reader doesn't (#802). A frame loaded at
-  // the passage's fragment focuses it with no input of its own, which the browser counts as :focus-visible even
-  // after a mouse click, so a passage a pointer asked for is marked (`data-fv-pointer`) and gets no ring.
-  + `#${PASSAGE_ID}:not([data-fv-pointer]):focus-visible{outline:2px solid ${PASSAGE_FRAME.ring} !important;outline-offset:-2px}`
+  // Only :focus-visible, so a keyboard reader sees the ring and a mouse reader doesn't (#802).
+  + `#${PASSAGE_ID}:focus-visible{outline:2px solid ${PASSAGE_FRAME.ring} !important;outline-offset:-2px}`
 
 const ENTITY = /&[A-Za-z][A-Za-z0-9]{0,31};/g
 const ENTITY_CACHE = new Map<string, string>()
@@ -396,13 +394,12 @@ function doctypeOf(doc: Document): string {
  * the first carries `PASSAGE_ID`, which no other element in the document is
  * left with, and a fixed `tabindex="-1"`: loading the frame at that fragment
  * runs the browser's focusing steps on it, so focus lands on the passage
- * itself once the page focuses the frame. With `pointer`, that mark is flagged so it draws no focus ring (see
- * `PASSAGE_CSS`). A style for the marks goes in the head. Nothing else changes:
+ * itself once the page focuses the frame. A style for the marks goes in the head. Nothing else changes:
  * the document is parsed inertly (`DOMParser` runs nothing and loads nothing)
  * and serialized back with its doctype, script and all, for the sandbox to
  * keep inert as it does the plain text.
  */
-export function markPassage(html: string, passage: Passage | readonly Passage[], opts: { pointer?: boolean } = {}): string | null {
+export function markPassage(html: string, passage: Passage | readonly Passage[]): string | null {
   const doc = new DOMParser().parseFromString(html, 'text/html')
   // The scroll target is the highlight's alone.
   for (const el of doc.querySelectorAll(`[id="${PASSAGE_ID}"]`)) el.removeAttribute('id')
@@ -415,7 +412,6 @@ export function markPassage(html: string, passage: Passage | readonly Passage[],
     if (markOne(doc, html, p, marked === 0)) marked++
   }
   if (marked === 0) return null
-  if (opts.pointer) doc.getElementById(PASSAGE_ID)?.setAttribute('data-fv-pointer', '')
 
   const style = doc.createElement('style')
   style.setAttribute('data-fv-passage', '')
