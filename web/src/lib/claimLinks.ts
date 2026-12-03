@@ -290,10 +290,9 @@ export const PASSAGE_FRAME = {
   fill: lightColor.borderAmber,
   text: lightColor.textPrimary,
   line: lightColor.claimUnderline,
-  ring: lightColor.focusRing,
 } as const
 
-// `!important`, so the bill's own CSS can't hide the highlight or its focus ring.
+// `!important`, so the bill's own CSS can't hide the highlight or put a ring on it.
 const PASSAGE_CSS = `mark[data-fv-passage]{background:${PASSAGE_FRAME.fill} !important;color:${PASSAGE_FRAME.text} !important;`
   + `box-shadow:inset 0 -2px 0 ${PASSAGE_FRAME.line} !important;`
   // Half the line's leading, top and bottom, so a passage that wraps fills the strip between its lines and
@@ -303,10 +302,10 @@ const PASSAGE_CSS = `mark[data-fv-passage]{background:${PASSAGE_FRAME.fill} !imp
   // lh unit drops the second declaration and keeps the first.
   + `padding-block:0 !important;padding-block:max(0px,calc((1lh - 1.15em) / 2)) !important}`
   + `#${PASSAGE_ID}{scroll-margin-top:40px !important}`
-  // The ring is drawn inside the mark (a negative offset). A ring outside it was cut off by the frame's edge
-  // wherever the bill's text runs to that edge, as it does on the right (#696).
-  // Only :focus-visible, so a keyboard reader sees the ring and a mouse reader doesn't (#802).
-  + `#${PASSAGE_ID}:focus-visible{outline:2px solid ${PASSAGE_FRAME.ring} !important;outline-offset:-2px}`
+  // Focus lands on the first of the passage's marks (its fixed tabindex), for a screen reader and the keyboard.
+  // It draws nothing: that mark may be one quotation mark or a few words, so a ring (#696, #802) traced that
+  // piece alone, and after a click the browser drew its own. The fill shows where the passage is.
+  + `#${PASSAGE_ID}:focus,#${PASSAGE_ID}:focus-visible{outline:none !important}`
 
 const ENTITY = /&[A-Za-z][A-Za-z0-9]{0,31};/g
 const ENTITY_CACHE = new Map<string, string>()

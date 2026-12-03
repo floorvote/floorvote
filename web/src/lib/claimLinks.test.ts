@@ -191,10 +191,10 @@ describe('markPassage', () => {
     expect(marks.slice(1).every(m => !m.hasAttribute('tabindex'))).toBe(true)
   })
 
-  it('shows a focus ring on the focused highlight, from its own style, which the bill\'s CSS can\'t take away', () => {
+  it('draws no outline on the focused highlight, not even the browser\'s own, which the bill\'s CSS can\'t bring back', () => {
     const doc = parseDoc(markPassage(BILL, passageIn(BILL, 'Section 2.')) ?? '')
     const css = doc.head.querySelector('style[data-fv-passage]')?.textContent ?? ''
-    expect(css).toMatch(new RegExp(`#${PASSAGE_ID}:focus-visible\\{outline:[^}]*!important`))
+    expect(css).toContain(`#${PASSAGE_ID}:focus,#${PASSAGE_ID}:focus-visible{outline:none !important}`)
     expect(css).toMatch(/mark\[data-fv-passage\]\{background:[^;]*!important/)
   })
 
@@ -225,19 +225,14 @@ describe('markPassage', () => {
       expect(mark).toMatch(/(^|[{;])color:#0f172a !important/)
     })
 
-    it('rings the focused passage in the light focus ring color, in both modes, drawn inside the mark so the frame\'s right edge can\'t crop it (#696)', () => {
+    it('draws no outline on the focused passage in either mode', () => {
       for (const dark of [false, true]) {
         document.documentElement.classList.toggle('dark', dark)
         const css = cssOf()
-        expect(css, dark ? 'dark' : 'light').toContain(`#${PASSAGE_ID}:focus-visible{outline:2px solid #1e3a5f !important;outline-offset:-2px}`)
+        expect(css, dark ? 'dark' : 'light').toContain(`#${PASSAGE_ID}:focus,#${PASSAGE_ID}:focus-visible{outline:none !important}`)
+        expect(css, dark ? 'dark' : 'light').not.toMatch(/outline:\s*[0-9]/)
       }
       document.documentElement.classList.remove('dark')
-    })
-
-    it('never offsets a ring outward, which a bill that runs to the frame\'s edge would crop (#696)', () => {
-      const css = cssOf()
-      expect(css).toContain('outline-offset:-2px')
-      expect(css).not.toMatch(/outline-offset:\s*[0-9]/)
     })
 
     it('has no CSS variable in it, since none is defined in the frame', () => {

@@ -295,16 +295,15 @@ describe('BillTextPanel: the sandbox', () => {
   })
 })
 
-// #696: the ring around the highlight was cut off on the right where the bill's
-// text runs to the frame's edge. The ring is drawn inside the mark now.
-describe('BillTextPanel: the highlight ring is not cropped (#696)', () => {
-  it('draws the passage ring inside the mark, in the document the frame loads, with no outward offset', async () => {
+// The passage once had a ring (#696, #802), which outlined only its first mark. It has none now.
+describe('BillTextPanel: the focused passage', () => {
+  it('draws no outline on the passage, in the document the frame loads', async () => {
     render(<BillTextPanel billId="a100" texts={[TEXT_A]} externalOpen passage={own()} />)
     await passageFrame()
     const doc = passageDoc()
     const css = doc.querySelector('style[data-fv-passage]')?.textContent ?? ''
-    expect(css).toContain('outline-offset:-2px')
-    expect(css).not.toMatch(/outline-offset:\s*[0-9]/)
+    expect(css).toContain(`#${PASSAGE_ID}:focus,#${PASSAGE_ID}:focus-visible{outline:none !important}`)
+    expect(css).not.toMatch(/outline:\s*[0-9]/)
   })
 
   it('shows no quote box for an HTML passage: the highlight in the text is the quote', async () => {

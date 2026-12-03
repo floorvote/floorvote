@@ -96,12 +96,15 @@ describe('markPassage with several passages', () => {
   })
 })
 
-describe('the passage focus ring', () => {
+describe('the focused passage', () => {
   const css = () => parseDoc(markPassage(BILL, passageIn(P2))!).head.querySelector('style[data-fv-passage]')!.textContent!
 
-  it('shows on :focus-visible, so a mouse reader sees no ring', () => {
-    expect(css()).toContain(`#${PASSAGE_ID}:focus-visible{outline:2px solid`)
-    expect(css()).not.toContain(`#${PASSAGE_ID}:focus{`)
+  // Focus lands on the first of a passage's marks, which may be one quotation mark or a few words, so a ring traced
+  // that piece alone, wherever it happened to end. The fill shows where the passage is; focus is there for a screen
+  // reader and the keyboard, and draws nothing. Without this rule the browser draws its own ring after a click.
+  it('draws no ring, its own or the browser\'s', () => {
+    expect(css()).toContain(`#${PASSAGE_ID}:focus,#${PASSAGE_ID}:focus-visible{outline:none !important}`)
+    expect(css()).not.toMatch(/outline:\s*[0-9]/)
   })
 
   it('has no rule that outlines every mark', () => {
