@@ -204,6 +204,8 @@ Admins gate email and members choose. No email has both a team switch and a pers
 
 Central's neutral names arrived in the release that added them, with the LegiScan-named ones kept as aliases for one release. This release removes the aliases. **A `central/wrangler.toml` that still names the old paths fails to deploy.** Central's remote migrations, and so its deploy, check first: they stop before changing anything and name the lines to change. Switch it before you upgrade, or after the check stops you. Either works.
 
+The same check also stops central's deploy when `central/wrangler.toml` sets an `account_id` that wrangler isn't signed in to, as a tenant deploy (`api/deploy.sh`) already did. A config with no `account_id` skips it.
+
 Removed:
 
 | Removed | Use instead |
