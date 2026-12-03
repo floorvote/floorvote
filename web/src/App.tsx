@@ -39,6 +39,14 @@ import { DatedDemoNotice } from './components/DatedDemoNotice'
 import { billsListPath } from '../../shared/billFilter'
 import { useState, useRef, useContext, lazy, Suspense } from 'react'
 
+// A dated demo can show page data before GET /config answers, and rows memoized then keep a label
+// measured from the real clock. The page remounts once when the demo's offset arrives. The key is
+// 0 on every other instance, so nothing remounts there.
+function DemoClockOutlet() {
+  const { config } = useContext(ConfigContext)
+  return <Outlet key={config?.demoOffsetDays ?? 0} />
+}
+
 // Exported for App.demoBanner.test.tsx, which pins the "render nothing until
 // config resolves" guard directly against DemoContext/ConfigContext rather
 // than through a full App/router mount.
@@ -170,7 +178,7 @@ function AppLayout() {
                       it, a visually hidden live region with no positioned
                       ancestor is placed against the page, far down a long page,
                       and the document scrolls too: a second scrollbar. */}
-                  <main ref={mainRef} id="main-content" className="app-main" style={{ flex: 1, position: 'relative', overflowY: 'auto', overflowX: 'hidden', scrollbarGutter: 'stable' }}><Outlet /></main>
+                  <main ref={mainRef} id="main-content" className="app-main" style={{ flex: 1, position: 'relative', overflowY: 'auto', overflowX: 'hidden', scrollbarGutter: 'stable' }}><DemoClockOutlet /></main>
                 </div>
               </div>
             </FeedUnreadProvider>

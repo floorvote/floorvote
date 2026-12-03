@@ -1,5 +1,21 @@
 import { describe, it, expect } from 'vitest'
-import { datedDemo, demoCreatedAt, demoNowDb, demoNowMs, demoOffsetDays, seedAnchorMs } from '../../src/lib/demoClock'
+import { datedDemo, demoCreatedAt, demoNowDb, demoNowMs, demoOffsetDays, seedAnchorMs, DEFAULT_DEMO_TIME_ZONE } from '../../src/lib/demoClock'
+import { DEMO_SEEDS } from '../../src/lib/demoSeeds'
+
+describe('every registered seed', () => {
+  for (const [slug, seed] of Object.entries(DEMO_SEEDS)) {
+    it(`${slug} declares no date, or a real calendar day in a valid time zone`, () => {
+      if (seed.date === undefined) {
+        expect(seed.timeZone).toBeUndefined()
+        return
+      }
+      expect(seed.date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      expect(new Date(`${seed.date}T00:00:00Z`).toISOString().slice(0, 10)).toBe(seed.date)
+      expect(() => new Intl.DateTimeFormat('en-US', { timeZone: seed.timeZone ?? DEFAULT_DEMO_TIME_ZONE })).not.toThrow()
+      expect(seedAnchorMs(seed)).not.toBeNull()
+    })
+  }
+})
 
 const DAY = 86400_000
 const DATED = { date: '2026-03-06' } // time zone defaults to America/Chicago

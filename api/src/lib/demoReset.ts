@@ -247,6 +247,12 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
   const priorityExtIds = seed.priorities.flatMap((p) => spellings(p.externalId))
   await batch([
     db.prepare(`UPDATE bills SET triaged_at = NULL, triaged_by = NULL, new_match_at = NULL`),
+    // A dated demo replays one day, so stamps do not grow from reset to reset: a priority stamp a
+    // visitor left late in the day would beat a priority set earlier the next day on a companion
+    // bill (the group reads the member with the latest priority_set_at), and the change would look
+    // unsaved. No stamp is the oldest. An undated seed's real clock keeps later writes later, and
+    // its statement stays as it was.
+    ...(anchorMs === null ? [] : [db.prepare(`UPDATE bills SET priority_set_at = NULL`)]),
     ...seed.priorities.map((p) =>
       db.prepare(`UPDATE bills SET priority = ? WHERE external_id IN (?, ?)`).bind(p.priority, ...spellings(p.externalId)),
     ),

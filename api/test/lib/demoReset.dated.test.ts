@@ -126,6 +126,28 @@ describe('a seed that declares a date', () => {
   })
 })
 
+describe('a dated demo and "most recent wins" stamps', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  // A dated demo replays the same day, so a stamp left by a visitor at 8 p.m. would beat a priority
+  // set at 10 a.m. the next day on a companion bill, and the change would look unsaved.
+  it('starts each reset with no priority stamp left on any bill', async () => {
+    await freshWithBills(DATED)
+    await env.DB.prepare(`UPDATE bills SET priority_set_at = '2026-03-06 23:00:00'`).run()
+    await runDemoReset(env.DB, DATED)
+    const row = await env.DB.prepare('SELECT count(*) AS n FROM bills WHERE priority_set_at IS NOT NULL').first<{ n: number }>()
+    expect(row?.n).toBe(0)
+  })
+
+  it('leaves the stamp alone on an undated seed, as before', async () => {
+    await freshWithBills(UNDATED)
+    await env.DB.prepare(`UPDATE bills SET priority_set_at = '2026-03-06 23:00:00'`).run()
+    await runDemoReset(env.DB, UNDATED)
+    const row = await env.DB.prepare('SELECT count(*) AS n FROM bills WHERE priority_set_at IS NULL').first<{ n: number }>()
+    expect(row?.n).toBe(0)
+  })
+})
+
 describe('a seed with no date', () => {
   afterEach(() => { vi.useRealTimers() })
 
