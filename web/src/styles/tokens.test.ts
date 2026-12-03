@@ -93,16 +93,12 @@ describe('claim link colors', () => {
     expect(dark).toContain('--fv-claim-hover-bg:#3a3020;')
   })
 
-  it('draws the passage in the frame in the light pair: pale fill, dark text, Honey line, navy ring', () => {
-    expect(PASSAGE_FRAME).toEqual({ fill: '#fde68a', text: '#0f172a', line: '#e8a33d', ring: '#1e3a5f' })
+  it('draws the passage in the frame in the light pair: pale fill, dark text, Honey line', () => {
+    expect(PASSAGE_FRAME).toEqual({ fill: '#fde68a', text: '#0f172a', line: '#e8a33d' })
   })
 
   it('reads the passage text at 4.5:1 or better on its fill in the frame', () => {
     expect(contrast(PASSAGE_FRAME.text, PASSAGE_FRAME.fill)).toBeGreaterThanOrEqual(AA_NORMAL)
-  })
-
-  it('shows the ring on the fill it outlines at 3:1 or better', () => {
-    expect(contrast(PASSAGE_FRAME.ring, PASSAGE_FRAME.fill)).toBeGreaterThanOrEqual(AA_GRAPHICS)
   })
 })
 
