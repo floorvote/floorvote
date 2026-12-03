@@ -409,7 +409,7 @@ const LM26_FIELD_CHANGE_ROWS: FieldChangeRow[] = [
   prio(BILL.usHb583, 'lm-user-fed', null, 'medium', '2026-01-06', 33),
   prio(BILL.usHb6668, 'lm-user-wq', null, 'medium', '2026-01-12', 3),
   field(BILL.usHb6668, 'lm-user-wq', GROUP, 'Contaminants', '2026-01-12', 4),
-  pos(BILL.usHb6668, VARSHA, 'Monitor', '2026-03-03', 3),
+  pos(BILL.usHb6668, VARSHA, 'Monitor', '2026-03-03', 28),
   // US SB1523: on the Senate calendar since October. Low, no position, no working group.
   prio(BILL.usSb1523, 'lm-user-fed', null, 'low', '2026-01-06', 63),
 ]

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { feedTsToEpoch, isUnreadItem, relativeTime, absoluteTime, displayNow, displayNowIso, setDemoOffsetDays } from './time'
+import { feedTsToEpoch, isUnreadItem, relativeTime, relativeDay, isDatedDemo, absoluteTime, displayNow, displayNowIso, setDemoOffsetDays } from './time'
 
 describe('feedTsToEpoch', () => {
   it('parses ISO-8601 (last_seen_feed) as UTC', () => {
@@ -178,5 +178,29 @@ describe('relativeTime: a demo date', () => {
     expect(relativeTime(displayNowIso())).toBe('Just now')
     setDemoOffsetDays(undefined)
     expect(displayNowIso()).toBe(REAL.toISOString())
+  })
+})
+
+describe('relativeDay: a dated demo', () => {
+  const REAL = new Date(2026, 11, 3, 12, 0, 0)
+  const at = (y: number, m: number, d: number, h = 12) => new Date(y, m, d, h).toISOString()
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(REAL) })
+  afterEach(() => { vi.useRealTimers(); setDemoOffsetDays(undefined) })
+
+  it('counts local calendar days from the demo date', () => {
+    setDemoOffsetDays(272)
+    expect(relativeDay(at(2026, 2, 6, 0))).toBe('Today')
+    expect(relativeDay(at(2026, 2, 5, 23))).toBe('Yesterday')
+    expect(relativeDay(at(2026, 2, 3))).toBe('3d ago')
+    expect(relativeDay(at(2026, 1, 27))).toBe('Feb 27')
+    expect(relativeDay(at(2025, 9, 14))).toBe('Oct 14, 2025')
+  })
+
+  it('knows a dated demo from none, including one at offset zero', () => {
+    expect(isDatedDemo()).toBe(false)
+    setDemoOffsetDays(0)
+    expect(isDatedDemo()).toBe(true)
+    setDemoOffsetDays(undefined)
+    expect(isDatedDemo()).toBe(false)
   })
 })

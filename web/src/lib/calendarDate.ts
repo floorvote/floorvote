@@ -63,3 +63,11 @@ export function formatLongMonthDay(dbTs: string): string {
   if (isNaN(d.getTime())) return ''
   return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
 }
+
+// "March 5, 2026" — the long date of a database timestamp (either UTC shape), in the viewer's
+// time zone, with no time of day. For the hover title of a row known only by its day.
+export function formatLongDate(dbTs: string): string {
+  const d = new Date(dbTsToEpoch(dbTs))
+  if (isNaN(d.getTime())) return ''
+  return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+}

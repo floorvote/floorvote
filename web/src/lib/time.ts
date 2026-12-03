@@ -1,5 +1,5 @@
-import { dbTsToEpoch } from '../../../shared/time'
-import { formatShortMonthDay, formatShortMonthDayYear } from './calendarDate'
+import { dbTsToEpoch, epochToLocalDay } from '../../../shared/time'
+import { formatLongDate, formatShortMonthDay, formatShortMonthDayYear } from './calendarDate'
 
 // Re-export under the historical name so existing importers
 // (FeedUnreadContext, time.test.ts) are untouched.
@@ -16,10 +16,17 @@ const PLAIN_DATE_FROM_DAYS = 7
 // the web app that decides what "now", "today", or "ago" means for display asks here, and nothing
 // that talks to the server or schedules work does: those stay on the real clock.
 let demoOffsetMs = 0
+let datedDemo = false
 
 /** Set from GET /config's `demoOffsetDays` when it loads; undefined (an instance with no demo date) clears it. */
 export function setDemoOffsetDays(days: number | undefined): void {
-  demoOffsetMs = Number.isFinite(days) ? (days as number) * 86400_000 : 0
+  datedDemo = Number.isFinite(days)
+  demoOffsetMs = datedDemo ? (days as number) * 86400_000 : 0
+}
+
+/** True on a dated demo (config carried `demoOffsetDays`, which is present even when it is 0). */
+export function isDatedDemo(): boolean {
+  return datedDemo
 }
 
 export function displayNow(): number {
@@ -43,6 +50,31 @@ export function relativeTime(iso: string): string {
   if (days < PLAIN_DATE_FROM_DAYS) return `${days}d ago`
   const sameYear = new Date(epoch).getFullYear() === new Date(now).getFullYear()
   return sameYear ? formatShortMonthDay(iso) : formatShortMonthDayYear(iso)
+}
+
+// The calendar day of an instant, as "Today", "Yesterday", then relativeTime's day-count and
+// plain-date forms, by local calendar days against displayNow (not by 24-hour spans).
+export function relativeDay(iso: string): string {
+  const epoch = dbTsToEpoch(iso)
+  const now = displayNow()
+  const asUtcDay = (ms: number) => Date.parse(`${epochToLocalDay(ms)}T00:00:00Z`)
+  const days = Math.round((asUtcDay(now) - asUtcDay(epoch)) / 86400_000)
+  if (days <= 0) return 'Today'
+  if (days === 1) return 'Yesterday'
+  if (days < PLAIN_DATE_FROM_DAYS) return `${days}d ago`
+  const sameYear = new Date(epoch).getFullYear() === new Date(now).getFullYear()
+  return sameYear ? formatShortMonthDay(iso) : formatShortMonthDayYear(iso)
+}
+
+/**
+ * A feed row's time label. A change from the legislature is known only by its calendar day, and a
+ * frozen dated demo receives no new ones, so on a dated demo every such row is day-precision:
+ * it reads as a day, never an hour count. Member rows, and every row on any other instance,
+ * read as relativeTime and absoluteTime do.
+ */
+export function feedRowTime(iso: string, legislative: boolean | undefined): { text: string; title: string } {
+  if (legislative && isDatedDemo()) return { text: relativeDay(iso), title: formatLongDate(iso) }
+  return { text: relativeTime(iso), title: absoluteTime(iso) }
 }
 
 // A feed item (row) is "unread" — and gets a blue dot — when it happened after
