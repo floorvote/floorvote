@@ -5,6 +5,8 @@ import { clearDb, seedBill, seedSession } from '../helpers'
 import { runDemoReset } from '../../src/lib/demoReset'
 import { DEMO_SEEDS, type DemoSeed } from '../../src/lib/demoSeeds'
 import { LM_BILLS } from '../../src/lib/demoSeeds/lakeMichigan/bills'
+import { LAKE_MICHIGAN_2026_03_SEED } from '../../src/lib/demoSeeds/lakeMichigan2026'
+import { LM26_BILLS } from '../../src/lib/demoSeeds/lakeMichigan2026/bills'
 import { BILL_FILTER_DEFS } from '../../../shared/billFilter'
 
 /**
@@ -41,17 +43,41 @@ const LM_REFERRALS: Referral[] = [
   { externalId: 'legiscan:2041788', committeeId: '9999', state: 'MI', name: 'House Appropriations', isCurrent: true },
 ]
 
+const LM26_FIXTURES: BillFixture[] = LM26_BILLS.map(b => ({
+  externalId: b.externalId, state: b.jurisdiction, tags: [b.theme],
+}))
+
+// Where these bills sat on 2026-03-06: two referred on from an environment committee, one of low priority the view
+// drops, and the day-old MI HB5674 in a committee the view skips.
+const LM26_REFERRALS: Referral[] = [
+  { externalId: 'legiscan:2006749', committeeId: '4122', state: 'WI', name: 'Assembly Environment', isCurrent: false },
+  { externalId: 'legiscan:2055958', committeeId: '5004', state: 'MI', name: 'House Natural Resources And Tourism', isCurrent: true },
+  { externalId: 'legiscan:2041788', committeeId: '5004', state: 'MI', name: 'House Natural Resources And Tourism', isCurrent: true },
+  { externalId: 'legiscan:2109237', committeeId: '3958', state: 'IL', name: 'House Energy & Environment', isCurrent: true },
+  { externalId: 'legiscan:1906052', committeeId: '3958', state: 'IL', name: 'House Energy & Environment', isCurrent: false },
+  { externalId: 'legiscan:2129983', committeeId: '9999', state: 'MI', name: 'House Government Operations', isCurrent: true },
+]
+
 // The environment-committees count is 3, not 4: MI HB4427 sits in an environment committee here but is now low
 // priority (#942), so the view's priority filter drops it, and MI HB5674, the bill that took its place as high
 // priority, is in a Government Operations committee, not an environment one, so it never enters the view.
 const CASES: Array<{
-  slug: string; fixtures: BillFixture[]; referrals: Referral[]; expectedTotals: Record<string, number>
+  slug: string; seed: DemoSeed; fixtures: BillFixture[]; referrals: Referral[]; expectedTotals: Record<string, number>
 }> = [
   {
-    slug: 'lake-michigan', fixtures: LM_FIXTURES, referrals: LM_REFERRALS,
+    slug: 'lake-michigan', seed: DEMO_SEEDS['lake-michigan'], fixtures: LM_FIXTURES, referrals: LM_REFERRALS,
     expectedTotals: {
       'drinking-water-or-contaminants': 8, 'infrastructure-bills-with-no-position': 2,
       'high-priority-in-michigan-and-wisconsin': 5, 'environment-committees-high-and-medium-priority': 3,
+    },
+  },
+  {
+    // The dated seed (#1138) keeps the four views, and its priorities and positions are those of 2026-03-06, so the
+    // counts differ. The environment-committees count is 4: WI AB131, MI HB5308, IL HB5268, and IL HB1175.
+    slug: 'lake-michigan-2026-03', seed: LAKE_MICHIGAN_2026_03_SEED, fixtures: LM26_FIXTURES, referrals: LM26_REFERRALS,
+    expectedTotals: {
+      'drinking-water-or-contaminants': 10, 'infrastructure-bills-with-no-position': 3,
+      'high-priority-in-michigan-and-wisconsin': 3, 'environment-committees-high-and-medium-priority': 4,
     },
   },
 ]
@@ -116,8 +142,7 @@ async function seedFixtures(seed: DemoSeed, fixtures: BillFixture[]) {
   expect(new Set(fixtures.map(f => f.externalId))).toEqual(new Set(seed.priorities.map(p => p.externalId)))
 }
 
-describe.each(CASES)('saved views in the $slug demo seed', ({ slug, fixtures, referrals, expectedTotals }) => {
-  const seed = DEMO_SEEDS[slug]
+describe.each(CASES)('saved views in the $slug demo seed', ({ seed, fixtures, referrals, expectedTotals }) => {
 
   beforeEach(async () => {
     await clearDb()

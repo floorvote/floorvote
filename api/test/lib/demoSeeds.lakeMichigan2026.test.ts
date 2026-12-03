@@ -1,0 +1,392 @@
+import { describe, it, expect } from 'vitest'
+import { LAKE_MICHIGAN_2026_03_SEED as seed, LAKE_MICHIGAN_2026_03_DATE as SEED_DATE } from '../../src/lib/demoSeeds/lakeMichigan2026'
+import { LM26_BILLS, LM26_COMPANION_BILLS } from '../../src/lib/demoSeeds/lakeMichigan2026/bills'
+import { LM_USERS, LM_ROLES, LM_USER_ROLES, LM_CUSTOM_FIELDS } from '../../src/lib/demoSeeds/lakeMichigan/roster'
+import { LM_ORG } from '../../src/lib/demoSeeds/lakeMichigan/org'
+import type { DemoSeedFeedEvent } from '../../src/lib/demoSeeds/types'
+import { parseHandle } from '../../../shared/billHandle'
+import { stripHtml, COMMENT_PREVIEW_MAX, LEGISLATIVE_EVENT_TYPES } from '../../../shared/feedUtils'
+import {
+  RECORD_BILLS, RECORD_ACTIONS, RECORD_HEARINGS, RECORD_FEDERAL_BILLS, type RecordBill,
+} from '../fixtures/lakeMichigan2026Record'
+
+/**
+ * Guards for the dated Lake Michigan seed (#1138): its legislative content is the real
+ * record and nothing else. The record is test/fixtures/lakeMichigan2026Record.ts, an export
+ * of what central holds for the tracked bills, so each guard compares the seed with a fact
+ * it did not write.
+ *
+ * The seed says when in days: `daysAgo` and `offsetDays`, counted from the seed's date,
+ * 2026-03-06. `dateOf` turns them back into calendar days, which is what the record holds.
+ */
+const DAY = 86400_000
+const dateOf = (daysAgo: number) => new Date(Date.parse(`${SEED_DATE}T00:00:00Z`) - daysAgo * DAY).toISOString().slice(0, 10)
+const dateAhead = (offsetDays: number) => dateOf(-offsetDays)
+
+const recordBillByHandle = new Map<number, RecordBill>(RECORD_BILLS.map(b => [b.billId, b]))
+const recordBill = (externalId: string) => recordBillByHandle.get(parseHandle(externalId)!)
+const actionsOf = (b: RecordBill) => RECORD_ACTIONS.filter(a => a.state === b.state && a.billNumber === b.billNumber)
+const hearingsOf = (b: RecordBill) => RECORD_HEARINGS.filter(h => h.state === b.state && h.billNumber === b.billNumber)
+const name = (externalId: string) => {
+  const b = recordBill(externalId)
+  return b ? `${b.state} ${b.billNumber}` : externalId
+}
+
+/** LegiScan's progress events that are a bill's status (the rest are steps, not a status). */
+const STATUS_LABELS: Record<number, string> = { 1: 'Introduced', 2: 'Engrossed', 3: 'Enrolled', 4: 'Passed', 5: 'Vetoed', 6: 'Failed' }
+/** A LegiScan bill's status on `date`: its newest status event on or before it. */
+const statusOn = (b: RecordBill, date: string): string | null => {
+  const events = b.progress.filter(p => p.date <= date && STATUS_LABELS[p.event])
+  if (events.length === 0) return null
+  const newest = events.reduce((a, p) => (p.date >= a.date ? p : a))
+  return STATUS_LABELS[newest.event]
+}
+
+type Change = { changeType: string; oldValue: string | null; newValue: string | null; detail: string | null }
+const changesOf = (e: DemoSeedFeedEvent) => (e.metadata as { changes?: Change[] }).changes ?? []
+const legislativeEvents = [...seed.feedEvents, ...(seed.noPriorityEvents ?? [])]
+  .filter(e => LEGISLATIVE_EVENT_TYPES.includes(e.type))
+const tracked = seed.priorities.map(p => p.externalId)
+
+describe('lake-michigan-2026-03: legislative feed events are the real record', () => {
+  it('reports only actions the record holds for that bill on that date', () => {
+    const invented: string[] = []
+    for (const e of legislativeEvents) {
+      const bill = recordBill(e.externalId)
+      const date = dateOf(e.daysAgo)
+      if (!bill) { invented.push(`${e.id}: no record for ${e.externalId}`); continue }
+      if (e.type !== 'bill_updated') {
+        // central's hearings carry no announced-on date, so a notice's day would be made up.
+        invented.push(`${e.id}: a ${e.type} event, and the record has no date a hearing was announced or changed`)
+        continue
+      }
+      if (e.minutesLater !== undefined) invented.push(`${e.id}: minutesLater can carry an action off its real day`)
+      if (changesOf(e).length === 0) invented.push(`${e.id}: no changes`)
+      for (const c of changesOf(e)) {
+        if (c.changeType === 'action_added') {
+          const real = actionsOf(bill).some(a => a.date === date && a.action === c.newValue)
+          if (!real) invented.push(`${e.id}: ${name(e.externalId)} has no action "${c.newValue}" on ${date}`)
+          if (c.detail !== date) invented.push(`${e.id}: action dated ${c.detail}, shown on ${date}`)
+        } else if (c.changeType === 'status_change') {
+          const dayBefore = dateOf(e.daysAgo + 1)
+          const realNew = bill.progress.some(p => p.date === date && STATUS_LABELS[p.event] === c.newValue)
+          if (!realNew) invented.push(`${e.id}: ${name(e.externalId)} did not become "${c.newValue}" on ${date}`)
+          if (c.oldValue !== statusOn(bill, dayBefore)) invented.push(`${e.id}: ${name(e.externalId)} was "${statusOn(bill, dayBefore)}" before ${date}, not "${c.oldValue}"`)
+        } else {
+          invented.push(`${e.id}: a ${c.changeType} change, which the record cannot confirm`)
+        }
+      }
+    }
+    expect(invented).toEqual([])
+  })
+
+  it('shows the weeks before the date as they were: the signing, the 93 to 0 vote, the new bill', () => {
+    const has = (billNumber: string, date: string, action: string) => legislativeEvents.some(e =>
+      recordBill(e.externalId)?.billNumber === billNumber && dateOf(e.daysAgo) === date
+      && changesOf(e).some(c => c.changeType === 'action_added' && c.newValue === action))
+    expect(has('SB0006', '2026-03-04', 'Signed by the Governor')).toBe(true)
+    expect(has('AB131', '2026-02-19', 'Read a third time and passed, Ayes 93, Noes 0')).toBe(true)
+    expect(has('HB5674', '2026-03-05', 'Introduced By Representative Rep. Jennifer Wortz')).toBe(true)
+    const lastFourWeeks = legislativeEvents.filter(e => e.daysAgo <= 28)
+    expect(lastFourWeeks.length).toBeGreaterThanOrEqual(20)
+    expect(new Set(lastFourWeeks.map(e => e.externalId)).size).toBeGreaterThanOrEqual(7)
+  })
+
+  it('reports each real action once', () => {
+    const seen = new Set<string>()
+    for (const e of legislativeEvents) {
+      for (const c of changesOf(e).filter(c => c.changeType === 'action_added')) {
+        const key = `${e.externalId}|${c.detail}|${c.newValue}`
+        expect(seen.has(key), `${e.id} repeats ${key}`).toBe(false)
+        seen.add(key)
+      }
+    }
+  })
+})
+
+describe('lake-michigan-2026-03: hearings are the real record', () => {
+  const hearings = seed.calendarEvents.filter(e => e.source === 'hearing')
+  const hhmm = (t: string | null) => (t ?? '').slice(0, 5)
+  // One record row is a street address over three lines, cut off by the provider. Its first line is the room.
+  const room = (location: string) => location.split('\n')[0].trim()
+
+  it('seeds no hearing the record lacks, or with another date, time, room, or committee', () => {
+    const invented: string[] = []
+    for (const h of hearings) {
+      const bill = h.externalId ? recordBill(h.externalId) : undefined
+      if (!bill) { invented.push(`${h.id}: no record for ${h.externalId}`); continue }
+      const date = dateAhead(h.offsetDays)
+      const real = hearingsOf(bill).some(r =>
+        r.date === date && r.time === hhmm(h.time) && room(r.location) === h.location && r.description === h.description)
+      if (!real) invented.push(`${h.id}: ${name(h.externalId!)} has no hearing on ${date} at ${hhmm(h.time)} in "${h.location}" (${h.description})`)
+    }
+    expect(invented).toEqual([])
+  })
+
+  it('has the real hearings ahead of the date: three on March 11, then IL HB5268 on March 18, 24, and 26', () => {
+    const upcoming = hearings.filter(h => h.offsetDays > 0)
+      .map(h => `${dateAhead(h.offsetDays)} ${name(h.externalId!)} ${hhmm(h.time)}`).sort()
+    // March 18 is one hearing with two rows in the record (15:30 and 17:00): its time changed.
+    expect(upcoming.map(u => u.replace(/(2026-03-18 IL HB5268) (15:30|17:00)/, '$1 15:30|17:00'))).toEqual([
+      '2026-03-11 IL SB4025 15:00', '2026-03-11 MI HB5308 12:00', '2026-03-11 WI AB131 13:00',
+      '2026-03-18 IL HB5268 15:30|17:00', '2026-03-24 IL HB5268 16:00', '2026-03-26 IL HB5268 16:00',
+    ])
+  })
+
+  it('has real hearings behind the date too, and none twice', () => {
+    expect(hearings.filter(h => h.offsetDays < 0).length).toBeGreaterThanOrEqual(5)
+    const keys = hearings.map(h => `${h.externalId}|${h.offsetDays}`)
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+})
+
+describe('lake-michigan-2026-03: nothing is dated after 2026-03-06 but the hearings ahead', () => {
+  it('dates every seeded row, calendar entry, and date field on or before the date, hearings aside', () => {
+    const rows: Array<{ what: string; daysAgo: number; minutesLater?: number }> = [
+      ...seed.users.flatMap(u => [
+        { what: `user ${u.id} created`, daysAgo: u.createdDaysAgo }, { what: `user ${u.id} last active`, daysAgo: u.lastActiveDaysAgo },
+      ]),
+      ...seed.positions.map(r => ({ what: `position ${r.id}`, ...r })),
+      ...seed.votes.map(r => ({ what: `vote ${r.id}`, ...r })),
+      ...seed.comments.map(r => ({ what: `comment ${r.id}`, ...r })),
+      ...seed.reactions.map(r => ({ what: `reaction ${r.id}`, ...r })),
+      ...seed.mentions.map(r => ({ what: `mention ${r.id}`, ...r })),
+      ...seed.feedEvents.map(r => ({ what: `feed event ${r.id}`, ...r })),
+      ...(seed.noPriorityEvents ?? []).map(r => ({ what: `feed event ${r.id}`, ...r })),
+      ...seed.customFieldValues.map(r => ({ what: `field value ${r.fieldId} on ${r.externalId}`, ...r })),
+      ...seed.notes.map(r => ({ what: `note ${r.id}`, ...r })),
+      ...seed.teamFieldChanges.map(r => ({ what: `field change ${r.id}`, ...r })),
+    ]
+    const late = rows
+      .filter(r => r.daysAgo < 0 || (r.daysAgo === 0 && (r.minutesLater ?? 0) > 0))
+      .map(r => `${r.what}: ${r.daysAgo} days ago, ${r.minutesLater ?? 0} minutes later`)
+    expect(rows.length).toBeGreaterThan(300)
+    // The calendar: nothing ahead of the date but hearings.
+    late.push(...seed.calendarEvents.filter(e => e.offsetDays > 0 && e.source !== 'hearing')
+      .map(e => `calendar ${e.id} (${e.description}) on ${dateAhead(e.offsetDays)}`))
+    // A date a member typed into a date field.
+    const dateFields = new Set(seed.customFields.filter(f => f.type === 'date').map(f => f.id))
+    late.push(...seed.customFieldValues.filter(v => dateFields.has(v.fieldId) && v.value > SEED_DATE)
+      .map(v => `${name(v.externalId)} ${v.fieldId} = ${v.value}`))
+    expect(late).toEqual([])
+  })
+
+  // What became of these bills after the date, which the team could not have known on it.
+  it('says nothing in the team\'s words that only happened later', () => {
+    const later = [
+      /Act 201/, /104-0572/, /105 to 1/, /Senate Joint Resolution 1|SJR ?1/, /third reading order/i, /substitute \(?s-2/i,
+      /died|is dead/i, /HB ?8876/,
+    ]
+    const prose = [
+      ...seed.comments.map(c => ({ what: c.id, text: stripHtml(c.content) })),
+      ...seed.notes.map(n => ({ what: n.id, text: stripHtml(n.content) })),
+      ...seed.customFieldValues.map(v => ({ what: `${v.fieldId} on ${name(v.externalId)}`, text: stripHtml(v.value) })),
+      { what: 'bannerText', text: seed.bannerText },
+    ]
+    const told = prose.flatMap(p => later.filter(re => re.test(p.text)).map(re => `${p.what}: ${re} in "${p.text}"`))
+    expect(told).toEqual([])
+  })
+
+})
+
+describe('lake-michigan-2026-03: every bill existed on the date', () => {
+  it('tracks no bill whose first real action is after the date', () => {
+    const late: string[] = []
+    for (const externalId of tracked) {
+      const bill = recordBill(externalId)
+      if (!bill) { late.push(`${externalId}: no record`); continue }
+      const first = actionsOf(bill).map(a => a.date).sort()[0]
+      if (!first || first > SEED_DATE) late.push(`${name(externalId)}: first action ${first}`)
+    }
+    expect(late).toEqual([])
+    expect(tracked.length).toBeGreaterThanOrEqual(19)
+  })
+
+  it('puts no row on a bill it neither tracks nor names as a companion, and every companion existed on the date', () => {
+    const companions = new Map(LM26_COMPANION_BILLS.map(c => [c.externalId, c]))
+    for (const c of LM26_COMPANION_BILLS) {
+      expect(tracked, `${c.billNumber} is the companion of a tracked bill`).toContain(c.companionOf)
+      const fed = RECORD_FEDERAL_BILLS.find(f => c.jurisdiction === 'US' && f.billNumber === c.billNumber)
+      expect(fed, `${c.jurisdiction} ${c.billNumber} has no record`).toBeDefined()
+      expect(fed!.introduced <= SEED_DATE, `${c.billNumber} introduced ${fed!.introduced}`).toBe(true)
+    }
+    const known = new Set([...tracked, ...companions.keys()])
+    const rows = [
+      ...seed.positions, ...seed.votes, ...seed.comments, ...seed.feedEvents, ...(seed.noPriorityEvents ?? []),
+      ...seed.customFieldValues, ...seed.notes, ...seed.teamFieldChanges,
+      ...seed.calendarEvents.filter(e => e.externalId !== null),
+    ] as Array<{ externalId: string }>
+    const stray = [...new Set(rows.map(r => r.externalId).filter(id => !known.has(id)))]
+    expect(stray).toEqual([])
+  })
+
+  it('lists each tracked bill once, with the status the record gives it on the date', () => {
+    expect(LM26_BILLS.map(b => b.externalId).sort()).toEqual([...tracked].sort())
+    const wrong: string[] = []
+    for (const b of LM26_BILLS) {
+      const bill = recordBill(b.externalId)
+      if (!bill) { wrong.push(`${b.externalId}: no record`); continue }
+      if (bill.billNumber !== b.billNumber || bill.state !== b.jurisdiction) wrong.push(`${b.externalId} is ${name(b.externalId)}, not ${b.jurisdiction} ${b.billNumber}`)
+      // A GovInfo bill carries no dated status events. All three sat in committee: their newest action is a referral.
+      const expected = bill.provider === 'legiscan' ? statusOn(bill, SEED_DATE) : 'In committee'
+      if (b.status !== expected) wrong.push(`${name(b.externalId)}: ${b.status}, and the record says ${expected}`)
+      if (bill.provider !== 'legiscan') {
+        const newest = actionsOf(bill).filter(a => a.date <= SEED_DATE).at(-1)
+        if (!newest?.action.startsWith('Referred to')) wrong.push(`${name(b.externalId)}: newest action is "${newest?.action}"`)
+      }
+    }
+    expect(wrong).toEqual([])
+  })
+
+  it('holds a position, a priority, and a view of each bill that fit where it stood on the date', () => {
+    const byNumber = (n: string) => LM26_BILLS.find(b => b.billNumber === n)!
+    const priority = (n: string) => seed.priorities.find(p => p.externalId === byNumber(n).externalId)?.priority
+    // Not failed, not signed into law, not through its second chamber: these stood differently on the date.
+    expect(byNumber('AB131').status).toBe('Engrossed')
+    expect(byNumber('AB129').status).toBe('Introduced')
+    expect(byNumber('SB628').status).toBe('Introduced')
+    expect(byNumber('SB4025').status).toBe('Introduced')
+    expect(byNumber('HB5308').status).toBe('Introduced')
+    expect(byNumber('SB0006').status).toBe('Passed')
+    // The bills with a hearing on March 11 are the week's work.
+    for (const n of ['HB5308', 'AB131', 'SB4025']) expect(priority(n), n).toBe('high')
+    // A bill introduced the day before has no official position yet.
+    expect(seed.positions.some(p => p.externalId === byNumber('HB5674').externalId)).toBe(false)
+  })
+})
+
+describe('lake-michigan-2026-03: the team is the Lake Michigan Alliance, in the weeks before the date', () => {
+  it('keeps the organization and the roster as they are, and says what is real in place of the old disclaimer', () => {
+    expect(seed.slug).toBe('lake-michigan-2026-03')
+    expect(seed.associationName).toBe(LM_ORG.associationName)
+    expect(seed.users).toBe(LM_USERS)
+    expect(seed.roles).toBe(LM_ROLES)
+    expect(seed.userRoles).toBe(LM_USER_ROLES)
+    expect(seed.customFields).toBe(LM_CUSTOM_FIELDS)
+    expect(seed.keywords).toBe(LM_ORG.keywords)
+    expect(seed.users.find(u => u.id === 'demo-user')!.name).toBe('Josh Marsh')
+    expect(seed.bannerText).toMatch(/March 6, 2026/)
+    expect(seed.bannerText).toMatch(/fictional/i)
+    expect(seed.bannerText).not.toMatch(/hearing dates/i)
+    expect(seed.bannerText).not.toMatch(/most recent legislative activity/i)
+    expect(seed.bannerText).not.toMatch(/instance/i)
+  })
+
+  it('has nobody act before they joined', () => {
+    const joined = new Map(seed.users.map(u => [u.id, u.createdDaysAgo]))
+    const acts: Array<{ what: string; userId: string; daysAgo: number }> = [
+      ...seed.comments.map(c => ({ what: `comment ${c.id}`, userId: c.userId, daysAgo: c.daysAgo })),
+      ...seed.votes.map(v => ({ what: `vote ${v.id}`, userId: v.userId, daysAgo: v.daysAgo })),
+      ...seed.reactions.map(r => ({ what: `reaction ${r.id}`, userId: r.userId, daysAgo: r.daysAgo })),
+      ...seed.positions.map(p => ({ what: `position ${p.id}`, userId: p.setBy, daysAgo: p.daysAgo })),
+      ...seed.teamFieldChanges.map(c => ({ what: `field change ${c.id}`, userId: c.userId, daysAgo: c.daysAgo })),
+      ...seed.customFieldValues.map(v => ({ what: `field value ${v.fieldId} on ${v.externalId}`, userId: v.setBy, daysAgo: v.daysAgo })),
+      ...seed.notes.map(n => ({ what: `note ${n.id}`, userId: 'demo-user', daysAgo: n.daysAgo })),
+      ...seed.feedEvents.filter(e => e.userId !== 'system').map(e => ({ what: `feed event ${e.id}`, userId: e.userId, daysAgo: e.daysAgo })),
+    ]
+    const early = acts.filter(a => !joined.has(a.userId) || a.daysAgo > joined.get(a.userId)!)
+      .map(a => `${a.what}: ${a.userId} joined ${joined.get(a.userId)} days ago, acted ${a.daysAgo} days ago`)
+    expect(early).toEqual([])
+  })
+
+  it('has the team at work on weekdays', () => {
+    const weekend = [...seed.comments, ...seed.votes, ...seed.positions, ...seed.teamFieldChanges]
+      .filter(r => [0, 6].includes(new Date(`${dateOf(r.daysAgo)}T00:00:00Z`).getUTCDay()))
+      .map(r => `${'id' in r ? r.id : ''} on ${dateOf(r.daysAgo)}`)
+    expect(weekend).toEqual([])
+  })
+
+  it('gives every tracked bill a thread, makes the last week a working week, and puts each comment after the action it is about', () => {
+    for (const externalId of tracked) {
+      expect(seed.comments.filter(c => c.externalId === externalId).length, name(externalId)).toBeGreaterThanOrEqual(3)
+    }
+    for (const c of seed.comments) {
+      const text = stripHtml(c.content)
+      expect(text.length, `${c.id}: ${text}`).toBeLessThanOrEqual(COMMENT_PREVIEW_MAX)
+      expect(c.content).not.toContain('<ul>')
+      expect(c.content).not.toContain('<strong>')
+    }
+    expect(new Set(seed.comments.map(c => c.id)).size).toBe(seed.comments.length)
+
+    for (let daysAgo = 0; daysAgo <= 4; daysAgo++) {
+      const talked = new Set(seed.comments.filter(c => c.daysAgo === daysAgo).map(c => c.externalId))
+      expect(talked.size, `bills discussed on ${dateOf(daysAgo)}`).toBeGreaterThanOrEqual(daysAgo === 4 ? 1 : 3)
+      expect(legislativeEvents.some(e => e.daysAgo === daysAgo), `legislative activity on ${dateOf(daysAgo)}`).toBe(true)
+    }
+
+    // A comment with no minutes sits at the same instant as that day's actions, so its order is left to chance.
+    const actionDays = new Set(legislativeEvents.map(e => `${e.externalId}|${e.daysAgo}`))
+    const tied = seed.comments
+      .filter(c => c.daysAgo > 0 && actionDays.has(`${c.externalId}|${c.daysAgo}`) && (c.minutesLater ?? 0) <= 0)
+      .map(c => `${c.id} on ${name(c.externalId)}, ${dateOf(c.daysAgo)}`)
+    expect(tied).toEqual([])
+  })
+
+  it('keeps every row well formed: references, votes, reactions, mentions, and each field ending on its newest change', () => {
+    const uids = new Set(seed.users.map(u => u.id))
+    const comments = new Map(seed.comments.map(c => [c.id, c]))
+    for (const c of seed.comments) expect(uids.has(c.userId), c.id).toBe(true)
+    for (const r of seed.reactions) {
+      const c = comments.get(r.commentId)
+      expect(c, `reaction ${r.id}`).toBeDefined()
+      expect(uids.has(r.userId), r.id).toBe(true)
+      expect(r.daysAgo, `reaction ${r.id}`).toBeLessThanOrEqual(c!.daysAgo)
+      expect(r.userId, `reaction ${r.id} is on the author's own comment`).not.toBe(c!.userId)
+    }
+    expect(new Set(seed.reactions.map(r => `${r.commentId}|${r.userId}|${r.emoji}`)).size).toBe(seed.reactions.length)
+    expect(new Set(seed.reactions.map(r => r.id)).size).toBe(seed.reactions.length)
+    expect(new Set(seed.reactions.map(r => r.emoji)).size).toBeGreaterThanOrEqual(4)
+    const nonVoters = new Set(seed.users.filter(u => !u.canVote).map(u => u.id))
+    for (const v of seed.votes) {
+      expect(uids.has(v.userId), v.id).toBe(true)
+      expect(nonVoters.has(v.userId), `${v.id}: ${v.userId} cannot vote`).toBe(false)
+      expect(['support', 'oppose', 'neutral']).toContain(v.position)
+    }
+    expect(new Set(seed.votes.map(v => `${v.externalId}|${v.userId}`)).size).toBe(seed.votes.length)
+    for (const p of ['support', 'oppose', 'neutral']) expect(seed.votes.some(v => v.position === p), p).toBe(true)
+    expect(new Set(seed.feedEvents.map(e => e.id)).size).toBe(seed.feedEvents.length)
+
+    const members = (roleId: string) => LM_USER_ROLES.filter(ur => ur.roleId === roleId).map(ur => ur.userId)
+    const expected: string[] = []
+    for (const c of seed.comments) {
+      for (const m of c.content.matchAll(/data-id="(user|role):([^"]+)"/g)) {
+        const audience = m[1] === 'role' ? members(m[2]) : [m[2]]
+        expect(audience.length, `${c.id} mentions ${m[2]}`).toBeGreaterThan(0)
+        for (const userId of audience) if (userId !== c.userId) expected.push(`${c.id}|${userId}|${m[1]}|${m[2]}`)
+      }
+    }
+    expect(seed.mentions.map(m => `${m.commentId}|${m.userId}|${m.sourceType}|${m.sourceId}`).sort()).toEqual(expected.sort())
+    expect(new Set(seed.mentions.map(m => m.id)).size).toBe(seed.mentions.length)
+    for (const m of seed.mentions) expect(m.daysAgo).toBe(seed.comments.find(c => c.id === m.commentId)!.daysAgo)
+    expect(seed.mentions.some(m => m.sourceType === 'role')).toBe(true)
+    const bell = seed.mentions.filter(m => m.userId === 'demo-user')
+    expect(bell.length).toBeGreaterThanOrEqual(3)
+    for (const m of bell) expect(m.daysAgo, m.id).toBeLessThanOrEqual(14)
+
+    for (const p of seed.priorities) {
+      const changes = seed.teamFieldChanges.filter(c => c.externalId === p.externalId && c.field === 'priority')
+      expect(changes.length, `${name(p.externalId)} priority changes`).toBeGreaterThanOrEqual(1)
+      const newest = changes.reduce((a, c) => (c.daysAgo <= a.daysAgo ? c : a))
+      expect(newest.new, name(p.externalId)).toBe(p.priority)
+      expect(changes[0].old, `${name(p.externalId)} first priority`).toBeNull()
+    }
+    for (const p of seed.positions) {
+      const newest = seed.teamFieldChanges.filter(c => c.externalId === p.externalId && c.field === 'position')
+        .reduce((a, c) => (c.daysAgo <= a.daysAgo ? c : a))
+      expect(newest.new, name(p.externalId)).toBe(p.position)
+      expect(seed.positionVocabulary).toContain(p.position)
+      expect(seed.users.find(u => u.id === p.setBy)!.role, `${p.id} set by an admin`).toBe('admin')
+    }
+    const fields = new Map(seed.customFields.map(f => [f.id, f]))
+    for (const v of seed.customFieldValues) {
+      const f = fields.get(v.fieldId)!
+      expect(f, v.fieldId).toBeDefined()
+      if (f.type === 'dropdown') expect(f.options).toContain(v.value)
+      if (f.type === 'binary') expect(v.value).toBe('1')
+    }
+    // Every high-priority bill has an official position.
+    for (const p of seed.priorities.filter(p => p.priority === 'high')) {
+      expect(seed.positions.some(o => o.externalId === p.externalId), name(p.externalId)).toBe(true)
+    }
+  })
+})
