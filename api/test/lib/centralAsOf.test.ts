@@ -17,6 +17,9 @@ const DATED = { DEMO_MODE: 'true', DEMO_SEED: 'lake-michigan-2026-03' }
 const sources = import.meta.glob<string>('../../src/**/*.ts', { query: '?raw', import: 'default', eager: true })
 
 /** A central bound as a service, answering from the both-sides fixture, and every request it got. */
+/** What central answers instead of the fixture, for the next reads. */
+let override: ((url: string) => Response | undefined) | undefined
+
 function boundCentral() {
   const requests: string[] = []
   const answers: Promise<Response>[] = []
@@ -25,7 +28,7 @@ function boundCentral() {
     CENTRAL: {
       fetch: (req: Request) => {
         requests.push(`${req.method} ${new URL(req.url).pathname.replace(/^\/api/, '')}`)
-        const answer = Promise.resolve(centralAnswer(req.url, { method: req.method }))
+        const answer = Promise.resolve(override?.(req.url) ?? centralAnswer(req.url, { method: req.method }))
         answers.push(answer)
         return answer
       },
@@ -44,7 +47,12 @@ const datedDemo = () => { instance = DATED }
 
 beforeEach(() => {
   instance = {}
+  override = undefined
 })
+
+const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
+/** Central answers the bill route with this bill. */
+const centralHolds = (bill: object) => { override = url => (/\/bills\/[^/]+$/.test(new URL(url).pathname) ? json(bill) : undefined) }
 
 describe('the demo date an instance cuts by', () => {
   it('is the seed\'s date on a demo whose seed declares one', () => {
@@ -62,18 +70,24 @@ describe('the demo date an instance cuts by', () => {
   })
 })
 
-describe('a normal instance', () => {
-  // Even one that names the dated seed: without DEMO_MODE it has no demo date.
-  beforeEach(() => { instance = { DEMO_SEED: DATED.DEMO_SEED } })
-
-  it('gets the very promise central returned, for every path it reads', async () => {
-    for (const path of ['/bills/legiscan:9001', '/bills/legiscan:9001/changes', '/bills/legiscan:9001/text', '/bills/legiscan:9001/text/103', '/tenants/t/upcoming-hearings?days=30', '/tenants/t/body-events?from=2026-01-01&to=2026-12-31', '/some/path/added/later']) {
-      const { env, answers, requests } = boundCentral()
-      const returned = centralFetch(env, path)
-      expect(returned, path).toBe(answers[0])
-      expect(requests, path).toHaveLength(1)
-    }
-  })
+describe('an instance with no demo date', () => {
+  const reads: [string, RequestInit?][] = [
+    ['/bills/legiscan:9001'], ['/bills/legiscan:9001/changes'], ['/bills/legiscan:9001/text'], ['/bills/legiscan:9001/text/103'],
+    ['/bills/rich-batch', { method: 'POST', body: '{"ids":["legiscan:9001"]}' }],
+    ['/tenants/t/upcoming-hearings?days=30'], ['/tenants/t/body-events?from=2026-01-01&to=2026-12-31'], ['/some/path/added/later'],
+  ]
+  // A normal instance, even one that names the dated seed, and a demo on the seed with no date.
+  for (const [name, bindings] of [['a normal instance', { DEMO_SEED: DATED.DEMO_SEED }], ['a demo on the lake-michigan seed', { DEMO_MODE: 'true', DEMO_SEED: 'lake-michigan' }]] as const) {
+    it(`gets the very promise central returned, for every path it reads: ${name}`, () => {
+      instance = bindings
+      for (const [path, init] of reads) {
+        const { env, answers, requests } = boundCentral()
+        const returned = centralFetch(env, path, init)
+        expect(returned, path).toBe(answers[0])
+        expect(requests, path).toHaveLength(1)
+      }
+    })
+  }
 
   it('reads a bill with everything central sent', async () => {
     const { body } = await read('/bills/legiscan:9001')
@@ -115,7 +129,46 @@ describe('a dated demo', () => {
 
   it('drops a provider date field that is after its date', async () => {
     const { body } = await read('/bills/legiscan:9001')
+    expect(body.extras.fields.map((f: any) => f.key)).not.toContain('effective')
+  })
+
+  it('shows no undated provider field on a bill with an action after its date: the act number of a cut enactment', async () => {
+    const { body } = await read('/bills/legiscan:9001')
+    expect(body.extras.fields.map((f: any) => f.key)).toEqual(['introduced'])
+  })
+
+  it('keeps the undated provider fields of a bill with no action after its date', async () => {
+    const bill = centralBill()
+    centralHolds({ ...bill, actions: bill.actions.slice(0, 3), lastAction: 'Received from Assembly', lastActionDate: '2026-03-06' })
+    const { body } = await read('/bills/legiscan:9001')
     expect(body.extras.fields.map((f: any) => f.key)).toEqual(['introduced', 'act'])
+  })
+
+  it('names the committee of the last referral kept as pending, when a later referral was cut', async () => {
+    const { body } = await read('/bills/legiscan:9001')
+    expect(body.committee).toEqual({ committeeId: '30', name: 'Environment', chamber: 'A' })
+  })
+
+  it('names no pending committee when every referral was cut', async () => {
+    const bill = centralBill()
+    centralHolds({ ...bill, referrals: bill.referrals.slice(1) })
+    const { body } = await read('/bills/legiscan:9001')
+    expect(body.committee).toBeNull()
+  })
+
+  it('leaves the pending committee as central named it when no referral was cut', async () => {
+    const bill = centralBill()
+    centralHolds({ ...bill, referrals: bill.referrals.slice(0, 1) })
+    const { body } = await read('/bills/legiscan:9001')
+    expect(body.committee).toEqual(bill.committee)
+  })
+
+  it('gives the model a PDF as base64, when the newest text on or before its date is one', async () => {
+    const bytes = new Uint8Array(70_000).map((_, i) => i % 251)
+    override = url => (/\/text\/102$/.test(new URL(url).pathname) ? new Response(bytes, { headers: { 'content-type': 'application/pdf' } }) : undefined)
+    const { body } = await read('/bills/legiscan:9001/text')
+    expect(body).toMatchObject({ type: 'pdf', docId: '102', textHash: 'hash-102' })
+    expect(Uint8Array.from(atob(body.content), c => c.charCodeAt(0))).toEqual(bytes)
   })
 
   it(`keeps hearings up to ${DEMO_HEARING_WINDOW_DAYS} days ahead of its date, and none later`, async () => {
@@ -163,6 +216,15 @@ describe('a dated demo', () => {
   it('refuses a path no one has decided how to cut', async () => {
     const { env } = boundCentral()
     await expect(centralFetch(env, '/some/path/added/later')).rejects.toThrow(/no dated-demo decision/)
+  })
+})
+
+describe('the instance\'s source', () => {
+  it('imports no node: module, so a Worker loads without nodejs_compat', () => {
+    const importers = Object.entries(sources)
+      .filter(([file, text]) => !file.endsWith('.test.ts') && /(from\s+|import\s*\(\s*|require\s*\(\s*|import\s+)['"]node:/.test(text))
+      .map(([file]) => file.replace(/^.*\/src\//, ''))
+    expect(importers).toEqual([])
   })
 })
 

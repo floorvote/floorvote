@@ -1,5 +1,3 @@
-import { Buffer } from 'node:buffer'
-
 /**
  * What a dated demo reads from central, cut to its demo date (#1137).
  *
@@ -20,7 +18,13 @@ import { Buffer } from 'node:buffer'
  * answers any range asked of it), so without the window the calendar would
  * show the rest of the session.
  *
- * An entry with no date at all is kept: there is nothing to cut it by.
+ * An entry with no date at all is kept: there is nothing to cut it by. Two
+ * undated values are tied to dated ones instead, so the page does not
+ * contradict the history it shows. A provider's undated fields (an act number,
+ * say) describe the bill as it is now, so they are dropped from a bill that
+ * has any action after the demo date, and kept on a bill that has none, where
+ * now and then are the same. And when a referral was cut, the pending
+ * committee becomes that of the last referral kept, or none.
  */
 export const DEMO_HEARING_WINDOW_DAYS = 30
 
@@ -146,10 +150,24 @@ function cutBill(bill: Row, cutoff: string): Row {
   if ('referrals' in bill) out.referrals = keep(bill.referrals, r => r.date, cutoff)
   if ('calendar' in bill) out.calendar = keep(bill.calendar, r => r.date, lastHearingDay(cutoff))
 
-  // A provider's own fields: one shown as a date is cut like any other date.
+  // A referral that was cut may be the one that put the bill where it is pending now.
+  if ('committee' in bill && Array.isArray(bill.referrals)) {
+    const kept = out.referrals as Row[]
+    if (kept.length < bill.referrals.length) {
+      const last = kept[kept.length - 1]
+      out.committee = last ? { committeeId: last.committeeId, name: last.name, chamber: last.chamber } : null
+    }
+  }
+
+  // A provider's own fields. One shown as a date is cut like any other date. The rest have no date and
+  // describe the bill as it is now, so a bill that has acted since the demo date shows none of them.
   const extras = bill.extras as { fields?: unknown } | null | undefined
   if (extras && Array.isArray(extras.fields)) {
-    out.extras = { ...extras, fields: extras.fields.filter((f: Row) => !(f.display === 'date' && isAfter(f.value, cutoff))) }
+    const actedSince = Array.isArray(bill.actions) && (out.actions as Row[]).length < bill.actions.length
+    out.extras = {
+      ...extras,
+      fields: extras.fields.filter((f: Row) => (f.display === 'date' ? !isAfter(f.value, cutoff) : !actedSince)),
+    }
   }
 
   // The last action, when it is one that was cut, becomes the last one kept.
@@ -189,6 +207,13 @@ function cutBody(cut: Cut, body: unknown, cutoff: string): unknown {
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
+/** Base64 of these bytes, built in chunks so a large document does not overflow the call stack. */
+function toBase64(bytes: Uint8Array): string {
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(bin)
+}
+
 /** What central answers when a bill has no text to serve. */
 const noText = () => jsonResponse({ error: 'no text available' }, 404)
 
@@ -227,7 +252,7 @@ async function textForModel(send: Send, path: string, init: RequestInit | undefi
   if (!doc.ok) return noText()
   const named = { docId: String(asOf.docId), textHash: asOf.textHash }
   return (doc.headers.get('Content-Type') ?? '').includes('application/pdf')
-    ? jsonResponse({ type: 'pdf', content: Buffer.from(await doc.arrayBuffer()).toString('base64'), ...named })
+    ? jsonResponse({ type: 'pdf', content: toBase64(new Uint8Array(await doc.arrayBuffer())), ...named })
     : jsonResponse({ type: 'html', content: await doc.text(), ...named })
 }
 

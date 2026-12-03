@@ -72,6 +72,9 @@ describe('the bill page on a dated demo', () => {
     expect(body.amendments.map((a: any) => a.title)).toEqual(['Amendment before', 'Amendment with no date'])
     expect(body.supplements.map((s: any) => s.title)).toEqual(['Fiscal note before'])
     expect(body.referrals.map((r: any) => r.date)).toEqual(['2026-01-15'])
+    // The act number belongs to an enactment after the date, and the pending committee to a referral after it.
+    expect(body.extras.fields.map((f: any) => f.key)).toEqual(['introduced'])
+    expect(body.committee).toEqual({ committeeId: '30', name: 'Environment', chamber: 'A' })
   })
 
   it('shows only the changes central detected on or before the demo date', async () => {
@@ -120,6 +123,7 @@ for (const [name, bindings] of [['a normal instance', normal], ['a demo whose se
       expect(body.supplements).toEqual(SUPPLEMENTS)
       expect(body.referrals.map((r: any) => r.date)).toEqual(['2026-01-15', '2026-03-07'])
       expect(body.extras.fields.map((f: any) => f.key)).toEqual(['introduced', 'effective', 'act'])
+      expect(body.committee).toEqual({ committeeId: '31', name: 'Joint Committee on Finance', chamber: 'J' })
     })
 
     it('show every change', async () => {
