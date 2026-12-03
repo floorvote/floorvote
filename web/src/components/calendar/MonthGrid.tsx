@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import { color, radius, fontSize, fontWeight } from '../../styles/tokens'
-import { buildMonthMatrix, bucketEventsByDate, isPastDate, todayIso, type CalendarEvent } from '../../lib/calendarGrid'
+import { buildMonthMatrix, bucketEventsByDate, isPastDate, todayIso, todayYearMonth, type CalendarEvent } from '../../lib/calendarGrid'
 import { EventLines } from './EventLines'
 import { CommitteeTag, COMMITTEE_LINE_H, hasCommitteeTag } from './CommitteeTag'
 import { useIsBreakpoint } from '../../hooks/use-is-breakpoint'
@@ -60,7 +60,7 @@ export function MonthGrid({ events, initialYear, initialMonth, onSelect, onSelec
         <div style={{ fontSize: fontSize.base, fontWeight: fontWeight.semibold }}>{MONTHS[month]} {year}</div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button type="button" aria-label="Previous month" onClick={() => step(-1)} style={navBtn}>‹</button>
-          <button type="button" aria-label="Today" onClick={() => { const n = new Date(); setYm({ year: n.getFullYear(), month: n.getMonth() }) }} style={navBtn}>Today</button>
+          <button type="button" aria-label="Today" onClick={() => setYm(todayYearMonth())} style={navBtn}>Today</button>
           <button type="button" aria-label="Next month" onClick={() => step(1)} style={navBtn}>›</button>
         </div>
       </div>
