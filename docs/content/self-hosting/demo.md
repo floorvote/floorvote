@@ -57,6 +57,18 @@ Run it after the demo's first reset, so the analysis reads the seed's AI instruc
 
 Seed each covered state's full session (`scripts/seed-legiscan.ts --from-dir` with the whole bulk dataset and `--tenant`), not a slice of it. A seed's companion-bill comments land only when both bills of a pair are in the tenant, and a companion that doesn't match the keywords arrives only as part of its full session, because a demo never pulls companions on its own.
 
+### Freezing a dated demo's bills
+
+A demo whose seed declares a date shows the legislature as it stood on that day. Its bills arrive from central in their current state, so once they have all arrived, freeze them:
+
+```bash
+curl -X POST "$DEMO/api/internal/demo-freeze" -H "x-admin-secret: $CENTRAL_ADMIN_SECRET"
+```
+
+The step deletes every bill introduced after the date, with its comments, votes, and other rows. It sets each remaining bill's status, last action, action history, and texts back to what they were on the date. From then on the instance ignores every bill delivery from central, forced ones included. The answer counts what it deleted and trimmed, and names the bills it left untouched because central could not say what their status was on the date (a federal bill whose status has changed since). It never changes an AI summary: it counts the ones written from a text dated after the date, so you can decide whether to run them again.
+
+It is safe to run again, and it refuses to run on anything but a demo whose seed has a date. To undo it, delete the `demo_bills_frozen` row from the instance's `association_config` table, then have central send the bills again (`POST /api/tenants/reprocess/<tenant-id>` on central, repeated with the `nextOffset` it returns until `hasMore` is false). Central still links the deleted bills to the instance, so they come back.
+
 ## Choosing the demo content
 
 The demo's content — its personas, county names, comments, calendar events, keywords, AI context, and tag taxonomy — is data, described by a *seed*. Seeds live in `api/src/lib/demoSeeds/`, one module each, and are registered in `api/src/lib/demoSeeds/index.ts`. `api/src/lib/demoReset.ts` is the machinery that writes a seed to the database; it holds no content of its own.

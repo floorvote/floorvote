@@ -49,6 +49,11 @@ export const legiscan: Provider<'LEGISCAN_API_KEY'> = {
   // calendar UIDs are built from the identity they've always had.
   legacyCalendarIdentity: true,
 
+  // Of LegiScan's progress events, 1 to 6 are the statuses a bill carries
+  // (Introduced, Engrossed, Enrolled, Passed, Vetoed, Failed). 7 to 12 appear
+  // in the progress array only (docs/internal/legiscan-api.md).
+  statusProgress: [1, 2, 3, 4, 5, 6],
+
   personUrl: ({ state, name, peopleId }) =>
     `https://legiscan.com/${state}/people/${name.replace(/ /g, '-')}/id/${peopleId}`,
 

@@ -10,7 +10,8 @@ import { resolveItemDate } from '../lib/itemDate'
 import { HANDLE_FORM_HEADER, parseHandle, readsNeutralHandles, toTenantHandle } from '../lib/billHandle'
 import { DEFAULT_PROVIDER_ID, findProvider, getProvider } from '../providers'
 import { ownerOfState } from '../lib/stateProviders'
-import { relationshipKind, statusFields, titleCompanionKey, vocabularyLabels } from '../lib/vocabulary'
+import { relationshipKind, statusFields, titleCompanionKey, vocabularyLabels, type StatusFields } from '../lib/vocabulary'
+import { statusAsOf } from '../lib/statusAsOf'
 import { billExtrasDetail } from '../lib/billExtras'
 import { calendarKind } from '../lib/billCalendar'
 import { calendarCoverage } from '../lib/bodyEvents'
@@ -164,6 +165,38 @@ billsRoutes.post('/rich-batch', async (c) => {
   }
 
   return c.json({ byId })
+})
+
+/** The most bills one `status-as-of` call reads, so each call is one bounded query. */
+const STATUS_AS_OF_MAX = 100
+
+// The status each of a batch of bills held on a calendar day, in the words the
+// bill route sends (label, stage, rank), or null for a bill whose status that
+// day can't be read from what central stores (lib/statusAsOf.ts). Read only. A
+// dated demo instance calls it once, when it is built, to trim its stored
+// bills to its date. Registered before GET /:id (different method, no conflict).
+billsRoutes.post('/status-as-of', async (c) => {
+  const body = await c.req.json().catch(() => ({})) as { ids?: unknown; date?: unknown }
+  const date = typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : null
+  if (!date) return c.json({ error: 'date must be YYYY-MM-DD' }, 400)
+  const rawIds = Array.isArray(body.ids) ? body.ids : []
+  if (rawIds.length > STATUS_AS_OF_MAX) return c.json({ error: `at most ${STATUS_AS_OF_MAX} ids` }, 400)
+  const numericIds = [...new Set(rawIds.map(id => parseHandle(String(id))).filter((n): n is number => n !== null))]
+
+  const byId: Record<string, (StatusFields & { statusDate: string }) | null> = {}
+  if (numericIds.length > 0) {
+    const db = drizzle(c.env.DB, { schema })
+    const rows = await db.select({
+      billId: schema.bills.billId, provider: schema.bills.provider, status: schema.bills.status,
+      statusDate: schema.bills.statusDate, progressJson: schema.bills.progressJson,
+    }).from(schema.bills).where(inArray(schema.bills.billId, numericIds)).all()
+    for (const row of rows) {
+      const provider = findProvider(row.provider) ?? getProvider(DEFAULT_PROVIDER_ID)
+      const held = statusAsOf(provider, row, date)
+      byId[String(row.billId)] = held ? { ...statusFields(provider, held.status), statusDate: held.statusDate } : null
+    }
+  }
+  return c.json({ date, byId })
 })
 
 billsRoutes.get('/:id', async (c) => {
