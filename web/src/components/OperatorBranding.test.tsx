@@ -230,19 +230,19 @@ describe('OperatorBranding data credit by provider', () => {
     expect(line.textContent).toBe('Data: LegiScan (CC BY 4.0)From LegiScan, CC BY., DC Council LIMS, Maryland General Assembly')
   })
 
-  it('keeps a licensed credit\'s name and its parenthesized license on one line', () => {
+  it('never breaks a line inside a license\'s parentheses', () => {
     renderWithConfig([{ id: 'govinfo', ...GOVINFO_ATTRIBUTION }, legiscan])
-    const unit = screen.getByRole('link', { name: 'CC BY 4.0' }).closest('[data-credit-unit]') as HTMLElement
+    const unit = screen.getByRole('link', { name: 'CC BY 4.0' }).closest('[data-license-unit]') as HTMLElement
     expect(unit).not.toBeNull()
     expect(unit.style.whiteSpace).toBe('nowrap')
-    expect(unit.textContent).toBe('LegiScan (CC BY 4.0)From LegiScan, CC BY.')
+    expect(unit.textContent).toBe('(CC BY 4.0)')
   })
 
-  it('lets a long unlicensed name wrap', () => {
-    const va = { id: 'lis', name: 'Virginia Legislative Information System', url: 'https://lis.virginia.gov' }
-    renderWithConfig([legiscan, va])
-    const link = screen.getByRole('link', { name: va.name })
-    expect(link.closest('[data-credit-unit]')).toBeNull()
+  it('lets a line break between a provider\'s name and its license', () => {
+    renderWithConfig([legiscan])
+    const name = screen.getByRole('link', { name: 'LegiScan' })
+    expect(name.closest('[data-license-unit]')).toBeNull()
+    expect(name.nextSibling?.textContent).toBe(' ')
   })
 
   it('gives an unlicensed credit no hover and no screen-reader note, even if an older central sent one', async () => {
