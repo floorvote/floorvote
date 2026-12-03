@@ -8,7 +8,7 @@ import { useNotifications, type NotificationItem, type ReactionNotification } fr
 import { useDemo } from '../context/DemoContext'
 import { isUnreadForDemo, readNotificationIds, markNotificationsRead } from '../lib/demoReadState'
 import { billUrl } from '../lib/sessionSlug'
-import { relativeTime } from '../lib/time'
+import { relativeTime, absoluteTime } from '../lib/time'
 import { TOOLTIP_STYLE, tooltipPositionBelow } from '../lib/chipStyles'
 import { BillBadge } from './BillBadge'
 import { DraftChip } from './DraftChip'
@@ -532,7 +532,7 @@ function RowFrame({
         <div style={{ fontSize: fontSize.sm, color: color.textSecondary, minWidth: 0 }}>
           {headline}
         </div>
-        <span style={{ fontSize: fontSize.sm, color: color.textMuted, flexShrink: 0 }}>{relativeTime(m.createdAt)}</span>
+        <span title={absoluteTime(m.createdAt)} style={{ fontSize: fontSize.sm, color: color.textMuted, flexShrink: 0 }}>{relativeTime(m.createdAt)}</span>
       </div>
 
       {/* The comment is the primary content — it's what you opened the

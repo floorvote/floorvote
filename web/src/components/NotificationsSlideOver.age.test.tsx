@@ -63,5 +63,6 @@ describe('NotificationsSlideOver row age', () => {
     expect(text).toContain('Nov 12, 2025')
     expect(text).toContain('Oct 14, 2025')
     expect(text).not.toContain('114d ago')
+    expect(screen.getByText('Nov 12, 2025')).toHaveAttribute('title', 'November 12, 2025 at 12:00 PM')
   })
 })
