@@ -7,12 +7,19 @@ import {
   bills, billTexts, comments, commentReactions, memberVotes, officialPositions, notes, feedEvents,
   calendarEvents, calendarEventBills, teamEvents, billSubjects, billMutes, notifications, billIdenticalLinks, associationConfig,
 } from '../../src/db/schema'
-import { freezeDemoBills } from '../../src/lib/demoFreeze'
+import { freezeDemoBills, DEMO_FREEZE_KEY } from '../../src/lib/demoFreeze'
+import { recomputeGroups } from '../../src/lib/companionGroups'
 import { clearDb, seedBill, seedBillText, seedUser, seedComment, seedCalendarEvent, stubFetch } from '../helpers'
 
 vi.mock('../../src/lib/llm', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/lib/llm')>()
   return { ...actual, processBill: vi.fn().mockResolvedValue({ summary: 's', tags: [], relevanceScore: 5, affectedCitations: [] }) }
+})
+
+// The real regrouping, wrapped so a test can make one call fail.
+vi.mock('../../src/lib/companionGroups', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/lib/companionGroups')>()
+  return { ...actual, recomputeGroups: vi.fn(actual.recomputeGroups) }
 })
 
 const CUTOFF = '2026-03-06'
@@ -33,6 +40,9 @@ let undatedInCentral: Set<string>
 /** What the stubbed central serves for `GET /bills/:id`, when a test delivers a bill. */
 let centralBill: Record<string, unknown> | null
 let fetchSpy: ReturnType<typeof stubFetch>
+/** Which of a test's calls for statuses the stubbed central answers 503 (1 is the first). 0: none. */
+let centralDownOnCall: number
+let statusCalls: number
 
 const INTRODUCED: Held = { status: 'Introduced', statusStage: 'introduced', statusRank: 103, statusDate: '2025-12-02' }
 const PASSED: Held = { status: 'Passed', statusStage: 'enacted', statusRank: 701, statusDate: '2026-03-04' }
@@ -43,8 +53,11 @@ beforeEach(async () => {
   introducedAfter = new Set()
   undatedInCentral = new Set()
   centralBill = null
+  centralDownOnCall = 0
+  statusCalls = 0
   fetchSpy = stubFetch(async (url, init) => {
     if (url.endsWith('/api/bills/status-as-of')) {
+      if (++statusCalls === centralDownOnCall) return new Response('down', { status: 503 })
       const { ids, date } = JSON.parse(String(init?.body)) as { ids: string[]; date: string }
       const byId: Record<string, { introducedAfter: boolean | null; status: Held }> = {}
       for (const id of ids) {
@@ -261,14 +274,52 @@ describe('freezeDemoBills on a dated demo', () => {
     expect(second).toMatchObject({ bills: 2, deleted: 0, trimmed: 0, unchanged: 2, summariesFromLaterText: first.summariesFromLaterText })
   })
 
-  it('changes nothing when central fails, and can be run again', async () => {
+  it('leaves the bills as they were when central fails, with deliveries already stopped, and can be run again', async () => {
     const id = await seedChangedBill()
     const before = await billRow(id)
-    fetchSpy.mockImplementationOnce(async () => new Response('down', { status: 503 }))
+    centralDownOnCall = 1
     await expect(freezeDemoBills(dated)).rejects.toThrow(/503/)
     expect(await billRow(id)).toEqual(before)
+    expect(await getDb(env.DB).select().from(associationConfig).where(eq(associationConfig.key, DEMO_FREEZE_KEY)).all()).toHaveLength(1)
     await freezeDemoBills(dated)
     expect((await billRow(id))?.status).toBe('Introduced')
+  })
+})
+
+describe('a run that failed partway, run again', () => {
+  /** A kept bill grouped with a bill introduced after the date. */
+  async function seedGroupedPair(): Promise<string> {
+    const kept = await seedUnchangedBill()
+    const later = await seedLaterBill()
+    const db = getDb(env.DB)
+    await db.insert(billIdenticalLinks).values({ externalId: 'bill:3', companionExternalId: 'bill:2' })
+    await db.update(bills).set({ groupKey: kept }).where(inArray(bills.id, [kept, later]))
+    return kept
+  }
+
+  it('leaves no bill grouped with one a failed run deleted, when central failed in a later round', async () => {
+    const kept = await seedGroupedPair()
+    // Enough bills for a second round, which the pair's ids sort ahead of.
+    for (let i = 0; i < 89; i++) await seedBill({ id: `zfill-${String(i).padStart(3, '0')}`, externalId: `bill:${1000 + i}`, state: 'MI', billNumber: `HB ${1000 + i}` })
+    centralDownOnCall = 2
+    await expect(freezeDemoBills(dated)).rejects.toThrow(/503/)
+    expect(await billRow('bill-later')).toBeUndefined()
+    await freezeDemoBills(dated)
+    expect((await billRow(kept))?.groupKey).toBeNull()
+  })
+
+  it('leaves no bill grouped with one a failed run deleted, when the regrouping itself failed', async () => {
+    const kept = await seedGroupedPair()
+    vi.mocked(recomputeGroups).mockRejectedValueOnce(new Error('database unavailable'))
+    await expect(freezeDemoBills(dated)).rejects.toThrow(/database unavailable/)
+    expect(await billRow('bill-later')).toBeUndefined()
+    expect((await billRow(kept))?.groupKey).toBe(kept)
+    await freezeDemoBills(dated)
+    expect((await billRow(kept))?.groupKey).toBeNull()
+    // Nothing is left waiting: a third run finds the database as the second left it.
+    const settled = await dump()
+    await freezeDemoBills(dated)
+    expect(await dump()).toEqual(settled)
   })
 })
 

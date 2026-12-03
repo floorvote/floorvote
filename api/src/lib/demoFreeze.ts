@@ -44,15 +44,30 @@ import type { AppDb, Env } from '../types'
  * existing demo switched to a dated seed).
  *
  * Safe to run again: a second run finds nothing after the cutoff and writes
- * nothing. It refuses to run anywhere `demoCutoffDate` gives no date, which is
+ * nothing, and a run after one that failed partway finishes it. Each round's
+ * writes are one transaction, and the companion groups a round's deletions
+ * broke are written down in that transaction (`REGROUP_KEY`) until they have
+ * been recomputed, so a later run still knows them once the deleted bills are
+ * gone. It refuses to run anywhere `demoCutoffDate` gives no date, which is
  * every instance but a dated demo.
+ *
+ * D1 allows a Worker 1,000 queries an invocation and counts a batch as one, so
+ * a round costs three however many bills it rewrites.
  */
 
 /** The association_config row that marks a dated demo's bills frozen. Its value is the cutoff. */
 export const DEMO_FREEZE_KEY = 'demo_bills_frozen'
 
+/**
+ * The association_config row naming the companion groups that lost a bill and
+ * are still to be recomputed: a JSON array of group keys. Absent when none are.
+ */
+const REGROUP_KEY = 'demo_freeze_regroup'
+
 /** Bills per round: one read, one call to central, and one write batch each. Central takes at most 100. */
 const CHUNK = 90
+/** Groups recomputed between two writes of what is left to recompute. */
+const REGROUP_CHUNK = 20
 
 export type DemoFreezeResult = {
   /** The day the bills were frozen at (YYYY-MM-DD). */
@@ -103,8 +118,10 @@ export async function freezeDemoBills(env: Env): Promise<DemoFreezeResult> {
   await db.insert(associationConfig).values({ key: DEMO_FREEZE_KEY, value: marker })
     .onConflictDoUpdate({ target: associationConfig.key, set: { value: marker } })
 
+  // The groups an earlier run broke and failed before recomputing.
+  await regroup(db, await groupsToRecompute(db))
+
   const result: DemoFreezeResult = { cutoff, bills: 0, deleted: 0, trimmed: 0, unchanged: 0, unresolved: [], undated: 0, summariesFromLaterText: 0 }
-  const brokenGroups = new Set<string>()
   let after = ''
   for (;;) {
     const rows = await db.select({
@@ -151,23 +168,53 @@ export async function freezeDemoBills(env: Env): Promise<DemoFreezeResult> {
         sql`substr(${billTexts.date}, 1, 10) > ${cutoff}`,
       )))
     }
+    const brokenGroups = [...new Set(introducedLater.flatMap(r => (r.groupKey ? [r.groupKey] : [])))]
     if (introducedLater.length > 0) {
       statements.push(...deleteStatements(db, introducedLater.map(r => ({ id: r.id, externalId: r.externalId! }))))
-      for (const r of introducedLater) if (r.groupKey) brokenGroups.add(r.groupKey)
+      // Written down with the deletions, since nothing else records which groups they broke.
+      if (brokenGroups.length > 0) statements.push(setGroupsToRecompute(db, brokenGroups))
     }
     // One transaction a round: a round's bills are all cut back and deleted, or none are.
     if (statements.length > 0) await db.batch(statements as unknown as Parameters<AppDb['batch']>[0])
     result.deleted += introducedLater.length
-  }
-
-  // A companion group that lost a bill is recomputed for the bills it has left.
-  for (const keys of chunks([...brokenGroups], CHUNK)) {
-    const left = await db.select({ id: bills.id }).from(bills).where(inArray(bills.groupKey, keys)).all()
-    if (left.length > 0) await recomputeGroups(db, left.map(b => b.id))
+    await regroup(db, brokenGroups)
   }
 
   result.summariesFromLaterText = await countSummariesFromLaterText(db, cutoff)
   return result
+}
+
+/** The companion groups an earlier round or run broke and hasn't recomputed. */
+async function groupsToRecompute(db: AppDb): Promise<string[]> {
+  const row = await db.select({ value: associationConfig.value }).from(associationConfig).where(eq(associationConfig.key, REGROUP_KEY)).get()
+  if (!row) return []
+  try {
+    const keys = JSON.parse(row.value) as unknown
+    return Array.isArray(keys) ? keys.filter((k): k is string => typeof k === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** The statement that records `keys` as the groups still to recompute, or clears the record when none are. */
+function setGroupsToRecompute(db: AppDb, keys: string[]) {
+  if (keys.length === 0) return db.delete(associationConfig).where(eq(associationConfig.key, REGROUP_KEY))
+  const value = JSON.stringify(keys)
+  return db.insert(associationConfig).values({ key: REGROUP_KEY, value })
+    .onConflictDoUpdate({ target: associationConfig.key, set: { value } })
+}
+
+/**
+ * Recompute each companion group that lost a bill, for the bills it has left,
+ * and strike it from the record as it is done. A few at a time, so a run that
+ * fails here has less left for the next one.
+ */
+async function regroup(db: AppDb, keys: string[]): Promise<void> {
+  for (let done = 0; done < keys.length; done += REGROUP_CHUNK) {
+    const left = await db.select({ id: bills.id }).from(bills).where(inArray(bills.groupKey, keys.slice(done, done + REGROUP_CHUNK))).all()
+    if (left.length > 0) await recomputeGroups(db, left.map(b => b.id))
+    await setGroupsToRecompute(db, keys.slice(done + REGROUP_CHUNK))
+  }
 }
 
 function parseHistory(raw: string | null): HistoryEntry[] {
@@ -269,10 +316,4 @@ async function countSummariesFromLaterText(db: AppDb, cutoff: string): Promise<n
       AND NOT EXISTS (SELECT 1 FROM bill_texts t
         WHERE t.bill_id = b.id AND t.doc_id = b.last_ai_text_doc_id AND substr(t.date, 1, 10) <= ${cutoff})`) as Array<{ n: number }>
   return Number(rows[0]?.n ?? 0)
-}
-
-function chunks<T>(items: T[], size: number): T[][] {
-  const out: T[][] = []
-  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size))
-  return out
 }
