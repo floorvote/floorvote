@@ -1,4 +1,5 @@
 import { billHtmlToText, KEEP_TAG } from '../../../shared/billHtmlToText'
+import { isDroppedMark } from '../../../shared/renderMarks'
 import { stripMarkdown } from './markdown'
 import { color as lightColor } from '../../../shared/tokens'
 import { describePageTarget, pdfPageTarget } from './pdfPages'
@@ -420,9 +421,12 @@ export function markPassage(html: string, passage: Passage | readonly Passage[])
   return doctypeOf(doc) + doc.documentElement.outerHTML
 }
 
-/** The GovInfo renderer's punctuation after a heading, as `HEADING_MARK` finds it in the HTML. */
-function isHeadingMark(el: Element | null): boolean {
-  return el?.tagName === 'SPAN' && el.getAttribute('class') === 'fv-mark fv-mark-sep' && (el.textContent ?? '').length <= 3
+/**
+ * A mark central's GovInfo renderer adds that `billHtmlToText` leaves out (the punctuation after a heading, the label
+ * before a section's number). Which marks those are is defined in shared/renderMarks.ts, the one place to add one.
+ */
+function isDroppedMarkEl(el: Element | null): boolean {
+  return el?.tagName === 'SPAN' && isDroppedMark(el.getAttribute('class'), el.textContent ?? '')
 }
 
 /** Highlight one passage in the parsed document, with the scroll target on it when `target`. False when it isn't found. */
@@ -444,7 +448,7 @@ function markOne(doc: Document, html: string, passage: Passage, target: boolean)
     if (tag === 'SCRIPT' || tag === 'STYLE') continue
     const node = n as Text
     nodes.push(node)
-    if (isHeadingMark(parent)) continue
+    if (isDroppedMarkEl(parent)) continue
     const data = node.data
     for (let i = 0; i < data.length; i++) {
       if (/\s/.test(data[i])) continue

@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { unzipSync } from 'fflate'
 import { parseXml } from '../central/src/providers/govinfo/xml'
+import { unregisteredMarks } from '../shared/renderMarks'
 import { BillXmlError, checkTextPreserved, renderBillXml, type RenderReport } from '../central/src/providers/govinfo/render'
 
 const BASE = 'https://www.govinfo.gov'
@@ -158,6 +159,8 @@ async function check(v: Version, cache: string, rate: number): Promise<Result> {
     const problem = checkTextPreserved(xml, html)
     const ms = Math.round(performance.now() - t0)
     if (problem) return { ...base, outcome: 'fallback', reason: problem, xmlBytes: xml.length, ms, unknown: report.unknown, elements: report.elements }
+    const stray = unregisteredMarks(html)
+    if (stray.length > 0) return { ...base, outcome: 'fallback', reason: `marks the renderer adds that shared/renderMarks.ts doesn't list: ${stray.slice(0, 3).join(' ')}`, xmlBytes: xml.length }
     if (/<script|\son[a-z]+=|javascript:/i.test(html)) return { ...base, outcome: 'fallback', reason: 'the page holds script-like markup', xmlBytes: xml.length }
     return { ...base, outcome: 'ok', xmlBytes: xml.length, htmlBytes: html.length, ms, unknown: report.unknown, elements: report.elements }
   } catch (err) {

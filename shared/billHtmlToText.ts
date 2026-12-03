@@ -21,12 +21,12 @@
  * "[DELETED]" would assert one reading everywhere. Measurement says the model
  * reads the raw notation correctly on its own.
  *
- * 3. It leaves out the punctuation central's GovInfo renderer puts after a heading (`.—`, `.`), which is the
- *    printed page's and not the bill's words. Quotes made before the renderer added it match the page either way.
+ * 3. It leaves out the punctuation central's GovInfo renderer puts after a heading (`.—`, `.`) and the label before a
+ *    section's number ("SECTION", "SEC."), which are the printed page's and not the bill's words. Quotes made before
+ *    the renderer added them match the page either way.
  */
 
-/** The renderer's heading punctuation: a short mark, so a bill's own words in a span of that class stay. */
-export const HEADING_MARK = /<span class="fv-mark fv-mark-sep">[^<]{0,3}<\/span>/g
+import { droppedMarkPattern } from './renderMarks'
 
 /** Tags whose meaning is the legislature's, passed through untouched. */
 export const KEEP_TAG = /^(?:<\/?(?:strike|s|del|ins|u|i|b|em|strong)\b[^>]*>|<font\b[^>]*>|<\/font\s*>)$/i
@@ -48,7 +48,9 @@ export function billHtmlToText(html: string): string {
   // Elements, not just tags: the contents go too.
   let s = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
   s = s.replace(/<!--[\s\S]*?-->/g, '')
-  s = s.replace(HEADING_MARK, ' ')
+  // The marks central's GovInfo renderer adds that are the printed page's and not the bill's words (shared/renderMarks.ts is
+  // the one place they are defined, and says which these are).
+  s = s.replace(droppedMarkPattern, ' ')
 
   const out: string[] = []
   let pos = 0
