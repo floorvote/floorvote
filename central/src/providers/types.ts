@@ -54,8 +54,8 @@ export interface Provider<K extends ProviderEnvKey = ProviderEnvKey> {
   readonly attribution: DataAttribution
 
   /**
-   * Who maintains the provider, for the published State coverage page (scripts/gen-state-coverage.ts). A provider can't
-   * ship without it.
+   * Who maintains the provider, and the API keys it reads, for the provider table on the published
+   * "Using data directly from legislatures" page (scripts/gen-state-coverage.ts). A provider can't ship without it.
    */
   readonly coverage: ProviderCoverage
 
@@ -314,10 +314,25 @@ export interface Provider<K extends ProviderEnvKey = ProviderEnvKey> {
   readonly replacesRollCalls?: boolean
 }
 
-/** What a provider declares about itself for the State coverage page (`Provider.coverage`). */
+/** What a provider declares about itself for the published provider table (`Provider.coverage`). */
 export interface ProviderCoverage {
   /** GitHub handles, without the @. The same people CODEOWNERS names for the provider's directory. */
   readonly maintainers: readonly string[]
+  /** The API keys the provider reads, each one of its `envKeys`. Omitted when it needs none. */
+  readonly keys?: readonly ProviderKey[]
+}
+
+/** One API key a provider reads, as the published provider table lists it. */
+export interface ProviderKey {
+  /** The secret's name, one of the provider's `envKeys`. */
+  readonly name: string
+  /** Where a deployer gets the key. */
+  readonly signUp: string
+  /**
+   * What the key adds, for an optional key: "bill text". Omitted for a key the
+   * provider can't run without, whose absence `configured` reports.
+   */
+  readonly adds?: string
 }
 
 /** A provider's vocabulary (`Provider.vocabulary`). */

@@ -204,9 +204,9 @@ This loads the bills into central only. Linking them to a team and running AI su
 > [!CAUTION]
 > **Speed:** the seeder writes to the remote database in batches over HTTP, so it manages about 45 bills a minute. A typical state session (500–3,000 bills) takes 10 to 70 minutes, and a large state takes hours; the timing table under [Path B](/self-hosting/tenants#path-b-brand-new-state-central-has-no-bills-yet) has the figures. There's a `--from-api` option that downloads the dataset for you, but it can run out of memory on very large states (16,000+ bills) — use the manual download with `--from-dir` for those.
 
-## Optional: use a legislature's own data
+## Optional: use data directly from legislatures
 
-Every state starts on LegiScan, and **you don't need to do anything to stay on it**. For a few states (see [State coverage](/contributing/state-coverage)), FloorVote can read the legislature's own data instead. An admin switches a state over with a claim, `POST /api/admin/state-providers/:state` with the provider's name and the `x-admin-secret` header, which central refuses while instances track bills in that state from the current provider (and DC's claim is refused until `LIMS_API_KEY` is set). Congress's committee hearings and markups come from the Congress.gov API, and only when you set the optional `CONGRESS_API_KEY` secret (a free api.data.gov key): without it Congress's bills and votes still sync, with an empty calendar. [Congress from GovInfo](/self-hosting/congress) walks through turning that on, including the deadline for a deployment that already tracks Congress. The [provider guide](/contributing/providers) describes the claim, and `docs/internal/sync-pipeline.md` in the repository covers moving a state that teams already track.
+Every state, DC, and Congress starts on LegiScan, and **you don't need to do anything to stay on it**. For Congress, Maryland, Virginia, and DC, FloorVote can read the legislature's own data instead. [Using data directly from legislatures](/self-hosting/legislature-data) lists each provider, the API key it needs, and how to switch.
 
 ## Next steps
 

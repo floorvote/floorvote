@@ -29,7 +29,11 @@ export const lis: Provider<'LIS_API_KEY'> = {
     name: 'Virginia Legislative Information System',
     url: 'https://lis.virginia.gov',
   },
-  coverage: { maintainers: ['anotherpanacea-eng'] },
+  coverage: {
+    maintainers: ['anotherpanacea-eng'],
+    // The API's terms allow non-commercial use only, so the key is opt-in.
+    keys: [{ name: 'LIS_API_KEY', signUp: 'https://lis.virginia.gov/developers', adds: 'bill text (non-commercial use only)' }],
+  },
   envKeys: ['LIS_API_KEY'],
   states: [LIS_STATE],
   // A cutover queues thousands of bills; their own queue keeps them from holding up LegiScan's.

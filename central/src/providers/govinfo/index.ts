@@ -46,7 +46,10 @@ export const govinfo: Provider<'CONGRESS_API_KEY'> = {
   // Public domain data asks for no credit. The data is the Library of Congress's, the same Congress.gov shows, so the
   // shared credit names Congress.gov, short like LegiScan's.
   attribution: GOVINFO_ATTRIBUTION,
-  coverage: { maintainers: ['wtadler'] },
+  coverage: {
+    maintainers: ['wtadler'],
+    keys: [{ name: 'CONGRESS_API_KEY', signUp: 'https://api.congress.gov/sign-up/', adds: 'committee hearings and markups' }],
+  },
   envKeys: ['CONGRESS_API_KEY'],
   // A cutover of Congress moves tens of thousands of bills; their own queue keeps their ingests from holding up LegiScan's.
   ingestQueue: 'GOVINFO_INGESTOR_QUEUE',

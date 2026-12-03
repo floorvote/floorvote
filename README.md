@@ -85,7 +85,7 @@ For the full data flow—cron passes, the ingestor, deduplication, and queue bou
 
 FloorVote is created and maintained by [Will Adler](https://github.com/wtadler) of the [Bipartisan Policy Center Elections Project](https://bipartisanpolicy.org/policy-area/governance/elections/).
 
-Contributions (including [data providers](https://floorvote.org/docs/contributing/state-coverage) for DC, Maryland, and Virginia) from [Joshua Miller](https://github.com/anotherpanacea-eng) of [Open City Advocates](https://www.opencityadvocates.org/).
+Contributions (including [data providers](https://floorvote.org/docs/self-hosting/legislature-data) for DC, Maryland, and Virginia) from [Joshua Miller](https://github.com/anotherpanacea-eng) of [Open City Advocates](https://www.opencityadvocates.org/).
 
 Architecture and security have been reviewed and strengthened through a volunteer engagement with [U.S. Digital Response](https://www.usdigitalresponse.org/) (volunteer: [Larry Hitchon](https://github.com/lhitchon)).
 
