@@ -13,6 +13,7 @@ import { chunkedForms, normalizeHandle, parseHandle, toHandle } from '../../../s
 import { loadUpcomingDemoHearings } from '../lib/demoCalendar'
 import { myGroupVote } from '../lib/companionGroups'
 import { billsAs } from './billsApi/query'
+import { countGroups } from './billsApi/groupList'
 import { getNewMatchMinRelevance, newMatchWhere } from '../lib/newMatch'
 import { pendingInviteWhere } from '../lib/pendingInvite'
 import { errorText } from '../../../shared/errorText'
@@ -28,7 +29,8 @@ statsRouter.get('/', async (c) => {
   const today = new Date().toISOString().slice(0, 10)
   const in30 = new Date(Date.now() + CALENDAR_UPCOMING_DAYS * 86400_000).toISOString().slice(0, 10)
   const [billCount, memberCount, calUpcoming, dateFieldUpcoming] = await Promise.all([
-    db.select({ count: count() }).from(bills).get(),
+    // Counted as the bills page counts its unfiltered total, a companion group once, so the two numbers agree.
+    countGroups(db, undefined),
     // Members = users who are not deactivated and not a pending invite, the same split the Members
     // admin page shows. Deliberately NOT keyed on a live `sessions` row: those are ephemeral (deleted
     // on logout, role/deactivation change, and expiry), which would undercount real members. Nor on a
@@ -64,7 +66,7 @@ statsRouter.get('/', async (c) => {
   }
 
   return c.json({
-    billCount: billCount?.count ?? 0,
+    billCount,
     memberCount: memberCount?.count ?? 0,
     calendarUpcomingCount: (calUpcoming?.count ?? 0) + dateFieldUpcoming.length,
     calendarUpcomingDays: CALENDAR_UPCOMING_DAYS,

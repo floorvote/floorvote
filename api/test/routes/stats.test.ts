@@ -304,6 +304,26 @@ describe('GET /api/stats newMatchesCount', () => {
   })
 })
 
+describe('GET /api/stats billCount', () => {
+  let token: string
+  beforeEach(async () => {
+    await clearDb()
+    token = await seedSession(await seedUser({ email: 'member@b.com' }))
+  })
+
+  // The sidebar's "N bills" must match the total at the top of the unfiltered bills page, which lists a companion group as one row.
+  it('counts a companion group once, as the bills page total does', async () => {
+    await seedBill({ id: 'a190', billNumber: 'A190' })
+    await seedBill({ id: 'b1713', billNumber: 'S1713' })
+    await seedBill({ id: 'solo', billNumber: 'HB 1' })
+    await getDb(env.DB).update(bills).set({ groupKey: 'a190' }).where(inArray(bills.id, ['a190', 'b1713']))
+    const headers = { Cookie: `session=${token}` }
+    const stats = await (await SELF.fetch('http://localhost/api/stats', { headers })).json() as { billCount: number }
+    const list = await (await SELF.fetch('http://localhost/api/bills', { headers })).json() as { pagination: { total: number } }
+    expect([stats.billCount, list.pagination.total]).toEqual([2, 2])
+  })
+})
+
 const isoDay = (offset: number) => new Date(Date.now() + offset * 86400_000).toISOString().slice(0, 10)
 
 describe('GET /api/stats calendarUpcomingCount', () => {
