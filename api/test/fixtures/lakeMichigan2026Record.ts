@@ -3,7 +3,9 @@
 // Exported 2026-12-03, read-only, from the demo's own central (`floorvote-central-legiscan`,
 // tenant `demo-lakemi`): `bills` (with LegiScan's dated progress events), `bill_history`,
 // `bill_calendar`, and `bill_texts` for the 20 bills the Lake Michigan seed tracked that day,
-// and the introduced date of each federal bill the demo held on 2026-03-06.
+// and the introduced date of each federal bill the demo held on 2026-03-06. US SB1523, the
+// bill the dated seed tracks in place of HB8876, was exported the same day from the same
+// tables. Its one cancelled calendar row (a duplicate of its live one) is left out.
 //
 // It is the whole export, including rows after 2026-03-06 and US HB8876 (introduced
 // 2026-05-19), so the guards in demoSeeds.lakeMichigan2026.test.ts can tell "not in the
@@ -50,9 +52,10 @@ export const RECORD_BILLS: ReadonlyArray<RecordBill> = [
   {"billId": 2006749, "provider": "legiscan", "state": "WI", "billNumber": "AB131", "title": "Programs and requirements to address PFAS.", "status": 4, "statusDate": "2026-04-06", "progress": [{"date": "2025-03-13", "event": 1}, {"date": "2025-03-13", "event": 9}, {"date": "2026-02-18", "event": 10}, {"date": "2026-02-18", "event": 9}, {"date": "2026-02-19", "event": 2}, {"date": "2026-02-27", "event": 9}, {"date": "2026-03-10", "event": 9}, {"date": "2026-03-27", "event": 3}, {"date": "2026-04-06", "event": 8}, {"date": "2026-04-06", "event": 4}]},
   {"billId": 1979645, "provider": "legiscan", "state": "WI", "billNumber": "SB56", "title": "The use of federal capitalization grant funds for lead service line replacement. (FE)", "status": 4, "statusDate": "2025-07-02", "progress": [{"date": "2025-02-21", "event": 1}, {"date": "2025-02-21", "event": 9}, {"date": "2025-05-06", "event": 10}, {"date": "2025-05-15", "event": 2}, {"date": "2025-05-27", "event": 9}, {"date": "2025-06-20", "event": 9}, {"date": "2025-06-25", "event": 3}, {"date": "2025-07-02", "event": 8}, {"date": "2025-07-02", "event": 4}]},
   {"billId": 2052600, "provider": "legiscan", "state": "WI", "billNumber": "SB628", "title": "Notifying counties and tribes of an exceedance of groundwater protection standards or standards for PFAS. (FE)", "status": 6, "statusDate": "2026-03-23", "progress": [{"date": "2025-11-14", "event": 1}, {"date": "2025-11-14", "event": 9}, {"date": "2026-02-19", "event": 10}, {"date": "2026-03-23", "event": 6}]},
+  {"billId": 2027870, "provider": "govinfo", "state": "US", "billNumber": "SB1523", "title": "Water Research Optimization Act of 2025", "status": 403, "statusDate": "2025-10-21", "progress": []},
 ]
 
-/** Every action central holds for those bills (352 rows), in its order. */
+/** Every action central holds for those bills (357 rows), in its order. */
 export const RECORD_ACTIONS: ReadonlyArray<RecordAction> = [
   {"state": "IL", "billNumber": "HB1175", "date": "2025-01-07", "seq": 0, "chamber": "H", "action": "Prefiled with Clerk by Rep. Rita Mayfield"},
   {"state": "IL", "billNumber": "HB1175", "date": "2025-01-09", "seq": 1, "chamber": "H", "action": "First Reading"},
@@ -406,9 +409,14 @@ export const RECORD_ACTIONS: ReadonlyArray<RecordAction> = [
   {"state": "WI", "billNumber": "SB628", "date": "2026-02-19", "seq": 20, "chamber": "S", "action": "Report passage as amended recommended by Committee on Natural Resources, Veteran and Military Affairs, Ayes 4, Noes 1"},
   {"state": "WI", "billNumber": "SB628", "date": "2026-02-19", "seq": 21, "chamber": "S", "action": "Available for scheduling"},
   {"state": "WI", "billNumber": "SB628", "date": "2026-03-23", "seq": 22, "chamber": "S", "action": "Failed to pass pursuant to Senate Joint Resolution 1"},
+  {"state": "US", "billNumber": "SB1523", "date": "2025-04-30", "seq": 0, "chamber": "S", "action": "Introduced in Senate"},
+  {"state": "US", "billNumber": "SB1523", "date": "2025-04-30", "seq": 1, "chamber": "S", "action": "Read twice and referred to the Committee on Commerce, Science, and Transportation."},
+  {"state": "US", "billNumber": "SB1523", "date": "2025-05-21", "seq": 2, "chamber": "S", "action": "Committee on Commerce, Science, and Transportation. Ordered to be reported with an amendment in the nature of a substitute favorably."},
+  {"state": "US", "billNumber": "SB1523", "date": "2025-10-21", "seq": 3, "chamber": "S", "action": "Committee on Commerce, Science, and Transportation. Reported by Senator Cruz with an amendment in the nature of a substitute. With written report No. 119-85."},
+  {"state": "US", "billNumber": "SB1523", "date": "2025-10-21", "seq": 4, "chamber": "S", "action": "Placed on Senate Legislative Calendar under General Orders. Calendar No. 196."},
 ]
 
-/** Every hearing central holds for those bills (36 rows). None is cancelled. */
+/** Every hearing central holds for those bills (37 rows). None is cancelled. */
 export const RECORD_HEARINGS: ReadonlyArray<RecordHearing> = [
   {"state": "IL", "billNumber": "HB1175", "type": "Hearing", "date": "2025-02-18", "time": "16:00", "location": "114 and Virtual Room 1", "description": "Energy & Environment Committee Hearing"},
   {"state": "IL", "billNumber": "HB1175", "type": "Hearing", "date": "2025-02-25", "time": "16:00", "location": "Room 114", "description": "Energy & Environment Committee Hearing"},
@@ -446,6 +454,7 @@ export const RECORD_HEARINGS: ReadonlyArray<RecordHearing> = [
   {"state": "IL", "billNumber": "SB4025", "type": "Hearing", "date": "2026-05-12", "time": "16:00", "location": "114 and Virtual Room 1", "description": "House Energy & Environment Committee Hearing"},
   {"state": "MI", "billNumber": "SB0771", "type": "Hearing", "date": "2026-06-02", "time": "12:30", "location": "Room 1300, Binsfeld Office Building\n201 Townsend St, \nLansing, M", "description": "Senate Natural Resources and Agriculture"},
   {"state": "US", "billNumber": "HB8876", "type": "Hearing", "date": "2026-07-21", "time": "14:00", "location": "1324 Longworth House Office Building", "description": "House Natural Resources Subcommittee on Water, Wildlife and Fisheries hearing: Legislative Hearing on: • H.R. 7332 (Rep. Matsui), “Whale CHARTS Act of 2026” • H.R. 7466 (Rep. Jackson of TX), “SAFE CATTLE Act” • H.R. 8876 (Rep. Walberg), “Aquatic Invasive Species Control and Prevention Act of 2026” • H.R. 9621 (Rep. Baumgartner), “Northwest Endangered Salmo…"},
+  {"state": "US", "billNumber": "SB1523", "type": "Meeting", "date": "2025-05-21", "time": "10:00", "location": "253 Russell Senate Office Building", "description": "Senate Commerce, Science, and Transportation meeting: Business meeting to consider S.190, to enhance the operations of the North Pacific Research Board, S.318, to require a plan to improve the cybersecurity and telecommunications of the U.S. Academic Research Fleet, S.337, to amend title 49, United States Code, to clarify the autho…"},
 ]
 
 /** Every text version central holds for those bills (34 rows). */

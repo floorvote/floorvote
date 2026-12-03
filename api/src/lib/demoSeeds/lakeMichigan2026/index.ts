@@ -82,7 +82,7 @@ export const LAKE_MICHIGAN_2026_03_SEED: DemoSeed = {
   calendarEvents: LM26_CALENDAR_EVENTS,
   teamFieldChanges: LM26_TEAM_FIELD_CHANGES,
   // The undated seed's four views, under the same ids and slugs so a shared `?view=` link
-  // means the same thing in both demos. Counts are for this seed's 19 bills on its date.
+  // means the same thing in both demos. Counts are for this seed's 20 bills on its date.
   savedViews: [
     {
       // 10 bills: 6 tagged Drinking Water or Lead Service Lines, plus the 4 the Contaminants group owns

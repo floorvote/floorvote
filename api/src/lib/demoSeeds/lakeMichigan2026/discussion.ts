@@ -117,8 +117,9 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [KAREN, '2026-02-20', 0, 'Support, officially. Trevor, please read Substitute Amendment 2 against our rulemaking concerns.'],
     [TREVOR, '2026-02-27', 20, 'Referred in the Senate to Natural Resources, Veteran and Military Affairs.'],
     [SOFIA, '2026-03-05', 30, 'The Senate committee took executive action today. Waiting on the report.'],
-    [TREVOR, '2026-03-06', -45, `Joint Finance has it Wednesday the 11th at 1:00. Can you be in the room, ${at(SOFIA)}?`],
-    [SOFIA, '2026-03-06', -30, 'Yes. I will drive to Madison.'],
+    // The March 11 Joint Finance session is on the calendar, and nobody here names it: the bill was not
+    // referred to Joint Finance until March 10.
+    [TREVOR, '2026-03-06', -45, 'Still waiting on the committee report from yesterday. I will post it here when it is out.'],
   ]),
 
   // WI SB56: law since July 2025.
@@ -166,9 +167,10 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [VARSHA, '2026-02-24', 60, 'Assigned to Appropriations today. Taking Support.'],
     [MARINA, '2026-03-03', 30, 'Re-referred to Assignments today. It looks like it is changing committees.'],
     [MARINA, '2026-03-04', 30, 'Re-assigned to Local Government.'],
-    [PAUL, '2026-03-05', 0, 'Local Government hears it Wednesday the 11th, 3:00 in Room 409.'],
-    [MARINA, '2026-03-06', -150, 'I am filing our witness slip in support this morning.'],
-    [VARSHA, '2026-03-06', -140, 'Thank you. I will be in Springfield for the hearing.'],
+    // Nor does anyone name its March 11 hearing: the record does not say when that was posted.
+    [PAUL, '2026-03-05', 0, 'Now that it has a committee, I am watching the Local Government notices for a hearing date.'],
+    [MARINA, '2026-03-06', -150, 'I will file our witness slip in support as soon as a hearing is posted.'],
+    [VARSHA, '2026-03-06', -140, 'Thank you. I will plan to be in Springfield for it.'],
   ]),
 
   // IN HB1124: referred in January and never heard.
@@ -226,6 +228,12 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [VARSHA, '2026-03-03', 0, 'Taking Monitor. I want to see how it fits with the Wisconsin PFAS bill before we go further.'],
     [TREVOR, '2026-03-03', 15, 'Fair. I will compare the two next week.'],
   ]),
+  // US SB1523: reported in October 2025 and waiting on the Senate calendar.
+  ...thread(BILL.usSb1523, 'us-sb1523', [
+    [AARON, '2026-01-06', 60, 'The Water Research Optimization Act. It changes how NOAA\'s National Water Center operates. Low for now.'],
+    [TREVOR, '2026-01-08', 0, 'Senate Commerce reported it in October with a substitute. It has been on the Senate calendar since.'],
+    [NINA, '2026-02-03', 0, 'I would like to follow this one. Changes at the National Water Center could matter for the data we use.'],
+  ]),
   ...thread(BILL.usSb3457, 'us-sb3457', [
     [TREVOR, '2026-01-12', 5, 'Senate companion of HB6668. Our discussion is on the House bill.'],
   ]),
@@ -268,7 +276,7 @@ export const LM26_REACTIONS: DemoSeedReaction[] = [
   ...reactions('in-sb0006-8', [[GRACE, '🙏']]),
   ...reactions('wi-ab131-4', [[TREVOR, '🎉'], [VARSHA, '🎉'], [NINA, '🎉'], [JOSH, '👍']]),
   ...reactions('wi-ab131-5', [[SOFIA, '👍']]),
-  ...reactions('wi-ab131-10', [[TREVOR, '🙏']]),
+  ...reactions('wi-ab131-9', [[SOFIA, '👀']]),
   ...reactions('mi-sb0771-5', [[KAREN, '👍'], [DEVON, '👍'], [SOFIA, '👍'], [VARSHA, '👍']]),
   ...reactions('mi-sb0771-6', [[JOSH, '❤️']]),
   ...reactions('mi-hb5308-3', [[DEVON, '👍'], [KAREN, '👍']]),
@@ -276,7 +284,7 @@ export const LM26_REACTIONS: DemoSeedReaction[] = [
   ...reactions('mi-hb5674-2', [[JOSH, '💯'], [TREVOR, '👍']]),
   ...reactions('mi-hb4427-3', [[JOSH, '👍']]),
   ...reactions('il-sb4025-5', [[MARINA, '👍']]),
-  ...reactions('il-sb4025-6', [[PAUL, '👍'], [JOSH, '👍']]),
+  ...reactions('il-sb4025-6', [[PAUL, '👍'], [JOSH, '🙏']]),
   ...reactions('il-hb1175-2', [[VARSHA, '🎉'], [PAUL, '👍']]),
   ...reactions('il-hb5268-4', [[VARSHA, '👍'], [MARINA, '👍']]),
   ...reactions('in-hb1124-2', [[JOSH, '🙏']]),
@@ -342,6 +350,7 @@ export const LM26_VOTES: DemoSeed['votes'] = [
     [VARSHA, 'support', '2026-01-07'], [TREVOR, 'support', '2026-01-08'],
   ]),
   ...votes(BILL.usHb583, 'us-hb583', [[AARON, 'support', '2026-01-06'], [RENEE, 'support', '2026-01-16']]),
+  ...votes(BILL.usSb1523, 'us-sb1523', [[AARON, 'neutral', '2026-01-06'], [TREVOR, 'support', '2026-01-08']]),
   ...votes(BILL.usHb6668, 'us-hb6668', [[TREVOR, 'support', '2026-01-12'], [AARON, 'support', '2026-02-02'], [VARSHA, 'neutral', '2026-03-03']]),
 ]
 
@@ -355,7 +364,7 @@ export const LM26_NOTES: DemoSeed['notes'] = [
   { id: 'lm26-n-3', externalId: BILL.wiAb131, daysAgo: daysBefore('2026-02-20'),
     content: '<p>Read Substitute Amendment 2 before Monday.</p>' },
   { id: 'lm26-n-4', externalId: BILL.ilSb4025, daysAgo: daysBefore('2026-03-05'),
-    content: '<p>Ask Varsha whether she wants a second person in Springfield on the 11th.</p>' },
+    content: '<p>Ask Varsha whether she wants a second person in Springfield for the hearing.</p>' },
   { id: 'lm26-n-5', externalId: BILL.wiSb56, daysAgo: daysBefore('2025-12-23'),
     content: '<p>Good template for a Michigan lead service line bill.</p>' },
 ]

@@ -34,6 +34,7 @@ export const BILL = {
   usHb284: 'legiscan:1910159',
   usHb583: 'legiscan:1933798',
   usHb6668: 'legiscan:2058690',
+  usSb1523: 'legiscan:2027870',
   // Companions, not tracked themselves (LM26_COMPANION_BILLS).
   usSb528: 'legiscan:1966402',
   usSb3457: 'legiscan:2058679',
@@ -44,6 +45,8 @@ export const BILL = {
  * the record's dated status events; the comment says where it stood in plain words.
  *
  * US HB8876, which the undated seed tracks, is not here: it was introduced 2026-05-19.
+ * US SB1523 takes its place, the one water bill among the demo's other federal bills on the
+ * date that the seed did not already track or pair as a companion.
  * The federal bills are handled by central's ids, which stayed the same when the demo's
  * federal bills moved from LegiScan to GovInfo, so their handles resolve as before.
  */
@@ -52,7 +55,7 @@ export const LM26_BILLS: Array<{
   jurisdiction: 'MI' | 'WI' | 'IL' | 'IN' | 'US'
   billNumber: string
   theme: string
-  status: 'Introduced' | 'Engrossed' | 'Enrolled' | 'Passed' | 'In committee'
+  status: 'Introduced' | 'Engrossed' | 'Enrolled' | 'Passed' | 'In committee' | 'Reported'
 }> = [
   // Passed the House 94 to 10 on 2025-10-30. In Senate Local Government since 2025-11-05, with no hearing set.
   { externalId: BILL.miHb4427, jurisdiction: 'MI', billNumber: 'HB4427', theme: 'Beaches & Shoreline', status: 'Engrossed' },
@@ -94,6 +97,9 @@ export const LM26_BILLS: Array<{
   { externalId: BILL.usHb583, jurisdiction: 'US', billNumber: 'HB583', theme: 'Beaches & Shoreline', status: 'In committee' },
   // Introduced 2025-12-11, referred to the same subcommittee 2026-02-02.
   { externalId: BILL.usHb6668, jurisdiction: 'US', billNumber: 'HB6668', theme: 'PFAS & Contaminants', status: 'In committee' },
+  // Reported by Senate Commerce, Science, and Transportation on 2025-10-21 with a substitute, and on the Senate
+  // calendar since. Nothing in the feed: its five actions and its one committee meeting are all from 2025.
+  { externalId: BILL.usSb1523, jurisdiction: 'US', billNumber: 'SB1523', theme: 'Great Lakes', status: 'Reported' },
 ]
 
 /**
@@ -389,6 +395,8 @@ const LM26_FIELD_CHANGE_ROWS: FieldChangeRow[] = [
   prio(BILL.usHb6668, 'lm-user-wq', null, 'medium', '2026-01-12', 3),
   field(BILL.usHb6668, 'lm-user-wq', GROUP, 'Contaminants', '2026-01-12', 4),
   pos(BILL.usHb6668, VARSHA, 'Monitor', '2026-03-03', 3),
+  // US SB1523: on the Senate calendar since October. Low, no position, no working group.
+  prio(BILL.usSb1523, 'lm-user-fed', null, 'low', '2026-01-06', 63),
 ]
 
 export const LM26_TEAM_FIELD_CHANGES: DemoSeedFieldChange[] =

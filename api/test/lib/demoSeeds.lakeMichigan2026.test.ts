@@ -171,6 +171,19 @@ describe('lake-michigan-2026-03: nothing is dated after 2026-03-06 but the heari
     expect(late).toEqual([])
   })
 
+  // WI AB131 was not referred to Joint Finance until March 10, so on the date nobody could name its March 11 session.
+  // IL SB4025 reached Local Government on March 4, and the record does not say when its March 11 hearing was posted.
+  it('names no hearing in a comment or note that the record cannot show was public yet', () => {
+    const b = (n: string) => LM26_BILLS.find(x => x.billNumber === n)!.externalId
+    const prose = [...seed.comments, ...seed.notes].map(r => ({ id: r.id, externalId: r.externalId, text: stripHtml(r.content) }))
+    const early = prose.filter(r =>
+      (r.externalId === b('AB131') && /Joint Finance|the 11th|March 11|Madison/i.test(r.text))
+      || (r.externalId === b('SB4025') && /the 11th|March 11|Room 409|3:00/i.test(r.text)))
+    expect(early.map(r => `${r.id}: ${r.text}`)).toEqual([])
+    const referred = RECORD_ACTIONS.find(a => a.billNumber === 'AB131' && /joint committee on Finance/i.test(a.action))
+    expect(referred?.date).toBe('2026-03-10')
+  })
+
   // What became of these bills after the date, which the team could not have known on it.
   it('says nothing in the team\'s words that only happened later', () => {
     const later = [
@@ -199,7 +212,7 @@ describe('lake-michigan-2026-03: every bill existed on the date', () => {
       if (!first || first > SEED_DATE) late.push(`${name(externalId)}: first action ${first}`)
     }
     expect(late).toEqual([])
-    expect(tracked.length).toBeGreaterThanOrEqual(19)
+    expect(tracked.length).toBe(20)
   })
 
   it('puts no row on a bill it neither tracks nor names as a companion, and every companion existed on the date', () => {
@@ -227,13 +240,13 @@ describe('lake-michigan-2026-03: every bill existed on the date', () => {
       const bill = recordBill(b.externalId)
       if (!bill) { wrong.push(`${b.externalId}: no record`); continue }
       if (bill.billNumber !== b.billNumber || bill.state !== b.jurisdiction) wrong.push(`${b.externalId} is ${name(b.externalId)}, not ${b.jurisdiction} ${b.billNumber}`)
-      // A GovInfo bill carries no dated status events. All three sat in committee: their newest action is a referral.
-      const expected = bill.provider === 'legiscan' ? statusOn(bill, SEED_DATE) : 'In committee'
+      // A GovInfo bill carries no dated status events, so its status is read off its actions on or before the date:
+      // reported once a committee has reported it, in committee while its newest action is a referral.
+      const sofar = actionsOf(bill).filter(a => a.date <= SEED_DATE)
+      const govinfo = sofar.some(a => /\. Reported by /.test(a.action)) ? 'Reported'
+        : sofar.at(-1)?.action.startsWith('Referred to') ? 'In committee' : `unknown (newest action "${sofar.at(-1)?.action}")`
+      const expected = bill.provider === 'legiscan' ? statusOn(bill, SEED_DATE) : govinfo
       if (b.status !== expected) wrong.push(`${name(b.externalId)}: ${b.status}, and the record says ${expected}`)
-      if (bill.provider !== 'legiscan') {
-        const newest = actionsOf(bill).filter(a => a.date <= SEED_DATE).at(-1)
-        if (!newest?.action.startsWith('Referred to')) wrong.push(`${name(b.externalId)}: newest action is "${newest?.action}"`)
-      }
     }
     expect(wrong).toEqual([])
   })
@@ -250,6 +263,9 @@ describe('lake-michigan-2026-03: every bill existed on the date', () => {
     expect(byNumber('SB0006').status).toBe('Passed')
     // The bills with a hearing on March 11 are the week's work.
     for (const n of ['HB5308', 'AB131', 'SB4025']) expect(priority(n), n).toBe('high')
+    // US SB1523 stands in for US HB8876, which did not exist yet: reported in October 2025 and on the Senate calendar.
+    expect(byNumber('SB1523')).toMatchObject({ externalId: 'legiscan:2027870', jurisdiction: 'US', status: 'Reported' })
+    expect(LM26_BILLS.some(b => b.billNumber === 'HB8876')).toBe(false)
     // A bill introduced the day before has no official position yet.
     expect(seed.positions.some(p => p.externalId === byNumber('HB5674').externalId)).toBe(false)
   })
