@@ -429,7 +429,7 @@ const billId = (externalId: string) => externalId.replace('legiscan:', '')
 export const LM26_PRIORITIES: DemoSeed['priorities'] = newest(changesTo('priority'))
   .map(c => ({ externalId: c.externalId, priority: c.new as Priority }))
 
-// Official positions are set only by one of the three org admins (Josh Marsh, Karen Waters, Varsha Raman).
+// Official positions are set only by one of the three org admins (Wade Rivers, Karen Waters, Varsha Raman).
 export const LM26_POSITIONS: DemoSeed['positions'] = newest(changesTo('position')).map(c => ({
   id: `lm26-pos-${billId(c.externalId)}`, externalId: c.externalId, position: c.new!, setBy: c.userId,
   daysAgo: c.daysAgo, ...(c.minutesLater !== undefined ? { minutesLater: c.minutesLater } : {}),

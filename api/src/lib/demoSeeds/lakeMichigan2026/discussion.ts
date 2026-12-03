@@ -1,5 +1,6 @@
 import type { DemoSeed, DemoSeedComment, DemoSeedMention, DemoSeedReaction } from '../types'
-import { LM_ROLES, LM_USER_ROLES, LM_USERS } from '../lakeMichigan/roster'
+import { LM_ROLES, LM_USER_ROLES } from '../lakeMichigan/roster'
+import { LM26_USERS } from './roster'
 import { BILL } from './bills'
 import { AFTER_THE_DAY, daysBefore, on, weekdayOf } from './dates'
 
@@ -42,7 +43,7 @@ const LATE = AFTER_THE_DAY
 
 /** An @mention of a person, as the editor writes it. */
 const at = (userId: string): string => {
-  const name = LM_USERS.find(u => u.id === userId)!.name
+  const name = LM26_USERS.find(u => u.id === userId)!.name
   return `<span data-type="mention" data-id="user:${userId}" data-label="${name}">@${name}</span>`
 }
 /** An @mention of a team. */
@@ -100,7 +101,7 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [JOSH, '2026-01-29', 0, 'Introduced yesterday by Sen. Singh. It regulates onsite wastewater systems, with assessments and evaluations. High.'],
     [JOSH, '2026-02-05', 0, 'Taking Monitor for now. Who pays for the evaluations, owners or counties, is the open question.'],
     [SOFIA, '2026-02-05', 15, 'Agreed. I would want the cost answer before we go to Support.'],
-    [DEVON, '2026-02-27', LATE - 50, 'Prep call done. Josh has our testimony for the hearing on Tuesday.'],
+    [DEVON, '2026-02-27', LATE - 50, 'Prep call done. Wade has our testimony for the hearing on Tuesday.'],
     [JOSH, '2026-03-03', LATE + 10, 'Testified at the hearing today. Our testimony is on file, and I marked it submitted here.'],
     [RENEE, '2026-03-03', LATE + 25, 'Nice work. I will post a short recap for members tomorrow.'],
   ]),
@@ -356,7 +357,7 @@ export const LM26_VOTES: DemoSeed['votes'] = [
 ]
 
 // ── Private notes ────────────────────────────────────────────────────────────
-// Josh Marsh's own, which only the demo visitor sees.
+// Wade Rivers's own, which only the demo visitor sees.
 export const LM26_NOTES: DemoSeed['notes'] = [
   { id: 'lm26-n-1', externalId: BILL.miHb5308, daysAgo: daysBefore('2026-03-05'),
     content: '<p>Bring printed copies of the testimony on the 11th.</p>' },
