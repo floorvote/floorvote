@@ -102,7 +102,7 @@ describe('a reset to the lake-michigan-2026-03 seed', () => {
     // Written by the SQL clock, which the reset's pinned date does not reach.
     const SQL_CLOCK = new Set([
       'users.last_active', 'users.last_seen_feed', 'roles.created_at', 'custom_field_definitions.created_at',
-      'custom_field_definitions.updated_at', 'notes.updated_at', 'calendar_events.created_at', 'calendar_events.updated_at',
+      'custom_field_definitions.updated_at', 'notes.updated_at', 'calendar_events.created_at', 'calendar_events.updated_at', 'saved_views.created_at', 'saved_views.updated_at',
     ])
     const tables = [
       'users', 'roles', 'user_roles', 'custom_field_definitions', 'sessions', 'magic_links', 'official_positions',
