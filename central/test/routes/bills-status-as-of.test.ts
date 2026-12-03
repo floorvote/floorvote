@@ -27,6 +27,9 @@ async function seed() {
       progressJson: progress(['2026-01-05', 1], ['2026-04-01', 2]) },
     // Its only status events are after the date.
     { ...base, billId: 104, billNumber: 'HB4', status: 1, statusDate: '2026-03-10', progressJson: progress(['2026-03-10', 1]) },
+    // A status that took effect on the date itself, and another after it.
+    { ...base, billId: 106, billNumber: 'HB6', status: 3, statusDate: '2026-04-01',
+      progressJson: progress(['2026-01-05', 1], ['2026-03-06', 2], ['2026-04-01', 3]) },
     // A status changed after the date, with no progress at all.
     { ...base, billId: 105, billNumber: 'HB5', status: 2, statusDate: '2026-04-01', progressJson: null },
     // A provider with no dated progress: a status in force since before the date is known, a later one isn't.
@@ -50,6 +53,12 @@ describe('POST /bills/status-as-of', () => {
     await seed()
     const res = await post({ ids: [101], date: '2026-03-06' }, {})
     expect(res.status).toBe(401)
+  })
+
+  it('counts a status that took effect on the date itself', async () => {
+    await seed()
+    const body = await (await post({ ids: [106], date: '2026-03-06' })).json() as any
+    expect(body.byId['106'].status).toEqual({ status: 'Engrossed', statusStage: 'passed_one_chamber', statusRank: 301, statusDate: '2026-03-06' })
   })
 
   it('gives the status a bill held on the date, from its dated progress', async () => {
