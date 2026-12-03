@@ -109,3 +109,22 @@ describe('the passage focus ring', () => {
     expect(css()).not.toMatch(/mark\[data-fv-passage\]\{[^}]*outline/)
   })
 })
+
+describe('the passage fill across wrapped lines', () => {
+  const css = () => parseDoc(markPassage(BILL, passageIn(P2))!).head.querySelector('style[data-fv-passage]')!.textContent!
+  const markRule = () => /mark\[data-fv-passage\]\{([^}]*)\}/.exec(css())![1]
+
+  // A passage that wraps showed a white strip between its lines: the fill covers each line's text, not the
+  // whole line. Vertical padding of half the leading fills the strip, so the passage reads as one block,
+  // as a summary's claim wash does (#1006). It is measured from the line, so it is nothing in a tightly set
+  // document and never reaches into the line above's descenders.
+  it('pads each line by half its leading, so the fill meets the next line', () => {
+    expect(markRule()).toContain('padding-block:max(0px,calc((1lh - 1.15em) / 2)) !important')
+  })
+
+  it('declares no padding first, for a browser without the lh unit', () => {
+    const rule = markRule()
+    expect(rule.indexOf('padding-block:0 !important')).toBeGreaterThan(-1)
+    expect(rule.indexOf('padding-block:0 !important')).toBeLessThan(rule.indexOf('padding-block:max('))
+  })
+})
