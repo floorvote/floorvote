@@ -1,4 +1,5 @@
 import { epochToLocalDay } from '../../../shared/time'
+import { displayNow } from './time'
 import type { EventSource } from '../../../shared/eventSource'
 
 export interface CalendarEventBill {
@@ -117,5 +118,6 @@ export function bucketEventsByDate(events: CalendarEvent[]): Map<string, Calenda
 // making the agenda label tomorrow "TODAY". Calendar/hearing dates are floating
 // local wall-clock values (see docs/date-format-convention.md §2), so they must
 // be compared against the local day. Mirrors the Feed fix (581a35f3).
-export const todayIso = () => epochToLocalDay(Date.now())
+// The demo's day on a dated demo (displayNow), the real local day everywhere else.
+export const todayIso = () => epochToLocalDay(displayNow())
 export const isPastDate = (iso: string, today: string = todayIso()) => iso < today

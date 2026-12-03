@@ -42,6 +42,8 @@ export function relativeTime(iso: string): string {
   const epoch = dbTsToEpoch(iso)
   const now = displayNow()
   const minutes = Math.floor((now - epoch) / 60000)
+  // A row stamped later than now (a dated demo's seeded morning row seen early in the day, or a
+  // little clock skew) is "Just now", never a negative count.
   if (minutes < 60) return minutes <= 1 ? 'Just now' : `${minutes}m ago`
   const hours = Math.floor(minutes / 60)
   if (hours < 24) return `${hours}h ago`
@@ -92,6 +94,9 @@ export function isUnreadItem(
 }
 
 export function absoluteTime(iso: string): string {
+  // On a dated demo a time still ahead of the demo's now shows its day only, as a legislature's
+  // row does: a seeded 9:20 comment must not show a clock time the visitor's own clock has not reached.
+  if (isDatedDemo() && dbTsToEpoch(iso) > displayNow()) return formatLongDayOfTimestamp(iso)
   return new Date(dbTsToEpoch(iso)).toLocaleString('en-US', {
     month: 'long', day: 'numeric', year: 'numeric',
     hour: 'numeric', minute: '2-digit',

@@ -79,6 +79,14 @@ describe('the demo clock of a dated demo', () => {
     expect(demoNowMs(DATED_ENV, justAfterMidnight)).toBeGreaterThanOrEqual(Date.parse('2026-03-06T06:00:00Z'))
   })
 
+  it('never reads earlier than a minute after the newest row the seed stamps on its date', () => {
+    // Real 07:00 in Chicago on the demo day's twin is before the seeded 9:20 team comment, so a visitor's write sorts after it.
+    const earlyMorning = Date.parse('2026-12-03T13:00:00Z')
+    expect(demoNowDb(DATED_ENV, earlyMorning)).toBe('2026-03-06 15:21:00')
+    // Later in the day the clock is its own.
+    expect(demoNowDb(DATED_ENV, Date.parse('2026-12-03T18:00:00Z'))).toBe('2026-03-06 18:00:00')
+  })
+
   it('formats as a stored timestamp', () => {
     expect(demoNowDb(DATED_ENV, real)).toBe('2026-03-06 18:00:00')
   })

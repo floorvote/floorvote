@@ -19,7 +19,7 @@ const DAY = 86400_000
 /** Where a seed's "today" is read when it names no zone. The demo's audience is in the US Midwest. */
 export const DEFAULT_DEMO_TIME_ZONE = 'America/Chicago'
 
-type SeedDate = { date?: string; timeZone?: string }
+type SeedDate = { date?: string; timeZone?: string; feedEvents?: ReadonlyArray<{ daysAgo: number; minutesLater?: number }> }
 export type DemoEnv = { DEMO_MODE?: string; DEMO_SEED?: string }
 
 const zoneOf = (seed: SeedDate) => seed.timeZone ?? DEFAULT_DEMO_TIME_ZONE
@@ -81,13 +81,18 @@ export function datedDemo(env: DemoEnv, nowMs: number = Date.now()): { date: str
  * What time it is in a demo running `seed`. For a seed with a date, the real instant minus the
  * offset, and never earlier than the start of the demo date: in the months the seed's zone is on
  * daylight time, the first hour of each day would otherwise read as the day before, and a
- * visitor's write would sort ahead of content seeded at the start of the date. The real instant
+ * visitor's write would sort ahead of content seeded at the start of the date. Nor earlier than a
+ * minute after the newest event the seed stamps on its own date: a team row seeded at 9:20 is
+ * ahead of a visitor at 7:00, and a visitor's write must not sort beneath it. The real instant
  * for a seed with none.
  */
 export function seedNowMs(seed: SeedDate, nowMs: number = Date.now()): number {
   const offsetDays = demoOffsetDays(seed, nowMs)
   if (offsetDays === null) return nowMs
-  return Math.max(nowMs - offsetDays * DAY, seedAnchorMs(seed)!)
+  const anchor = seedAnchorMs(seed)!
+  const seededToday = (seed.feedEvents ?? []).filter((e) => e.daysAgo === 0).map((e) => (e.minutesLater ?? 0) * 60_000)
+  const floor = seededToday.length > 0 ? anchor + Math.max(...seededToday) + 60_000 : anchor
+  return Math.max(nowMs - offsetDays * DAY, floor)
 }
 
 /** `seedNowMs` for the seed this instance runs: the real instant on every instance that is not a dated demo. */

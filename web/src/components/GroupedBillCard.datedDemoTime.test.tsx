@@ -10,6 +10,7 @@ import { ConfigContext, type AppConfig } from '../context/ConfigContext'
 import { GroupedBillCard } from './GroupedBillCard'
 import { groupEventsByBillAndDay, type FeedEvent } from '../lib/feedUtils'
 import { setDemoOffsetDays } from '../lib/time'
+import { eventDateLabel } from '../lib/calendarDate'
 
 vi.mock('../lib/api', () => ({ apiFetch: vi.fn() }))
 
@@ -36,6 +37,8 @@ function renderCard(events: FeedEvent[]) {
   )
 }
 
+// A seeded team comment stamped 9:20 on the demo date, which is still ahead of a visitor at 7:00.
+const morning = ev({ id: 'm', type: 'comment_added', metadata: { preview: 'hi' }, createdAt: new Date(2026, 2, 6, 9, 20).toISOString() })
 const comment = ev({ id: 'c', type: 'comment_added', metadata: { preview: 'hi' }, createdAt: at(2, 6, 0) })
 const action = ev({ id: 'a', createdAt: at(2, 6, 0) })
 const hearing = ev({ id: 'h', type: 'hearing_added', metadata: { date: '2026-03-10', description: 'Committee' }, createdAt: at(2, 5, 0) })
@@ -65,5 +68,40 @@ describe('GroupedBillCard: row times on a dated demo', () => {
     const el = container.querySelector('span[title]')!
     expect(el.textContent).toBe('Mar 6')
     expect(el.getAttribute('title')).toMatch(/March 6, 2026 at/)
+  })
+
+  it('reads a member row stamped later today as "Just now" with a day-only title when the demo clock is earlier', () => {
+    vi.setSystemTime(new Date(2026, 11, 3, 7, 0, 0))
+    setDemoOffsetDays(OFFSET)
+    const { container } = renderCard([morning])
+    const el = container.querySelector('span[title]')!
+    expect(el.textContent).toBe('Just now')
+    expect(el.getAttribute('title')).toBe('March 6, 2026')
+  })
+
+  it('reads the same row as hours with a clock time once the demo clock passes it', () => {
+    vi.setSystemTime(new Date(2026, 11, 3, 11, 20, 0))
+    setDemoOffsetDays(OFFSET)
+    const { container } = renderCard([morning])
+    const el = container.querySelector('span[title]')!
+    expect(el.textContent).toBe('2h ago')
+    expect(el.getAttribute('title')).toMatch(/March 6, 2026 at 9:20/)
+  })
+
+  it('keeps a row ahead of the demo clock in the Today block, newest first', () => {
+    vi.setSystemTime(new Date(2026, 11, 3, 7, 0, 0))
+    setDemoOffsetDays(OFFSET)
+    const groups = groupEventsByBillAndDay([morning, ev({ id: 'o', billId: 'h2', billGroupKey: 'h2', createdAt: at(2, 6, 6) })])
+    expect(groups.map(g => g.date)).toEqual(['2026-03-06', '2026-03-06'])
+    expect(eventDateLabel(groups[0].date).isToday).toBe(true)
+  })
+
+  it('shows a future clock time on an instance with no demo date (the twin)', () => {
+    vi.setSystemTime(new Date(2026, 2, 6, 7, 0, 0))
+    setDemoOffsetDays(undefined)
+    const { container } = renderCard([morning])
+    const el = container.querySelector('span[title]')!
+    expect(el.textContent).toBe('Just now')
+    expect(el.getAttribute('title')).toMatch(/March 6, 2026 at 9:20/)
   })
 })

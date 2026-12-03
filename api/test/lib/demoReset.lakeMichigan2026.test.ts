@@ -71,8 +71,10 @@ describe('a reset to the lake-michigan-2026-03 seed', () => {
       ['notifications', 'created_at'], ['feed_events', 'created_at'], ['team_events', 'created_at'],
       ['bill_custom_field_values', 'updated_at'], ['notes', 'created_at'], ['users', 'created_at'], ['sessions', 'last_active'],
     ]
+    // Team rows on the date itself carry working-hour minutes, so "after the date" is after its end (06:00 UTC to 06:00 UTC, Chicago standard time).
+    const dateEnd = new Date(Date.parse(`${SEED_DATE_START.replace(' ', 'T')}Z`) + 86400_000).toISOString().slice(0, 19).replace('T', ' ')
     for (const [table, column] of stamped) {
-      const late = await all(`SELECT * FROM ${table} WHERE ${column} > '${SEED_DATE_START}'`)
+      const late = await all(`SELECT * FROM ${table} WHERE ${column} >= '${dateEnd}'`)
       expect(late, `${table}.${column}`).toEqual([])
       const some = await env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<{ n: number }>()
       expect(some!.n, `${table} has rows`).toBeGreaterThan(0)
