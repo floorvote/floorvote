@@ -19,13 +19,13 @@ const RULES = [
   { key: 'migrations_dir', old: `migrations-${LS}`, use: 'migrations_dir = "migrations"' },
 ]
 
-const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const escapeRegExp = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** One message for each removed path the config still names. */
 export function legacyConfigProblems(text) {
   const problems = []
   for (const { key, old, use } of RULES) {
-    const line = new RegExp(`^\\s*${key}\\s*=\\s*["'](?:\\./)?${escape(old)}/?["']`, 'm')
+    const line = new RegExp(`^\\s*${key}\\s*=\\s*["'](?:\\./)?${escapeRegExp(old)}/?["']`, 'm')
     if (line.test(text)) problems.push(`${key} names "${old}", which no longer exists. Use: ${use}`)
   }
   return problems

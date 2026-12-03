@@ -202,7 +202,7 @@ Admins gate email and members choose. No email has both a team switch and a pers
 
 ## Central's LegiScan-named aliases are removed
 
-Central's neutral names arrived in the release that added them, with the LegiScan-named ones kept as aliases for one release. This release removes the aliases. **A `central/wrangler.toml` that still names the old paths fails to deploy, so switch it before you upgrade.** Central's remote migrations, and so its deploy, check first: they stop before changing anything and name the lines to change.
+Central's neutral names arrived in the release that added them, with the LegiScan-named ones kept as aliases for one release. This release removes the aliases. **A `central/wrangler.toml` that still names the old paths fails to deploy.** Central's remote migrations, and so its deploy, check first: they stop before changing anything and name the lines to change. Switch it before you upgrade, or after the check stops you. Either works.
 
 Removed:
 
@@ -228,7 +228,7 @@ and under `[[env.legiscan.d1_databases]]`:
 migrations_dir = "migrations"
 ```
 
-Then deploy with `npm run deploy:central` (`npm run deploy` still works). Both sets of names named the same files, and wrangler records an applied migration by its filename alone, so a database migrated under the old names has nothing new to apply under the new ones. Do this on your current release first, since both names work there, then upgrade.
+Then deploy with `npm run deploy:central` (`npm run deploy` still works). Both sets of names named the same files, and wrangler records an applied migration by its filename alone, so a database migrated under the old names has nothing new to apply under the new ones. So the switch is safe on your current release, where both names work, or on this one.
 
 - **What doesn't change.** The `legiscan` wrangler environment (`--env legiscan`), the deployed worker's name (`floorvote-central-legiscan`), and your D1 database, bucket, and queue names all stay as they are.
 - **A fork that sets `SMOKE_BASE_URL` inline on `smoke:legiscan`** should already have moved it to `smoke:central`; that script no longer exists.

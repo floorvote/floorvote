@@ -137,7 +137,7 @@ When upstream changes a feature you extended, such as a simpler event-rules UI (
 
 Deploy central, claim DC, then deploy every instance, all before the next top of the hour. The first DC sync after the upgrade runs then and sends each instance its notifications, which each instance should take in on upstream's code.
 
-**A fork on a build older than v2026.10.0** (before the ownership table, #303) upgrades in two steps. Deploy v2026.10.0 first, with `LIMS_STATES` set, and let one top-of-the-hour sync write DC's ownership row. Then deploy this release. That closes the late-claim window, and the claim step below finds DC already owned.
+**A fork on a build older than v2026.10.0** (before the ownership table, #303) can upgrade in one deploy: the claim step below writes DC's ownership row, as long as it runs before the next top of the hour. To remove that late-claim window entirely, deploy v2026.10.0 first, with `LIMS_STATES` set, and let one top-of-the-hour sync write the row. Then deploy this release, and the claim step finds DC already owned.
 
 1. **Central.** `cd central && npm run deploy:central`. It builds the dashboard, applies the migrations, and deploys, so the code follows the migrations within a minute or so. Start at least 15 minutes after the hour, once the LIMS ingestor queue shows no backlog in the Cloudflare dashboard, so the old code's hourly LIMS pass isn't running.
 

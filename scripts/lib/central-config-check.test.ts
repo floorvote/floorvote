@@ -7,7 +7,6 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-// @ts-expect-error: a plain .mjs script with no type declarations
 import { legacyConfigProblems } from '../../central/scripts/check-config.mjs'
 
 const ROOT = join(__dirname, '../..')
