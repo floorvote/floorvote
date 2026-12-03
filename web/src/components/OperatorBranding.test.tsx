@@ -116,7 +116,7 @@ describe('OperatorBranding', () => {
   it('explains the data license in a tooltip on the CC BY link', async () => {
     renderBranding(<OperatorBranding operator={full} />)
     fireEvent.mouseEnter(screen.getByRole('link', { name: 'CC BY 4.0' }))
-    expect(await screen.findByText(/allows anyone to reuse it with credit/i)).toBeInTheDocument()
+    expect(await screen.findByText(/lets anyone reuse it with credit/i)).toBeInTheDocument()
   })
 
   // The hover bubble is aria-hidden in this archetype, so without a described-by
