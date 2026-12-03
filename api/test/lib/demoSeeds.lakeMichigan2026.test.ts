@@ -10,6 +10,7 @@ import { stripHtml, COMMENT_PREVIEW_MAX, LEGISLATIVE_EVENT_TYPES } from '../../.
 import {
   RECORD_BILLS, RECORD_ACTIONS, RECORD_HEARINGS, RECORD_FEDERAL_BILLS, type RecordBill,
 } from '../fixtures/lakeMichigan2026Record'
+import { RECORD_WINDOW_BILLS, RECORD_WINDOW_ACTIONS } from '../fixtures/lakeMichigan2026RecordWindow'
 
 /**
  * Guards for the dated Lake Michigan seed (#1138): its legislative content is the real
@@ -24,9 +25,11 @@ const DAY = 86400_000
 const dateOf = (daysAgo: number) => new Date(Date.parse(`${SEED_DATE}T00:00:00Z`) - daysAgo * DAY).toISOString().slice(0, 10)
 const dateAhead = (offsetDays: number) => dateOf(-offsetDays)
 
-const recordBillByHandle = new Map<number, RecordBill>(RECORD_BILLS.map(b => [b.billId, b]))
+// A bill the seed names only as a companion is known from a narrower export: what it did from March 2 through 6.
+const windowBills: RecordBill[] = RECORD_WINDOW_BILLS.map(b => ({ ...b, provider: 'legiscan', status: 0, statusDate: '', progress: [] }))
+const recordBillByHandle = new Map<number, RecordBill>([...RECORD_BILLS, ...windowBills].map(b => [b.billId, b]))
 const recordBill = (externalId: string) => recordBillByHandle.get(parseHandle(externalId)!)
-const actionsOf = (b: RecordBill) => RECORD_ACTIONS.filter(a => a.state === b.state && a.billNumber === b.billNumber)
+const actionsOf = (b: RecordBill) => [...RECORD_ACTIONS, ...RECORD_WINDOW_ACTIONS].filter(a => a.state === b.state && a.billNumber === b.billNumber)
 const hearingsOf = (b: RecordBill) => RECORD_HEARINGS.filter(h => h.state === b.state && h.billNumber === b.billNumber)
 const name = (externalId: string) => {
   const b = recordBill(externalId)
@@ -226,6 +229,12 @@ describe('lake-michigan-2026-03: every bill existed on the date', () => {
     const companions = new Map(LM26_COMPANION_BILLS.map(c => [c.externalId, c]))
     for (const c of LM26_COMPANION_BILLS) {
       expect(tracked, `${c.billNumber} is the companion of a tracked bill`).toContain(c.companionOf)
+      if (c.jurisdiction === 'WI') {
+        // Known from its actions in the week before the date: an action on or before it shows it existed.
+        const first = actionsOf(recordBill(c.externalId)!).map(a => a.date).sort()[0]
+        expect(first && first <= SEED_DATE, `${c.billNumber} first action ${first}`).toBe(true)
+        continue
+      }
       const fed = RECORD_FEDERAL_BILLS.find(f => c.jurisdiction === 'US' && f.billNumber === c.billNumber)
       expect(fed, `${c.jurisdiction} ${c.billNumber} has no record`).toBeDefined()
       expect(fed!.introduced <= SEED_DATE, `${c.billNumber} introduced ${fed!.introduced}`).toBe(true)
@@ -285,12 +294,14 @@ describe('lake-michigan-2026-03: the team is the Lake Michigan Alliance, in the 
     expect(DEMO_SEEDS['lake-michigan-2026-03']).toBe(seed)
     expect(seed.date).toBe(SEED_DATE)
     expect(seed.associationName).toBe(LM_ORG.associationName)
-    expect(seed.users).toBe(LM_USERS)
+    // The shared roster, but for the persona's name.
+    expect(seed.users.map(u => ({ ...u, name: '' }))).toEqual(LM_USERS.map(u => ({ ...u, name: '' })))
+    expect(seed.users.filter((u, i) => u.name !== LM_USERS[i].name).map(u => u.id)).toEqual(['demo-user'])
     expect(seed.roles).toBe(LM_ROLES)
     expect(seed.userRoles).toBe(LM_USER_ROLES)
     expect(seed.customFields).toBe(LM_CUSTOM_FIELDS)
     expect(seed.keywords).toBe(LM_ORG.keywords)
-    expect(seed.users.find(u => u.id === 'demo-user')!.name).toBe('Josh Marsh')
+    expect(seed.users.find(u => u.id === 'demo-user')!.name).toBe('Wade Rivers')
     expect(seed.bannerText).toMatch(/March 6, 2026/)
     expect(seed.bannerText).toMatch(/fictional/i)
     expect(seed.bannerText).not.toMatch(/hearing dates/i)
@@ -336,7 +347,10 @@ describe('lake-michigan-2026-03: the team is the Lake Michigan Alliance, in the 
 
     for (let daysAgo = 0; daysAgo <= 4; daysAgo++) {
       const talked = new Set(seed.comments.filter(c => c.daysAgo === daysAgo).map(c => c.externalId))
-      expect(talked.size, `bills discussed on ${dateOf(daysAgo)}`).toBeGreaterThanOrEqual(daysAgo === 4 ? 1 : 3)
+      // The two newest days are kept to one thread each: the feed lists a day's team rows above its legislative rows
+      // (the record's actions carry no time of day, so they sit at its start), so a day with many comments buries the
+      // day's actions below the first screen. See 'opens the feed on a mix' below.
+      expect(talked.size, `bills discussed on ${dateOf(daysAgo)}`).toBeGreaterThanOrEqual(daysAgo <= 1 || daysAgo === 4 ? 1 : 3)
       expect(legislativeEvents.some(e => e.daysAgo === daysAgo), `legislative activity on ${dateOf(daysAgo)}`).toBe(true)
     }
 
@@ -476,5 +490,81 @@ describe('lake-michigan-2026-03: the team is the Lake Michigan Alliance, in the 
     for (const p of seed.priorities.filter(p => p.priority === 'high')) {
       expect(seed.positions.some(o => o.externalId === p.externalId), name(p.externalId)).toBe(true)
     }
+  })
+})
+
+// ── What a visitor sees first (#1138 follow-up) ──────────────────────────────
+
+const PRIORITY_RANK: Record<string, number> = { high: 3, medium: 2, low: 1 }
+const POSITION_RANK: Record<string, number> = { Support: 5, Oppose: 4, Amend: 3, Monitor: 2, 'No Position': 1 }
+/** What the bills list sorts a bill on after the year: priority, then the organization's position (api/src/routes/billsApi/groupList.ts). */
+const listKey = (externalId: string): [priority: number, position: number] => [
+  PRIORITY_RANK[seed.priorities.find(p => p.externalId === externalId)?.priority ?? ''] ?? 0,
+  POSITION_RANK[seed.positions.find(p => p.externalId === externalId)?.position ?? ''] ?? 0,
+]
+const aheadOrTied = (a: [number, number], b: [number, number]) => a[0] > b[0] || (a[0] === b[0] && a[1] >= b[1])
+
+describe('lake-michigan-2026-03: the bills list opens with a federal bill', () => {
+  // The default order is the year (the session in progress ties for every bill here), then priority, then the
+  // organization's position, then relevance (the instance's analysis, which the seed does not hold), then last
+  // action. A bill in the top priority-and-position tier with at most two others is in the top three whatever
+  // those last two say.
+  it('puts a US bill in the top three of the default order, by priority and position alone', () => {
+    const usBills = LM26_BILLS.filter(b => b.jurisdiction === 'US')
+    const guaranteed = usBills.filter(b => {
+      const mine = listKey(b.externalId)
+      return tracked.filter(o => o !== b.externalId && aheadOrTied(listKey(o), mine)).length <= 2
+    })
+    expect(guaranteed.map(b => b.billNumber)).toEqual(['HB284'])
+    // The tier it shares: High with a Support position, three bills in all.
+    const top = tracked.filter(o => aheadOrTied(listKey(o), listKey(guaranteed[0].externalId)))
+    expect(top.map(name).sort()).toEqual(['MI HB5308', 'US HB284', 'WI AB131'])
+    // Nothing in it is a bill the team has reason to demote: each is a bill the record has moving or the week's work.
+    expect(seed.priorities.find(p => p.externalId === guaranteed[0].externalId)?.priority).toBe('high')
+  })
+
+  it('keeps the high bills with hearings on March 11 high, and the two Illinois bills that left the top tier out of it for a reason', () => {
+    const hb1175 = LM26_BILLS.find(b => b.billNumber === 'HB1175')!.externalId
+    const sb4025 = LM26_BILLS.find(b => b.billNumber === 'SB4025')!.externalId
+    expect(listKey(hb1175)).toEqual([PRIORITY_RANK.medium, POSITION_RANK.Support])
+    expect(listKey(sb4025)).toEqual([PRIORITY_RANK.high, POSITION_RANK.Amend])
+    // Each change is a team row with a comment from the same person, minutes before it.
+    for (const [id, field] of [[hb1175, 'priority'], [sb4025, 'position']] as const) {
+      const change = seed.teamFieldChanges.filter(c => c.externalId === id && c.field === field).at(-1)!
+      const said = seed.comments.filter(c => c.externalId === id && c.userId === change.userId && c.daysAgo === change.daysAgo
+        && (c.minutesLater ?? 0) <= (change.minutesLater ?? 0))
+      expect(said.length, `${name(id)} ${field} change has a comment before it`).toBeGreaterThanOrEqual(1)
+    }
+  })
+})
+
+describe('lake-michigan-2026-03: the feed opens on a mix of legislative and team activity', () => {
+  // Minutes from the date's midnight, as the reset stamps them. The feed lists newest first.
+  const isTeam = (e: DemoSeedFeedEvent) => !LEGISLATIVE_EVENT_TYPES.includes(e.type)
+  const stamp = (e: DemoSeedFeedEvent) => -e.daysAgo * 1440 + (e.minutesLater ?? 0)
+  const newestFirst = [...seed.feedEvents].sort((a, b) => stamp(b) - stamp(a))
+  /** A feed card is one bill, or one companion group, on one day. */
+  const groupOf = new Map(LM26_COMPANION_BILLS.map(c => [c.externalId, c.companionOf]))
+  const card = (e: DemoSeedFeedEvent) => `${groupOf.get(e.externalId!) ?? e.externalId}|${e.daysAgo}`
+
+  it('has five legislative and five team events among the newest ten', () => {
+    const first = newestFirst.slice(0, 10)
+    expect(first.filter(e => !isTeam(e)).length).toBe(5)
+    expect(first.filter(isTeam).length).toBe(5)
+    // And not buried: a legislative event is among the newest two.
+    expect(newestFirst.slice(0, 2).some(e => !isTeam(e))).toBe(true)
+  })
+
+  it('opens on a bill that shows both: the newest card holds a real action and the team talking about the bill', () => {
+    const newestAt = stamp(newestFirst[0])
+    const openers = newestFirst.filter(e => stamp(e) === newestAt)
+    // Rows at the same instant would leave the first card to chance, so they are all one card.
+    expect(new Set(openers.map(card)).size).toBe(1)
+    const cardEvents = seed.feedEvents.filter(e => card(e) === card(openers[0]))
+    expect(cardEvents.some(e => !isTeam(e))).toBe(true)
+    expect(cardEvents.some(isTeam)).toBe(true)
+    expect(newestAt).toBeLessThanOrEqual(0)
+    // Every legislative event in the newest ten is a real action on its own day: the guards above hold for the rest.
+    for (const e of newestFirst.slice(0, 10).filter(e => !isTeam(e))) expect(changesOf(e).length, e.id).toBeGreaterThan(0)
   })
 })

@@ -38,6 +38,7 @@ export const BILL = {
   // Companions, not tracked themselves (LM26_COMPANION_BILLS).
   usSb528: 'legiscan:1966402',
   usSb3457: 'legiscan:2058679',
+  wiSb128: 'legiscan:2007625',
 } as const
 
 /**
@@ -107,9 +108,10 @@ export const LM26_BILLS: Array<{
  * into the demo so each pair forms a group. The team's rows on them say only that the two
  * are companions. A row on a bill the instance lacks no-ops.
  *
- * The undated seed also engages two Wisconsin companions (SB128, AB59). They are left out
- * here until their histories are exported: the record this seed is checked against does not
- * hold when they were introduced.
+ * The undated seed also engages two Wisconsin companions (SB128, AB59). SB128, the Senate side
+ * of AB131, is here for what it really did in the last two days: it reported out of the same
+ * Senate committee on March 5 and 6. The team's rows are on AB131. AB59 is left out: nothing
+ * in the record this seed is checked against shows it acted, or existed, on the date.
  */
 export const LM26_COMPANION_BILLS: Array<{
   externalId: string
@@ -120,6 +122,7 @@ export const LM26_COMPANION_BILLS: Array<{
 }> = [
   { externalId: BILL.usSb528, jurisdiction: 'US', billNumber: 'SB528', companionOf: BILL.usHb284 },
   { externalId: BILL.usSb3457, jurisdiction: 'US', billNumber: 'SB3457', companionOf: BILL.usHb6668 },
+  { externalId: BILL.wiSb128, jurisdiction: 'WI', billNumber: 'SB128', companionOf: BILL.wiAb131 },
 ]
 
 // ── Legislative activity: the real record ────────────────────────────────────
@@ -201,6 +204,14 @@ export const LM26_BILL_UPDATED_EVENTS: DemoSeedFeedEvent[] = [
   // The date itself: the newest thing in the feed.
   acted(BILL.wiAb131, 'wi-ab131', '2026-03-06', [
     'Report concurrence recommended by Committee on Natural Resources, Veteran and Military Affairs, Ayes 5, Noes 0',
+    'Available for scheduling',
+  ]),
+
+  // WI SB128, AB131's Senate companion: the same committee, the same two days. Its events join AB131's card.
+  acted(BILL.wiSb128, 'wi-sb128', '2026-03-05', ['Executive action taken']),
+  acted(BILL.wiSb128, 'wi-sb128', '2026-03-06', [
+    'Report passage as amended recommended by Committee on Natural Resources, Veteran and Military Affairs, Ayes 5, Noes 0',
+    'Report adoption of Senate Substitute Amendment 2 recommended by Committee on Natural Resources, Veteran and Military Affairs, Ayes 5, Noes 0',
     'Available for scheduling',
   ]),
 
@@ -363,11 +374,12 @@ const LM26_FIELD_CHANGE_ROWS: FieldChangeRow[] = [
   field(BILL.wiSb628, VARSHA, GROUP, 'Contaminants', '2025-12-23', 44),
   pos(BILL.wiSb628, VARSHA, 'Support', '2026-01-06', 3),
   prio(BILL.wiSb628, VARSHA, 'low', 'medium', '2026-02-20', 33),
-  // IL HB1175
+  // IL HB1175: High when we started, Medium after two and a half weeks on the second reading calendar with no floor date.
   prio(BILL.ilHb1175, VARSHA, null, 'high', '2025-12-15', 3),
   pos(BILL.ilHb1175, VARSHA, 'Support', '2025-12-15', 4),
   field(BILL.ilHb1175, VARSHA, FISCAL, 'Unknown', '2025-12-15', 5),
   field(BILL.ilHb1175, VARSHA, GROUP, 'Habitat', '2025-12-15', 6),
+  prio(BILL.ilHb1175, VARSHA, 'high', 'medium', '2026-03-02', 3),
   // IL HB2516: in effect since August.
   prio(BILL.ilHb2516, VARSHA, null, 'medium', '2025-12-15', 33),
   pos(BILL.ilHb2516, VARSHA, 'Support', '2025-12-15', 34),
@@ -376,10 +388,10 @@ const LM26_FIELD_CHANGE_ROWS: FieldChangeRow[] = [
   // IL HB5268: a month old, and nobody has taken a position.
   prio(BILL.ilHb5268, VARSHA, null, 'medium', '2026-02-06', 3),
   field(BILL.ilHb5268, VARSHA, GROUP, 'Infrastructure', '2026-02-06', 4),
-  // IL SB4025: High from the day we saw it, Support when it got its first committee.
+  // IL SB4025: High from the day we saw it, Amend when it got its first committee: the lead line funds should reach disadvantaged communities first.
   prio(BILL.ilSb4025, VARSHA, null, 'high', '2026-02-09', 3),
   field(BILL.ilSb4025, VARSHA, GROUP, 'Infrastructure', '2026-02-09', 4),
-  pos(BILL.ilSb4025, VARSHA, 'Support', '2026-02-24', AFTER_THE_DAY + 3),
+  pos(BILL.ilSb4025, VARSHA, 'Amend', '2026-02-24', AFTER_THE_DAY + 3),
   field(BILL.ilSb4025, VARSHA, FISCAL, 'Significant (>$100K)', '2026-02-24', AFTER_THE_DAY + 4),
   // IN HB1124: High in January, down to Medium after eight weeks without a hearing.
   prio(BILL.inHb1124, JOSH, null, 'high', '2026-01-13', 3),
@@ -417,7 +429,7 @@ const billId = (externalId: string) => externalId.replace('legiscan:', '')
 export const LM26_PRIORITIES: DemoSeed['priorities'] = newest(changesTo('priority'))
   .map(c => ({ externalId: c.externalId, priority: c.new as Priority }))
 
-// Official positions are set only by one of the three org admins (Josh Marsh, Karen Waters, Varsha Raman).
+// Official positions are set only by one of the three org admins (Wade Rivers, Karen Waters, Varsha Raman).
 export const LM26_POSITIONS: DemoSeed['positions'] = newest(changesTo('position')).map(c => ({
   id: `lm26-pos-${billId(c.externalId)}`, externalId: c.externalId, position: c.new!, setBy: c.userId,
   daysAgo: c.daysAgo, ...(c.minutesLater !== undefined ? { minutesLater: c.minutesLater } : {}),

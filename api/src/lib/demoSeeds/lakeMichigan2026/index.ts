@@ -3,7 +3,8 @@ import { parseHandle } from '../../../../../shared/billHandle'
 import type { DemoSeed, DemoSeedFeedEvent } from '../types'
 import { viewQuery } from '../viewQuery'
 import { LM_ORG } from '../lakeMichigan/org'
-import { LM_CUSTOM_FIELDS, LM_ROLES, LM_USER_ROLES, LM_USERS } from '../lakeMichigan/roster'
+import { LM_CUSTOM_FIELDS, LM_ROLES, LM_USER_ROLES } from '../lakeMichigan/roster'
+import { LM26_USERS } from './roster'
 import {
   LM26_BILL_UPDATED_EVENTS,
   LM26_CALENDAR_EVENTS,
@@ -76,7 +77,7 @@ export const LAKE_MICHIGAN_2026_03_SEED: DemoSeed = {
     'This is a demo set on March 6, 2026. The bills, their actions, and their hearings are real, as they stood ' +
     'that day in Michigan, Wisconsin, Illinois, Indiana, and Congress. The organization, its staff, and their ' +
     'discussion are fictional. Anything you change resets every few hours.',
-  users: LM_USERS, roles: LM_ROLES, userRoles: LM_USER_ROLES, customFields: LM_CUSTOM_FIELDS,
+  users: LM26_USERS, roles: LM_ROLES, userRoles: LM_USER_ROLES, customFields: LM_CUSTOM_FIELDS,
   priorities: LM26_PRIORITIES, positions: LM26_POSITIONS, votes: LM26_VOTES,
   comments: LM26_COMMENTS, reactions: LM26_REACTIONS, mentions: LM26_MENTIONS,
   feedEvents: [...LM26_BILL_UPDATED_EVENTS, ...LM26_ENGAGEMENT_EVENTS, ...commentEvents, ...voteMilestones],
