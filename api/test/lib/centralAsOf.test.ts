@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { centralFetch } from '../../src/lib/centralFetch'
 import { demoCutoffDate } from '../../src/lib/demoCutoff'
+import { DEMO_SEEDS } from '../../src/lib/demoSeeds'
 import { CENTRAL_READS, DEMO_HEARING_WINDOW_DAYS, UNCUT_DATE_FIELDS, centralReadFor } from '../../src/lib/centralAsOf'
 import { centralAnswer, centralBill, DEMO_DATE, LAST_HEARING_DAY } from '../fixtures/centralBothSides'
 import type { Env } from '../../src/types'
@@ -9,7 +10,9 @@ import type { Env } from '../../src/types'
 // comes in, in centralFetch (#1137). Every other instance gets central's answer
 // itself, the object central returned.
 
-vi.mock('../../src/lib/demoCutoff', () => ({ demoCutoffDate: vi.fn(() => null) }))
+/** What kind of instance asks: a normal one unless a test says otherwise. */
+let instance: { DEMO_MODE?: string; DEMO_SEED?: string } = {}
+const DATED = { DEMO_MODE: 'true', DEMO_SEED: 'lake-michigan-2026-03' }
 
 const sources = import.meta.glob<string>('../../src/**/*.ts', { query: '?raw', import: 'default', eager: true })
 
@@ -18,6 +21,7 @@ function boundCentral() {
   const requests: string[] = []
   const answers: Promise<Response>[] = []
   const env = {
+    ...instance,
     CENTRAL: {
       fetch: (req: Request) => {
         requests.push(`${req.method} ${new URL(req.url).pathname.replace(/^\/api/, '')}`)
@@ -36,14 +40,32 @@ const read = async (path: string, init?: RequestInit) => {
   return { res, body: res.headers.get('content-type')?.includes('json') ? await res.json() as any : await res.text() }
 }
 
-const datedDemo = () => vi.mocked(demoCutoffDate).mockReturnValue(DEMO_DATE)
+const datedDemo = () => { instance = DATED }
 
 beforeEach(() => {
-  vi.mocked(demoCutoffDate).mockReset()
-  vi.mocked(demoCutoffDate).mockReturnValue(null)
+  instance = {}
+})
+
+describe('the demo date an instance cuts by', () => {
+  it('is the seed\'s date on a demo whose seed declares one', () => {
+    expect(DEMO_SEEDS[DATED.DEMO_SEED].date).toBe(DEMO_DATE)
+    expect(demoCutoffDate(DATED)).toBe(DEMO_DATE)
+  })
+
+  it('is null on every other instance', () => {
+    expect(demoCutoffDate({})).toBeNull()
+    expect(demoCutoffDate({ DEMO_SEED: DATED.DEMO_SEED })).toBeNull()
+    expect(demoCutoffDate({ DEMO_MODE: 'false', DEMO_SEED: DATED.DEMO_SEED })).toBeNull()
+    expect(demoCutoffDate({ DEMO_MODE: 'true' })).toBeNull()
+    expect(demoCutoffDate({ DEMO_MODE: 'true', DEMO_SEED: 'lake-michigan' })).toBeNull()
+    expect(demoCutoffDate({ DEMO_MODE: 'true', DEMO_SEED: 'no-such-seed' })).toBeNull()
+  })
 })
 
 describe('a normal instance', () => {
+  // Even one that names the dated seed: without DEMO_MODE it has no demo date.
+  beforeEach(() => { instance = { DEMO_SEED: DATED.DEMO_SEED } })
+
   it('gets the very promise central returned, for every path it reads', async () => {
     for (const path of ['/bills/legiscan:9001', '/bills/legiscan:9001/changes', '/bills/legiscan:9001/text', '/bills/legiscan:9001/text/103', '/tenants/t/upcoming-hearings?days=30', '/tenants/t/body-events?from=2026-01-01&to=2026-12-31', '/some/path/added/later']) {
       const { env, answers, requests } = boundCentral()

@@ -11,17 +11,14 @@ import { AMENDMENTS, centralAnswer, centralBill, DEMO_DATE, LAST_HEARING_DAY, SU
 // every other instance (#1137). Central is the both-sides fixture: each kind of
 // entry on both sides of the demo date, 2026-03-06. Only the dated demo cuts.
 
-// The dated seed's slug stands for "this demo's seed declares a date" until the
-// seed exists: the real function reads the date from the seed.
+// The seed that declares the demo date 2026-03-06 (lib/demoSeeds).
 const DATED_SEED = 'lake-michigan-2026-03'
-vi.mock('../../src/lib/demoCutoff', () => ({
-  demoCutoffDate: vi.fn((e: { DEMO_MODE?: string; DEMO_SEED?: string }) => (e.DEMO_MODE === 'true' && e.DEMO_SEED === DATED_SEED ? '2026-03-06' : null)),
-}))
 
 const HANDLE = 'bill:9001'
 const datedDemo = { ...env, DEMO_MODE: 'true', DEMO_SEED: DATED_SEED }
 const undatedDemo = { ...env, DEMO_MODE: 'true' }
-const normal = { ...env }
+// A normal instance never has a demo date, whatever seed it names.
+const normal = { ...env, DEMO_SEED: DATED_SEED }
 const YEAR = 'from=2026-01-01&to=2026-12-31'
 
 let cookie: string
