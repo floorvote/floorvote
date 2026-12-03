@@ -230,6 +230,21 @@ describe('OperatorBranding data credit by provider', () => {
     expect(line.textContent).toBe('Data: LegiScan (CC BY 4.0)From LegiScan, CC BY., DC Council LIMS, Maryland General Assembly')
   })
 
+  it('keeps a licensed credit\'s name and its parenthesized license on one line', () => {
+    renderWithConfig([{ id: 'govinfo', ...GOVINFO_ATTRIBUTION }, legiscan])
+    const unit = screen.getByRole('link', { name: 'CC BY 4.0' }).closest('[data-credit-unit]') as HTMLElement
+    expect(unit).not.toBeNull()
+    expect(unit.style.whiteSpace).toBe('nowrap')
+    expect(unit.textContent).toBe('LegiScan (CC BY 4.0)From LegiScan, CC BY.')
+  })
+
+  it('lets a long unlicensed name wrap', () => {
+    const va = { id: 'lis', name: 'Virginia Legislative Information System', url: 'https://lis.virginia.gov' }
+    renderWithConfig([legiscan, va])
+    const link = screen.getByRole('link', { name: va.name })
+    expect(link.closest('[data-credit-unit]')).toBeNull()
+  })
+
   it('gives an unlicensed credit no hover and no screen-reader note, even if an older central sent one', async () => {
     renderWithConfig([legiscan, dc])
     const link = screen.getByRole('link', { name: 'DC Council LIMS' })

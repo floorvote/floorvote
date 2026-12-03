@@ -210,13 +210,15 @@ function DataCredit({ id, credit }: { id: string; credit: DataAttribution }) {
   const licenseLink = (
     <a href={credit.license.url} target="_blank" rel="noopener noreferrer" aria-describedby={note ? noteId : undefined} style={{ color: color.textMuted }}>{credit.license.name}</a>
   )
+  // One unit that never wraps, so a line never breaks inside "LegiScan (CC BY 4.0)". Only a
+  // licensed credit is held together: its name is short, and an unlicensed one may be long.
   return (
-    <>
+    <span data-credit-unit="" style={{ whiteSpace: 'nowrap' }}>
       {nameLink}
       {' ('}
       {note ? <HoverTooltip text={note} maxWidth={280} placement="top-start">{licenseLink}</HoverTooltip> : licenseLink}
       {')'}
       {note && <span id={noteId} style={SR_ONLY}>{note}</span>}
-    </>
+    </span>
   )
 }
