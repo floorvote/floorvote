@@ -412,10 +412,15 @@ async function applyCentralBill(
   // central's decision, not a change in the bill.
   if (existing && msg.matchType === null && !msg.groupAnalysis && existing.matchType === 'keyword') {
     existing.matchType = await settleStaleKeywordMatch(env, db, { id: existing.id, externalId: msg.billId, priority: existing.priority })
-    // A bill protected as manual is tracked from here on, so this delivery treats it as matched:
-    // its new version is analyzed now, because the next delivery (which carries 'manual') would
-    // find the version stored and skip it, leaving the summary stale.
-    if (existing.matchType === 'manual') msg = { ...msg, matchType: 'manual' }
+  }
+
+  // A bill stored as manual is tracked whatever central says of its keywords, so a delivery that
+  // carries null for it is handled as 'manual': its new version is analyzed (the F5+B5 gate). This
+  // covers the delivery that just protected it, and the ones after it that still carry null: a
+  // retry after an AI shed, or central never having learned of the protect. Without it the version
+  // is stored unanalyzed and the next delivery skips it as unchanged, leaving the summary stale.
+  if (existing?.matchType === 'manual' && msg.matchType === null && !msg.groupAnalysis) {
+    msg = { ...msg, matchType: 'manual' }
   }
 
   // Stub-only path: upsert metadata, mark as stub, skip text fetch + AI entirely

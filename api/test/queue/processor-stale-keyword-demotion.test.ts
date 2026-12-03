@@ -317,6 +317,62 @@ describe('a delivery with matchType null for a bill held as keyword', () => {
       expect((await row(id))?.tenantSummary).toBe('Fresh summary')
     })
 
+    it('R1: still analyzes the version when the AI is shed on the protecting delivery and the message is retried', async () => {
+      const id = await seedHeldBill({ priority: 'high' })
+      stubCentral({ bill: NEW_VERSION })
+      const { processBill } = await import('../../src/lib/llm')
+      vi.mocked(processBill).mockRejectedValueOnce(Object.assign(new Error('Service Unavailable'), { status: 503 }))
+
+      await expect(deliver({ matchType: null })).rejects.toMatchObject({ message: 'AI gateway shed — will redeliver' })
+      expect((await row(id))?.matchType).toBe('manual')
+
+      await deliver({ matchType: null })
+
+      expect(processBill).toHaveBeenCalledTimes(2)
+      expect((await row(id))?.tenantSummary).toBe('Fresh summary')
+    })
+
+    it('R2: analyzes the next version when central never learned of the protect and still sends null', async () => {
+      const id = await seedHeldBill({ priority: 'high' })
+      const { calls } = stubCentral({ bill: NEW_VERSION, matchTypeStatus: 500 })
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      await deliver({ matchType: null })
+      const { processBill } = await import('../../src/lib/llm')
+      expect(calls).toHaveLength(1)
+      vi.mocked(processBill).mockClear()
+      stubCentral({ bill: { updatedAt: '2026-07-01T00:00:00Z', textHash: 'hash-three' }, matchTypeStatus: 500 })
+
+      await deliver({ matchType: null })
+
+      expect(processBill).toHaveBeenCalledTimes(1)
+      expect((await row(id))?.lastAiTextHash).toBe('hash-three')
+    })
+
+    it("analyzes a bill stored as 'manual' that central sends with matchType null and a new version", async () => {
+      const id = await seedHeldBill({ matchType: 'manual' })
+      const { calls } = stubCentral({ bill: NEW_VERSION })
+
+      await deliver({ matchType: null })
+
+      const { processBill } = await import('../../src/lib/llm')
+      expect(processBill).toHaveBeenCalledTimes(1)
+      const after = await row(id)
+      expect(after?.matchType).toBe('manual')
+      expect(after?.tenantSummary).toBe('Fresh summary')
+      expect(calls).toHaveLength(0)
+    })
+
+    it("does not analyze a 'manual' bill sent null when its text did not change", async () => {
+      const id = await seedHeldBill({ matchType: 'manual' })
+      await getDb(env.DB).update(bills).set({ lastAiTextHash: 'hash-one' }).where(eq(bills.id, id))
+      stubCentral({ bill: { updatedAt: '2026-06-09T16:45:00Z' } })
+
+      await deliver({ matchType: null })
+
+      const { processBill } = await import('../../src/lib/llm')
+      expect(processBill).not.toHaveBeenCalled()
+    })
+
     it('runs no AI for a demoted bill', async () => {
       const id = await seedHeldBill()
       stubCentral({ bill: NEW_VERSION })
