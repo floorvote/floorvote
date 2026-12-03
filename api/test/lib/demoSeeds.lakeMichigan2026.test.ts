@@ -164,10 +164,10 @@ describe('lake-michigan-2026-03: nothing is dated after 2026-03-06 but the heari
       ...seed.teamFieldChanges.map(r => ({ what: `field change ${r.id}`, ...r })),
     ]
     // The reset counts from the start of the date in the seed's zone (lib/demoClock.ts). A row on the date itself
-    // with minutes would be ahead of the demo's now just after midnight, and a row anywhere with negative minutes
-    // would land on the evening before its day.
+    // may carry working-hour minutes, which the display reads as "Just now" while the demo's clock is earlier
+    // (web lib/time.ts). A row anywhere with negative minutes would land on the evening before its day.
     const late = rows
-      .filter(r => r.daysAgo < 0 || (r.daysAgo === 0 && (r.minutesLater ?? 0) !== 0) || (r.minutesLater ?? 0) < 0)
+      .filter(r => r.daysAgo < 0 || (r.minutesLater ?? 0) < 0)
       .map(r => `${r.what}: ${r.daysAgo} days ago, ${r.minutesLater ?? 0} minutes later`)
     expect(rows.length).toBeGreaterThan(300)
     // The calendar: nothing ahead of the date but hearings.
@@ -577,7 +577,9 @@ describe('lake-michigan-2026-03: the feed opens on a mix of legislative and team
     const cardEvents = seed.feedEvents.filter(e => card(e) === card(openers[0]))
     expect(cardEvents.some(e => !isTeam(e))).toBe(true)
     expect(cardEvents.some(isTeam)).toBe(true)
-    expect(newestAt).toBeLessThanOrEqual(0)
+    // The newest row is a morning team comment on the demo date itself.
+    expect(newestAt).toBeGreaterThan(0)
+    expect(newestAt).toBeLessThan(1440)
     // Every legislative event in the newest ten is a real action on its own day: the guards above hold for the rest.
     for (const e of newestFirst.slice(0, 10).filter(e => !isTeam(e))) expect(changesOf(e).length, e.id).toBeGreaterThan(0)
   })
@@ -604,13 +606,23 @@ describe('lake-michigan-2026-03: timing audit', () => {
     expect(wrong).toEqual([])
   })
 
-  it('names no hour of the day in a row on the date itself, which sits at the start of the day', () => {
-    const wrong = seed.comments.filter(c => c.daysAgo === 0 && /morning|afternoon|evening|tonight|\bnoon\b|this hour/i.test(stripHtml(c.content)))
+  it('stamps the comment that opens the feed in the morning of the demo date, after the report it answers', () => {
+    const top = seed.comments.filter(c => c.daysAgo === 0).sort((x, y) => (y.minutesLater ?? 0) - (x.minutesLater ?? 0))[0]
+    expect(top.id).toBe('lm26-c-wi-ab131-8')
+    expect(top.minutesLater).toBe(9 * 60 + 20)
+    for (const c of seed.comments.filter(c => c.daysAgo === 0)) {
+      expect(c.minutesLater ?? 0, c.id).toBeGreaterThanOrEqual(9 * 60)
+      expect(c.minutesLater ?? 0, c.id).toBeLessThanOrEqual(12 * 60)
+    }
+  })
+
+  it('says nothing that depends on the visitor\'s hour in a row on the date itself', () => {
+    const wrong = seed.comments.filter(c => c.daysAgo === 0 && /afternoon|evening|tonight|\bnoon\b|this hour/i.test(stripHtml(c.content)))
     expect(wrong.map(c => c.id)).toEqual([])
   })
 
   it('stamps team comments within a working day, and no two on different bills at the same minute in the last week', () => {
-    const odd = seed.comments.filter(c => c.daysAgo > 0 && ((c.minutesLater ?? 0) < 9 * 60 || (c.minutesLater ?? 0) > 18 * 60))
+    const odd = seed.comments.filter(c => ((c.minutesLater ?? 0) < 9 * 60 || (c.minutesLater ?? 0) > 18 * 60))
     expect(odd.map(c => `${c.id} at ${c.minutesLater}`)).toEqual([])
     const seen = new Map<string, string>()
     const same: string[] = []

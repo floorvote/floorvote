@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -14,6 +14,7 @@ const mockFetch = vi.mocked(apiFetch)
 
 import { AuthProvider } from './AuthContext'
 import { FeedUnreadProvider, useFeedUnread } from './FeedUnreadContext'
+import { setDemoOffsetDays } from '../lib/time'
 
 // user.lastSeenFeed is BEFORE the latest event, so something is genuinely unread.
 const USER = {
@@ -221,5 +222,26 @@ describe('FeedUnreadContext — cross-window seen baseline', () => {
     render(<Harness providerKey={1} />)
     await waitFor(() => expect(screen.getByTestId('initialized').textContent).toBe('true'))
     await waitFor(() => expect(screen.getByTestId('hasUnread').textContent).toBe('true'))
+  })
+})
+
+describe('FeedUnreadContext: a dated demo whose newest seeded row is ahead of the demo clock', () => {
+  afterEach(() => { vi.useRealTimers(); setDemoOffsetDays(undefined) })
+
+  it('stays read after markSeen, because the page matches the server, which never marks seen earlier than that row', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-03T13:00:00Z')) // 07:00 in Chicago, on a demo set at March 6
+    setDemoOffsetDays(272)
+    const ahead = '2026-03-06 15:20:00' // a seeded 9:20 comment
+    mockFetch.mockImplementation(async (path: string) => {
+      if (path === '/auth/me') return { ...USER, lastSeenFeed: '2026-03-06 13:00:00' }
+      if (path.startsWith('/feed?')) return { latestEventAt: ahead, lastSeenFeed: '2026-03-06 13:00:00', events: [], total: 0 }
+      if (path === '/feed/seen') return null
+      throw new Error('unexpected path: ' + path)
+    })
+    render(<StableHarness />)
+    await waitFor(() => expect(screen.getByTestId('hasUnread').textContent).toBe('true'))
+    await userEvent.click(screen.getByText('seen'))
+    await waitFor(() => expect(screen.getByTestId('hasUnread').textContent).toBe('false'))
   })
 })

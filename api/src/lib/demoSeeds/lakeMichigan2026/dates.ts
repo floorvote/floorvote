@@ -33,9 +33,11 @@ const WORKDAY_START = 9 * 60
  * row with no minutes sits at midnight. That is where the legislative events are. A row that
  * reports something a legislature did that day is stamped after it happened: after the
  * hearing's start where the record gives one a time, and at 16:00 or later (`AFTER_THE_DAY`)
- * where the record gives only the day. A row on the date itself takes no minutes:
- * the demo's now is the real time of day, and a visitor early in the morning would otherwise
- * see it in the future.
+ * where the record gives only the day. A row on the date itself carries minutes like any other day.
+ * The demo's now is the real time of day, so a row stamped 9:20 is still ahead of a visitor at
+ * 7:00: the display reads it as "Just now" with the day alone as its hover (web lib/time.ts), and
+ * the reset and the visitor's clock treat it as already seen (lib/demoReset.ts, lib/demoClock.ts).
+ * Wording on the date must not depend on the visitor's hour.
  */
 /** Minutes into the working day that put a row at 16:00, for a row about something that happened that day. */
 export const AFTER_THE_DAY = 7 * 60
@@ -43,9 +45,5 @@ export const AFTER_THE_DAY = 7 * 60
 export const on = (date: string, minutes = 0): { daysAgo: number; minutesLater?: number } => {
   const daysAgo = daysBefore(date)
   if (minutes < 0) throw new Error(`${date}: negative minutes would land on the day before`)
-  if (daysAgo === 0) {
-    if (minutes !== 0) throw new Error(`${date}: a row on the seed's date takes no minutes`)
-    return { daysAgo }
-  }
   return { daysAgo, minutesLater: WORKDAY_START + minutes }
 }
