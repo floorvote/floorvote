@@ -12,7 +12,10 @@ export const legiscan: Provider<'LEGISCAN_API_KEY'> = {
   displayName: 'LegiScan',
   // Shared with the tenant API, which shows it until central has answered.
   attribution: LEGISCAN_ATTRIBUTION,
-  coverage: { maintainers: ['wtadler'] },
+  coverage: {
+    maintainers: ['wtadler'],
+    keys: [{ name: 'LEGISCAN_API_KEY', signUp: 'https://legiscan.com/legiscan' }],
+  },
   envKeys: ['LEGISCAN_API_KEY'],
 
   listSessions: (state, ctx) =>

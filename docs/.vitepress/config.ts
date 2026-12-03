@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { defineConfig } from 'vitepress'
 import { withMermaid } from 'vitepress-plugin-mermaid'
 
@@ -14,6 +16,15 @@ export default withMermaid(
     // a redirect rather than the page. Now the links and the sitemap agree
     // with what the host serves.
     cleanUrls: true,
+    // Pages that moved. The docs Worker serves .vitepress/dist, one level above
+    // outDir, and reads `_redirects` from there, with full public paths.
+    buildEnd(site) {
+      const moved = [
+        ['/docs/contributing/state-coverage', '/docs/self-hosting/legislature-data'],
+        ['/docs/self-hosting/congress', '/docs/self-hosting/legislature-data#congress'],
+      ]
+      writeFileSync(join(site.outDir, '..', '_redirects'), moved.map(([from, to]) => `${from} ${to} 301`).join('\n') + '\n')
+    },
     // The marketing sitemap lists only the apex on purpose, so the docs URLs
     // have to be published here. The hostname carries the base path: without
     // it the generated <loc> values would drop /docs and point at pages the
@@ -79,13 +90,13 @@ export default withMermaid(
           text: 'Set up',
           items: [
             { text: 'Self-hosting', link: '/self-hosting/' },
+            { text: 'Using data directly from legislatures', link: '/self-hosting/legislature-data' },
             { text: 'Adding tenants', link: '/self-hosting/tenants' },
             {
               text: 'Optional',
               collapsed: false,
               items: [
                 { text: 'Operating', link: '/self-hosting/operating' },
-                { text: 'Congress from GovInfo', link: '/self-hosting/congress' },
                 { text: 'Turnstile', link: '/self-hosting/turnstile' },
                 { text: 'Public demo site', link: '/self-hosting/demo' },
               ],
@@ -94,14 +105,13 @@ export default withMermaid(
         },
         // Top-level links — single pages with no section wrapper, which would
         // add a heading with one child under it. Contributing is a link with
-        // children, since the generated State coverage page hangs off it.
+        // children, since the provider guide hangs off it.
         { text: 'Architecture', link: '/architecture/' },
         {
           text: 'Contributing',
           link: '/contributing/',
           items: [
             { text: 'Adding a data provider', link: '/contributing/providers' },
-            { text: 'State coverage', link: '/contributing/state-coverage' },
           ],
         },
         { text: 'Security', link: '/security/' },

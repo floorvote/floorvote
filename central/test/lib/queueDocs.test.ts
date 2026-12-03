@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import syncPipeline from '../../../docs/internal/sync-pipeline.md?raw'
 import providerGuide from '../../../docs/content/contributing/providers.md?raw'
-import congress from '../../../docs/content/self-hosting/congress.md?raw'
+import legislatureData from '../../../docs/content/self-hosting/legislature-data.md?raw'
 
 // The operator runbook and the provider guide both tell an operator to bind a
 // provider's ingest queue before claiming or cutting over a large state (#401).
@@ -21,11 +21,11 @@ describe('the queue docs', () => {
     expect(syncPipeline).not.toMatch(/MGA and LIS\*\* declare no queue/)
   })
 
-  // #1082: GovInfo has its own queue now, which the Congress page tells an operator to bind before a cutover.
-  it('tells a Congress operator to bind GOVINFO_INGESTOR_QUEUE before a cutover', () => {
-    expect(congress).toContain('GOVINFO_INGESTOR_QUEUE')
-    expect(congress).toMatch(/bind[^.]*GOVINFO_INGESTOR_QUEUE[^.]*before[^.]*cut(ting)? ?over/i)
-    expect(congress).not.toMatch(/GovInfo has no ingest queue of its own/)
+  // #1082: GovInfo has its own queue now, which the operator page tells an operator to bind before a cutover.
+  it('tells an operator to bind each provider queue, GOVINFO_INGESTOR_QUEUE included, before a cutover', () => {
+    for (const binding of ['LIMS_INGESTOR_QUEUE', 'MGA_INGESTOR_QUEUE', 'LIS_INGESTOR_QUEUE', 'GOVINFO_INGESTOR_QUEUE']) expect(legislatureData).toContain(binding)
+    expect(legislatureData).toMatch(/bind[^.]*GOVINFO_INGESTOR_QUEUE[^.]*before[^.]*cut(ting)? ?over/i)
+    expect(legislatureData).not.toMatch(/GovInfo has no ingest queue of its own/)
   })
 
   it('says a cutover to GovInfo queues first ingests only for tracked bills', () => {

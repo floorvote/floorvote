@@ -204,18 +204,9 @@ This loads the bills into central only. Linking them to a team and running AI su
 > [!CAUTION]
 > **Speed:** the seeder writes to the remote database in batches over HTTP, so it manages about 45 bills a minute. A typical state session (500–3,000 bills) takes 10 to 70 minutes, and a large state takes hours; the timing table under [Path B](/self-hosting/tenants#path-b-brand-new-state-central-has-no-bills-yet) has the figures. There's a `--from-api` option that downloads the dataset for you, but it can run out of memory on very large states (16,000+ bills) — use the manual download with `--from-dir` for those.
 
-## Optional: use a legislature's own data
+## Optional: use data directly from legislatures
 
-Every state starts on LegiScan, and **you don't need to do anything to stay on it**. For a few states (see [State coverage](/contributing/state-coverage)), FloorVote can read the legislature's own data instead. Nothing switches on its own: setting a key doesn't move a state. An admin switches a state with one call to central, `POST /api/admin/state-providers/:state` with the provider's name and the `x-admin-secret` header. Central refuses the switch while instances track bills in that state from LegiScan; moving those bills takes a cutover instead.
-
-| State | Provider | Key needed to switch | Optional key |
-|---|---|---|---|
-| Maryland | `mga` | None | None |
-| Virginia | `lis` | None | `LIS_API_KEY` (a registered LIS API key), for bill text. Without it, Virginia bills have no text. The API's terms allow non-commercial use only. |
-| DC | `lims` | `LIMS_API_KEY` (a DC Council LIMS developer key) | None |
-| Congress (US) | `govinfo` | None | `CONGRESS_API_KEY` (a free api.data.gov key), for committee hearings and markups. Without it, bills and votes still sync, with an empty calendar. |
-
-Set each key with `wrangler secret put <NAME> --env legiscan` in `central/`. [Congress from GovInfo](/self-hosting/congress) walks through moving Congress. For Maryland, Virginia, or DC, `docs/internal/sync-pipeline.md` in the repository covers moving a state that teams already track.
+Every state, DC, and Congress starts on LegiScan, and **you don't need to do anything to stay on it**. For Congress, Maryland, Virginia, and DC, FloorVote can read the legislature's own data instead. [Using data directly from legislatures](/self-hosting/legislature-data) lists each provider, the API key it needs, and how to switch.
 
 ## Next steps
 

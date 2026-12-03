@@ -34,7 +34,7 @@ export const template: Provider = {
     url: 'https://legislature.example.gov',
   },
   // TEMPLATE: who maintains the provider (GitHub handles, no @).
-  // Keep CODEOWNERS' line for this directory in step. The State coverage page lists only registered providers.
+  // Keep CODEOWNERS' line for this directory in step. The published provider table lists only registered providers. Add `keys` to `coverage` if the provider reads an API key.
   coverage: { maintainers: ['wtadler'] },
   // TEMPLATE: the env keys the provider reads, such as its API key, declared in central's Env type.
   // `ctx.env` holds these and nothing else. Add `configured` when the provider can't run without one.
