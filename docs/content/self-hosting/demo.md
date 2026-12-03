@@ -72,7 +72,7 @@ Then check the run:
 1. Run it a second time. The second answer should report `deleted: 0` and `trimmed: 0`. If it reports more, a delivery was still being stored during the first run, and the second run has now corrected it.
 2. Compare the counts with central. The first answer's `bills` (which includes the deleted ones) should equal the number of bills central links to the instance: `SELECT COUNT(*) FROM bill_tenants WHERE tenant_id = '<tenant-id>'` on central's database. So should the second answer's `bills` plus the first answer's `deleted`. A smaller number means some bills had not arrived when the step stopped deliveries. In that case undo the step (below), let the deliveries finish, and run it again.
 
-An instance that holds no `CENTRAL_ADMIN_SECRET` runs the same step through its `CentralApi` binding, as `demoFreeze()`.
+This route, with `CENTRAL_ADMIN_SECRET`, is the only way to run the step today. The instance's `CentralApi` binding has a `demoFreeze()` method that runs the same step, but nothing calls it yet, so an instance that holds no `CENTRAL_ADMIN_SECRET` cannot be frozen until central gains a route that does.
 
 It is safe to run again, including after a run that failed partway: the next run finishes it. It refuses to run on anything but a demo whose seed has a date. To undo it, delete the `demo_bills_frozen` row from the instance's `association_config` table, then have central send the bills again (`POST /api/tenants/reprocess/<tenant-id>` on central, repeated with the `nextOffset` it returns until `hasMore` is false). Central still links the deleted bills to the instance, so they come back.
 
