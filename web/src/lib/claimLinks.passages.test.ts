@@ -96,16 +96,38 @@ describe('markPassage with several passages', () => {
   })
 })
 
-describe('the passage focus ring', () => {
+describe('the focused passage', () => {
   const css = () => parseDoc(markPassage(BILL, passageIn(P2))!).head.querySelector('style[data-fv-passage]')!.textContent!
 
-  it('shows on :focus-visible, so a mouse reader sees no ring', () => {
-    expect(css()).toContain(`#${PASSAGE_ID}:focus-visible{outline:2px solid`)
-    expect(css()).not.toContain(`#${PASSAGE_ID}:focus{`)
+  // Focus lands on the first of a passage's marks, which may be one quotation mark or a few words, so a ring traced
+  // that piece alone, wherever it happened to end. The fill shows where the passage is; focus is there for a screen
+  // reader and the keyboard, and draws nothing. Without this rule the browser draws its own ring after a click.
+  it('draws no ring, its own or the browser\'s', () => {
+    expect(css()).toContain(`#${PASSAGE_ID}:focus,#${PASSAGE_ID}:focus-visible{outline:none !important}`)
+    expect(css()).not.toMatch(/outline:\s*[0-9]/)
   })
 
   it('has no rule that outlines every mark', () => {
     expect(css()).not.toContain(':has(')
     expect(css()).not.toMatch(/mark\[data-fv-passage\]\{[^}]*outline/)
+  })
+})
+
+describe('the passage fill across wrapped lines', () => {
+  const css = () => parseDoc(markPassage(BILL, passageIn(P2))!).head.querySelector('style[data-fv-passage]')!.textContent!
+  const markRule = () => /mark\[data-fv-passage\]\{([^}]*)\}/.exec(css())![1]
+
+  // A passage that wraps showed a white strip between its lines: the fill covers each line's text, not the
+  // whole line. Vertical padding of half the leading fills the strip, so the passage reads as one block,
+  // as a summary's claim wash does (#1006). It is measured from the line, so it is nothing in a tightly set
+  // document and never reaches into the line above's descenders.
+  it('pads each line by half its leading, so the fill meets the next line', () => {
+    expect(markRule()).toContain('padding-block:max(0px,calc((1lh - 1.15em) / 2)) !important')
+  })
+
+  it('declares no padding first, for a browser without the lh unit', () => {
+    const rule = markRule()
+    expect(rule.indexOf('padding-block:0 !important')).toBeGreaterThan(-1)
+    expect(rule.indexOf('padding-block:0 !important')).toBeLessThan(rule.indexOf('padding-block:max('))
   })
 })
