@@ -1,5 +1,5 @@
 import { dbTsToEpoch, epochToLocalDay } from '../../../shared/time'
-import { formatLongDate, formatShortMonthDay, formatShortMonthDayYear } from './calendarDate'
+import { formatLongDayOfTimestamp, formatShortMonthDay, formatShortMonthDayYear } from './calendarDate'
 
 // Re-export under the historical name so existing importers
 // (FeedUnreadContext, time.test.ts) are untouched.
@@ -73,7 +73,7 @@ export function relativeDay(iso: string): string {
  * read as relativeTime and absoluteTime do.
  */
 export function feedRowTime(iso: string, legislative: boolean | undefined): { text: string; title: string } {
-  if (legislative && isDatedDemo()) return { text: relativeDay(iso), title: formatLongDate(iso) }
+  if (legislative && isDatedDemo()) return { text: relativeDay(iso), title: formatLongDayOfTimestamp(iso) }
   return { text: relativeTime(iso), title: absoluteTime(iso) }
 }
 
