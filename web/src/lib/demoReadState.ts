@@ -118,3 +118,39 @@ export function markNotificationsRead(ids: string[], epoch: string | undefined):
     localStorage.setItem(KEY, JSON.stringify(stored))
   } catch {}
 }
+
+// The Feed's "seen up to" marker, kept per browser on a demo for the same reason
+// as the notification read set above: users.last_seen_feed is one shared row, so
+// the first visitor to open the Feed would clear the unread dots for everyone
+// after them until the next reset. Same epoch scoping and the same sentinel,
+// stored under its own key so neither value can clobber the other.
+//
+// A browser with nothing stored for the current epoch has no marker of its own
+// and starts from the server's value, which the reset stamped on purpose so a
+// fresh visitor sees the dots the seed intends.
+const FEED_KEY = 'floorvote:demo:feedSeenAt'
+
+type StoredFeedSeen = { epoch: string; at: string }
+
+/** This browser's marker for the current epoch, or null if it has none. */
+export function readFeedSeenAt(epoch: string | undefined): string | null {
+  const key = epoch ?? UNSTAMPED
+  try {
+    const raw = localStorage.getItem(FEED_KEY)
+    if (!raw) return null
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+    const stored = parsed as Partial<StoredFeedSeen>
+    return stored.epoch === key && typeof stored.at === 'string' ? stored.at : null
+  } catch {
+    return null
+  }
+}
+
+/** Record that this browser has seen the Feed up to `at`, replacing any earlier epoch's marker. */
+export function markFeedSeenAt(at: string, epoch: string | undefined): void {
+  try {
+    const stored: StoredFeedSeen = { epoch: epoch ?? UNSTAMPED, at }
+    localStorage.setItem(FEED_KEY, JSON.stringify(stored))
+  } catch {}
+}
