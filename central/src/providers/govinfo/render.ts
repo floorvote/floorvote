@@ -165,12 +165,12 @@ class Renderer {
   /**
    * Content that may hold blocks and runs of text: each run of inline content is wrapped (`wrap`) or left as it is
    * (null), and each block is rendered as itself between them. A run of only whitespace is kept as a space inside a
-   * wrapper's run and dropped between blocks.
+   * wrapper's run and dropped between blocks. A `prefix` opens the first run, which it makes even when there are no words.
    */
-  flow(content: Content, wrap: [string, string] | null, textInline = false): string {
+  flow(content: Content, wrap: [string, string] | null, textInline = false, prefix = ''): string {
     const out: string[] = []
-    let run: string[] = []
-    let hasWords = false
+    let run: string[] = prefix ? [prefix] : []
+    let hasWords = prefix !== ''
     const flush = () => {
       if (run.length > 0 && (hasWords || wrap === null)) out.push(wrap ? wrap[0] + run.join('').trim() + wrap[1] : run.join(''))
       run = []
@@ -283,46 +283,63 @@ class Renderer {
     return `<blockquote class="fv-quoted-block">${open}${inner}${close}</blockquote>`
   }
 
-  /** A numbered part: its number, heading, and text are one line, and everything after is the parts under it. */
+  /**
+   * A numbered part: its number, heading, and text are one line, and everything after is the parts under it. The heading
+   * ends in the punctuation the printed bill has, as text in a mark span: a period and an em dash with the text running on
+   * below a section, and a period with the text on a line of its own after a section's.
+   */
   private level(node: XmlNode): string {
-    const content = node.content ?? []
-    const { head, rest } = this.lead(content, true)
+    const { label, text, rest } = this.lead(node.content ?? [], true)
     const open = this.blocks > 0 && node.attrs['display-inline'] !== 'yes-display-inline' ? this.mark(this.blocks === 1 ? '\u201c' : '\u2018') : ''
-    const line = head.length > 0 ? this.flow(head, [`<p class="fv-line">${open}`, '</p>'], true) : ''
-    return `<div class="fv-level fv-${slug(node.name)}">${line}${this.flow(rest, P)}</div>`
+    const parts = `<div class="fv-level fv-${slug(node.name)}">`
+    if (label.length === 0) {
+      const line = text.length > 0 ? this.flow(text, [`<p class="fv-line">${open}`, '</p>'], true) : ''
+      return `${parts}${line}${this.flow(rest, P)}</div>`
+    }
+    const section = node.name === 'section'
+    const header = [...label].reverse().find((c) => c.name === 'header')
+    const heading = header ? textOf(header).trim() : ''
+    const sep = header ? separator(heading, section) : ''
+    const labelHtml = label.map((c) => this.inline(c) + (c === header && sep ? this.mark(sep, ' fv-mark-sep') : '')).join(' ')
+    if (section) {
+      const line = `<p class="fv-line">${open}${labelHtml}</p>`
+      return `${parts}${line}${this.flow(text, ['<p class="fv-text">', '</p>'], true)}${this.flow(rest, P)}</div>`
+    }
+    const joiner = (sep || heading).endsWith('\u2014') ? '' : ' '
+    const line = this.flow(text, ['<p class="fv-line">', '</p>'], true, `${open}${labelHtml}${joiner}`)
+    return `${parts}${line}${this.flow(rest, P)}</div>`
   }
 
   private headed(node: XmlNode, level: number): string {
-    const { head, rest } = this.lead(node.content ?? [], false)
-    const heading = head.length > 0 ? `<h${level} class="fv-heading">${this.flow(head, null)}</h${level}>` : ''
+    const { label, rest } = this.lead(node.content ?? [], false)
+    const heading = label.length > 0 ? `<h${level} class="fv-heading">${label.map((c) => this.inline(c)).join(' ')}</h${level}>` : ''
     return `<div class="fv-level fv-${slug(node.name)}">${heading}${this.flow(rest, P)}</div>`
   }
 
   /**
-   * The leading run of an element's content that is its number and heading (and, for a numbered part, its first
-   * text), with whatever whitespace is between them, and what follows.
+   * The number and heading an element opens with (`label`, without the whitespace between them), with `withText` the
+   * content of the first text after them, if it comes next, and what follows. A division's heading takes no text: its
+   * text is a paragraph of its own.
    */
-  private lead(content: Content, withText: boolean): { head: Content; rest: Content } {
-    const head: Content = []
+  private lead(content: Content, withText: boolean): { label: XmlNode[]; text: Content; rest: Content } {
+    const label: XmlNode[] = []
+    let text: Content = []
     let i = 0
-    let tookText = false
     for (; i < content.length; i++) {
       const c = content[i]
       if (typeof c === 'string') {
-        if (BLANK.test(c)) { head.push(c); continue }
+        if (BLANK.test(c)) continue
         break
       }
-      if (c.name === 'enum' || c.name === 'header' || c.name === 'rules-clause-header') { head.push(c); continue }
-      if (withText && c.name === 'text' && !tookText) {
-        head.push(...(c.content ?? []))
+      if (c.name === 'enum' || c.name === 'header' || c.name === 'rules-clause-header') { label.push(c); continue }
+      if (withText && c.name === 'text') {
+        text = c.content ?? []
         this.seen('text')
-        tookText = true
         i++
-        break
       }
       break
     }
-    return { head, rest: content.slice(i) }
+    return { label, text, rest: content.slice(i) }
   }
 
   // ---- Tables
@@ -384,6 +401,16 @@ class Renderer {
 
 const P: [string, string] = ['<p class="fv-p">', '</p>']
 
+/**
+ * What the printed bill puts after a heading: a period after a section's, and a period and an em dash after a lower
+ * part's. A heading that already ends in a period takes only the dash, and one that ends in other punctuation, nothing.
+ */
+function separator(heading: string, section: boolean): string {
+  if (/[:;,?!\u2013\u2014-]$/.test(heading)) return ''
+  if (heading.endsWith('.')) return section ? '' : '\u2014'
+  return section ? '.' : '.\u2014'
+}
+
 const STYLE = `
 html{background:#fff;color:#1a1a1a}
 body{font:16px/1.55 Georgia,"Times New Roman",serif;max-width:46rem;margin:1.5rem auto;padding:0 1rem}
@@ -395,9 +422,7 @@ body{font:16px/1.55 Georgia,"Times New Roman",serif;max-width:46rem;margin:1.5re
 .fv-p,.fv-text,.fv-line{margin:.45rem 0}
 .fv-level{margin:.6rem 0}
 .fv-level .fv-level{margin-left:1.4rem}
-.fv-enum{margin-right:.5em}
 .fv-line .fv-header{font-weight:600}
-.fv-line .fv-header:not(:last-child)::after{content:" \\2014 "}
 .fv-heading{text-align:center;font-size:1.1rem;margin:1.2rem 0 .5rem}
 .fv-heading .fv-header{display:block;font-weight:600}
 .fv-quoted-block{margin:.5rem 0 .5rem 1.2rem;padding-left:.8rem;border-left:3px solid #ccc;color:#333}

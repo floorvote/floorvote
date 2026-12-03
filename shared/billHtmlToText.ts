@@ -20,7 +20,13 @@
  * diff against the previous printing of the bill). Relabelling markup as
  * "[DELETED]" would assert one reading everywhere. Measurement says the model
  * reads the raw notation correctly on its own.
+ *
+ * 3. It leaves out the punctuation central's GovInfo renderer puts after a heading (`.—`, `.`), which is the
+ *    printed page's and not the bill's words. Quotes made before the renderer added it match the page either way.
  */
+
+/** The renderer's heading punctuation: a short mark, so a bill's own words in a span of that class stay. */
+export const HEADING_MARK = /<span class="fv-mark fv-mark-sep">[^<]{0,3}<\/span>/g
 
 /** Tags whose meaning is the legislature's, passed through untouched. */
 export const KEEP_TAG = /^(?:<\/?(?:strike|s|del|ins|u|i|b|em|strong)\b[^>]*>|<font\b[^>]*>|<\/font\s*>)$/i
@@ -42,6 +48,7 @@ export function billHtmlToText(html: string): string {
   // Elements, not just tags: the contents go too.
   let s = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
   s = s.replace(/<!--[\s\S]*?-->/g, '')
+  s = s.replace(HEADING_MARK, ' ')
 
   const out: string[] = []
   let pos = 0

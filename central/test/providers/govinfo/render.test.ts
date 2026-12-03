@@ -66,8 +66,8 @@ describe('a bill', () => {
     expect(html).toMatch(/<p class="fv-official-title">To require each county election office to provide secure ballot drop boxes &amp; for other purposes\.<\/p>/)
   })
 
-  it('shows a section\'s number and heading, then its text, as one line of a section', () => {
-    expect(html).toMatch(/<div class="fv-level fv-section"><p class="fv-line"><span class="fv-enum">2\.<\/span> ?<span class="fv-header">Definitions<\/span>/)
+  it('shows a section\'s number and heading on a line of their own, and its text on the next', () => {
+    expect(html).toMatch(/<div class="fv-level fv-section"><p class="fv-line"><span class="fv-enum">2\.<\/span> <span class="fv-header">Definitions<\/span><span class="fv-mark fv-mark-sep">\.<\/span><\/p><p class="fv-text">In this Act:<\/p>/)
   })
 
   it('nests subsections, paragraphs, and subparagraphs inside the section they belong to', () => {
@@ -332,6 +332,84 @@ describe('elements the corpus run found, which now have structure', () => {
 // or single marks inside a quoted block or another quote; a quoted block opens a mark on each of its numbered parts and
 // closes with one before its trailing punctuation. The renderer adds them as text, in `fv-mark` spans that the
 // text-preservation check strips, so a reader (and the summary model that reads the text) sees what the print shows.
+describe('the punctuation after a heading, as the printed bill has it', () => {
+  /** The words a reader sees, with their spacing, and a space where a paragraph ends. */
+  const words = (xml: string) => htmlText(renderBillXml(xml).replace(/<\/(p|h\d)>/g, ' ')).replace(/\s+/g, ' ')
+  const doc = (inner: string) => `<bill><legis-body>${inner}</legis-body></bill>`
+
+  it('puts a period and an em dash after a subsection\'s heading, and runs its text on from there', () => {
+    const xml = doc('<section><enum>1.</enum><text>Words.</text><subsection><enum>(a)</enum><header>In general</header><text>Each county shall act.</text></subsection></section>')
+    expect(words(xml)).toContain('(a) In general.\u2014Each county shall act.')
+    expect(checkTextPreserved(xml, renderBillXml(xml))).toBeNull()
+  })
+
+  it('does the same at every level below a section', () => {
+    for (const level of ['paragraph', 'subparagraph', 'clause', 'subclause', 'item', 'subitem']) {
+      const xml = doc(`<section><enum>1.</enum><text>Words.</text><${level}><enum>(x)</enum><header>A heading</header><text>The text.</text></${level}></section>`)
+      expect(words(xml)).toContain('(x) A heading.\u2014The text.')
+    }
+  })
+
+  it('ends a heading with no text of its own, only parts under it, the same way', () => {
+    const xml = doc('<section><enum>1.</enum><text>Words.</text><subsection><enum>(b)</enum><header>Exceptions</header><paragraph><enum>(1)</enum><text>One.</text></paragraph></subsection></section>')
+    expect(words(xml)).toContain('(b) Exceptions.\u2014 (1) One.')
+    expect(renderBillXml(xml)).toContain('<p class="fv-line"><span class="fv-enum">(b)</span> <span class="fv-header">Exceptions</span><span class="fv-mark fv-mark-sep">.\u2014</span></p>')
+  })
+
+  it('puts a period after a section\'s heading, with the text on a line of its own below it', () => {
+    const xml = doc('<section><enum>3.</enum><header>Rule of construction</header><text>Nothing in this Act shall apply.</text></section>')
+    const html = renderBillXml(xml)
+    expect(words(xml)).toContain('3. Rule of construction. Nothing in this Act shall apply.')
+    expect(html).toContain('<span class="fv-header">Rule of construction</span><span class="fv-mark fv-mark-sep">.</span></p><p class="fv-text">Nothing in this Act shall apply.</p>')
+    expect(checkTextPreserved(xml, html)).toBeNull()
+  })
+
+  it('keeps the parts under a section after its text', () => {
+    const xml = doc('<section><enum>3.</enum><header>Rules</header><text>In this section:</text><subsection><enum>(a)</enum><text>One.</text></subsection></section>')
+    expect(renderBillXml(xml)).toMatch(/<p class="fv-text">In this section:<\/p><div class="fv-level fv-subsection">/)
+  })
+
+  it('adds no second period to a heading that ends in one, and nothing to one that ends in other punctuation', () => {
+    expect(words(doc('<section><enum>1.</enum><text>W.</text><subsection><enum>(a)</enum><header>In general.</header><text>Text.</text></subsection></section>'))).toContain('(a) In general.\u2014Text.')
+    expect(words(doc('<section><enum>1.</enum><header>Definitions.</header><text>Text.</text></section>'))).toContain('1. Definitions. Text.')
+    expect(words(doc('<section><enum>1.</enum><text>W.</text><subsection><enum>(a)</enum><header>Requirements:</header><text>Text.</text></subsection></section>'))).toContain('(a) Requirements: Text.')
+    expect(words(doc('<section><enum>1.</enum><text>W.</text><subsection><enum>(a)</enum><header>In general\u2014</header><text>Text.</text></subsection></section>'))).toContain('(a) In general\u2014Text.')
+  })
+
+  it('spaces a number from its heading, or its text, with a real space, though the XML has none', () => {
+    expect(words(doc('<section><enum>1.</enum><text>W.</text><subsection><enum>(a)</enum><header>In general</header><text>T.</text></subsection></section>'))).toContain('(a) In general')
+    expect(words(doc('<section><enum>1.</enum><text>W.</text><subsection><enum>(c)</enum><text>Plain text.</text></subsection></section>'))).toContain('(c) Plain text.')
+  })
+
+  it('punctuates a heading inside a quoted block the same way, after its opening mark', () => {
+    const xml = doc('<section><enum>1.</enum><text>Insert:</text><quoted-block><subsection><enum>(g)</enum><header>Signature verification</header><text>Each official shall verify.</text></subsection></quoted-block></section>')
+    expect(words(xml)).toContain('\u201c(g) Signature verification.\u2014Each official shall verify.')
+    expect(checkTextPreserved(xml, renderBillXml(xml))).toBeNull()
+  })
+
+  it('leaves a House rules clause\'s header, which comes before its number, unpunctuated', () => {
+    const xml = '<resolution><resolution-body><rules-clause><rules-clause-header>Proxy voting</rules-clause-header><enum>4.</enum><text>A rule.</text></rules-clause></resolution-body></resolution>'
+    expect(words(xml)).toContain('Proxy voting 4. A rule.')
+  })
+
+  it('leaves a committee appointment\'s heading, which ends in a colon, as it is', () => {
+    const xml = '<resolution><resolution-body><committee-appointment-paragraph><header>Committee on Agriculture:</header><text>Mr. Example.</text></committee-appointment-paragraph></resolution-body></resolution>'
+    expect(words(xml)).toContain('Committee on Agriculture: Mr. Example.')
+  })
+
+  // Found by the corpus run: an appropriations heading's text was taken as the heading's own and dropped.
+  it('keeps the text after a division\'s heading, as in an appropriations act', () => {
+    const xml = '<bill><legis-body><title><enum>I</enum><header>Department of Agriculture</header><appropriations-small><header>Rural health</header><text>For an additional amount, $1,000.</text></appropriations-small></title></legis-body></bill>'
+    const html = renderBillXml(xml)
+    expect(words(xml)).toContain('Rural health For an additional amount, $1,000.')
+    expect(checkTextPreserved(xml, html)).toBeNull()
+  })
+
+  it('draws the dash as text, not with the stylesheet', () => {
+    expect(renderBillXml(bill)).not.toContain('::after{content:" \\2014 "}')
+  })
+})
+
 describe('quotation marks', () => {
   /** The words a reader sees, marks included. */
   const read = (xml: string) => squash(htmlText(renderBillXml(xml)))
@@ -501,7 +579,7 @@ describe('a large bill', () => {
     const sections = Array.from({ length: 6000 }, (_, i) => `<section id="s${i}"><enum>${i + 1}.</enum><header>Heading ${i}</header><text>The county shall act ${i} &amp; report.</text><subsection><enum>(a)</enum><text>Sub text ${i}.</text></subsection></section>`).join('')
     const xml = `<bill><legis-body>${sections}</legis-body></bill>`
     const html = renderBillXml(xml)
-    expect(squash(htmlText(html))).toBe(squash(xmlText(xml)))
+    expect(squash(htmlText(html.replace(/<span class="fv-mark(?: [a-z-]+)?">[^<]*<\/span>/g, '')))).toBe(squash(xmlText(xml)))
   })
 })
 
