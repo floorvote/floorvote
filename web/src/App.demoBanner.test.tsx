@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { fontWeight } from '../../shared/tokens'
 
 // Regression pin: DemoBanner must render nothing when config.demoBanner is
 // absent, even once demoMode has resolved true — so a future tenant never
@@ -29,5 +30,36 @@ describe('DemoBanner', () => {
     renderBanner({ demoBanner: 'This is a demo.' })
     expect(screen.getByText('This is a demo.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /dismiss/i })).toBeInTheDocument()
+  })
+
+  it('ends with a sentence that links back to FloorVote.org', () => {
+    renderBanner({ demoBanner: 'This is a demo.' })
+    const link = screen.getByRole('link', { name: 'FloorVote.org' })
+    expect(link).toHaveAttribute('href', 'https://floorvote.org')
+    // It leads back to the site most visitors came from, so it stays in the same tab.
+    expect(link).not.toHaveAttribute('target')
+    expect(link.parentElement?.textContent).toBe('This is a demo. Learn more at FloorVote.org.')
+  })
+
+  it('sets the link apart with the semibold token and the banner\'s own color', () => {
+    renderBanner({ demoBanner: 'This is a demo.' })
+    const link = screen.getByRole('link', { name: 'FloorVote.org' })
+    // The link's own style: jsdom resolves `inherit` to the banner's color when computing it.
+    expect(link.style.fontWeight).toBe(String(fontWeight.semibold))
+    expect(link.style.color).toBe('inherit')
+    expect(link.style.textDecoration).toBe('underline')
+  })
+
+  it('shows no link while the banner text is still unknown', () => {
+    renderBanner({ demoBanner: undefined })
+    expect(screen.queryByRole('link', { name: 'FloorVote.org' })).not.toBeInTheDocument()
+  })
+
+  it('dismisses the link with the rest of the banner', () => {
+    sessionStorage.removeItem('demo-banner-dismissed')
+    renderBanner({ demoBanner: 'This is a demo.' })
+    fireEvent.click(screen.getByRole('button', { name: /dismiss/i }))
+    expect(screen.queryByRole('link', { name: 'FloorVote.org' })).not.toBeInTheDocument()
+    sessionStorage.removeItem('demo-banner-dismissed')
   })
 })
