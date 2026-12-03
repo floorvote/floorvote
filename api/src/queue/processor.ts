@@ -25,7 +25,7 @@ import { resolveStoredHandle } from '../lib/storedHandle'
 import type { AppDb, Env, TenantQueueMessage } from '../types'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { errorText } from '../../../shared/errorText'
-import { engagedKeywordBillIds, staleKeywordOutcome } from '../lib/staleKeywordMatch'
+import { settleStaleKeywordBill, tellCentralMatchTypes } from '../lib/staleKeywordMatch'
 
 class AiShedError extends Error {
   constructor(
@@ -352,26 +352,20 @@ function storedIsNewer(incoming: SQL | string): SQL<number> {
 async function settleStaleKeywordMatch(
   env: Env,
   db: AppDb,
-  bill: { id: string; externalId: string; priority: string | null },
-): Promise<'manual' | null> {
-  const outcome = staleKeywordOutcome(bill, await engagedKeywordBillIds(db, bill.id))
-  // Only while the row still holds 'keyword', so a concurrent promote to manual isn't undone.
-  await db.update(bills).set({ matchType: outcome }).where(and(eq(bills.id, bill.id), eq(bills.matchType, 'keyword')))
-  if (outcome === 'manual') {
-    // Central is told only of a protect; its own decision already says null. A failure here must
-    // not fail the delivery, which would retry the whole bill: log it, as the resync route does.
-    try {
-      const res = await centralFetch(env, `/admin/update-bill-match-types/${env.TENANT_ID}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ updates: [{ externalId: legacyHandle(bill.externalId), matchType: 'manual' }] }),
-      })
-      if (!res.ok) console.warn(`[processor] central update-bill-match-types returned ${res.status} for ${bill.externalId}`)
-    } catch (err) {
-      console.error(`[processor] central update-bill-match-types failed for ${bill.externalId}:`, errorText(err), err)
-    }
+  bill: { id: string; externalId: string },
+): Promise<'keyword' | 'manual' | null> {
+  // One statement decides and writes (lib/staleKeywordMatch.ts). No row back means the bill no
+  // longer held 'keyword', a concurrent promote, so what is stored now stands.
+  const [settled] = await settleStaleKeywordBill(db, bill.id)
+  if (!settled) {
+    return (await db.select({ matchType: bills.matchType }).from(bills).where(eq(bills.id, bill.id)).get())?.matchType ?? null
   }
-  return outcome
+  // Central is told only of a protect; its own decision already says null. A failure is logged,
+  // not thrown: it must not fail the delivery, which would retry the whole bill.
+  if (settled.matchType === 'manual') {
+    await tellCentralMatchTypes(env, [{ externalId: legacyHandle(bill.externalId), matchType: 'manual' }], 'processor')
+  }
+  return settled.matchType
 }
 
 /**
@@ -411,7 +405,7 @@ async function applyCentralBill(
   // before any path below, even one that returns early on an unchanged version: the label is
   // central's decision, not a change in the bill.
   if (existing && msg.matchType === null && !msg.groupAnalysis && existing.matchType === 'keyword') {
-    existing.matchType = await settleStaleKeywordMatch(env, db, { id: existing.id, externalId: msg.billId, priority: existing.priority })
+    existing.matchType = await settleStaleKeywordMatch(env, db, { id: existing.id, externalId: msg.billId })
   }
 
   // A bill stored as manual is tracked whatever central says of its keywords, so a delivery that
@@ -1005,7 +999,9 @@ async function applyCentralBill(
   // running the model again if it ran (its result went down with the batch). Apart, a write that failed after
   // the bill's upsert left the rest of the version missing, and the redelivery was skipped as unchanged.
   //
-  // Nothing before the batch writes (bar a cut-off count, above), and what runs after it (the calendar here,
+  // Nothing before the batch writes (bar a cut-off count, above, and the settle of a keyword match
+  // central no longer holds, at the top of applyCentralBill: one idempotent statement, so a redelivery
+  // finds the row already settled), and what runs after it (the calendar here,
   // and the companion and title-key syncs in processCentralNotification) runs on the skip path too, so a
   // redelivery after the commit still does it.
   const isNew = !existing

@@ -117,6 +117,22 @@ describe('a delivery with matchType null for a bill held as keyword', () => {
       await deliver({ matchType: null })
 
       expect((await row(id))?.matchType).toBeNull()
+      const { processBill } = await import('../../src/lib/llm')
+      expect(processBill).not.toHaveBeenCalled()
+    })
+
+    it('demotes it on a stale delivery, one that read an older version than the one stored', async () => {
+      const id = await seedHeldBill({ providerUpdatedAt: '2026-08-01T00:00:00Z' })
+      stubCentral()
+
+      await deliver({ matchType: null })
+
+      const after = await row(id)
+      expect(after?.matchType).toBeNull()
+      // The stale version stored nothing else.
+      expect(after?.providerUpdatedAt).toBe('2026-08-01T00:00:00Z')
+      const { processBill } = await import('../../src/lib/llm')
+      expect(processBill).not.toHaveBeenCalled()
     })
 
     it('demotes it on a stub-only delivery', async () => {
