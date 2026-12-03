@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { apiFetch } from '../lib/api'
 import type { Attribution } from '../../../shared/dataAttribution'
 import type { AttachmentLimits } from '../lib/attachments'
+import { setDemoOffsetDays } from '../lib/time'
 
 export interface OperatorConfig {
   name: string
@@ -27,6 +28,10 @@ export interface AppConfig {
   instanceDomains?: Record<string, string>
   demoLocked?: boolean
   demoBanner?: string
+  /** The Demo date (YYYY-MM-DD) of a demo whose seed declares one. Absent on every other instance. */
+  demoDate?: string
+  /** Whole days from the demo date to today. Present with `demoDate`, and the web's relative times measure from the real clock minus it (lib/time.ts). */
+  demoOffsetDays?: number
   operator?: OperatorConfig
   /**
    * The providers the covered states' data comes from, each with the credit it
@@ -75,7 +80,11 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   useEffect(() => {
     apiFetch<AppConfig>('/config')
-      .then(setConfig)
+      .then((c) => {
+        // Before the state update, so what renders next already reads against the demo's now.
+        setDemoOffsetDays(c.demoOffsetDays)
+        setConfig(c)
+      })
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [])

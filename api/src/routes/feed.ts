@@ -5,7 +5,7 @@ import { requireAuth } from '../middleware/auth'
 import { getDb } from '../db/client'
 import { feedEvents, bills, users } from '../db/schema'
 import { LEGISLATIVE_EVENT_TYPES, NO_PRIORITY_UPDATES, PASSIVE_EVENT_TYPES } from '../../../shared/feedUtils'
-import { nowDb } from '../lib/dbTime'
+import { demoNowDb } from '../lib/demoClock'
 import { activeUser } from '../lib/accountDeletion'
 import type { AppDb, AppEnv } from '../types'
 import { groupHasPriority, loadGroupPriorities, priorityWorn } from '../lib/teamFields'
@@ -283,7 +283,7 @@ feedRouter.post('/seen', async (c) => {
   const db = getDb(c.env.DB)
   await db
     .update(users)
-    .set({ lastSeenFeed: nowDb() })
+    .set({ lastSeenFeed: demoNowDb(c.env) })
     .where(eq(users.id, user.id))
   return c.body(null, 204)
 })

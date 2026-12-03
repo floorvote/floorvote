@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { apiFetch } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
-import { feedTsToEpoch } from '../lib/time'
+import { displayNowIso, feedTsToEpoch } from '../lib/time'
 
 type FeedPollResponse = { latestEventAt: string | null; lastSeenFeed: string | null }
 
@@ -121,7 +121,8 @@ export function FeedUnreadProvider({ children }: { children: ReactNode }) {
     } catch {
       // best-effort; don't block the UI
     }
-    const now = new Date().toISOString()
+    // The demo's now on a dated demo, as the server just stored it (lib/time.ts).
+    const now = displayNowIso()
     applyLastSeen(now)
     // Also advance the auth-level baseline so a provider remount (AppLayout is
     // re-instantiated per route) re-seeds from this value instead of the stale
