@@ -34,18 +34,17 @@ describe('a reset to the lake-michigan-2026-03 seed', () => {
     await resetToLakeMichigan2026(env.DB)
   })
 
-  it('shows the three real hearings on March 11 as the next ones, and no hearing the record lacks', async () => {
+  it('shows the two real hearings on March 11 as the next ones, and no hearing the record lacks', async () => {
     const rows = await all<{ date: string; time: string; location: string; description: string; billNumber: string; state: string }>(
       `SELECT c.date, c.time, c.location, c.description, b.bill_number AS billNumber, b.state
        FROM calendar_events c JOIN bills b ON b.id = c.bill_id
        WHERE c.source = 'hearing' ORDER BY c.date, c.time`)
     const upcoming = rows.filter(r => r.date > SEED_DATE)
-    expect(upcoming.slice(0, 3).map(r => `${r.date} ${r.time} ${r.state} ${r.billNumber} | ${r.location} | ${r.description}`)).toEqual([
+    expect(upcoming.slice(0, 2).map(r => `${r.date} ${r.time} ${r.state} ${r.billNumber} | ${r.location} | ${r.description}`)).toEqual([
       '2026-03-11 12:00:00 MI HB5308 | Room 519, House Office Building | House Natural Resources and Tourism',
-      '2026-03-11 13:00:00 WI AB131 | 412 East | Joint Finance Executive Session',
       '2026-03-11 15:00:00 IL SB4025 | Room 409 | Senate Local Government Committee Hearing',
     ])
-    expect(upcoming.map(r => r.date)).toEqual(['2026-03-11', '2026-03-11', '2026-03-11', '2026-03-18', '2026-03-24', '2026-03-26'])
+    expect(upcoming.map(r => r.date)).toEqual(['2026-03-11', '2026-03-11', '2026-03-18', '2026-03-24', '2026-03-26'])
     expect(rows.length).toBe(seed.calendarEvents.filter(e => e.source === 'hearing').length)
     for (const r of rows) {
       const real = RECORD_HEARINGS.some(h => h.state === r.state && h.billNumber === r.billNumber && h.date === r.date
@@ -117,6 +116,9 @@ describe('a reset to the lake-michigan-2026-03 seed', () => {
         .sort()
       out.push(`### ${t} (${rows.length})`, ...rows)
     }
+    // Each bill's priority and when it was set. A dated demo clears the stamp, so a visitor's change always wins.
+    const bills = (await all<Record<string, unknown>>('SELECT id, priority, priority_set_at FROM bills')).map(r => JSON.stringify(r)).sort()
+    out.push(`### bills (${bills.length})`, ...bills)
     const config = await all<{ key: string; value: string }>(
       `SELECT key, value FROM association_config WHERE key IN ('association_name', 'demo_banner', 'state_coverage', 'modules', 'position_vocabulary') ORDER BY key`)
     out.push(`### association_config (${config.length})`, ...config.map(r => JSON.stringify(r)))

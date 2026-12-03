@@ -1,7 +1,7 @@
 import type { DemoSeed, DemoSeedComment, DemoSeedMention, DemoSeedReaction } from '../types'
 import { LM_ROLES, LM_USER_ROLES, LM_USERS } from '../lakeMichigan/roster'
 import { BILL } from './bills'
-import { daysBefore, on } from './dates'
+import { AFTER_THE_DAY, daysBefore, on, weekdayOf } from './dates'
 
 // The team's discussion: comments, mentions, reactions, member votes, and private notes.
 //
@@ -13,7 +13,11 @@ import { daysBefore, on } from './dates'
 //
 // The week before the date is the busy one, as it really was: Indiana SB0006 signed on
 // March 4, Wisconsin AB131 through the Assembly 93 to 0 and into a Senate committee, a new
-// Michigan bill on March 5, and three hearings to get ready for on March 11.
+// Michigan bill on March 5, and two hearings to get ready for on March 11.
+//
+// A comment about something a legislature did that day is stamped after it: later than the
+// hearing's start where the record has a time, and at 16:00 or later (`LATE`) where it has
+// only the day, which is every floor vote, referral, filing, and signing.
 //
 // Comments are short, one idea each, under the 120 characters a feed card shows.
 
@@ -32,6 +36,9 @@ const TANYA = 'lm-user-grants'
 const MIGUEL = 'lm-user-prog'
 const NINA = 'lm-user-data'
 const MARCUS = 'lm-user-out'
+
+/** Minutes into the working day that put a comment at 16:00. */
+const LATE = AFTER_THE_DAY
 
 /** An @mention of a person, as the editor writes it. */
 const at = (userId: string): string => {
@@ -84,8 +91,8 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
 
   // MI HB5674: a day old.
   ...thread(BILL.miHb5674, 'mi-hb5674', [
-    [JOSH, '2026-03-05', 60, 'Introduced today: changes to the clean drinking water rules for schools and child care centers. Medium for now.'],
-    [GRACE, '2026-03-05', 75, 'Same ground as Indiana HB1124 and Wisconsin AB129. Worth reading the three side by side.'],
+    [JOSH, '2026-03-05', LATE, 'Introduced today: changes to the clean drinking water rules for schools and child care centers. Medium for now.'],
+    [GRACE, '2026-03-05', LATE + 15, 'Same ground as Indiana HB1124 and Wisconsin AB129. Worth reading the three side by side.'],
     [TREVOR, '2026-03-06', 0, `${atTeam('lm-role-mi')} it went to Government Operations, not a health committee. Do we know anyone there?`],
   ]),
 
@@ -94,9 +101,9 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [JOSH, '2026-01-29', 0, 'Introduced yesterday by Sen. Singh. It regulates onsite wastewater systems, with assessments and evaluations. High.'],
     [JOSH, '2026-02-05', 0, 'Taking Monitor for now. Who pays for the evaluations, owners or counties, is the open question.'],
     [SOFIA, '2026-02-05', 15, 'Agreed. I would want the cost answer before we go to Support.'],
-    [DEVON, '2026-02-27', 0, 'Prep call done. Josh has our testimony for the hearing on Tuesday.'],
-    [JOSH, '2026-03-03', 0, 'Testified at the hearing today. Our testimony is on file, and I marked it submitted here.'],
-    [RENEE, '2026-03-03', 20, 'Nice work. I will post a short recap for members tomorrow.'],
+    [DEVON, '2026-02-27', LATE - 50, 'Prep call done. Josh has our testimony for the hearing on Tuesday.'],
+    [JOSH, '2026-03-03', LATE + 10, 'Testified at the hearing today. Our testimony is on file, and I marked it submitted here.'],
+    [RENEE, '2026-03-03', LATE + 25, 'Nice work. I will post a short recap for members tomorrow.'],
   ]),
 
   // WI AB129: in committee for a year.
@@ -108,16 +115,16 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
 
   // WI AB131: the bill that moved most. Hearing, committee vote, 93 to 0, and a Senate committee, in seven weeks.
   ...thread(BILL.wiAb131, 'wi-ab131', [
-    [VARSHA, '2026-01-21', 90, 'Public hearing held today in Assembly Environment. Medium while we read the substitute amendment.'],
-    [TREVOR, '2026-01-21', 105, 'I watched the hearing. I will write up notes on the substitute by Friday.'],
-    [TREVOR, '2026-02-18', 30, 'Out of committee 4 to 2, and a special order of business on the floor tomorrow.'],
-    [SOFIA, '2026-02-19', 100, 'Passed the Assembly 93 to 0, as Substitute Amendment 2.'],
-    [KAREN, '2026-02-19', 120, '93 to 0. Moving this to High, and I will set our position in the morning.'],
+    [VARSHA, '2026-01-22', 0, 'Public hearing was yesterday in Assembly Environment. Medium while we read the substitute amendment.'],
+    [TREVOR, '2026-01-22', 15, 'I watched the hearing. I will write up notes on the substitute by Monday.'],
+    [TREVOR, '2026-02-18', LATE, 'Out of committee 4 to 2, and a special order of business on the floor tomorrow.'],
+    [SOFIA, '2026-02-19', LATE, 'Passed the Assembly 93 to 0, as Substitute Amendment 2.'],
+    [KAREN, '2026-02-19', LATE + 20, '93 to 0. Moving this to High, and I will set our position in the morning.'],
     [KAREN, '2026-02-20', 0, 'Support, officially. Trevor, please read Substitute Amendment 2 against our rulemaking concerns.'],
-    [TREVOR, '2026-02-27', 20, 'Referred in the Senate to Natural Resources, Veteran and Military Affairs.'],
-    [SOFIA, '2026-03-05', 30, 'The Senate committee took executive action today. Waiting on the report.'],
-    // The March 11 Joint Finance session is on the calendar, and nobody here names it: the bill was not
-    // referred to Joint Finance until March 10. Nobody has reacted to the March 6 committee report yet either.
+    [TREVOR, '2026-02-27', LATE, 'Referred in the Senate to Natural Resources, Veteran and Military Affairs.'],
+    [SOFIA, '2026-03-05', LATE, 'The Senate committee took executive action today. Waiting on the report.'],
+    // Nobody has reacted to the March 6 committee report yet. Joint Finance is not mentioned: the bill was
+    // not referred there until March 10.
   ]),
 
   // WI SB56: law since July 2025.
@@ -131,7 +138,7 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
   ...thread(BILL.wiSb628, 'wi-sb628', [
     [VARSHA, '2025-12-23', 40, 'Public hearing was the 18th. Counties and tribes would get notice when a standard is exceeded. Low.'],
     [VARSHA, '2026-01-06', 0, 'Taking Support. Notice to counties and tribes is a simple ask.'],
-    [TREVOR, '2026-02-19', 40, 'Out of committee 4 to 1 with Senate Amendment 1. Available for scheduling.'],
+    [TREVOR, '2026-02-19', LATE, 'Out of committee 4 to 1 with Senate Amendment 1. Available for scheduling.'],
     [VARSHA, '2026-02-20', 30, 'Moving to Medium now that it is out of committee.'],
     [NINA, '2026-02-20', 45, 'I will map the counties this would reach in case it gets a floor date.'],
   ]),
@@ -139,9 +146,9 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
   // IL HB1175: out of Rules in February after ten months.
   ...thread(BILL.ilHb1175, 'il-hb1175', [
     [VARSHA, '2025-12-15', 0, 'Coal ash protections for the Great Lakes. Back in Rules since last April, but High for us.'],
-    [MARINA, '2026-02-11', 25, 'Rules approved it for consideration today, 5 to 0. First movement in ten months.'],
-    [MARINA, '2026-02-13', 25, 'On the calendar for second reading. I will check in with the sponsor\'s office.'],
-    [PAUL, '2026-02-13', 40, 'Good. Send me the current text and I will reread it before it is called.'],
+    [MARINA, '2026-02-11', LATE, 'Rules approved it for consideration today, 5 to 0. First movement in ten months.'],
+    [MARINA, '2026-02-13', LATE, 'On the calendar for second reading. I will check in with the sponsor\'s office.'],
+    [PAUL, '2026-02-13', LATE + 15, 'Good. Send me the current text and I will reread it before it is called.'],
   ]),
 
   // IL HB2516: law since August 2025.
@@ -154,21 +161,21 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
   // IL HB5268: a month old. Its hearings are on the calendar. Nobody leans on them here (see bills.ts).
   ...thread(BILL.ilHb5268, 'il-hb5268', [
     [VARSHA, '2026-02-06', 0, 'Filed yesterday by Rep. Gabel, on the sale of Lake Michigan water. Medium until we have read it.'],
-    [MARINA, '2026-02-24', 30, 'Assigned to Energy & Environment today.'],
-    [PAUL, '2026-03-02', 30, 'Rep. Gabel filed a committee amendment today. I will read it tonight.'],
+    [MARINA, '2026-02-24', LATE, 'Assigned to Energy & Environment today.'],
+    [PAUL, '2026-03-02', LATE, 'Rep. Gabel filed a committee amendment today. I will read it tonight.'],
     [PAUL, '2026-03-03', 0, 'Read the amendment. I would hold off on a position until we see what the committee does with it.'],
   ]),
 
-  // IL SB4025: found its committee on March 4, hearing March 11.
+  // IL SB4025: found its committee on March 4. Its March 11 hearing is on the calendar. The thread says
+  // nothing about when that was posted, which the record does not hold, and does not name the date.
   ...thread(BILL.ilSb4025, 'il-sb4025', [
     [VARSHA, '2026-02-09', 0, 'Filed Friday by Sen. Villivalam: lead service line replacement. High from the start.'],
-    [VARSHA, '2026-02-24', 60, 'Assigned to Appropriations today. Taking Support.'],
-    [MARINA, '2026-03-03', 30, 'Re-referred to Assignments today. It looks like it is changing committees.'],
-    [MARINA, '2026-03-04', 30, 'Re-assigned to Local Government.'],
-    // Nor does anyone name its March 11 hearing: the record does not say when that was posted.
-    [PAUL, '2026-03-05', 0, 'Now that it has a committee, I am watching the Local Government notices for a hearing date.'],
-    [MARINA, '2026-03-05', 20, 'I will file our witness slip in support as soon as a hearing is posted.'],
-    [VARSHA, '2026-03-06', 0, 'Thank you, Marina. I will plan to be in Springfield for the hearing.'],
+    [VARSHA, '2026-02-24', LATE, 'Assigned to Appropriations today. Taking Support.'],
+    [MARINA, '2026-03-03', LATE, 'Re-referred to Assignments today. It looks like it is changing committees.'],
+    [MARINA, '2026-03-04', LATE, 'Re-assigned to Local Government.'],
+    [PAUL, '2026-03-05', 0, 'Now that it is in Local Government, I will reread the bill before it is heard.'],
+    [MARINA, '2026-03-05', 20, 'I will file our witness slip in support.'],
+    [VARSHA, '2026-03-06', 0, 'Thank you, Marina. I will be in Springfield for the hearing.'],
   ]),
 
   // IN HB1124: referred in January and never heard.
@@ -183,20 +190,20 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
   // IN SB0006: first reading to the Governor's signature in under three months.
   ...thread(BILL.inSb0006, 'in-sb0006', [
     [KAREN, '2025-12-09', 0, 'Sen. Niemeyer\'s bill on extending water and wastewater mains. Medium for now.'],
-    [GRACE, '2026-01-13', 30, 'Passed the Senate 49 to 0.'],
-    [KAREN, '2026-01-14', 60, 'Unanimous in the Senate. Making our Support official.'],
-    [GRACE, '2026-02-17', 30, 'House Utilities adopted its committee report today, amend do pass.'],
-    [MIGUEL, '2026-02-23', 30, 'Passed the House 91 to 2.'],
-    [GRACE, '2026-02-25', 30, 'The Senate concurred 45 to 0. Next stop is the Governor.'],
-    [GRACE, '2026-03-04', 30, 'Signed today as Public Law 65.'],
-    [KAREN, '2026-03-04', 45, 'Congratulations, all. Grace, can you draft a note to members?'],
+    [GRACE, '2026-01-13', LATE, 'Passed the Senate 49 to 0.'],
+    [KAREN, '2026-01-14', LATE, 'Unanimous in the Senate. Making our Support official.'],
+    [GRACE, '2026-02-17', LATE, 'House Utilities adopted its committee report today, amend do pass.'],
+    [MIGUEL, '2026-02-23', LATE, 'Passed the House 91 to 2.'],
+    [GRACE, '2026-02-25', LATE, 'The Senate concurred 45 to 0. Next stop is the Governor.'],
+    [GRACE, '2026-03-04', LATE, 'Signed today as Public Law 65.'],
+    [KAREN, '2026-03-04', LATE + 15, 'Congratulations, all. Grace, can you draft a note to members?'],
     [GRACE, '2026-03-05', 0, 'The member note is drafted. Renee has it for an edit.'],
   ]),
 
   // IN SB0188: filed and withdrawn in a week.
   ...thread(BILL.inSb0188, 'in-sb0188', [
     [JOSH, '2026-01-07', 0, 'Filed yesterday by Sen. Bohacek, on parking at Lake Michigan beaches. Low while we read it.'],
-    [GRACE, '2026-01-12', 30, 'Withdrawn today, six days after it was filed.'],
+    [GRACE, '2026-01-12', LATE, 'Withdrawn today, six days after it was filed.'],
     [JOSH, '2026-01-13', 0, 'Keeping it here at Low in case the idea comes back in another bill.'],
   ]),
 
@@ -222,7 +229,7 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
   // US HB6668: introduced in December, to subcommittee in February.
   ...thread(BILL.usHb6668, 'us-hb6668', [
     [TREVOR, '2026-01-12', 0, 'Introduced in December: federal clean water standards for PFAS. Medium, for the Contaminants group.'],
-    [AARON, '2026-02-02', 30, 'Referred to the Water Resources and Environment Subcommittee today.'],
+    [AARON, '2026-02-02', LATE, 'Referred to the Water Resources and Environment Subcommittee today.'],
     [VARSHA, '2026-03-03', 0, 'Taking Monitor. I want to see how it fits with the Wisconsin PFAS bill before we go further.'],
     [TREVOR, '2026-03-03', 15, 'Fair. I will compare the two next week.'],
   ]),
@@ -252,11 +259,9 @@ export const LM26_MENTIONS: DemoSeedMention[] = LM26_COMMENTS.flatMap(c =>
 // ── Reactions ────────────────────────────────────────────────────────────────
 // A reaction has no minutes, so it sits at the start of its day. It lands on the weekday after
 // its comment, or the same day for a comment on the seed's date.
-const DAY = 86400_000
 const weekdayAfter = (daysAgo: number): number => {
   let d = daysAgo - 1
-  const dow = (n: number) => new Date(Date.parse('2026-03-06T00:00:00Z') - n * DAY).getUTCDay()
-  while (d > 0 && (dow(d) === 0 || dow(d) === 6)) d--
+  while (d > 0 && (weekdayOf(d) === 0 || weekdayOf(d) === 6)) d--
   return Math.max(d, 0)
 }
 const reactions = (slugAndPlace: string, given: Array<[userId: string, emoji: string]>): DemoSeedReaction[] => {
@@ -310,14 +315,14 @@ export const LM26_VOTES: DemoSeed['votes'] = [
     [JOSH, 'support', '2026-03-04'], [DEVON, 'support', '2026-03-04'], [RENEE, 'support', '2026-03-05'],
     [KAREN, 'support', '2026-03-05'], [SOFIA, 'support', '2026-03-05'],
   ]),
-  ...votes(BILL.miHb5674, 'mi-hb5674', [[GRACE, 'support', '2026-03-05'], [TREVOR, 'support', '2026-03-05']]),
+  ...votes(BILL.miHb5674, 'mi-hb5674', [[GRACE, 'support', '2026-03-06'], [TREVOR, 'support', '2026-03-06']]),
   ...votes(BILL.miSb0771, 'mi-sb0771', [
     [DEVON, 'support', '2026-01-29'], [JOSH, 'neutral', '2026-02-05'], [SOFIA, 'neutral', '2026-02-05'],
     [MARINA, 'support', '2026-02-06'],
   ]),
   ...votes(BILL.wiAb129, 'wi-ab129', [[KAREN, 'support', '2026-01-05'], [VARSHA, 'support', '2026-02-09'], [TREVOR, 'support', '2026-02-09']]),
   ...votes(BILL.wiAb131, 'wi-ab131', [
-    [VARSHA, 'support', '2026-01-21'], [TREVOR, 'support', '2026-01-21'], [SOFIA, 'support', '2026-02-19'],
+    [VARSHA, 'support', '2026-01-22'], [TREVOR, 'support', '2026-01-22'], [SOFIA, 'support', '2026-02-19'],
     [KAREN, 'support', '2026-02-19'], [JOSH, 'support', '2026-02-20'], [AARON, 'support', '2026-02-20'],
   ]),
   ...votes(BILL.wiSb56, 'wi-sb56', [[VARSHA, 'support', '2025-12-23'], [SOFIA, 'support', '2025-12-23']]),
@@ -361,7 +366,7 @@ export const LM26_NOTES: DemoSeed['notes'] = [
   { id: 'lm26-n-3', externalId: BILL.wiAb131, daysAgo: daysBefore('2026-02-20'),
     content: '<p>Read Substitute Amendment 2 before Monday.</p>' },
   { id: 'lm26-n-4', externalId: BILL.ilSb4025, daysAgo: daysBefore('2026-03-05'),
-    content: '<p>Ask Varsha whether she wants a second person in Springfield for the hearing.</p>' },
+    content: '<p>Ask Varsha whether she wants a second person in Springfield.</p>' },
   { id: 'lm26-n-5', externalId: BILL.wiSb56, daysAgo: daysBefore('2025-12-23'),
     content: '<p>Good template for a Michigan lead service line bill.</p>' },
 ]

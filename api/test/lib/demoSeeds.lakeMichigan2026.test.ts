@@ -124,12 +124,14 @@ describe('lake-michigan-2026-03: hearings are the real record', () => {
     expect(invented).toEqual([])
   })
 
-  it('has the real hearings ahead of the date: three on March 11, then IL HB5268 on March 18, 24, and 26', () => {
+  // WI AB131's March 11 Joint Finance session is in the record and not here: the bill was referred to Joint
+  // Finance on March 10, so the session could not be on a March 6 calendar.
+  it('has the real hearings ahead of the date: two on March 11, then IL HB5268 on March 18, 24, and 26', () => {
     const upcoming = hearings.filter(h => h.offsetDays > 0)
       .map(h => `${dateAhead(h.offsetDays)} ${name(h.externalId!)} ${hhmm(h.time)}`).sort()
     // March 18 is one hearing with two rows in the record (15:30 and 17:00): its time changed.
     expect(upcoming.map(u => u.replace(/(2026-03-18 IL HB5268) (15:30|17:00)/, '$1 15:30|17:00'))).toEqual([
-      '2026-03-11 IL SB4025 15:00', '2026-03-11 MI HB5308 12:00', '2026-03-11 WI AB131 13:00',
+      '2026-03-11 IL SB4025 15:00', '2026-03-11 MI HB5308 12:00',
       '2026-03-18 IL HB5268 15:30|17:00', '2026-03-24 IL HB5268 16:00', '2026-03-26 IL HB5268 16:00',
     ])
   })
@@ -182,7 +184,8 @@ describe('lake-michigan-2026-03: nothing is dated after 2026-03-06 but the heari
     const prose = [...seed.comments, ...seed.notes].map(r => ({ id: r.id, externalId: r.externalId, text: stripHtml(r.content) }))
     const early = prose.filter(r =>
       (r.externalId === b('AB131') && /Joint Finance|the 11th|March 11|Madison/i.test(r.text))
-      || (r.externalId === b('SB4025') && /the 11th|March 11|Room 409|3:00/i.test(r.text)))
+      // Nor does the SB4025 thread say that no hearing is posted: the calendar beside it holds one.
+      || (r.externalId === b('SB4025') && /the 11th|March 11|Room 409|3:00|posted|notice/i.test(r.text)))
     expect(early.map(r => `${r.id}: ${r.text}`)).toEqual([])
     const referred = RECORD_ACTIONS.find(a => a.billNumber === 'AB131' && /joint committee on Finance/i.test(a.action))
     expect(referred?.date).toBe('2026-03-10')
@@ -337,12 +340,74 @@ describe('lake-michigan-2026-03: the team is the Lake Michigan Alliance, in the 
       expect(legislativeEvents.some(e => e.daysAgo === daysAgo), `legislative activity on ${dateOf(daysAgo)}`).toBe(true)
     }
 
-    // A comment with no minutes sits at the same instant as that day's actions, so its order is left to chance.
+  })
+
+  // Minutes count from the start of the day in the seed's zone, America/Chicago (lib/demoClock.ts).
+  const clock = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+  /** Every row a person wrote on a bill that carries a time, or sits at the start of its day for want of one. */
+  const teamRows = [
+    ...seed.comments.map(r => ({ what: `comment ${r.id}`, ...r })),
+    ...seed.positions.map(r => ({ what: `position ${r.id}`, ...r })),
+    ...seed.teamFieldChanges.map(r => ({ what: `field change ${r.id}`, ...r })),
+    ...seed.notes.map(r => ({ what: `note ${r.id}`, ...r, minutesLater: undefined })),
+    ...seed.customFieldValues.map(r => ({ what: `field value ${r.fieldId}`, ...r, minutesLater: undefined })),
+  ].map(r => ({ what: r.what, externalId: r.externalId, daysAgo: r.daysAgo, at: r.minutesLater ?? 0 }))
+
+  it('stamps no team row on a bill before a hearing or team meeting on that bill that day has started', () => {
+    // The record's hearing times are local to the statehouse. Lansing, Indianapolis, and Washington are an hour
+    // ahead of Chicago.
+    const EASTERN = new Set(['MI', 'IN', 'US'])
+    const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
+    const early: string[] = []
+    let compared = 0
+    for (const r of teamRows) {
+      const bill = recordBill(r.externalId)
+      if (!bill) continue
+      const date = dateOf(r.daysAgo)
+      const starts = [
+        // Every hearing the record holds that day, seeded or not.
+        ...hearingsOf(bill).filter(h => h.date === date)
+          .map(h => ({ what: h.description, at: toMinutes(h.time) - (EASTERN.has(bill.state) ? 60 : 0) })),
+        // The team's own calendar entries on the bill, which are on Chicago time.
+        ...seed.calendarEvents.filter(e => e.source === 'custom' && e.externalId === r.externalId && dateAhead(e.offsetDays) === date && e.time)
+          .map(e => ({ what: e.description, at: toMinutes(e.time!) })),
+      ]
+      for (const s of starts) {
+        compared++
+        if (r.at <= s.at) early.push(`${r.what} on ${name(r.externalId)}, ${date} at ${clock(r.at)}, before "${s.what}" at ${clock(s.at)}`)
+      }
+    }
+    expect(early).toEqual([])
+    expect(compared).toBeGreaterThanOrEqual(6)
+  })
+
+  // The record gives a floor vote, a referral, or a signing a day and no time. A team row on such a day is stamped
+  // at 16:00 or later, late enough for the action to have happened, and after that day's feed event either way.
+  it('stamps a comment or a field change on a day its bill acted at 16:00 or later', () => {
     const actionDays = new Set(legislativeEvents.map(e => `${e.externalId}|${e.daysAgo}`))
-    const tied = seed.comments
-      .filter(c => c.daysAgo > 0 && actionDays.has(`${c.externalId}|${c.daysAgo}`) && (c.minutesLater ?? 0) <= 0)
-      .map(c => `${c.id} on ${name(c.externalId)}, ${dateOf(c.daysAgo)}`)
-    expect(tied).toEqual([])
+    const timed = [
+      ...seed.comments.map(r => ({ what: `comment ${r.id}`, ...r })),
+      ...seed.positions.map(r => ({ what: `position ${r.id}`, ...r })),
+      ...seed.teamFieldChanges.map(r => ({ what: `field change ${r.id}`, ...r })),
+    ]
+    const early = timed
+      .filter(r => r.daysAgo > 0 && actionDays.has(`${r.externalId}|${r.daysAgo}`) && (r.minutesLater ?? 0) < 16 * 60)
+      .map(r => `${r.what} on ${name(r.externalId)}, ${dateOf(r.daysAgo)} at ${clock(r.minutesLater ?? 0)}`)
+    expect(early).toEqual([])
+    // The one action whose text carries a time: the Assembly took WI AB131 up at 11:06 AM on February 19.
+    const special = RECORD_ACTIONS.find(a => a.billNumber === 'AB131' && a.action.includes('11:06 AM on 2-19-2026'))
+    expect(special).toBeDefined()
+    const ab131 = LM26_BILLS.find(b => b.billNumber === 'AB131')!.externalId
+    const thatDay = timed.filter(r => r.externalId === ab131 && dateOf(r.daysAgo) === '2026-02-19')
+    expect(thatDay.length).toBeGreaterThanOrEqual(3)
+    for (const r of thatDay) expect(r.minutesLater ?? 0, r.what).toBeGreaterThan(11 * 60 + 6)
+    // Nobody votes on a bill or files it under a working group before the day it was introduced is over.
+    const born = new Map(tracked.map(id => [id, actionsOf(recordBill(id)!).map(a => a.date).sort()[0]]))
+    const unborn = [...seed.votes.map(v => ({ what: `vote ${v.id}`, ...v })), ...teamRows]
+      .filter(r => born.has(r.externalId) && (dateOf(r.daysAgo) < born.get(r.externalId)!
+        || (dateOf(r.daysAgo) === born.get(r.externalId) && !('at' in r && r.at >= 16 * 60))))
+      .map(r => `${r.what} on ${name(r.externalId)}, ${dateOf(r.daysAgo)}`)
+    expect(unborn).toEqual([])
   })
 
   it('keeps every row well formed: references, votes, reactions, mentions, and each field ending on its newest change', () => {

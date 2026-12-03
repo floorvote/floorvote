@@ -1,5 +1,5 @@
 import type { DemoSeed, DemoSeedCalendarEvent, DemoSeedFeedEvent, DemoSeedFieldChange } from '../types'
-import { daysBefore, on } from './dates'
+import { AFTER_THE_DAY, daysBefore, on } from './dates'
 
 // The bills the Lake Michigan Alliance tracks, as they stood on 2026-03-06.
 //
@@ -70,7 +70,7 @@ export const LM26_BILLS: Array<{
   // In Assembly Education since 2025-03-13, with no hearing. (It failed on March 23, after the date.)
   { externalId: BILL.wiAb129, jurisdiction: 'WI', billNumber: 'AB129', theme: 'Drinking Water', status: 'Introduced' },
   // Passed the Assembly 93 to 0 on 2026-02-19. A Senate committee recommended concurrence 5 to 0 on the date itself,
-  // and Joint Finance has it March 11. (Signed April 6.)
+  // (Joint Finance took it up March 11, after a referral on March 10, so that session is not on this calendar. Signed April 6.)
   { externalId: BILL.wiAb131, jurisdiction: 'WI', billNumber: 'AB131', theme: 'PFAS & Contaminants', status: 'Engrossed' },
   // Law since July 2025: 2025 Wisconsin Act 8.
   { externalId: BILL.wiSb56, jurisdiction: 'WI', billNumber: 'SB56', theme: 'Lead Service Lines', status: 'Passed' },
@@ -233,7 +233,10 @@ export const LM26_BILL_UPDATED_EVENTS: DemoSeedFeedEvent[] = [
 // ── The calendar ─────────────────────────────────────────────────────────────
 //
 // Hearings are central's, verbatim: every one it holds for a tracked bill from the week the
-// alliance started on FloorVote through March, ten behind the date and six ahead of it.
+// alliance started on FloorVote through March, ten behind the date and five ahead of it.
+//
+// One real hearing in that span is left off: WI AB131 in Joint Finance on March 11. The bill
+// was referred to Joint Finance on March 10, so no calendar on March 6 could have held it.
 //
 // IL HB5268's March 18 hearing has two rows in the record, 15:30 and 17:00: one hearing
 // whose time changed. This uses 15:30. The record does not say which came first. A hearing
@@ -262,7 +265,6 @@ const IL_HOUSE_EE = 'House Energy & Environment Committee Hearing'
 export const LM26_CALENDAR_EVENTS: DemoSeedCalendarEvent[] = [
   // Ahead of the date.
   hearing(BILL.miHb5308, 'mi-hb5308', '2026-03-11', '12:00', 'Room 519, House Office Building', 'House Natural Resources and Tourism'),
-  hearing(BILL.wiAb131, 'wi-ab131', '2026-03-11', '13:00', '412 East', 'Joint Finance Executive Session'),
   hearing(BILL.ilSb4025, 'il-sb4025', '2026-03-11', '15:00', 'Room 409', 'Senate Local Government Committee Hearing'),
   hearing(BILL.ilHb5268, 'il-hb5268', '2026-03-18', '15:30', 'Room 114', IL_HOUSE_EE),
   hearing(BILL.ilHb5268, 'il-hb5268', '2026-03-24', '16:00', 'Room 114', IL_HOUSE_EE),
@@ -296,7 +298,8 @@ export const LM26_CALENDAR_EVENTS: DemoSeedCalendarEvent[] = [
 // someone made, listed here oldest first within a bill. The seed's priorities, positions,
 // field values, and their feed events are all read off this list, so the bill page's
 // activity lines and the values beside them cannot disagree. Most changes sit a few minutes
-// after a comment by the same person that gives the reason (discussion.ts).
+// after a comment by the same person that gives the reason (discussion.ts). One made on a day
+// its bill acted is at 16:00 or later, as that comment is (see `on`).
 
 type FieldChangeRow = Omit<DemoSeedFieldChange, 'id'>
 type Priority = 'high' | 'medium' | 'low'
@@ -332,8 +335,8 @@ const LM26_FIELD_CHANGE_ROWS: FieldChangeRow[] = [
   pos(BILL.miHb5308, JOSH, 'Support', '2026-03-04', 4),
   field(BILL.miHb5308, JOSH, FISCAL, 'Minimal (<$10K)', '2026-03-04', 5),
   // MI HB5674: a day old. A priority and a working group, no position yet.
-  prio(BILL.miHb5674, JOSH, null, 'medium', '2026-03-05', 63),
-  field(BILL.miHb5674, JOSH, GROUP, 'Infrastructure', '2026-03-05', 64),
+  prio(BILL.miHb5674, JOSH, null, 'medium', '2026-03-05', AFTER_THE_DAY + 3),
+  field(BILL.miHb5674, JOSH, GROUP, 'Infrastructure', '2026-03-06'),
   // MI SB0771: High the day after it was introduced, Monitor while the county cost question is open.
   prio(BILL.miSb0771, JOSH, null, 'high', '2026-01-29', 3),
   field(BILL.miSb0771, JOSH, GROUP, 'Infrastructure', '2026-01-29', 4),
@@ -344,10 +347,10 @@ const LM26_FIELD_CHANGE_ROWS: FieldChangeRow[] = [
   field(BILL.wiAb129, KAREN, GROUP, 'Infrastructure', '2026-01-05', 4),
   pos(BILL.wiAb129, KAREN, 'Support', '2026-01-05', 5),
   prio(BILL.wiAb129, VARSHA, 'low', 'medium', '2026-02-09', 3),
-  // WI AB131: Medium at its public hearing, High the day the Assembly passed it 93 to 0.
-  prio(BILL.wiAb131, VARSHA, null, 'medium', '2026-01-21', 93),
-  field(BILL.wiAb131, VARSHA, GROUP, 'Contaminants', '2026-01-21', 94),
-  prio(BILL.wiAb131, KAREN, 'medium', 'high', '2026-02-19', 123),
+  // WI AB131: Medium the day after its public hearing, High the day the Assembly passed it 93 to 0.
+  prio(BILL.wiAb131, VARSHA, null, 'medium', '2026-01-22', 3),
+  field(BILL.wiAb131, VARSHA, GROUP, 'Contaminants', '2026-01-22', 4),
+  prio(BILL.wiAb131, KAREN, 'medium', 'high', '2026-02-19', AFTER_THE_DAY + 23),
   pos(BILL.wiAb131, KAREN, 'Support', '2026-02-20', 3),
   field(BILL.wiAb131, KAREN, FISCAL, 'Significant (>$100K)', '2026-02-20', 4),
   // WI SB56: law since July, so the work is getting utilities to the money.
@@ -376,8 +379,8 @@ const LM26_FIELD_CHANGE_ROWS: FieldChangeRow[] = [
   // IL SB4025: High from the day we saw it, Support when it got its first committee.
   prio(BILL.ilSb4025, VARSHA, null, 'high', '2026-02-09', 3),
   field(BILL.ilSb4025, VARSHA, GROUP, 'Infrastructure', '2026-02-09', 4),
-  pos(BILL.ilSb4025, VARSHA, 'Support', '2026-02-24', 63),
-  field(BILL.ilSb4025, VARSHA, FISCAL, 'Significant (>$100K)', '2026-02-24', 64),
+  pos(BILL.ilSb4025, VARSHA, 'Support', '2026-02-24', AFTER_THE_DAY + 3),
+  field(BILL.ilSb4025, VARSHA, FISCAL, 'Significant (>$100K)', '2026-02-24', AFTER_THE_DAY + 4),
   // IN HB1124: High in January, down to Medium after eight weeks without a hearing.
   prio(BILL.inHb1124, JOSH, null, 'high', '2026-01-13', 3),
   pos(BILL.inHb1124, JOSH, 'Support', '2026-01-13', 4),
@@ -385,7 +388,7 @@ const LM26_FIELD_CHANGE_ROWS: FieldChangeRow[] = [
   prio(BILL.inHb1124, JOSH, 'high', 'medium', '2026-02-27', 3),
   // IN SB0006
   prio(BILL.inSb0006, KAREN, null, 'medium', '2025-12-09', 3),
-  pos(BILL.inSb0006, KAREN, 'Support', '2026-01-14', 63),
+  pos(BILL.inSb0006, KAREN, 'Support', '2026-01-14', AFTER_THE_DAY + 3),
   // IN SB0188
   prio(BILL.inSb0188, JOSH, null, 'low', '2026-01-07', 3),
   // US HB284, HB583, HB6668
@@ -429,15 +432,16 @@ const LM26_OTHER_FIELD_VALUES: DemoSeed['customFieldValues'] = [
     value: '<p>Assessments and evaluations of onsite wastewater systems would be a meaningful step for septic oversight in the basin. We are watching how the evaluation cost would be split between property owners and counties, and stay at Monitor until that is answered.</p>' },
   { externalId: BILL.wiAb131, fieldId: POLICY, setBy: KAREN, daysAgo: daysBefore('2026-02-20'),
     value: '<p>The Assembly passed the PFAS programs bill 93 to 0 as Assembly Substitute Amendment 2. It is the strongest state contaminant framework we track. We are watching how much the Senate leaves to agency rulemaking.</p>' },
-  { externalId: BILL.ilSb4025, fieldId: POLICY, setBy: VARSHA, daysAgo: daysBefore('2026-03-04'),
+  { externalId: BILL.ilSb4025, fieldId: POLICY, setBy: VARSHA, daysAgo: daysBefore('2026-03-05'),
     value: '<p>Lead service line replacement, re-assigned from Appropriations to Senate Local Government on March 4. Our concerns are whether disadvantaged communities get first access to replacement funds, and how quickly utilities can staff up to do the work.</p>' },
 
   // Compliance Deadline: the one enacted bill whose history states its effective date.
   { externalId: BILL.ilHb2516, fieldId: DEADLINE, value: '2025-08-15', setBy: VARSHA, daysAgo: daysBefore('2025-12-15') },
 
   // Testimony Submitted: the House hearings on MI HB4427 last fall, and the Senate hearing on MI SB0771 on March 3.
+  // A field value has no time of day, so the second is dated the morning after the afternoon hearing.
   { externalId: BILL.miHb4427, fieldId: TESTIMONY, value: '1', setBy: JOSH, daysAgo: daysBefore('2025-12-08') },
-  { externalId: BILL.miSb0771, fieldId: TESTIMONY, value: '1', setBy: JOSH, daysAgo: daysBefore('2026-03-03') },
+  { externalId: BILL.miSb0771, fieldId: TESTIMONY, value: '1', setBy: JOSH, daysAgo: daysBefore('2026-03-04') },
 ]
 
 export const LM26_CUSTOM_FIELD_VALUES: DemoSeed['customFieldValues'] = [

@@ -20,6 +20,9 @@ const utcMidnight = (date: string): number => {
 export const daysBefore = (date: string): number =>
   Math.round((utcMidnight(LAKE_MICHIGAN_2026_03_DATE) - utcMidnight(date)) / DAY)
 
+/** The day of the week (0 is Sunday) that many days before the seed's date. */
+export const weekdayOf = (daysAgo: number): number => new Date(utcMidnight(LAKE_MICHIGAN_2026_03_DATE) - daysAgo * DAY).getUTCDay()
+
 /** When the team's day starts, in minutes after midnight: 9:00 in the seed's time zone. */
 const WORKDAY_START = 9 * 60
 
@@ -27,11 +30,16 @@ const WORKDAY_START = 9 * 60
  * When a row the team wrote happened: `date`, at `minutes` into the working day.
  *
  * The reset counts from the start of the seed's date in its time zone (lib/demoClock.ts), so a
- * row with no minutes sits at midnight. That is where the legislative events are, and it puts
- * the team's rows after the action they are about. A row on the date itself takes no minutes:
+ * row with no minutes sits at midnight. That is where the legislative events are. A row that
+ * reports something a legislature did that day is stamped after it happened: after the
+ * hearing's start where the record gives one a time, and at 16:00 or later (`AFTER_THE_DAY`)
+ * where the record gives only the day. A row on the date itself takes no minutes:
  * the demo's now is the real time of day, and a visitor early in the morning would otherwise
  * see it in the future.
  */
+/** Minutes into the working day that put a row at 16:00, for a row about something that happened that day. */
+export const AFTER_THE_DAY = 7 * 60
+
 export const on = (date: string, minutes = 0): { daysAgo: number; minutesLater?: number } => {
   const daysAgo = daysBefore(date)
   if (minutes < 0) throw new Error(`${date}: negative minutes would land on the day before`)
