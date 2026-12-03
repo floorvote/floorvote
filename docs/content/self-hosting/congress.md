@@ -1,12 +1,12 @@
 ---
-description: "How to move Congress (US) from LegiScan to GovInfo Bill Status: the claim or cutover, the optional Congress.gov key for committee meetings, the January 2027 deadline, the session slug, and the data credit."
+description: "How to move Congress (US) from LegiScan to GovInfo Bill Status: the switch or cutover, the optional Congress.gov key for committee meetings, what changes when the 120th Congress begins, the session slug, and the data credit."
 ---
 
 # Congress from GovInfo
 
 By default, Congress (`US`) syncs from LegiScan, like every other state. This page covers the opt-in alternative: the `govinfo` provider, which reads the official, public-domain Bill Status data that GovInfo publishes for the Government Publishing Office (GPO) and the Library of Congress. It spends no LegiScan calls on Congress, and it adds what LegiScan's Congress data lacks: Congressional Research Service summaries, the official relationship between identical House and Senate bills, member votes named by Bioguide id, and committee codes that stay the same from one Congress to the next.
 
-Nothing here is required. A deployment that does nothing keeps syncing Congress from LegiScan, and the rest of this page doesn't apply to it. The [provider guide](/contributing/providers) explains how any provider is claimed, and `docs/internal/sync-pipeline.md` in the repository has the maintainer's detail.
+Nothing here is required. A deployment that does nothing keeps syncing Congress from LegiScan, and the rest of this page doesn't apply to it. Moving Congress is one admin call to central: a *switch* when no instance tracks Congress yet, or a *cutover* when some do. Both are below. (The dashboard's States page calls a switched state "Claimed".)
 
 ## What it needs
 
@@ -21,7 +21,7 @@ Nothing here is required. A deployment that does nothing keeps syncing Congress 
 
 ## Turn it on when no one tracks Congress yet
 
-If no instance has Congress bills linked, a claim is enough. Set the key first if you want the calendar (see [Committee meetings](#committee-meetings-and-the-first-read)), then claim `US` with the admin secret:
+If no instance has Congress bills linked, a switch is enough. Set the key first if you want the calendar (see [Committee meetings](#committee-meetings-and-the-first-read)), then switch `US` with the admin secret:
 
 ```bash
 curl -X POST "$CENTRAL/api/admin/state-providers/US" \
@@ -35,7 +35,7 @@ If an instance does track Congress bills from LegiScan, central answers 409 and 
 
 ## Move a deployment that already tracks Congress
 
-A cutover moves Congress's bills and legislators to GovInfo without writing to any instance's database. Each matched bill keeps its row and its handle, so every instance's copy and every link to it stay as they are. There is no dashboard control for it: the claim and the cutover are admin routes, called with `x-admin-secret`, and the States page on the dashboard shows the result ("Claimed" or "Cut over", with the date).
+A cutover moves Congress's bills and legislators to GovInfo without writing to any instance's database. Each matched bill keeps its row and its handle, so every instance's copy and every link to it stay as they are. There is no dashboard control for it: the switch and the cutover are admin routes, called with `x-admin-secret`, and the States page on the dashboard shows the result ("Claimed" or "Cut over", with the date).
 
 1. **Bind GovInfo's ingest queue (`GOVINFO_INGESTOR_QUEUE`) before you cut over.** Create the queue (`wrangler queues create central-govinfo-ingestor`), uncomment its producer and consumer in your `central/wrangler.toml` (copied from `wrangler.example.toml`), keep the consumer at `max_concurrency = 1`, and deploy central. Without the binding, GovInfo's ingests share central's queue with LegiScan's bills, and every instance's LegiScan ingests wait behind the cutover's.
 2. **Set `CONGRESS_API_KEY` first, and wait for the `warm/119` row before you confirm,** if you want committee meetings. Once the key is set and an instance covers `US`, central's hourly job reads Congress's committee meetings into its cache while LegiScan still owns `US`. It shows them nowhere and changes no bill until the switch. The first read takes one to two days. [Committee meetings](#committee-meetings-and-the-first-read) explains how to check for the row and why the wait matters.
@@ -79,11 +79,12 @@ npx wrangler d1 execute central-bills-ls --remote --env legiscan \
 
 Use your central's database and environment names. A switch made after the row exists gives each moved bill its calendar on its first ingest. If you switched first, every record changes once when the row appears, so tracked bills are ingested again, now with their calendars. A meeting that can't be read three passes in a row is set aside and the operators get one email, and it counts as read for this purpose, so one broken meeting can't hold every calendar back.
 
-## The deadline
+## Cutting over after the 120th Congress begins
 
-Do the cutover before January 3, 2027. Two things happen around then:
+There's no deadline, but the date of a cutover decides which Congress it moves. A cutover reads GovInfo's files for the Congress in session that day, and the 120th Congress begins at noon on January 3, 2027.
 
-- **The 120th Congress begins at noon on January 3, 2027.** From that day GovInfo lists the 120th Congress and no longer the 119th, so a cutover plans against 120th bills only. LegiScan's 119th bills would stay with LegiScan, frozen. Finish before the new Congress begins.
+- **Before January 3, 2027,** the cutover moves the 119th Congress's bills to GovInfo.
+- **On or after it,** the cutover moves the 120th Congress's bills. The 119th's stay on LegiScan's data, as they were on the day of the cutover, since LegiScan stops syncing Congress then. The 119th Congress has ended by then, so little changes on its bills afterwards, but a late action, such as a law signed or numbered after the cutover, won't reach them. Teams keep every bill, comment, and link either way.
 - **LegiScan creates its 120th Congress session around the same day.** Each session gets a URL slug that is unique within its state (see [The session slug](#the-session-slug)). Whichever session is created first takes the plain slug, `120th-congress`, and the other gets `120th-congress-2`. Once GovInfo owns `US`, LegiScan no longer syncs it, so a cutover that lands before LegiScan creates the 120th leaves the 120th Congress the plain slug. If LegiScan has already created its session and put bills in it that GovInfo doesn't match, that session holds the plain slug, and every 120th Congress link ends in `-2`. A cutover gives GovInfo's session the plain slug when LegiScan's holds no bills afterwards (see below).
 
 ## The session slug
@@ -92,12 +93,12 @@ A session's slug is unique within its state and never changes, with one exceptio
 
 When every bill of LegiScan's 119th Congress session moves to GovInfo, which is the usual case, the cutover gives GovInfo's session the plain slug and renames LegiScan's, in the same batch as the move. LegiScan's session becomes `119th-congress-legiscan`, GovInfo's becomes `119th-congress`, and no moved bill's URL changes: `/US/119th-congress/HB1` still reaches it. The same holds for a session LegiScan created but put no bills in, such as an early 120th Congress. The dry run says which slug each new session will get, and which old session is renamed, under `slugs`. An undo puts both slugs back.
 
-When some of LegiScan's bills stay behind because GovInfo has no matching bill, LegiScan's session keeps `119th-congress` and GovInfo's becomes `119th-congress-2`, so a moved bill's URL changes to `/US/119th-congress-2/HB1` the next time it reaches an instance. Old links keep working: each instance falls back to the slug the session's name asks for, as long as no other bill answers to the same address. The same happens on a claim if LegiScan has synced Congress here, since its session already holds the plain slug. A deployment that never did gives GovInfo's session `119th-congress`.
+When some of LegiScan's bills stay behind because GovInfo has no matching bill, LegiScan's session keeps `119th-congress` and GovInfo's becomes `119th-congress-2`, so a moved bill's URL changes to `/US/119th-congress-2/HB1` the next time it reaches an instance. Old links keep working: each instance falls back to the slug the session's name asks for, as long as no other bill answers to the same address. The same happens on a switch if LegiScan has synced Congress here, since its session already holds the plain slug. A deployment that never did gives GovInfo's session `119th-congress`.
 
 ## The credit
 
-An instance whose coverage includes `US` shows this credit in its footer's "Data:" line once `US` is claimed, beside the credits for its other states' providers:
+An instance whose coverage includes `US` shows this credit in its footer's "Data:" line once `US` syncs from GovInfo, beside the credits for its other states' providers:
 
 > Congress.gov
 
-The name links to https://www.congress.gov. The bill data is the Library of Congress's Bill Status data, the same data Congress.gov shows, and GovInfo is the bulk channel it comes through, so the credit names Congress.gov, short like LegiScan's. It doesn't imply that FloorVote publishes official data. The demo seed names the same credit for Congress and LegiScan for its states. Until `US` is claimed, the instance credits LegiScan for Congress instead.
+The name links to https://www.congress.gov. The bill data is the Library of Congress's Bill Status data, the same data Congress.gov shows, and GovInfo is the bulk channel it comes through, so the credit names Congress.gov, short like LegiScan's. It doesn't imply that FloorVote publishes official data. The demo seed names the same credit for Congress and LegiScan for its states. Until then, the instance credits LegiScan for Congress instead.
