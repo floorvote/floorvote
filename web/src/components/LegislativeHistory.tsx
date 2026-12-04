@@ -1,6 +1,7 @@
 import { Fragment, useId, useState } from 'react'
 import { CHROME_TEXT } from '../lib/textStyles'
-import { TabularRow } from './TabularRow'
+import { TabularRow, badgeColumnWidth } from './TabularRow'
+import { HoverTooltip } from './HoverTooltip'
 import { BillBadge } from './BillBadge'
 import type { GroupAction, GroupActionSource } from '../../../shared/companionGroups'
 import { ExternalLinkIcon } from './ExternalLinkIcon'
@@ -273,6 +274,7 @@ export function LegislativeHistory({ entries, votes, lastAction, lastActionDate,
               </div>
             )}
             <TabularRow
+              badgeWidth={group ? badgeColumnWidth(group.sources.map(s => s.billNumber)) : undefined}
               badge={group ? (item.billNumber ? <BillBadge billNumber={item.billNumber} mini /> : null) : undefined}
               showTopBorder={i > 0 && !(showGapNotice && i === 1) && !(timeline[i - 1].kind === 'action' && (timeline[i - 1] as { staleNotice?: string }).staleNotice)}
               borderLeftColor={item.kind === 'vote' ? (item.passed ? color.textSuccess : color.textDanger) : undefined}
@@ -293,7 +295,10 @@ export function LegislativeHistory({ entries, votes, lastAction, lastActionDate,
                   )}
                 </>
               }
-              chip={item.chamber ? <span style={chamberStyle(item.chamber)} title={item.kind === 'action' ? `${chamberLabel(item.chamber)} action` : undefined}>{chamberLabel(item.chamber)}</span> : null}
+              chip={item.chamber ? (item.kind === 'action'
+                // A toggletip, not a `title`: the label opens at once on hover, and on focus and tap.
+                ? <HoverTooltip toggletip text={`${chamberLabel(item.chamber)} action`}><span style={chamberStyle(item.chamber)}>{chamberLabel(item.chamber)}</span></HoverTooltip>
+                : <span style={chamberStyle(item.chamber)}>{chamberLabel(item.chamber)}</span>) : null}
               content={item.kind === 'action' ? (
                 <>
                   <span style={{ color: color.textSlate, fontWeight: item.importance === 1 ? fontWeight.semibold : fontWeight.normal }}>
