@@ -23,6 +23,12 @@ describe('feedRowTime on a row old enough for a plain date', () => {
     expect(feedRowTime(at(2026, 10, 27, 12, 0), false).text).toBe('6d ago')
   })
 
+  it('switches at exactly seven days, where relativeTime turns to a plain date', () => {
+    const now = Date.now()
+    expect(feedRowTime(new Date(now - 7 * 86400_000 + 1).toISOString(), false).text).toBe('6d ago')
+    expect(feedRowTime(new Date(now - 7 * 86400_000).toISOString(), false).text).toBe('12:00 PM')
+  })
+
   it('shows nothing on a dated demo\'s legislative row, which is known only by its day', () => {
     setDemoOffsetDays(272) // March 6, 2026
     const t = feedRowTime(at(2026, 1, 10, 0, 0), true)

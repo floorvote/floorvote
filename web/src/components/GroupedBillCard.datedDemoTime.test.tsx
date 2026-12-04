@@ -88,6 +88,12 @@ describe('GroupedBillCard: row times on a dated demo', () => {
     expect(el.getAttribute('title')).toMatch(/March 6, 2026 at 9:20/)
   })
 
+  it('gives a legislative row a week or more old no time label, since its day header says all that is known', () => {
+    setDemoOffsetDays(OFFSET)
+    const { container } = renderCard([ev({ id: 'old', createdAt: at(1, 10, 0) })])
+    expect(container.querySelector('span[title]')).toBeNull()
+  })
+
   it('keeps a row ahead of the demo clock in the Today block, newest first', () => {
     vi.setSystemTime(new Date(2026, 11, 3, 7, 0, 0))
     setDemoOffsetDays(OFFSET)
