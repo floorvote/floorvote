@@ -1,5 +1,5 @@
 import { dbTsToEpoch, epochToLocalDay } from '../../../shared/time'
-import { formatClockTime, formatLongDayOfTimestamp, formatShortMonthDay, formatShortMonthDayYear } from './calendarDate'
+import { formatLongDayOfTimestamp, formatShortMonthDay, formatShortMonthDayYear } from './calendarDate'
 
 // Re-export under the historical name so existing importers
 // (FeedUnreadContext, time.test.ts) are untouched.
@@ -77,18 +77,18 @@ export function relativeDay(iso: string): string {
  * A feed row's time label. A change from the legislature is known only by its calendar day, and a
  * frozen dated demo receives no new ones, so on a dated demo every such row is day-precision:
  * it reads as a day, never an hour count. Member rows, and every row on any other instance,
- * read as relativeTime and absoluteTime do, until the label would be a plain date.
+ * read as relativeTime and absoluteTime do. A row a week or more old has no label (text '').
  */
 export function feedRowTime(iso: string, legislative: boolean | undefined): { text: string; title: string } {
   const epoch = dbTsToEpoch(iso)
   const now = displayNow()
-  // A row sits under its day's header, so once the label would be a plain date it would repeat
-  // the header: the row shows its time of day instead, or no label when only its day is known.
+  // A row sits under its day's header, so once the label would be a plain date it would only
+  // repeat the header, and the time of day that far back is often just when a sync ran: no label.
   if (legislative && isDatedDemo()) {
     return { text: localDaysAgo(epoch, now) >= PLAIN_DATE_FROM_DAYS ? '' : relativeDay(iso), title: formatLongDayOfTimestamp(iso) }
   }
   const old = now - epoch >= PLAIN_DATE_FROM_DAYS * 86400_000
-  return { text: old ? formatClockTime(iso) : relativeTime(iso), title: absoluteTime(iso) }
+  return { text: old ? '' : relativeTime(iso), title: absoluteTime(iso) }
 }
 
 // A feed item (row) is "unread" — and gets a blue dot — when it happened after

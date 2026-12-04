@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { apiFetch } from '../lib/api'
 import type { FeedEvent } from '../lib/feedUtils'
 import { buildActivityRowModel, CARD_STYLE } from '../lib/billCardModel'
-import { relativeTime, absoluteTime, isUnreadItem } from '../lib/time'
+import { feedRowTime, isUnreadItem } from '../lib/time'
 import { FeedBillList, type FeedListBill, type FeedListEntry, type FeedListPage } from './FeedBillList'
 import { PrioritySquare } from './PrioritySquare'
 import { color, radius, fontSize } from '../styles/tokens'
@@ -61,6 +61,8 @@ export function FeedActivityRow({ event, seenAt = null, currentUserId = null }: 
     setOpened(true)
   }
 
+  // No label on a row a week or more old: its day header gives the date.
+  const time = feedRowTime(model.createdAt, false)
   const content = (
     <>
       {model.square ? (
@@ -71,9 +73,11 @@ export function FeedActivityRow({ event, seenAt = null, currentUserId = null }: 
       <span style={{ fontSize: fontSize.sm, color: color.textSlate500, flex: 1, minWidth: 0, lineHeight: 1.4, textAlign: 'left' }}>
         {model.text}
       </span>
-      <span title={absoluteTime(model.createdAt)} style={{ fontSize: fontSize.sm, color: color.textMuted, flexShrink: 0 }}>
-        {relativeTime(model.createdAt)}
-      </span>
+      {time.text && (
+        <span title={time.title} style={{ fontSize: fontSize.sm, color: color.textMuted, flexShrink: 0 }}>
+          {time.text}
+        </span>
+      )}
       {unread && (
         <span data-unread style={{ width: 8, height: 8, borderRadius: '50%', background: color.accentBlue, flexShrink: 0, marginTop: 5, marginLeft: 2 }} />
       )}

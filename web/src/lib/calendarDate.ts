@@ -71,11 +71,3 @@ export function formatLongDayOfTimestamp(dbTs: string): string {
   if (isNaN(d.getTime())) return ''
   return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
 }
-
-// "2:15 PM" — the time of day of a database timestamp, in the viewer's time zone.
-// For a Feed row old enough that its day header already gives the date.
-export function formatClockTime(dbTs: string): string {
-  const d = new Date(dbTsToEpoch(dbTs))
-  if (isNaN(d.getTime())) return ''
-  return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-}
