@@ -43,7 +43,7 @@ export async function loadCompanionSupplements<R, V>(
       return await Promise.race([
         (async () => {
           const res = await centralFetch(env, `/bills/${legacyHandle(handle)}${demo ? '' : '?view=1'}`)
-          return res.ok ? await res.json() as Rich : null
+          return res.ok ? await res.json() as Rich<R> : null
         })(),
         new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), timeoutMs) }),
       ])

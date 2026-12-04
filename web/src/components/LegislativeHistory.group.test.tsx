@@ -144,4 +144,26 @@ describe('LegislativeHistory across a companion group', () => {
     render(<LegislativeHistory {...base} group={group} />)
     expect(screen.getAllByTestId('tabular-row')).toHaveLength(2)
   })
+
+  it('renders nothing when the only stored last action is a companion’s and has no date', () => {
+    const { container } = render(<LegislativeHistory entries={[]} votes={[]} lastAction={null} lastActionDate={null} defaultOpen hideHeader
+      group={{ pageBillId: 'a', actions: [], sources: [
+        { billId: 'a', billNumber: 'AB 1', lastAction: null, lastActionDate: null },
+        { billId: 'b', billNumber: 'SB 2', lastAction: 'Referred to committee', lastActionDate: null },
+      ] }} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('renders a companion’s roll call with its own badge, after the page’s roll call on a shared date', () => {
+    const vote = (desc: string, billId?: string, billNumber?: string) => ({ date: '2026-03-01', chamber: 'S', desc, yea: 2, nay: 1, nv: 0, absent: 0, passed: 1, ...(billId ? { billId, billNumber } : {}) })
+    render(<LegislativeHistory {...base} votes={[vote('Page motion')]}
+      group={{ pageBillId: 'a', actions: pair, sources, votes: [vote('Companion motion', 'b', 'SB 2')] as never }} />)
+    const rows = rowsOf()
+    expect(rows[0]).toContain('Read first time')
+    expect(rows[1]).toContain('Page motion')
+    expect(rows[1]).toContain('AB 1')
+    expect(rows[2]).toContain('Companion motion')
+    expect(rows[2]).toContain('SB 2')
+    expect(groupActionRowCount({ pageBillId: 'a', actions: pair, sources, votes: [vote('x', 'b', 'SB 2')] as never })).toBe(2)
+  })
 })
