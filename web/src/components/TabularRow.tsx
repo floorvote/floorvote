@@ -15,6 +15,9 @@ export const TABULAR_ROW_GRID = '80px 120px 1fr'
  */
 const BADGE_CHROME_CH = 2
 
+/** A multi-state badge shows the two-letter state and a space before the number ("WI SB929"). */
+const STATE_PREFIX_CH = 3
+
 /**
  * The badge column's width for a list on a companion group's page (#1154): the
  * group's longest bill number in `ch` (one `ch` is a little wider than a badge
@@ -22,10 +25,11 @@ const BADGE_CHROME_CH = 2
  * caller computes it once from the group's bill numbers and passes it to every
  * row of every list on the page, so badges line up down a list and across the
  * Actions, Hearings, and Documents lists, with only the grid gap after each one.
+ * Pass `withState` on a multi-state instance, where the badge also shows the state.
  */
-export function badgeColumnWidth(billNumbers: readonly string[]): string {
+export function badgeColumnWidth(billNumbers: readonly string[], withState = false): string {
   const longest = billNumbers.reduce((n, b) => Math.max(n, b.length), 0)
-  return `${longest + BADGE_CHROME_CH}ch`
+  return `${longest + (withState ? STATE_PREFIX_CH : 0) + BADGE_CHROME_CH}ch`
 }
 
 /**

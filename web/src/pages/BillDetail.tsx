@@ -8,7 +8,7 @@ import { groupByHand } from '../lib/groupByHand'
 import { useAuth } from '../hooks/useAuth'
 import { MarkdownSummary } from '../components/MarkdownSummary'
 import { BillBadge } from '../components/BillBadge'
-import { CompanionBadge } from '../components/CompanionBadge'
+import { CompanionBadge, companionSentence } from '../components/CompanionBadge'
 import { DraftChip } from '../components/DraftChip'
 import { PositionBadge } from '../components/PositionBadge'
 import { PriorityBadge } from '../components/PriorityBadge'
@@ -758,7 +758,7 @@ export function BillDetail() {
   // How the thread's activity lines word the position, as the position card does, and mark a change made on a companion.
   const threadPositionLabel = orgPositionLabel(config?.orgNoun ?? DEFAULT_ORG_NOUN).toLowerCase()
   const renderChangeBill = (e: FieldChangeEvent) => bill && e.billId !== bill.id && e.billNumber
-    ? <CompanionBadge billId={e.billId} billNumber={e.billNumber} groupBills={bill.groupBills} sentence={`This change was made on ${e.billNumber}, a companion bill in this group.`} />
+    ? <CompanionBadge billId={e.billId} billNumber={e.billNumber} groupBills={bill.groupBills} sentence={companionSentence('change', e.billNumber)} />
     : null
   const multiState = useMultiState()
   const [promoting, setPromoting] = useState(false)
@@ -1858,7 +1858,7 @@ export function BillDetail() {
             <span id="grouped-with-label">Grouped with</span>
             {headerCompanions.map(g => (
               <span key={g.billId} data-testid="grouped-with-member" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
-                <CompanionBadge billId={g.billId} billNumber={g.billNumber} groupBills={bill.groupBills} sentence={`${g.billNumber} is a companion bill in this group.`} inline />
+                <CompanionBadge billId={g.billId} billNumber={g.billNumber} groupBills={bill.groupBills} sentence={companionSentence('member', g.billNumber)} inline />
                 <StatusChip mini capWidth status={decodeStatus(g.status)} />
               </span>
             ))}
@@ -2774,7 +2774,7 @@ export function BillDetail() {
                             </span>
                             {/* A summary from another bill in the group names that bill (#712). Its chip is that bill's version, never the page bill's. */}
                             {borrowedFrom && (
-                              <CompanionBadge billId={borrowedFrom.billId} billNumber={borrowedFrom.billNumber} groupBills={bill.groupBills} sentence={`This summary is from ${borrowedFrom.billNumber}'s text, a companion bill in this group.`} />
+                              <CompanionBadge billId={borrowedFrom.billId} billNumber={borrowedFrom.billNumber} groupBills={bill.groupBills} sentence={companionSentence('summary', borrowedFrom.billNumber)} />
                             )}
                             {analysisText && (
                               <BillTextChip
@@ -3199,7 +3199,7 @@ export function BillDetail() {
                 {companions.map((g, i) => (
                   <Fragment key={g.billId}>
                     {i === 0 ? null : companions.length === 2 ? ' and ' : i === companions.length - 1 ? ', and ' : ', '}
-                    <CompanionBadge billId={g.billId} billNumber={g.billNumber} groupBills={bill.groupBills} sentence={`${g.billNumber} is a companion bill in this group.`} inline />
+                    <CompanionBadge billId={g.billId} billNumber={g.billNumber} groupBills={bill.groupBills} sentence={companionSentence('member', g.billNumber)} inline />
                   </Fragment>
                 ))}
                 .
@@ -3208,7 +3208,7 @@ export function BillDetail() {
             {suggestion && (
               <p data-testid="companion-suggestion-line" style={lineStyle(companions.length === 0, true)}>
                 Possibly the same as{' '}
-                <CompanionBadge billId={suggestion.billId} billNumber={suggestion.billNumber} link={suggestion} sentence={`${suggestion.billNumber} may be an identical companion of this bill, not yet in its group.`} inline />
+                <CompanionBadge billId={suggestion.billId} billNumber={suggestion.billNumber} link={suggestion} sentence={companionSentence('suggestion', suggestion.billNumber)} inline />
                 .{' '}
                 <button
                   type="button"
@@ -3332,7 +3332,7 @@ export function BillDetail() {
                           right-hand cluster just before the time so its place does not depend on the name's
                           length. One from a bill no longer in the group links by id. */}
                       {comment.billId && comment.billId !== bill.id && comment.billNumber && (
-                        <CompanionBadge billId={comment.billId} billNumber={comment.billNumber} groupBills={bill.groupBills} sentence={`This comment was posted on ${comment.billNumber}, a companion bill in this group.`} />
+                        <CompanionBadge billId={comment.billId} billNumber={comment.billNumber} groupBills={bill.groupBills} sentence={companionSentence('comment', comment.billNumber)} />
                       )}
                       <span title={absoluteTime(comment.createdAt)} style={{ fontSize: COMMENT_STYLE.dateSize, color: COMMENT_STYLE.dateColor, cursor: 'default' }}>{relativeTime(comment.createdAt)}</span>
                       {(comment.userId === user?.id || user?.role === 'admin' || user?.role === 'owner') && editingCommentId !== comment.id && (

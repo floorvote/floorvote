@@ -61,6 +61,10 @@ describe('badgeColumnWidth', () => {
   it('allows for the badge’s padding as well as its text', () => {
     expect(chars(badgeColumnWidth(['AB 1']))).toBe('AB 1'.length + 2)
   })
+  it('adds room for the "WI " state prefix a multi-state badge shows, and only then', () => {
+    expect(chars(badgeColumnWidth(['SB929'], true))).toBe(chars(badgeColumnWidth(['SB929'])) + 3)
+    expect(badgeColumnWidth(['SB929'], false)).toBe(badgeColumnWidth(['SB929']))
+  })
   it('has a width for a group with no numbers', () => {
     expect(badgeColumnWidth([])).toBe('2ch')
   })

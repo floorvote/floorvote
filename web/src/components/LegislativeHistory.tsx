@@ -1,7 +1,9 @@
 import { Fragment, useId, useState } from 'react'
-import { CHROME_TEXT } from '../lib/textStyles'
 import { TabularRow, badgeColumnWidth } from './TabularRow'
 import { HoverTooltip } from './HoverTooltip'
+import { companionSentence } from './CompanionBadge'
+import { useMultiState } from '../context/ConfigContext'
+import { CHROME_TEXT, SR_ONLY } from '../lib/textStyles'
 import { CompanionBadge } from './CompanionBadge'
 import type { GroupAction, GroupActionSource, GroupBillLink } from '../../../shared/companionGroups'
 import { ExternalLinkIcon } from './ExternalLinkIcon'
@@ -196,6 +198,7 @@ export const chamberStyle = (c?: string): React.CSSProperties => ({
 
 export function LegislativeHistory({ entries, votes, lastAction, lastActionDate, defaultOpen, hideHeader, group, groupBills }: LegislativeHistoryProps & { defaultOpen?: boolean; hideHeader?: boolean; group?: GroupActions; groupBills?: GroupBillLink[] }) {
   const [open, setOpen] = useState(defaultOpen ?? false)
+  const multiState = useMultiState()
 
   if (!lastAction && !(group && (group.actions.length > 0 || group.sources.some(s => s.lastAction)))) return null
 
@@ -274,10 +277,10 @@ export function LegislativeHistory({ entries, votes, lastAction, lastActionDate,
               </div>
             )}
             <TabularRow
-              badgeWidth={group ? badgeColumnWidth(group.sources.map(s => s.billNumber)) : undefined}
+              badgeWidth={group ? badgeColumnWidth(group.sources.map(s => s.billNumber), multiState) : undefined}
               // Only a companion's rows carry a badge; the page's own bill's keep an empty cell so the columns line up.
               badge={group ? (item.billId && item.billNumber && item.billId !== group.pageBillId
-                ? <CompanionBadge billId={item.billId} billNumber={item.billNumber} groupBills={groupBills} sentence={`This ${item.kind === 'vote' ? 'roll call was' : 'action was taken'} on ${item.billNumber}, a companion bill in this group.`} />
+                ? <CompanionBadge billId={item.billId} billNumber={item.billNumber} groupBills={groupBills} sentence={companionSentence(item.kind === 'vote' ? 'roll call' : 'action', item.billNumber)} />
                 : null) : undefined}
               showTopBorder={i > 0 && !(showGapNotice && i === 1) && !(timeline[i - 1].kind === 'action' && (timeline[i - 1] as { staleNotice?: string }).staleNotice)}
               borderLeftColor={item.kind === 'vote' ? (item.passed ? color.textSuccess : color.textDanger) : undefined}
@@ -299,8 +302,9 @@ export function LegislativeHistory({ entries, votes, lastAction, lastActionDate,
                 </>
               }
               chip={item.chamber ? (item.kind === 'action'
-                // A toggletip, not a `title`: the label opens at once on hover, and on focus and tap.
-                ? <HoverTooltip toggletip text={`${chamberLabel(item.chamber)} action`}><span style={chamberStyle(item.chamber)}>{chamberLabel(item.chamber)}</span></HoverTooltip>
+                // Not a `title`: the label opens at once on hover. The chip is not a tab stop (a long list would
+                // gain one per row for text already on screen), so a screen reader gets the same words from a hidden suffix.
+                ? <HoverTooltip text={`${chamberLabel(item.chamber)} action`}><span style={chamberStyle(item.chamber)}>{chamberLabel(item.chamber)}<span style={SR_ONLY}> action</span></span></HoverTooltip>
                 : <span style={chamberStyle(item.chamber)}>{chamberLabel(item.chamber)}</span>) : null}
               content={item.kind === 'action' ? (
                 <>
