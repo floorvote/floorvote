@@ -5,7 +5,7 @@ import { companionSentence } from './CompanionBadge'
 import { useMultiState } from '../context/ConfigContext'
 import { CHROME_TEXT, SR_ONLY } from '../lib/textStyles'
 import { CompanionBadge } from './CompanionBadge'
-import type { GroupAction, GroupActionSource, GroupBillLink } from '../../../shared/companionGroups'
+import type { BillTagged, GroupAction, GroupActionSource, GroupBillLink } from '../../../shared/companionGroups'
 import { ExternalLinkIcon } from './ExternalLinkIcon'
 import { PartyBadge } from './PartyBadge'
 import { color, radius, fontSize, fontWeight } from '../styles/tokens'
@@ -44,6 +44,8 @@ export interface GroupActions {
   pageBillId: string
   actions: GroupAction[]
   sources: GroupActionSource[]
+  /** The companions' roll calls, each tagged with its bill (#1157). The page's own are the panel's `votes`. */
+  votes?: BillTagged<VoteEntry>[]
 }
 
 /**
@@ -196,11 +198,12 @@ export const chamberStyle = (c?: string): React.CSSProperties => ({
   flexShrink: 0,
 })
 
-export function LegislativeHistory({ entries, votes, lastAction, lastActionDate, defaultOpen, hideHeader, group, groupBills }: LegislativeHistoryProps & { defaultOpen?: boolean; hideHeader?: boolean; group?: GroupActions; groupBills?: GroupBillLink[] }) {
+export function LegislativeHistory({ entries, votes, lastAction, lastActionDate, defaultOpen, hideHeader, group, badgeWidth, groupBills }: LegislativeHistoryProps & { defaultOpen?: boolean; hideHeader?: boolean; group?: GroupActions; badgeWidth?: string; groupBills?: GroupBillLink[] }) {
   const [open, setOpen] = useState(defaultOpen ?? false)
   const multiState = useMultiState()
 
-  if (!lastAction && !(group && (group.actions.length > 0 || group.sources.some(s => s.lastAction)))) return null
+  // A source's last action shows only with its date (syntheticLatestAction), so a stored last action alone doesn't open the panel.
+  if (!lastAction && !(group && (group.actions.length > 0 || (group.votes?.length ?? 0) > 0 || group.sources.some(s => s.lastAction && s.lastActionDate)))) return null
 
   const pageBillNumber = group?.sources.find(s => s.billId === group.pageBillId)?.billNumber
   const voteItems = votes.map((v): TimelineItem => ({ kind: 'vote', billId: group?.pageBillId, billNumber: pageBillNumber, date: v.date, chamber: v.chamber, desc: v.desc, yea: v.yea, nay: v.nay, nv: v.nv, absent: v.absent, passed: v.passed, legislatorVotes: v.legislatorVotes }))
@@ -219,7 +222,9 @@ export function LegislativeHistory({ entries, votes, lastAction, lastActionDate,
       ...synthetic.filter(r => r.billId === s.billId).map((r): TimelineItem => ({ kind: 'action', date: r.date, action: r.action, billId: r.billId, billNumber: r.billNumber, ...(r.stale ? { staleNotice: r.billNumber } : {}) })),
     ])
     // The page's own votes go after its actions on a date, as on an ungrouped page.
+    // A companion's roll calls follow, each under its own bill's badge.
     items.push(...voteItems)
+    items.push(...(group.votes ?? []).map((v): TimelineItem => ({ kind: 'vote', billId: v.billId, billNumber: v.billNumber, date: v.date, chamber: v.chamber, desc: v.desc, yea: v.yea, nay: v.nay, nv: v.nv, absent: v.absent, passed: v.passed, legislatorVotes: v.legislatorVotes })))
     timeline = items.sort((a, b) => b.date.localeCompare(a.date))
   } else {
     // Merge history actions and votes into one sorted timeline
@@ -277,7 +282,7 @@ export function LegislativeHistory({ entries, votes, lastAction, lastActionDate,
               </div>
             )}
             <TabularRow
-              badgeWidth={group ? badgeColumnWidth(group.sources.map(s => s.billNumber), multiState) : undefined}
+              badgeWidth={group ? badgeWidth ?? badgeColumnWidth(group.sources.map(s => s.billNumber), multiState) : undefined}
               // Only a companion's rows carry a badge; the page's own bill's keep an empty cell so the columns line up.
               badge={group ? (item.billId && item.billNumber && item.billId !== group.pageBillId
                 ? <CompanionBadge billId={item.billId} billNumber={item.billNumber} groupBills={groupBills} sentence={companionSentence(item.kind === 'vote' ? 'roll call' : 'action', item.billNumber)} />

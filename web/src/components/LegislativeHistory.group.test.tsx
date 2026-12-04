@@ -148,6 +148,11 @@ describe('LegislativeHistory across a companion group', () => {
     expect(wide[0]).toBe(tabularRowGrid(badgeColumnWidth(['AB 1', 'HB11143'])))
   })
 
+  it('takes the page’s badge width when the caller passes one, so it matches the page’s other lists', () => {
+    render(<LegislativeHistory {...base} group={{ pageBillId: 'a', actions: pair, sources }} badgeWidth="11ch" />)
+    expect(new Set(screen.getAllByTestId('tabular-row').map(r => r.style.gridTemplateColumns))).toEqual(new Set([tabularRowGrid('11ch')]))
+  })
+
   it('sizes the badge column for the state prefix on a multi-state instance', () => {
     const grids = (multiState: boolean) => {
       const { unmount } = rtlRender(
@@ -262,5 +267,38 @@ describe('LegislativeHistory across a companion group', () => {
     expect(groupActionRowCount(group)).toBe(2)
     render(<LegislativeHistory {...base} group={group} />)
     expect(screen.getAllByTestId('tabular-row')).toHaveLength(2)
+  })
+
+  it('renders nothing when the only stored last action is a companion’s and has no date', () => {
+    const { container } = render(<LegislativeHistory entries={[]} votes={[]} lastAction={null} lastActionDate={null} defaultOpen hideHeader
+      group={{ pageBillId: 'a', actions: [], sources: [
+        { billId: 'a', billNumber: 'AB 1', lastAction: null, lastActionDate: null },
+        { billId: 'b', billNumber: 'SB 2', lastAction: 'Referred to committee', lastActionDate: null },
+      ] }} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('renders a companion’s roll call with its own badge, after the page’s roll call on a shared date', () => {
+    const vote = (desc: string, billId?: string, billNumber?: string) => ({ date: '2026-03-01', chamber: 'S', desc, yea: 2, nay: 1, nv: 0, absent: 0, passed: 1, ...(billId ? { billId, billNumber } : {}) })
+    render(<LegislativeHistory {...base} votes={[vote('Page motion')]}
+      group={{ pageBillId: 'a', actions: pair, sources, votes: [vote('Companion motion', 'b', 'SB 2')] as never }} />)
+    const rows = rowTexts()
+    expect(rows[0]).toContain('Read first time')
+    expect(rows[1]).toContain('Page motion')
+    expect(rows[1]).not.toContain('AB 1')
+    expect(rows[2]).toContain('Companion motion')
+    expect(rows[2]).toContain('SB 2')
+    const cells = screen.getAllByTestId('tabular-row-badge')
+    expect(cells[1]).toBeEmptyDOMElement()
+    expect(within(cells[2]).getByRole('link', { name: 'SB 2' })).toBeInTheDocument()
+    expect(groupActionRowCount({ pageBillId: 'a', actions: pair, sources, votes: [vote('x', 'b', 'SB 2')] as never })).toBe(2)
+  })
+
+  it('says a companion’s roll call was on that bill, on hover', () => {
+    const vote = { date: '2026-03-01', chamber: 'S', desc: 'Companion motion', yea: 2, nay: 1, nv: 0, absent: 0, passed: 1, billId: 'b', billNumber: 'SB 2' }
+    render(<LegislativeHistory {...base} votes={[]} group={{ pageBillId: 'a', actions: pair, sources, votes: [vote] as never }} groupBills={groupBills} />)
+    const badge = within(screen.getAllByTestId('tabular-row').find(r => r.textContent?.includes('Companion motion'))!).getByRole('link', { name: 'SB 2' })
+    fireEvent.pointerEnter(badge.parentElement!, { pointerType: 'mouse' })
+    expect(screen.queryAllByText('This roll call was on SB 2, a companion bill in this group.').filter(el => el.getAttribute('aria-hidden') === 'true')).toHaveLength(1)
   })
 })
