@@ -99,11 +99,24 @@ const LAKE_MICHIGAN_OFFSETS: Record<string, number> = {
   'lm-event-past-3': -33, 'lm-event-past-4': -47,
 }
 
+// The dated seed's calendar (#1138): real hearings on their real days, counted from its date,
+// March 6, 2026, so 5 is March 11 and -3 is March 3. Each id carries the day it must land on.
+const LAKE_MICHIGAN_2026_03_OFFSETS: Record<string, number> = {
+  'lm26-hearing-mi-hb5308-2026-03-11': 5,
+  'lm26-hearing-il-sb4025-2026-03-11': 5,
+  'lm26-hearing-wi-ab131-2026-03-05': -1, 'lm26-hearing-mi-sb0771-2026-03-03': -3,
+  'lm26-hearing-wi-sb628-2026-02-19': -15, 'lm26-hearing-wi-ab131-2026-02-18': -16,
+  'lm26-hearing-in-sb0006-2026-02-17': -17, 'lm26-hearing-in-sb0006-2026-02-10': -24,
+  'lm26-hearing-wi-ab131-2026-01-21': -44, 'lm26-hearing-in-sb0006-2026-01-08': -57,
+  'lm26-hearing-wi-sb628-2025-12-18': -78, 'lm26-hearing-in-sb0006-2025-12-11': -85,
+  'lm26-event-coalition-call-mar': 0, 'lm26-event-all-staff-mar': -4,
+  'lm26-event-sb0771-prep': -7, 'lm26-event-retreat': -22,
+  'lm26-event-coalition-call-feb': -28, 'lm26-event-board': -43,
+}
+
 const EXPECTED_OFFSETS: Record<string, Record<string, number>> = {
   'lake-michigan': LAKE_MICHIGAN_OFFSETS,
-  // Reuses the same calendar for now (the dated seed's real hearings come in #1138). The offsets
-  // count from its date, March 6, 2026, rather than from the reset.
-  'lake-michigan-2026-03': LAKE_MICHIGAN_OFFSETS,
+  'lake-michigan-2026-03': LAKE_MICHIGAN_2026_03_OFFSETS,
 }
 
 describe('calendar offsets are pinned', () => {

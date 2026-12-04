@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { apiFetch } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
-import { displayNowIso, feedTsToEpoch } from '../lib/time'
+import { displayNowIso, feedTsToEpoch, isDatedDemo } from '../lib/time'
 import { useDemo } from './DemoContext'
 import { markFeedSeenAt, readFeedSeenAt } from '../lib/demoReadState'
 
@@ -149,7 +149,10 @@ export function FeedUnreadProvider({ children }: { children: ReactNode }) {
       }
     }
     // The demo's now on a dated demo, as the server just stored it (lib/time.ts).
-    const now = displayNowIso()
+    // On a dated demo the server's now is never earlier than the newest seeded row, which can be later in
+    // the day than the visitor's clock; the page's copy matches it, or the dot would relight.
+    const clock = displayNowIso()
+    const now = isDatedDemo() && latestEventAt !== null && feedTsToEpoch(latestEventAt) > feedTsToEpoch(clock) ? latestEventAt : clock
     applyLastSeen(now)
     // Also advance the auth-level baseline so a provider remount (AppLayout is
     // re-instantiated per route) re-seeds from this value instead of the stale

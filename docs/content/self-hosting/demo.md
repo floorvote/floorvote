@@ -92,7 +92,7 @@ DEMO_MODE = "true"
 DEMO_SEED = "lake-michigan"
 ```
 
-Leave `DEMO_SEED` out and the tenant gets `lake-michigan`, a Great Lakes water policy team tracking bills across Michigan, Wisconsin, Illinois, Indiana, and Congress. `lake-michigan-2026-03` is the same team on a fixed date (see "A dated demo" below). An unrecognized value fails the reset loudly rather than falling back, so a tenant pinned to a seed that no longer exists stops resetting until you change or remove `DEMO_SEED`.
+Leave `DEMO_SEED` out and the tenant gets `lake-michigan`, a Great Lakes water policy team tracking bills across Michigan, Wisconsin, Illinois, Indiana, and Congress. `lake-michigan-2026-03` is the same team on a fixed date, March 6, 2026, with only real legislative activity: every action and hearing is on the day it happened (see "A dated demo" below). An unrecognized value fails the reset loudly rather than falling back, so a tenant pinned to a seed that no longer exists stops resetting until you change or remove `DEMO_SEED`.
 
 ### A dated demo
 

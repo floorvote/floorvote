@@ -360,7 +360,9 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
   // past timestamps, so a "now" baseline keeps the Feed nav dot dark for fresh
   // demo visitors — without this, the re-created demo-user row has a null
   // last_seen_feed, which lights the dot after every reset.
-  // On a dated demo "now" is the demo's now, so a visitor's later events read as new to it.
+  // On a dated demo "now" is the demo's now, so a visitor's later events read as new to it. The
+  // demo's now is never earlier than the newest row the seed stamps on its date (seedNowMs), so a
+  // team comment seeded at 9:20 is not new to a visitor at 7:00.
   await (anchorMs === null
     ? db.prepare(`UPDATE users SET last_seen_feed = datetime('now') WHERE id = 'demo-user'`)
     : db.prepare(`UPDATE users SET last_seen_feed = ? WHERE id = 'demo-user'`).bind(toDbTs(new Date(seedNowMs(seed))))

@@ -51,6 +51,8 @@ export type BillCardRow = {
   key: string; iconName: string; iconColor: string; iconFill: 0 | 1
   text: string; bg: string; hash: string; createdAt: string; showTime: boolean
   userId: string
+  /** A change from the legislature (an action, status change, hearing, new text), not from a member. */
+  legislative?: true
   /** When true, render a priority square instead of a glyph (priority_set events). */
   square?: boolean
   /** With `square`: draw it empty, outlined in `iconColor` (a cleared priority). */
@@ -162,14 +164,14 @@ export function buildBillCardModel(group: GroupedBillEvents): BillCardModel {
           key: `${event.id}-change-${idx}`, iconName: CHANGE_ICONS[change.changeType] ?? 'change_history',
           iconColor: color.textSecondary, iconFill: 0, text: formatBillUpdateDetail(change),
           bg: SUMMARY_BG, hash: changeRowHash(change), createdAt: event.createdAt, showTime: true,
-          userId: event.userId, ...ofBill,
+          userId: event.userId, legislative: true, ...ofBill,
         })
       })
     } else if (HEARING_TYPES.has(event.type)) {
       rows.push({
         key: event.id, iconName: 'gavel', iconColor: color.billBadgeNavy, iconFill: 0,
         text: hearingLine(event), bg: SUMMARY_BG, hash: '#section-hearings',
-        createdAt: event.createdAt, showTime: true, userId: event.userId, ...ofBill,
+        createdAt: event.createdAt, showTime: true, userId: event.userId, legislative: true, ...ofBill,
       })
     } else if (event.type === 'bill_matched') {
       // Passive, system-generated: a new keyword match became fully analyzed. Handled

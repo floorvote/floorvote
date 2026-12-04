@@ -1,4 +1,5 @@
 import { epochToLocalDay } from '../../../shared/time'
+import { displayNow } from './time'
 import type { EventSource } from '../../../shared/eventSource'
 
 export interface CalendarEventBill {
@@ -128,7 +129,8 @@ export function setDemoDate(date: string | undefined): void {
   demoDate = date
 }
 
-export const todayIso = () => demoDate ?? epochToLocalDay(Date.now())
+// Until the configured day arrives, a dated demo's day comes from its clock offset (displayNow).
+export const todayIso = () => demoDate ?? epochToLocalDay(displayNow())
 export const isPastDate = (iso: string, today: string = todayIso()) => iso < today
 
 /** The month today falls in (month 0-indexed): where the month view opens, and where its Today button returns. */

@@ -1,5 +1,6 @@
 import type { DemoSeed } from './types'
-import { LAKE_MICHIGAN_SEED, LAKE_MICHIGAN_2026_03_SEED } from './lakeMichigan'
+import { LAKE_MICHIGAN_SEED } from './lakeMichigan'
+import { LAKE_MICHIGAN_2026_03_SEED } from './lakeMichigan2026'
 
 export type { DemoSeed } from './types'
 

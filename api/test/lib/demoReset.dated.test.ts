@@ -118,11 +118,22 @@ describe('a seed that declares a date', () => {
 
   it('marks the feed seen as of the demo clock', async () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-12-03T15:00:00Z'))
+    vi.setSystemTime(new Date('2026-12-03T18:00:00Z'))
     await freshWithBills(DATED)
     await runDemoReset(env.DB, DATED)
     const row = await env.DB.prepare(`SELECT last_seen_feed AS t FROM users WHERE id = 'demo-user'`).first<{ t: string }>()
-    expect(row?.t).toBe('2026-03-06 15:00:00')
+    expect(row?.t).toBe('2026-03-06 18:00:00')
+  })
+
+  it('marks the feed seen no earlier than the newest row seeded on the demo date, for a reset early in the day', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-03T13:00:00Z')) // 07:00 in Chicago; the seed's newest row is 9:20
+    await freshWithBills(DATED)
+    await runDemoReset(env.DB, DATED)
+    const row = await env.DB.prepare(`SELECT last_seen_feed AS t FROM users WHERE id = 'demo-user'`).first<{ t: string }>()
+    const newest = await env.DB.prepare(`SELECT max(created_at) AS t FROM feed_events`).first<{ t: string }>()
+    expect(newest?.t).toBe('2026-03-06 15:20:00')
+    expect(row!.t > newest!.t).toBe(true)
   })
 })
 
