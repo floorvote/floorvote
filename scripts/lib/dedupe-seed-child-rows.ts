@@ -5,12 +5,12 @@
 // rows only when the provider reports a change, so a bill that stopped moving
 // keeps both copies.
 //
-// In each table, a seed-id row is deleted only when a UUID row of the same bill
-// matches it on content (the keys below). A bill whose seed rows include one the
+// In each table, a seed-id row is deleted only when UUID rows of the same bill match
+// it on content (the keys below) at least as many times as the seed holds it. A bill whose seed rows include one the
 // ingest copy lacks (the seed dump was newer than the bill's last ingest) is
-// reported apart and left alone, since deleting would lose that row. Two rows of
-// one scheme with the same content (a bill repeating an action on one day) each
-// match, so one copy per ingest row remains. A bill holding one scheme is never
+// reported apart and left alone, since deleting would lose that row. A bill repeating
+// an action on one day holds it twice in each scheme, so both seed rows match the two
+// ingest rows, and a seed copy holding it more often than the ingest copy is left alone. A bill holding one scheme is never
 // touched, and a repaired table no longer qualifies, so a second run finds nothing.
 //
 // bill_calendar is not repaired. Since the ingest stopped deleting calendar rows
@@ -50,8 +50,10 @@ type Table = typeof REPAIRED_TABLES[number]
 // and `IS` compares NULLs as equal.
 const KEYS: Record<Table, (a: string) => string[]> = {
   bill_history: a => [`${a}.date`, `${a}.action`, `NULLIF(${a}.chamber, '')`],
-  bill_sponsors: a => [`NULLIF(${a}.people_id, 0)`, `${a}.sponsor_order`],
-  bill_sasts: a => [`${a}.sast_bill_id`, `${a}.type_id`],
+  bill_sponsors: a => [`NULLIF(${a}.people_id, 0)`, `${a}.sponsor_order`, `NULLIF(${a}.committee_id, 0)`],
+  // The unary + keeps the planner off idx_bill_sasts_sast_bill_id, which it picks for the
+  // correlated counts below and which is about 30 times slower than the bill index.
+  bill_sasts: a => [`+${a}.sast_bill_id`, `${a}.type_id`],
   bill_subjects: a => [`${a}.subject_id`],
   bill_referrals: a => [`NULLIF(${a}.committee_id, 0)`, `${a}.date`],
 }
@@ -62,9 +64,12 @@ const isUuid = (a: string) => `(length(${a}.id) = 36 AND ${a}.id GLOB '????????-
 const isSeedId = (a: string) => `(NOT ${isUuid(a)} AND ${a}.id LIKE ${a}.bill_id || '-%')`
 
 const uuidBills = (t: Table) => `SELECT bill_id FROM ${t} WHERE ${isUuid(t)}`
-const sameContent = (t: Table) => KEYS[t](t).map((e, i) => `${e} IS ${KEYS[t]('u')[i]}`).join(' AND ')
-const matched = (t: Table) =>
-  `EXISTS (SELECT 1 FROM ${t} u WHERE u.bill_id = ${t}.bill_id AND ${isUuid('u')} AND ${sameContent(t)})`
+const same = (t: Table, a: string, b: string) => KEYS[t](a).map((e, i) => `${e} IS ${KEYS[t](b)[i]}`).join(' AND ')
+const countOf = (t: Table, kind: (a: string) => string, alias: string) =>
+  `(SELECT COUNT(*) FROM ${t} ${alias} WHERE ${alias}.bill_id = ${t}.bill_id AND ${kind(alias)} AND ${same(t, t, alias)})`
+// The seed holds this content no more often than the ingest does. With none in the ingest
+// copy that is false, so this covers "matches" and "never more times than the ingest".
+const matched = (t: Table) => `${countOf(t, isSeedId, 'x')} <= ${countOf(t, isUuid, 'u')}`
 // A seed row of a bill that also holds ingest rows in the table.
 const seedOfDoubled = (t: Table) => `${isSeedId(t)} AND ${t}.bill_id IN (${uuidBills(t)})`
 const unmatchedBills = (t: Table) => `SELECT bill_id FROM ${t} WHERE ${seedOfDoubled(t)} AND NOT ${matched(t)}`
@@ -111,10 +116,12 @@ const MIGRATION_HEADER = `-- Remove the doubled child rows an old bulk seed left
 -- so a bill that stopped moving still lists each of those rows twice.
 --
 -- Per table, this deletes a seed-id row only when a UUID row of the same bill
--- matches it on content (history: date, action, chamber. sponsors: person and
--- order. same-as links: bill and type. subjects: subject. referrals: committee
--- and date). A table where any seed row has no match is left alone, since that
--- seed row holds data the ingest copy lacks. A bill with one id scheme is never
+-- matches it on content (history: date, action, chamber. sponsors: person, order,
+-- and committee. same-as links: bill and type. subjects: subject. referrals:
+-- committee and date), at least as many times as the seed copy holds it. A table
+-- where any seed row has no such match is left alone, since that seed row holds
+-- data the ingest copy lacks. To list those bills, run the dry run of
+-- scripts/dedupe-seed-child-rows.ts, which reports them apart. A bill with one id scheme is never
 -- touched, so this does nothing on a fresh or clean database, and a second run
 -- finds nothing. bill_calendar is not repaired, its rows legitimately coexist.
 --

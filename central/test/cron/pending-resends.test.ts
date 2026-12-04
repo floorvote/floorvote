@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { env } from 'cloudflare:test'
 import { drizzle } from 'drizzle-orm/d1'
+import { eq } from 'drizzle-orm'
 import * as schema from '../../src/db/schema'
 import { clearDb } from '../helpers/migrations'
-import { runPendingResends, PENDING_RESENDS_PER_RUN } from '../../src/cron/pending-resends'
+import { runPendingResends, PENDING_RESENDS_PER_RUN, PENDING_RESEND_MAX_ATTEMPTS } from '../../src/cron/pending-resends'
 
 // Migration 0053 (and the repair script's --apply) record the bills they repaired
 // in pending_bill_resends. The hourly job sends each one to every tenant linked to
@@ -93,13 +94,44 @@ describe('the pending resend job', () => {
     expect(await pending()).toEqual([10, 12])
   })
 
-  it('keeps the rows of bills linked to a tenant with no delivery path', async () => {
+  it('clears the rows of bills linked to a tenant with no delivery path: that is final, not retried', async () => {
     const { a, e } = bindings()
     const { TENANT_QUEUE_PR_B: _drop, ...noB } = e
     await seed([10, 11], [[10, 'pr-a', null], [11, 'pr-b', null]])
     await runPendingResends(noB, db())
     expect(sent(a).map(m => m.billId)).toEqual(['legiscan:10'])
+    expect(await pending()).toEqual([])
+  })
+
+  it('neither sends to an inactive tenant nor keeps a row for it', async () => {
+    const { a, b, e } = bindings()
+    await seed([10, 11], [[10, 'pr-a', null], [10, 'pr-b', null], [11, 'pr-b', null]])
+    await db().update(schema.tenants).set({ active: false }).where(eq(schema.tenants.tenantId, 'pr-b'))
+    await runPendingResends(e, db())
+    expect(sent(a).map(m => m.billId)).toEqual(['legiscan:10'])
+    expect(b).not.toHaveBeenCalled()
+    expect(await pending()).toEqual([])
+  })
+
+  it('counts a failed send and keeps the row below the cap', async () => {
+    const { a, e } = bindings()
+    a.mockRejectedValue(new Error('queue down'))
+    await seed([10], [[10, 'pr-a', null]])
+    await db().update(schema.pendingBillResends).set({ attempts: PENDING_RESEND_MAX_ATTEMPTS - 2 })
+    await runPendingResends(e, db())
+    expect(await db().select().from(schema.pendingBillResends).all()).toMatchObject([{ billId: 10, attempts: PENDING_RESEND_MAX_ATTEMPTS - 1 }])
+  })
+
+  it('clears a bill that keeps failing once it reaches the cap, and says which', async () => {
+    const { a, e } = bindings()
+    a.mockRejectedValue(new Error('queue down'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await seed([10, 11], [[10, 'pr-a', null], [11, 'pr-a', null]])
+    await db().update(schema.pendingBillResends).set({ attempts: PENDING_RESEND_MAX_ATTEMPTS - 1 }).where(eq(schema.pendingBillResends.billId, 10))
+    await runPendingResends(e, db())
     expect(await pending()).toEqual([11])
+    expect(warn.mock.calls.flat().join(' ')).toContain('10')
+    warn.mockRestore()
   })
 
   it('sends a kept bill on a later run once the send works', async () => {
@@ -115,13 +147,12 @@ describe('the pending resend job', () => {
 
   it('does not let a bill that keeps failing starve the ones behind it', async () => {
     const { a, b, e } = bindings()
-    const { TENANT_QUEUE_PR_B: _drop, ...noB } = e
+    b.mockRejectedValue(new Error('queue down'))
     const stuck = Array.from({ length: PENDING_RESENDS_PER_RUN }, (_, i) => 2000 + i)
     await seed([...stuck, 9000], [...stuck.map(id => [id, 'pr-b', null] as [number, string, null]), [9000, 'pr-a', null]])
     // The stuck bills fill the first run, and a failure sends them behind the bills not yet tried.
-    await runPendingResends(noB, db())
-    await runPendingResends(noB, db())
+    await runPendingResends(e, db())
+    await runPendingResends(e, db())
     expect(sent(a).map(m => m.billId)).toEqual(['legiscan:9000'])
-    expect(b).not.toHaveBeenCalled()
   })
 })

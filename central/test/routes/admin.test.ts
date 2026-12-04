@@ -734,6 +734,15 @@ describe('POST /admin/resend-bills', () => {
     }
   })
 
+  it('skips a tenant that is not active', async () => {
+    const { a, b, mockEnv } = await seed()
+    await drizzle(env.DB, { schema }).update(schema.tenants).set({ active: false }).where(eq(schema.tenants.tenantId, 'rb-b'))
+    const res = await post({ billIds: [10, 11] }, mockEnv)
+    expect(await res.json()).toMatchObject({ queued: { 'rb-a': 2 } })
+    expect(b).not.toHaveBeenCalled()
+    expect(sent(a)).toHaveLength(2)
+  })
+
   it('sends nothing for a bill that is not in the list, or that no tenant links', async () => {
     const { a, b, mockEnv } = await seed()
     const res = await post({ billIds: [13] }, mockEnv)

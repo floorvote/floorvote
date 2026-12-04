@@ -100,7 +100,7 @@ cd ../api && npm run deploy:tenant -- org-nj
 > [!NOTE]
 > **Doubled actions on some bills (central migration 0053).** An older bulk seed could leave a bill's actions, sponsors, same-as links, subjects, and referrals listed twice in central, beside the copy the ingest wrote. Deploying this version fixes it on its own: the migration deletes the seed's copy where it exactly matches the ingest's (and leaves any table whose seed rows hold something the ingest copy lacks), and records the repaired bills. Central's hourly job then sends them to every instance that tracks them, up to 200 an hour, so instances show the repaired actions within an hour or two. You don't need to run anything. A central with no doubled bills changes nothing.
 >
-> To preview which bills a deploy will repair first, run the report. It writes nothing:
+> To preview which bills a deploy will repair, and which it will leave alone (a bill whose seed copy holds something the ingest copy lacks), run the report. It writes nothing, and it lists the bills left alone apart from the repaired ones:
 >
 > ```bash
 > npx tsx scripts/dedupe-seed-child-rows.ts --db-name central-bills-ls --env legiscan --remote

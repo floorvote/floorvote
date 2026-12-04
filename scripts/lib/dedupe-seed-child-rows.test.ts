@@ -318,6 +318,39 @@ describe('the content match', () => {
     expect(ids(db, 'bill_history', 10).every((id: string) => id.includes('-aaaa-'))).toBe(true)
   })
 
+  it('leaves the table alone and reports it when the seed holds an action more times than the ingest does', async () => {
+    const db = migrated()
+    const repeat = { date: '2026-01-01', action: 'Introduced', chamber: 'H', chamber_id: 1, importance: 1 }
+    const b = { ...bill(10), sponsors: [], sasts: [], subjects: [], referrals: [], history: [repeat, repeat] }
+    for (const s of buildBillStatements(b, 'XX', 1)) db.exec(s)
+    db.prepare(`INSERT INTO bill_history (id, bill_id, date, action, chamber, chamber_id, importance, seq) VALUES (?, 10, '2026-01-01', 'Introduced', 'H', 1, 1, 0)`).run(uuid(1))
+    const plan = await applyRepair(adapt(db))
+    expect(plan.bills).toEqual([])
+    expect(plan.unmatched).toEqual([{ billId: 10, rows: { bill_history: 2 } }])
+    expect(count(db, 'bill_history', 10)).toBe(3)
+  })
+
+  it('repairs when the seed holds an action as many times as the ingest does', async () => {
+    const db = migrated()
+    const repeat = { date: '2026-01-01', action: 'Introduced', chamber: 'H', chamber_id: 1, importance: 1 }
+    const b = { ...bill(10), sponsors: [], sasts: [], subjects: [], referrals: [], history: [repeat, repeat] }
+    for (const s of buildBillStatements(b, 'XX', 1)) db.exec(s)
+    for (const n of [1, 2]) db.prepare(`INSERT INTO bill_history (id, bill_id, date, action, chamber, chamber_id, importance, seq) VALUES (?, 10, '2026-01-01', 'Introduced', 'H', 1, 1, 0)`).run(uuid(n))
+    await applyRepair(adapt(db))
+    expect(count(db, 'bill_history', 10)).toBe(2)
+  })
+
+  it('does not match two committee sponsors at the same order', async () => {
+    const db = migrated()
+    const b = { ...bill(10), history: [], sasts: [], subjects: [], referrals: [],
+      sponsors: [{ sponsor_type_id: 1, sponsor_order: 1, committee_sponsor: 1, committee_id: 3 }] }
+    for (const s of buildBillStatements(b, 'XX', 1)) db.exec(s)
+    db.prepare(`INSERT INTO bill_sponsors (id, bill_id, people_id, sponsor_type_id, sponsor_order, committee_sponsor, committee_id) VALUES (?, 10, NULL, 1, 1, 1, 4)`).run(uuid(8))
+    const plan = await applyRepair(adapt(db))
+    expect(plan.bills).toEqual([])
+    expect(plan.unmatched).toEqual([{ billId: 10, rows: { bill_sponsors: 1 } }])
+  })
+
   it('matches a seed row with an empty chamber to an ingest row with none', async () => {
     const db = migrated()
     const b = { ...bill(10), sponsors: [], sasts: [], subjects: [], referrals: [], history: [{ date: '2026-01-01', action: 'Introduced', chamber: '', chamber_id: 0, importance: 1 }] }

@@ -1,4 +1,4 @@
-import { inArray, eq } from 'drizzle-orm'
+import { and, inArray, eq } from 'drizzle-orm'
 import { billTenants, tenants } from '../db/schema'
 import { deliverBatchToTenant } from './tenantDelivery'
 import { toHandle } from './billHandle'
@@ -7,17 +7,17 @@ import type { Db, Env, NotificationMessage } from '../types'
 export interface ResendResult {
   /** Bills sent per tenant. */
   queued: Record<string, number>
-  /** Tenants with no delivery path. */
+  /** Tenants with no delivery path. Final: a retry finds the same. */
   dropped: string[]
   /** Tenants whose send threw. */
   failed: string[]
-  /** Every bill linked to a tenant that was dropped or failed. */
+  /** Every bill linked to a tenant whose send threw: the ones worth trying again. */
   unsentBillIds: Set<number>
 }
 
 /**
  * Send `metadataOnly` for exactly these bills to every tenant linked to them in
- * bill_tenants, whatever the link's match type. The message carries no match type, so a
+ * bill_tenants, whatever the link's match type. A tenant that is not active (torn down) is skipped. The message carries no match type, so a
  * tenant keeps the one it has. No provider calls, no AI runs. A bill no tenant links is
  * skipped. One tenant failing never stops the others.
  */
@@ -27,7 +27,7 @@ export async function resendBills(env: Env, db: Db, billIds: number[]): Promise<
     const rows = await db.select({ billId: billTenants.billId, tenantId: billTenants.tenantId, queueId: tenants.queueId })
       .from(billTenants)
       .innerJoin(tenants, eq(tenants.tenantId, billTenants.tenantId))
-      .where(inArray(billTenants.billId, billIds.slice(i, i + 90)))
+      .where(and(inArray(billTenants.billId, billIds.slice(i, i + 90)), eq(tenants.active, true)))
       .all()
     for (const r of rows) {
       const t = byTenant.get(r.tenantId) ?? { queueId: r.queueId ?? null, billIds: [] }
@@ -41,7 +41,7 @@ export async function resendBills(env: Env, db: Db, billIds: number[]): Promise<
     const bodies = t.billIds.map(id => ({ tenantId, billId: toHandle(id), metadataOnly: true } as NotificationMessage))
     try {
       const outcome = await deliverBatchToTenant(env, tenantId, t.queueId, bodies)
-      if (outcome === 'dropped') { result.dropped.push(tenantId); t.billIds.forEach(id => result.unsentBillIds.add(id)) }
+      if (outcome === 'dropped') result.dropped.push(tenantId)
       else result.queued[tenantId] = bodies.length
     } catch (e) {
       console.error(`[resend-bills] send to ${tenantId} failed`, e)
