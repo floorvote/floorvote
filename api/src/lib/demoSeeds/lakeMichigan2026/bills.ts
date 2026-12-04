@@ -241,19 +241,13 @@ export const LM26_BILL_UPDATED_EVENTS: DemoSeedFeedEvent[] = [
 
 // ── The calendar ─────────────────────────────────────────────────────────────
 //
-// Hearings are central's, verbatim: every one it holds for a tracked bill from the week the
-// alliance started on FloorVote through March, ten behind the date and five ahead of it.
+// Hearings are central's, verbatim, from the week the alliance started on FloorVote through
+// March: ten behind the date and two ahead of it.
 //
-// One real hearing in that span is left off: WI AB131 in Joint Finance on March 11. The bill
+// Four real hearings in that span are left off. WI AB131 in Joint Finance on March 11: the bill
 // was referred to Joint Finance on March 10, so no calendar on March 6 could have held it.
-//
-// IL HB5268's March 18 hearing has two rows in the record, 15:30 and 17:00: one hearing
-// whose time changed. This uses 15:30. The record does not say which came first. A hearing
-// moved on its day usually moves later, and twelve days out the calendar would have shown
-// the time first posted, so the earlier one is the likelier reading of March 6.
-//
-// Whether the notices for March 18, 24, and 26 were public by March 6 is not in the record
-// either. No comment leans on them.
+// IL HB5268 on March 18, 24, and 26: the record does not say when their notices were posted,
+// so nothing shows they were public by March 6.
 const hearing = (
   externalId: string, slug: string, date: string, time: string, location: string, description: string,
 ): DemoSeedCalendarEvent => ({
@@ -275,9 +269,6 @@ export const LM26_CALENDAR_EVENTS: DemoSeedCalendarEvent[] = [
   // Ahead of the date.
   hearing(BILL.miHb5308, 'mi-hb5308', '2026-03-11', '12:00', 'Room 519, House Office Building', 'House Natural Resources and Tourism'),
   hearing(BILL.ilSb4025, 'il-sb4025', '2026-03-11', '15:00', 'Room 409', 'Senate Local Government Committee Hearing'),
-  hearing(BILL.ilHb5268, 'il-hb5268', '2026-03-18', '15:30', 'Room 114', IL_HOUSE_EE),
-  hearing(BILL.ilHb5268, 'il-hb5268', '2026-03-24', '16:00', 'Room 114', IL_HOUSE_EE),
-  hearing(BILL.ilHb5268, 'il-hb5268', '2026-03-26', '16:00', '114 and Virtual Room 1', IL_HOUSE_EE),
 
   // Behind it.
   hearing(BILL.wiAb131, 'wi-ab131', '2026-03-05', '13:00', '7 South', `${WI_SENATE_NR} Executive Session`),

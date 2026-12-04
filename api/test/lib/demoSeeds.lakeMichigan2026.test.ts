@@ -127,16 +127,14 @@ describe('lake-michigan-2026-03: hearings are the real record', () => {
     expect(invented).toEqual([])
   })
 
-  // WI AB131's March 11 Joint Finance session is in the record and not here: the bill was referred to Joint
-  // Finance on March 10, so the session could not be on a March 6 calendar.
-  it('has the real hearings ahead of the date: two on March 11, then IL HB5268 on March 18, 24, and 26', () => {
+  // Left off though the record holds them. WI AB131's March 11 Joint Finance session: the bill was referred to Joint
+  // Finance on March 10, so the session could not be on a March 6 calendar. IL HB5268 on March 18, 24, and 26: the
+  // record does not say when their notices were posted. Nor does it for the two kept, five days out: a notice
+  // that close is the usual case, and the team's talk leans on one of them.
+  it('has only the two March 11 hearings ahead of the date', () => {
     const upcoming = hearings.filter(h => h.offsetDays > 0)
       .map(h => `${dateAhead(h.offsetDays)} ${name(h.externalId!)} ${hhmm(h.time)}`).sort()
-    // March 18 is one hearing with two rows in the record (15:30 and 17:00): its time changed.
-    expect(upcoming.map(u => u.replace(/(2026-03-18 IL HB5268) (15:30|17:00)/, '$1 15:30|17:00'))).toEqual([
-      '2026-03-11 IL SB4025 15:00', '2026-03-11 MI HB5308 12:00',
-      '2026-03-18 IL HB5268 15:30|17:00', '2026-03-24 IL HB5268 16:00', '2026-03-26 IL HB5268 16:00',
-    ])
+    expect(upcoming).toEqual(['2026-03-11 IL SB4025 15:00', '2026-03-11 MI HB5308 12:00'])
   })
 
   it('has real hearings behind the date too, and none twice', () => {
