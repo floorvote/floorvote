@@ -17,7 +17,8 @@ import type { Provider } from '../providers'
  *
  * A provider with no dated progress (GovInfo derives a status from action
  * codes central doesn't keep) gets null for any bill whose status changed
- * after the day.
+ * after the day. The route then asks the provider's stored record, where one
+ * holds dated progress (`Provider.asOfRecord`, a demo's loaded stubs).
  */
 export function statusAsOf(
   provider: Provider,

@@ -6,7 +6,9 @@ import type { GovInfoRecord } from './map'
  * the full read stores for it (map.ts) and nothing else. A stub no instance
  * tracks has no history and no dated progress in central, only this, so a
  * dated demo's freeze asks central through here (lib/statusAsOf.ts's caller,
- * `POST /bills/status-as-of`).
+ * `POST /bills/status-as-of`). A stub whose detail was fetched since has
+ * history, and still no dated progress: the route reads its status on the
+ * day from here too, and the rest from its history.
  *
  * Never a guess. The introduced date is always there. The status on the day is
  * the last of the record's progress on or before it, trusted only when the
