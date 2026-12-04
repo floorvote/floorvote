@@ -37,6 +37,8 @@ let heldByBill: Record<string, Held>
 /** The central bill ids the stubbed central says were introduced after the date, and those it has no dated action for. */
 let introducedAfter: Set<string>
 let undatedInCentral: Set<string>
+/** The last action the stubbed central gives for a bill it holds no history for (a federal stub), by central bill id. */
+let lastActionByBill: Record<string, { date: string; text: string } | null>
 /** What the stubbed central serves for `GET /bills/:id`, when a test delivers a bill. */
 let centralBill: Record<string, unknown> | null
 let fetchSpy: ReturnType<typeof stubFetch>
@@ -54,6 +56,7 @@ beforeEach(async () => {
   heldByBill = {}
   introducedAfter = new Set()
   undatedInCentral = new Set()
+  lastActionByBill = {}
   centralBill = null
   centralDownOnCall = 0
   statusCalls = 0
@@ -63,12 +66,12 @@ beforeEach(async () => {
       if (++statusCalls === centralDownOnCall) return new Response('down', { status: 503 })
       const { ids, date } = JSON.parse(String(init?.body)) as { ids: string[]; date: string }
       statusRequests.push(ids.map(id => id.replace(/^(bill|legiscan):/, '')))
-      const byId: Record<string, { introducedAfter: boolean | null; status: Held }> = {}
+      const byId: Record<string, { introducedAfter: boolean | null; status: Held; lastAction?: { date: string; text: string } | null }> = {}
       for (const id of ids) {
         const n = id.replace(/^(bill|legiscan):/, '')
         if (introducedAfter.has(n)) byId[n] = { introducedAfter: true, status: null }
         else if (undatedInCentral.has(n)) byId[n] = { introducedAfter: null, status: heldByBill[n] ?? null }
-        else if (n in heldByBill) byId[n] = { introducedAfter: false, status: heldByBill[n] }
+        else if (n in heldByBill) byId[n] = { introducedAfter: false, status: heldByBill[n], ...(n in lastActionByBill ? { lastAction: lastActionByBill[n] } : {}) }
       }
       return new Response(JSON.stringify({ date, byId }), { status: 200 })
     }
@@ -692,6 +695,97 @@ describe('after a delivery through the dated demo\'s filter', () => {
   it('leaves whole a bill central has no dated action for, since nothing places it', async () => {
     const id = await seedBill({ id: 'bill-undated', externalId: 'bill:9', state: 'MI', billNumber: 'HB 9', status: 'Introduced' })
     undatedInCentral.add('9')
+    const before = await billRow(id)
+    const result = await freezeDemoBills(dated)
+    expect(await billRow(id)).toEqual(before)
+    expect(result).toMatchObject({ bills: 1, undated: 1, deleted: 0, trimmed: 0 })
+  })
+})
+
+// A federal bill no instance tracks is a stub: it has no history, so central places it from its stored record (#1150).
+// Central's answer for one carries the last action it had on the date, since there is no history to read it from.
+describe('a federal stub with no history', () => {
+  const stub = (n: number, over: Record<string, unknown> = {}) => seedBill({
+    id: `stub-${n}`, externalId: `bill:${n}`, state: 'US', billNumber: `HB ${n}`, status: 'Passed House', statusStage: 'passed_one_chamber', statusRank: 301,
+    lastAction: 'Received in the Senate.', lastActionDate: '2026-09-30', ...over,
+  })
+  const EARLIER_ACTION = { date: '2026-02-04', text: 'Committee on Energy and Natural Resources. Ordered to be reported.' }
+  const PASSED_HOUSE: Held = { status: 'Passed House', statusStage: 'passed_one_chamber', statusRank: 301, statusDate: '2025-02-05' }
+
+  it('is deleted when it was introduced after the date, as one with history is', async () => {
+    const id = await stub(11, { status: 'Introduced', statusStage: 'introduced', statusRank: 103, lastAction: 'Introduced in House', lastActionDate: '2026-04-01' })
+    await seedBillText(id, { docId: '11001', date: '2026-04-01' })
+    introducedAfter.add('11')
+    const result = await freezeDemoBills(dated)
+    expect(await billRow(id)).toBeUndefined()
+    expect(await getDb(env.DB).select().from(billTexts).all()).toHaveLength(0)
+    expect(result).toMatchObject({ bills: 1, deleted: 1, undated: 0, unresolvedDropped: 0 })
+  })
+
+  it('is set to the status and the last action it had on the date when it moved after it', async () => {
+    const id = await stub(12)
+    heldByBill['12'] = PASSED_HOUSE
+    lastActionByBill['12'] = EARLIER_ACTION
+    const result = await freezeDemoBills(dated)
+    expect(await billRow(id)).toMatchObject({ status: 'Passed House', lastAction: EARLIER_ACTION.text, lastActionDate: '2026-02-04', history: null })
+    expect(result).toMatchObject({ bills: 1, trimmed: 1, deleted: 0, undated: 0, unresolvedDropped: 0 })
+  })
+
+  it('rolls the status back too, when the status changed after the date', async () => {
+    const id = await stub(13, { status: 'Presented to the President', statusStage: 'passed', statusRank: 402 })
+    heldByBill['13'] = PASSED_HOUSE
+    lastActionByBill['13'] = EARLIER_ACTION
+    await freezeDemoBills(dated)
+    expect(await billRow(id)).toMatchObject({ status: 'Passed House', statusStage: 'passed_one_chamber', statusRank: 301, lastActionDate: '2026-02-04' })
+  })
+
+  it('gets its last action back when the delivery filter had already cleared it', async () => {
+    const id = await stub(14, { lastAction: null, lastActionDate: null })
+    heldByBill['14'] = PASSED_HOUSE
+    lastActionByBill['14'] = EARLIER_ACTION
+    await freezeDemoBills(dated)
+    expect(await billRow(id)).toMatchObject({ lastAction: EARLIER_ACTION.text, lastActionDate: '2026-02-04' })
+  })
+
+  it('has no last action when none was taken on or before the date', async () => {
+    const id = await stub(15)
+    heldByBill['15'] = { status: 'Introduced', statusStage: 'introduced', statusRank: 103, statusDate: '2026-03-06' }
+    lastActionByBill['15'] = null
+    await freezeDemoBills(dated)
+    expect(await billRow(id)).toMatchObject({ lastAction: null, lastActionDate: null })
+  })
+
+  it('is left alone when it did not move after the date, and a second run changes nothing', async () => {
+    const id = await stub(16, { lastAction: EARLIER_ACTION.text, lastActionDate: '2026-02-04' })
+    heldByBill['16'] = PASSED_HOUSE
+    lastActionByBill['16'] = EARLIER_ACTION
+    const before = await billRow(id)
+    const first = await freezeDemoBills(dated)
+    expect(await billRow(id)).toEqual(before)
+    expect(first).toMatchObject({ trimmed: 0, unchanged: 1 })
+  })
+
+  it('gives the same database when run twice as when run once', async () => {
+    await stub(12)
+    heldByBill['12'] = PASSED_HOUSE
+    lastActionByBill['12'] = EARLIER_ACTION
+    await freezeDemoBills(dated)
+    const once = await dump()
+    await freezeDemoBills(dated)
+    expect(await dump()).toEqual(once)
+  })
+
+  // Twins: a bill with history is placed by it, as before, and a stub central cannot place is still kept whole.
+  it('leaves a bill with history to its history, though central gave a last action', async () => {
+    const id = await seedChangedBill()
+    lastActionByBill['1'] = { date: '2026-01-01', text: 'Not what the history says' }
+    await freezeDemoBills(dated)
+    expect(await billRow(id)).toMatchObject({ lastAction: 'Committee hearing held', lastActionDate: '2026-02-20' })
+  })
+
+  it('keeps whole a stub central has no dated record for', async () => {
+    const id = await stub(17)
+    undatedInCentral.add('17')
     const before = await billRow(id)
     const result = await freezeDemoBills(dated)
     expect(await billRow(id)).toEqual(before)

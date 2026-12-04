@@ -65,6 +65,11 @@ export interface DerivedStatus {
   date: string
   passedHouse: boolean
   passedSenate: boolean
+  /**
+   * Every status the bill held, oldest first, with the date it took it: the introduction, then each change
+   * (never a repeat of the status it already had). The last is `status` and `date`.
+   */
+  steps: [date: string, status: number][]
 }
 
 /** The text of the first child of this name, or ''. */
@@ -97,7 +102,13 @@ export function deriveStatus(bill: XmlNode, type: string): DerivedStatus {
   let date = childText(bill, 'introducedDate')
   let passedHouse = false
   let passedSenate = false
-  const set = (to: number, on: string) => { status = to; date = on }
+  const steps: DerivedStatus['steps'] = [[date, status]]
+  const set = (to: number, on: string) => {
+    // A bill set to the status it holds on the date it holds it has not changed.
+    if (to !== status || on !== date) steps.push([on, to])
+    status = to
+    date = on
+  }
   /** Move to a status only if it is further along the path than the one the bill is at. */
   const advance = (to: number, on: string) => { if (PATH[to] > PATH[status]) set(to, on) }
 
@@ -151,5 +162,5 @@ export function deriveStatus(bill: XmlNode, type: string): DerivedStatus {
     }
   }
 
-  return { status, date, passedHouse, passedSenate }
+  return { status, date, passedHouse, passedSenate, steps }
 }
