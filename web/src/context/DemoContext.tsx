@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { apiFetch } from '../lib/api'
+import { demoBootstrap } from '../lib/demoBootstrap'
 import { setDemoOffsetDays } from '../lib/time'
 
 // demoMode — this tenant is a demo at all. Used to hide things that make no
@@ -35,7 +36,11 @@ type DemoState = {
 const DemoContext = createContext<DemoState>({ demoMode: false, demoLocked: false, settled: false })
 
 export function DemoProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<DemoState>({ demoMode: false, demoLocked: false, settled: false })
+  const [state, setState] = useState<DemoState>(() => ({
+    // A page that carries the dated-demo facts is a demo, which is all the marker needs; the
+    // rest (locked, reset epoch, settled) waits for /config, exactly as before.
+    demoMode: demoBootstrap() !== null, demoLocked: false, settled: false,
+  }))
 
   useEffect(() => {
     apiFetch<{ demoMode: boolean; demoLocked: boolean; demoResetAt?: string; demoOffsetDays?: number }>('/config')

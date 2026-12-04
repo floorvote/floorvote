@@ -3,7 +3,7 @@ import { eq, asc } from 'drizzle-orm'
 import { requireAuth } from '../middleware/auth'
 import { getDb } from '../db/client'
 import { associationConfig, customFieldDefinitions } from '../db/schema'
-import { ensureAssociationName } from '../lib/associationName'
+import { ensureAssociationName, associationNameFrom } from '../lib/associationName'
 import { getAccountDeletionEnabled } from '../lib/accountDeletion'
 import { notificationEmailsEnabled, readWeekAheadDay } from '../lib/notificationEmails'
 import { attachmentsEnabled, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_COMMENT } from '../lib/attachments'
@@ -11,7 +11,6 @@ import { loadEffectiveTaxonomy } from '../lib/taxonomy'
 import { centralFetch } from '../lib/centralFetch'
 import { readCentralDashboardUrl, readStateAttribution, readStateCapabilities } from '../lib/bodyEvents'
 import { resolveOrgNoun } from '../../../shared/orgNoun'
-import { PRODUCT_NAME } from '../../../shared/brand'
 import { parseEmailList } from '../../../shared/operator'
 import type { AppEnv } from '../types'
 import { errorText } from '../../../shared/errorText'
@@ -42,7 +41,6 @@ export function computeMultiState(state: string | undefined, coverageRaw: string
 
 configRouter.use('*', requireAuth)
 
-const DEFAULT_ASSOCIATION_NAME = PRODUCT_NAME
 const DEFAULT_POSITION_VOCABULARY = ['Support', 'Oppose', 'Amend', 'Monitor', 'No Position']
 
 // GET /config — public (auth required, not admin)
@@ -70,18 +68,7 @@ configRouter.get('/', async (c) => {
     readWeekAheadDay(db),
   ])
 
-  let associationName: string
-  if (nameRow) {
-    try {
-      associationName = JSON.parse(nameRow.value) as string
-    } catch {
-      associationName = nameRow.value
-    }
-  } else if (c.env.ASSOCIATION_NAME) {
-    associationName = c.env.ASSOCIATION_NAME
-  } else {
-    associationName = DEFAULT_ASSOCIATION_NAME
-  }
+  const associationName = associationNameFrom(nameRow, c.env)
 
   const positionVocabulary: string[] = safeJsonParse(posVocabRow?.value ?? null) ?? DEFAULT_POSITION_VOCABULARY
 

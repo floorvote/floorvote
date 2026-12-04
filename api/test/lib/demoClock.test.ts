@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { datedDemo, demoCreatedAt, demoNowDb, demoNowMs, demoOffsetDays, seedAnchorMs, DEFAULT_DEMO_TIME_ZONE } from '../../src/lib/demoClock'
+import { datedDemo, demoCreatedAt, demoNowDb, demoNowMs, demoOffsetDays, demoToday, seedAnchorMs, DEFAULT_DEMO_TIME_ZONE } from '../../src/lib/demoClock'
 import { DEMO_SEEDS } from '../../src/lib/demoSeeds'
 
 describe('every registered seed', () => {
@@ -117,4 +117,32 @@ describe('every other instance keeps the real clock', () => {
       expect(demoCreatedAt(env, real)).toEqual({})
     })
   }
+})
+
+// "Today" as a calendar day, for the windows that decide what is upcoming (#1135).
+describe('demoToday', () => {
+  const EVENING = Date.parse('2026-12-04T03:00:00Z') // 21:00 on December 3 in Chicago, already December 4 in UTC
+
+  it('is the demo date on a dated demo, whatever the hour', () => {
+    expect(demoToday(DATED_ENV, 0, Date.parse('2026-12-03T18:00:00Z'))).toBe('2026-03-06')
+    expect(demoToday(DATED_ENV, 0, EVENING)).toBe('2026-03-06')
+  })
+
+  it('counts days from the demo date, forward and back, across a month and a year', () => {
+    expect(demoToday(DATED_ENV, 5, EVENING)).toBe('2026-03-11')
+    expect(demoToday(DATED_ENV, 30, EVENING)).toBe('2026-04-05')
+    expect(demoToday(DATED_ENV, -90, EVENING)).toBe('2025-12-06')
+    expect(demoToday(DATED_ENV, 365, EVENING)).toBe('2027-03-06')
+  })
+
+  it.each([
+    ['an instance that is not a demo', {}],
+    ['a demo on the undated seed', { DEMO_MODE: 'true', DEMO_SEED: 'lake-michigan' }],
+    ['a demo naming no seed', { DEMO_MODE: 'true' }],
+    ['an instance that names the dated seed but is not a demo', { DEMO_SEED: 'lake-michigan-2026-03' }],
+  ])('is the UTC day of the real clock on %s, as the routes computed it before', (_name, bindings) => {
+    for (const offset of [0, 5, 30, -2, -90, 365]) {
+      expect(demoToday(bindings, offset, EVENING)).toBe(new Date(EVENING + offset * DAY).toISOString().slice(0, 10))
+    }
+  })
 })

@@ -648,7 +648,7 @@ exports[`a reset to the lake-michigan-2026-03 seed > matches the recorded snapsh
 {"id":"bill-2111275","priority":"high","priority_set_at":null}
 {"id":"bill-2129983","priority":"medium","priority_set_at":null}
 ### association_config (5)
-{"key":"association_name","value":"\\"Demo — Lake Michigan Alliance\\""}
+{"key":"association_name","value":"\\"Lake Michigan Alliance\\""}
 {"key":"demo_banner","value":"\\"This is a demo set on March 6, 2026. The bills, their actions, and their hearings are real, as they stood that day in Michigan, Wisconsin, Illinois, Indiana, and Congress. The organization, its staff, and their discussion are fictional. Anything you change resets every few hours.\\""}
 {"key":"modules","value":"{\\"waiting-for-vote\\":false,\\"upcoming-hearings\\":false,\\"calendar\\":true}"}
 {"key":"position_vocabulary","value":"[\\"Support\\",\\"Oppose\\",\\"Amend\\",\\"Monitor\\",\\"No Position\\"]"}
