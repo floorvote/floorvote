@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { drizzle } from 'drizzle-orm/d1'
-import { eq, and, desc, inArray, isNull } from 'drizzle-orm'
+import { eq, and, desc, inArray, isNull, sql } from 'drizzle-orm'
 import * as schema from '../db/schema'
 import { secretsMatch } from '../lib/auth'
 import { textCacheKey, getCachedText, putCachedText } from '../lib/billTextCache'
@@ -10,7 +10,8 @@ import { resolveItemDate } from '../lib/itemDate'
 import { HANDLE_FORM_HEADER, parseHandle, readsNeutralHandles, toTenantHandle } from '../lib/billHandle'
 import { DEFAULT_PROVIDER_ID, findProvider, getProvider } from '../providers'
 import { ownerOfState } from '../lib/stateProviders'
-import { relationshipKind, statusFields, titleCompanionKey, vocabularyLabels } from '../lib/vocabulary'
+import { relationshipKind, statusFields, titleCompanionKey, vocabularyLabels, type StatusFields } from '../lib/vocabulary'
+import { statusAsOf } from '../lib/statusAsOf'
 import { billExtrasDetail } from '../lib/billExtras'
 import { calendarKind } from '../lib/billCalendar'
 import { calendarCoverage } from '../lib/bodyEvents'
@@ -164,6 +165,86 @@ billsRoutes.post('/rich-batch', async (c) => {
   }
 
   return c.json({ byId })
+})
+
+/** A stored record's JSON, or null when it isn't JSON. */
+function parseRecord(json: string): unknown {
+  try {
+    return JSON.parse(json)
+  } catch {
+    return null
+  }
+}
+
+/** The most bills one `status-as-of` call reads, so each call is one bounded query. */
+const STATUS_AS_OF_MAX = 100
+
+// Where each of a batch of bills stood on a calendar day: whether it had been
+// introduced by then (its earliest action is on or before the day), and the
+// status it held, in the words the bill route sends (label, stage, rank), or
+// null when that can't be read from what central stores (lib/statusAsOf.ts).
+// It sends no date after the day: a later introduction is a yes or no. Read
+// only. A dated demo instance calls it once, when it is built, to set its
+// stored bills to its date. Registered before GET /:id (different method).
+billsRoutes.post('/status-as-of', async (c) => {
+  const body = await c.req.json().catch(() => ({})) as { ids?: unknown; date?: unknown }
+  const date = typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : null
+  if (!date) return c.json({ error: 'date must be YYYY-MM-DD' }, 400)
+  const rawIds = Array.isArray(body.ids) ? body.ids : []
+  if (rawIds.length > STATUS_AS_OF_MAX) return c.json({ error: `at most ${STATUS_AS_OF_MAX} ids` }, 400)
+  const numericIds = [...new Set(rawIds.map(id => parseHandle(String(id))).filter((n): n is number => n !== null))]
+
+  type AsOf = {
+    /** Whether the bill's earliest action is after the day. Null: it has no dated action. */
+    introducedAfter: boolean | null
+    status: (StatusFields & { statusDate: string }) | null
+    /** For a stub placed from its stored record (#1150): the newest action on or before the day, or null for none. Absent otherwise. */
+    lastAction?: { date: string; text: string } | null
+  }
+  const byId: Record<string, AsOf> = {}
+  if (numericIds.length > 0) {
+    const db = drizzle(c.env.DB, { schema })
+    const [rows, firsts] = await Promise.all([
+      db.select({
+        billId: schema.bills.billId, provider: schema.bills.provider, status: schema.bills.status,
+        statusDate: schema.bills.statusDate, progressJson: schema.bills.progressJson,
+      }).from(schema.bills).where(inArray(schema.bills.billId, numericIds)).all(),
+      db.select({ billId: schema.billHistory.billId, first: sql<string | null>`min(substr(${schema.billHistory.date}, 1, 10))` })
+        .from(schema.billHistory)
+        .where(and(inArray(schema.billHistory.billId, numericIds), sql`${schema.billHistory.date} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'`))
+        .groupBy(schema.billHistory.billId).all(),
+    ])
+    const firstAction = new Map(firsts.map(f => [f.billId, f.first]))
+    // A stub with no history is placed from the compact record its provider stores for it, for a provider that reads one.
+    // A bill with history reads the record too, for its status alone and only when nothing else gives it (below).
+    const readable = rows.filter(r => findProvider(r.provider)?.asOfRecord).map(r => r.billId)
+    const records = new Map((readable.length === 0 ? [] : await db.select({ billId: schema.providerRecords.billId, provider: schema.providerRecords.provider, rawJson: schema.providerRecords.rawJson })
+      .from(schema.providerRecords).where(inArray(schema.providerRecords.billId, readable)).all()).map(r => [r.billId, r]))
+    for (const row of rows) {
+      const provider = findProvider(row.provider) ?? getProvider(DEFAULT_PROVIDER_ID)
+      // Only the record the bill's own provider wrote.
+      const stored = records.get(row.billId)
+      const fromRecord = stored && stored.provider === row.provider ? provider.asOfRecord?.(parseRecord(stored.rawJson), date) : null
+      if (fromRecord && !firstAction.has(row.billId)) {
+        byId[String(row.billId)] = {
+          introducedAfter: fromRecord.introducedAfter,
+          status: fromRecord.status ? { ...statusFields(provider, fromRecord.status.status), statusDate: fromRecord.status.statusDate } : null,
+          ...(fromRecord.lastAction !== undefined ? { lastAction: fromRecord.lastAction } : {}),
+        }
+        continue
+      }
+      const first = firstAction.get(row.billId) ?? null
+      // A stub whose detail was fetched keeps its record, and central keeps no dated progress for it: when its
+      // status moved after the day, the record's dated progress is the only reading. Never for a bill whose
+      // history starts after the day.
+      const held = statusAsOf(provider, row, date) ?? (first !== null && first <= date ? fromRecord?.status ?? null : null)
+      byId[String(row.billId)] = {
+        introducedAfter: first === null ? null : first > date,
+        status: held ? { ...statusFields(provider, held.status), statusDate: held.statusDate } : null,
+      }
+    }
+  }
+  return c.json({ date, byId })
 })
 
 billsRoutes.get('/:id', async (c) => {

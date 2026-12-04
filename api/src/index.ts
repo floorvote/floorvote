@@ -37,6 +37,8 @@ import { getDb } from './db/client'
 import { computeEngagementSnapshot } from './lib/engagementSnapshot'
 import { refreshMetadata } from './lib/refreshMetadata'
 import { demoResetAndSeed } from './lib/demoResetAndSeed'
+import { demoBillsFrozen, freezeDemoBills } from './lib/demoFreeze'
+import { demoCutoffDate } from './lib/demoCutoff'
 import { runJob } from './lib/jobAlert'
 import { healStalledAiBills, HEAL_MAX_ATTEMPTS } from './lib/healStalledAi'
 import { syncBodyEvents } from './lib/bodyEvents'
@@ -181,6 +183,19 @@ app.post('/api/internal/demo-reset', async (c) => {
   if (await internalAuthFail(c)) return c.json({ error: 'unauthorized' }, 401)
   const r = await demoResetAndSeed(c.env)
   return c.json({ ok: r.ok, message: 'Demo data reset complete', billsSeeded: r.billsSeeded })
+})
+
+// Freeze a dated demo's stored bills at its date (lib/demoFreeze.ts): run by
+// hand once the bills have arrived, a slice a call until it says done, and safe to run again. A demo whose seed
+// has no date is refused here, and the step itself throws anywhere but a dated demo.
+app.post('/api/internal/demo-freeze', async (c) => {
+  if (c.env.DEMO_MODE !== 'true') return c.json({ error: 'Not found' }, 404)
+  if (await internalAuthFail(c)) return c.json({ error: 'unauthorized' }, 401)
+  if (!demoCutoffDate(c.env)) return c.json({ error: 'This demo\'s seed has no date, so its bills are not frozen' }, 409)
+  // One slice a call (`rounds` bills-of-90 rounds, optional): `done: false` means call again.
+  const body = await c.req.json<{ rounds?: unknown }>().catch(() => ({} as { rounds?: unknown }))
+  const rounds = typeof body.rounds === 'number' ? body.rounds : undefined
+  return c.json({ ok: true, ...(await freezeDemoBills(c.env, { rounds })) })
 })
 
 app.post('/api/internal/run-digest', async (c) => {
@@ -392,6 +407,11 @@ export default {
     const probes = batch.messages.filter((m): m is Message<TenantQueueMessage> => isProbe(m))
     if (probes.length > 0) await processQueue(probes, env, db)
     const messages = batch.messages.filter(m => !isProbe(m))
+
+    // A dated demo whose bills were frozen at its date (lib/demoFreeze.ts) takes
+    // no delivery at all, a forced one included: its bills never change again.
+    // Every other instance, and a dated demo still receiving its bills, goes on.
+    if (await demoBillsFrozen(env, db)) return
 
     if (env.DEMO_MODE === 'true' && !messages.some(m => {
       const b = m.body as { forceMetadata?: boolean; metadataOnly?: boolean; forceAI?: boolean }

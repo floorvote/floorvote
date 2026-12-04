@@ -156,6 +156,23 @@ export interface Provider<K extends ProviderEnvKey = ProviderEnvKey> {
   readonly legacyCalendarIdentity?: boolean
 
   /**
+   * The events of a bill's dated progress (`CentralMeasure.progress`) that are
+   * statuses: the codes `bills.status` takes. With it, core can read the
+   * status a bill held on an earlier day (lib/statusAsOf.ts). Omitted by a
+   * provider that publishes no dated progress.
+   */
+  readonly statusProgress?: readonly number[]
+
+  /**
+   * Where a bill stood on a calendar day, read from the compact record the
+   * provider stores for it (`provider_records.raw_json`), for a bill central
+   * holds no history for (a stub no instance tracks). Null when the record
+   * can't say. Omitted by a provider whose stubs carry history, or whose
+   * records hold nothing dated.
+   */
+  readonly asOfRecord?: (raw: unknown, date: string) => RecordAsOf | null
+
+  /**
    * The legislature's own calendar for a state: its hearings, roundtables,
    * and meetings, with or without bills on the agenda, dated from `range.from`
    * to `range.to` (YYYY-MM-DD, both inclusive). Core asks for one month at a
@@ -1028,4 +1045,17 @@ export interface CentralMeasure {
    * whose key the vocabulary doesn't declare.
    */
   extras?: Readonly<Record<string, string | null>>
+}
+
+/** Where a bill stood on a calendar day, from its stored record (`Provider.asOfRecord`). */
+export interface RecordAsOf {
+  /** Whether the bill was introduced after the day. */
+  introducedAfter: boolean
+  /** The status code the bill held on the day and when it took it, or null when the record can't say. */
+  status: { status: number; statusDate: string } | null
+  /**
+   * The newest action on or before the day. Null when none is, and absent
+   * when the record can't say what it was.
+   */
+  lastAction?: { date: string; text: string } | null
 }

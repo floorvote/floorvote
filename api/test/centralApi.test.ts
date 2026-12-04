@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { env, createExecutionContext } from 'cloudflare:test'
 import { CentralApi } from '../src/centralApi'
 import { clearDb, stubFetch, seedBill } from './helpers'
+import { getDb } from '../src/db/client'
+import { bills } from '../src/db/schema'
 
 beforeEach(async () => {
   await clearDb()
@@ -62,5 +64,47 @@ describe('CentralApi RPC entrypoint', () => {
     const r = await entry.sendSampleEmail('a@b.com', 'not-a-real-type')
     expect(r.ok).toBe(false)
     expect(r.error).toBe('invalid type')
+  })
+})
+
+// The bill freeze of a dated demo (#1136, lib/demoFreeze.ts), reached over the binding so the instance needs no shared secret.
+describe('CentralApi.demoFreeze()', () => {
+  const central = { TENANT_ID: 'test-org', CENTRAL_API_URL: 'https://central.test', CENTRAL_ADMIN_SECRET: 'test-secret-word' }
+  /** A bill central says was introduced after the date. */
+  const seedLaterBill = async () => {
+    await seedBill({ id: 'bill-later', externalId: 'bill:2', state: 'MI', billNumber: 'HB 2', lastActionDate: '2026-03-10' })
+    return stubFetch(async (url) => url.endsWith('/api/bills/status-as-of')
+      ? new Response(JSON.stringify({ date: '2026-03-06', byId: { '2': { introducedAfter: true, status: null } } }), { status: 200 })
+      : new Response('{}', { status: 200 }))
+  }
+  const stored = () => getDb(env.DB).select({ id: bills.id }).from(bills).all()
+
+  it('freezes the bills of a dated demo', async () => {
+    await seedLaterBill()
+    const entry = new CentralApi(createExecutionContext(), { ...env, ...central, DEMO_MODE: 'true', DEMO_SEED: 'lake-michigan-2026-03' } as any)
+    expect(await entry.demoFreeze()).toMatchObject({ cutoff: '2026-03-06', bills: 1, deleted: 1 })
+    expect(await stored()).toEqual([])
+  })
+
+  it('takes the number of rounds a slice is, and says it is not done while bills are left', async () => {
+    for (let i = 0; i < 100; i++) await seedBill({ id: `bill-${String(i).padStart(3, '0')}`, externalId: `bill:${i + 1}`, state: 'MI', billNumber: `HB ${i + 1}`, lastActionDate: '2026-03-10' })
+    stubFetch(async (url) => url.endsWith('/api/bills/status-as-of')
+      ? new Response(JSON.stringify({ date: '2026-03-06', byId: {} }), { status: 200 })
+      : new Response('{}', { status: 200 }))
+    const entry = new CentralApi(createExecutionContext(), { ...env, ...central, DEMO_MODE: 'true', DEMO_SEED: 'lake-michigan-2026-03' } as any)
+    expect(await entry.demoFreeze({ rounds: 1 })).toMatchObject({ done: false, bills: 90 })
+    expect(await entry.demoFreeze({ rounds: 1 })).toMatchObject({ done: false, bills: 100 })
+    expect(await entry.demoFreeze({ rounds: 1 })).toMatchObject({ done: true, bills: 100 })
+  })
+
+  it.each([
+    ['a normal instance', {}],
+    ['a demo whose seed has no date', { DEMO_MODE: 'true', DEMO_SEED: 'lake-michigan' }],
+  ])('refuses on %s, asks central nothing, and deletes nothing', async (_name, vars) => {
+    const fetchSpy = await seedLaterBill()
+    const entry = new CentralApi(createExecutionContext(), { ...env, ...central, ...vars } as any)
+    await expect(entry.demoFreeze()).rejects.toThrow(/not a dated demo/)
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(await stored()).toEqual([{ id: 'bill-later' }])
   })
 })
