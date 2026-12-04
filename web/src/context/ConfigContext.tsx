@@ -4,6 +4,7 @@ import type { Attribution } from '../../../shared/dataAttribution'
 import type { AttachmentLimits } from '../lib/attachments'
 import { setDemoOffsetDays } from '../lib/time'
 import { applyDemoBootstrap } from '../lib/demoBootstrap'
+import { setDemoDate } from '../lib/calendarGrid'
 
 export interface OperatorConfig {
   name: string
@@ -86,6 +87,7 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
       .then((c) => {
         // Before the state update, so what renders next already reads against the demo's now.
         setDemoOffsetDays(c.demoOffsetDays)
+        setDemoDate(c.demoDate)
         setConfig(c)
       })
       .catch(() => {})
