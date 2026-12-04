@@ -34,21 +34,37 @@ import { useNavPendingCursor } from './hooks/useNavPendingCursor'
 import { UnsavedTextProvider } from './lib/unsavedText'
 import { legalDocs, hasTerms, hasPrivacy } from './lib/legalDocs'
 import { useFocusTrap } from './lib/useFocusTrap'
+import { demoDateOf } from './lib/demoDate'
+import { demoBootstrap } from './lib/demoBootstrap'
+import { DatedDemoNotice } from './components/DatedDemoNotice'
 import { billsListPath } from '../../shared/billFilter'
 import { useState, useRef, useContext, lazy, Suspense } from 'react'
 
-// Exported for App.demoBanner.test.tsx, which pins the "render nothing until
-// config resolves" guard directly against DemoContext/ConfigContext rather
-// than through a full App/router mount.
 // A dated demo can show page data before GET /config answers, and rows memoized then keep a label
 // measured from the real clock. The page remounts once when the demo's offset arrives. The key is
 // 0 on every other instance, so nothing remounts there.
 function DemoClockOutlet() {
   const { config } = useContext(ConfigContext)
-  return <Outlet key={config?.demoOffsetDays ?? 0} />
+  return <Outlet key={config ? (config.demoOffsetDays ?? 0) : (demoBootstrap()?.demoOffsetDays ?? 0)} />
 }
 
+// Exported for App.demoBanner.test.tsx, which pins the "render nothing until
+// config resolves" guard directly against DemoContext/ConfigContext rather
+// than through a full App/router mount.
+//
+// On a dated demo (config carries a demo date, #1132) the slot holds the
+// welcome screen and the permanent marker instead. Every other instance, an
+// undated demo included, gets the dismissible banner below, unchanged.
 export function DemoBanner() {
+  const { demoMode } = useDemo()
+  const { config } = useContext(ConfigContext)
+  // Before /config answers, the page's own demo facts; once it has, only config's.
+  const demoDate = config ? demoDateOf(config) : (demoBootstrap()?.demoDate ?? null)
+  if (demoMode && demoDate) return <DatedDemoNotice demoDate={demoDate} />
+  return <DismissibleDemoBanner />
+}
+
+function DismissibleDemoBanner() {
   const { demoMode } = useDemo()
   const { config } = useContext(ConfigContext)
   const [dismissed, setDismissed] = useState(() => sessionStorage.getItem('demo-banner-dismissed') === 'true')
