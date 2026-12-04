@@ -93,6 +93,7 @@ import { pollForAnalysis, analysisOutcomeMessage, regenerateOutcomeMessage, type
 import { MissingRequiredReason, requiredName, useRequiredSubmit } from '../components/RequiredField'
 import { useCommentsMute, CommentsMuteButton } from '../components/CommentsMuteToggle'
 import { billsListPath } from '../../../shared/billFilter'
+import { chamberLabel } from '../lib/chamberLabel'
 
 function SponsorLink({ name, url, party, bold }: { name: string; url: string | null; party: string | null; bold?: boolean }) {
   // Only an http(s) URL becomes a link, whatever central or the instance API sent.
@@ -2023,13 +2024,13 @@ export function BillDetail() {
         {/* Meta row 1: body · type · related bills · external link */}
         {(() => {
           const derivedBody = bill.body || (/^(HB?|AB?)\s/i.test(bill.billNumber) ? 'H' : /^SB?\s/i.test(bill.billNumber) ? 'S' : null)
-          const chamberLabel = derivedBody === 'A' ? 'Assembly' : derivedBody === 'H' ? 'House' : derivedBody === 'S' ? 'Senate' : derivedBody === 'C' ? 'Council' : derivedBody
+          const bodyName = chamberLabel(derivedBody ?? undefined)
           const typeNoun = bill.billType === 'R' ? 'resolution'
             : bill.billType === 'CR' ? 'concurrent resolution'
             : bill.billType === 'JR' ? 'joint resolution'
             : (!bill.billType || bill.billType === 'B') ? 'bill'
             : bill.billType
-          const bodyLabel = chamberLabel ? `${chamberLabel} ${typeNoun}` : null
+          const bodyLabel = bodyName ? `${bodyName} ${typeNoun}` : null
           const typeLabel = null
           // One line for each kind, identical companions first, whatever labels the legislature used.
           // The header's "Grouped with" line already names the identical bills in the group, so

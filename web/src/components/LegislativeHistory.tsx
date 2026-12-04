@@ -12,6 +12,7 @@ import { color, radius, fontSize, fontWeight } from '../styles/tokens'
 import { httpUrl } from '../../../shared/httpUrl'
 import { groupVotes, type VoteTone } from '../lib/voteWords'
 import { isBillDetailStale, stripDatePrefix, syntheticLatestAction } from '../lib/staleBillDetail'
+import { chamberLabel } from '../lib/chamberLabel'
 
 interface HistoryEntry {
   date: string
@@ -175,14 +176,6 @@ function MeetingVideo({ url, action }: { url?: string; action: string }) {
 export { syntheticLatestAction }
 
 const isUpper = (c?: string) => c === 'S' || c === 'upper'
-
-export const chamberLabel = (c?: string) =>
-  isUpper(c) ? 'Senate'
-  : c === 'H' || c === 'lower' ? 'House'
-  : c === 'A' ? 'Assembly'
-  : c === 'C' ? 'Council'
-  : c === 'J' ? 'Joint'
-  : c ?? ''
 
 const isCouncil = (c?: string) => c === 'C'
 
