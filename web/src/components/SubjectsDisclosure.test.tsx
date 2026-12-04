@@ -92,4 +92,19 @@ describe('SubjectsDisclosure', () => {
       .toHaveAttribute('aria-describedby', expect.any(String))
     expect(screen.getByText(/assigned by the legislature/i)).toBeInTheDocument()
   })
+
+  it('names the state in the trigger tooltip for a state bill', () => {
+    render(
+      <Harness subjects={SUBJECTS} state="UT" defaultOpen={false} onSubjectClick={vi.fn()} />,
+    )
+    expect(screen.getByText('Subject terms assigned by the legislature (UT).')).toBeInTheDocument()
+  })
+
+  it('names Congress, not the legislature, in the trigger tooltip for a federal bill', () => {
+    render(
+      <Harness subjects={SUBJECTS} state="US" defaultOpen={false} onSubjectClick={vi.fn()} />,
+    )
+    expect(screen.getByText('Subject terms assigned by Congress.')).toBeInTheDocument()
+    expect(screen.queryByText(/legislature/i)).not.toBeInTheDocument()
+  })
 })
