@@ -5,6 +5,8 @@ import { getDb } from '../../src/db/client'
 import { associationConfig } from '../../src/db/schema'
 import { demoOffsetDays } from '../../src/lib/demoClock'
 import { DEMO_SEEDS } from '../../src/lib/demoSeeds'
+import { withDemoBootstrap } from '../../src/lib/demoBootstrap'
+import type { Env } from '../../src/types'
 
 // A dated demo (#1139) writes its date, offset, and organization into the app's HTML as <meta>
 // tags so the first render needs no /config. Everything else returns the asset's bytes untouched.
@@ -48,5 +50,12 @@ describe('demo HTML bootstrap meta', () => {
     const b = { ...withAssets(DATED), ASSETS: { fetch: async () => new Response(js, { headers: { 'content-type': 'text/javascript' } }) } as unknown as Fetcher }
     const res = await appFetch('http://x/assets/a.js', {}, b)
     expect(await res.text()).toBe(js)
+  })
+
+  // The tags are a head start, not the source: /config still answers. A failed read must not cost the page.
+  it('serves the page untouched when the organization name cannot be read', async () => {
+    const broken = { ...env, ...DATED, DB: { prepare: () => { throw new Error('D1 is down') } } } as unknown as Env
+    const res = await withDemoBootstrap(new Response(HTML, { headers: { 'content-type': 'text/html' } }), broken)
+    expect(await res.text()).toBe(HTML)
   })
 })

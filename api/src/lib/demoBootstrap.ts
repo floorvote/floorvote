@@ -2,6 +2,7 @@ import { datedDemo } from './demoClock'
 import { readAssociationName } from './associationName'
 import { getDb } from '../db/client'
 import type { Env } from '../types'
+import { errorText } from '../../../shared/errorText'
 
 /**
  * What a dated demo's first render needs before GET /config answers (#1139): the demo date, the
@@ -17,7 +18,14 @@ export const DEMO_META = { date: 'fv-demo-date', offsetDays: 'fv-demo-offset-day
 export async function withDemoBootstrap(res: Response, env: Env): Promise<Response> {
   const dated = datedDemo(env)
   if (!dated || !(res.headers.get('content-type') ?? '').includes('text/html')) return res
-  const org = await readAssociationName(env, getDb(env.DB))
+  // The tags are a head start and GET /config still answers, so a failed read serves the page as it is.
+  let org: string
+  try {
+    org = await readAssociationName(env, getDb(env.DB))
+  } catch (err) {
+    console.error('[demo-bootstrap] organization name unreadable; page served without the tags', errorText(err), err)
+    return res
+  }
   const tag = (name: string, content: string) => `<meta name="${name}" content="${escapeAttr(content)}">`
   const tags = tag(DEMO_META.date, dated.date) + tag(DEMO_META.offsetDays, String(dated.offsetDays)) + tag(DEMO_META.org, org)
   return new HTMLRewriter()
