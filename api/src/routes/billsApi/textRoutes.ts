@@ -15,8 +15,7 @@ export function registerTextRoutes(router: Hono<AppEnv>) {
     const bill = await db.select({ externalId: bills.externalId }).from(bills).where(eq(bills.id, id)).get()
     if (!bill?.externalId) return c.json({ error: 'Text not available' }, 404)
 
-    const path = `/bills/${legacyHandle(bill.externalId)}/text/${docId}`
-    const upstream = await centralFetch(c.env, path)
+    const upstream = await centralFetch(c.env, `/bills/${legacyHandle(bill.externalId)}/text/${docId}`)
 
     if (!upstream.ok) return c.json({ error: 'Text not available' }, 404)
 
