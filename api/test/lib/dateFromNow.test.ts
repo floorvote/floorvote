@@ -103,8 +103,7 @@ const LAKE_MICHIGAN_OFFSETS: Record<string, number> = {
 // March 6, 2026, so 5 is March 11 and -3 is March 3. Each id carries the day it must land on.
 const LAKE_MICHIGAN_2026_03_OFFSETS: Record<string, number> = {
   'lm26-hearing-mi-hb5308-2026-03-11': 5,
-  'lm26-hearing-il-sb4025-2026-03-11': 5, 'lm26-hearing-il-hb5268-2026-03-18': 12,
-  'lm26-hearing-il-hb5268-2026-03-24': 18, 'lm26-hearing-il-hb5268-2026-03-26': 20,
+  'lm26-hearing-il-sb4025-2026-03-11': 5,
   'lm26-hearing-wi-ab131-2026-03-05': -1, 'lm26-hearing-mi-sb0771-2026-03-03': -3,
   'lm26-hearing-wi-sb628-2026-02-19': -15, 'lm26-hearing-wi-ab131-2026-02-18': -16,
   'lm26-hearing-in-sb0006-2026-02-17': -17, 'lm26-hearing-in-sb0006-2026-02-10': -24,

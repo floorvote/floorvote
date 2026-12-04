@@ -183,6 +183,55 @@ describe('detectChanges', () => {
     expect(changes[0].detail).toBe('2026-02-20')
   })
 
+  it('carries the chamber of the new history entry on the action record', () => {
+    const bill = baseBill({
+      history: [
+        ...baseBill().history,
+        { date: '2026-02-20', action: 'Read first time', chamber: 'S', chamber_id: 2, importance: 2 },
+      ],
+    })
+    const changes = detectChanges(baseSnapshot, bill, legiscan)
+    expect(changes).toHaveLength(1)
+    expect(changes[0].changeType).toBe('action_added')
+    expect(changes[0].chamber).toBe('S')
+  })
+
+  it('carries a state-specific chamber code (Assembly) unchanged', () => {
+    const bill = baseBill({
+      history: [
+        ...baseBill().history,
+        { date: '2026-02-20', action: 'Referred to committee', chamber: 'A', chamber_id: 1, importance: 2 },
+      ],
+    })
+    expect(detectChanges(baseSnapshot, bill, legiscan)[0].chamber).toBe('A')
+  })
+
+  it('with several new entries in different chambers, carries the chamber of the entry it reports', () => {
+    const bill = baseBill({
+      history: [
+        ...baseBill().history,
+        { date: '2026-02-15', action: 'Passed House', chamber: 'H', chamber_id: 1, importance: 1 },
+        { date: '2026-02-20', action: 'Received in Senate', chamber: 'S', chamber_id: 2, importance: 2 },
+      ],
+    })
+    const changes = detectChanges(baseSnapshot, bill, legiscan)
+    expect(changes).toHaveLength(1)
+    expect(changes[0].newValue).toBe('Received in Senate')
+    expect(changes[0].chamber).toBe('S')
+  })
+
+  it('leaves the chamber off the record when the history entry has none', () => {
+    const bill = baseBill({
+      history: [
+        ...baseBill().history,
+        { date: '2026-02-20', action: 'Passed committee', chamber: '', chamber_id: 0, importance: 2 },
+      ],
+    })
+    const changes = detectChanges(baseSnapshot, bill, legiscan)
+    expect(changes[0].changeType).toBe('action_added')
+    expect(changes[0].chamber ?? null).toBeNull()
+  })
+
   it('reports only the latest action when multiple new history entries arrive simultaneously', () => {
     // snapshot has seen 3 entries
     const snapshot = { ...baseSnapshot, latestHistoryCount: 3 }

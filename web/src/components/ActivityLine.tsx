@@ -12,7 +12,7 @@ import { PrioritySquare } from './PrioritySquare'
 type Options = {
   /** What the page calls the position, in a sentence about it ("association position"). */
   positionLabel?: string
-  /** Something to show after a change's date, such as the badge of the companion bill it was made on. */
+  /** Something to show just before a change's date, in the line's right-hand cluster, such as the badge of the companion bill it was made on. */
   renderBill?: (event: FieldChangeEvent) => ReactNode
 }
 
@@ -55,12 +55,16 @@ export function ActivityLine({ event, positionLabel, renderBill, style }: { even
   return (
     <div role="note" style={{ ...THREAD_LINE_STYLE, ...style }}>
       <ChangeIcon icon={userEventIcon(ICON_TYPE[event.field], iconMetadata(event))} />
-      <span>
+      <span style={{ flex: 1, minWidth: 0 }}>
         {sentence.startsWith(who)
           ? <><span style={{ fontWeight: fontWeight.semibold, color: color.textSecondary }}>{who}</span>{sentence.slice(who.length)}</>
           : sentence}
-        {date && <><span aria-hidden="true"> · </span><time dateTime={new Date(dbTsToEpoch(event.createdAt)).toISOString()}>{date}</time></>}
-        {bill && <span style={{ marginLeft: 6 }}>{bill}</span>}
+      </span>
+      {/* The right-hand cluster: the companion bill's mark, if any, then the date, so the mark's place does not
+          depend on how long the sentence is. */}
+      <span data-testid="activity-line-right" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+        {bill}
+        {date && <time dateTime={new Date(dbTsToEpoch(event.createdAt)).toISOString()}>{date}</time>}
       </span>
     </div>
   )
