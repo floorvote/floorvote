@@ -3,6 +3,7 @@ import { billTenants, tenants } from '../db/schema'
 import { deliverBatchToTenant } from './tenantDelivery'
 import { toHandle } from './billHandle'
 import type { Db, Env, NotificationMessage } from '../types'
+import { errorText } from '../../../shared/errorText'
 
 export interface ResendResult {
   /** Bills sent per tenant. */
@@ -43,7 +44,7 @@ export async function resendBills(env: Env, db: Db, billIds: number[]): Promise<
       if (outcome === 'dropped') result.dropped.push(tenantId)
       else result.queued[tenantId] = bodies.length
     } catch (e) {
-      console.error(`[resend-bills] send to ${tenantId} failed`, e)
+      console.error(`[resend-bills] send to ${tenantId} failed`, errorText(e), e)
       result.failed.push(tenantId)
     }
   }
