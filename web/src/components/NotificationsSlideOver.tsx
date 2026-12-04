@@ -8,6 +8,7 @@ import { useNotifications, type NotificationItem, type ReactionNotification } fr
 import { useDemo } from '../context/DemoContext'
 import { isUnreadForDemo, readNotificationIds, markNotificationsRead } from '../lib/demoReadState'
 import { billUrl } from '../lib/sessionSlug'
+import { relativeTime, absoluteTime } from '../lib/time'
 import { TOOLTIP_STYLE, tooltipPositionBelow } from '../lib/chipStyles'
 import { BillBadge } from './BillBadge'
 import { DraftChip } from './DraftChip'
@@ -76,17 +77,6 @@ type RoleTooltip = {
   anchorRect: DOMRect
   members: Array<{ name: string; title: string | null }>
 } | null
-
-function relativeTime(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime()
-  const mins = Math.floor(diff / 60_000)
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins}m ago`
-  const hrs = Math.floor(mins / 60)
-  if (hrs < 24) return `${hrs}h ago`
-  const days = Math.floor(hrs / 24)
-  return `${days}d ago`
-}
 
 interface Props {
   onClose: () => void
@@ -542,7 +532,7 @@ function RowFrame({
         <div style={{ fontSize: fontSize.sm, color: color.textSecondary, minWidth: 0 }}>
           {headline}
         </div>
-        <span style={{ fontSize: fontSize.sm, color: color.textMuted, flexShrink: 0 }}>{relativeTime(m.createdAt)}</span>
+        <span title={absoluteTime(m.createdAt)} style={{ fontSize: fontSize.sm, color: color.textMuted, flexShrink: 0 }}>{relativeTime(m.createdAt)}</span>
       </div>
 
       {/* The comment is the primary content — it's what you opened the

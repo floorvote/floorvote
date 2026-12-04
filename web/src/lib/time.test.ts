@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { feedTsToEpoch, isUnreadItem, relativeTime, absoluteTime } from './time'
 
 describe('feedTsToEpoch', () => {
@@ -72,5 +72,41 @@ describe('relativeTime / absoluteTime mixed-format invariance', () => {
     const space = '2026-06-06 14:00:00'
     const iso = '2026-06-06T14:00:00.000Z'
     expect(absoluteTime(space)).toBe(absoluteTime(iso))
+  })
+})
+
+describe('relativeTime: plain dates from seven days on', () => {
+  const NOW = new Date(2026, 2, 6, 12, 0, 0) // local noon, March 6, 2026
+  const ago = (ms: number) => new Date(NOW.getTime() - ms).toISOString()
+  const MIN = 60_000
+  const HOUR = 60 * MIN
+  const DAY = 24 * HOUR
+
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(NOW) })
+  afterEach(() => vi.useRealTimers())
+
+  it('keeps the existing outputs under a week', () => {
+    expect(relativeTime(ago(MIN / 2))).toBe('Just now')
+    expect(relativeTime(ago(12 * MIN))).toBe('12m ago')
+    expect(relativeTime(ago(5 * HOUR))).toBe('5h ago')
+    expect(relativeTime(ago(DAY))).toBe('Yesterday')
+    expect(relativeTime(ago(3 * DAY))).toBe('3d ago')
+  })
+
+  it('still says "6d ago" at six days', () => {
+    expect(relativeTime(ago(6 * DAY))).toBe('6d ago')
+  })
+
+  it('shows a short date with no year at seven days in the current year', () => {
+    expect(relativeTime(ago(7 * DAY))).toBe('Feb 27')
+    expect(relativeTime(ago(30 * DAY))).toBe('Feb 4')
+  })
+
+  it('shows the year for an earlier year', () => {
+    expect(relativeTime(new Date(2025, 9, 14, 12).toISOString())).toBe('Oct 14, 2025')
+  })
+
+  it("reads the date in the viewer's local time zone", () => {
+    expect(relativeTime(new Date(2026, 0, 5, 23, 30).toISOString())).toBe('Jan 5')
   })
 })

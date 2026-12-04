@@ -1,17 +1,26 @@
 import { dbTsToEpoch } from '../../../shared/time'
+import { formatShortMonthDay, formatShortMonthDayYear } from './calendarDate'
 
 // Re-export under the historical name so existing importers
 // (FeedUnreadContext, time.test.ts) are untouched.
 export const feedTsToEpoch = dbTsToEpoch
 
+// Minutes, hours, "Yesterday", and days through six days; from seven days on a
+// plain date ("Oct 14", with the year when it is not the current one), in the
+// viewer's time zone. Hover text (absoluteTime) keeps the full date and time.
+const PLAIN_DATE_FROM_DAYS = 7
+
 export function relativeTime(iso: string): string {
-  const ms = Date.now() - dbTsToEpoch(iso)
-  const minutes = Math.floor(ms / 60000)
+  const epoch = dbTsToEpoch(iso)
+  const minutes = Math.floor((Date.now() - epoch) / 60000)
   if (minutes < 60) return minutes <= 1 ? 'Just now' : `${minutes}m ago`
   const hours = Math.floor(minutes / 60)
   if (hours < 24) return `${hours}h ago`
   const days = Math.floor(hours / 24)
-  return days === 1 ? 'Yesterday' : `${days}d ago`
+  if (days === 1) return 'Yesterday'
+  if (days < PLAIN_DATE_FROM_DAYS) return `${days}d ago`
+  const sameYear = new Date(epoch).getFullYear() === new Date().getFullYear()
+  return sameYear ? formatShortMonthDay(iso) : formatShortMonthDayYear(iso)
 }
 
 // A feed item (row) is "unread" — and gets a blue dot — when it happened after

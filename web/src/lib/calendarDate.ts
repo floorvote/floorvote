@@ -46,6 +46,15 @@ export function formatShortMonthDay(dbTs: string): string {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
+// "Oct 14, 2025" — the short month, day, and year of a database timestamp
+// (either UTC shape), in the viewer's time zone. For a relative time old enough
+// to read as a date, when it is not in the current year.
+export function formatShortMonthDayYear(dbTs: string): string {
+  const d = new Date(dbTsToEpoch(dbTs))
+  if (isNaN(d.getTime())) return ''
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
 // "October 11" — the full month and day of a database timestamp (either UTC
 // shape), in the viewer's time zone. For prose such as a comment thread's
 // grouping line.
