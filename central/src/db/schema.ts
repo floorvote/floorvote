@@ -443,6 +443,18 @@ export const adminSessions = sqliteTable('admin_sessions', {
   index('idx_admin_sessions_token').on(t.tokenHash),
 ])
 
+/**
+ * Bills whose child rows migration 0053 (or scripts/dedupe-seed-child-rows.ts --apply)
+ * repaired, waiting for the hourly job to send them to the tenants that track them
+ * (cron/pending-resends.ts). A row is deleted once sent.
+ */
+export const pendingBillResends = sqliteTable('pending_bill_resends', {
+  billId:   integer('bill_id').primaryKey(),
+  queuedAt: text('queued_at').notNull().default(sql`(datetime('now'))`),
+  /** Runs that could not send it. The job takes the fewest first, so a bill that keeps failing never starves the rest. */
+  attempts: integer('attempts').notNull().default(0),
+})
+
 export const superadminProfiles = sqliteTable('superadmin_profiles', {
   email:     text('email').primaryKey(),
   name:      text('name').notNull().default(''),

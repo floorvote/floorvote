@@ -7,6 +7,7 @@ import { assignSessionSlugs } from './lib/sessionSlugs'
 import { isSnapshotProvider, runHourlySnapshotSync, snapshotJobName } from './cron/sync-snapshots'
 import { bodyEventJobName, runBodyEventJob } from './cron/body-events'
 import { queueMissingTexts } from './cron/missing-texts'
+import { runPendingResends } from './cron/pending-resends'
 import { PROVIDERS } from './providers'
 import { checkVoteDatasets, VOTE_DATASET_CHECK_HOUR_ET } from './cron/vote-datasets'
 import { getCurrentEtHour } from './lib/sync-schedule'
@@ -124,6 +125,8 @@ export default {
     }
     // Texts an ingest wrote but died before downloading (cron/missing-texts.ts).
     ctx.waitUntil(runJob(env, 'missing-texts', () => queueMissingTexts(env, db)))
+    // Bills a repair of central's child rows recorded (migration 0053): tenants re-read them (cron/pending-resends.ts).
+    ctx.waitUntil(runJob(env, 'pending-resends', () => runPendingResends(env, db)))
     if (getCurrentEtHour() === VOTE_DATASET_CHECK_HOUR_ET) {
       ctx.waitUntil(runJob(env, 'vote-datasets', () => checkVoteDatasets(env, db)))
     }

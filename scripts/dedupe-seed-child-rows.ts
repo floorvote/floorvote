@@ -3,9 +3,10 @@
  * Report on, and optionally repair, the doubled child rows an old bulk seed left
  * in central (#1163). Dry run by default: it reads, prints the bills and row
  * counts, and writes nothing. `--apply` deletes the seed-id copies that match an
- * ingest row (see lib/dedupe-seed-child-rows.ts). Safe to run again. Central
- * migration 0053 does the same deletes on deploy, so run this first when you want
- * the list of bills, which a migration can't give.
+ * ingest row and records the repaired bills in pending_bill_resends, which central's
+ * hourly job sends to tenants (see lib/dedupe-seed-child-rows.ts). Safe to run again.
+ * Central migration 0053 does the same on deploy, so a deploy is all a hoster needs.
+ * This is the optional dry-run preview, and a manual repair.
  *
  *   # Run from the repo root, with the Cloudflare token for the account that holds the central D1.
  *   npx tsx scripts/dedupe-seed-child-rows.ts --db-name <d1 name> --env <wrangler env> --remote --ids-out ids.json
@@ -13,9 +14,8 @@
  *   (cd central && npx wrangler d1 time-travel info <d1 name> --env <wrangler env>)
  *   npx tsx scripts/dedupe-seed-child-rows.ts --db-name <d1 name> --env <wrangler env> --remote --apply --ids-out ids.json
  *
- * `--ids-out <file>` writes `{"billIds":[...]}` for the repaired bills, which is
- * the body of the call that makes tenants re-read them (they only re-read a bill
- * when central sends it):
+ * `--ids-out <file>` writes `{"billIds":[...]}` for the listed bills, the body of
+ * a manual resend (an `--apply` already queues them for the hourly job):
  *
  *   curl -X POST "$CENTRAL/api/admin/resend-bills" -H "x-admin-secret: $ADMIN_SECRET" \
  *     -H "content-type: application/json" -d @ids.json

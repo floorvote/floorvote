@@ -17,9 +17,10 @@
 // (central/src/lib/billCalendar.ts), seed-id and UUID rows coexist legitimately,
 // so the id scheme says nothing about a duplicate there.
 //
-// This script only writes central's child rows. Tenants hold their own copy of a
-// bill's history, so the repaired bill ids go to POST /admin/resend-bills
-// afterwards. The SQL is plain SQLite with no values computed by the app, so it
+// Tenants hold their own copy of a bill's history, so each repaired bill is also
+// recorded in pending_bill_resends, which central's hourly job drains
+// (cron/pending-resends.ts). POST /admin/resend-bills stays for a manual resend.
+// The SQL is plain SQLite with no values computed by the app, so it
 // would also run as a migration.
 //
 // Pure SQL builders over an injected database, so tests run them on SQLite and
@@ -81,8 +82,23 @@ export function planQueries(): string[] {
   ])
 }
 
+const PENDING_TABLE = `CREATE TABLE IF NOT EXISTS pending_bill_resends (
+  bill_id   INTEGER PRIMARY KEY,
+  queued_at TEXT NOT NULL DEFAULT (datetime('now')),
+  attempts  INTEGER NOT NULL DEFAULT 0
+);`
+
+/**
+ * The repair: the pending-resend table, then each repaired bill recorded in it (while the
+ * rows that make it repairable still exist), then the deletes. Central's hourly job
+ * (cron/pending-resends.ts) sends the recorded bills to the tenants that track them.
+ */
 export function repairStatements(): string[] {
-  return REPAIRED_TABLES.map(t => `DELETE FROM ${t} WHERE ${deletable(t)};`)
+  return [
+    PENDING_TABLE,
+    ...REPAIRED_TABLES.map(t => `INSERT OR IGNORE INTO pending_bill_resends (bill_id) SELECT DISTINCT bill_id FROM ${t} WHERE ${deletable(t)};`),
+    ...REPAIRED_TABLES.map(t => `DELETE FROM ${t} WHERE ${deletable(t)};`),
+  ]
 }
 
 // No semicolons in the header: a migration runner may split on them.
@@ -103,8 +119,9 @@ const MIGRATION_HEADER = `-- Remove the doubled child rows an old bulk seed left
 -- finds nothing. bill_calendar is not repaired, its rows legitimately coexist.
 --
 -- Tenants keep their own copy of a bill's history and re-read it only when central
--- sends the bill. After deploying, call POST /admin/resend-bills once per central
--- with the bill ids scripts/dedupe-seed-child-rows.ts lists (see the upgrade notes).
+-- sends the bill. So before deleting, each repaired bill is recorded in
+-- pending_bill_resends, and central's hourly job sends those bills to the tenants
+-- that track them and clears the rows. Nothing else needs doing after a deploy.
 -- Generated from scripts/lib/dedupe-seed-child-rows.ts, and a test keeps them equal.
 `
 

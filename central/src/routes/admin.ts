@@ -22,6 +22,7 @@ import { providerContext } from '../lib/providerContext'
 import type { BillMessage, Env, IngestorMessage, NotificationMessage } from '../types'
 import { getTenantQueue } from '../lib/tenantQueue'
 import { deliverBatchToTenant } from '../lib/tenantDelivery'
+import { resendBills } from '../lib/resendBills'
 import { queuesRestEnabled } from '../lib/queuesRest'
 import { guardCallerTenantParam } from '../lib/callerTenant'
 import { parseHandle, toHandle } from '../lib/billHandle'
@@ -660,7 +661,9 @@ adminRoutes.post('/refresh-metadata/:tenantId', async (c) => {
 // copy of each, so history, sponsors, and the other fields follow a repair of central's
 // rows (scripts/dedupe-seed-child-rows.ts). The message carries no match type, so the
 // tenant keeps the one it has. No provider calls, no AI runs. Bills no tenant links are
-// skipped. A tenant with no delivery path is named in `dropped`; the others still get theirs.
+// skipped. A tenant with no delivery path is named in `dropped`, and one whose send threw in
+// `failed`; the others still get theirs. Central's hourly job sends the bills a repair recorded the
+// same way (cron/pending-resends.ts), so this is for a manual resend.
 const RESEND_BILLS_MAX = 5000
 adminRoutes.post('/resend-bills', async (c) => {
   const raw = (await c.req.json().catch(() => null)) as { billIds?: unknown } | null
@@ -670,31 +673,12 @@ adminRoutes.post('/resend-bills', async (c) => {
     return c.json({ error: `billIds must be 1 to ${RESEND_BILLS_MAX} positive integers` }, 400)
   }
   const billIds = [...new Set(ids as number[])]
-  const db = drizzle(c.env.DB, { schema })
-
-  const byTenant = new Map<string, { queueId: string | null; billIds: number[] }>()
-  for (let i = 0; i < billIds.length; i += 90) {
-    const rows = await db.select({ billId: billTenants.billId, tenantId: billTenants.tenantId, queueId: tenants.queueId })
-      .from(billTenants)
-      .innerJoin(tenants, eq(tenants.tenantId, billTenants.tenantId))
-      .where(inArray(billTenants.billId, billIds.slice(i, i + 90)))
-      .all()
-    for (const r of rows) {
-      const t = byTenant.get(r.tenantId) ?? { queueId: r.queueId ?? null, billIds: [] }
-      t.billIds.push(r.billId)
-      byTenant.set(r.tenantId, t)
-    }
-  }
-
-  const queued: Record<string, number> = {}
-  const dropped: string[] = []
-  for (const [tenantId, t] of [...byTenant].sort(([a], [b]) => a.localeCompare(b))) {
-    const bodies = t.billIds.map(id => ({ tenantId, billId: toHandle(id), metadataOnly: true } as NotificationMessage))
-    const outcome = await deliverBatchToTenant(c.env, tenantId, t.queueId, bodies)
-    if (outcome === 'dropped') dropped.push(tenantId)
-    else queued[tenantId] = bodies.length
-  }
-  return c.json({ ok: true, bills: billIds.length, queued, ...(dropped.length > 0 ? { dropped } : {}) })
+  const r = await resendBills(c.env, drizzle(c.env.DB, { schema }), billIds)
+  return c.json({
+    ok: true, bills: billIds.length, queued: r.queued,
+    ...(r.dropped.length > 0 ? { dropped: r.dropped } : {}),
+    ...(r.failed.length > 0 ? { failed: r.failed } : {}),
+  })
 })
 
 // POST /admin/backfill-stub-actions/:tenantId
