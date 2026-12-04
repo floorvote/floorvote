@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { applyDemoBootstrap } from './demoBootstrap'
 import { setDemoDate, todayIso } from './calendarGrid'
 import { setDemoOffsetDays } from './time'
+import { epochToLocalDay } from '../../../shared/time'
 
 const tag = (name: string, content: string) => {
   const m = document.createElement('meta')
@@ -26,6 +27,6 @@ describe('applyDemoBootstrap and the calendar', () => {
 
   it('leaves today alone on a page with no tags', () => {
     applyDemoBootstrap()
-    expect(todayIso()).not.toBe('2026-03-06')
+    expect(todayIso()).toBe(epochToLocalDay(Date.now()))
   })
 })
