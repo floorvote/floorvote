@@ -1648,7 +1648,8 @@ export function BillDetail() {
   const hearingRows = groupedRows(bill.calendar, bill.billNumber, groupSupp, groupSupp?.calendar)
   const documentRows = groupedRows(bill.supplements, bill.billNumber, groupSupp, groupSupp?.supplements).filter(r => r.row.stateLink || r.row.url)
   const hasAmendments = amendmentRows.length > 0
-  const hasActions = !!bill.lastAction
+  // The same condition that renders the Actions section below.
+  const hasActions = !!(bill.lastAction || (bill.groupActions?.length ?? 0) > 0 || (bill.groupSupplements?.votes.length ?? 0) > 0 || (bill.groupActionSources ?? []).some(s => s.lastAction && s.lastActionDate))
   const hasHearings = hearingRows.length > 0
   const hasDocuments = documentRows.length > 0
   // An untriaged new match is an amber state of the priority control. This page
@@ -3059,7 +3060,7 @@ export function BillDetail() {
         })()}
 
         {/* Actions collapsible */}
-        {(bill.lastAction || (bill.groupActions?.length ?? 0) > 0 || (bill.groupSupplements?.votes.length ?? 0) > 0 || (bill.groupActionSources ?? []).some(s => s.lastAction && s.lastActionDate)) && (() => {
+        {hasActions && (() => {
           // On a grouped page the panel reads across the group (#1156): the group's actions, each tagged with its bill.
           const group = bill.groupActions && bill.groupActionSources
             ? { pageBillId: bill.id, actions: bill.groupActions, sources: bill.groupActionSources, votes: bill.groupSupplements?.votes }
@@ -3119,7 +3120,7 @@ export function BillDetail() {
                   : { color: color.billBadgeNavy, background: color.bgInfo }
                 return (
                   <TabularRow
-                    key={entry.eventHash || `hearing-${i}`}
+                    key={`${billNumber ?? ''}-${entry.eventHash || `hearing-${i}`}`}
                     badge={billNumber !== null ? <BillBadge billNumber={billNumber} mini /> : undefined}
                     showTopBorder={i > 0}
                     opacity={isPast ? 0.5 : 1}

@@ -60,7 +60,10 @@ export async function loadCompanionSupplements<R, V>(
     out.amendments.push(...tag(rich?.amendments, c))
     out.supplements.push(...tag(rich?.supplements, c))
     out.calendar.push(...tag(demo ? demoCalendars[i] : rich?.calendar, c))
-    if (Array.isArray(rich?.votes)) out.votes.push(...tag<V>(shapeVotes(rich.votes), c))
+    // One companion's malformed roll call drops that companion's votes, not the others'.
+    try {
+      if (Array.isArray(rich?.votes)) out.votes.push(...tag<V>(shapeVotes(rich.votes), c))
+    } catch { /* leave this companion's votes out */ }
   })
   return out
 }

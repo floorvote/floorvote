@@ -268,6 +268,28 @@ describe('the Hearings panel of a grouped bill page', () => {
   })
 })
 
+describe('fix round 1', () => {
+  it('renders both rows when the page and a companion share a hearing hash, each with its own badge', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderBillDetail({ ...GROUPED, calendar: [hearing('same', '2026-04-01', 'Shared agenda item')], groupSupplements: { ...GROUPED.groupSupplements, calendar: [tag(hearing('same', '2026-04-01', 'Shared agenda item'), 'b2', 'SB 2')] } })
+    await screen.findAllByText('Shared agenda item')
+    expect(within(section('section-hearings')).getAllByTestId('tabular-row')).toHaveLength(2)
+    expect(within(section('section-hearings')).getAllByTestId('tabular-row-badge').map(b => b.textContent)).toEqual(['AB 1', 'SB 2'])
+    expect(errors.mock.calls.flat().join(' ')).not.toContain('same key')
+  })
+
+  it('draws the next section’s top rule when only a companion has actions', async () => {
+    renderBillDetail({
+      ...GROUPED, amendments: [], supplements: [], lastAction: null, lastActionDate: null, history: [],
+      groupActions: [{ billId: 'b2', billNumber: 'SB 2', date: '2026-03-01', action: 'Third reading', chamber: 'S' }],
+      groupActionSources: [{ billId: '42', billNumber: 'AB 1', lastAction: null, lastActionDate: null }, { billId: 'b2', billNumber: 'SB 2', lastAction: 'Third reading', lastActionDate: '2026-03-01' }],
+      groupSupplements: { ...GROUPED.groupSupplements, amendments: [], supplements: [] },
+    })
+    await screen.findByText('Third reading')
+    expect(section('section-hearings').getAttribute('style')).toMatch(/border-top/)
+  })
+})
+
 describe('the Documents panel of a grouped bill page', () => {
   it('lists both bills’ documents with badges, undated last, page first on a tie', async () => {
     renderBillDetail(GROUPED)

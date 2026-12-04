@@ -173,9 +173,12 @@ export async function buildBillDetail(
   // A page in no group fetches nothing extra. The read never rejects: a failure leaves the companions' rows out.
   const groupBillsPromise = loadGroupBills(db, billId)
   const companionRowsPromise = groupBillsPromise
-    .then(gb => gb.length > 1
-      ? loadCompanionSupplements(db, env, gb.filter(g => g.billId !== billId), shapeVoteSummary)
-      : null)
+    .then(async gb => {
+      if (gb.length <= 1) return null
+      // A failed read still marks the page as grouped, with no companion rows, so its panels keep their badges.
+      try { return await loadCompanionSupplements(db, env, gb.filter(g => g.billId !== billId), shapeVoteSummary) }
+      catch { return { amendments: [], calendar: [], supplements: [], votes: [] } }
+    })
     .catch(() => null)
   let centralRich: CentralBillRich | null = null
   if (isHandle(bill.externalId)) {

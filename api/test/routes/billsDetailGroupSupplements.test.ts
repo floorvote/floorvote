@@ -238,4 +238,16 @@ describe('buildBillDetail — group-wide amendments, hearings, documents, and vo
     expect(supp(d).amendments.map(x => x.billNumber)).toEqual(['SB 2'])
     expect(d.amendments).toEqual([])
   })
+
+  it('drops only the companion whose roll call is malformed', async () => {
+    await seed('a', 'AB 1', { groupKey: 'a' })
+    await seed('b', 'SB 2', { groupKey: 'a' })
+    await seed('c', 'SB 3', { groupKey: 'a' })
+    stubCentral({
+      102: () => new Response(JSON.stringify({ ...centralBody(102), votes: [{ id: 'bad', motionText: 'x', date: '2026-01-01', result: 'pass', chamber: 'S' }] }), { status: 200 }),
+    })
+    const d = await detailOf('a')
+    expect(supp(d).amendments.map(x => x.billNumber).sort()).toEqual(['SB 2', 'SB 3'])
+    expect(supp(d).votes.map(x => x.billNumber)).toEqual(['SB 3'])
+  })
 })
