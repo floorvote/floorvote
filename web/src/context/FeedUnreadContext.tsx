@@ -141,8 +141,17 @@ export function FeedUnreadProvider({ children }: { children: ReactNode }) {
     // The demo's now on a dated demo, as the server stores it (lib/time.ts).
     // On a dated demo the server's now is never earlier than the newest seeded row, which can be later in
     // the day than the visitor's clock; the page's copy matches it, or the dot would relight.
+    // The first Feed visit marks seen before the 20s poll has landed, so ask for the newest event once.
+    let newest = latestEventAt
+    if (perBrowserRef.current && isDatedDemo() && newest === null) {
+      try {
+        newest = (await apiFetch<FeedPollResponse>('/feed?page=1&limit=1')).latestEventAt
+      } catch {
+        // best-effort; the clock alone is still a usable marker
+      }
+    }
     const clock = displayNowIso()
-    const now = isDatedDemo() && latestEventAt !== null && feedTsToEpoch(latestEventAt) > feedTsToEpoch(clock) ? latestEventAt : clock
+    const now = isDatedDemo() && newest !== null && feedTsToEpoch(newest) > feedTsToEpoch(clock) ? newest : clock
     if (perBrowserRef.current) {
       // Skip the request: it would only write the shared demo-user row. The marker
       // carries the demo's clock, so it compares with the feed's dated rows.
