@@ -334,6 +334,33 @@ describe('lake-michigan derived feed events', () => {
     }
   })
 
+  it('names the chamber on the action records of bills that crossed chambers', () => {
+    // Each entry: the event, and the chamber every action in it happened in. A bill's
+    // actions move from its origin chamber to the other, so the feed line says where.
+    const chambers: Record<string, string> = {
+      'lm-fe-u-mi-hb4427-1': 'H', 'lm-fe-u-mi-hb4427-2': 'S',
+      'lm-fe-u-mi-hb5308-1': 'H', 'lm-fe-u-mi-hb5308-2': 'S',
+      'lm-fe-r-us-sb528-1': 'S', 'lm-fe-r-us-sb528-2': 'H',
+      'lm-fe-u-in-sb0006-1': 'H', 'lm-fe-u-in-sb0006-2': 'S',
+    }
+    const all = [...LM_BILL_UPDATED_EVENTS, ...LM_RECENT_ACTIVITY_EVENTS]
+    for (const [id, chamber] of Object.entries(chambers)) {
+      const e = all.find(x => x.id === id)
+      expect(e, `${id} exists`).toBeDefined()
+      const actions = (e!.metadata as { changes: Array<{ changeType: string; chamber?: string }> }).changes.filter(c => c.changeType === 'action_added')
+      expect(actions.length, `${id} has actions`).toBeGreaterThan(0)
+      for (const a of actions) expect(a.chamber, `${id} action chamber`).toBe(chamber)
+    }
+  })
+
+  it('leaves chamber off every change that is not a new action', () => {
+    for (const e of s.feedEvents.filter(x => x.type === 'bill_updated')) {
+      for (const c of (e.metadata as { changes: Array<{ changeType: string; chamber?: string }> }).changes) {
+        if (c.changeType !== 'action_added') expect(c.chamber, `${e.id} ${c.changeType}`).toBeUndefined()
+      }
+    }
+  })
+
   it('uses only real change types and never fabricates a hearing notice as one', () => {
     // Hearing details ride on hearing_added rows, which is what the calendar
     // reconciler emits. A bill_updated change claiming a hearing notice would be a
