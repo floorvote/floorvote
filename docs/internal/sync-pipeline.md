@@ -617,6 +617,8 @@ Each tenant has its own queue (`floorvote-{id}-queue`). Messages come from three
 2. **Cron's full pass directly** — `stubOnly` messages for monitoring-only bills whose masterlist row changed.
 3. **Admin endpoints** — `reprocess`, `refresh-stubs`, `refresh-metadata`. Bypass the ingestor.
 
+**Doubled child rows from an old seed (#1163).** Before #969 the bulk seed wrote a bill's history, sponsors, same-as/similar links, subjects, and referrals under `<bill_id>-…` ids beside the ingest's UUID rows. `scripts/dedupe-seed-child-rows.ts` repairs a central: for each bill holding both id schemes in one of those tables it deletes the seed-id rows and sets the bill's `updated_at`, the version tenants compare. It is a dry run unless given `--apply`, and a second run finds nothing. A bill with only one scheme is never touched. Tenants store the repaired children the next time central delivers the bill, so run `POST /admin/refresh-metadata/:tenantId` (matched bills) and `POST /admin/refresh-stubs/:tenantId` (monitored bills) for each tenant after an apply. Neither costs a provider call or an AI run.
+
 ---
 
 ## Phase 3b — Tenant consumer (`api/src/queue/processor.ts`)
