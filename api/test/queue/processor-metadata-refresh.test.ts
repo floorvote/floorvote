@@ -183,6 +183,40 @@ describe('a metadata refresh leaves the stored provider version alone', () => {
   })
 })
 
+describe('a metadata refresh after central repaired a bill\'s doubled history (#1163)', () => {
+  const twice = (a: ReturnType<typeof centralBill>['actions']) => [...a, ...a]
+
+  it('replaces the stored history of a bill that was analyzed and is no longer matched', async () => {
+    const once = centralBill().actions
+    centralServes(centralBill({ actions: twice(once) }))
+    await deliver(regular)
+    await getDb(env.DB).update(bills).set({ matchType: null }).where(eq(bills.externalId, BILL_ID))
+    const analyzed = (await row())!
+    expect(analyzed.aiProcessedAt).not.toBeNull()
+    expect(JSON.parse(analyzed.history!)).toHaveLength(2)
+
+    centralServes(centralBill({ actions: once }))
+    await deliver(refresh)
+    const after = (await row())!
+    expect(JSON.parse(after.history!)).toHaveLength(1)
+    // Still unmatched, still analyzed, no model call.
+    expect(after.matchType).toBeNull()
+    expect(after.aiProcessedAt).toBe(analyzed.aiProcessedAt)
+    expect(await analysisCalls()).toBe(1)
+  })
+
+  it('replaces the stored history of a matched bill too, and keeps its match type', async () => {
+    const once = centralBill().actions
+    centralServes(centralBill({ actions: twice(once) }))
+    await deliver({ ...regular, matchType: 'keyword' })
+    centralServes(centralBill({ actions: once }))
+    await deliver(refresh)
+    const after = (await row())!
+    expect(JSON.parse(after.history!)).toHaveLength(1)
+    expect(after.matchType).toBe('keyword')
+  })
+})
+
 describe('the regular delivery after a metadata refresh', () => {
   it('runs the full path and re-analyzes when the text changed while the refresh was draining', async () => {
     centralServes(centralBill({ updatedAt: V1, textHash: 'hash-one' }))
