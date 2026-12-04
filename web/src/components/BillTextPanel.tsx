@@ -80,6 +80,18 @@ const isPdfRequest = (r: PassageRequest): r is PdfPageRequest => r.quote !== und
  */
 export type DocumentRequest = { key: number; billId: string; billNumber: string | null; document: ClaimDocument }
 
+/**
+ * What the link to a text's official page says. A federal text is on Congress.gov or
+ * GovInfo, which no reader calls "the legislature"; every other site keeps the general words.
+ */
+export function sourceSiteLabel(link: string): string {
+  let host = ''
+  try { host = new URL(link).hostname } catch { /* not a URL: the general words */ }
+  if (host === 'congress.gov' || host.endsWith('.congress.gov')) return 'View on Congress.gov'
+  if (host === 'govinfo.gov' || host.endsWith('.govinfo.gov')) return 'View on GovInfo'
+  return 'View on legislature'
+}
+
 interface BillTextPanelProps {
   billId: string
   texts: TextVersion[]
@@ -544,7 +556,7 @@ export function BillTextPanel({ billId, texts, externalOpen, requestedDocId, req
               </a>
               {selectedVersion?.stateLink && (
                 <a href={selectedVersion.stateLink} target="_blank" rel="noreferrer" className="blue-link" style={{ fontSize: fontSize.sm }}>
-                  View on legislature <ExternalLinkIcon size={14} />
+                  {sourceSiteLabel(selectedVersion.stateLink)} <ExternalLinkIcon size={14} />
                 </a>
               )}
             </div>
@@ -595,7 +607,7 @@ export function BillTextPanel({ billId, texts, externalOpen, requestedDocId, req
                     {!loadFailed && selectedVersion?.stateLink && <span style={{ color: color.borderStrong }}>·</span>}
                     {selectedVersion?.stateLink && (
                       <a href={selectedVersion.stateLink} target="_blank" rel="noreferrer" className="blue-link" style={{ fontSize: fontSize.sm }}>
-                        View on legislature <ExternalLinkIcon size={14} />
+                        {sourceSiteLabel(selectedVersion.stateLink)} <ExternalLinkIcon size={14} />
                       </a>
                     )}
                   </>
@@ -677,7 +689,7 @@ export function BillTextPanel({ billId, texts, externalOpen, requestedDocId, req
                     {!loadFailed && selectedVersion?.stateLink && <span style={{ color: color.borderStrong }}>·</span>}
                     {selectedVersion?.stateLink && (
                       <a href={selectedVersion.stateLink} target="_blank" rel="noreferrer" className="blue-link" style={{ fontSize: fontSize.sm }}>
-                        View on legislature <ExternalLinkIcon size={14} />
+                        {sourceSiteLabel(selectedVersion.stateLink)} <ExternalLinkIcon size={14} />
                       </a>
                     )}
                     {(!loadFailed || selectedVersion?.stateLink) && selectedVersion?.altStateLink && <span style={{ color: color.borderStrong }}>·</span>}
