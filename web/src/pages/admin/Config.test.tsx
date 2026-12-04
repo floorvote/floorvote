@@ -1429,3 +1429,20 @@ describe('Config — live keyword match summary', () => {
     })
   })
 })
+
+describe('Config — "Saved" flag timers', () => {
+  it('leaves no timer running after the page unmounts within the flag window', async () => {
+    const { unmount } = render(<Config />)
+    const textarea = (await screen.findByLabelText('Bill summary')) as HTMLTextAreaElement
+    fireEvent.change(textarea, { target: { value: 'Focus only on bills affecting rural broadband access.' } })
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      fireEvent.click(await screen.findByRole('button', { name: /save ai instructions/i }))
+      await screen.findByText('Saved')
+      unmount()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

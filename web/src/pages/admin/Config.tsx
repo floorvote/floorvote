@@ -11,6 +11,7 @@ import { CARD } from '../../lib/cardStyle'
 import { CARD_TITLE, FORM_LABEL, HELPER_TEXT, SR_ONLY } from '../../lib/textStyles'
 import { TOOLTIP_STYLE, tooltipPosition, COUNT_BADGE } from '../../lib/chipStyles'
 import { usePageTitle } from '../../hooks/usePageTitle'
+import { useDelayedReset } from '../../hooks/useDelayedReset'
 import { useAuth } from '../../hooks/useAuth'
 import { useDemo } from '../../context/DemoContext'
 import { ResizableTextarea } from '../../components/ResizableTextarea'
@@ -108,6 +109,7 @@ const CLAIM_LINKS_SCOPE_COPY = {
 
 export function Config() {
   usePageTitle('Settings')
+  const later = useDelayedReset()
   const { user } = useAuth()
   const { demoLocked } = useDemo()
   const [loading, setLoading] = useState(true)
@@ -458,7 +460,7 @@ export function Config() {
       updateSnapshot({ keywords })
       setSavedKeywordsText(keywords)
       setSavedKeywords(true)
-      setTimeout(() => { setSavedKeywords(false); setSyncKeywordsResult(null) }, 4000)
+      later('savedKeywords', () => { setSavedKeywords(false); setSyncKeywordsResult(null) }, 4000)
     } catch (err) {
       setSaveKeywordsError(err instanceof ApiError ? err.message : 'Failed to save.')
     } finally {
@@ -504,7 +506,7 @@ export function Config() {
         return next
       })
       setSavedAi(true)
-      setTimeout(() => setSavedAi(false), 5000)
+      later('savedAi', () => setSavedAi(false), 5000)
       if (changed && (matchedBillsCount ?? 0) > 0) { setScopeModalReason('instructions'); setShowScopeModal(true) }
     } catch (err) {
       setSaveAiError(err instanceof ApiError ? err.message : 'Failed to save.')
@@ -550,7 +552,7 @@ export function Config() {
       setNewMatchMinRelevance(n)
       updateSnapshot({ newMatchMinRelevance: n })
       setSavedNewMatch(true)
-      setTimeout(() => setSavedNewMatch(false), 5000)
+      later('savedNewMatch', () => setSavedNewMatch(false), 5000)
     } catch (err) {
       setSaveNewMatchError(err instanceof ApiError ? err.message : 'Failed to save.')
     } finally {
@@ -564,7 +566,7 @@ export function Config() {
     try {
       const result = await apiFetch<{ queued: number }>(`/admin/reprocess-llm-all?scope=${scope}`, { method: 'POST' })
       setSaveAiResult(result)
-      setTimeout(() => setSaveAiResult(null), 5000)
+      later('saveAiResult', () => setSaveAiResult(null), 5000)
     } catch {
       // Non-fatal: instructions were already saved.
     }
@@ -584,7 +586,7 @@ export function Config() {
       })
       updateSnapshot({ associationName, orgNoun })
       setSavedLabels(true)
-      setTimeout(() => setSavedLabels(false), 2000)
+      later('savedLabels', () => setSavedLabels(false), 2000)
     } catch (err) {
       setSaveLabelsError(err instanceof ApiError ? err.message : 'Failed to save.')
     } finally {
@@ -613,7 +615,7 @@ export function Config() {
     try {
       await apiFetch('/calendar/regenerate-slug', { method: 'POST' })
       setRotateCalResult('Calendar link reset. Share the new link from the Subscribe button.')
-      setTimeout(() => setRotateCalResult(null), 3000)
+      later('rotateCalResult', () => setRotateCalResult(null), 3000)
     } catch {
       setRotateCalResult('Failed to reset calendar link.')
     } finally {
@@ -630,7 +632,7 @@ export function Config() {
     try {
       await apiFetch('/admin/clear-interactions', { method: 'POST' })
       setClearResult('Cleared.')
-      setTimeout(() => setClearResult(null), 3000)
+      later('clearResult', () => setClearResult(null), 3000)
     } catch {
       setClearResult('Failed to clear.')
     } finally {
@@ -1525,7 +1527,7 @@ export function Config() {
             )}
           </div>
           <span style={{ fontSize: fontSize.sm, color: color.textMuted, flexShrink: 1 }}>
-            Downloads a zip of every bill you track, have analyzed with AI, have prioritized, or that has any engagement — votes, positions, comments, or notes. The zip also contains data on members, votes, positions, comments, personal notes, custom fields, calendar events, and bill amendments, supplements, and roll-call votes. Bills that have not been analyzed and have no priority or engagement are excluded. Full bill text is also excluded; access that text via the state legislature links in the export.
+            Downloads a zip of every bill you track, have analyzed with AI, have prioritized, or that has any engagement — votes, positions, comments, or notes. The zip also contains data on members, votes, positions, comments, personal notes, custom fields, calendar events, and bill amendments, supplements, and roll-call votes. Bills that have not been analyzed and have no priority or engagement are excluded. Full bill text is also excluded; access that text via the legislature links in the export.
           </span>
           {exportError && <span style={{ fontSize: fontSize.sm, color: color.textErrorRed, flexShrink: 0 }}>{exportError}</span>}
         </div>

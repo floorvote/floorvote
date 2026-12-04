@@ -80,6 +80,23 @@ const isPdfRequest = (r: PassageRequest): r is PdfPageRequest => r.quote !== und
  */
 export type DocumentRequest = { key: number; billId: string; billNumber: string | null; document: ClaimDocument }
 
+/**
+ * The federal site a text's official page is on, or null for any other. A federal text is on
+ * Congress.gov or GovInfo, which no reader calls "the legislature"; every other site keeps the general words.
+ */
+export function federalSiteName(link: string): 'Congress.gov' | 'GovInfo' | null {
+  let host = ''
+  try { host = new URL(link).hostname } catch { /* not a URL: the general words */ }
+  if (host === 'congress.gov' || host.endsWith('.congress.gov')) return 'Congress.gov'
+  if (host === 'govinfo.gov' || host.endsWith('.govinfo.gov')) return 'GovInfo'
+  return null
+}
+
+/** What the link to a text's official page says. */
+export function sourceSiteLabel(link: string): string {
+  return `View on ${federalSiteName(link) ?? 'legislature'}`
+}
+
 interface BillTextPanelProps {
   billId: string
   texts: TextVersion[]
@@ -544,7 +561,7 @@ export function BillTextPanel({ billId, texts, externalOpen, requestedDocId, req
               </a>
               {selectedVersion?.stateLink && (
                 <a href={selectedVersion.stateLink} target="_blank" rel="noreferrer" className="blue-link" style={{ fontSize: fontSize.sm }}>
-                  View on legislature <ExternalLinkIcon size={14} />
+                  {sourceSiteLabel(selectedVersion.stateLink)} <ExternalLinkIcon size={14} />
                 </a>
               )}
             </div>
@@ -586,7 +603,7 @@ export function BillTextPanel({ billId, texts, externalOpen, requestedDocId, req
                   <span style={{ fontSize: fontSize.sm, color: color.textSecondary }}>
                     Text not cached —{' '}
                     <a href={selectedVersion.stateLink} target="_blank" rel="noreferrer" className="blue-link">
-                      view PDF on legislature site <ExternalLinkIcon size={14} />
+                      view PDF on {federalSiteName(selectedVersion.stateLink) ?? 'legislature site'} <ExternalLinkIcon size={14} />
                     </a>
                   </span>
                 ) : (
@@ -595,7 +612,7 @@ export function BillTextPanel({ billId, texts, externalOpen, requestedDocId, req
                     {!loadFailed && selectedVersion?.stateLink && <span style={{ color: color.borderStrong }}>·</span>}
                     {selectedVersion?.stateLink && (
                       <a href={selectedVersion.stateLink} target="_blank" rel="noreferrer" className="blue-link" style={{ fontSize: fontSize.sm }}>
-                        View on legislature <ExternalLinkIcon size={14} />
+                        {sourceSiteLabel(selectedVersion.stateLink)} <ExternalLinkIcon size={14} />
                       </a>
                     )}
                   </>
@@ -668,7 +685,7 @@ export function BillTextPanel({ billId, texts, externalOpen, requestedDocId, req
                   <span style={{ fontSize: fontSize.sm, color: color.textSecondary }}>
                     Text not cached —{' '}
                     <a href={selectedVersion.stateLink} target="_blank" rel="noreferrer" className="blue-link">
-                      view on legislature site <ExternalLinkIcon size={14} />
+                      view on {federalSiteName(selectedVersion.stateLink) ?? 'legislature site'} <ExternalLinkIcon size={14} />
                     </a>
                   </span>
                 ) : (
@@ -677,7 +694,7 @@ export function BillTextPanel({ billId, texts, externalOpen, requestedDocId, req
                     {!loadFailed && selectedVersion?.stateLink && <span style={{ color: color.borderStrong }}>·</span>}
                     {selectedVersion?.stateLink && (
                       <a href={selectedVersion.stateLink} target="_blank" rel="noreferrer" className="blue-link" style={{ fontSize: fontSize.sm }}>
-                        View on legislature <ExternalLinkIcon size={14} />
+                        {sourceSiteLabel(selectedVersion.stateLink)} <ExternalLinkIcon size={14} />
                       </a>
                     )}
                     {(!loadFailed || selectedVersion?.stateLink) && selectedVersion?.altStateLink && <span style={{ color: color.borderStrong }}>·</span>}

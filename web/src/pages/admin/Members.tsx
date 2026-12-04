@@ -13,6 +13,7 @@ import { relativeTime, absoluteTime } from '../../lib/time'
 import { displayName, accountRoleChip, accountRoleLabel, ROLE_CHIP, ROLE_CHIP_X, sortRoles } from '../../lib/chipStyles'
 import { MemberNameCell } from '../../components/MemberNameCell'
 import { usePageTitle } from '../../hooks/usePageTitle'
+import { useDelayedReset } from '../../hooks/useDelayedReset'
 import { useDemo } from '../../context/DemoContext'
 import { color, radius, fontSize, fontWeight, shadow } from '../../styles/tokens'
 import { primaryButtonColors } from '../../styles/primaryButton'
@@ -260,6 +261,7 @@ export function Members() {
 
   // Toast state
   const [toast, setToast] = useState<string | null>(null)
+  const later = useDelayedReset()
 
   // Where each member's email change stands, shown as a pill in their row
   // (lib/emailChangeState), editing included: the address is edited in the row.
@@ -546,7 +548,7 @@ export function Members() {
     try {
       await apiFetch(`/admin/members/${member.id}/resend-login`, { method: 'POST' })
       setToast(`Login link sent to ${member.email}.`)
-      setTimeout(() => setToast(null), 4000)
+      later('toast', () => setToast(null), 4000)
     } catch (err) {
       alert(err instanceof ApiError ? err.message : 'Failed to send login link.')
     }
@@ -557,7 +559,7 @@ export function Members() {
       // An active member's address changes only when they confirm it from the new one.
       dispatchEmailChange(member.id, { type: 'sent', to: email, announce: `Link sent to ${email}. The address changes once they confirm it.` })
       setToast(`Confirmation sent to ${email}. The change takes effect once it is confirmed.`)
-      setTimeout(() => setToast(null), 4000)
+      later('toast', () => setToast(null), 4000)
       requestAnimationFrame(() => resendButtonRefs.current[member.id]?.focus())
       return
     }
@@ -566,7 +568,7 @@ export function Members() {
     setMembers(prev => prev.map(m => (m.id === member.id ? { ...m, email, emailBounce: null } : m)))
     dispatchEmailChange(member.id, { type: 'confirmed', email })
     setToast(`New invite sent to ${email}.`)
-    setTimeout(() => setToast(null), 4000)
+    later('toast', () => setToast(null), 4000)
     actionsTriggerRefs.current[member.id]?.focus()
   }
 
