@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { formatMonthYear } from '../lib/calendarDate'
-import { chamberLabel } from './LegislativeHistory'
+import { chamberLabel } from '../lib/chamberLabel'
 import { isBillDetailStale } from '../lib/staleBillDetail'
 import { color, fontSize } from '../styles/tokens'
 
