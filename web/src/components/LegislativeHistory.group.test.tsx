@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { badgeColumnWidth, tabularRowGrid } from './TabularRow'
 import { LegislativeHistory, groupActionRowCount } from './LegislativeHistory'
 import type { GroupAction, GroupActionSource } from '../../../shared/companionGroups'
 
@@ -34,22 +36,69 @@ describe('LegislativeHistory across a companion group', () => {
     expect(screen.getByText('Introduced')).toBeInTheDocument()
   })
 
-  it('titles the chamber chip "<Chamber> action" on an action row, grouped or not', () => {
+  it('shows "<Chamber> action" at once on hovering an action row’s chamber chip, grouped or not', () => {
     const { unmount } = render(<LegislativeHistory {...base} />)
-    expect(screen.getByText('Assembly')).toHaveAttribute('title', 'Assembly action')
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    fireEvent.pointerEnter(screen.getByText('Assembly').closest('button')!, { pointerType: 'mouse' })
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Assembly action')
     unmount()
     render(<LegislativeHistory {...base} group={{ pageBillId: 'a', actions: pair, sources }} />)
-    expect(screen.getByText('Senate')).toHaveAttribute('title', 'Senate action')
+    fireEvent.pointerEnter(screen.getByText('Senate').closest('button')!, { pointerType: 'mouse' })
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Senate action')
   })
 
-  it('renders no chip for an action with no chamber', () => {
+  it('shows the chamber label on keyboard focus too, and hides it on blur', async () => {
+    const user = userEvent.setup()
+    render(<LegislativeHistory {...base} entries={[{ date: '2026-02-01', action: 'Introduced', chamber: 'S' }]} />)
+    await user.tab()
+    expect(screen.getByText('Senate').closest('button')).toHaveFocus()
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Senate action')
+    await user.tab()
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('leaves no native title on the chamber chip', () => {
+    const { container } = render(<LegislativeHistory {...base} group={{ pageBillId: 'a', actions: pair, sources }} />)
+    expect(container.querySelector('[title$=" action"]')).toBeNull()
+    expect(screen.getByText('Assembly')).not.toHaveAttribute('title')
+  })
+
+  it('renders no chip, and no tooltip, for an action with no chamber', () => {
     render(<LegislativeHistory {...base} entries={[{ date: '2026-02-01', action: 'Introduced' }]} lastAction="Introduced" lastActionDate="2026-02-01" />)
     expect(screen.queryByTitle(/ action$/)).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
   })
 
-  it('does not title a roll call’s chamber chip as an action', () => {
-    render(<LegislativeHistory {...base} votes={[{ date: '2026-01-01', chamber: 'S', desc: 'Passage', yea: 1, nay: 0, nv: 0, absent: 0, passed: 1 }]} />)
+  it('gives a roll call’s chamber chip no tooltip and no title', () => {
+    render(<LegislativeHistory {...base} entries={[]} votes={[{ date: '2026-01-01', chamber: 'S', desc: 'Passage', yea: 1, nay: 0, nv: 0, absent: 0, passed: 1 }]} />)
     expect(screen.getByText('Senate')).not.toHaveAttribute('title')
+    expect(screen.queryByRole('button')).toBeNull()
+    fireEvent.pointerEnter(screen.getByText('Senate'), { pointerType: 'mouse' })
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('sizes every row’s badge column to the group’s longest bill number, the same on each row', () => {
+    const long: GroupActionSource[] = [
+      { billId: 'a', billNumber: 'AB 1', lastAction: 'Introduced', lastActionDate: '2026-02-01' },
+      { billId: 'b', billNumber: 'HB11143', lastAction: 'Read first time', lastActionDate: '2026-03-01' },
+    ]
+    const templates = () => screen.getAllByTestId('tabular-row').map(r => r.style.gridTemplateColumns)
+    const { unmount } = render(<LegislativeHistory {...base} group={{ pageBillId: 'a', actions: pair, sources }} />)
+    const short = templates()
+    expect(new Set(short).size).toBe(1)
+    unmount()
+    render(<LegislativeHistory {...base} group={{ pageBillId: 'a', actions: pair, sources: long }} />)
+    const wide = templates()
+    expect(new Set(wide).size).toBe(1)
+    expect(wide[0]).not.toBe(short[0])
+    expect(wide[0]).toBe(tabularRowGrid(badgeColumnWidth(['AB 1', 'HB11143'])))
+  })
+
+  it('lays a grouped row out as date, badge, chip, content', () => {
+    render(<LegislativeHistory {...base} group={{ pageBillId: 'a', actions: pair, sources }} />)
+    const row = screen.getAllByTestId('tabular-row')[0]
+    expect(row.children[1]).toHaveAttribute('data-testid', 'tabular-row-badge')
+    expect(row.children[2]).toHaveTextContent('Senate')
   })
 
   it('keeps the shared-date order the page was sent: own bill first, each bill’s own order', () => {
