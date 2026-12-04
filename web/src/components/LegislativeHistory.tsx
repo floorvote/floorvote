@@ -1,12 +1,18 @@
 import { Fragment, useId, useState } from 'react'
-import { CHROME_TEXT } from '../lib/textStyles'
-import { TabularRow } from './TabularRow'
+import { TabularRow, badgeColumnWidth } from './TabularRow'
+import { HoverTooltip } from './HoverTooltip'
+import { companionSentence } from './CompanionBadge'
+import { useMultiState } from '../context/ConfigContext'
+import { CHROME_TEXT, SR_ONLY } from '../lib/textStyles'
+import { CompanionBadge } from './CompanionBadge'
+import type { BillTagged, GroupAction, GroupActionSource, GroupBillLink } from '../../../shared/companionGroups'
 import { ExternalLinkIcon } from './ExternalLinkIcon'
 import { PartyBadge } from './PartyBadge'
 import { color, radius, fontSize, fontWeight } from '../styles/tokens'
 import { httpUrl } from '../../../shared/httpUrl'
 import { groupVotes, type VoteTone } from '../lib/voteWords'
 import { isBillDetailStale, stripDatePrefix, syntheticLatestAction } from '../lib/staleBillDetail'
+import { chamberLabel } from '../lib/chamberLabel'
 
 interface HistoryEntry {
   date: string
@@ -30,6 +36,36 @@ interface VoteEntry {
   legislatorVotes?: { name: string; vote: string; url?: string | null; party?: string | null }[]
 }
 
+/**
+ * The Actions panel on a companion group's page: every bill's actions as the
+ * detail response lists them (newest first, the page's bill first on a shared
+ * date), and each bill's stored last action. Left out for a bill in no group.
+ */
+export interface GroupActions {
+  pageBillId: string
+  actions: GroupAction[]
+  sources: GroupActionSource[]
+  /** The companions' roll calls, each tagged with its bill (#1157). The page's own are the panel's `votes`. */
+  votes?: BillTagged<VoteEntry>[]
+}
+
+/**
+ * The rows a grouped Actions panel shows for each bill's stored last action that its
+ * stored actions lag (a summary-level bill): one row per such bill, dated and worded
+ * as that bill's last action. Shared by the panel and the section's count.
+ */
+export function groupSyntheticRows(group: GroupActions): { billId: string; billNumber: string; date: string; action: string; stale: boolean }[] {
+  return group.sources.flatMap(s => {
+    const theirs = group.actions.filter(a => a.billId === s.billId).map(a => ({ date: a.date ?? '', action: a.action }))
+    const synthetic = syntheticLatestAction(theirs, s.lastAction, s.lastActionDate)
+    // A bill with no stored actions still shows its last action; the notice is for one whose actions lag it.
+    return synthetic ? [{ billId: s.billId, billNumber: s.billNumber, ...synthetic, stale: isBillDetailStale(theirs, s.lastAction, s.lastActionDate) }] : []
+  })
+}
+
+/** How many rows a grouped panel renders, before the page's roll calls. */
+export const groupActionRowCount = (group: GroupActions) => group.actions.length + groupSyntheticRows(group).length
+
 interface LegislativeHistoryProps {
   entries: HistoryEntry[]
   votes: VoteEntry[]
@@ -38,8 +74,8 @@ interface LegislativeHistoryProps {
 }
 
 type TimelineItem =
-  | { kind: 'action'; date: string; chamber?: string; action: string; importance?: number; videoUrl?: string }
-  | { kind: 'vote'; date: string; chamber: string | null; desc: string; yea: number; nay: number; nv: number; absent: number; passed: number; legislatorVotes?: { name: string; vote: string; url?: string | null; party?: string | null }[] }
+  | { kind: 'action'; date: string; chamber?: string; action: string; importance?: number; videoUrl?: string; billId?: string; billNumber?: string; staleNotice?: string }
+  | { kind: 'vote'; billId?: string; billNumber?: string; date: string; chamber: string | null; desc: string; yea: number; nay: number; nv: number; absent: number; passed: number; legislatorVotes?: { name: string; vote: string; url?: string | null; party?: string | null }[] }
 
 const TONE_COLOR: Record<VoteTone, string> = {
   yea: color.textSuccessDark,
@@ -141,14 +177,6 @@ export { syntheticLatestAction }
 
 const isUpper = (c?: string) => c === 'S' || c === 'upper'
 
-export const chamberLabel = (c?: string) =>
-  isUpper(c) ? 'Senate'
-  : c === 'H' || c === 'lower' ? 'House'
-  : c === 'A' ? 'Assembly'
-  : c === 'C' ? 'Council'
-  : c === 'J' ? 'Joint'
-  : c ?? ''
-
 const isCouncil = (c?: string) => c === 'C'
 
 export const chamberStyle = (c?: string): React.CSSProperties => ({
@@ -163,20 +191,45 @@ export const chamberStyle = (c?: string): React.CSSProperties => ({
   flexShrink: 0,
 })
 
-export function LegislativeHistory({ entries, votes, lastAction, lastActionDate, defaultOpen, hideHeader }: LegislativeHistoryProps & { defaultOpen?: boolean; hideHeader?: boolean }) {
+export function LegislativeHistory({ entries, votes, lastAction, lastActionDate, defaultOpen, hideHeader, group, badgeWidth, groupBills }: LegislativeHistoryProps & { defaultOpen?: boolean; hideHeader?: boolean; group?: GroupActions; badgeWidth?: string; groupBills?: GroupBillLink[] }) {
   const [open, setOpen] = useState(defaultOpen ?? false)
+  const multiState = useMultiState()
 
-  if (!lastAction) return null
+  // A source's last action shows only with its date (syntheticLatestAction), so a stored last action alone doesn't open the panel.
+  if (!lastAction && !(group && (group.actions.length > 0 || (group.votes?.length ?? 0) > 0 || group.sources.some(s => s.lastAction && s.lastActionDate)))) return null
 
-  // Merge history actions and votes into one sorted timeline
-  const timeline: TimelineItem[] = [
-    ...entries.map((e): TimelineItem => ({ kind: 'action', date: e.date, chamber: e.chamber, action: e.action, importance: e.importance, videoUrl: e.videoUrl })),
-    ...votes.map((v): TimelineItem => ({ kind: 'vote', date: v.date, chamber: v.chamber, desc: v.desc, yea: v.yea, nay: v.nay, nv: v.nv, absent: v.absent, passed: v.passed, legislatorVotes: v.legislatorVotes })),
-  ].sort((a, b) => b.date.localeCompare(a.date))
+  const pageBillNumber = group?.sources.find(s => s.billId === group.pageBillId)?.billNumber
+  const voteItems = votes.map((v): TimelineItem => ({ kind: 'vote', billId: group?.pageBillId, billNumber: pageBillNumber, date: v.date, chamber: v.chamber, desc: v.desc, yea: v.yea, nay: v.nay, nv: v.nv, absent: v.absent, passed: v.passed, legislatorVotes: v.legislatorVotes }))
 
-  const synthetic = syntheticLatestAction(entries, lastAction, lastActionDate)
-  if (synthetic) timeline.unshift({ kind: 'action', date: synthetic.date, action: synthetic.action })
-  const showGapNotice = isBillDetailStale(entries, lastAction, lastActionDate)
+  let timeline: TimelineItem[]
+  let showGapNotice = false
+  if (group) {
+    // A group's actions come tagged, in the order the page shows them (own bill first on a shared date).
+    // A bill monitored at summary level lags its last action, so its stored last action is added as a
+    // row of its own, followed by a notice naming the bill. Array.sort is stable, so ties keep that order.
+    // Each bill's rows are its stored actions, then its synthetic row, so on a shared date the page's own bill
+    // (first in `sources`) comes first and a synthetic row ranks after its bill's real ones.
+    const synthetic = groupSyntheticRows(group)
+    const items: TimelineItem[] = group.sources.flatMap((s): TimelineItem[] => [
+      ...group.actions.filter(a => a.billId === s.billId).map((a): TimelineItem => ({ kind: 'action', date: a.date ?? '', chamber: a.chamber, action: a.action, importance: a.importance, videoUrl: a.videoUrl, billId: a.billId, billNumber: a.billNumber })),
+      ...synthetic.filter(r => r.billId === s.billId).map((r): TimelineItem => ({ kind: 'action', date: r.date, action: r.action, billId: r.billId, billNumber: r.billNumber, ...(r.stale ? { staleNotice: r.billNumber } : {}) })),
+    ])
+    // The page's own votes go after its actions on a date, as on an ungrouped page.
+    // A companion's roll calls follow, each under its own bill's badge.
+    items.push(...voteItems)
+    items.push(...(group.votes ?? []).map((v): TimelineItem => ({ kind: 'vote', billId: v.billId, billNumber: v.billNumber, date: v.date, chamber: v.chamber, desc: v.desc, yea: v.yea, nay: v.nay, nv: v.nv, absent: v.absent, passed: v.passed, legislatorVotes: v.legislatorVotes })))
+    timeline = items.sort((a, b) => b.date.localeCompare(a.date))
+  } else {
+    // Merge history actions and votes into one sorted timeline
+    timeline = [
+      ...entries.map((e): TimelineItem => ({ kind: 'action', date: e.date, chamber: e.chamber, action: e.action, importance: e.importance, videoUrl: e.videoUrl })),
+      ...voteItems,
+    ].sort((a, b) => b.date.localeCompare(a.date))
+
+    const synthetic = syntheticLatestAction(entries, lastAction, lastActionDate)
+    if (synthetic) timeline.unshift({ kind: 'action', date: synthetic.date, action: synthetic.action })
+    showGapNotice = isBillDetailStale(entries, lastAction, lastActionDate)
+  }
 
   const hasTimeline = timeline.length > 1
 
@@ -198,7 +251,7 @@ export function LegislativeHistory({ entries, votes, lastAction, lastActionDate,
             padding: 0,
           }}
         >
-          {stripDatePrefix(lastAction)}
+          {stripDatePrefix(lastAction ?? '')}
           {lastActionDate && <span style={{ color: color.textMuted, marginLeft: 4 }}>{lastActionDate}</span>}
           {hasTimeline && <span style={{ ...CHROME_TEXT, marginLeft: 4 }}>{open ? '▲' : `▼ ${timeline.length} event${timeline.length === 1 ? '' : 's'}`}</span>}
         </button>
@@ -222,7 +275,12 @@ export function LegislativeHistory({ entries, votes, lastAction, lastActionDate,
               </div>
             )}
             <TabularRow
-              showTopBorder={i > 0 && !(showGapNotice && i === 1)}
+              badgeWidth={group ? badgeWidth ?? badgeColumnWidth(group.sources.map(s => s.billNumber), multiState) : undefined}
+              // Only a companion's rows carry a badge; the page's own bill's keep an empty cell so the columns line up.
+              badge={group ? (item.billId && item.billNumber && item.billId !== group.pageBillId
+                ? <CompanionBadge billId={item.billId} billNumber={item.billNumber} groupBills={groupBills} sentence={companionSentence(item.kind === 'vote' ? 'roll call' : 'action', item.billNumber)} />
+                : null) : undefined}
+              showTopBorder={i > 0 && !(showGapNotice && i === 1) && !(timeline[i - 1].kind === 'action' && (timeline[i - 1] as { staleNotice?: string }).staleNotice)}
               borderLeftColor={item.kind === 'vote' ? (item.passed ? color.textSuccess : color.textDanger) : undefined}
               opacity={item.kind === 'action' && item.importance === 0 ? 0.65 : 1}
               date={
@@ -241,7 +299,11 @@ export function LegislativeHistory({ entries, votes, lastAction, lastActionDate,
                   )}
                 </>
               }
-              chip={item.chamber ? <span style={chamberStyle(item.chamber)}>{chamberLabel(item.chamber)}</span> : null}
+              chip={item.chamber ? (item.kind === 'action'
+                // Not a `title`: the label opens at once on hover. The chip is not a tab stop (a long list would
+                // gain one per row for text already on screen), so a screen reader gets the same words from a hidden suffix.
+                ? <HoverTooltip text={`${chamberLabel(item.chamber)} action`}><span style={chamberStyle(item.chamber)}>{chamberLabel(item.chamber)}<span style={SR_ONLY}> action</span></span></HoverTooltip>
+                : <span style={chamberStyle(item.chamber)}>{chamberLabel(item.chamber)}</span>) : null}
               content={item.kind === 'action' ? (
                 <>
                   <span style={{ color: color.textSlate, fontWeight: item.importance === 1 ? fontWeight.semibold : fontWeight.normal }}>
@@ -256,6 +318,21 @@ export function LegislativeHistory({ entries, votes, lastAction, lastActionDate,
                 </div>
               )}
             />
+            {item.kind === 'action' && item.staleNotice && i < timeline.length - 1 && (
+              <div
+                title="This bill is monitored at a summary level — the latest action is current, but intermediate steps are fetched only for tracked bills."
+                style={{
+                  textAlign: 'center',
+                  color: color.textMuted,
+                  fontSize: fontSize.xs,
+                  fontStyle: 'italic',
+                  padding: '5px 0',
+                  borderTop: `1px dotted ${color.borderStrong}`,
+                }}
+              >
+                some {item.staleNotice} actions between these dates may not be shown
+              </div>
+            )}
           </span>))}
         </div>
       )}
