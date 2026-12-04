@@ -37,6 +37,7 @@ const ALLOW: SurfacePattern[] = [
   { method: 'GET', segments: ['api', 'bills', 'sessions'] },
   { method: 'GET', segments: ['api', 'bills', 'labels'] },
   { method: 'POST', segments: ['api', 'bills', 'rich-batch'] },
+  { method: 'POST', segments: ['api', 'bills', 'status-as-of'] },
   { method: 'POST', segments: ['api', 'tenants', 'register'] },
   { method: 'POST', segments: ['api', 'tenants', 'reprocess', ':id'] },
   { method: 'POST', segments: ['api', 'tenants', 'promote-bill', ':id', ':billId'] },

@@ -303,7 +303,7 @@ const DENIED = new Set([
 
 // The size of each category, pinned so a silent shift is visible. A fork adds
 // its own routes in the assertions, not here, so upstream bumps merge cleanly.
-const PINNED = { allowlist: 23, denied: 63, registered: 92 }
+const PINNED = { allowlist: 23, denied: 63, registered: 93 }
 
 const registered = () => {
   const keys = app.routes

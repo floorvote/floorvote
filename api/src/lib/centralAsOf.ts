@@ -66,6 +66,7 @@ export const CENTRAL_READS: readonly CentralRead[] = [
   { method: 'GET', path: '/bills/:id/text/:docId', cut: 'textDocument', why: 'The document has no date on it, so the bill\'s text list says whether it may be served.' },
   { method: 'GET', path: '/bills/:id/changes', cut: 'changes', why: 'Each change carries the time central detected it.' },
   { method: 'POST', path: '/bills/rich-batch', cut: 'richBatch', why: 'Amendments, supplements, and roll calls are each dated.' },
+  { method: 'POST', path: '/bills/status-as-of', cut: 'none', why: 'Central answers as of the date the instance asks for, so nothing in it is after the demo date.' },
   { method: 'GET', path: '/tenants/:id/upcoming-hearings', cut: 'hearings', why: 'Hearings, each dated. A demo reads its seeded hearings instead and never asks.' },
   { method: 'GET', path: '/tenants/:id/body-events', cut: 'bodyEvents', why: 'Committee events, each dated. A demo runs no hourly sync and never asks.' },
   { method: 'GET', path: '/bills/sessions', cut: 'none', why: 'Sessions and their years: facts about the legislature, with no dated entry.' },

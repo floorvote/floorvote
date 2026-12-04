@@ -149,6 +149,7 @@ describe('tenantSurface allowlist matcher', () => {
       ['POST', '/api/tenants/fetch-bills/ri',                  'lib/companionAnalysis.ts (companions that didn\'t match)'],
       ['POST', '/api/tenants/renew-fetch-requests/ri',         'lib/companionAnalysis.ts (renewing a pulled lead)'],
       ['POST', '/api/bills/rich-batch',                        'routes/exportApi.ts'],
+      ['POST', '/api/bills/status-as-of',                      'lib/demoFreeze.ts (a dated demo trimming its bills)'],
       ['POST', '/api/admin/sync-keywords/ri',                  'routes/adminApi.ts'],
       ['POST', '/api/admin/update-bill-match-types/ri',        'routes/adminApi.ts'],
     ]

@@ -156,6 +156,14 @@ export interface Provider<K extends ProviderEnvKey = ProviderEnvKey> {
   readonly legacyCalendarIdentity?: boolean
 
   /**
+   * The events of a bill's dated progress (`CentralMeasure.progress`) that are
+   * statuses: the codes `bills.status` takes. With it, core can read the
+   * status a bill held on an earlier day (lib/statusAsOf.ts). Omitted by a
+   * provider that publishes no dated progress.
+   */
+  readonly statusProgress?: readonly number[]
+
+  /**
    * The legislature's own calendar for a state: its hearings, roundtables,
    * and meetings, with or without bills on the agenda, dated from `range.from`
    * to `range.to` (YYYY-MM-DD, both inclusive). Core asks for one month at a
