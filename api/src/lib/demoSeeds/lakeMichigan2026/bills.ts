@@ -127,7 +127,7 @@ export const LM26_COMPANION_BILLS: Array<{
 //
 // One feed event per bill per day it acted, from 2025-12-08, the week the alliance started
 // on FloorVote, through the date. Each action is in the bill's history on that day, and
-// carries the day as central's change records do (`detail`). A status change is one of
+// carries the day (`detail`) and the chamber it happened in, as central's change records do. A status change is one of
 // LegiScan's dated status events. No event carries minutes: it sits on its own day whatever
 // time the demo was reset.
 //
@@ -135,8 +135,15 @@ export const LM26_COMPANION_BILLS: Array<{
 // changed, so a notice in the feed would need an invented day. The calendar holds them.
 
 type Status = 'Introduced' | 'Engrossed' | 'Enrolled' | 'Passed'
+/** The chamber an action happened in, as the record gives it: House, Senate, or (Wisconsin) Assembly. */
+type Chamber = 'H' | 'S' | 'A'
+/**
+ * One bill's actions on one day, all in `chamber` (which is not always the bill's own: a Senate
+ * committee reports an Assembly bill). An action in the other chamber that day is a `[chamber, text]` pair.
+ */
 const acted = (
-  externalId: string, slug: string, date: string, actions: string[], status?: { from: Status; to: Status },
+  externalId: string, slug: string, date: string, chamber: Chamber, actions: Array<string | [Chamber, string]>,
+  status?: { from: Status; to: Status },
 ): DemoSeedFeedEvent => ({
   id: `lm26-fe-u-${slug}-${date}`,
   type: 'bill_updated',
@@ -145,79 +152,80 @@ const acted = (
   daysAgo: daysBefore(date),
   metadata: { changes: [
     ...(status ? [{ changeType: 'status_change', oldValue: status.from, newValue: status.to, detail: null }] : []),
-    ...actions.map(action => ({ changeType: 'action_added', oldValue: null, newValue: action, detail: date })),
+    ...actions.map(a => typeof a === 'string' ? [chamber, a] as const : a).map(([c, action]) => (
+      { changeType: 'action_added', oldValue: null, newValue: action, detail: date, chamber: c })),
   ] },
 })
 
 export const LM26_BILL_UPDATED_EVENTS: DemoSeedFeedEvent[] = [
   // IN SB0006: first reading to the Governor's signature, all inside the window.
-  acted(BILL.inSb0006, 'in-sb0006', '2025-12-08', ['Authored by Senator Niemeyer', 'First reading: referred to Committee on Local Government']),
-  acted(BILL.inSb0006, 'in-sb0006', '2026-01-08', ['Committee report: amend do pass, adopted', 'Senator Dernulc added as second author']),
-  acted(BILL.inSb0006, 'in-sb0006', '2026-01-12', ['Amendment #1 (Niemeyer) prevailed; voice vote', 'Second reading: amended, ordered engrossed']),
-  acted(BILL.inSb0006, 'in-sb0006', '2026-01-13', ['Third reading: passed; Roll Call 24: yeas 49, nays 0', 'House sponsor: Representative Slager']),
-  acted(BILL.inSb0006, 'in-sb0006', '2026-01-14', ['Referred to the House'], { from: 'Introduced', to: 'Engrossed' }),
-  acted(BILL.inSb0006, 'in-sb0006', '2026-01-20', ['First reading: referred to Committee on Utilities, Energy and Telecommunications']),
-  acted(BILL.inSb0006, 'in-sb0006', '2026-02-17', ['Committee report: amend do pass, adopted']),
-  acted(BILL.inSb0006, 'in-sb0006', '2026-02-19', ['Second reading: ordered engrossed']),
-  acted(BILL.inSb0006, 'in-sb0006', '2026-02-23', ['Third reading: passed; Roll Call 303: yeas 91, nays 2']),
-  acted(BILL.inSb0006, 'in-sb0006', '2026-02-24', ['Returned to the Senate with amendments', 'Motion to concur filed'], { from: 'Engrossed', to: 'Enrolled' }),
-  acted(BILL.inSb0006, 'in-sb0006', '2026-02-25', ['Senate concurred with House amendments; Roll Call 268: yeas 45, nays 0']),
-  acted(BILL.inSb0006, 'in-sb0006', '2026-02-26', ['Signed by the President Pro Tempore', 'Signed by the Speaker']),
-  acted(BILL.inSb0006, 'in-sb0006', '2026-02-27', ['Signed by the President of the Senate']),
-  acted(BILL.inSb0006, 'in-sb0006', '2026-03-04', ['Signed by the Governor', 'Public Law 65'], { from: 'Enrolled', to: 'Passed' }),
+  acted(BILL.inSb0006, 'in-sb0006', '2025-12-08', 'S', ['Authored by Senator Niemeyer', 'First reading: referred to Committee on Local Government']),
+  acted(BILL.inSb0006, 'in-sb0006', '2026-01-08', 'S', ['Committee report: amend do pass, adopted', 'Senator Dernulc added as second author']),
+  acted(BILL.inSb0006, 'in-sb0006', '2026-01-12', 'S', ['Amendment #1 (Niemeyer) prevailed; voice vote', 'Second reading: amended, ordered engrossed']),
+  acted(BILL.inSb0006, 'in-sb0006', '2026-01-13', 'S', ['Third reading: passed; Roll Call 24: yeas 49, nays 0', 'House sponsor: Representative Slager']),
+  acted(BILL.inSb0006, 'in-sb0006', '2026-01-14', 'S', ['Referred to the House'], { from: 'Introduced', to: 'Engrossed' }),
+  acted(BILL.inSb0006, 'in-sb0006', '2026-01-20', 'H', ['First reading: referred to Committee on Utilities, Energy and Telecommunications']),
+  acted(BILL.inSb0006, 'in-sb0006', '2026-02-17', 'H', ['Committee report: amend do pass, adopted']),
+  acted(BILL.inSb0006, 'in-sb0006', '2026-02-19', 'H', ['Second reading: ordered engrossed']),
+  acted(BILL.inSb0006, 'in-sb0006', '2026-02-23', 'H', ['Third reading: passed; Roll Call 303: yeas 91, nays 2']),
+  acted(BILL.inSb0006, 'in-sb0006', '2026-02-24', 'H', ['Returned to the Senate with amendments', ['S', 'Motion to concur filed']], { from: 'Engrossed', to: 'Enrolled' }),
+  acted(BILL.inSb0006, 'in-sb0006', '2026-02-25', 'S', ['Senate concurred with House amendments; Roll Call 268: yeas 45, nays 0']),
+  acted(BILL.inSb0006, 'in-sb0006', '2026-02-26', 'S', ['Signed by the President Pro Tempore', ['H', 'Signed by the Speaker']]),
+  acted(BILL.inSb0006, 'in-sb0006', '2026-02-27', 'S', ['Signed by the President of the Senate']),
+  acted(BILL.inSb0006, 'in-sb0006', '2026-03-04', 'S', ['Signed by the Governor', 'Public Law 65'], { from: 'Enrolled', to: 'Passed' }),
 
   // IN HB1124: referred, and nothing since.
-  acted(BILL.inHb1124, 'in-hb1124', '2026-01-05', ['Coauthored by Representative Aylesworth', 'Authored by Representative Jackson C', 'First reading: referred to Committee on Public Health']),
+  acted(BILL.inHb1124, 'in-hb1124', '2026-01-05', 'H', ['Coauthored by Representative Aylesworth', 'Authored by Representative Jackson C', 'First reading: referred to Committee on Public Health']),
 
   // IN SB0188: filed and withdrawn within a week.
-  acted(BILL.inSb0188, 'in-sb0188', '2026-01-06', ['Authored by Senator Bohacek', 'First reading: referred to Committee on Natural Resources']),
-  acted(BILL.inSb0188, 'in-sb0188', '2026-01-12', ['Withdrawn']),
+  acted(BILL.inSb0188, 'in-sb0188', '2026-01-06', 'S', ['Authored by Senator Bohacek', 'First reading: referred to Committee on Natural Resources']),
+  acted(BILL.inSb0188, 'in-sb0188', '2026-01-12', 'S', ['Withdrawn']),
 
   // MI SB0771 and MI HB5674: each introduced inside the window.
-  acted(BILL.miSb0771, 'mi-sb0771', '2026-01-28', ['Introduced By Senator Sam Singh', 'Referred To Committee On Natural Resources And Agriculture']),
-  acted(BILL.miHb5674, 'mi-hb5674', '2026-03-05', ['Introduced By Representative Rep. Jennifer Wortz', 'Read A First Time', 'Referred To Committee On Government Operations']),
+  acted(BILL.miSb0771, 'mi-sb0771', '2026-01-28', 'S', ['Introduced By Senator Sam Singh', 'Referred To Committee On Natural Resources And Agriculture']),
+  acted(BILL.miHb5674, 'mi-hb5674', '2026-03-05', 'H', ['Introduced By Representative Rep. Jennifer Wortz', 'Read A First Time', 'Referred To Committee On Government Operations']),
 
   // US HB6668
-  acted(BILL.usHb6668, 'us-hb6668', '2025-12-11', ['Introduced in House', 'Referred to the House Committee on Transportation and Infrastructure.']),
-  acted(BILL.usHb6668, 'us-hb6668', '2026-02-02', ['Referred to the Subcommittee on Water Resources and Environment.']),
+  acted(BILL.usHb6668, 'us-hb6668', '2025-12-11', 'H', ['Introduced in House', 'Referred to the House Committee on Transportation and Infrastructure.']),
+  acted(BILL.usHb6668, 'us-hb6668', '2026-02-02', 'H', ['Referred to the Subcommittee on Water Resources and Environment.']),
 
   // WI AB131: out of Assembly Environment, through the Assembly 93 to 0, and into the Senate.
-  acted(BILL.wiAb131, 'wi-ab131', '2026-01-19', ['Assembly Substitute Amendment 1 offered by Representative Mursau']),
-  acted(BILL.wiAb131, 'wi-ab131', '2026-01-21', ['Public hearing held']),
-  acted(BILL.wiAb131, 'wi-ab131', '2026-02-18', [
+  acted(BILL.wiAb131, 'wi-ab131', '2026-01-19', 'A', ['Assembly Substitute Amendment 1 offered by Representative Mursau']),
+  acted(BILL.wiAb131, 'wi-ab131', '2026-01-21', 'A', ['Public hearing held']),
+  acted(BILL.wiAb131, 'wi-ab131', '2026-02-18', 'A', [
     'Executive action taken',
     'Report passage recommended by Committee on Environment, Ayes 4, Noes 2',
     'Referred to committee on Rules',
     'Made a special order of business at 11:06 AM on 2-19-2026 pursuant to Assembly Resolution 14',
   ]),
-  acted(BILL.wiAb131, 'wi-ab131', '2026-02-19', [
+  acted(BILL.wiAb131, 'wi-ab131', '2026-02-19', 'A', [
     'Assembly Substitute Amendment 2 offered by Representative Mursau',
     'Assembly Substitute Amendment 2 adopted',
     'Read a third time and passed, Ayes 93, Noes 0',
     'Ordered immediately messaged',
   ], { from: 'Introduced', to: 'Engrossed' }),
-  acted(BILL.wiAb131, 'wi-ab131', '2026-02-23', ['Received from Assembly']),
-  acted(BILL.wiAb131, 'wi-ab131', '2026-02-27', ['Read first time and referred to committee on Natural Resources, Veteran and Military Affairs']),
-  acted(BILL.wiAb131, 'wi-ab131', '2026-03-05', ['Executive action taken']),
+  acted(BILL.wiAb131, 'wi-ab131', '2026-02-23', 'S', ['Received from Assembly']),
+  acted(BILL.wiAb131, 'wi-ab131', '2026-02-27', 'S', ['Read first time and referred to committee on Natural Resources, Veteran and Military Affairs']),
+  acted(BILL.wiAb131, 'wi-ab131', '2026-03-05', 'S', ['Executive action taken']),
   // The date itself: the newest thing in the feed.
-  acted(BILL.wiAb131, 'wi-ab131', '2026-03-06', [
+  acted(BILL.wiAb131, 'wi-ab131', '2026-03-06', 'S', [
     'Report concurrence recommended by Committee on Natural Resources, Veteran and Military Affairs, Ayes 5, Noes 0',
     'Available for scheduling',
   ]),
 
   // WI SB128, AB131's Senate companion: the same committee, the same two days. Its events join AB131's card.
-  acted(BILL.wiSb128, 'wi-sb128', '2026-03-05', ['Executive action taken']),
-  acted(BILL.wiSb128, 'wi-sb128', '2026-03-06', [
+  acted(BILL.wiSb128, 'wi-sb128', '2026-03-05', 'S', ['Executive action taken']),
+  acted(BILL.wiSb128, 'wi-sb128', '2026-03-06', 'S', [
     'Report passage as amended recommended by Committee on Natural Resources, Veteran and Military Affairs, Ayes 5, Noes 0',
     'Report adoption of Senate Substitute Amendment 2 recommended by Committee on Natural Resources, Veteran and Military Affairs, Ayes 5, Noes 0',
     'Available for scheduling',
   ]),
 
   // WI SB628: heard in December, out of committee in February.
-  acted(BILL.wiSb628, 'wi-sb628', '2025-12-18', ['Public hearing held']),
-  acted(BILL.wiSb628, 'wi-sb628', '2026-01-02', ['Fiscal estimate received']),
-  acted(BILL.wiSb628, 'wi-sb628', '2026-02-17', ['Senate Amendment 1 offered by Senator James']),
-  acted(BILL.wiSb628, 'wi-sb628', '2026-02-19', [
+  acted(BILL.wiSb628, 'wi-sb628', '2025-12-18', 'S', ['Public hearing held']),
+  acted(BILL.wiSb628, 'wi-sb628', '2026-01-02', 'S', ['Fiscal estimate received']),
+  acted(BILL.wiSb628, 'wi-sb628', '2026-02-17', 'S', ['Senate Amendment 1 offered by Senator James']),
+  acted(BILL.wiSb628, 'wi-sb628', '2026-02-19', 'S', [
     'Executive action taken',
     'Report adoption of Senate Amendment 1 recommended by Committee on Natural Resources, Veteran and Military Affairs, Ayes 4, Noes 1',
     'Report passage as amended recommended by Committee on Natural Resources, Veteran and Military Affairs, Ayes 4, Noes 1',
@@ -225,18 +233,18 @@ export const LM26_BILL_UPDATED_EVENTS: DemoSeedFeedEvent[] = [
   ]),
 
   // IL HB1175: out of Rules after ten months.
-  acted(BILL.ilHb1175, 'il-hb1175', '2026-02-11', ['Approved for Consideration Rules Committee; 005-000-000']),
-  acted(BILL.ilHb1175, 'il-hb1175', '2026-02-13', ['Placed on Calendar 2nd Reading - Standard Debate']),
+  acted(BILL.ilHb1175, 'il-hb1175', '2026-02-11', 'H', ['Approved for Consideration Rules Committee; 005-000-000']),
+  acted(BILL.ilHb1175, 'il-hb1175', '2026-02-13', 'H', ['Placed on Calendar 2nd Reading - Standard Debate']),
 
   // IL HB5268 and IL SB4025: each filed in February.
-  acted(BILL.ilHb5268, 'il-hb5268', '2026-02-05', ['Filed with the Clerk by Rep. Robyn Gabel']),
-  acted(BILL.ilHb5268, 'il-hb5268', '2026-02-10', ['First Reading', 'Referred to Rules Committee']),
-  acted(BILL.ilHb5268, 'il-hb5268', '2026-02-24', ['Assigned to Energy & Environment Committee']),
-  acted(BILL.ilHb5268, 'il-hb5268', '2026-03-02', ['House Committee Amendment No. 1 Filed with Clerk by Rep. Robyn Gabel', 'House Committee Amendment No. 1 Referred to Rules Committee']),
-  acted(BILL.ilSb4025, 'il-sb4025', '2026-02-06', ['Filed with Secretary by Sen. Ram Villivalam', 'First Reading', 'Referred to Assignments']),
-  acted(BILL.ilSb4025, 'il-sb4025', '2026-02-24', ['Assigned to Appropriations']),
-  acted(BILL.ilSb4025, 'il-sb4025', '2026-03-03', ['Re-referred to Assignments']),
-  acted(BILL.ilSb4025, 'il-sb4025', '2026-03-04', ['Re-assigned to Local Government']),
+  acted(BILL.ilHb5268, 'il-hb5268', '2026-02-05', 'H', ['Filed with the Clerk by Rep. Robyn Gabel']),
+  acted(BILL.ilHb5268, 'il-hb5268', '2026-02-10', 'H', ['First Reading', 'Referred to Rules Committee']),
+  acted(BILL.ilHb5268, 'il-hb5268', '2026-02-24', 'H', ['Assigned to Energy & Environment Committee']),
+  acted(BILL.ilHb5268, 'il-hb5268', '2026-03-02', 'H', ['House Committee Amendment No. 1 Filed with Clerk by Rep. Robyn Gabel', 'House Committee Amendment No. 1 Referred to Rules Committee']),
+  acted(BILL.ilSb4025, 'il-sb4025', '2026-02-06', 'S', ['Filed with Secretary by Sen. Ram Villivalam', 'First Reading', 'Referred to Assignments']),
+  acted(BILL.ilSb4025, 'il-sb4025', '2026-02-24', 'S', ['Assigned to Appropriations']),
+  acted(BILL.ilSb4025, 'il-sb4025', '2026-03-03', 'S', ['Re-referred to Assignments']),
+  acted(BILL.ilSb4025, 'il-sb4025', '2026-03-04', 'S', ['Re-assigned to Local Government']),
 ]
 
 // ── The calendar ─────────────────────────────────────────────────────────────

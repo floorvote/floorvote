@@ -46,7 +46,7 @@ const statusOn = (b: RecordBill, date: string): string | null => {
   return STATUS_LABELS[newest.event]
 }
 
-type Change = { changeType: string; oldValue: string | null; newValue: string | null; detail: string | null }
+type Change = { changeType: string; oldValue: string | null; newValue: string | null; detail: string | null; chamber?: string }
 const changesOf = (e: DemoSeedFeedEvent) => (e.metadata as { changes?: Change[] }).changes ?? []
 const legislativeEvents = [...seed.feedEvents, ...(seed.noPriorityEvents ?? [])]
   .filter(e => LEGISLATIVE_EVENT_TYPES.includes(e.type))
@@ -68,8 +68,10 @@ describe('lake-michigan-2026-03: legislative feed events are the real record', (
       if (changesOf(e).length === 0) invented.push(`${e.id}: no changes`)
       for (const c of changesOf(e)) {
         if (c.changeType === 'action_added') {
-          const real = actionsOf(bill).some(a => a.date === date && a.action === c.newValue)
+          const real = actionsOf(bill).find(a => a.date === date && a.action === c.newValue)
           if (!real) invented.push(`${e.id}: ${name(e.externalId)} has no action "${c.newValue}" on ${date}`)
+          // The chamber the action happened in, as central's change records carry it (the feed reads "Senate action: ...").
+          else if (c.chamber !== real.chamber || !real.chamber) invented.push(`${e.id}: "${c.newValue}" was in chamber ${real.chamber}, shown as ${c.chamber}`)
           if (c.detail !== date) invented.push(`${e.id}: action dated ${c.detail}, shown on ${date}`)
         } else if (c.changeType === 'status_change') {
           const dayBefore = dateOf(e.daysAgo + 1)
