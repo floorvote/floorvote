@@ -62,12 +62,10 @@ describe('GroupedBillCard: row times on a dated demo', () => {
     expect(el.getAttribute('title')).toBe('March 5, 2026')
   })
 
-  it('reads an old row by its time of day, with the full date on hover, on an instance with no demo date (the twin)', () => {
+  it('gives an old row no time label on an instance with no demo date (the twin)', () => {
     setDemoOffsetDays(undefined)
     const { container } = renderCard([action])
-    const el = container.querySelector('span[title]')!
-    expect(el.textContent).toBe('12:00 AM')
-    expect(el.getAttribute('title')).toMatch(/March 6, 2026 at/)
+    expect(container.querySelector('span[title]')).toBeNull()
   })
 
   it('reads a member row stamped later today as "Just now" with a day-only title when the demo clock is earlier', () => {

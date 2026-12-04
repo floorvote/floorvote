@@ -231,7 +231,7 @@ export function GroupedBillCard({ group, seenAt = null, currentUserId = null, is
 
               {row.showTime && (() => {
                 const t = feedRowTime(row.createdAt, row.legislative)
-                // No label: the day header above is all that is known of this row's time.
+                // No label on a row a week or more old: its day header gives the date.
                 if (!t.text) return null
                 return (
                   <span title={t.title} style={{ fontSize: fontSize.sm, color: color.textMuted, flexShrink: 0 }}>
