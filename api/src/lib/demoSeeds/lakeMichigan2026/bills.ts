@@ -435,12 +435,11 @@ export const LM26_POSITIONS: DemoSeed['positions'] = newest(changesTo('position'
 // The text, date, and yes-or-no fields, which have no activity line of their own.
 const LM26_OTHER_FIELD_VALUES: DemoSeed['customFieldValues'] = [
   // Policy Concerns (pinned): two or three plain sentences, true of the bill on the date.
+  // WI AB131 has none: it opens the feed, and its page is the one a visitor most likely sees first.
   { externalId: BILL.miHb4427, fieldId: POLICY, setBy: JOSH, daysAgo: daysBefore('2025-12-08'),
     value: '<p>Supports the brown alert requirement as a straightforward extension of existing county emergency-notice duties. Our only outstanding question is which county department bears the cost of maintaining the E. coli monitoring equipment the alert threshold depends on.</p>' },
   { externalId: BILL.miSb0771, fieldId: POLICY, setBy: JOSH, daysAgo: daysBefore('2026-02-05'),
     value: '<p>Assessments and evaluations of onsite wastewater systems would be a meaningful step for septic oversight in the basin. We are watching how the evaluation cost would be split between property owners and counties, and stay at Monitor until that is answered.</p>' },
-  { externalId: BILL.wiAb131, fieldId: POLICY, setBy: KAREN, daysAgo: daysBefore('2026-02-20'),
-    value: '<p>The Assembly passed the PFAS programs bill 93 to 0 as Assembly Substitute Amendment 2. It is the strongest state contaminant framework we track. We are watching how much the Senate leaves to agency rulemaking.</p>' },
   { externalId: BILL.ilSb4025, fieldId: POLICY, setBy: VARSHA, daysAgo: daysBefore('2026-03-05'),
     value: '<p>Lead service line replacement, re-assigned from Appropriations to Senate Local Government on March 4. Our concerns are whether disadvantaged communities get first access to replacement funds, and how quickly utilities can staff up to do the work.</p>' },
 
