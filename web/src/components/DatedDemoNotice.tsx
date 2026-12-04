@@ -51,9 +51,9 @@ export function DatedDemoNotice({ demoDate }: { demoDate: string }) {
  * the banner does, so it is in view on every page without covering a control,
  * and the scroll containers below it keep their own sticky headers. A pale
  * honey strip with a Honey rule under it. A link cannot live
- * inside a button, so the strip is a plain container: the word "Demo." is the
- * button that reopens the welcome, the sentence is text, and FloorVote.org is a
- * link. Nothing dismisses it, and it is no live region: it is read once, in place.
+ * inside a button, so the strip is a plain container: "Demo." and the record
+ * sentence are one button that reopens the welcome, and FloorVote.org is a
+ * link beside it. Nothing dismisses it, and it is no live region: it is read once, in place.
  */
 function DemoMarker({ demoDate, onOpenWelcome }: { demoDate: string; onOpenWelcome: () => void }) {
   const narrow = useIsBreakpoint('max', 768)
@@ -70,7 +70,7 @@ function DemoMarker({ demoDate, onOpenWelcome }: { demoDate: string; onOpenWelco
         borderBottom: `1px solid ${color.accentAmber}`,
         padding: narrow ? '5px 8px' : '6px 16px',
         textAlign: 'center',
-        fontSize: fontSize.sm,
+        fontSize: fontSize.base,
         fontWeight: fontWeight.normal,
         lineHeight: 1.4,
         flexShrink: 0,
@@ -81,13 +81,12 @@ function DemoMarker({ demoDate, onOpenWelcome }: { demoDate: string; onOpenWelco
         className="demo-marker-about"
         data-testid="demo-marker-about"
         onClick={onOpenWelcome}
-        // The visible word, then what pressing it does.
-        aria-label="Demo. About this demo"
+        // The visible sentence, then what pressing it does.
+        aria-label={`Demo. ${record} About this demo`}
         title="About this demo"
       >
-        Demo.
+        <span style={{ fontWeight: fontWeight.semibold }}>Demo.</span> {record}
       </button>{' '}
-      {record}{' '}
       <a href={PRODUCT_SITE_URL} target="_blank" rel="noopener noreferrer" style={{ color: color.linkBlue }}>{siteName}</a>
     </div>
   )
