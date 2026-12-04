@@ -36,7 +36,6 @@ export const BILL = {
   usHb6668: 'legiscan:2058690',
   usSb1523: 'legiscan:2027870',
   // Companions, not tracked themselves (LM26_COMPANION_BILLS).
-  usSb528: 'legiscan:1966402',
   usSb3457: 'legiscan:2058679',
   wiSb128: 'legiscan:2007625',
 } as const
@@ -120,7 +119,6 @@ export const LM26_COMPANION_BILLS: Array<{
   /** The tracked bill this one is the identical companion of. */
   companionOf: string
 }> = [
-  { externalId: BILL.usSb528, jurisdiction: 'US', billNumber: 'SB528', companionOf: BILL.usHb284 },
   { externalId: BILL.usSb3457, jurisdiction: 'US', billNumber: 'SB3457', companionOf: BILL.usHb6668 },
   { externalId: BILL.wiSb128, jurisdiction: 'WI', billNumber: 'SB128', companionOf: BILL.wiAb131 },
 ]
