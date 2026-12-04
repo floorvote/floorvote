@@ -270,8 +270,8 @@ export const LM_CALENDAR_EVENTS: DemoSeedCalendarEvent[] = [
 ]
 
 /** One entry in a bill_updated event's `changes` array, matching ChangeRecord. */
-const chg = (changeType: string, f: { oldValue?: string | null; newValue?: string; detail?: string } = {}) =>
-  ({ changeType, oldValue: f.oldValue ?? null, newValue: f.newValue ?? null, detail: f.detail ?? null })
+const chg = (changeType: string, f: { oldValue?: string | null; newValue?: string; detail?: string; chamber?: string } = {}) =>
+  ({ changeType, oldValue: f.oldValue ?? null, newValue: f.newValue ?? null, detail: f.detail ?? null, ...(f.chamber ? { chamber: f.chamber } : {}) })
 
 // Legislative activity, derived from each bill's real action history in
 // lm-bill-facts.md. Every action string is verbatim from the manifest.
@@ -283,13 +283,13 @@ export const LM_BILL_UPDATED_EVENTS: DemoSeedFeedEvent[] = [
   // MI HB4427 — low, live (hearing +9)
   { id: 'lm-fe-u-mi-hb4427-1', type: 'bill_updated', externalId: 'legiscan:2029026', userId: 'system', daysAgo: 285, metadata: { changes: [
     chg('status_change', { oldValue: 'Introduced', newValue: 'Engrossed (passed one chamber)' }),
-    chg('action_added', { newValue: 'Passed; Given Immediate Effect Roll Call #283 Yeas 94 Nays 10 Excused 0 Not Voting 6' }),
+    chg('action_added', { newValue: 'Passed; Given Immediate Effect Roll Call #283 Yeas 94 Nays 10 Excused 0 Not Voting 6', chamber: 'H' }),
     chg('vote_added', { detail: 'Roll Call #283: Yeas 94, Nays 10' }),
-    chg('action_added', { newValue: 'Transmitted' }),
+    chg('action_added', { newValue: 'Transmitted', chamber: 'H' }),
   ] } },
   { id: 'lm-fe-u-mi-hb4427-2', type: 'bill_updated', externalId: 'legiscan:2029026', userId: 'system', daysAgo: 279, metadata: { changes: [
-    chg('action_added', { newValue: 'Passed By House With Immediate Effect' }),
-    chg('action_added', { newValue: 'Referred To Committee On Local Government' }),
+    chg('action_added', { newValue: 'Passed By House With Immediate Effect', chamber: 'S' }),
+    chg('action_added', { newValue: 'Referred To Committee On Local Government', chamber: 'S' }),
   ] } },
 
   // MI HB4768 — Drinking Water, low, live
@@ -306,13 +306,13 @@ export const LM_BILL_UPDATED_EVENTS: DemoSeedFeedEvent[] = [
   // MI HB5308 — Invasive Species, high, live (hearing +5)
   { id: 'lm-fe-u-mi-hb5308-1', type: 'bill_updated', externalId: 'legiscan:2055958', userId: 'system', daysAgo: 104, metadata: { changes: [
     chg('status_change', { oldValue: 'Introduced', newValue: 'Engrossed (passed one chamber)' }),
-    chg('action_added', { newValue: 'Passed; Given Immediate Effect Roll Call #129 Yeas 105 Nays 1 Excused 0 Not Voting 4' }),
+    chg('action_added', { newValue: 'Passed; Given Immediate Effect Roll Call #129 Yeas 105 Nays 1 Excused 0 Not Voting 4', chamber: 'H' }),
     chg('vote_added', { detail: 'Roll Call #129: Yeas 105, Nays 1' }),
-    chg('action_added', { newValue: 'Transmitted' }),
+    chg('action_added', { newValue: 'Transmitted', chamber: 'H' }),
   ] } },
   { id: 'lm-fe-u-mi-hb5308-2', type: 'bill_updated', externalId: 'legiscan:2055958', userId: 'system', daysAgo: 96, metadata: { changes: [
-    chg('action_added', { newValue: 'Passed By House With Immediate Effect' }),
-    chg('action_added', { newValue: 'Referred To Committee On Natural Resources And Agriculture' }),
+    chg('action_added', { newValue: 'Passed By House With Immediate Effect', chamber: 'S' }),
+    chg('action_added', { newValue: 'Referred To Committee On Natural Resources And Agriculture', chamber: 'S' }),
   ] } },
 
   // MI HB5674 — Drinking Water, high, live (hearing +2)
@@ -450,10 +450,10 @@ export const LM_BILL_UPDATED_EVENTS: DemoSeedFeedEvent[] = [
 
   // IN SB0006 — Septic & Wastewater, medium, enacted (Public Law 65)
   { id: 'lm-fe-u-in-sb0006-1', type: 'bill_updated', externalId: 'legiscan:2056216', userId: 'system', daysAgo: 166, metadata: { changes: [
-    chg('action_added', { newValue: 'Signed by the Speaker' }),
+    chg('action_added', { newValue: 'Signed by the Speaker', chamber: 'H' }),
   ] } },
   { id: 'lm-fe-u-in-sb0006-2', type: 'bill_updated', externalId: 'legiscan:2056216', userId: 'system', daysAgo: 165, metadata: { changes: [
-    chg('action_added', { newValue: 'Signed by the President of the Senate' }),
+    chg('action_added', { newValue: 'Signed by the President of the Senate', chamber: 'S' }),
   ] } },
   { id: 'lm-fe-u-in-sb0006-3', type: 'bill_updated', externalId: 'legiscan:2056216', userId: 'system', daysAgo: 160, metadata: { changes: [
     chg('status_change', { oldValue: 'Engrossed (passed one chamber)', newValue: 'Passed/Enacted' }),
@@ -715,12 +715,12 @@ export const LM_RECENT_ACTIVITY_EVENTS: DemoSeedFeedEvent[] = [
   // which is what the team's letter naming both bills (lm-c-sb528-1) is for.
   { id: 'lm-fe-r-us-sb528-1', type: 'bill_updated', externalId: 'legiscan:1966402', userId: 'system', daysAgo: 13, metadata: { changes: [
     chg('status_change', { oldValue: 'Introduced', newValue: 'Engrossed (passed one chamber)' }),
-    chg('action_added', { newValue: 'S.Amdt.6843 Amendment SA 6843 agreed to in Senate by Unanimous Consent.' }),
-    chg('action_added', { newValue: 'Passed Senate with an amendment by Unanimous Consent. (text: CR S5184)' }),
+    chg('action_added', { newValue: 'S.Amdt.6843 Amendment SA 6843 agreed to in Senate by Unanimous Consent.', chamber: 'S' }),
+    chg('action_added', { newValue: 'Passed Senate with an amendment by Unanimous Consent. (text: CR S5184)', chamber: 'S' }),
   ] } },
   { id: 'lm-fe-r-us-sb528-2', type: 'bill_updated', externalId: 'legiscan:1966402', userId: 'system', daysAgo: 9, metadata: { changes: [
-    chg('action_added', { newValue: 'Received in the House.' }),
-    chg('action_added', { newValue: 'Held at the desk.' }),
+    chg('action_added', { newValue: 'Received in the House.', chamber: 'H' }),
+    chg('action_added', { newValue: 'Held at the desk.', chamber: 'H' }),
   ] } },
 
   // ── Top of the feed: bills moving on their own ─────────────────────────────

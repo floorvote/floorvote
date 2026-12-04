@@ -183,6 +183,39 @@ describe('renderDigestEmail', () => {
     expect(html).toContain(model.rows[0].text)
   })
 
+  describe('action lines name the chamber', () => {
+    const act = (over: any, chamber?: string, newValue = 'Read first time') => ev({
+      metadata: JSON.stringify({ changes: [{ changeType: 'action_added', oldValue: null, newValue, detail: '2026-06-02', ...(chamber ? { chamber } : {}) }] }), ...over,
+    })
+    const feedLineFor = (event: ReturnType<typeof ev>) => {
+      const group = {
+        key: event.billId, billId: event.billId, billNumber: event.billNumber, billTitle: event.billTitle,
+        billSessionSlug: null, billState: event.billState, billSummary: null, billPriority: 'high', billMatchType: null, date: '',
+        events: [{ id: 'x', type: 'bill_updated', billId: event.billId, billNumber: event.billNumber, billSessionSlug: null, billState: event.billState,
+          billTitle: event.billTitle, billSummary: null, billPriority: 'high', billMatchType: null, userName: '', userTitle: null,
+          metadata: JSON.parse(event.metadata), createdAt: event.createdAt }],
+      } as unknown as GroupedBillEvents
+      return buildBillCardModel(group).rows[0].text
+    }
+
+    it.each([['S', 'Senate'], ['H', 'House'], ['A', 'Assembly'], ['lower', 'House']])('renders "%s" as "%s action: ..."', (code, name) => {
+      const html = renderDigestEmail({ events: [act({}, code)], assocName: 'X', appUrl: 'https://x' })
+      expect(html).toContain(`${name} action: Read first time`)
+      expect(html).not.toContain('>Action: Read first time')
+    })
+
+    it('keeps "Action:" for a record with no chamber', () => {
+      const html = renderDigestEmail({ events: [act({})], assocName: 'X', appUrl: 'https://x' })
+      expect(html).toContain('Action: Read first time')
+    })
+
+    it('shows the digest line the feed shows, for each of several events in different chambers', () => {
+      const events = [act({ billNumber: 'AB 12', billId: 'b1' }, 'A'), act({ billNumber: 'SB 12', billId: 'b2' }, 'S'), act({ billNumber: 'HB 9', billId: 'b3' })]
+      const html = renderDigestEmail({ events, assocName: 'X', appUrl: 'https://x' })
+      for (const e of events) expect(html).toContain(feedLineFor(e))
+    })
+  })
+
   it('matches the sample digest snapshot, covering a cut list, a cut prose summary, and whole short ones', () => {
     // Fixed period so the date-range header is deterministic (otherwise it
     // falls back to Date.now() and the snapshot drifts daily).
