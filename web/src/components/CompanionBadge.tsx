@@ -4,6 +4,26 @@ import { HoverTooltip } from './HoverTooltip'
 import { billUrl } from '../lib/sessionSlug'
 import type { GroupBillLink } from '../../../shared/companionGroups'
 
+/** What a companion badge's row, line, or comment is, for the sentence its hover opens. */
+export type CompanionKind = 'action' | 'roll call' | 'hearing' | 'deadline' | 'document' | 'amendment' | 'comment' | 'change' | 'summary' | 'member' | 'suggestion'
+
+/** The one place the badge sentences are worded: "<What> on <billNumber>, a companion bill in this group." */
+export function companionSentence(kind: CompanionKind, billNumber: string): string {
+  switch (kind) {
+    case 'action': return `This action was taken on ${billNumber}, a companion bill in this group.`
+    case 'roll call': return `This roll call was on ${billNumber}, a companion bill in this group.`
+    case 'hearing': return `This hearing is for ${billNumber}, a companion bill in this group.`
+    case 'deadline': return `This deadline is for ${billNumber}, a companion bill in this group.`
+    case 'document': return `This document is from ${billNumber}, a companion bill in this group.`
+    case 'amendment': return `This amendment is to ${billNumber}, a companion bill in this group.`
+    case 'comment': return `This comment was posted on ${billNumber}, a companion bill in this group.`
+    case 'change': return `This change was made on ${billNumber}, a companion bill in this group.`
+    case 'summary': return `This summary is from ${billNumber}'s text, a companion bill in this group.`
+    case 'member': return `${billNumber} is a companion bill in this group.`
+    case 'suggestion': return `${billNumber} may be an identical companion of this bill, not yet in its group.`
+  }
+}
+
 /**
  * The marker for something that came from another bill in the page's companion
  * group: a mini bill badge (with its state on a multi-state instance) that links

@@ -417,11 +417,29 @@ describe('the badge column across the lists of a grouped bill page', () => {
     expect(rows[0].children[1]).toHaveAttribute('data-testid', 'amendment-badge')
   })
 
-  it('keeps the date column of an amendment row at 80px, as in the other lists', async () => {
-    renderBillDetail(withCompanion('SB 2'))
+  it('keeps an amendment row’s date cell at a 80px minimum, on a grouped page and an ungrouped one alike', async () => {
+    const { unmount } = renderBillDetail(withCompanion('SB 2'))
     await screen.findByText('Companion amendment')
-    const row = section('section-amendments').querySelector('[data-testid="amendment-row"]') as HTMLElement
-    expect((row.children[0] as HTMLElement).style.width).toBe('80px')
+    const grouped = section('section-amendments').querySelector('[data-testid="amendment-row"]')!.children[0] as HTMLElement
+    expect(grouped.style.minWidth).toBe('80px')
+    expect(grouped.style.width).toBe('')
+    unmount()
+    renderBillDetail({ amendments: GROUPED.amendments, groupBills: [link('42', 'AB 1')] })
+    await screen.findByText('Own tied amendment')
+    const ungrouped = section('section-amendments').querySelector('[data-testid="amendment-row"]')!.children[0] as HTMLElement
+    expect(ungrouped.style.minWidth).toBe('80px')
+    expect(ungrouped.style.width).toBe('')
+  })
+
+  it('makes room for the state prefix in every list on a multi-state instance, amendments included', async () => {
+    renderBillDetail(withCompanion('SB929'), {}, [], true)
+    await screen.findByText('Companion hearing')
+    const want = badgeColumnWidth(['AB 1', 'SB929'], true)
+    const all = ['section-actions', 'section-hearings', 'section-documents'].flatMap(templatesIn)
+    expect(new Set(all)).toEqual(new Set([tabularRowGrid(want)]))
+    const slots = Array.from(section('section-amendments').querySelectorAll('[data-testid="amendment-badge"]')) as HTMLElement[]
+    expect(new Set(slots.map(x => x.style.width))).toEqual(new Set([want]))
+    expect(want).not.toBe(badgeColumnWidth(['AB 1', 'SB929']))
   })
 })
 
