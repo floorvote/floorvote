@@ -136,7 +136,6 @@ describe('central npm scripts', () => {
 
 // The names #393 kept as aliases and #627 removed.
 const OLD_NAME = new RegExp(['index-', 'migrations-', 'deploy:', 'migrate:', 'smoke:', 'postdeploy:'].map(head => head + LS).join('|'))
-const RELEASE_NOTE = 'docs/internal/release-notes-next.md'
 
 function trackedFiles(): string[] {
   const r = spawnSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
@@ -145,10 +144,10 @@ function trackedFiles(): string[] {
 }
 
 describe('removed LegiScan-named paths and scripts', () => {
-  it('are named by no file in the repo, in its path or its text, except the release note', () => {
+  it('are named by no file in the repo, in its path or its text', () => {
     const offenders: string[] = []
     for (const file of trackedFiles()) {
-      if (file === RELEASE_NOTE || !existsSync(join(ROOT, file))) continue
+      if (!existsSync(join(ROOT, file))) continue
       if (OLD_NAME.test(file)) offenders.push(`${file} (path)`)
       const st = lstatSync(join(ROOT, file))
       if (!st.isFile() || st.size > 2_000_000) continue
@@ -167,17 +166,6 @@ describe('operator-facing config and docs', () => {
     const example = readFileSync(join(CENTRAL, 'wrangler.example.toml'), 'utf8')
     expect(example).toMatch(/^main = "src\/index\.ts"$/m)
     expect(example).toMatch(/^migrations_dir = "migrations"$/m)
-  })
-
-  it('has a release note telling operators to switch their wrangler.toml', () => {
-    const note = readFileSync(join(ROOT, 'docs/internal/release-notes-next.md'), 'utf8')
-    expect(note).toContain('main = "src/index.ts"')
-    expect(note).toContain('migrations_dir = "migrations"')
-    expect(note).toContain('npm run deploy:central')
-    expect(note).toContain(`src/index-${LS}.ts`)
-    expect(note).toContain(`migrations-${LS}/`)
-    expect(note).toMatch(/fails to deploy/)
-    expect(note).toMatch(/before you upgrade/)
   })
 })
 
