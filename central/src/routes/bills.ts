@@ -216,15 +216,16 @@ billsRoutes.post('/status-as-of', async (c) => {
     ])
     const firstAction = new Map(firsts.map(f => [f.billId, f.first]))
     // A stub with no history is placed from the compact record its provider stores for it, for a provider that reads one.
-    const stubs = rows.filter(r => !firstAction.has(r.billId) && findProvider(r.provider)?.asOfRecord).map(r => r.billId)
-    const records = new Map((stubs.length === 0 ? [] : await db.select({ billId: schema.providerRecords.billId, provider: schema.providerRecords.provider, rawJson: schema.providerRecords.rawJson })
-      .from(schema.providerRecords).where(inArray(schema.providerRecords.billId, stubs)).all()).map(r => [r.billId, r]))
+    // A bill with history reads the record too, for its status alone and only when nothing else gives it (below).
+    const readable = rows.filter(r => findProvider(r.provider)?.asOfRecord).map(r => r.billId)
+    const records = new Map((readable.length === 0 ? [] : await db.select({ billId: schema.providerRecords.billId, provider: schema.providerRecords.provider, rawJson: schema.providerRecords.rawJson })
+      .from(schema.providerRecords).where(inArray(schema.providerRecords.billId, readable)).all()).map(r => [r.billId, r]))
     for (const row of rows) {
       const provider = findProvider(row.provider) ?? getProvider(DEFAULT_PROVIDER_ID)
       // Only the record the bill's own provider wrote.
       const stored = records.get(row.billId)
       const fromRecord = stored && stored.provider === row.provider ? provider.asOfRecord?.(parseRecord(stored.rawJson), date) : null
-      if (fromRecord) {
+      if (fromRecord && !firstAction.has(row.billId)) {
         byId[String(row.billId)] = {
           introducedAfter: fromRecord.introducedAfter,
           status: fromRecord.status ? { ...statusFields(provider, fromRecord.status.status), statusDate: fromRecord.status.statusDate } : null,
@@ -232,8 +233,11 @@ billsRoutes.post('/status-as-of', async (c) => {
         }
         continue
       }
-      const held = statusAsOf(provider, row, date)
       const first = firstAction.get(row.billId) ?? null
+      // A stub whose detail was fetched keeps its record, and central keeps no dated progress for it: when its
+      // status moved after the day, the record's dated progress is the only reading. Never for a bill whose
+      // history starts after the day.
+      const held = statusAsOf(provider, row, date) ?? (first !== null && first <= date ? fromRecord?.status ?? null : null)
       byId[String(row.billId)] = {
         introducedAfter: first === null ? null : first > date,
         status: held ? { ...statusFields(provider, held.status), statusDate: held.statusDate } : null,

@@ -71,10 +71,20 @@ describe('POST /bills/status-as-of for a stub with a stored record', () => {
     expect(byId['303']).toEqual({ introducedAfter: null, status: null })
   })
 
-  it('answers a bill that has history as before, record or not', async () => {
+  // A stub whose detail was fetched has history, and its status moved after the date: central keeps no dated
+  // progress for it, so the record's is the only reading. The last action is the instance's to read from the history it holds.
+  it('gives a bill that has history the status its record held on the date, when nothing else says', async () => {
     await stored(304, 'hr837', 'HR', { history: true })
-    const { byId } = await ask([304], '2026-03-06')
-    expect(byId['304']).toEqual({ introducedAfter: false, status: null })
+    const { text, byId } = await ask([304], '2026-03-06')
+    expect(byId['304']).toEqual({ introducedAfter: false, status: { status: 'Passed House', statusStage: 'passed_one_chamber', statusRank: 301, statusDate: '2025-02-05' } })
+    expect(text).not.toContain('2026-09-30')
+  })
+
+  it('says nothing of the status of a bill whose history starts after the date, whatever its record holds', async () => {
+    await stored(306, 'hr837', 'HR')
+    await drizzle(env.DB, { schema }).insert(schema.billHistory).values({ id: 'h306', billId: 306, date: '2026-04-01', action: 'Introduced', seq: 1 })
+    const { byId } = await ask([306], '2026-03-06')
+    expect(byId['306']).toEqual({ introducedAfter: true, status: null })
   })
 
   it('ignores a stored record for a bill another provider wrote', async () => {
