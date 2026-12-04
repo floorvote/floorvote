@@ -4,11 +4,13 @@ import { color, radius, fontSize, fontWeight } from '../../styles/tokens'
 import { PopPanel, type PopPanelHandle } from '../ui/PopPanel'
 import { computeEventPopoverPosition, type EventPopoverPosition } from './EventPopover'
 import { useDemo } from '../../context/DemoContext'
+import { useDelayedReset } from '../../hooks/useDelayedReset'
 
 export function SubscribeCalendar() {
   const { demoLocked } = useDemo()
   const [info, setInfo] = useState<{ webcalUrl: string; feedUrl: string; googleUrl: string } | null>(null)
   const [copied, setCopied] = useState(false)
+  const later = useDelayedReset()
   const [hovered, setHovered] = useState<number | null>(null)
   const [pos, setPos] = useState<EventPopoverPosition | null>(null)
   const panelRef = useRef<PopPanelHandle>(null)
@@ -85,7 +87,7 @@ export function SubscribeCalendar() {
             <button type="button" style={rowStyle(2, demoLocked)} disabled={demoLocked}
               onMouseEnter={() => !demoLocked && setHovered(2)} onMouseLeave={() => setHovered(null)}
               onClick={() => {
-                navigator.clipboard.writeText(info.feedUrl); setCopied(true); setTimeout(() => setCopied(false), 1500)
+                navigator.clipboard.writeText(info.feedUrl); setCopied(true); later('copied', () => setCopied(false), 1500)
               }}>{copied ? 'Copied!' : 'Copy feed URL'}</button>
           </div>
         </PopPanel>
