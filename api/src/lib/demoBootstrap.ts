@@ -2,6 +2,7 @@ import { datedDemo } from './demoClock'
 import { readAssociationName } from './associationName'
 import { getDb } from '../db/client'
 import type { Env } from '../types'
+import { errorText } from '../../../shared/errorText'
 
 /**
  * What a dated demo's first render needs before GET /config answers (#1139): the demo date, the
@@ -22,7 +23,7 @@ export async function withDemoBootstrap(res: Response, env: Env): Promise<Respon
   try {
     org = await readAssociationName(env, getDb(env.DB))
   } catch (err) {
-    console.error('[demo-bootstrap] organization name unreadable; page served without the tags', err)
+    console.error('[demo-bootstrap] organization name unreadable; page served without the tags', errorText(err), err)
     return res
   }
   const tag = (name: string, content: string) => `<meta name="${name}" content="${escapeAttr(content)}">`
