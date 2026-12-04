@@ -172,6 +172,7 @@ describe('every route that serves central data', () => {
     'routes/configApi.ts': ['/api/config'],
     'queue/processor.ts': ['/api/bills/:id', '/api/admin/export/bills'],
     'lib/bodyEvents.ts': ['/api/calendar/events'],
+    'lib/groupSupplements.ts': ['/api/bills/:id'],
     'lib/analysisInputs.ts': 'The text the model reads. A dated demo is given the newest text on or before its date (centralAsOf.test.ts).',
     'lib/demoFreeze.ts': 'The bill freeze asking where each bill stood on the demo date. Central answers as of that date, and no route serves the answer.',
     'lib/verifyAi.ts': 'An operator check that analyzes one bill and stores nothing. Off on a demo.',

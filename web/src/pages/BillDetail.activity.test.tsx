@@ -257,8 +257,8 @@ describe('the thread of a bill with only comments, only activity, or both', () =
     ] })
     await screen.findByText('Test Bill')
     expect(notes()).toEqual([
-      'David Park set priority to Medium · Oct 11',
-      'thumbs_up_down' + 'Ann set the association position to Support · Oct 13',
+      'David Park set priority to MediumOct 11',
+      'thumbs_up_down' + 'Ann set the association position to SupportOct 13',
     ])
     expect(document.querySelectorAll('[id^="comment-"]')).toHaveLength(0)
     // The composer is still there.
@@ -273,12 +273,12 @@ describe('the thread of a bill with only comments, only activity, or both', () =
     ] })
     await screen.findByText('c3 text')
     expect(order()).toEqual([
-      'David Park set priority to Low · Oct 9',
+      'David Park set priority to LowOct 9',
       'c1',
-      'Ann changed priority from Low to Medium · Oct 11',
+      'Ann changed priority from Low to MediumOct 11',
       'c2',
       'c3',
-      'David Park set the association position to Oppose · Oct 15',
+      'David Park set the association position to OpposeOct 15',
     ])
   })
 
@@ -290,9 +290,9 @@ describe('the thread of a bill with only comments, only activity, or both', () =
     await screen.findByText('c2 text')
     expect(order()).toEqual([
       'c1',
-      'Ann changed priority from Medium to High · Oct 11',
+      'Ann changed priority from Medium to HighOct 11',
       'Ada grouped this bill with S1713 on October 11.',
-      'Ann changed priority from Medium to High · Oct 11',
+      'Ann changed priority from Medium to HighOct 11',
       'c2',
     ])
   })
@@ -308,7 +308,7 @@ describe('the thread of a bill with only comments, only activity, or both', () =
       change('e1', '2026-10-11 12:00:00', { field: 'customField', fieldId: 'cf1', label: 'Lead staffer', old: null, new: 'Policy team', fieldType: 'text' }),
     ] })
     await screen.findByText('Test Bill')
-    expect(notes()).toEqual(['edit_note' + 'David Park set Lead staffer to "Policy team" · Oct 11'])
+    expect(notes()).toEqual(['edit_note' + 'David Park set Lead staffer to "Policy team"Oct 11'])
   })
 
   // The icon and color rules are the feed's and the digest's (shared/billCardModel, billChipColors).
@@ -336,7 +336,7 @@ describe('the thread of a bill with only comments, only activity, or both', () =
     authState.role = 'admin'
     renderBillDetail({ comments: [C1], commentsTotal: 1, fieldEvents: [change('e1', '2026-10-11 12:00:00')] })
     await screen.findByText('c1 text')
-    expect(asMember).toEqual(['David Park changed priority from Medium to High · Oct 11'])
+    expect(asMember).toEqual(['David Park changed priority from Medium to HighOct 11'])
     expect(notes()).toEqual(asMember)
   })
 
@@ -361,9 +361,9 @@ describe('every change in the thread is its own line', () => {
     await screen.findByText('c2 text')
     expect(order()).toEqual([
       'c1',
-      'David Park set priority to Low · Oct 11',
-      'David Park changed priority from Low to Medium · Oct 11',
-      'David Park changed priority from Medium to High · Oct 11',
+      'David Park set priority to LowOct 11',
+      'David Park changed priority from Low to MediumOct 11',
+      'David Park changed priority from Medium to HighOct 11',
       'c2',
     ])
     expect(within(thread()).queryByRole('button', { name: /changes by/ })).toBeNull()
@@ -407,7 +407,7 @@ describe('every change in the thread is its own line', () => {
     await screen.findByText('c1 text')
     await user.click(within(document.getElementById('comment-c1')!).getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(document.getElementById('comment-c1')).toBeNull())
-    expect(notes()).toEqual(['David Park changed priority from Medium to High · Oct 9'])
+    expect(notes()).toEqual(['David Park changed priority from Medium to HighOct 9'])
     expect(heading()).toHaveTextContent(/^Comments and activity$/)
   })
 
@@ -417,7 +417,7 @@ describe('every change in the thread is its own line', () => {
     await screen.findByText('c1 text')
     await user.click(screen.getByRole('button', { name: 'Post' }))
     await screen.findByText('hi')
-    expect(order()).toEqual(['c1', 'David Park changed priority from Medium to High · Oct 11', 'posted'])
+    expect(order()).toEqual(['c1', 'David Park changed priority from Medium to HighOct 11', 'posted'])
   })
 })
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { COMMENT_PREVIEW_MAX, groupEventsByBillAndDay, stripHtml, truncateWithEllipsis, type FeedEvent } from './feedUtils'
+import { COMMENT_PREVIEW_MAX, formatBillUpdateDetail, groupEventsByBillAndDay, stripHtml, truncateWithEllipsis, type FeedEvent } from './feedUtils'
 
 function ev(id: string, billId: string, createdAt: string): FeedEvent {
   return {
@@ -145,5 +145,34 @@ describe('stripHtml (comment preview text)', () => {
   })
   it('keeps the label of a mention-only comment', () => {
     expect(stripHtml('<p><span data-type="mention" data-id="u1" data-label="Pat">@Pat</span></p>')).toBe('@Pat')
+  })
+})
+
+describe('formatBillUpdateDetail: action lines name the chamber', () => {
+  const action = (over: Record<string, unknown> = {}) =>
+    ({ changeType: 'action_added', oldValue: null, newValue: 'Read first time', detail: '2026-02-20', ...over }) as Parameters<typeof formatBillUpdateDetail>[0]
+
+  it.each([
+    ['S', 'Senate'], ['upper', 'Senate'], ['H', 'House'], ['lower', 'House'],
+    ['A', 'Assembly'], ['C', 'Council'], ['J', 'Joint'],
+  ])('names the %s chamber %s', (code, name) => {
+    expect(formatBillUpdateDetail(action({ chamber: code }))).toBe(`${name} action: Read first time`)
+  })
+
+  it('keeps today\'s wording for a record with no chamber', () => {
+    expect(formatBillUpdateDetail(action())).toBe('Action: Read first time')
+  })
+
+  it('keeps today\'s wording for a record with an empty or null chamber', () => {
+    expect(formatBillUpdateDetail(action({ chamber: '' }))).toBe('Action: Read first time')
+    expect(formatBillUpdateDetail(action({ chamber: null }))).toBe('Action: Read first time')
+  })
+
+  it('keeps "New action" for a record with a chamber but no action text', () => {
+    expect(formatBillUpdateDetail(action({ chamber: 'S', newValue: null }))).toBe('New action')
+  })
+
+  it('does not change other change types that carry a chamber', () => {
+    expect(formatBillUpdateDetail(action({ changeType: 'status_change', oldValue: 'A', newValue: 'B', chamber: 'S' }))).toBe('Status: A → B')
   })
 })

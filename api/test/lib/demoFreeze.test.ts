@@ -9,6 +9,8 @@ import {
 } from '../../src/db/schema'
 import { freezeDemoBills, DEMO_FREEZE_KEY, DEMO_FREEZE_PROGRESS_KEY } from '../../src/lib/demoFreeze'
 import { recomputeGroups } from '../../src/lib/companionGroups'
+import { resolveDemoSeed } from '../../src/lib/demoSeeds'
+import { normalizeHandle, parseHandle } from '../../../shared/billHandle'
 import { clearDb, seedBill, seedBillText, seedUser, seedComment, seedCalendarEvent, stubFetch } from '../helpers'
 
 vi.mock('../../src/lib/llm', async (importOriginal) => {
@@ -259,6 +261,18 @@ describe('freezeDemoBills on a dated demo', () => {
     const result = await freezeDemoBills(dated)
     expect(await billRow(id)).toEqual(before)
     expect(result).toMatchObject({ unresolvedDropped: 0, unresolved: [{ state: 'WI', billNumber: 'AB 6' }], unresolvedProtected: [{ id, state: 'WI', billNumber: 'AB 6' }] })
+  })
+
+  // What the seed names is the seed's, whatever a visitor did to it since the reset: a cleared priority must not
+  // cost the bill, since every later reset would then skip the content the seed gives it.
+  it('keeps an unresolved bill the seed names, with nothing else on it', async () => {
+    const named = resolveDemoSeed(dated.DEMO_SEED).priorities[0].externalId
+    const id = await seedUnresolved({ externalId: normalizeHandle(named) })
+    heldByBill[String(parseHandle(named))] = null
+    const before = await billRow(id)
+    const result = await freezeDemoBills(dated)
+    expect(await billRow(id)).toEqual(before)
+    expect(result).toMatchObject({ unresolvedDropped: 0, unresolvedProtected: [{ id, state: 'WI', billNumber: 'AB 6' }] })
   })
 
   it('drops an unresolved bill with what hangs off it, and takes it out of its companion group', async () => {
