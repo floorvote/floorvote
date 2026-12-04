@@ -164,7 +164,7 @@ export type DemoSeed = {
   date?: string
   /** The IANA zone the demo date is read in (default America/Chicago). Only meaningful with `date`. */
   timeZone?: string
-  /** Rendered with the `Demo — ` prefix applied by the machinery. */
+  /** Rendered with the `Demo — ` prefix applied by the machinery, except on a dated seed (demoAssociationName). */
   associationName: string
   /** Rendered verbatim in the dismissible demo banner (App.tsx's DemoBanner). */
   bannerText: string

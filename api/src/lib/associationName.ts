@@ -2,7 +2,25 @@ import { eq, sql } from 'drizzle-orm'
 import { associationConfig } from '../db/schema'
 import { readConfigString } from './configValue'
 import { ASSOCIATION_NAME_PLACEHOLDER } from '../../../shared/aiDefaults'
+import { PRODUCT_NAME } from '../../../shared/brand'
 import type { AppDb, Env } from '../types'
+
+/** The instance's name as GET /config reports it: the stored row, else ASSOCIATION_NAME, else the product's name. */
+export function associationNameFrom(row: { value: string } | undefined | null, env: Pick<Env, 'ASSOCIATION_NAME'>): string {
+  if (row) {
+    try {
+      return JSON.parse(row.value) as string
+    } catch {
+      return row.value
+    }
+  }
+  return env.ASSOCIATION_NAME || PRODUCT_NAME
+}
+
+export async function readAssociationName(env: Env, db: AppDb): Promise<string> {
+  const row = await db.select().from(associationConfig).where(eq(associationConfig.key, 'association_name')).get()
+  return associationNameFrom(row, env)
+}
 
 /**
  * Seed association_name from the ASSOCIATION_NAME env var, overwriting only the
