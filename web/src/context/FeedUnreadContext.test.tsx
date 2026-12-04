@@ -2,6 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+// A non-demo instance whose /config has answered: the server path. The demo path
+// is covered in FeedUnreadContext.demo.test.tsx.
+vi.mock('./DemoContext', () => ({
+  useDemo: () => ({ demoMode: false, demoLocked: false, settled: true }),
+}))
+
 vi.mock('../lib/api', () => ({
   apiFetch: vi.fn(),
   ApiError: class ApiError extends Error {
