@@ -7,11 +7,11 @@ import type { Db, Env, NotificationMessage } from '../types'
 export interface ResendResult {
   /** Bills sent per tenant. */
   queued: Record<string, number>
-  /** Tenants with no delivery path. Final: a retry finds the same. */
+  /** Active tenants with no delivery path at this call (a binding or the Queues REST credentials may be missing for now). */
   dropped: string[]
   /** Tenants whose send threw. */
   failed: string[]
-  /** Every bill linked to a tenant whose send threw: the ones worth trying again. */
+  /** Every bill linked to a tenant whose send threw or had no delivery path: the ones worth trying again. */
   unsentBillIds: Set<number>
 }
 
@@ -41,7 +41,7 @@ export async function resendBills(env: Env, db: Db, billIds: number[]): Promise<
     const bodies = t.billIds.map(id => ({ tenantId, billId: toHandle(id), metadataOnly: true } as NotificationMessage))
     try {
       const outcome = await deliverBatchToTenant(env, tenantId, t.queueId, bodies)
-      if (outcome === 'dropped') result.dropped.push(tenantId)
+      if (outcome === 'dropped') { result.dropped.push(tenantId); t.billIds.forEach(id => result.unsentBillIds.add(id)) }
       else result.queued[tenantId] = bodies.length
     } catch (e) {
       console.error(`[resend-bills] send to ${tenantId} failed`, e)

@@ -94,12 +94,22 @@ describe('the pending resend job', () => {
     expect(await pending()).toEqual([10, 12])
   })
 
-  it('clears the rows of bills linked to a tenant with no delivery path: that is final, not retried', async () => {
+  it('keeps the row and counts the attempt for a bill linked to an active tenant with no delivery path', async () => {
     const { a, e } = bindings()
     const { TENANT_QUEUE_PR_B: _drop, ...noB } = e
     await seed([10, 11], [[10, 'pr-a', null], [11, 'pr-b', null]])
     await runPendingResends(noB, db())
     expect(sent(a).map(m => m.billId)).toEqual(['legiscan:10'])
+    expect(await db().select().from(schema.pendingBillResends).all()).toMatchObject([{ billId: 11, attempts: 1 }])
+  })
+
+  it('sends it once the delivery path exists', async () => {
+    const { b, e } = bindings()
+    const { TENANT_QUEUE_PR_B: _drop, ...noB } = e
+    await seed([11], [[11, 'pr-b', null]])
+    await runPendingResends(noB, db())
+    await runPendingResends(e, db())
+    expect(sent(b).map(m => m.billId)).toEqual(['legiscan:11'])
     expect(await pending()).toEqual([])
   })
 

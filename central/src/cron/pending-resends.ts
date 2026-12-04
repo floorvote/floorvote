@@ -21,10 +21,11 @@ const CHUNK = 90
  * store the repaired history without waiting for the provider to report a change. It
  * takes the bills tried the fewest times, oldest first, sends them as POST
  * /admin/resend-bills does, and deletes the rows it sent. A bill no tenant links is just
- * removed, and so is one whose only live tenants have no delivery path (a retry finds the
- * same). A bill linked to a tenant whose send threw keeps its row, with its attempts counted
- * so it goes behind the bills not yet tried, and the next tick sends it again, until
- * PENDING_RESEND_MAX_ATTEMPTS failed runs, when it is deleted with a warning naming it.
+ * removed. A bill linked to an active tenant whose send threw, or that has no delivery path
+ * at the moment (the Queues REST credentials may be missing for a tick), keeps its row, with
+ * its attempts counted so it goes behind the bills not yet tried, and the next tick sends it
+ * again, until PENDING_RESEND_MAX_ATTEMPTS failed runs, when it is deleted with a warning
+ * naming it.
  * Only active tenants are sent to (lib/resendBills.ts).
  *
  * This job can be removed, with its table, once migration 0053 has shipped to every
