@@ -1,26 +1,27 @@
 #!/usr/bin/env tsx
 /**
- * Report on, and optionally repair, the doubled child rows an old bulk seed left
- * in central (#1163). Dry run by default: it reads, prints the bills and row
- * counts, and writes nothing. `--apply` deletes the seed-id copies that match an
- * ingest row and records the repaired bills in pending_bill_resends, which central's
- * hourly job sends to tenants (see lib/dedupe-seed-child-rows.ts). Safe to run again.
- * Central migration 0053 does the same on deploy, so a deploy is all a hoster needs.
- * This is the optional dry-run preview, and a manual repair.
+ * Report on, and optionally repair, the doubled child rows an old bulk seed left in
+ * central (#1163). A manual, two-step repair. Run from the repo root, with the
+ * Cloudflare token for the account that holds the central D1, and use your own database
+ * name and wrangler env. Use `--local` in place of `--remote` for a local D1.
  *
- *   # Run from the repo root, with the Cloudflare token for the account that holds the central D1.
- *   npx tsx scripts/dedupe-seed-child-rows.ts --db-name <d1 name> --env <wrangler env> --remote --ids-out ids.json
- *   # Before an apply, note a restore point:
- *   (cd central && npx wrangler d1 time-travel info <d1 name> --env <wrangler env>)
- *   npx tsx scripts/dedupe-seed-child-rows.ts --db-name <d1 name> --env <wrangler env> --remote --apply --ids-out ids.json
+ * 1. Dry run (the default). Reads, prints the bills and row counts, and the bills left
+ *    alone (their seed copy holds something the ingest copy lacks). Writes nothing.
  *
- * `--ids-out <file>` writes `{"billIds":[...]}` for the listed bills, the body of
- * a manual resend (an `--apply` already queues them for the hourly job):
+ *      npx tsx scripts/dedupe-seed-child-rows.ts --db-name <d1 name> --env <wrangler env> --remote
  *
- *   curl -X POST "$CENTRAL/api/admin/resend-bills" -H "x-admin-secret: $ADMIN_SECRET" \
- *     -H "content-type: application/json" -d @ids.json
+ * 2. Note a restore point, then apply. `--apply` deletes the seed-id copies that match an
+ *    ingest row (see lib/dedupe-seed-child-rows.ts), and writes `{"billIds":[...]}` for the
+ *    repaired bills to `--ids-out <file>` (default ids.json). Safe to run again.
  *
- * Use `--local` in place of `--remote` for a local D1.
+ *      (cd central && npx wrangler d1 time-travel info <d1 name> --env <wrangler env>)
+ *      npx tsx scripts/dedupe-seed-child-rows.ts --db-name <d1 name> --env <wrangler env> --remote --apply
+ *
+ * 3. Tenants keep their own copy of a bill's history and re-read it only when central
+ *    sends the bill, so send the repaired bills (the script prints this call):
+ *
+ *      curl -X POST "$CENTRAL/api/admin/resend-bills" -H "x-admin-secret: $ADMIN_SECRET" \
+ *        -H "content-type: application/json" -d @ids.json
  */
 import { execFileSync } from 'child_process'
 import { writeFileSync, unlinkSync } from 'fs'
@@ -39,7 +40,7 @@ const flag = (name: string) => process.argv.includes(`--${name}`)
 
 const dbName = arg('db-name')
 const env = arg('env')
-const idsOut = arg('ids-out')
+const idsOut = arg('ids-out') ?? (flag('apply') ? 'ids.json' : undefined)
 const location = flag('remote') ? '--remote' : flag('local') ? '--local' : undefined
 if (!dbName || !location) {
   console.error('Usage: tsx scripts/dedupe-seed-child-rows.ts --db-name <d1 name> [--env <wrangler env>] (--remote | --local) [--apply] [--ids-out <file>]')
@@ -89,6 +90,9 @@ async function main() {
     writeIds(plan)
     const left = await planRepair(db)
     if (left.bills.length > 0) { console.error(`${left.bills.length} bills still repairable after the repair.`); process.exit(1) }
+    if (plan.bills.length > 0) {
+      console.log(`\nNow send the repaired bills to the tenants that track them:\n  curl -X POST "$CENTRAL/api/admin/resend-bills" -H "x-admin-secret: $ADMIN_SECRET" -H "content-type: application/json" -d @${idsOut}`)
+    }
   } else {
     const plan = await planRepair(db)
     report(plan, 'would be repaired')

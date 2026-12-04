@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildBillStatements } from './build-bill-statements'
-import { planRepair, applyRepair, migrationSql, type RepairDb } from './dedupe-seed-child-rows'
+import { planRepair, applyRepair, type RepairDb } from './dedupe-seed-child-rows'
 
 const migrated = () => {
   const db = new DatabaseSync(':memory:')
@@ -167,95 +167,6 @@ describe('the repair of doubled child rows', () => {
     doubled(db, 10)
     await applyRepair(adapt(db))
     expect(count(db, 'bill_history', 20)).toBe(2)
-  })
-})
-
-describe('migration 0053', () => {
-  const dir = join(__dirname, '../../central/migrations')
-  const FILE = '0053_dedupe_seed_child_rows.sql'
-  const before = () => {
-    const db = new DatabaseSync(':memory:')
-    for (const f of readdirSync(dir).filter(f => f.endsWith('.sql') && f < FILE).sort()) db.exec(readFileSync(join(dir, f), 'utf8'))
-    return db
-  }
-  const pendingIds = (db: DatabaseSync) => (db.prepare('SELECT bill_id FROM pending_bill_resends ORDER BY bill_id').all() as any[]).map(r => r.bill_id)
-  const dump = (db: DatabaseSync) => TABLES.flatMap(t => db.prepare(`SELECT '${t}' t, * FROM ${t} ORDER BY id`).all())
-  // Doubled, doubled with an extra seed action, seed-only, and ingest-only bills.
-  const populate = (db: DatabaseSync) => {
-    doubled(db, 10); doubled(db, 11)
-    seed(db, 12); db.prepare(`INSERT INTO bill_history (id, bill_id, date, action, chamber, chamber_id, importance, seq) VALUES ('12-5', 12, '2026-02-01', 'Passed', 'H', 1, 1, 2)`).run()
-    seed(db, 13)
-    seed(db, 14); clear(db, 14); ingestCopies(db, 14)
-    seed(db, 15); db.prepare(`INSERT INTO bill_history (id, bill_id, date, action, chamber, chamber_id, importance, seq) VALUES ('15-2', 15, '2026-02-01', 'Passed', 'H', 1, 1, 2)`).run(); ingestCopies(db, 15)
-    // Every table's seed rows differ from the ingest rows in some key: nothing to delete.
-    seed(db, 16); ingestCopies(db, 16)
-    db.prepare(`UPDATE bill_history SET action = 'Other' WHERE bill_id = 16 AND id LIKE '%-aaaa-%'`).run()
-    db.prepare(`UPDATE bill_sponsors SET sponsor_order = 9 WHERE bill_id = 16 AND id LIKE '%-aaaa-%'`).run()
-    db.prepare(`UPDATE bill_sasts SET sast_bill_id = 901 WHERE bill_id = 16 AND id LIKE '%-aaaa-%'`).run()
-    db.prepare(`UPDATE bill_subjects SET subject_id = 8 WHERE bill_id = 16 AND id LIKE '%-aaaa-%'`).run()
-    db.prepare(`UPDATE bill_referrals SET committee_id = 4 WHERE bill_id = 16 AND id LIKE '%-aaaa-%'`).run()
-  }
-
-  it('is the text the repair builders generate', () => {
-    expect(readFileSync(join(dir, FILE), 'utf8')).toBe(migrationSql())
-  })
-
-  it('holds no semicolon in a comment, no bound value, and the IN form', () => {
-    const sql = readFileSync(join(dir, FILE), 'utf8')
-    for (const line of sql.split('\n').filter(l => l.startsWith('--'))) expect(line, line).not.toContain(';')
-    // No bound parameter: the only ? are the GLOB pattern's wildcards.
-    expect(sql.split('\n').filter(l => !l.startsWith('--')).join('\n').replace(/'[^']*'/g, "''")).not.toMatch(/\?|:\w+|@\w+/)
-    expect(sql).toContain('bill_id IN (SELECT bill_id FROM')
-  })
-
-  it('does nothing on a database with no bills', () => {
-    const db = before()
-    const empty = dump(db)
-    db.exec(readFileSync(join(dir, FILE), 'utf8'))
-    expect(dump(db)).toEqual(empty)
-  })
-
-  it('leaves the same rows as the script\'s apply, over doubled, mismatched, seed-only, and ingest-only bills', async () => {
-    const viaMigration = before(), viaScript = before()
-    populate(viaMigration); populate(viaScript)
-    viaMigration.exec(readFileSync(join(dir, FILE), 'utf8'))
-    await applyRepair(adapt(viaScript))
-    expect(dump(viaMigration)).toEqual(dump(viaScript))
-    expect(pendingIds(viaScript)).toEqual(pendingIds(viaMigration))
-    expect(count(viaMigration, 'bill_history', 10)).toBe(2)
-    expect(count(viaMigration, 'bill_history', 12)).toBe(3) // seed-only: untouched
-    expect(count(viaMigration, 'bill_history', 15)).toBe(5) // mismatched: untouched
-    expect(count(viaMigration, 'bill_history', 14)).toBe(2) // ingest-only: untouched
-  })
-
-  it('records exactly the repaired bills for a resend: not unmatched, seed-only, or ingest-only ones', () => {
-    const db = before()
-    populate(db)
-    db.exec(readFileSync(join(dir, FILE), 'utf8'))
-    // 10 and 11 doubled in every table, 15 in the tables whose seed rows match.
-    // 12 and 13 hold seed rows only, 14 ingest rows only, 16 holds nothing it can delete.
-    expect(pendingIds(db)).toEqual([10, 11, 15])
-    expect(db.prepare('SELECT attempts FROM pending_bill_resends WHERE bill_id = 10').get()).toEqual({ attempts: 0 })
-  })
-
-  it('records nothing on a database with no bills, and again on a second run', () => {
-    const db = before()
-    db.exec(readFileSync(join(dir, FILE), 'utf8'))
-    expect(pendingIds(db)).toEqual([])
-    populate(db)
-    db.exec(readFileSync(join(dir, FILE), 'utf8'))
-    db.exec('DELETE FROM pending_bill_resends')
-    db.exec(readFileSync(join(dir, FILE), 'utf8'))
-    expect(pendingIds(db)).toEqual([])
-  })
-
-  it('changes nothing when run again', () => {
-    const db = before()
-    populate(db)
-    db.exec(readFileSync(join(dir, FILE), 'utf8'))
-    const once = dump(db)
-    db.exec(readFileSync(join(dir, FILE), 'utf8'))
-    expect(dump(db)).toEqual(once)
   })
 })
 

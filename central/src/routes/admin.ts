@@ -662,8 +662,8 @@ adminRoutes.post('/refresh-metadata/:tenantId', async (c) => {
 // rows (scripts/dedupe-seed-child-rows.ts). The message carries no match type, so the
 // tenant keeps the one it has. No provider calls, no AI runs. Bills no tenant links are
 // skipped. A tenant with no delivery path is named in `dropped`, and one whose send threw in
-// `failed`; the others still get theirs. Central's hourly job sends the bills a repair recorded the
-// same way (cron/pending-resends.ts), so this is for a manual resend.
+// `failed`; the others still get theirs. It is the second step of the manual repair in
+// scripts/dedupe-seed-child-rows.ts, which writes the ids this takes.
 const RESEND_BILLS_MAX = 5000
 adminRoutes.post('/resend-bills', async (c) => {
   const raw = (await c.req.json().catch(() => null)) as { billIds?: unknown } | null

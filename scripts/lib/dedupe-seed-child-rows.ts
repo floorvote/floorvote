@@ -17,11 +17,9 @@
 // (central/src/lib/billCalendar.ts), seed-id and UUID rows coexist legitimately,
 // so the id scheme says nothing about a duplicate there.
 //
-// Tenants hold their own copy of a bill's history, so each repaired bill is also
-// recorded in pending_bill_resends, which central's hourly job drains
-// (cron/pending-resends.ts). POST /admin/resend-bills stays for a manual resend.
-// The SQL is plain SQLite with no values computed by the app, so it
-// would also run as a migration.
+// Tenants hold their own copy of a bill's history and re-read it only when central
+// sends the bill, so the repair has a second step: POST /admin/resend-bills with the
+// repaired bill ids (the CLI's --ids-out writes the body).
 //
 // Pure SQL builders over an injected database, so tests run them on SQLite and
 // the CLI (scripts/dedupe-seed-child-rows.ts) runs them through wrangler.
@@ -87,54 +85,9 @@ export function planQueries(): string[] {
   ])
 }
 
-const PENDING_TABLE = `CREATE TABLE IF NOT EXISTS pending_bill_resends (
-  bill_id   INTEGER PRIMARY KEY,
-  queued_at TEXT NOT NULL DEFAULT (datetime('now')),
-  attempts  INTEGER NOT NULL DEFAULT 0
-);`
-
-/**
- * The repair: the pending-resend table, then each repaired bill recorded in it (while the
- * rows that make it repairable still exist), then the deletes. Central's hourly job
- * (cron/pending-resends.ts) sends the recorded bills to the tenants that track them.
- */
+/** The repair: delete each exact-match seed copy. Run by `--apply`. */
 export function repairStatements(): string[] {
-  return [
-    PENDING_TABLE,
-    ...REPAIRED_TABLES.map(t => `INSERT OR IGNORE INTO pending_bill_resends (bill_id) SELECT DISTINCT bill_id FROM ${t} WHERE ${deletable(t)};`),
-    ...REPAIRED_TABLES.map(t => `DELETE FROM ${t} WHERE ${deletable(t)};`),
-  ]
-}
-
-// No semicolons in the header: a migration runner may split on them.
-const MIGRATION_HEADER = `-- Remove the doubled child rows an old bulk seed left in central (#1163).
---
--- Before #969 the bulk seed wrote a bill's history, sponsors, same-as links,
--- subjects, and referrals under ids like <bill_id>-<seq> beside the rows central's
--- ingest wrote under random UUIDs, on a bill the ingest had already fetched.
--- The ingest replaces a bill's rows only when its provider reports a change,
--- so a bill that stopped moving still lists each of those rows twice.
---
--- Per table, this deletes a seed-id row only when a UUID row of the same bill
--- matches it on content (history: date, action, chamber. sponsors: person, order,
--- and committee. same-as links: bill and type. subjects: subject. referrals:
--- committee and date), at least as many times as the seed copy holds it. A table
--- where any seed row has no such match is left alone, since that seed row holds
--- data the ingest copy lacks. To list those bills, run the dry run of
--- scripts/dedupe-seed-child-rows.ts, which reports them apart. A bill with one id scheme is never
--- touched, so this does nothing on a fresh or clean database, and a second run
--- finds nothing. bill_calendar is not repaired, its rows legitimately coexist.
---
--- Tenants keep their own copy of a bill's history and re-read it only when central
--- sends the bill. So before deleting, each repaired bill is recorded in
--- pending_bill_resends, and central's hourly job sends those bills to the tenants
--- that track them and clears the rows. Nothing else needs doing after a deploy.
--- Generated from scripts/lib/dedupe-seed-child-rows.ts, and a test keeps them equal.
-`
-
-/** The text of central/migrations/0053_dedupe_seed_child_rows.sql. */
-export function migrationSql(): string {
-  return MIGRATION_HEADER + '\n' + repairStatements().join('\n\n') + '\n'
+  return REPAIRED_TABLES.map(t => `DELETE FROM ${t} WHERE ${deletable(t)};`)
 }
 
 function toPlan(rows: Record<string, unknown>[]): RepairPlan {

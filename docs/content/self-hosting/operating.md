@@ -98,17 +98,6 @@ cd ../api && npm run deploy:tenant -- org-nj
 > **Deploy central before the tenants.** Central now runs a migration for the superadmin profile table and adds each superadmin's name and title to the sign-in token. Tenants ignore token fields they don't know, so central first is always safe. A tenant deployed ahead of central keeps working, including emailed-link sign-in, but it doesn't receive superadmin profiles until central is upgraded.
 
 > [!NOTE]
-> **Doubled actions on some bills (central migration 0053).** An older bulk seed could leave a bill's actions, sponsors, same-as links, subjects, and referrals listed twice in central, beside the copy the ingest wrote. Deploying this version fixes it on its own: the migration deletes the seed's copy where it exactly matches the ingest's (and leaves any table whose seed rows hold something the ingest copy lacks), and records the repaired bills. Central's hourly job then sends them to every instance that tracks them, up to 200 an hour, so instances show the repaired actions within an hour or two. You don't need to run anything. A central with no doubled bills changes nothing.
->
-> To preview which bills a deploy will repair, and which it will leave alone (a bill whose seed copy holds something the ingest copy lacks), run the report. It writes nothing, and it lists the bills left alone apart from the repaired ones:
->
-> ```bash
-> npx tsx scripts/dedupe-seed-child-rows.ts --db-name central-bills-ls --env legiscan --remote
-> ```
->
-> Use your own database name and environment from `central/wrangler.toml`.
-
-> [!NOTE]
 > **Check where your central settings live.** Older versions of `central/wrangler.example.toml` put a few optional settings only in the top-level block, outside `[env.legiscan]`: `DEAD_LETTER_QUEUE`, `EMAIL_FROM`, `ALERT_EMAILS`, `SUPERADMIN_JWT_PUBLIC_KEY`, and the dead-letter `[[queues.consumers]]` entry. Wrangler doesn't carry top-level vars or queue consumers into an environment, so if you filled any of these in at the top level, your central never used them. Job-failure alerts went nowhere, email used the default sender, and superadmin login stayed off. Move them into `[env.legiscan.vars]` and `[[env.legiscan.queues.consumers]]`, then redeploy. Keep the top-level `name` and compatibility settings, which the `legiscan` environment inherits. The rest of the old top-level block (its `main`, D1, R2, queue, cron, and `[vars]` entries) is unused and can be deleted.
 
 ## Monitoring
