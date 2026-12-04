@@ -672,6 +672,106 @@ describe('POST /admin/refresh-metadata/:tenantId', () => {
   })
 })
 
+// POST /admin/resend-bills: a metadataOnly message for exactly the named bills, to
+// every tenant linked to them, whatever the link's match type. It is how a repair
+// of central's child rows (scripts/dedupe-seed-child-rows.ts) reaches tenants
+// without a sweep of each tenant's links.
+describe('POST /admin/resend-bills', () => {
+  const post = (body: unknown, mockEnv: unknown = env, headers: Record<string, string> = { 'x-admin-secret': 'test-secret' }) =>
+    app.request('/api/admin/resend-bills', { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) }, mockEnv as never)
+
+  async function seed() {
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.tenants).values([
+      { tenantId: 'rb-a', name: 'A', active: true, stateCoverage: '["RI"]' },
+      { tenantId: 'rb-b', name: 'B', active: true, stateCoverage: '["RI"]' },
+    ])
+    await db.insert(schema.sessions).values({
+      sessionId: 1, state: 'RI', stateId: 0, yearStart: 2026, yearEnd: 2026,
+      sessionName: '2026', sessionTitle: '2026', sessionTag: '', prefile: 0, sineDie: 0, prior: 0, special: 0,
+    })
+    await db.insert(schema.bills).values([10, 11, 12, 13].map(id => (
+      { billId: id, sessionId: 1, state: 'RI', stateId: 0, billNumber: `H${id}`, title: `Bill ${id}`, changeHash: 'h', status: 1 })))
+    await db.insert(schema.billTenants).values([
+      { billId: 10, tenantId: 'rb-a', matchType: null },       // a stub on A
+      { billId: 10, tenantId: 'rb-b', matchType: 'keyword' },  // matched on B
+      { billId: 11, tenantId: 'rb-a', matchType: 'manual' },
+      { billId: 12, tenantId: 'rb-a', matchType: null },       // not in the list
+    ])
+    const a = vi.fn().mockResolvedValue(undefined), b = vi.fn().mockResolvedValue(undefined)
+    const mockEnv = { ...(env as any), TENANT_QUEUE_RB_A: { sendBatch: a, send: vi.fn() }, TENANT_QUEUE_RB_B: { sendBatch: b, send: vi.fn() } }
+    return { a, b, mockEnv }
+  }
+  const sent = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.flatMap(c => c[0]).map((m: any) => m.body)
+
+  it('returns 401 without the admin secret', async () => {
+    expect((await post({ billIds: [10] }, env, {})).status).toBe(401)
+  })
+
+  it.each([
+    ['no billIds', {}],
+    ['an empty list', { billIds: [] }],
+    ['a non-array', { billIds: 'x' }],
+    ['a non-integer id', { billIds: [10, 'x'] }],
+    ['a non-positive id', { billIds: [0] }],
+  ])('rejects %s with 400', async (_n, body) => {
+    expect((await post(body)).status).toBe(400)
+  })
+
+  it('sends metadataOnly for the named bills to every linked tenant, whatever the match type', async () => {
+    const { a, b, mockEnv } = await seed()
+    const res = await post({ billIds: [10, 11] }, mockEnv)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ ok: true, bills: 2, queued: { 'rb-a': 2, 'rb-b': 1 } })
+    expect(sent(a).map(m => m.billId).sort()).toEqual(['legiscan:10', 'legiscan:11'])
+    expect(sent(b).map(m => m.billId)).toEqual(['legiscan:10'])
+    for (const m of [...sent(a), ...sent(b)]) {
+      expect(m.metadataOnly).toBe(true)
+      expect(m.stubOnly).toBeUndefined()
+      expect(m.tenantId === 'rb-a' || m.tenantId === 'rb-b').toBe(true)
+      // A resend never changes a link's match type: the message carries none.
+      expect(m.matchType).toBeUndefined()
+    }
+  })
+
+  it('sends nothing for a bill that is not in the list, or that no tenant links', async () => {
+    const { a, b, mockEnv } = await seed()
+    const res = await post({ billIds: [13] }, mockEnv)
+    expect(await res.json()).toMatchObject({ ok: true, queued: {} })
+    expect(a).not.toHaveBeenCalled()
+    expect(b).not.toHaveBeenCalled()
+  })
+
+  it('leaves a linked bill outside the list unsent', async () => {
+    const { a, mockEnv } = await seed()
+    await post({ billIds: [11] }, mockEnv)
+    expect(sent(a).map(m => m.billId)).toEqual(['legiscan:11'])
+  })
+
+  it('counts a bill once per tenant when the list repeats it', async () => {
+    const { a, mockEnv } = await seed()
+    await post({ billIds: [11, 11] }, mockEnv)
+    expect(sent(a)).toHaveLength(1)
+  })
+
+  it('names a tenant it has no delivery path for, and still sends to the others', async () => {
+    const { b, mockEnv } = await seed()
+    const { TENANT_QUEUE_RB_A: _drop, ...noA } = mockEnv as any
+    const res = await post({ billIds: [10] }, noA)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ queued: { 'rb-b': 1 }, dropped: ['rb-a'] })
+    expect(sent(b)).toHaveLength(1)
+  })
+
+  it('handles more ids than one query can bind', async () => {
+    const { a, mockEnv } = await seed()
+    const many = Array.from({ length: 250 }, (_, i) => 1000 + i)
+    const res = await post({ billIds: [...many, 10, 11] }, mockEnv)
+    expect(res.status).toBe(200)
+    expect(sent(a).map(m => m.billId).sort()).toEqual(['legiscan:10', 'legiscan:11'])
+  })
+})
+
 // POST /admin/refetch-fragment-texts
 //
 // The endpoint describes the defect rather than the state: it selects stored

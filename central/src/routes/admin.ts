@@ -653,6 +653,50 @@ adminRoutes.post('/refresh-metadata/:tenantId', async (c) => {
   return refreshTenantLinks(c, { tenantId: c.req.param('tenantId'), matched: true, flag: 'metadataOnly' })
 })
 
+// POST /admin/resend-bills
+// Body: { billIds: number[] }. Sends metadataOnly for exactly those bills to every
+// tenant linked to them in bill_tenants, whatever the link's match type (a stub, a
+// bill analyzed and no longer matched, a matched bill). The tenant re-reads central's
+// copy of each, so history, sponsors, and the other fields follow a repair of central's
+// rows (scripts/dedupe-seed-child-rows.ts). The message carries no match type, so the
+// tenant keeps the one it has. No provider calls, no AI runs. Bills no tenant links are
+// skipped. A tenant with no delivery path is named in `dropped`; the others still get theirs.
+const RESEND_BILLS_MAX = 5000
+adminRoutes.post('/resend-bills', async (c) => {
+  const raw = (await c.req.json().catch(() => null)) as { billIds?: unknown } | null
+  const ids = raw?.billIds
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > RESEND_BILLS_MAX
+      || !ids.every(n => Number.isInteger(n) && n > 0)) {
+    return c.json({ error: `billIds must be 1 to ${RESEND_BILLS_MAX} positive integers` }, 400)
+  }
+  const billIds = [...new Set(ids as number[])]
+  const db = drizzle(c.env.DB, { schema })
+
+  const byTenant = new Map<string, { queueId: string | null; billIds: number[] }>()
+  for (let i = 0; i < billIds.length; i += 90) {
+    const rows = await db.select({ billId: billTenants.billId, tenantId: billTenants.tenantId, queueId: tenants.queueId })
+      .from(billTenants)
+      .innerJoin(tenants, eq(tenants.tenantId, billTenants.tenantId))
+      .where(inArray(billTenants.billId, billIds.slice(i, i + 90)))
+      .all()
+    for (const r of rows) {
+      const t = byTenant.get(r.tenantId) ?? { queueId: r.queueId ?? null, billIds: [] }
+      t.billIds.push(r.billId)
+      byTenant.set(r.tenantId, t)
+    }
+  }
+
+  const queued: Record<string, number> = {}
+  const dropped: string[] = []
+  for (const [tenantId, t] of [...byTenant].sort(([a], [b]) => a.localeCompare(b))) {
+    const bodies = t.billIds.map(id => ({ tenantId, billId: toHandle(id), metadataOnly: true } as NotificationMessage))
+    const outcome = await deliverBatchToTenant(c.env, tenantId, t.queueId, bodies)
+    if (outcome === 'dropped') dropped.push(tenantId)
+    else queued[tenantId] = bodies.length
+  }
+  return c.json({ ok: true, bills: billIds.length, queued, ...(dropped.length > 0 ? { dropped } : {}) })
+})
+
 // POST /admin/backfill-stub-actions/:tenantId
 // One-off heal for monitoring-only (match_type=null) bills whose latest action went stale
 // because a raw pass advanced their change_hash before a full pass could refresh last_action

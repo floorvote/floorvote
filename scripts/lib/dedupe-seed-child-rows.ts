@@ -5,13 +5,22 @@
 // rows only when the provider reports a change, so a bill that stopped moving
 // keeps both copies.
 //
-// For every bill holding rows of both id schemes in one of these tables, the
-// seed-id rows are deleted and the bill's `updated_at` is moved, since
-// `updated_at` is the version tenants compare when central delivers a bill
-// (api/src/queue/processor.ts), so the next delivery stores the repaired
-// children instead of skipping the bill as unchanged. A bill holding only one
-// scheme is never touched, and a repaired bill no longer qualifies, so a second
-// run finds nothing.
+// In each table, a seed-id row is deleted only when a UUID row of the same bill
+// matches it on content (the keys below). A bill whose seed rows include one the
+// ingest copy lacks (the seed dump was newer than the bill's last ingest) is
+// reported apart and left alone, since deleting would lose that row. Two rows of
+// one scheme with the same content (a bill repeating an action on one day) each
+// match, so one copy per ingest row remains. A bill holding one scheme is never
+// touched, and a repaired table no longer qualifies, so a second run finds nothing.
+//
+// bill_calendar is not repaired. Since the ingest stopped deleting calendar rows
+// (central/src/lib/billCalendar.ts), seed-id and UUID rows coexist legitimately,
+// so the id scheme says nothing about a duplicate there.
+//
+// This script only writes central's child rows. Tenants hold their own copy of a
+// bill's history, so the repaired bill ids go to POST /admin/resend-bills
+// afterwards. The SQL is plain SQLite with no values computed by the app, so it
+// would also run as a migration.
 //
 // Pure SQL builders over an injected database, so tests run them on SQLite and
 // the CLI (scripts/dedupe-seed-child-rows.ts) runs them through wrangler.
@@ -24,67 +33,113 @@ export interface RepairDb {
 export interface RepairPlan {
   /** Bills to repair, by bill id, with the seed-id rows each table would lose. */
   bills: { billId: number; rows: Record<string, number> }[]
-  /** Seed-id rows per table. */
+  /** Seed-id rows to delete per table. */
   rows: Record<string, number>
   totalRows: number
+  /** Bills holding both schemes in a table whose seed rows do not all match an ingest row. Left alone. */
+  unmatched: { billId: number; rows: Record<string, number> }[]
 }
 
 /** The tables the seed and the ingest both write under their own id schemes (build-bill-statements.ts, queue/processor.ts). */
 export const REPAIRED_TABLES = ['bill_history', 'bill_sponsors', 'bill_sasts', 'bill_subjects', 'bill_referrals'] as const
+type Table = typeof REPAIRED_TABLES[number]
 
-// What crypto.randomUUID() writes: 36 characters in 8-4-4-4-12 groups.
-const isUuid = (t: string) => `(length(${t}.id) = 36 AND ${t}.id GLOB '????????-????-????-????-????????????')`
-// What the seed writes: `<bill_id>-...`. A row that is neither is left alone.
-const isSeedId = (t: string) => `(NOT ${isUuid(t)} AND ${t}.id LIKE ${t}.bill_id || '-%')`
-const hasIngestRows = (t: string) => `EXISTS (SELECT 1 FROM ${t} u WHERE u.bill_id = ${t}.bill_id AND ${isUuid('u')})`
-
-/** Seed-id rows per bill and table, for bills that also hold ingest rows in that table. */
-export function planSql(): string {
-  return REPAIRED_TABLES.map(t =>
-    `SELECT '${t}' AS tbl, bill_id, COUNT(*) AS n FROM ${t} WHERE ${isSeedId(t)} AND ${hasIngestRows(t)} GROUP BY bill_id`,
-  ).join('\nUNION ALL\n') + '\nORDER BY bill_id, tbl;'
+// What a row duplicates on, per table. A value the seed writes as '' or 0 and the
+// ingest writes as NULL (`h.chamber || null`, `s.people_id || null`) is normalized,
+// and `IS` compares NULLs as equal.
+const KEYS: Record<Table, (a: string) => string[]> = {
+  bill_history: a => [`${a}.date`, `${a}.action`, `NULLIF(${a}.chamber, '')`],
+  bill_sponsors: a => [`NULLIF(${a}.people_id, 0)`, `${a}.sponsor_order`],
+  bill_sasts: a => [`${a}.sast_bill_id`, `${a}.type_id`],
+  bill_subjects: a => [`${a}.subject_id`],
+  bill_referrals: a => [`NULLIF(${a}.committee_id, 0)`, `${a}.date`],
 }
 
-export function repairStatements(now: string): string[] {
-  const q = `'${now.replace(/'/g, "''")}'`
-  const affected = REPAIRED_TABLES.map(t =>
-    `SELECT bill_id FROM ${t} WHERE ${isSeedId(t)} AND ${hasIngestRows(t)}`,
-  ).join(' UNION ')
-  return [
-    // The marker moves first: a failure between the two statements leaves the
-    // bill still qualifying, so a re-run finishes both, where the other order
-    // could leave the rows deleted and the marker unmoved.
-    `UPDATE bills SET updated_at = ${q} WHERE bill_id IN (${affected});`,
-    ...REPAIRED_TABLES.map(t => `DELETE FROM ${t} WHERE ${isSeedId(t)} AND ${hasIngestRows(t)};`),
-  ]
+// What crypto.randomUUID() writes: 36 characters in 8-4-4-4-12 groups.
+const isUuid = (a: string) => `(length(${a}.id) = 36 AND ${a}.id GLOB '????????-????-????-????-????????????')`
+// What the seed writes: `<bill_id>-...`. A row that is neither is left alone.
+const isSeedId = (a: string) => `(NOT ${isUuid(a)} AND ${a}.id LIKE ${a}.bill_id || '-%')`
+
+const uuidBills = (t: Table) => `SELECT bill_id FROM ${t} WHERE ${isUuid(t)}`
+const sameContent = (t: Table) => KEYS[t](t).map((e, i) => `${e} IS ${KEYS[t]('u')[i]}`).join(' AND ')
+const matched = (t: Table) =>
+  `EXISTS (SELECT 1 FROM ${t} u WHERE u.bill_id = ${t}.bill_id AND ${isUuid('u')} AND ${sameContent(t)})`
+// A seed row of a bill that also holds ingest rows in the table.
+const seedOfDoubled = (t: Table) => `${isSeedId(t)} AND ${t}.bill_id IN (${uuidBills(t)})`
+const unmatchedBills = (t: Table) => `SELECT bill_id FROM ${t} WHERE ${seedOfDoubled(t)} AND NOT ${matched(t)}`
+// Deletable: a seed row matching an ingest row, in a table where every seed row does.
+const deletable = (t: Table) => `${seedOfDoubled(t)} AND ${matched(t)} AND ${t}.bill_id NOT IN (${unmatchedBills(t)})`
+
+/**
+ * Per bill and table: the seed rows a repair would delete ('repair') and those with no
+ * ingest match ('unmatched'). One query each, since D1 limits a compound SELECT to a few terms.
+ */
+export function planQueries(): string[] {
+  return REPAIRED_TABLES.flatMap(t => [
+    `SELECT '${t}' AS tbl, 'repair' AS kind, bill_id, COUNT(*) AS n FROM ${t} WHERE ${deletable(t)} GROUP BY bill_id ORDER BY bill_id;`,
+    `SELECT '${t}' AS tbl, 'unmatched' AS kind, bill_id, COUNT(*) AS n FROM ${t} WHERE ${seedOfDoubled(t)} AND NOT ${matched(t)} GROUP BY bill_id ORDER BY bill_id;`,
+  ])
+}
+
+export function repairStatements(): string[] {
+  return REPAIRED_TABLES.map(t => `DELETE FROM ${t} WHERE ${deletable(t)};`)
+}
+
+// No semicolons in the header: a migration runner may split on them.
+const MIGRATION_HEADER = `-- Remove the doubled child rows an old bulk seed left in central (#1163).
+--
+-- Before #969 the bulk seed wrote a bill's history, sponsors, same-as links,
+-- subjects, and referrals under ids like <bill_id>-<seq> beside the rows central's
+-- ingest wrote under random UUIDs, on a bill the ingest had already fetched.
+-- The ingest replaces a bill's rows only when its provider reports a change,
+-- so a bill that stopped moving still lists each of those rows twice.
+--
+-- Per table, this deletes a seed-id row only when a UUID row of the same bill
+-- matches it on content (history: date, action, chamber. sponsors: person and
+-- order. same-as links: bill and type. subjects: subject. referrals: committee
+-- and date). A table where any seed row has no match is left alone, since that
+-- seed row holds data the ingest copy lacks. A bill with one id scheme is never
+-- touched, so this does nothing on a fresh or clean database, and a second run
+-- finds nothing. bill_calendar is not repaired, its rows legitimately coexist.
+--
+-- Tenants keep their own copy of a bill's history and re-read it only when central
+-- sends the bill. After deploying, call POST /admin/resend-bills once per central
+-- with the bill ids scripts/dedupe-seed-child-rows.ts lists (see the upgrade notes).
+-- Generated from scripts/lib/dedupe-seed-child-rows.ts, and a test keeps them equal.
+`
+
+/** The text of central/migrations/0053_dedupe_seed_child_rows.sql. */
+export function migrationSql(): string {
+  return MIGRATION_HEADER + '\n' + repairStatements().join('\n\n') + '\n'
 }
 
 function toPlan(rows: Record<string, unknown>[]): RepairPlan {
-  const byBill = new Map<number, Record<string, number>>()
+  const repair = new Map<number, Record<string, number>>()
+  const unmatched = new Map<number, Record<string, number>>()
   const perTable: Record<string, number> = {}
   let totalRows = 0
   for (const r of rows) {
     const billId = Number(r.bill_id), n = Number(r.n), tbl = String(r.tbl)
-    byBill.set(billId, { ...byBill.get(billId), [tbl]: n })
-    perTable[tbl] = (perTable[tbl] ?? 0) + n
-    totalRows += n
+    const into = r.kind === 'repair' ? repair : unmatched
+    into.set(billId, { ...into.get(billId), [tbl]: n })
+    if (r.kind === 'repair') { perTable[tbl] = (perTable[tbl] ?? 0) + n; totalRows += n }
   }
-  return {
-    bills: [...byBill].sort((a, b) => a[0] - b[0]).map(([billId, rows]) => ({ billId, rows })),
-    rows: perTable,
-    totalRows,
-  }
+  const list = (m: Map<number, Record<string, number>>) =>
+    [...m].sort((a, b) => a[0] - b[0]).map(([billId, rows]) => ({ billId, rows }))
+  return { bills: list(repair), rows: perTable, totalRows, unmatched: list(unmatched) }
 }
 
 /** What an apply would remove. Reads only. */
 export async function planRepair(db: RepairDb): Promise<RepairPlan> {
-  return toPlan(await db.query(planSql()))
+  const rows: Record<string, unknown>[] = []
+  for (const q of planQueries()) rows.push(...await db.query(q))
+  return toPlan(rows)
 }
 
 /** Plans, then repairs. Returns the plan it acted on. Idempotent. */
-export async function applyRepair(db: RepairDb, now: string): Promise<RepairPlan> {
+export async function applyRepair(db: RepairDb): Promise<RepairPlan> {
   const plan = await planRepair(db)
   if (plan.bills.length === 0) return plan
-  await db.exec(repairStatements(now).join('\n'))
+  await db.exec(repairStatements().join('\n'))
   return plan
 }

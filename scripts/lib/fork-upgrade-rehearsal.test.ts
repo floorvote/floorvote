@@ -94,7 +94,7 @@ describe('the fork upgrade rehearsal', () => {
     expect(report.checks.map(c => c.name)).toContain('Upstream\'s migrations write no ownership row, so DC is LegiScan\'s until it is claimed')
     expect(text).toMatch(/POST \/api\/admin\/state-providers\/DC/)
     expect(text).toMatch(/before the next top of the hour/)
-    expect(text).not.toMatch(/LIMS_STATES|seed/)
+    expect(text).not.toMatch(/LIMS_STATES|\bseed\b/)
     expect(text).toMatch(/council_events \(20 rows\) stays/)
     expect(text).toMatch(/reingest-tenant\/<tenant>\?provider=lims&confirm=true/)
     // The fork never changed its LegiScan budget from the old seed.
