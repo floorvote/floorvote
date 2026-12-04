@@ -89,6 +89,16 @@ describe('processCentralNotification: a stub delivery of a pulled companion', ()
       .toEqual({ status: 'Engrossed', lastAction: VOTE.description, providerUpdatedAt: '2026-06-03T00:00:00Z' })
   })
 
+  it('writes summary-level movement with no chamber, so the feed reads "Action: ...", though the stub\'s action names one', async () => {
+    serve(PULLED, 'HB 200')
+    await stub(PULLED)
+
+    const [written] = await eventsOf('b-pulled')
+    const action = JSON.parse(written.metadata).changes.find((c: { changeType: string }) => c.changeType === 'action_added')
+    expect(action).toMatchObject({ newValue: VOTE.description })
+    expect(action).not.toHaveProperty('chamber')
+  })
+
   it('shows the movement on GET /feed as the group\'s lone card when it is the day\'s only entry', async () => {
     serve(PULLED, 'HB 200')
     await stub(PULLED)
