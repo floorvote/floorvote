@@ -126,8 +126,8 @@ export function markNotificationsRead(ids: string[], epoch: string | undefined):
 // stored under its own key so neither value can clobber the other.
 //
 // A browser with nothing stored for the current epoch has no marker of its own
-// and starts from the server's value, which the reset stamped on purpose so a
-// fresh visitor sees the dots the seed intends.
+// and starts from the server's value, which the reset stamps with the demo's now
+// (demoReset.ts) so a fresh visitor starts with the dot dark.
 const FEED_KEY = 'floorvote:demo:feedSeenAt'
 
 type StoredFeedSeen = { epoch: string; at: string }
