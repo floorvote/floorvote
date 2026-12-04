@@ -19,7 +19,7 @@ import { loadCommentAttachments } from '../../lib/attachments'
 import { loadTaxonomyTagNameSet, filterTagsToTaxonomy } from '../../lib/taxonomy'
 import { parseSubjects, loadSuppressedSubjectStates, isSubjectsSuppressedForState } from '../../lib/billSubjects'
 import { displayName, userDisplayNameSql } from '../../lib/displayName'
-import { groupMemberIds, groupVotes, inGroupOf, loadGroupBills, loadGroupNotes, mergeGroupNotes } from '../../lib/companionGroups'
+import { groupMemberIds, groupVotes, inGroupOf, loadGroupActions, loadGroupBills, loadGroupNotes, mergeGroupNotes } from '../../lib/companionGroups'
 import { loadFieldDefs, loadGroupTeamValues } from '../../lib/teamFields'
 import { isReplyParticipant } from '../../lib/replies'
 import { findCompanionSuggestion } from '../../lib/companionSuggestion'
@@ -240,6 +240,8 @@ export async function buildBillDetail(
     loadFieldDefs(db),
   ])
   const billNumberOf = new Map(groupBills.map(b => [b.billId, b.billNumber]))
+  // The Actions panel's rows across the group (#1156). Stored per bill, so no call to central. None in no group.
+  const groupActionRows = groupBills.length > 1 ? await loadGroupActions(db, groupBills) : null
   const groupingRows = threadEventRows.filter(e => e.type !== FIELD_CHANGED)
   // The text versions of every bill in the group, newest first, for the page's
   // Bill texts to list under each bill's badge (#712). A bill with none is left out.
@@ -532,6 +534,8 @@ export async function buildBillDetail(
     groupBills,
     // Every group bill's versions, one entry per bill with any (#712). The page bill's own are `texts`.
     groupTexts,
+    // The group's actions as one list, each tagged with its bill, and each bill's stored last action for the summary-level notice (#1156). Absent in no group.
+    ...(groupActionRows ? { groupActions: groupActionRows.actions, groupActionSources: groupActionRows.sources } : {}),
     texts: textRows.map(t => ({
       docId: t.docId,
       type: t.type,

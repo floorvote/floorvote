@@ -77,7 +77,7 @@ import { FoldToggle, useFold } from '../components/Fold'
 import { ProviderExtrasList, ExtraMetaItem, ExtraDetailList, ExtraFlagItem, placeExtras } from '../components/ProviderExtras'
 import type { BillExtras } from '../../../shared/providerExtras'
 import { RELATIONSHIP_KINDS, RELATIONSHIP_KIND_LABELS, isRelationshipKind, type RelationshipKind } from '../../../shared/relationshipKinds'
-import type { GroupBill, GroupBillLink, GroupBillTexts, GroupingEvent, GroupNote } from '../../../shared/companionGroups'
+import type { GroupAction, GroupActionSource, GroupBill, GroupBillLink, GroupBillTexts, GroupingEvent, GroupNote } from '../../../shared/companionGroups'
 import { PartyBadge } from '../components/PartyBadge'
 import type { FieldChangeEvent } from '../../../shared/teamFields'
 import { GroupWithDialog } from '../components/GroupWithDialog'
@@ -593,6 +593,10 @@ type BillDetailData = {
   companionSuggestion?: GroupBillLink | null
   /** Every group bill's text versions, newest first, one entry per bill that has any (#712). Absent from a server that predates it. */
   groupTexts?: GroupBillTexts[]
+  /** Every group bill's actions as one list, each tagged with its bill, newest first (#1156). Absent for a bill in no group and from a server that predates it. */
+  groupActions?: GroupAction[]
+  /** Each group bill's stored last action, for the Actions panel's summary-level notice (#1156). Sent with `groupActions`. */
+  groupActionSources?: GroupActionSource[]
   priorityMeta: { setByName: string; updatedAt: string } | null
   position: { position: string; setByName: string; updatedAt: string } | null
   voteCounts: { support: number; oppose: number; neutral: number; total: number }
@@ -3037,9 +3041,16 @@ export function BillDetail() {
         })()}
 
         {/* Actions collapsible */}
-        {bill.lastAction && (() => {
-          const actionCount = bill.history.length + (bill.voteSummary?.length ?? 0)
-            + (syntheticLatestAction(bill.history, bill.lastAction, bill.lastActionDate) ? 1 : 0)
+        {(bill.lastAction || (bill.groupActions?.length ?? 0) > 0) && (() => {
+          // On a grouped page the panel reads across the group (#1156): the group's actions, each tagged with its bill.
+          const group = bill.groupActions && bill.groupActionSources
+            ? { pageBillId: bill.id, actions: bill.groupActions, sources: bill.groupActionSources }
+            : undefined
+          const actionCount = (group
+            ? group.actions.length + group.sources.filter(s => syntheticLatestAction(
+                group.actions.filter(a => a.billId === s.billId).map(a => ({ date: a.date ?? '', action: a.action })), s.lastAction, s.lastActionDate)).length
+            : bill.history.length + (syntheticLatestAction(bill.history, bill.lastAction, bill.lastActionDate) ? 1 : 0))
+            + (bill.voteSummary?.length ?? 0)
           return (
             <CollapsibleSection
               id="section-actions"
@@ -3054,11 +3065,11 @@ export function BillDetail() {
                 <span style={{ fontSize: fontSize.sm, color: color.textSecondary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
                   <span style={{ color: color.textMuted, marginRight: 6 }}>Last action:</span>
                   {bill.lastActionDate && <>{bill.lastActionDate}<span style={{ color: color.borderStrong, margin: '0 5px', fontSize: fontSize.base }}>·</span></>}
-                  {/^\d{2}\/\d{2}\/\d{4} /.test(bill.lastAction) ? bill.lastAction.slice(11) : bill.lastAction}
+                  {bill.lastAction && (/^\d{2}\/\d{2}\/\d{4} /.test(bill.lastAction) ? bill.lastAction.slice(11) : bill.lastAction)}
                 </span>
               }
             >
-              <LegislativeHistory entries={bill.history} votes={bill.voteSummary ?? []} lastAction={bill.lastAction} lastActionDate={bill.lastActionDate} defaultOpen hideHeader />
+              <LegislativeHistory entries={bill.history} votes={bill.voteSummary ?? []} lastAction={bill.lastAction} lastActionDate={bill.lastActionDate} defaultOpen hideHeader group={group} />
             </CollapsibleSection>
           )
         })()}

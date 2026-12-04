@@ -31,6 +31,33 @@ export type GroupTextVersion = {
  */
 export type GroupBillTexts = GroupBillLink & { texts: GroupTextVersion[] }
 
+/**
+ * One action on the bill page's Actions panel when the page's bill is in a
+ * group: a history entry of any bill in the group, tagged with its bill. The
+ * list is newest first, the page's own bill first on a shared date, each bill's
+ * stored order kept. `date` is null for an entry with no usable date.
+ */
+export type GroupAction = {
+  billId: string
+  billNumber: string
+  date: string | null
+  action: string
+  chamber?: string
+  importance?: number
+  videoUrl?: string
+}
+
+/**
+ * What the page needs of one group bill to tell whether its stored actions lag
+ * its last action (a summary-level bill): its stored last action and date.
+ */
+export type GroupActionSource = {
+  billId: string
+  billNumber: string
+  lastAction: string | null
+  lastActionDate: string | null
+}
+
 /** The `team_events.type` of a group forming around a bill, or splitting from it. */
 export type GroupingEventType = 'grouped' | 'split'
 
