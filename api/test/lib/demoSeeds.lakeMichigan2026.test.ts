@@ -129,8 +129,9 @@ describe('lake-michigan-2026-03: hearings are the real record', () => {
 
   // Left off though the record holds them. WI AB131's March 11 Joint Finance session: the bill was referred to Joint
   // Finance on March 10, so the session could not be on a March 6 calendar. IL HB5268 on March 18, 24, and 26: the
-  // record does not say when their notices were posted.
-  it('has only the hearings ahead of the date that were surely public by it: two on March 11', () => {
+  // record does not say when their notices were posted. Nor does it for the two kept, five days out: a notice
+  // that close is the usual case, and the team's talk leans on one of them.
+  it('has only the two March 11 hearings ahead of the date', () => {
     const upcoming = hearings.filter(h => h.offsetDays > 0)
       .map(h => `${dateAhead(h.offsetDays)} ${name(h.externalId!)} ${hhmm(h.time)}`).sort()
     expect(upcoming).toEqual(['2026-03-11 IL SB4025 15:00', '2026-03-11 MI HB5308 12:00'])

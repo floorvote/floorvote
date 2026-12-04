@@ -590,6 +590,42 @@ describe('a comment posted on a companion', () => {
     expect(badgeIn('c2').compareDocumentPosition(within(commentEl('c2')).getByText('c2 text')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it('gives the shares line’s and the Grouped with line’s badges the same hover, with no extra copy for a screen reader', async () => {
+    const user = userEvent.setup()
+    renderBillDetail(GROUP)
+    await screen.findByText('c2 text')
+    const sentence = 'S1713 is a companion bill in this group.'
+    for (const id of ['group-shares-line', 'grouped-with-line']) {
+      const badge = within(screen.getByTestId(id)).getByRole('link', { name: 'S1713' })
+      await user.hover(badge)
+      expect(visibleBubbles(sentence)).toHaveLength(1)
+      await user.unhover(badge)
+      expect(visibleBubbles(sentence)).toHaveLength(0)
+      expect(badge).not.toHaveAttribute('aria-describedby')
+    }
+    expect(screen.getByTestId('group-shares-line')).toHaveTextContent(/are shared with S1713/)
+  })
+
+  it("sits in the header's right-hand cluster, directly before the time, so its place does not depend on the name's length", async () => {
+    renderBillDetail(GROUP)
+    await screen.findByText('c2 text')
+    const badge = badgeIn('c2')
+    const right = badge.closest('[data-testid="comment-header-right"]')!
+    expect(right).not.toBeNull()
+    const time = right.querySelector('[title]') as HTMLElement
+    expect(time).not.toBeNull()
+    expect(badge.compareDocumentPosition(time) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(commentEl('c2').querySelector('[data-testid="comment-header-left"]')).not.toContainElement(badge)
+  })
+
+  it('shows a comment on the page’s own bill with no badge, and the time in the same cluster', async () => {
+    renderBillDetail(GROUP)
+    await screen.findByText('c1 text')
+    const right = commentEl('c1').querySelector('[data-testid="comment-header-right"]')!
+    expect(within(right as HTMLElement).queryByRole('link')).toBeNull()
+    expect(right.querySelector('[title]')).not.toBeNull()
+  })
+
   it('says the comment was posted on the companion when the pointer hovers the badge, and drops it when the pointer leaves', async () => {
     const user = userEvent.setup()
     renderBillDetail(GROUP)

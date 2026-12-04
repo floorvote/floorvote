@@ -16,6 +16,8 @@ export type ChangeRecord = {
   oldValue: string | null
   newValue: string | null
   detail: string | null
+  /** Chamber of the history entry an `action_added` record reports, as the provider gives it; left off when it names none. */
+  chamber?: string
 }
 
 export type BillSnapshot = {
@@ -94,6 +96,7 @@ export function detectChanges(
       oldValue: null,
       newValue: latestNew.action,
       detail: latestNew.date,
+      ...(latestNew.chamber ? { chamber: latestNew.chamber } : {}),
     })
   }
 
