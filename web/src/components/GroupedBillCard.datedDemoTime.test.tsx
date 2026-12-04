@@ -62,12 +62,10 @@ describe('GroupedBillCard: row times on a dated demo', () => {
     expect(el.getAttribute('title')).toBe('March 5, 2026')
   })
 
-  it('reads every row as relativeTime does on an instance with no demo date (the twin)', () => {
+  it('gives an old row no time label on an instance with no demo date (the twin)', () => {
     setDemoOffsetDays(undefined)
     const { container } = renderCard([action])
-    const el = container.querySelector('span[title]')!
-    expect(el.textContent).toBe('Mar 6')
-    expect(el.getAttribute('title')).toMatch(/March 6, 2026 at/)
+    expect(container.querySelector('span[title]')).toBeNull()
   })
 
   it('reads a member row stamped later today as "Just now" with a day-only title when the demo clock is earlier', () => {
@@ -86,6 +84,12 @@ describe('GroupedBillCard: row times on a dated demo', () => {
     const el = container.querySelector('span[title]')!
     expect(el.textContent).toBe('2h ago')
     expect(el.getAttribute('title')).toMatch(/March 6, 2026 at 9:20/)
+  })
+
+  it('gives a legislative row a week or more old no time label, since its day header says all that is known', () => {
+    setDemoOffsetDays(OFFSET)
+    const { container } = renderCard([ev({ id: 'old', createdAt: at(1, 10, 0) })])
+    expect(container.querySelector('span[title]')).toBeNull()
   })
 
   it('keeps a row ahead of the demo clock in the Today block, newest first', () => {
