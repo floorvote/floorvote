@@ -7,6 +7,7 @@ import {
   type CongressBillType, type GovInfoRecord,
 } from './map'
 import { entriesByBill, holdingCommittees, isWarm, keptMeetings, meetingBodyEvent, readMeetings } from './meetings'
+import { govinfoAsOf } from './asOf'
 import { vocabulary } from './vocabulary'
 import { fetchRenderedText } from './text'
 import { errorText, GOVINFO_ATTRIBUTION, sha256Hex, type MeasureCalendarEntry, type Provider, type ProviderContext, type ProviderRecord, type ProviderSnapshot, type SyncSession } from '../sdk'
@@ -154,6 +155,9 @@ export const govinfo: Provider<'CONGRESS_API_KEY'> = {
   async toEntry(record) {
     return toGovInfoEntry(record.raw as GovInfoRecord, record.billId, record.hash)
   },
+
+  /** A stub no instance tracks has no history, so a dated demo reads where it stood on its date from the record (asOf.ts, #1150). */
+  asOfRecord: govinfoAsOf,
 
   /** A member's person id is minted from their Bioguide id (detail.ts, votes.ts), so a cutover can match members no bill it reads names. */
   async personIdsForBioguide(bioguideIds, ctx) {

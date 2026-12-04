@@ -57,6 +57,49 @@ Run it after the demo's first reset, so the analysis reads the seed's AI instruc
 
 Seed each covered state's full session (`scripts/seed-legiscan.ts --from-dir` with the whole bulk dataset and `--tenant`), not a slice of it. A seed's companion-bill comments land only when both bills of a pair are in the tenant, and a companion that doesn't match the keywords arrives only as part of its full session, because a demo never pulls companions on its own.
 
+### Loading a whole Congress into a demo's central
+
+A federal bill the demo's instance does not track is a stub in central: a title, a status, and a last action, with no history. Load a whole Congress (the 119th has about 20,300 bills) without touching any other instance that central serves by running `scripts/seed-govinfo-stubs.ts`, which reads GovInfo's public Bill Status zips (no key, no LegiScan request) and inserts only the rows central does not hold. It links no instance, queues nothing, and never changes a bill central already holds, so a second run changes nothing.
+
+```bash
+# Count first, from the eight zips GovInfo publishes. Writes nothing.
+npx tsx scripts/seed-govinfo-stubs.ts --dry-run
+# Then load, leaving out the bills central already holds (one native key like 119/HR3132, or one central bill id, a line each).
+npx tsx scripts/seed-govinfo-stubs.ts --remote --skip-file held.txt --db-name <central D1> --env <wrangler environment>
+```
+
+A `--remote` write needs both `--db-name` and `--env`, and the script prints the database it is about to write. Run it against the demo's own central, never the primary one. Central must have synced the Congress once, because the script reads the session's id from `provider_ids`. `--from-dir <path>` reads zips you downloaded, and `--local` writes the local database. Link the bills to the demo's instance afterward with `POST /api/tenants/seed-session/<tenant-id>?sessionId=<id>&skipQueue=true`.
+
+Before loading, confirm `CONGRESS_API_KEY` is not set on that central. With a key, the sync adds each bill's meetings to the hash it compares, which the script does not, so the sync would see every stub as changed.
+
+Do not run the GovInfo snapshot sync on that central after the load: no forced sync (`POST /admin/providers/govinfo/sync`), and not the hourly cron (confirm GovInfo does not own US there, or that the cron does not reach it). The sync links every bill it lists to every instance tracking US and queues their keyword matches, so it would link all of the stubs to the demo's instances, which is what the script avoids. It would also rewrite any stub whose file has changed without the dated fields below, since only the script stores them.
+
+The record the script writes keeps each bill's dated status changes and actions, so the freeze below can date a stub: a stub introduced after the date is deleted, and one whose status changed after it gets the earlier status and last action. The sync's records never have these fields, so a production central is unchanged.
+
+### Freezing a dated demo's bills
+
+A demo whose seed declares a date shows the legislature as it stood on that day. Its bills arrive from central in their current state, so once they have all arrived, freeze them. Wait until the instance's queue consumer has been idle (no bill delivery for a few minutes): the step stops deliveries the moment it starts, so a bill still on its way never arrives, and a delivery already being stored can write a status over the one the step set.
+
+The step does a slice of the bills a call (25 rounds of 90 bills by default, about 6 seconds) and answers `done: false` until every bill is done, so a large set takes several calls. Call it until it says `done: true`:
+
+```bash
+until curl -sf -X POST "$DEMO/api/internal/demo-freeze" -H "x-admin-secret: $CENTRAL_ADMIN_SECRET" \
+    -H "content-type: application/json" -d '{"rounds": 25}' | tee /dev/stderr | grep -q '"done":true'; do sleep 1; done
+```
+
+`rounds` is optional (1 to 50, default 25). Each answer carries the running counts for the whole pass and `cursor`, the last bill done. A call that fails (central unreachable, a timeout) changes nothing beyond its last whole round: call again and it resumes there. The instance stops taking deliveries from the first call, but is marked frozen (the `demo_bills_frozen` row) only when the last slice finds no bill left, so `done: true` is the only sign that the whole set was frozen. Each slice costs about 100 D1 queries and calls to central, well inside the 1,000 a Worker invocation may make, which a single pass over about 22,000 bills would not be.
+
+The step deletes every bill introduced after the date, with its comments, votes, and other rows. It sets each remaining bill's status, last action, action history, and texts back to what they were on the date. From then on the instance ignores every bill delivery from central, forced ones included. The answer counts what it deleted and trimmed, and counts the bills it deleted because central could not say what their status was on the date (`unresolvedDropped`: a federal bill whose status has changed since, a Wisconsin bill vetoed since), since a bill showing a later status is worse than a missing one. A bill like that is kept, and named by id in `unresolvedProtected`, when the seed gives it a priority or it carries a comment, vote, position, note, field value, or calendar entry: change the seed or the content, then run the freeze again. It never changes an AI summary: it counts the ones written from a text dated after the date, so you can decide whether to run them again.
+
+Then check the run:
+
+1. Run it again until it says `done: true`. The second pass's answer should report `deleted: 0` and `trimmed: 0`. If it reports more, a delivery was still being stored during the first run, and the second run has now corrected it.
+2. Compare the counts with central. The first answer's `bills` (which includes the deleted ones) should equal the number of bills central links to the instance: `SELECT COUNT(*) FROM bill_tenants WHERE tenant_id = '<tenant-id>'` on central's database. So should the second answer's `bills` plus the first answer's `deleted`. A smaller number means some bills had not arrived when the step stopped deliveries. In that case undo the step (below), let the deliveries finish, and run it again.
+
+This route, with `CENTRAL_ADMIN_SECRET`, is the only way to run the step today. The instance's `CentralApi` binding has a `demoFreeze({ rounds })` method that runs one slice of the same step, but nothing calls it yet, so an instance that holds no `CENTRAL_ADMIN_SECRET` cannot be frozen until central gains a route that does.
+
+It is safe to run again, including after a run that failed partway: the next run finishes it. It refuses to run on anything but a demo whose seed has a date. To undo it, delete the `demo_bills_frozen` row (and the `demo_freeze_progress` row, if a freeze was left unfinished) from the instance's `association_config` table, then have central send the bills again (`POST /api/tenants/reprocess/<tenant-id>` on central, repeated with the `nextOffset` it returns until `hasMore` is false). Central still links the deleted bills to the instance, so they come back.
+
 ## Choosing the demo content
 
 The demo's content — its personas, county names, comments, calendar events, keywords, AI context, and tag taxonomy — is data, described by a *seed*. Seeds live in `api/src/lib/demoSeeds/`, one module each, and are registered in `api/src/lib/demoSeeds/index.ts`. `api/src/lib/demoReset.ts` is the machinery that writes a seed to the database; it holds no content of its own.
