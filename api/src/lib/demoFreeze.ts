@@ -7,7 +7,8 @@ import { getDb } from '../db/client'
 import { centralFetch } from './centralFetch'
 import { recomputeGroups } from './companionGroups'
 import { demoCutoffDate } from './demoCutoff'
-import { handleForms, isHandle, parseHandle } from '../../../shared/billHandle'
+import { resolveDemoSeed } from './demoSeeds'
+import { handleForms, isHandle, normalizeHandle, parseHandle } from '../../../shared/billHandle'
 import type { AppDb, Env } from '../types'
 
 /**
@@ -191,6 +192,9 @@ export async function freezeDemoBills(env: Env, options: DemoFreezeOptions = {})
   const asked = Math.floor(Number(options.rounds ?? SLICE_ROUNDS))
   const maxRounds = Math.min(MAX_SLICE_ROUNDS, Math.max(1, Number.isFinite(asked) ? asked : SLICE_ROUNDS))
 
+  // The bills the seed names anywhere, which the step keeps whatever a visitor has done to them since the reset.
+  const seedNames = seedBillHandles(env)
+
   // Deliveries stop from the first call: the progress row counts, so no delivery rewrites a bill this pass has been past.
   const progress = await readProgress(db) ?? await startProgress(db)
 
@@ -227,7 +231,6 @@ export async function freezeDemoBills(env: Env, options: DemoFreezeOptions = {})
       if (answer?.introducedAfter === true) introducedLater.push(row)
       // Nothing places the bill: central has no dated action for it.
       else if (answer && answer.introducedAfter === null) round.undated++
-      // Central doesn't hold the bill, or can't say what its status was.
       // Central doesn't hold the bill: nothing says what it was, and it stays.
       else if (!answer) round.unresolved.push({ state: row.state, billNumber: row.billNumber })
       // Central holds it and can't say what its status was.
@@ -236,6 +239,7 @@ export async function freezeDemoBills(env: Env, options: DemoFreezeOptions = {})
     }
     // A bill that can't be shown as it was goes, unless the seed tracks it or someone's work hangs off it.
     const protectedIds = await protectedBills(db, cannotPlace.map(r => r.id))
+    for (const row of cannotPlace) if (seedNames.has(normalizeHandle(row.externalId!))) protectedIds.add(row.id)
     const dropped = cannotPlace.filter(r => !protectedIds.has(r.id))
     for (const row of cannotPlace) {
       if (!protectedIds.has(row.id)) continue
@@ -338,9 +342,29 @@ function setProgress(db: AppDb, progress: Progress) {
 }
 
 /**
- * Which of these bills the step must not delete for want of a status: the seed gives it a priority, or it carries
- * a comment, member vote, official position, note, custom field value, or calendar entry. A reset has already
- * written the seed's content, so this is the tracked bills and the ones the team's story uses.
+ * Every bill handle the instance's seed names, in the stored spelling: anything in it with an `externalId`
+ * (tracked bills, companions, priorities, comments, votes, feed events, calendar entries, and the rest). Read from
+ * the seed itself and not from the rows a reset wrote, because a visitor can clear a seeded priority, and a bill
+ * dropped for that would lose its seed content on every later reset.
+ */
+function seedBillHandles(env: Env): Set<string> {
+  const names = new Set<string>()
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) return value.forEach(walk)
+    if (!value || typeof value !== 'object') return
+    for (const [key, inner] of Object.entries(value)) {
+      if (key === 'externalId' && typeof inner === 'string') names.add(normalizeHandle(inner))
+      else walk(inner)
+    }
+  }
+  walk(resolveDemoSeed(env.DEMO_SEED))
+  return names
+}
+
+/**
+ * Which of these bills the step must not delete for want of a status, beyond the ones the seed names
+ * (`seedBillHandles`): one with a priority, comment, member vote, official position, note, custom field value,
+ * or calendar entry, which is a visitor's work since the reset.
  */
 async function protectedBills(db: AppDb, billIds: string[]): Promise<Set<string>> {
   if (billIds.length === 0) return new Set()
