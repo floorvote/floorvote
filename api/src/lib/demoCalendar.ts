@@ -5,7 +5,6 @@ import { parseHandle } from '../../../shared/billHandle'
 
 type Db = ReturnType<typeof getDb>
 
-const todayISO = () => new Date().toISOString().slice(0, 10)
 const addDaysISO = (baseISO: string, n: number) =>
   new Date(new Date(`${baseISO}T00:00:00Z`).getTime() + n * 86400_000).toISOString().slice(0, 10)
 
@@ -29,12 +28,12 @@ export interface UpcomingHearingRow {
 }
 
 /**
- * DEMO ONLY. Confirmed `source='hearing'` events within `[today, today+days]`, joined to
+ * DEMO ONLY. Confirmed `source='hearing'` events within `[today, today+days]`, where the route
+ * says what today is (the demo date on a dated demo, else the real UTC day), joined to
  * their central bill. `billId` is central's bill id, parsed from the handle in `external_id`,
  * so downstream code can re-key via `toHandle(billId)`.
  */
-export async function loadUpcomingDemoHearings(db: Db, days: number): Promise<UpcomingHearingRow[]> {
-  const today = todayISO()
+export async function loadUpcomingDemoHearings(db: Db, days: number, today: string = new Date().toISOString().slice(0, 10)): Promise<UpcomingHearingRow[]> {
   const end = addDaysISO(today, days)
   const rows = await db
     .select({

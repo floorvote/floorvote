@@ -3,6 +3,7 @@ import { and, asc, eq, gte, isNotNull, lte } from 'drizzle-orm'
 import { getDb } from '../db/client'
 import { calendarEvents } from '../db/schema'
 import { readStateCapabilities } from '../lib/bodyEvents'
+import { demoToday } from '../lib/demoClock'
 import { agendaBills, applyEventRules, centralOptions, loadEventRules, optionCommittees, saveEventRules } from '../lib/eventRules'
 import { parseEventRules, type EventFacets } from '../../../shared/eventRules'
 import type { AppEnv } from '../types'
@@ -16,7 +17,7 @@ import type { AppEnv } from '../types'
  */
 export const eventRulesAdminRouter = new Hono<AppEnv>()
 
-/** How far ahead GET returns upcoming events with what the rules read of each. The Calendar control (#420) shows no preview, so nothing reads them now. */
+/** How far ahead of today (the demo date on a dated demo) GET returns upcoming events with what the rules read of each. The Calendar control (#420) shows no preview, so nothing reads them now. */
 const PREVIEW_DAYS = 120
 
 // GET /api/admin/event-rules: the saved rules (null for none: every event
@@ -36,8 +37,8 @@ eventRulesAdminRouter.get('/', async (c) => {
   const { rules, carriedOver } = await loadEventRules(db, optionCommittees(listed))
   if (carriedOver) await applyEventRules(db, rules)
 
-  const today = new Date().toISOString().slice(0, 10)
-  const until = new Date(Date.now() + PREVIEW_DAYS * 86_400_000).toISOString().slice(0, 10)
+  const today = demoToday(c.env)
+  const until = demoToday(c.env, PREVIEW_DAYS)
   const rows = await db.select({
     id: calendarEvents.id, date: calendarEvents.date, time: calendarEvents.time, description: calendarEvents.description,
     url: calendarEvents.url, ruleFacets: calendarEvents.ruleFacets,
