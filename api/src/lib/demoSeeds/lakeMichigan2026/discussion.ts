@@ -160,7 +160,7 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [PAUL, '2026-01-21', 0, 'I can summarize what it requires for members if that would help.'],
   ]),
 
-  // IL HB5268: a month old. Its hearings are on the calendar. Nobody leans on them here (see bills.ts).
+  // IL HB5268: a month old. Its March hearings are left off the calendar (see bills.ts).
   ...thread(BILL.ilHb5268, 'il-hb5268', [
     [VARSHA, '2026-02-06', 0, 'Filed yesterday by Rep. Gabel, on the sale of Lake Michigan water. Medium until we have read it.'],
     [MARINA, '2026-02-24', LATE, 'Assigned to Energy & Environment today.'],

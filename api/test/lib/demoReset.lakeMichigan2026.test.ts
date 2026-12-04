@@ -44,7 +44,7 @@ describe('a reset to the lake-michigan-2026-03 seed', () => {
       '2026-03-11 12:00:00 MI HB5308 | Room 519, House Office Building | House Natural Resources and Tourism',
       '2026-03-11 15:00:00 IL SB4025 | Room 409 | Senate Local Government Committee Hearing',
     ])
-    expect(upcoming.map(r => r.date)).toEqual(['2026-03-11', '2026-03-11', '2026-03-18', '2026-03-24', '2026-03-26'])
+    expect(upcoming.map(r => r.date)).toEqual(['2026-03-11', '2026-03-11'])
     expect(rows.length).toBe(seed.calendarEvents.filter(e => e.source === 'hearing').length)
     for (const r of rows) {
       const real = RECORD_HEARINGS.some(h => h.state === r.state && h.billNumber === r.billNumber && h.date === r.date
