@@ -214,12 +214,9 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [AARON, '2026-01-06', 0, 'The GLRI Act. In the Water Resources and Environment Subcommittee for a year. High regardless.'],
     [KAREN, '2026-01-07', 0, 'Support, officially. This is the core federal program for our work.'],
     [TANYA, '2026-01-28', 0, 'Several of our partner grants depend on GLRI funding, so I am watching this closely.'],
-    [AARON, '2026-03-04', 30, `${at(JOSH)} the Senate companion is SB528. Can we track the two together?`],
-    [JOSH, '2026-03-04', 50, 'Yes. They show as one group here.'],
+    [AARON, '2026-03-04', 30, `${at(JOSH)} should we have a sign-on letter ready for when the subcommittee takes this up?`],
+    [JOSH, '2026-03-04', 50, 'Yes. Draft it and I will send it around to the partners.'],
     [AARON, '2026-03-05', LATE + 20, 'Asked the subcommittee staff about a date for HB284. Nothing is set yet, so we keep watching.'],
-  ]),
-  ...thread(BILL.usSb528, 'us-sb528', [
-    [AARON, '2026-03-04', 55, 'Senate companion of HB284. Our position and discussion are on the House bill.'],
   ]),
 
   // US HB583: the same subcommittee, the same year.
