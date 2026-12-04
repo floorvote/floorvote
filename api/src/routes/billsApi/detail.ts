@@ -20,6 +20,7 @@ import { loadTaxonomyTagNameSet, filterTagsToTaxonomy } from '../../lib/taxonomy
 import { parseSubjects, loadSuppressedSubjectStates, isSubjectsSuppressedForState } from '../../lib/billSubjects'
 import { displayName, userDisplayNameSql } from '../../lib/displayName'
 import { groupMemberIds, groupVotes, inGroupOf, loadGroupActions, loadGroupBills, loadGroupNotes, mergeGroupNotes } from '../../lib/companionGroups'
+import { loadCompanionSupplements } from '../../lib/groupSupplements'
 import { loadFieldDefs, loadGroupTeamValues } from '../../lib/teamFields'
 import { isReplyParticipant } from '../../lib/replies'
 import { findCompanionSuggestion } from '../../lib/companionSuggestion'
@@ -57,6 +58,24 @@ type CentralBillRich = {
   /** The committee the bill is pending in, and its referrals, each named by central's committee row. */
   committee?: { committeeId: string; name: string; chamber: string | null } | null
   referrals?: Array<{ date: string | null; committeeId: string | null; name: string; chamber: string | null }>
+}
+
+type CentralVote = NonNullable<CentralBillRich['votes']>[number]
+
+/** A bill's roll calls as the page shows them, from central's. */
+function shapeVoteSummary(votes: CentralVote[]) {
+  return votes.map(v => ({
+    date: v.date,
+    chamber: v.chamber,
+    desc: v.motionText,
+    yea: v.counts.find(c => c.option === 'yes')?.value ?? 0,
+    nay: v.counts.find(c => c.option === 'no')?.value ?? 0,
+    nv: v.counts.find(c => c.option === 'not voting')?.value ?? 0,
+    absent: v.counts.find(c => c.option === 'absent')?.value ?? 0,
+    passed: v.result === 'pass' ? 1 : 0,
+    // Each voter's profile link as central sent it, if it is an http(s) URL.
+    legislatorVotes: (v.legislatorVotes ?? []).map(l => ({ ...l, url: httpUrl(typeof l.url === 'string' ? l.url : null), party: typeof l.party === 'string' && l.party.trim() ? l.party.trim() : null })),
+  }))
 }
 
 /**
@@ -150,6 +169,14 @@ export async function buildBillDetail(
   // stub whose detail is stale, central refreshes it in the background
   // (central/src/lib/stubRefresh.ts), and this read doesn't wait for it. A demo
   // sends no flag, since its anonymous visitors would spend the provider budget.
+  // The group is read first, so the companions' central fetches (#1157) are in flight while the page bill's own is.
+  // A page in no group fetches nothing extra. The read never rejects: a failure leaves the companions' rows out.
+  const groupBillsPromise = loadGroupBills(db, billId)
+  const companionRowsPromise = groupBillsPromise
+    .then(gb => gb.length > 1
+      ? loadCompanionSupplements(db, env, gb.filter(g => g.billId !== billId), shapeVoteSummary)
+      : null)
+    .catch(() => null)
   let centralRich: CentralBillRich | null = null
   if (isHandle(bill.externalId)) {
     try {
@@ -165,7 +192,7 @@ export async function buildBillDetail(
   // ungrouped bill the group is the bill alone.
   const votes = groupVotes(db, billId)
   const [groupBills, myVoteRow, myNotes, myMuteRow, isParticipant, teamValues, voteRows, commentRows, commentCountRow, textRows, priorityEventRow, threadEventRows, fieldDefs] = await Promise.all([
-    loadGroupBills(db, billId),
+    groupBillsPromise,
     db.select({ position: votes.position }).from(votes).where(eq(votes.userId, currentUser.id)).get(),
     loadGroupNotes(db, billId, currentUser.id),
     // Muting any bill in the group mutes its one conversation.
@@ -242,6 +269,7 @@ export async function buildBillDetail(
   const billNumberOf = new Map(groupBills.map(b => [b.billId, b.billNumber]))
   // The Actions panel's rows across the group (#1156). Stored per bill, so no call to central. None in no group.
   const groupActionRows = groupBills.length > 1 ? await loadGroupActions(db, groupBills) : null
+  const companionRows = await companionRowsPromise
   const groupingRows = threadEventRows.filter(e => e.type !== FIELD_CHANGED)
   // The text versions of every bill in the group, newest first, for the page's
   // Bill texts to list under each bill's badge (#712). A bill with none is left out.
@@ -536,6 +564,8 @@ export async function buildBillDetail(
     groupTexts,
     // The group's actions as one list, each tagged with its bill, and each bill's stored last action for the summary-level notice (#1156). Absent in no group.
     ...(groupActionRows ? { groupActions: groupActionRows.actions, groupActionSources: groupActionRows.sources } : {}),
+    // The companions' amendments, hearings, documents, and roll calls, each tagged with its bill (#1157). Absent in no group.
+    ...(companionRows ? { groupSupplements: { pageBill: { billId: bill.id, billNumber: bill.billNumber }, ...companionRows } } : {}),
     texts: textRows.map(t => ({
       docId: t.docId,
       type: t.type,
@@ -544,18 +574,7 @@ export async function buildBillDetail(
       stateLink: t.stateLink,
       altStateLink: t.altStateLink,
     })),
-    voteSummary: centralRich?.votes?.map(v => ({
-      date: v.date,
-      chamber: v.chamber,
-      desc: v.motionText,
-      yea: v.counts.find(c => c.option === 'yes')?.value ?? 0,
-      nay: v.counts.find(c => c.option === 'no')?.value ?? 0,
-      nv: v.counts.find(c => c.option === 'not voting')?.value ?? 0,
-      absent: v.counts.find(c => c.option === 'absent')?.value ?? 0,
-      passed: v.result === 'pass' ? 1 : 0,
-      // Each voter's profile link as central sent it, if it is an http(s) URL.
-      legislatorVotes: (v.legislatorVotes ?? []).map(l => ({ ...l, url: httpUrl(typeof l.url === 'string' ? l.url : null), party: typeof l.party === 'string' && l.party.trim() ? l.party.trim() : null })),
-    })) ?? undefined,
+    voteSummary: centralRich?.votes ? shapeVoteSummary(centralRich.votes) : undefined,
     subjects: subjectsSuppressed ? [] : parseSubjects(bill.subjects),
     calendar: env.DEMO_MODE === 'true'
       ? await loadDemoBillCalendar(db, billId)

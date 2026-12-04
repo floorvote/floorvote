@@ -120,3 +120,19 @@ export type GroupingEvent = {
 
 /** One of a member's private notes in a group, as the bill page and note route serve them. */
 export type GroupNote = { billId: string; billNumber: string; content: string; updatedAt: string }
+
+/** A row tagged with the bill of a companion group it belongs to, for a list that reads across the group (#1154). */
+export type BillTagged<T> = T & { billId: string; billNumber: string }
+
+/**
+ * The companions' amendments, hearings, documents, and roll-call votes on a grouped
+ * bill page, each row tagged with its bill (#1157). The page bill's own rows stay in
+ * the response's own fields; `pageBill` says which bill those belong to. Absent in no group.
+ */
+export type GroupSupplements<Amendment, Hearing, Document, Vote> = {
+  pageBill: GroupBill
+  amendments: BillTagged<Amendment>[]
+  calendar: BillTagged<Hearing>[]
+  supplements: BillTagged<Document>[]
+  votes: BillTagged<Vote>[]
+}
