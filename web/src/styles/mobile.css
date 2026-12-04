@@ -127,13 +127,12 @@
   max-height: calc(100dvh - 32px);
 }
 
-/* The dated demo's marker: "Demo." is a button that reopens the welcome, set
-   as plain semibold text. It underlines on hover, the only sign it can be
-   pressed. The global focus ring applies. */
+/* The dated demo's marker: "Demo." and the record sentence are one button that
+   reopens the welcome, set as plain text. It underlines on hover, the only sign
+   it can be pressed. The global focus ring applies. */
 .demo-marker-about {
   all: unset;
   cursor: pointer;
-  font-weight: 600;
 }
 .demo-marker-about:hover { text-decoration: underline; }
 .demo-marker-about:focus-visible { outline: 2px solid var(--fv-focus-ring); outline-offset: 2px; }

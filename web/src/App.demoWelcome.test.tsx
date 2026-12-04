@@ -266,12 +266,14 @@ describe('dated demo: the marker', () => {
     expect(screen.queryByRole('button', { name: /dismiss|close|hide/i })).not.toBeInTheDocument()
   })
 
-  it('has a real "Demo." button whose name says what it shows and what it does', () => {
+  it('has a real button over "Demo." and the record sentence whose name says what it shows and what it does', () => {
     markSeen()
     renderSlot(DATED)
-    const button = screen.getByRole('button', { name: 'Demo. About this demo' })
+    const button = screen.getByRole('button', { name: 'Demo. Legislative record as of November 20, 2025. About this demo' })
     expect(button).toBe(screen.getByTestId('demo-marker-about'))
-    expect(button).toHaveTextContent('Demo.')
+    // The whole sentence is the button, not only the word "Demo."
+    expect(button).toHaveTextContent(/^Demo\. Legislative record as of November 20, 2025\.$/)
+    expect(marker()).toHaveStyle({ fontSize: '14px' })
     expect(button.tagName).toBe('BUTTON')
     expect(button).toHaveAttribute('type', 'button')
   })
