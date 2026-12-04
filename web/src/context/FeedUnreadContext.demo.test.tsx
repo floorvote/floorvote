@@ -19,8 +19,10 @@ const mockFetch = vi.mocked(apiFetch)
 
 import { AuthProvider } from './AuthContext'
 import { FeedUnreadProvider, useFeedUnread } from './FeedUnreadContext'
+import { readFeedSeenAt } from '../lib/demoReadState'
+import { displayNow, feedTsToEpoch, setDemoOffsetDays } from '../lib/time'
 
-// The reset stamped last_seen_feed before the latest event, so the seed intends a lit dot.
+// This row's last_seen_feed is earlier than the latest event, so a fresh browser starts with a lit dot.
 const USER = {
   id: 'demo-user', email: 'demo@example.com', name: 'Demo', role: 'admin',
   title: null, canVote: true, emailDigestEnabled: true,
@@ -68,6 +70,21 @@ beforeEach(() => {
 })
 
 describe('FeedUnreadContext on a demo: seen marker is per browser', () => {
+  it('stamps the marker with the demo clock on a dated demo, so a later demo-time event relights the dot', async () => {
+    setDemoOffsetDays(272)
+    try {
+      render(<Browser />)
+      await waitFor(() => expect(unread()).toBe('true'))
+      await userEvent.click(screen.getByText('seen'))
+      await waitFor(() => expect(unread()).toBe('false'))
+      const stored = readFeedSeenAt('epoch-1')
+      expect(stored).not.toBeNull()
+      expect(Math.abs(feedTsToEpoch(stored!) - displayNow())).toBeLessThan(60_000)
+    } finally {
+      setDemoOffsetDays(undefined)
+    }
+  })
+
   it('marking seen in one browser leaves a second fresh browser with the seeded dot', async () => {
     const first = render(<Browser />)
     await waitFor(() => expect(unread()).toBe('true'))
