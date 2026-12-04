@@ -93,6 +93,31 @@ describe('processCentralNotification: a full delivery lands as one commit (#906)
     return id
   }
 
+  it('stores the chamber of a delivered action change on the feed event, unchanged', async () => {
+    await seedTracked()
+    serve({ ...centralBill, status: 'In Committee' })
+    const withChamber = [
+      { changeType: 'action_added', oldValue: null, newValue: 'Re-referred to Senate Judiciary', detail: '2026-06-04', chamber: 'S', detectedAt: '2026-06-05T14:03:25Z' },
+    ]
+
+    await deliver({ matchType: 'keyword', changes: withChamber })
+
+    const updated = await ofType('bill_updated')
+    expect(updated).toHaveLength(1)
+    expect(JSON.parse(updated[0].metadata)).toEqual({ changes: withChamber })
+    expect(JSON.parse(updated[0].metadata).changes[0].chamber).toBe('S')
+  })
+
+  it('stores a change with no chamber without inventing one', async () => {
+    await seedTracked()
+    serve({ ...centralBill, status: 'In Committee' })
+
+    await deliver({ matchType: 'keyword', changes })
+
+    const [updated] = await ofType('bill_updated')
+    expect(JSON.parse(updated.metadata).changes[0]).not.toHaveProperty('chamber')
+  })
+
   it('redoes a tracked bill\'s whole update, once, after a committee write fails', async () => {
     await seedTracked()
     serve({ ...centralBill, status: 'In Committee', texts: [textD1, textD2] })

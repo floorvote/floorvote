@@ -19,7 +19,7 @@ describe('ActivityLine', () => {
   it('is one note: an icon, who changed what, and the date', () => {
     render(<ActivityLine event={change('e1', { field: 'position', label: 'position', old: 'Oppose', new: 'Support' })} />)
     const note = screen.getByRole('note')
-    expect(note).toHaveTextContent('thumbs_up_down' + 'David Park changed the official position from Oppose to Support · Oct 14')
+    expect(note).toHaveTextContent('thumbs_up_down' + 'David Park changed the official position from Oppose to Support' + 'Oct 14')
   })
 
   it('opens the sentence with who made the change, in the weight a comment author name has', () => {
@@ -111,7 +111,24 @@ describe('ActivityLine', () => {
     const [own, other] = screen.getAllByRole('note')
     expect(within(own).queryByTestId('mark')).toBeNull()
     expect(within(other).getByTestId('mark')).toHaveTextContent('S1713')
-    expect(other.textContent!.indexOf('S1713')).toBeGreaterThan(other.textContent!.indexOf('Oct 14'))
+  })
+
+  it('puts the companion mark in the right-hand cluster, just before the date, not after the sentence', () => {
+    const renderBill = (e: FieldChangeEvent) => e.billId === 'a190' ? null : <span data-testid="mark">{e.billNumber}</span>
+    render(<ActivityLine event={change('other', { billId: 'b1713', billNumber: 'S1713' })} renderBill={renderBill} />)
+    const note = screen.getByRole('note')
+    const mark = within(note).getByTestId('mark')
+    const cluster = mark.closest('[data-testid="activity-line-right"]')!
+    expect(cluster).not.toBeNull()
+    expect(cluster.querySelector('time')).toHaveTextContent('Oct 14')
+    expect(mark.compareDocumentPosition(cluster.querySelector('time')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(note).getByText(/David Park/).closest('[data-testid="activity-line-right"]')).toBeNull()
+  })
+
+  it('keeps the date in the same right-hand cluster when there is no mark', () => {
+    render(<ActivityLine event={change('own')} />)
+    const cluster = screen.getByRole('note').querySelector('[data-testid="activity-line-right"]')!
+    expect(cluster.querySelector('time')).toHaveTextContent('Oct 14')
   })
 })
 
