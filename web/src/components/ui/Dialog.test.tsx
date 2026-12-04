@@ -24,6 +24,18 @@ describe('Dialog', () => {
     expect(d.getAttribute('aria-labelledby')).toBe('t')
   })
 
+  it('has no aria-describedby unless given describedBy', () => {
+    mount()
+    expect(screen.getByRole('dialog')).not.toHaveAttribute('aria-describedby')
+  })
+
+  it('points aria-describedby at describedBy and puts cardClassName on the card', () => {
+    mount({ describedBy: 't', cardClassName: 'tall-card' })
+    const d = screen.getByRole('dialog')
+    expect(d).toHaveAttribute('aria-describedby', 't')
+    expect(d).toHaveClass('tall-card')
+  })
+
   it('moves focus inside on open', () => {
     mount()
     expect(document.activeElement).toBe(screen.getByLabelText('message'))

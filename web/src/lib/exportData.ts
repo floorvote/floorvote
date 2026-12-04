@@ -1,7 +1,7 @@
 import Papa from 'papaparse'
 import JSZip from 'jszip'
 import { apiFetch } from './api'
-import { todayIso } from './calendarGrid'
+import { epochToLocalDay } from '../../../shared/time'
 import { EXPORT_TABLES, type ExportTable } from '../../../shared/exportTables'
 
 // Rich data (amendments, supplements, roll-call votes) lives on central, not in
@@ -117,7 +117,8 @@ export async function exportAllData(
   onProgress?: (tableName: string, tableIndex: number, totalTables: number) => void,
 ): Promise<void> {
   const zip = new JSZip()
-  const dateStr = todayIso()
+  // The real day even on a demo with a Demo date: the file is made now, whatever day the demo shows.
+  const dateStr = epochToLocalDay(Date.now())
   const folder = zip.folder(`export-${dateStr}`)!
 
   const writeFile = (name: string, rows: Record<string, unknown>[]) => {

@@ -3,6 +3,8 @@ import { apiFetch } from '../lib/api'
 import type { Attribution } from '../../../shared/dataAttribution'
 import type { AttachmentLimits } from '../lib/attachments'
 import { setDemoOffsetDays } from '../lib/time'
+import { applyDemoBootstrap } from '../lib/demoBootstrap'
+import { setDemoDate } from '../lib/calendarGrid'
 
 export interface OperatorConfig {
   name: string
@@ -78,11 +80,14 @@ export const ConfigContext = createContext<ConfigValue>({ config: null, multiSta
 export function ConfigProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<AppConfig | null>(null)
   const [loading, setLoading] = useState(true)
+  // A dated demo's page carries its offset (lib/demoBootstrap.ts): the display clock is right from the first render.
+  useState(applyDemoBootstrap)
   useEffect(() => {
     apiFetch<AppConfig>('/config')
       .then((c) => {
         // Before the state update, so what renders next already reads against the demo's now.
         setDemoOffsetDays(c.demoOffsetDays)
+        setDemoDate(c.demoDate)
         setConfig(c)
       })
       .catch(() => {})
