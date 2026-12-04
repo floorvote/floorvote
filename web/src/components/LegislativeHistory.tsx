@@ -2,8 +2,8 @@ import { Fragment, useId, useState } from 'react'
 import { CHROME_TEXT } from '../lib/textStyles'
 import { TabularRow, badgeColumnWidth } from './TabularRow'
 import { HoverTooltip } from './HoverTooltip'
-import { BillBadge } from './BillBadge'
-import type { BillTagged, GroupAction, GroupActionSource } from '../../../shared/companionGroups'
+import { CompanionBadge } from './CompanionBadge'
+import type { BillTagged, GroupAction, GroupActionSource, GroupBillLink } from '../../../shared/companionGroups'
 import { ExternalLinkIcon } from './ExternalLinkIcon'
 import { PartyBadge } from './PartyBadge'
 import { color, radius, fontSize, fontWeight } from '../styles/tokens'
@@ -71,8 +71,8 @@ interface LegislativeHistoryProps {
 }
 
 type TimelineItem =
-  | { kind: 'action'; date: string; chamber?: string; action: string; importance?: number; videoUrl?: string; billNumber?: string; staleNotice?: string }
-  | { kind: 'vote'; billNumber?: string; date: string; chamber: string | null; desc: string; yea: number; nay: number; nv: number; absent: number; passed: number; legislatorVotes?: { name: string; vote: string; url?: string | null; party?: string | null }[] }
+  | { kind: 'action'; date: string; chamber?: string; action: string; importance?: number; videoUrl?: string; billId?: string; billNumber?: string; staleNotice?: string }
+  | { kind: 'vote'; billId?: string; billNumber?: string; date: string; chamber: string | null; desc: string; yea: number; nay: number; nv: number; absent: number; passed: number; legislatorVotes?: { name: string; vote: string; url?: string | null; party?: string | null }[] }
 
 const TONE_COLOR: Record<VoteTone, string> = {
   yea: color.textSuccessDark,
@@ -196,14 +196,14 @@ export const chamberStyle = (c?: string): React.CSSProperties => ({
   flexShrink: 0,
 })
 
-export function LegislativeHistory({ entries, votes, lastAction, lastActionDate, defaultOpen, hideHeader, group, badgeWidth }: LegislativeHistoryProps & { defaultOpen?: boolean; hideHeader?: boolean; group?: GroupActions; badgeWidth?: string }) {
+export function LegislativeHistory({ entries, votes, lastAction, lastActionDate, defaultOpen, hideHeader, group, badgeWidth, groupBills }: LegislativeHistoryProps & { defaultOpen?: boolean; hideHeader?: boolean; group?: GroupActions; badgeWidth?: string; groupBills?: GroupBillLink[] }) {
   const [open, setOpen] = useState(defaultOpen ?? false)
 
   // A source's last action shows only with its date (syntheticLatestAction), so a stored last action alone doesn't open the panel.
   if (!lastAction && !(group && (group.actions.length > 0 || (group.votes?.length ?? 0) > 0 || group.sources.some(s => s.lastAction && s.lastActionDate)))) return null
 
   const pageBillNumber = group?.sources.find(s => s.billId === group.pageBillId)?.billNumber
-  const voteItems = votes.map((v): TimelineItem => ({ kind: 'vote', billNumber: pageBillNumber, date: v.date, chamber: v.chamber, desc: v.desc, yea: v.yea, nay: v.nay, nv: v.nv, absent: v.absent, passed: v.passed, legislatorVotes: v.legislatorVotes }))
+  const voteItems = votes.map((v): TimelineItem => ({ kind: 'vote', billId: group?.pageBillId, billNumber: pageBillNumber, date: v.date, chamber: v.chamber, desc: v.desc, yea: v.yea, nay: v.nay, nv: v.nv, absent: v.absent, passed: v.passed, legislatorVotes: v.legislatorVotes }))
 
   let timeline: TimelineItem[]
   let showGapNotice = false
@@ -215,13 +215,13 @@ export function LegislativeHistory({ entries, votes, lastAction, lastActionDate,
     // (first in `sources`) comes first and a synthetic row ranks after its bill's real ones.
     const synthetic = groupSyntheticRows(group)
     const items: TimelineItem[] = group.sources.flatMap((s): TimelineItem[] => [
-      ...group.actions.filter(a => a.billId === s.billId).map((a): TimelineItem => ({ kind: 'action', date: a.date ?? '', chamber: a.chamber, action: a.action, importance: a.importance, videoUrl: a.videoUrl, billNumber: a.billNumber })),
-      ...synthetic.filter(r => r.billId === s.billId).map((r): TimelineItem => ({ kind: 'action', date: r.date, action: r.action, billNumber: r.billNumber, ...(r.stale ? { staleNotice: r.billNumber } : {}) })),
+      ...group.actions.filter(a => a.billId === s.billId).map((a): TimelineItem => ({ kind: 'action', date: a.date ?? '', chamber: a.chamber, action: a.action, importance: a.importance, videoUrl: a.videoUrl, billId: a.billId, billNumber: a.billNumber })),
+      ...synthetic.filter(r => r.billId === s.billId).map((r): TimelineItem => ({ kind: 'action', date: r.date, action: r.action, billId: r.billId, billNumber: r.billNumber, ...(r.stale ? { staleNotice: r.billNumber } : {}) })),
     ])
     // The page's own votes go after its actions on a date, as on an ungrouped page.
     // A companion's roll calls follow, each under its own bill's badge.
     items.push(...voteItems)
-    items.push(...(group.votes ?? []).map((v): TimelineItem => ({ kind: 'vote', billNumber: v.billNumber, date: v.date, chamber: v.chamber, desc: v.desc, yea: v.yea, nay: v.nay, nv: v.nv, absent: v.absent, passed: v.passed, legislatorVotes: v.legislatorVotes })))
+    items.push(...(group.votes ?? []).map((v): TimelineItem => ({ kind: 'vote', billId: v.billId, billNumber: v.billNumber, date: v.date, chamber: v.chamber, desc: v.desc, yea: v.yea, nay: v.nay, nv: v.nv, absent: v.absent, passed: v.passed, legislatorVotes: v.legislatorVotes })))
     timeline = items.sort((a, b) => b.date.localeCompare(a.date))
   } else {
     // Merge history actions and votes into one sorted timeline
@@ -280,7 +280,10 @@ export function LegislativeHistory({ entries, votes, lastAction, lastActionDate,
             )}
             <TabularRow
               badgeWidth={group ? badgeWidth ?? badgeColumnWidth(group.sources.map(s => s.billNumber)) : undefined}
-              badge={group ? (item.billNumber ? <BillBadge billNumber={item.billNumber} mini /> : null) : undefined}
+              // Only a companion's rows carry a badge; the page's own bill's keep an empty cell so the columns line up.
+              badge={group ? (item.billId && item.billNumber && item.billId !== group.pageBillId
+                ? <CompanionBadge billId={item.billId} billNumber={item.billNumber} groupBills={groupBills} sentence={`This ${item.kind === 'vote' ? 'roll call was' : 'action was taken'} on ${item.billNumber}, a companion bill in this group.`} />
+                : null) : undefined}
               showTopBorder={i > 0 && !(showGapNotice && i === 1) && !(timeline[i - 1].kind === 'action' && (timeline[i - 1] as { staleNotice?: string }).staleNotice)}
               borderLeftColor={item.kind === 'vote' ? (item.passed ? color.textSuccess : color.textDanger) : undefined}
               opacity={item.kind === 'action' && item.importance === 0 ? 0.65 : 1}

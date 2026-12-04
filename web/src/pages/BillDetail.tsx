@@ -8,6 +8,7 @@ import { groupByHand } from '../lib/groupByHand'
 import { useAuth } from '../hooks/useAuth'
 import { MarkdownSummary } from '../components/MarkdownSummary'
 import { BillBadge } from '../components/BillBadge'
+import { CompanionBadge } from '../components/CompanionBadge'
 import { DraftChip } from '../components/DraftChip'
 import { PositionBadge } from '../components/PositionBadge'
 import { PriorityBadge } from '../components/PriorityBadge'
@@ -444,9 +445,10 @@ type RelatedBill = { billId: number; billNumber: string; type: string; kind?: Re
  * of its bill. `billNumber` is null on a page in no group, where a row has no badge. The page's rows come first,
  * so a sort that keeps ties in order puts the page's bill first.
  */
-function groupedRows<T>(own: T[] | undefined, pageBillNumber: string, group: GroupSupplements<unknown, unknown, unknown, unknown> | undefined, companions: BillTagged<T>[] | undefined): { row: T; billNumber: string | null }[] {
-  const mine = (own ?? []).map(row => ({ row, billNumber: group ? pageBillNumber : null }))
-  return [...mine, ...(companions ?? []).map(row => ({ row: row as T, billNumber: row.billNumber }))]
+function groupedRows<T>(own: T[] | undefined, pageBillNumber: string, group: GroupSupplements<unknown, unknown, unknown, unknown> | undefined, companions: BillTagged<T>[] | undefined): { row: T; billNumber: string | null; billId: string | null }[] {
+  // `billNumber` is null off a grouped page (no badge column); `billId` is null for the page's own rows (an empty badge cell).
+  const mine = (own ?? []).map(row => ({ row, billNumber: group ? pageBillNumber : null, billId: null as string | null }))
+  return [...mine, ...(companions ?? []).map(row => ({ row: row as T, billNumber: row.billNumber, billId: row.billId as string | null }))]
 }
 
 type BillDetailData = {
@@ -762,22 +764,6 @@ export function BillDetail() {
   // fields), placed among the comments by time, each change its own line.
   const thread = useMemo(() => placeThreadLines(comments, bill?.groupingEvents ?? [], bill?.fieldEvents ?? []), [comments, bill?.groupingEvents, bill?.fieldEvents])
   const hasActivity = thread.before.size > 0 || thread.after.length > 0
-  // The badge of a companion bill in this bill's group, saying on hover or focus what was done on it. One for a
-  // bill no longer in the group (split off since the page loaded) has no state or session here, so it links by id.
-  const companionBadge = (billId: string, billNumber: string, describeId: string, sentence: string) => {
-    const posted = (bill?.groupBills ?? []).find(g => g.billId === billId)
-    return (
-      <HoverTooltip text={sentence} placement="top" describe={{ id: describeId, interactive: true }}>
-        <BillBadge
-          mini
-          billNumber={billNumber}
-          state={posted?.state}
-          to={billUrl({ id: billId, state: posted?.state, sessionSlug: posted?.sessionSlug, billNumber })}
-          describedBy={describeId}
-        />
-      </HoverTooltip>
-    )
-  }
   const [openPickerFor, setOpenPickerFor] = useState<string | null>(null)
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null)
   const [config, setConfig] = useState<{ positionVocabulary: string[]; instanceDomains: Record<string, string>; orgNoun: string; attachments: AttachmentLimits | null } | null>(null)
@@ -785,7 +771,7 @@ export function BillDetail() {
   // How the thread's activity lines word the position, as the position card does, and mark a change made on a companion.
   const threadPositionLabel = orgPositionLabel(config?.orgNoun ?? DEFAULT_ORG_NOUN).toLowerCase()
   const renderChangeBill = (e: FieldChangeEvent) => bill && e.billId !== bill.id && e.billNumber
-    ? companionBadge(e.billId, e.billNumber, `change-on-${e.id}`, `This change was made on ${e.billNumber}, a companion bill in this group.`)
+    ? <CompanionBadge billId={e.billId} billNumber={e.billNumber} groupBills={bill.groupBills} sentence={`This change was made on ${e.billNumber}, a companion bill in this group.`} />
     : null
   const multiState = useMultiState()
   const [promoting, setPromoting] = useState(false)
@@ -1898,12 +1884,7 @@ export function BillDetail() {
             <span id="grouped-with-label">Grouped with</span>
             {headerCompanions.map(g => (
               <span key={g.billId} data-testid="grouped-with-member" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
-                <BillBadge
-                  mini
-                  billNumber={g.billNumber}
-                  state={g.state}
-                  to={billUrl({ id: g.billId, state: g.state, sessionSlug: g.sessionSlug, billNumber: g.billNumber })}
-                />
+                <CompanionBadge billId={g.billId} billNumber={g.billNumber} groupBills={bill.groupBills} sentence={`${g.billNumber} is a companion bill in this group.`} inline />
                 <StatusChip mini capWidth status={decodeStatus(g.status)} />
               </span>
             ))}
@@ -2819,7 +2800,7 @@ export function BillDetail() {
                             </span>
                             {/* A summary from another bill in the group names that bill (#712). Its chip is that bill's version, never the page bill's. */}
                             {borrowedFrom && (
-                              <BillBadge billNumber={borrowedFrom.billNumber} state={(bill.groupBills ?? []).find(g => g.billId === borrowedFrom.billId)?.state} mini />
+                              <CompanionBadge billId={borrowedFrom.billId} billNumber={borrowedFrom.billNumber} groupBills={bill.groupBills} sentence={`This summary is from ${borrowedFrom.billNumber}'s text, a companion bill in this group.`} />
                             )}
                             {analysisText && (
                               <BillTextChip
@@ -3048,12 +3029,16 @@ export function BillDetail() {
               flashed={flashedSectionId === 'section-amendments'}
               openHint={<span style={{ fontSize: fontSize.xs, color: color.textMuted, fontWeight: fontWeight.normal, letterSpacing: 0, textTransform: 'none' as const }}>most recent first</span>}
             >
-              {amendments.map(({ row: a, billNumber }, i) => (
+              {amendments.map(({ row: a, billNumber, billId }, i) => (
                 <div key={`a-${billNumber ?? ''}-${a.amendmentId}`} data-testid="amendment-row" style={{ display: 'flex', gap: 12, fontSize: fontSize.sm, padding: '6px 0 6px 8px', borderTop: i > 0 ? `1px solid ${color.surfaceMuted}` : undefined, alignItems: 'flex-start' }}>
                   <div style={{ color: color.textMuted, whiteSpace: 'nowrap', width: 80, flexShrink: 0 }}>
                     <ItemDateText item={a} />
                   </div>
-                  {billNumber !== null && <span data-testid="amendment-badge" style={{ flexShrink: 0, width: badgeWidth }}><BillBadge billNumber={billNumber} mini /></span>}
+                  {billNumber !== null && (
+                    <span data-testid="amendment-badge" style={{ flexShrink: 0, width: badgeWidth }}>
+                      {billId && <CompanionBadge billId={billId} billNumber={billNumber} groupBills={bill.groupBills} sentence={`This amendment is to ${billNumber}, a companion bill in this group.`} />}
+                    </span>
+                  )}
                   <span style={{ fontSize: fontSize.xs, fontWeight: fontWeight.bold, padding: '1px 5px', borderRadius: radius.sm, alignSelf: 'flex-start', whiteSpace: 'nowrap', flexShrink: 0, ...(a.adopted ? { color: color.textSuccessDark, background: color.bgSuccessChip } : { color: color.textSlate500, background: color.surfaceMuted }) }}>
                     AMENDMENT{a.adopted ? ' ✓' : ''}
                   </span>
@@ -3094,7 +3079,7 @@ export function BillDetail() {
                 </span>
               }
             >
-              <LegislativeHistory entries={bill.history} votes={bill.voteSummary ?? []} lastAction={bill.lastAction} lastActionDate={bill.lastActionDate} defaultOpen hideHeader group={group} badgeWidth={badgeWidth} />
+              <LegislativeHistory entries={bill.history} votes={bill.voteSummary ?? []} lastAction={bill.lastAction} lastActionDate={bill.lastActionDate} defaultOpen hideHeader group={group} badgeWidth={badgeWidth} groupBills={bill.groupBills} />
             </CollapsibleSection>
           )
         })()}
@@ -3114,7 +3099,7 @@ export function BillDetail() {
               flashed={flashedSectionId === 'section-hearings'}
               openHint={<span style={{ fontSize: fontSize.xs, color: color.textMuted, fontWeight: fontWeight.normal, letterSpacing: 0, textTransform: 'none' as const }}>most recent first</span>}
             >
-              {[...hearingRows].sort((a, b) => b.row.date.localeCompare(a.row.date)).map(({ row: entry, billNumber }, i) => {
+              {[...hearingRows].sort((a, b) => b.row.date.localeCompare(a.row.date)).map(({ row: entry, billNumber, billId }, i) => {
                 const isPast = entry.date < today
                 // All hearings share the navy identity — the same navy as the
                 // bill-number badge and the calendar/feed gavel — so a hearing
@@ -3128,7 +3113,7 @@ export function BillDetail() {
                 return (
                   <TabularRow
                     key={`${billNumber ?? ''}-${entry.eventHash || `hearing-${i}`}`}
-                    badge={billNumber !== null ? <BillBadge billNumber={billNumber} mini /> : undefined}
+                    badge={billNumber === null ? undefined : billId ? <CompanionBadge billId={billId} billNumber={billNumber} groupBills={bill.groupBills} sentence={`This ${entry.kind === 'deadline' ? 'deadline is' : 'hearing is'} for ${billNumber}, a companion bill in this group.`} /> : null}
                     badgeWidth={badgeWidth}
                     showTopBorder={i > 0}
                     opacity={isPast ? 0.5 : 1}
@@ -3184,10 +3169,10 @@ export function BillDetail() {
               flashed={flashedSectionId === 'section-documents'}
               openHint={<span style={{ fontSize: fontSize.xs, color: color.textMuted, fontWeight: fontWeight.normal, letterSpacing: 0, textTransform: 'none' as const }}>most recent first</span>}
             >
-              {supps.map(({ row: s, billNumber }, i) => (
+              {supps.map(({ row: s, billNumber, billId }, i) => (
                 <TabularRow
                   key={`s-${billNumber ?? ''}-${s.supplementId}`}
-                  badge={billNumber !== null ? <BillBadge billNumber={billNumber} mini /> : undefined}
+                  badge={billNumber === null ? undefined : billId ? <CompanionBadge billId={billId} billNumber={billNumber} groupBills={bill.groupBills} sentence={`This document is from ${billNumber}, a companion bill in this group.`} /> : null}
                   badgeWidth={badgeWidth}
                   showTopBorder={i > 0}
                   date={<span style={{ whiteSpace: 'nowrap' }}><ItemDateText item={s} /></span>}
@@ -3249,12 +3234,7 @@ export function BillDetail() {
                 {companions.map((g, i) => (
                   <Fragment key={g.billId}>
                     {i === 0 ? null : companions.length === 2 ? ' and ' : i === companions.length - 1 ? ', and ' : ', '}
-                    <BillBadge
-                      mini
-                      billNumber={g.billNumber}
-                      state={g.state}
-                      to={billUrl({ id: g.billId, state: g.state, sessionSlug: g.sessionSlug, billNumber: g.billNumber })}
-                    />
+                    <CompanionBadge billId={g.billId} billNumber={g.billNumber} groupBills={bill.groupBills} sentence={`${g.billNumber} is a companion bill in this group.`} inline />
                   </Fragment>
                 ))}
                 .
@@ -3263,12 +3243,7 @@ export function BillDetail() {
             {suggestion && (
               <p data-testid="companion-suggestion-line" style={lineStyle(companions.length === 0, true)}>
                 Possibly the same as{' '}
-                <BillBadge
-                  mini
-                  billNumber={suggestion.billNumber}
-                  state={suggestion.state}
-                  to={billUrl({ id: suggestion.billId, state: suggestion.state, sessionSlug: suggestion.sessionSlug, billNumber: suggestion.billNumber })}
-                />
+                <CompanionBadge billId={suggestion.billId} billNumber={suggestion.billNumber} link={suggestion} sentence={`${suggestion.billNumber} may be an identical companion of this bill, not yet in its group.`} inline />
                 .{' '}
                 <button
                   type="button"
@@ -3353,7 +3328,7 @@ export function BillDetail() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                     {/* Comment header (name / title / date) — shared with the
                         @-mention email's card row via COMMENT_STYLE; keep both in sync there. */}
-                    <span>
+                    <span data-testid="comment-header-left">
                     <span
                       style={{ fontSize: COMMENT_STYLE.nameSize, fontWeight: COMMENT_STYLE.nameWeight, color: COMMENT_STYLE.nameColor, position: 'relative', cursor: 'default' }}
                       onMouseEnter={() => setHoveredCommentUser(comment.id)}
@@ -3386,16 +3361,14 @@ export function BillDetail() {
                         )
                       })()}
                     </span>
-                    {/* A comment posted on a companion in this bill's group: that bill's
-                        badge. One from a bill no longer in the group (split off since the
-                        page loaded) has no state or session here, so it links by id. */}
-                    {comment.billId && comment.billId !== bill.id && comment.billNumber && (
-                      <span style={{ marginLeft: 6 }}>
-                        {companionBadge(comment.billId, comment.billNumber, `posted-on-${comment.id}`, `This comment was posted on ${comment.billNumber}, a companion bill in this group.`)}
-                      </span>
-                    )}
                     </span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span data-testid="comment-header-right" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      {/* A comment posted on a companion in this bill's group: that bill's badge, in the
+                          right-hand cluster just before the time so its place does not depend on the name's
+                          length. One from a bill no longer in the group links by id. */}
+                      {comment.billId && comment.billId !== bill.id && comment.billNumber && (
+                        <CompanionBadge billId={comment.billId} billNumber={comment.billNumber} groupBills={bill.groupBills} sentence={`This comment was posted on ${comment.billNumber}, a companion bill in this group.`} />
+                      )}
                       <span title={absoluteTime(comment.createdAt)} style={{ fontSize: COMMENT_STYLE.dateSize, color: COMMENT_STYLE.dateColor, cursor: 'default' }}>{relativeTime(comment.createdAt)}</span>
                       {(comment.userId === user?.id || user?.role === 'admin' || user?.role === 'owner') && editingCommentId !== comment.id && (
                         <>

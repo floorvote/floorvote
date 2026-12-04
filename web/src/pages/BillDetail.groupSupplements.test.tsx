@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 
 import { MemoryRouter } from 'react-router-dom'
 import { BillDetail } from './BillDetail'
 import * as api from '../lib/api'
+import { ConfigContext } from '../context/ConfigContext'
 import { badgeColumnWidth, tabularRowGrid } from '../components/TabularRow'
 
 // ── Scaffolding copied from BillDetail.statusExplainer.test.tsx ───────────────
@@ -154,7 +156,7 @@ const CONFIG = {
 
 
 
-function renderBillDetail(overrides: Record<string, unknown>, config: Record<string, unknown> = {}, customFields: unknown[] = []) {
+function renderBillDetail(overrides: Record<string, unknown>, config: Record<string, unknown> = {}, customFields: unknown[] = [], multiState = false) {
   const bill = { ...BILL, ...overrides }
   routerMock.loaderData = bill
   vi.spyOn(api, 'apiFetch').mockImplementation(async (path: string) => {
@@ -164,7 +166,11 @@ function renderBillDetail(overrides: Record<string, unknown>, config: Record<str
     if (path === '/roles' || path === '/users') return [] as never
     return {} as never
   })
-  return render(<MemoryRouter><BillDetail /></MemoryRouter>)
+  return render(
+    <ConfigContext.Provider value={{ config: null, multiState, loading: false }}>
+      <MemoryRouter><BillDetail /></MemoryRouter>
+    </ConfigContext.Provider>,
+  )
 }
 
 beforeEach(() => {
@@ -204,6 +210,8 @@ const GROUPED = {
 }
 
 const section = (id: string) => document.getElementById(id) as HTMLElement
+// Each badge cell's links: a companion's row has its badge, the page's own bill's row an empty cell.
+const badgeLinks = (id: string) => within(section(id)).getAllByTestId('tabular-row-badge').map(c => within(c).queryAllByRole('link', { hidden: true }).map(l => l.textContent))
 const rowsOf = (id: string) => within(section(id)).getAllByTestId('tabular-row').map(r => r.textContent ?? '')
 
 describe('the Amendments panel of a grouped bill page', () => {
@@ -211,9 +219,8 @@ describe('the Amendments panel of a grouped bill page', () => {
     renderBillDetail(GROUPED)
     await screen.findByText('Companion newest amendment')
     const rows = Array.from(section('section-amendments').querySelectorAll('[data-testid="amendment-row"]')).map(r => r.textContent ?? '')
-    expect(rows.map(r => r.replace(/^[\d-]+/, ''))).toEqual([
-      expect.stringContaining('SB 2'), expect.stringContaining('AB 1'), expect.stringContaining('SB 2'), expect.stringContaining('AB 1'),
-    ])
+    const cells = Array.from(section('section-amendments').querySelectorAll('[data-testid="amendment-badge"]')) as HTMLElement[]
+    expect(cells.map(c => within(c).queryAllByRole('link', { hidden: true }).map(l => l.textContent))).toEqual([['SB 2'], [], ['SB 2'], []])
     expect(rows[0]).toContain('Companion newest amendment')
     expect(rows[1]).toContain('Own tied amendment')
     expect(rows[2]).toContain('Companion tied amendment')
@@ -243,8 +250,7 @@ describe('the Hearings panel of a grouped bill page', () => {
     expect(rows[0]).toContain('Companion hearing')
     expect(rows[1]).toContain('Own hearing')
     expect(rows[2]).toContain('Companion tied hearing')
-    const badges = within(section('section-hearings')).getAllByTestId('tabular-row-badge').map(b => b.textContent)
-    expect(badges).toEqual(['SB 2', 'AB 1', 'SB 2'])
+    expect(badgeLinks('section-hearings')).toEqual([['SB 2'], [], ['SB 2']])
   })
 
   it('opens the panel for a companion’s hearing alone, and labels deadlines when the companion has one', async () => {
@@ -256,7 +262,7 @@ describe('the Hearings panel of a grouped bill page', () => {
   it('renders a companion’s hearing the way the page’s own renders', async () => {
     renderBillDetail({ ...GROUPED, calendar: [hearing('x', '2026-04-01', 'Same hearing', { time: '10:00', location: 'Room 4' })], groupSupplements: { ...GROUPED.groupSupplements, calendar: [tag(hearing('y', '2026-04-01', 'Same hearing', { time: '10:00', location: 'Room 4' }), 'b2', 'SB 2')] } })
     await screen.findAllByText('Same hearing')
-    const [own, theirs] = rowsOf('section-hearings').map(t => t.replace(/AB 1|SB 2/, ''))
+    const [own, theirs] = rowsOf('section-hearings').map(t => t.replace(/SB 2This hearing is for SB 2, a companion bill in this group\./, ''))
     expect(theirs).toBe(own)
     expect(own).toContain('10:00')
     expect(own).toContain('Room 4')
@@ -275,7 +281,7 @@ describe('fix round 1', () => {
     renderBillDetail({ ...GROUPED, calendar: [hearing('same', '2026-04-01', 'Shared agenda item')], groupSupplements: { ...GROUPED.groupSupplements, calendar: [tag(hearing('same', '2026-04-01', 'Shared agenda item'), 'b2', 'SB 2')] } })
     await screen.findAllByText('Shared agenda item')
     expect(within(section('section-hearings')).getAllByTestId('tabular-row')).toHaveLength(2)
-    expect(within(section('section-hearings')).getAllByTestId('tabular-row-badge').map(b => b.textContent)).toEqual(['AB 1', 'SB 2'])
+    expect(badgeLinks('section-hearings')).toEqual([[], ['SB 2']])
     expect(errors.mock.calls.flat().join(' ')).not.toContain('same key')
   })
 
@@ -303,8 +309,7 @@ describe('the Documents panel of a grouped bill page', () => {
     expect(rows[3]).toContain('Companion undated document')
     // An undated document shows a dash, as on its own page.
     expect(rows[3]).toContain('—')
-    const badges = within(section('section-documents')).getAllByTestId('tabular-row-badge').map(b => b.textContent)
-    expect(badges).toEqual(['AB 1', 'SB 2', 'AB 1', 'SB 2'])
+    expect(badgeLinks('section-documents')).toEqual([[], ['SB 2'], [], ['SB 2']])
   })
 
   it('shows no badge for an ungrouped bill', async () => {
@@ -346,7 +351,8 @@ describe('the Actions panel with a companion’s roll calls', () => {
     expect(rows[1]).toContain('SB 2')
     expect(rows[2]).toContain('Introduced')
     expect(rows[3]).toContain('Own motion')
-    expect(rows[3]).toContain('AB 1')
+    expect(rows[3]).not.toContain('AB 1')
+    expect(badgeLinks('section-actions')).toEqual([['SB 2'], ['SB 2'], [], []])
     expect(within(section('section-actions')).getByText('4')).toBeInTheDocument()
   })
 
@@ -416,5 +422,41 @@ describe('the badge column across the lists of a grouped bill page', () => {
     await screen.findByText('Companion amendment')
     const row = section('section-amendments').querySelector('[data-testid="amendment-row"]') as HTMLElement
     expect((row.children[0] as HTMLElement).style.width).toBe('80px')
+  })
+})
+
+describe('the companion badge in the Amendments, Hearings, and Documents panels', () => {
+  const shown = (text: string) => screen.queryAllByText(text).filter(el => el.getAttribute('aria-hidden') === 'true')
+  it.each([
+    ['section-amendments', 'Companion newest amendment', 'This amendment is to SB 2, a companion bill in this group.'],
+    ['section-hearings', 'Companion hearing', 'This hearing is for SB 2, a companion bill in this group.'],
+    ['section-documents', 'Companion tied document', 'This document is from SB 2, a companion bill in this group.'],
+  ])('links the companion’s badge in %s and says at once on hover and on focus what the row is', async (id, text, sentence) => {
+    const user = userEvent.setup()
+    renderBillDetail(GROUPED)
+    await screen.findByText(text)
+    const links = within(section(id)).getAllByRole('link', { name: 'SB 2', hidden: true })
+    expect(links[0]).toHaveAttribute('href', '/RI/2025-2026/SB 2')
+    expect(shown(sentence)).toHaveLength(0)
+    await user.hover(links[0])
+    expect(shown(sentence)).toHaveLength(1)
+    await user.unhover(links[0])
+    expect(shown(sentence)).toHaveLength(0)
+    act(() => links[0].focus())
+    expect(shown(sentence)).toHaveLength(1)
+  })
+
+  it('shows no link for the page’s own bill in any of the three panels', async () => {
+    renderBillDetail(GROUPED)
+    await screen.findByText('Companion hearing')
+    for (const id of ['section-amendments', 'section-hearings', 'section-documents']) {
+      expect(within(section(id)).queryAllByRole('link', { name: 'AB 1', hidden: true })).toHaveLength(0)
+    }
+  })
+
+  it('shows the state before a companion’s number on a multi-state instance', async () => {
+    renderBillDetail(GROUPED, {}, [], true)
+    await screen.findByText('Companion hearing')
+    expect((await within(section('section-hearings')).findAllByRole('link', { hidden: true }))[0]).toHaveTextContent('RI SB 2')
   })
 })
