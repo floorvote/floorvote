@@ -158,7 +158,7 @@ describe('LegislativeHistory across a companion group', () => {
     const vote = (desc: string, billId?: string, billNumber?: string) => ({ date: '2026-03-01', chamber: 'S', desc, yea: 2, nay: 1, nv: 0, absent: 0, passed: 1, ...(billId ? { billId, billNumber } : {}) })
     render(<LegislativeHistory {...base} votes={[vote('Page motion')]}
       group={{ pageBillId: 'a', actions: pair, sources, votes: [vote('Companion motion', 'b', 'SB 2')] as never }} />)
-    const rows = rowsOf()
+    const rows = rowTexts()
     expect(rows[0]).toContain('Read first time')
     expect(rows[1]).toContain('Page motion')
     expect(rows[1]).toContain('AB 1')

@@ -77,7 +77,7 @@ import { FoldToggle, useFold } from '../components/Fold'
 import { ProviderExtrasList, ExtraMetaItem, ExtraDetailList, ExtraFlagItem, placeExtras } from '../components/ProviderExtras'
 import type { BillExtras } from '../../../shared/providerExtras'
 import { RELATIONSHIP_KINDS, RELATIONSHIP_KIND_LABELS, isRelationshipKind, type RelationshipKind } from '../../../shared/relationshipKinds'
-import type { GroupAction, GroupActionSource, GroupBill, GroupBillLink, GroupBillTexts, GroupingEvent, GroupNote } from '../../../shared/companionGroups'
+import type { BillTagged, GroupAction, GroupActionSource, GroupBill, GroupBillLink, GroupBillTexts, GroupingEvent, GroupNote, GroupSupplements } from '../../../shared/companionGroups'
 import { PartyBadge } from '../components/PartyBadge'
 import type { FieldChangeEvent } from '../../../shared/teamFields'
 import { GroupWithDialog } from '../components/GroupWithDialog'
@@ -439,6 +439,16 @@ type VoteSummaryEntry = { date: string; chamber: string; desc: string; yea: numb
 // `kind` is what the bill's provider makes of the legislature's label (`type`). A central that predates kinds sends none.
 type RelatedBill = { billId: number; billNumber: string; type: string; kind?: RelationshipKind; route: { id: string; billNumber: string; sessionSlug: string; state: string } | null }
 
+/**
+ * A panel's rows across a companion group (#1157): the page bill's own, then the companions', each with the number
+ * of its bill. `billNumber` is null on a page in no group, where a row has no badge. The page's rows come first,
+ * so a sort that keeps ties in order puts the page's bill first.
+ */
+function groupedRows<T>(own: T[] | undefined, pageBillNumber: string, group: GroupSupplements<unknown, unknown, unknown, unknown> | undefined, companions: BillTagged<T>[] | undefined): { row: T; billNumber: string | null }[] {
+  const mine = (own ?? []).map(row => ({ row, billNumber: group ? pageBillNumber : null }))
+  return [...mine, ...(companions ?? []).map(row => ({ row: row as T, billNumber: row.billNumber }))]
+}
+
 type BillDetailData = {
   id: string
   externalId: string | null
@@ -597,6 +607,8 @@ type BillDetailData = {
   groupActions?: GroupAction[]
   /** Each group bill's stored last action, for the Actions panel's summary-level notice (#1156). Sent with `groupActions`. */
   groupActionSources?: GroupActionSource[]
+  /** The companions' amendments, hearings, documents, and roll calls, each tagged with its bill; the page bill's own stay in the fields above (#1157). Absent in no group and from a server that predates it. */
+  groupSupplements?: GroupSupplements<BillDetailData['amendments'][number], BillDetailData['calendar'][number], BillDetailData['supplements'][number], VoteSummaryEntry>
   priorityMeta: { setByName: string; updatedAt: string } | null
   position: { position: string; setByName: string; updatedAt: string } | null
   voteCounts: { support: number; oppose: number; neutral: number; total: number }
@@ -1129,7 +1141,7 @@ export function BillDetail() {
     setLoading(false)
     applyBillData(prefetchedBill)
     const today = todayIso()
-    if ((prefetchedBill.calendar ?? []).some(e => e.date >= today)) setShowHearings(true)
+    if ([...(prefetchedBill.calendar ?? []), ...(prefetchedBill.groupSupplements?.calendar ?? [])].some(e => e.date >= today)) setShowHearings(true)
     apiFetch<{ associationName: string; positionVocabulary: string[]; instanceDomains: Record<string, string>; orgNoun: string; attachments?: AttachmentLimits | null }>('/config')
       .then(cfg => setConfig({ positionVocabulary: cfg.positionVocabulary, instanceDomains: cfg.instanceDomains ?? {}, orgNoun: cfg.orgNoun, attachments: cfg.attachments ?? null }))
       .catch(() => {})
@@ -1630,10 +1642,15 @@ export function BillDetail() {
   // A claim's passage opens the bill text even where this bill has none of its own.
   const groupVersionCount = (bill.groupTexts ?? []).reduce((n, g) => n + g.texts.length, 0)
   const hasBillText = (bill.texts.length > 0 && !!bill.textR2Key) || groupVersionCount > 0 || shownPassage !== null || shownDocRequest !== null
-  const hasAmendments = (bill.amendments ?? []).filter(a => a.url || a.stateLink).length > 0
+  // On a grouped page these panels read across the group (#1157): the page's rows, then each companion's.
+  const groupSupp = bill.groupSupplements
+  const amendmentRows = groupedRows(bill.amendments, bill.billNumber, groupSupp, groupSupp?.amendments).filter(r => r.row.url || r.row.stateLink)
+  const hearingRows = groupedRows(bill.calendar, bill.billNumber, groupSupp, groupSupp?.calendar)
+  const documentRows = groupedRows(bill.supplements, bill.billNumber, groupSupp, groupSupp?.supplements).filter(r => r.row.stateLink || r.row.url)
+  const hasAmendments = amendmentRows.length > 0
   const hasActions = !!bill.lastAction
-  const hasHearings = (bill.calendar ?? []).length > 0
-  const hasDocuments = (bill.supplements ?? []).filter(s => s.stateLink || s.url).length > 0
+  const hasHearings = hearingRows.length > 0
+  const hasDocuments = documentRows.length > 0
   // An untriaged new match is an amber state of the priority control. This page
   // keeps its own priority and dismissed state, so it can show the change at once.
   const isNewMatch = isUntriagedNewMatch({ ...bill, priority }) && !triageDismissed
@@ -3010,8 +3027,8 @@ export function BillDetail() {
 
         {/* Amendments collapsible */}
         {hasAmendments && (() => {
-          const amendments = (bill.amendments ?? []).filter(a => a.url || a.stateLink)
-            .sort((a, b) => (effectiveItemDate(b) ?? '').localeCompare(effectiveItemDate(a) ?? ''))
+          const amendments = [...amendmentRows]
+            .sort((a, b) => (effectiveItemDate(b.row) ?? '').localeCompare(effectiveItemDate(a.row) ?? ''))
           return (
             <CollapsibleSection
               id="section-amendments"
@@ -3023,11 +3040,12 @@ export function BillDetail() {
               flashed={flashedSectionId === 'section-amendments'}
               openHint={<span style={{ fontSize: fontSize.xs, color: color.textMuted, fontWeight: fontWeight.normal, letterSpacing: 0, textTransform: 'none' as const }}>most recent first</span>}
             >
-              {amendments.map((a, i) => (
-                <div key={`a-${a.amendmentId}`} style={{ display: 'flex', gap: 12, fontSize: fontSize.sm, padding: '6px 0 6px 8px', borderTop: i > 0 ? `1px solid ${color.surfaceMuted}` : undefined, alignItems: 'flex-start' }}>
+              {amendments.map(({ row: a, billNumber }, i) => (
+                <div key={`a-${billNumber ?? ''}-${a.amendmentId}`} data-testid="amendment-row" style={{ display: 'flex', gap: 12, fontSize: fontSize.sm, padding: '6px 0 6px 8px', borderTop: i > 0 ? `1px solid ${color.surfaceMuted}` : undefined, alignItems: 'flex-start' }}>
                   <div style={{ color: color.textMuted, whiteSpace: 'nowrap', minWidth: 80 }}>
                     <ItemDateText item={a} />
                   </div>
+                  {billNumber !== null && <span data-testid="amendment-badge" style={{ flexShrink: 0 }}><BillBadge billNumber={billNumber} mini /></span>}
                   <span style={{ fontSize: fontSize.xs, fontWeight: fontWeight.bold, padding: '1px 5px', borderRadius: radius.sm, alignSelf: 'flex-start', whiteSpace: 'nowrap', flexShrink: 0, ...(a.adopted ? { color: color.textSuccessDark, background: color.bgSuccessChip } : { color: color.textSlate500, background: color.surfaceMuted }) }}>
                     AMENDMENT{a.adopted ? ' ✓' : ''}
                   </span>
@@ -3041,15 +3059,15 @@ export function BillDetail() {
         })()}
 
         {/* Actions collapsible */}
-        {(bill.lastAction || (bill.groupActions?.length ?? 0) > 0 || (bill.groupActionSources ?? []).some(s => s.lastAction)) && (() => {
+        {(bill.lastAction || (bill.groupActions?.length ?? 0) > 0 || (bill.groupSupplements?.votes.length ?? 0) > 0 || (bill.groupActionSources ?? []).some(s => s.lastAction && s.lastActionDate)) && (() => {
           // On a grouped page the panel reads across the group (#1156): the group's actions, each tagged with its bill.
           const group = bill.groupActions && bill.groupActionSources
-            ? { pageBillId: bill.id, actions: bill.groupActions, sources: bill.groupActionSources }
+            ? { pageBillId: bill.id, actions: bill.groupActions, sources: bill.groupActionSources, votes: bill.groupSupplements?.votes }
             : undefined
           const actionCount = (group
             ? groupActionRowCount(group)
             : bill.history.length + (syntheticLatestAction(bill.history, bill.lastAction, bill.lastActionDate) ? 1 : 0))
-            + (bill.voteSummary?.length ?? 0)
+            + (bill.voteSummary?.length ?? 0) + (bill.groupSupplements?.votes.length ?? 0)
           return (
             <CollapsibleSection
               id="section-actions"
@@ -3074,21 +3092,21 @@ export function BillDetail() {
         })()}
 
         {/* Hearings collapsible */}
-        {(bill.calendar ?? []).length > 0 && (() => {
+        {hearingRows.length > 0 && (() => {
           const today = todayIso()
-          const hasDeadlines = bill.calendar.some(e => e.kind === 'deadline')
+          const hasDeadlines = hearingRows.some(r => r.row.kind === 'deadline')
           return (
             <CollapsibleSection
               id="section-hearings"
               label={hasDeadlines ? 'Hearings and deadlines' : 'Hearings'}
-              count={bill.calendar.length}
+              count={hearingRows.length}
               open={showHearings}
               onToggle={() => setShowHearings(v => !v)}
               hasPrev={hasBillText || hasAmendments || hasActions}
               flashed={flashedSectionId === 'section-hearings'}
               openHint={<span style={{ fontSize: fontSize.xs, color: color.textMuted, fontWeight: fontWeight.normal, letterSpacing: 0, textTransform: 'none' as const }}>most recent first</span>}
             >
-              {[...bill.calendar].sort((a, b) => b.date.localeCompare(a.date)).map((entry, i) => {
+              {[...hearingRows].sort((a, b) => b.row.date.localeCompare(a.row.date)).map(({ row: entry, billNumber }, i) => {
                 const isPast = entry.date < today
                 // All hearings share the navy identity — the same navy as the
                 // bill-number badge and the calendar/feed gavel — so a hearing
@@ -3102,6 +3120,7 @@ export function BillDetail() {
                 return (
                   <TabularRow
                     key={entry.eventHash || `hearing-${i}`}
+                    badge={billNumber !== null ? <BillBadge billNumber={billNumber} mini /> : undefined}
                     showTopBorder={i > 0}
                     opacity={isPast ? 0.5 : 1}
                     date={
@@ -3143,8 +3162,8 @@ export function BillDetail() {
               default: return { color: color.textSlate500, background: color.surfaceMuted }              // Misc
             }
           }
-          const supps = (bill.supplements ?? []).filter(s => s.stateLink || s.url)
-            .sort((a, b) => (effectiveItemDate(b) ?? '').localeCompare(effectiveItemDate(a) ?? ''))
+          const supps = [...documentRows]
+            .sort((a, b) => (effectiveItemDate(b.row) ?? '').localeCompare(effectiveItemDate(a.row) ?? ''))
           return (
             <CollapsibleSection
               id="section-documents"
@@ -3156,9 +3175,10 @@ export function BillDetail() {
               flashed={flashedSectionId === 'section-documents'}
               openHint={<span style={{ fontSize: fontSize.xs, color: color.textMuted, fontWeight: fontWeight.normal, letterSpacing: 0, textTransform: 'none' as const }}>most recent first</span>}
             >
-              {supps.map((s, i) => (
+              {supps.map(({ row: s, billNumber }, i) => (
                 <TabularRow
-                  key={`s-${s.supplementId}`}
+                  key={`s-${billNumber ?? ''}-${s.supplementId}`}
+                  badge={billNumber !== null ? <BillBadge billNumber={billNumber} mini /> : undefined}
                   showTopBorder={i > 0}
                   date={<span style={{ whiteSpace: 'nowrap' }}><ItemDateText item={s} /></span>}
                   chip={

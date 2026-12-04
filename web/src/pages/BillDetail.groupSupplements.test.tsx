@@ -228,7 +228,7 @@ describe('the Amendments panel of a grouped bill page', () => {
   it('shows no badge for an ungrouped bill', async () => {
     renderBillDetail({ amendments: GROUPED.amendments, groupBills: [link('42', 'AB 1')] })
     await screen.findByText('Own tied amendment')
-    expect(within(section('section-amendments')).queryAllByTestId('bill-badge-cell')).toHaveLength(0)
+    expect(within(section('section-amendments')).queryAllByTestId('amendment-badge')).toHaveLength(0)
     expect(section('section-amendments').textContent).not.toContain('AB 1')
   })
 })
@@ -324,7 +324,7 @@ describe('the Actions panel with a companion’s roll calls', () => {
     expect(rows[2]).toContain('Introduced')
     expect(rows[3]).toContain('Own motion')
     expect(rows[3]).toContain('AB 1')
-    expect(within(section('section-actions')).getByText('6')).toBeInTheDocument()
+    expect(within(section('section-actions')).getByText('4')).toBeInTheDocument()
   })
 
   it('does not show the Actions panel for a companion whose last action has no date and no actions', async () => {
