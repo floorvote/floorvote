@@ -15,9 +15,10 @@ export interface ResendResult {
 
 /**
  * Send `metadataOnly` for exactly these bills to every tenant linked to them in
- * bill_tenants, whatever the link's match type. A tenant that is not active (torn down) is skipped. The message carries no match type, so a
- * tenant keeps the one it has. No provider calls, no AI runs. A bill no tenant links is
- * skipped. One tenant failing never stops the others.
+ * bill_tenants, whatever the link's match type. A tenant that is not active (torn down)
+ * is skipped. The message carries no match type, so a tenant keeps the one it has. No
+ * provider calls, no AI runs. A bill no tenant links is skipped. One tenant failing
+ * never stops the others.
  */
 export async function resendBills(env: Env, db: Db, billIds: number[]): Promise<ResendResult> {
   const byTenant = new Map<string, { queueId: string | null; billIds: number[] }>()

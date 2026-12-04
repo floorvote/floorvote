@@ -3,7 +3,21 @@ import { DatabaseSync } from 'node:sqlite'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildBillStatements } from './build-bill-statements'
-import { planRepair, applyRepair, type RepairDb } from './dedupe-seed-child-rows'
+import { planRepair, applyRepair, idsFileAction, type RepairDb } from './dedupe-seed-child-rows'
+
+describe('the ids file decision', () => {
+  const saved = JSON.stringify({ billIds: [10, 11] })
+  it('writes when there is no file yet', () => { expect(idsFileAction([10], null, false)).toBe('write') })
+  it('writes over a file that holds no bills', () => { expect(idsFileAction([10], JSON.stringify({ billIds: [] }), false)).toBe('write') })
+  it('never writes an empty plan, so a second apply leaves the first one\'s ids', () => {
+    expect(idsFileAction([], saved, false)).toBe('skip-empty')
+    expect(idsFileAction([], null, false)).toBe('skip-empty')
+    expect(idsFileAction([], saved, true)).toBe('skip-empty')
+  })
+  it('refuses to overwrite a file that holds bills', () => { expect(idsFileAction([12], saved, false)).toBe('refuse') })
+  it('overwrites it when forced', () => { expect(idsFileAction([12], saved, true)).toBe('write') })
+  it('refuses to overwrite a file it cannot read', () => { expect(idsFileAction([12], 'not json', false)).toBe('refuse') })
+})
 
 const migrated = () => {
   const db = new DatabaseSync(':memory:')

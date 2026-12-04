@@ -12,7 +12,10 @@
  *
  * 2. Note a restore point, then apply. `--apply` deletes the seed-id copies that match an
  *    ingest row (see lib/dedupe-seed-child-rows.ts), and writes `{"billIds":[...]}` for the
- *    repaired bills to `--ids-out <file>` (default ids.json). Safe to run again.
+ *    repaired bills to `--ids-out <file>` (default: a fresh file under the system temp
+ *    directory, whose path it prints). It never overwrites a file that already holds bills
+ *    without `--force`, and refuses before it deletes anything, and a run that repairs
+ *    nothing writes no file. Safe to run again.
  *
  *      (cd central && npx wrangler d1 time-travel info <d1 name> --env <wrangler env>)
  *      npx tsx scripts/dedupe-seed-child-rows.ts --db-name <d1 name> --env <wrangler env> --remote --apply
@@ -21,13 +24,13 @@
  *    sends the bill, so send the repaired bills (the script prints this call):
  *
  *      curl -X POST "$CENTRAL/api/admin/resend-bills" -H "x-admin-secret: $ADMIN_SECRET" \
- *        -H "content-type: application/json" -d @ids.json
+ *        -H "content-type: application/json" -d @<the ids file>
  */
 import { execFileSync } from 'child_process'
-import { writeFileSync, unlinkSync } from 'fs'
+import { existsSync, readFileSync, writeFileSync, unlinkSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve } from 'path'
-import { applyRepair, planRepair, type RepairDb, type RepairPlan } from './lib/dedupe-seed-child-rows'
+import { applyRepair, idsFileAction, planRepair, type RepairDb, type RepairPlan } from './lib/dedupe-seed-child-rows'
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`)
@@ -40,10 +43,12 @@ const flag = (name: string) => process.argv.includes(`--${name}`)
 
 const dbName = arg('db-name')
 const env = arg('env')
-const idsOut = arg('ids-out') ?? (flag('apply') ? 'ids.json' : undefined)
+const idsArg = arg('ids-out')
+const idsOut = idsArg ? resolve(idsArg) : flag('apply') ? join(tmpdir(), `dedupe-seed-ids-${new Date().toISOString().replace(/[:.]/g, '-')}.json`) : undefined
+const force = flag('force')
 const location = flag('remote') ? '--remote' : flag('local') ? '--local' : undefined
 if (!dbName || !location) {
-  console.error('Usage: tsx scripts/dedupe-seed-child-rows.ts --db-name <d1 name> [--env <wrangler env>] (--remote | --local) [--apply] [--ids-out <file>]')
+  console.error('Usage: tsx scripts/dedupe-seed-child-rows.ts --db-name <d1 name> [--env <wrangler env>] (--remote | --local) [--apply] [--ids-out <file>] [--force]')
   process.exit(2)
 }
 
@@ -77,14 +82,25 @@ function report(plan: RepairPlan, verb: string) {
   if (plan.bills.length > 0) console.log(`\nBill ids: ${JSON.stringify(plan.bills.map(b => b.billId))}`)
 }
 
+const idsDecision = (plan: RepairPlan) =>
+  idsOut ? idsFileAction(plan.bills.map(b => b.billId), existsSync(idsOut) ? readFileSync(idsOut, 'utf8') : null, force) : 'write'
+
+const refuseMessage = () => `${idsOut} already holds bill ids from an earlier run. Pass --ids-out with another path, or --force to overwrite it.`
+
 function writeIds(plan: RepairPlan) {
   if (!idsOut) return
+  const action = idsDecision(plan)
+  if (action === 'skip-empty') { console.log(`Nothing repaired, so ${idsOut} was left as it was.`); return }
+  if (action === 'refuse') { console.error(refuseMessage()); process.exit(1) }
   writeFileSync(idsOut, JSON.stringify({ billIds: plan.bills.map(b => b.billId) }))
   console.log(`Wrote ${plan.bills.length} bill ids to ${idsOut}`)
 }
 
 async function main() {
   if (flag('apply')) {
+    // Refuse before deleting anything: the deleted rows are the only record of which bills to resend.
+    const preview = await planRepair(db)
+    if (idsDecision(preview) === 'refuse') { console.error(refuseMessage()); process.exit(1) }
     const plan = await applyRepair(db)
     report(plan, 'repaired')
     writeIds(plan)
@@ -96,8 +112,8 @@ async function main() {
   } else {
     const plan = await planRepair(db)
     report(plan, 'would be repaired')
-    writeIds(plan)
-    console.log('Dry run: nothing written. Pass --apply to repair.')
+    if (idsOut) writeIds(plan)
+    console.log('Dry run: nothing repaired.' + (idsOut ? '' : ' Pass --apply to repair.'))
   }
 }
 main().catch(e => { console.error(e); process.exit(1) })

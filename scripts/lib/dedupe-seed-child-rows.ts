@@ -120,3 +120,21 @@ export async function applyRepair(db: RepairDb): Promise<RepairPlan> {
   await db.exec(repairStatements().join('\n'))
   return plan
 }
+
+export type IdsFileAction = 'write' | 'skip-empty' | 'refuse'
+
+/**
+ * Whether the CLI may write its ids file. An empty plan never writes (a second `--apply`
+ * finds nothing, and its file would erase the ids the first one saved), and a plan with
+ * bills never overwrites a file that already holds some, unless forced.
+ */
+export function idsFileAction(billIds: number[], existing: string | null, force: boolean): IdsFileAction {
+  if (billIds.length === 0) return 'skip-empty'
+  if (existing === null || force) return 'write'
+  try {
+    const held = (JSON.parse(existing) as { billIds?: unknown }).billIds
+    return Array.isArray(held) && held.length === 0 ? 'write' : 'refuse'
+  } catch {
+    return 'refuse'
+  }
+}
