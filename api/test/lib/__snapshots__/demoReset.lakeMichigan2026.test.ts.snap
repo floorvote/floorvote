@@ -500,7 +500,7 @@ exports[`a reset to the lake-michigan-2026-03 seed > matches the recorded snapsh
 {"id":"lm26-fe-v-2056216","type":"vote_milestone","bill_id":"bill-2056216","user_id":"demo-user","metadata":"{\\"message\\":\\"4 members have voted on this bill\\"}","suppressed":0,"created_at":"2026-01-14 06:00:00"}
 {"id":"lm26-fe-v-2095619","type":"vote_milestone","bill_id":"bill-2095619","user_id":"lm-user-gov","metadata":"{\\"message\\":\\"4 members have voted on this bill\\"}","suppressed":0,"created_at":"2026-02-06 06:00:00"}
 {"id":"lm26-fe-v-2111275","type":"vote_milestone","bill_id":"bill-2111275","user_id":"demo-user","metadata":"{\\"message\\":\\"6 members have voted on this bill\\"}","suppressed":0,"created_at":"2026-03-04 06:00:00"}
-### bill_custom_field_values (30)
+### bill_custom_field_values (29)
 {"bill_id":"bill-1906052","field_id":"lm-cf-1","value":"Unknown","set_by":"lm-user-dep","updated_at":"2025-12-15 06:00:00"}
 {"bill_id":"bill-1906052","field_id":"lm-cf-2","value":"Habitat","set_by":"lm-user-dep","updated_at":"2025-12-15 06:00:00"}
 {"bill_id":"bill-1952725","field_id":"lm-cf-1","value":"Moderate ($10K-$100K)","set_by":"lm-user-dep","updated_at":"2025-12-15 06:00:00"}
@@ -510,7 +510,6 @@ exports[`a reset to the lake-michigan-2026-03 seed > matches the recorded snapsh
 {"bill_id":"bill-1979645","field_id":"lm-cf-2","value":"Infrastructure","set_by":"lm-user-dep","updated_at":"2025-12-23 06:00:00"}
 {"bill_id":"bill-2006749","field_id":"lm-cf-1","value":"Significant (>$100K)","set_by":"lm-user-ed","updated_at":"2026-02-20 06:00:00"}
 {"bill_id":"bill-2006749","field_id":"lm-cf-2","value":"Contaminants","set_by":"lm-user-dep","updated_at":"2026-01-22 06:00:00"}
-{"bill_id":"bill-2006749","field_id":"lm-cf-3","value":"<p>The Assembly passed the PFAS programs bill 93 to 0 as Assembly Substitute Amendment 2. It is the strongest state contaminant framework we track. We are watching how much the Senate leaves to agency rulemaking.</p>","set_by":"lm-user-ed","updated_at":"2026-02-20 06:00:00"}
 {"bill_id":"bill-2006944","field_id":"lm-cf-2","value":"Infrastructure","set_by":"lm-user-ed","updated_at":"2026-01-05 06:00:00"}
 {"bill_id":"bill-2029026","field_id":"lm-cf-1","value":"Moderate ($10K-$100K)","set_by":"demo-user","updated_at":"2025-12-08 06:00:00"}
 {"bill_id":"bill-2029026","field_id":"lm-cf-2","value":"Habitat","set_by":"demo-user","updated_at":"2025-12-08 06:00:00"}
