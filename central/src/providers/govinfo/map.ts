@@ -1,5 +1,5 @@
 import { sha256Hex, type CentralMeasure, type MeasureCalendarEntry, type SyncEntry } from '../sdk'
-import { child, childText, deriveStatus } from './status'
+import { actionItems, child, childText, deriveStatus } from './status'
 import type { ResolvedDetail } from './detail'
 import type { ResolvedVotes } from './votes'
 import { parseXml, XmlError, type XmlNode } from './xml'
@@ -60,6 +60,17 @@ export interface GovInfoRecord {
   /** The date of the action that brought the bill to its status. */
   statusDate: string
   latestAction: { date: string; text: string } | null
+  /**
+   * Every status the bill has held, oldest first, with the date it took it (status.ts): what a calendar day's
+   * status is read from (asOf.ts). Only a record the demo loader script writes has it (`parseBillFile`'s
+   * `dated` option, #1150); the sync's records never do, so a production central's records are unchanged.
+   */
+  progress?: [date: string, status: number][]
+  /**
+   * The bill's dated actions as the feed lists them, newest first, each text cut to `ACTION_TEXT_MAX`:
+   * what the last action on a calendar day is read from (asOf.ts). Absent as `progress` is.
+   */
+  actions?: [date: string, text: string][]
   /** The bill's page on congress.gov. */
   url: string
   /**
@@ -85,6 +96,12 @@ const HASH_SKIPS = ['updateDate', 'updateDateIncludingText', 'dublinCore'] as co
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
+/** The most of an action's text a record keeps: a few hundred bytes a bill, not a copy of the file. */
+export const ACTION_TEXT_MAX = 280
+
+/** An action's text as a record keeps it: cut at `ACTION_TEXT_MAX`, with an ellipsis where it was cut. */
+const cut = (text: string): string => (text.length > ACTION_TEXT_MAX ? `${text.slice(0, ACTION_TEXT_MAX - 1)}…` : text)
+
 /** The file isn't Bill Status XML for the bill it should be. */
 export function invalidBillFile(file: string, why: string): Error {
   return new Error(`${file} isn't a valid Bill Status file: ${why}`)
@@ -108,6 +125,11 @@ export async function parseBillFile(
   xml: string,
   expected: { congress: number; type: CongressBillType },
   modified: string | null,
+  /**
+   * `dated`: also keep `progress` and `actions`. Only the demo loader script asks (scripts/seed-govinfo-stubs.ts);
+   * the sync does not, so what it holds in memory and stores is what it was before #1150.
+   */
+  opts: { dated?: boolean } = {},
 ): Promise<{ record: GovInfoRecord; hash: string }> {
   let root: XmlNode
   let spans: [number, number][]
@@ -158,6 +180,12 @@ export async function parseBillFile(
     latestAction: latestText && DATE.test(latestDate) ? { date: latestDate, text: latestText } : null,
     url: `https://www.congress.gov/bill/${ordinal(congress)}-congress/${info.slug}/${number}`,
     modified,
+  }
+  if (opts.dated) {
+    record.progress = derived.steps
+    record.actions = actionItems(bill)
+      .map((a): [string, string] => [childText(a, 'actionDate'), cut(childText(a, 'text'))])
+      .filter(([date, text]) => DATE.test(date) && text !== '')
   }
   // Every string read from the file is a slice of its text, and V8 keeps a slice's whole parent alive. A
   // JSON round trip copies each one, so a record holds its few hundred bytes and not the file it came from:

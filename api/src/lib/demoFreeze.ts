@@ -157,7 +157,15 @@ export type DemoFreezeResult = {
 
 type Held = { status: string; statusStage: string | null; statusRank: number; statusDate: string }
 /** Central's answer for one bill. `introducedAfter` null: central has no dated action for it. `status` null: central can't say. */
-type AsOf = { introducedAfter: boolean | null; status: Held | null }
+type AsOf = {
+  introducedAfter: boolean | null
+  status: Held | null
+  /**
+   * For a bill central holds no history for (a federal stub), the newest action it had on the date, or null for none.
+   * Absent for every other bill, whose last action is read from its own history.
+   */
+  lastAction?: { date: string; text: string } | null
+}
 type HistoryEntry = { date?: unknown; action?: unknown }
 
 const DAY = /^\d{4}-\d{2}-\d{2}/
@@ -217,7 +225,7 @@ export async function freezeDemoBills(env: Env, options: DemoFreezeOptions = {})
 
     const introducedLater: typeof rows = []
     const cannotPlace: typeof rows = []
-    const kept: Array<{ row: (typeof rows)[number]; history: HistoryEntry[]; held: Held }> = []
+    const kept: Array<{ row: (typeof rows)[number]; history: HistoryEntry[]; held: Held; lastAction: AsOf['lastAction'] }> = []
     for (const row of central) {
       const answer = asOf.get(parseHandle(row.externalId)!)
       if (answer?.introducedAfter === true) introducedLater.push(row)
@@ -227,7 +235,7 @@ export async function freezeDemoBills(env: Env, options: DemoFreezeOptions = {})
       else if (!answer) round.unresolved.push({ state: row.state, billNumber: row.billNumber })
       // Central holds it and can't say what its status was.
       else if (!answer.status) cannotPlace.push(row)
-      else kept.push({ row, history: parseHistory(row.history), held: answer.status })
+      else kept.push({ row, history: parseHistory(row.history), held: answer.status, lastAction: answer.lastAction })
     }
     // A bill that can't be shown as it was goes, unless the seed tracks it or someone's work hangs off it.
     const protectedIds = await protectedBills(db, cannotPlace.map(r => r.id))
@@ -241,8 +249,8 @@ export async function freezeDemoBills(env: Env, options: DemoFreezeOptions = {})
     const texts = await textCounts(db, kept.map(k => k.row.id), cutoff)
 
     const statements: unknown[] = []
-    for (const { row, history, held } of kept) {
-      const set = trimmedFields(row, history, held, cutoff)
+    for (const { row, history, held, lastAction } of kept) {
+      const set = trimmedFields(row, history, held, cutoff, lastAction)
       const count = texts.get(row.id)
       // No text is left once the later ones go, so the bill had none on the cutoff.
       if (count && count.later > 0 && count.kept === 0 && row.textR2Key !== null) Object.assign(set, { textR2Key: null, textStatus: 'no_texts' })
@@ -439,10 +447,12 @@ async function textCounts(db: AppDb, billIds: string[], cutoff: string): Promise
 
 /** The columns of a kept bill that differ from its state on the cutoff, set to that state. Empty when none do. */
 function trimmedFields(
-  row: { status: string; statusStage: string | null; statusRank: number; lastActionDate: string | null },
+  row: { status: string; statusStage: string | null; statusRank: number; lastAction: string | null; lastActionDate: string | null },
   history: HistoryEntry[],
   held: Held,
   cutoff: string,
+  /** What central says the last action was on the cutoff, for a bill with no history to read it from. Undefined when central says nothing. */
+  centralLastAction?: AsOf['lastAction'],
 ): Partial<typeof bills.$inferInsert> {
   const set: Partial<typeof bills.$inferInsert> = {}
   if (row.status !== held.status || row.statusStage !== held.statusStage || row.statusRank !== held.statusRank) {
@@ -450,6 +460,14 @@ function trimmedFields(
   }
   const isLater = (h: HistoryEntry) => (dayOf(h.date) ?? '') > cutoff
   const lastActionDay = dayOf(row.lastActionDate)
+  // A bill with no history (a federal stub) has no action to fall back to, so central's answer is the last action.
+  if (history.length === 0 && centralLastAction !== undefined) {
+    const text = centralLastAction?.text ?? null
+    if (lastActionDay !== (centralLastAction?.date ?? null) || row.lastAction !== text) {
+      Object.assign(set, { lastAction: text, lastActionDate: centralLastAction?.date ?? null })
+    }
+    return set
+  }
   if (history.some(isLater) || (lastActionDay !== null && lastActionDay > cutoff)) {
     const left = history.filter(h => !isLater(h))
     // The last action is the latest one left, and of a day's actions the one listed last.
