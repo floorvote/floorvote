@@ -41,6 +41,7 @@ import { pickerFieldTriggerStyle, PickerFieldCaret } from '../lib/pickerFieldSty
 import { usePolling } from '../hooks/usePolling'
 import { useSidebarRefresh } from '../context/SidebarRefreshContext'
 import { usePageTitle } from '../hooks/usePageTitle'
+import { useDelayedReset } from '../hooks/useDelayedReset'
 import { color, radius, fontSize, fontWeight, shadow } from '../styles/tokens'
 import { primaryButtonColors } from '../styles/primaryButton'
 import { TAG_CHIP, TAG_CHIP_HOVERED } from '../lib/tagChipStyle'
@@ -876,6 +877,7 @@ export function BillDetail() {
   const discardInFlight = useRef(false)
   // The page's toast for overflow-menu actions: Copy link's feedback, and a failed split.
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null)
+  const later = useDelayedReset()
   // Grouping by hand, from the overflow menu (admins).
   const [groupWithOpen, setGroupWithOpen] = useState(false)
   const [suggestionBusy, setSuggestionBusy] = useState(false)
@@ -1800,10 +1802,10 @@ export function BillDetail() {
                     try {
                       await navigator.clipboard.writeText(window.location.href)
                       setCopyFeedback('Link copied — only members of this FloorVote can open it.')
-                      setTimeout(() => setCopyFeedback(null), 3000)
+                      later('copyFeedback', () => setCopyFeedback(null), 3000)
                     } catch {
                       setCopyFeedback("Couldn't copy — copy the address bar instead.")
-                      setTimeout(() => setCopyFeedback(null), 4000)
+                      later('copyFeedback', () => setCopyFeedback(null), 4000)
                     }
                   },
                 },
@@ -1857,7 +1859,7 @@ export function BillDetail() {
                       await refetchBill()
                     } catch {
                       setCopyFeedback("Couldn't split the bill from its group. Try again.")
-                      setTimeout(() => setCopyFeedback(null), 4000)
+                      later('copyFeedback', () => setCopyFeedback(null), 4000)
                     } finally {
                       setSplitting(false)
                     }
@@ -2105,7 +2107,7 @@ export function BillDetail() {
             <span key="external-links" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
               {(bill.stateUrl || bill.stateLink) && (
                 <a href={bill.stateUrl ?? bill.stateLink!} target="_blank" rel="noreferrer" className="blue-link" style={{ fontSize: fontSize.sm }}>
-                  Legislature <ExternalLinkIcon size={12} />
+                  {bill.state === 'US' ? 'Congress' : 'Legislature'} <ExternalLinkIcon size={12} />
                 </a>
               )}
               {(bill.stateUrl || bill.stateLink) && bill.legiscanUrl && (
@@ -2812,7 +2814,7 @@ export function BillDetail() {
                                   if (analysisTextIsOwn || analysisTextInGroupTexts) {
                                     // Selected in its own bill's row (#712).
                                     setRequestedDocId(analysisText.docId)
-                                    setTimeout(() => setRequestedDocId(null), 100)
+                                    later('requestedDocId', () => setRequestedDocId(null), 100)
                                   } else {
                                     setRequestBillId(bill.id)
                                     setDocRequest({
@@ -3259,7 +3261,7 @@ export function BillDetail() {
                     } catch (err) {
                       // A refusal says why (two bills split apart, and how to undo the split).
                       setCopyFeedback(err instanceof ApiError && err.status === 409 ? err.message : "Couldn't group the bills. Try again.")
-                      setTimeout(() => setCopyFeedback(null), 6000)
+                      later('copyFeedback', () => setCopyFeedback(null), 6000)
                     } finally {
                       setSuggestionBusy(false)
                     }
@@ -3282,7 +3284,7 @@ export function BillDetail() {
                       void refetchBill()
                     } catch {
                       setCopyFeedback("Couldn't dismiss the suggestion. Try again.")
-                      setTimeout(() => setCopyFeedback(null), 4000)
+                      later('copyFeedback', () => setCopyFeedback(null), 4000)
                     } finally {
                       setSuggestionBusy(false)
                     }
