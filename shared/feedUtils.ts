@@ -1,3 +1,4 @@
+import { chamberLabel } from './chamberLabel'
 import { decodeEntities } from './decodeEntities'
 import { dbTsToEpoch, dbTsToLocalDay } from './time'
 
@@ -189,6 +190,8 @@ export type ChangeRecord = {
   oldValue: string | null
   newValue: string | null
   detail: string | null
+  /** Chamber an `action_added` change happened in, as the provider's code; missing on older records and summary-level movement. */
+  chamber?: string | null
 }
 
 // Provider-sourced events with no human action behind them. A day-group of a
@@ -238,7 +241,8 @@ export function formatBillUpdateDetail(record: ChangeRecord): string {
     case 'status_change':
       return `Status: ${record.oldValue ?? '?'} → ${record.newValue ?? '?'}`
     case 'action_added':
-      return record.newValue ? `Action: ${record.newValue}` : 'New action'
+      if (!record.newValue) return 'New action'
+      return record.chamber ? `${chamberLabel(record.chamber)} action: ${record.newValue}` : `Action: ${record.newValue}`
     case 'text_added':
       return record.detail ? `New text: ${record.detail}` : 'New text version'
     case 'amendment_added':

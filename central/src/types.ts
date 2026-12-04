@@ -242,6 +242,8 @@ export type NotificationMessage = {
     oldValue: string | null
     newValue: string | null
     detail: string | null
+    /** Chamber of the history entry an action_added change reports. Missing from an older central, or when the entry names none. */
+    chamber?: string
     detectedAt: string
   }[]
   calendar?: CalendarBlock

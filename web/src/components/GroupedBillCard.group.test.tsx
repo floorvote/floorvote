@@ -21,7 +21,7 @@ function ev(over: Partial<FeedEvent>): FeedEvent {
     userId: 'u', userName: 'Ada', userTitle: null, metadata: {}, createdAt: '2026-01-01T10:00:00Z', ...over,
   }
 }
-const action = (newValue: string) => ({ changes: [{ changeType: 'action_added', newValue }] })
+const action = (newValue: string, chamber?: string) => ({ changes: [{ changeType: 'action_added', newValue, ...(chamber ? { chamber } : {}) }] })
 
 function Where() { return <div data-testid="where">{useLocation().pathname}</div> }
 function renderCard(events: FeedEvent[]) {
@@ -55,6 +55,34 @@ describe('GroupedBillCard: a companion group', () => {
     renderCard(both())
     expect(screen.getByText('S 202: Action: Reported from committee')).toBeInTheDocument()
     expect(screen.getByText('H 101: Action: Passed House committee')).toBeInTheDocument()
+  })
+
+  it('names the chamber of each bill\'s action when each bill acted in a different one', () => {
+    renderCard([
+      ev({ id: 'e2', billId: 's1', billNumber: 'SB 12', metadata: action('Read first time', 'S'), createdAt: '2026-01-01T12:00:00Z' }),
+      ev({ id: 'e1', billId: 'h1', billNumber: 'AB 12', metadata: action('Read first time', 'A'), createdAt: '2026-01-01T10:00:00Z' }),
+    ])
+    expect(screen.getByText('SB 12: Senate action: Read first time')).toBeInTheDocument()
+    expect(screen.getByText('AB 12: Assembly action: Read first time')).toBeInTheDocument()
+  })
+
+  it('names House for a House bill and keeps "Action:" on a row with no chamber', () => {
+    renderCard([
+      ev({ id: 'e2', billId: 's1', billNumber: 'S 202', metadata: action('Signed'), createdAt: '2026-01-01T12:00:00Z' }),
+      ev({ id: 'e1', metadata: action('Read first time', 'lower'), createdAt: '2026-01-01T10:00:00Z' }),
+    ])
+    expect(screen.getByText('H 101: House action: Read first time')).toBeInTheDocument()
+    expect(screen.getByText('S 202: Action: Signed')).toBeInTheDocument()
+  })
+
+  it('names the chamber on a lone bill\'s unlabeled row', () => {
+    renderCard([ev({ id: 'e2', billId: 's1', billNumber: 'S 202', metadata: action('Signed', 'S') })])
+    expect(screen.getByText('Senate action: Signed')).toBeInTheDocument()
+  })
+
+  it('keeps "Action:" for summary-level movement, which carries no chamber', () => {
+    renderCard([ev({ id: 'e2', billId: 's1', billNumber: 'S 202', metadata: { fromStub: true, changes: [{ changeType: 'action_added', oldValue: null, newValue: 'Passed Senate', detail: '2026-01-01' }] } })])
+    expect(screen.getByText('Action: Passed Senate')).toBeInTheDocument()
   })
 
   it('leaves a lone member\'s events unlabeled: its one badge in the header names the bill', () => {
