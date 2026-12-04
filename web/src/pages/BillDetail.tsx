@@ -2094,7 +2094,7 @@ export function BillDetail() {
             <span key="external-links" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
               {(bill.stateUrl || bill.stateLink) && (
                 <a href={bill.stateUrl ?? bill.stateLink!} target="_blank" rel="noreferrer" className="blue-link" style={{ fontSize: fontSize.sm }}>
-                  Legislature <ExternalLinkIcon size={12} />
+                  {bill.state === 'US' ? 'Congress' : 'Legislature'} <ExternalLinkIcon size={12} />
                 </a>
               )}
               {(bill.stateUrl || bill.stateLink) && bill.legiscanUrl && (
