@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { BillDetail } from './BillDetail'
@@ -174,6 +174,24 @@ describe("the summary header on a companion's page names the summary's true sour
     expect(within(header).getAllByText('A100')).toHaveLength(1)
     expect(headerChip()).toHaveTextContent('Chaptered')
     expect(headerChip()).toHaveTextContent('2026-10-15')
+  })
+
+  it("links the badge to the analysis bill and says on hover and on focus where the summary is from", async () => {
+    const user = userEvent.setup()
+    setup()
+    const header = await summaryHeader()
+    const badge = within(header).getByRole('link', { name: 'A100' })
+    expect(badge.getAttribute('href')).toMatch(/A100|a100/)
+    const sentence = "This summary is from A100's text, a companion bill in this group."
+    const shown = () => screen.queryAllByText(sentence).filter(el => el.getAttribute('aria-hidden') === 'true')
+    expect(shown()).toHaveLength(0)
+    await user.hover(badge)
+    expect(shown()).toHaveLength(1)
+    await user.unhover(badge)
+    expect(shown()).toHaveLength(0)
+    act(() => badge.focus())
+    expect(shown()).toHaveLength(1)
+    expect(badge).toHaveAccessibleDescription(sentence)
   })
 
   it("shows the analysis bill's version, never the page bill's own last-analyzed one", async () => {

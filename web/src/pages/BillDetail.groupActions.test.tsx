@@ -192,11 +192,12 @@ const GROUPED = {
 const actionsSection = () => document.getElementById('section-actions') as HTMLElement
 
 describe('the Actions panel of a grouped bill page', () => {
-  it('lists the companion’s action with its bill badge and counts every row', async () => {
+  it('lists the companion’s action with its bill badge, leaves the page’s own bill’s badge cell empty, and counts every row', async () => {
     renderBillDetail(GROUPED)
     await screen.findByText('Read first time in the upper chamber')
-    const badges = within(actionsSection()).getAllByTestId('tabular-row-badge').map(b => b.textContent)
-    expect(badges).toEqual(['SB 2', 'AB 1'])
+    const cells = within(actionsSection()).getAllByTestId('tabular-row-badge')
+    expect(cells.map(c => within(c).queryAllByRole('link', { hidden: true }).map(l => l.textContent))).toEqual([['SB 2'], []])
+    expect(cells[1]).toBeEmptyDOMElement()
     expect(within(actionsSection()).getByText('2')).toBeInTheDocument()
   })
 
