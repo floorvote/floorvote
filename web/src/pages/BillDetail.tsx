@@ -26,7 +26,7 @@ import { groupSharedThings } from '../lib/groupShares'
 import { RelevanceChip } from '../components/RelevanceChip'
 import { SessionChip } from '../components/SessionChip'
 import { SentimentBars } from '../components/SentimentBars'
-import { LegislativeHistory, syntheticLatestAction } from '../components/LegislativeHistory'
+import { LegislativeHistory, syntheticLatestAction, groupActionRowCount } from '../components/LegislativeHistory'
 import { CommitteeLine, type CommitteeRef, type ReferralRef } from '../components/CommitteeLine'
 import { TabularRow } from '../components/TabularRow'
 import { BillTextPanel, type DocumentRequest, type PassageRequest } from '../components/BillTextPanel'
@@ -3041,14 +3041,13 @@ export function BillDetail() {
         })()}
 
         {/* Actions collapsible */}
-        {(bill.lastAction || (bill.groupActions?.length ?? 0) > 0) && (() => {
+        {(bill.lastAction || (bill.groupActions?.length ?? 0) > 0 || (bill.groupActionSources ?? []).some(s => s.lastAction)) && (() => {
           // On a grouped page the panel reads across the group (#1156): the group's actions, each tagged with its bill.
           const group = bill.groupActions && bill.groupActionSources
             ? { pageBillId: bill.id, actions: bill.groupActions, sources: bill.groupActionSources }
             : undefined
           const actionCount = (group
-            ? group.actions.length + group.sources.filter(s => syntheticLatestAction(
-                group.actions.filter(a => a.billId === s.billId).map(a => ({ date: a.date ?? '', action: a.action })), s.lastAction, s.lastActionDate)).length
+            ? groupActionRowCount(group)
             : bill.history.length + (syntheticLatestAction(bill.history, bill.lastAction, bill.lastActionDate) ? 1 : 0))
             + (bill.voteSummary?.length ?? 0)
           return (

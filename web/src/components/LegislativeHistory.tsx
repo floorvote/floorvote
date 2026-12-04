@@ -43,6 +43,23 @@ export interface GroupActions {
   sources: GroupActionSource[]
 }
 
+/**
+ * The rows a grouped Actions panel shows for each bill's stored last action that its
+ * stored actions lag (a summary-level bill): one row per such bill, dated and worded
+ * as that bill's last action. Shared by the panel and the section's count.
+ */
+export function groupSyntheticRows(group: GroupActions): { billId: string; billNumber: string; date: string; action: string; stale: boolean }[] {
+  return group.sources.flatMap(s => {
+    const theirs = group.actions.filter(a => a.billId === s.billId).map(a => ({ date: a.date ?? '', action: a.action }))
+    const synthetic = syntheticLatestAction(theirs, s.lastAction, s.lastActionDate)
+    // A bill with no stored actions still shows its last action; the notice is for one whose actions lag it.
+    return synthetic ? [{ billId: s.billId, billNumber: s.billNumber, ...synthetic, stale: isBillDetailStale(theirs, s.lastAction, s.lastActionDate) }] : []
+  })
+}
+
+/** How many rows a grouped panel renders, before the page's roll calls. */
+export const groupActionRowCount = (group: GroupActions) => group.actions.length + groupSyntheticRows(group).length
+
 interface LegislativeHistoryProps {
   entries: HistoryEntry[]
   votes: VoteEntry[]
@@ -179,7 +196,7 @@ export const chamberStyle = (c?: string): React.CSSProperties => ({
 export function LegislativeHistory({ entries, votes, lastAction, lastActionDate, defaultOpen, hideHeader, group }: LegislativeHistoryProps & { defaultOpen?: boolean; hideHeader?: boolean; group?: GroupActions }) {
   const [open, setOpen] = useState(defaultOpen ?? false)
 
-  if (!lastAction && !(group && group.actions.length > 0)) return null
+  if (!lastAction && !(group && (group.actions.length > 0 || group.sources.some(s => s.lastAction)))) return null
 
   const pageBillNumber = group?.sources.find(s => s.billId === group.pageBillId)?.billNumber
   const voteItems = votes.map((v): TimelineItem => ({ kind: 'vote', billNumber: pageBillNumber, date: v.date, chamber: v.chamber, desc: v.desc, yea: v.yea, nay: v.nay, nv: v.nv, absent: v.absent, passed: v.passed, legislatorVotes: v.legislatorVotes }))
@@ -190,15 +207,13 @@ export function LegislativeHistory({ entries, votes, lastAction, lastActionDate,
     // A group's actions come tagged, in the order the page shows them (own bill first on a shared date).
     // A bill monitored at summary level lags its last action, so its stored last action is added as a
     // row of its own, followed by a notice naming the bill. Array.sort is stable, so ties keep that order.
-    const items: TimelineItem[] = []
-    for (const s of group.sources) {
-      const theirs = group.actions.filter(a => a.billId === s.billId)
-      const synthetic = syntheticLatestAction(theirs.map(a => ({ date: a.date ?? '', action: a.action })), s.lastAction, s.lastActionDate)
-      if (synthetic && isBillDetailStale(theirs.map(a => ({ date: a.date ?? '', action: a.action })), s.lastAction, s.lastActionDate)) {
-        items.push({ kind: 'action', date: synthetic.date, action: synthetic.action, billNumber: s.billNumber, staleNotice: s.billNumber })
-      }
-    }
-    items.push(...group.actions.map((a): TimelineItem => ({ kind: 'action', date: a.date ?? '', chamber: a.chamber, action: a.action, importance: a.importance, videoUrl: a.videoUrl, billNumber: a.billNumber })))
+    // Each bill's rows are its stored actions, then its synthetic row, so on a shared date the page's own bill
+    // (first in `sources`) comes first and a synthetic row ranks after its bill's real ones.
+    const synthetic = groupSyntheticRows(group)
+    const items: TimelineItem[] = group.sources.flatMap((s): TimelineItem[] => [
+      ...group.actions.filter(a => a.billId === s.billId).map((a): TimelineItem => ({ kind: 'action', date: a.date ?? '', chamber: a.chamber, action: a.action, importance: a.importance, videoUrl: a.videoUrl, billNumber: a.billNumber })),
+      ...synthetic.filter(r => r.billId === s.billId).map((r): TimelineItem => ({ kind: 'action', date: r.date, action: r.action, billNumber: r.billNumber, ...(r.stale ? { staleNotice: r.billNumber } : {}) })),
+    ])
     // The page's own votes go after its actions on a date, as on an ungrouped page.
     items.push(...voteItems)
     timeline = items.sort((a, b) => b.date.localeCompare(a.date))

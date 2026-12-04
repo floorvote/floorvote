@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { LegislativeHistory } from './LegislativeHistory'
+import { LegislativeHistory, groupActionRowCount } from './LegislativeHistory'
 import type { GroupAction, GroupActionSource } from '../../../shared/companionGroups'
 
 const act = (billId: string, billNumber: string, date: string | null, action: string, chamber?: string): GroupAction =>
@@ -111,5 +111,37 @@ describe('LegislativeHistory across a companion group', () => {
   it('leaves the ungrouped summary-level notice as it was', () => {
     render(<LegislativeHistory {...base} entries={[{ date: '2026-01-01', action: 'Filed' }]} lastAction="Passed" lastActionDate="2026-04-01" />)
     expect(screen.getByText('some actions between these dates may not be shown')).toBeInTheDocument()
+  })
+
+  it('ranks a companion\u2019s summary-level row after the page bill\u2019s own rows on a shared date', () => {
+    const lag: GroupActionSource[] = [
+      { billId: 'a', billNumber: 'AB 1', lastAction: 'own action', lastActionDate: '2026-05-01' },
+      { billId: 'b', billNumber: 'SB 2', lastAction: 'Passed Senate', lastActionDate: '2026-05-01' },
+    ]
+    const actions = [act('a', 'AB 1', '2026-05-01', 'own action'), act('b', 'SB 2', '2026-01-10', 'Filed')]
+    render(<LegislativeHistory {...base} lastAction="own action" lastActionDate="2026-05-01" group={{ pageBillId: 'a', actions, sources: lag }} />)
+    const texts = rowTexts()
+    expect(texts[0]).toContain('own action')
+    expect(texts[1]).toContain('Passed Senate')
+  })
+
+  it('shows the panel from a summary-level companion\u2019s stored last action alone', () => {
+    const only: GroupActionSource[] = [
+      { billId: 'a', billNumber: 'AB 1', lastAction: null, lastActionDate: null },
+      { billId: 'b', billNumber: 'SB 2', lastAction: 'Passed Senate', lastActionDate: '2026-04-01' },
+    ]
+    render(<LegislativeHistory {...base} entries={[]} lastAction={null} lastActionDate={null} group={{ pageBillId: 'a', actions: [], sources: only }} />)
+    expect(screen.getByText('Passed Senate')).toBeInTheDocument()
+  })
+
+  it('counts the same rows it renders', () => {
+    const lag: GroupActionSource[] = [
+      { billId: 'a', billNumber: 'AB 1', lastAction: 'Introduced', lastActionDate: '2026-02-01' },
+      { billId: 'b', billNumber: 'SB 2', lastAction: 'Passed Senate', lastActionDate: '2026-04-01' },
+    ]
+    const group = { pageBillId: 'a', actions: [act('a', 'AB 1', '2026-02-01', 'Introduced')], sources: lag }
+    expect(groupActionRowCount(group)).toBe(2)
+    render(<LegislativeHistory {...base} group={group} />)
+    expect(screen.getAllByTestId('tabular-row')).toHaveLength(2)
   })
 })
