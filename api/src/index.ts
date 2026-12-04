@@ -18,6 +18,7 @@ import { calendarRouter } from './routes/calendarApi'
 import { savedViewsRouter } from './routes/savedViewsApi'
 import { muteLinkRouter } from './routes/muteLink'
 import { registerWithCentral } from './cron/sync'
+import { withDemoBootstrap } from './lib/demoBootstrap'
 import { runDemoReset } from './lib/demoReset'
 import { resolveDemoSeed } from './lib/demoSeeds'
 import { runDigest } from './lib/digest'
@@ -119,7 +120,10 @@ app.use('*', async (c, next) => {
   if (setDemoCookie) {
     h.append('Set-Cookie', demoSessionCookie())
   }
-  c.res = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers: h })
+  // A dated demo's first render also needs its date, offset, and organization before /config answers.
+  // That HTML is never cached (above), so the offset, which changes at midnight in the seed's zone,
+  // is always today's. Returns the response untouched on every other instance.
+  c.res = await withDemoBootstrap(new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers: h }), c.env)
 })
 
 // Demo tenants allow the additive member actions and refuse every other non-GET

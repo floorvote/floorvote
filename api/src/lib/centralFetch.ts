@@ -1,5 +1,7 @@
 import { HANDLE_FORM_HEADER, HANDLE_FORM_NEUTRAL } from '../../../shared/billHandle'
 import type { Env } from '../types'
+import { demoCutoffDate } from './demoCutoff'
+import { fetchCentralAsOf } from './centralAsOf'
 
 /**
  * Fetch from central Worker.
@@ -35,9 +37,22 @@ import type { Env } from '../types'
  * (central/src/lib/tenantSurface.ts). A path NOT on that allowlist is 403'd
  * before it reaches the route — silently, on every tenant. When you add a new
  * `centralFetch(...)` path here, you MUST also add it to ALLOW in tenantSurface.ts
- * and to the canonical caller list in tenantSurface.test.ts.
+ * and to the canonical caller list in tenantSurface.test.ts, and give it a
+ * decision in CENTRAL_READS (lib/centralAsOf.ts).
+ *
+ * A dated demo (one whose seed declares a demo date) shows the record as of
+ * that date, so what central answers it is cut to the date here, where every
+ * answer comes in (lib/centralAsOf.ts). Every other instance has no demo date
+ * and is handed central's answer itself, untouched: the promise the binding or
+ * `fetch` returned.
  */
 export function centralFetch(env: Env, path: string, init?: RequestInit): Promise<Response> {
+  const cutoff = demoCutoffDate(env)
+  if (cutoff === null) return sendToCentral(env, path, init)
+  return fetchCentralAsOf((p, i) => sendToCentral(env, p, i), path, init, cutoff)
+}
+
+function sendToCentral(env: Env, path: string, init?: RequestInit): Promise<Response> {
   const apiPath = `/api${path}`
   const headers: Record<string, string> = {
     ...Object.fromEntries(new Headers(init?.headers).entries()),

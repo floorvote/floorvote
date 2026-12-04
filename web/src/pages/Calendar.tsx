@@ -8,7 +8,7 @@ import { useAuth } from '../hooks/useAuth'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { color, radius, fontSize, fontWeight } from '../styles/tokens'
 import { primaryButtonColors } from '../styles/primaryButton'
-import type { CalendarEvent } from '../lib/calendarGrid'
+import { todayYearMonth, type CalendarEvent } from '../lib/calendarGrid'
 import { AgendaView } from '../components/calendar/AgendaView'
 import { MonthGrid } from '../components/calendar/MonthGrid'
 import { EventPopover, computeEventPopoverPosition, type EventPopoverPosition } from '../components/calendar/EventPopover'
@@ -144,7 +144,7 @@ export function Calendar() {
   // run after this and override it.
   useEffect(() => () => { getScrollContainer().scrollTop = 0 }, [])
 
-  const now = useMemo(() => new Date(), [])
+  const startMonth = useMemo(() => todayYearMonth(), [])
 
   function selectEvent(e: CalendarEvent, anchor?: HTMLElement, alignRight = false) {
     // Same event already open → animated toggle-close.
@@ -386,8 +386,8 @@ export function Calendar() {
           : (
             <MonthGrid
               events={events}
-              initialYear={now.getFullYear()}
-              initialMonth={now.getMonth()}
+              initialYear={startMonth.year}
+              initialMonth={startMonth.month}
               onSelect={(e, anchor, alignRight) => selectEvent(e, anchor, alignRight)}
               onSelectDay={selectDay}
               onAddEvent={isAdmin ? openAddForDay : undefined}
