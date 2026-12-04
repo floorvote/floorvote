@@ -108,3 +108,15 @@ export function demoNowDb(env: DemoEnv, nowMs: number = Date.now()): string {
 export function demoCreatedAt(env: DemoEnv, nowMs: number = Date.now()): { createdAt?: string } {
   return datedDemo(env, nowMs) ? { createdAt: demoNowDb(env, nowMs) } : {}
 }
+
+/**
+ * Today as a calendar day (YYYY-MM-DD), moved by `offsetDays`, for the windows that decide what
+ * is upcoming or past. On a dated demo it counts from the demo date itself, so both ends of a
+ * window move together and the day does not turn over in the evening. Everywhere else it is the
+ * UTC day of the real clock, which is what those windows have always read.
+ */
+export function demoToday(env: DemoEnv, offsetDays = 0, nowMs: number = Date.now()): string {
+  const dated = datedDemo(env, nowMs)
+  const from = dated ? Date.parse(dated.date) : nowMs
+  return new Date(from + offsetDays * DAY).toISOString().slice(0, 10)
+}

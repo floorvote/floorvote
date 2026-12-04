@@ -4,6 +4,7 @@
 // the source of truth: wherever it has answered, its values are read instead of these.
 // Every other instance, and a Worker that predates this, has no tags and gets null.
 import { demoDateOf } from './demoDate'
+import { setDemoDate } from './calendarGrid'
 import { setDemoOffsetDays } from './time'
 
 export type DemoBootstrap = { demoDate: string; demoOffsetDays: number; associationName: string }
@@ -19,8 +20,10 @@ export function demoBootstrap(): DemoBootstrap | null {
   return { demoDate, demoOffsetDays, associationName: meta('fv-demo-org') ?? '' }
 }
 
-/** Puts the display clock on the bootstrap offset, before the first render. A no-op without the tags. */
+/** Puts the display clock on the bootstrap offset and the calendar's today on the demo date, before the first render. A no-op without the tags. */
 export function applyDemoBootstrap(): void {
   const b = demoBootstrap()
-  if (b) setDemoOffsetDays(b.demoOffsetDays)
+  if (!b) return
+  setDemoOffsetDays(b.demoOffsetDays)
+  setDemoDate(b.demoDate)
 }
