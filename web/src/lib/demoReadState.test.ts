@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { readNotificationIds, markNotificationsRead, isUnreadForDemo } from './demoReadState'
+import { readNotificationIds, markNotificationsRead, isUnreadForDemo, readFeedSeenAt, markFeedSeenAt } from './demoReadState'
 
 describe('demoReadState', () => {
   afterEach(() => {
@@ -97,5 +97,34 @@ describe('demoReadState', () => {
       // used to disagree — the badge counted it, every rail rendered it read.
       expect(isUnreadForDemo({ id: 'm3', isUnread: false }, read)).toBe(false)
     })
+  })
+})
+
+describe('feed seen marker', () => {
+  afterEach(() => localStorage.clear())
+
+  it('is null before anything is stored', () => {
+    expect(readFeedSeenAt('e1')).toBeNull()
+  })
+
+  it('round-trips within an epoch', () => {
+    markFeedSeenAt('2026-01-01T00:00:00.000Z', 'e1')
+    expect(readFeedSeenAt('e1')).toBe('2026-01-01T00:00:00.000Z')
+  })
+
+  it('discards a marker from another epoch', () => {
+    markFeedSeenAt('2026-01-01T00:00:00.000Z', 'e1')
+    expect(readFeedSeenAt('e2')).toBeNull()
+  })
+
+  it('uses a sentinel when the epoch is unknown, which no real epoch matches', () => {
+    markFeedSeenAt('2026-01-01T00:00:00.000Z', undefined)
+    expect(readFeedSeenAt(undefined)).toBe('2026-01-01T00:00:00.000Z')
+    expect(readFeedSeenAt('2026-01-01T00:00:00.000Z')).toBeNull()
+  })
+
+  it('does not touch the notification read set', () => {
+    markFeedSeenAt('2026-01-01T00:00:00.000Z', 'e1')
+    expect(readNotificationIds('e1').size).toBe(0)
   })
 })
