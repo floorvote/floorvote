@@ -83,7 +83,7 @@ export function feedRowTime(iso: string, legislative: boolean | undefined): { te
   const epoch = dbTsToEpoch(iso)
   const now = displayNow()
   // A row sits under its day's header, so once the label would be a plain date it would repeat
-  // the header: the row shows its time of day instead, or nothing when only its day is known.
+  // the header: the row shows its time of day instead, or no label when only its day is known.
   if (legislative && isDatedDemo()) {
     return { text: localDaysAgo(epoch, now) >= PLAIN_DATE_FROM_DAYS ? '' : relativeDay(iso), title: formatLongDayOfTimestamp(iso) }
   }
