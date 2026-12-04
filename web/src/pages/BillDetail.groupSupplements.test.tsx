@@ -4,6 +4,7 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { BillDetail } from './BillDetail'
 import * as api from '../lib/api'
+import { badgeColumnWidth, tabularRowGrid } from '../components/TabularRow'
 
 // ── Scaffolding copied from BillDetail.statusExplainer.test.tsx ───────────────
 
@@ -361,5 +362,59 @@ describe('the Actions panel with a companion’s roll calls', () => {
     })
     await screen.findByText('AB 1', { selector: 'h1 *, h1' }).catch(() => undefined)
     expect(document.getElementById('section-actions')).toBeNull()
+  })
+})
+
+describe('the badge column across the lists of a grouped bill page', () => {
+  // A group of the page's bill and one companion, the companion numbered `companion`, with a row in every list.
+  const withCompanion = (companion: string) => ({
+    ...GROUPED,
+    groupBills: [link('42', 'AB 1'), link('b2', companion)],
+    groupSupplements: {
+      ...GROUPED.groupSupplements,
+      amendments: [tag(am(3, '2026-03-10', 'Companion amendment'), 'b2', companion)],
+      calendar: [tag(hearing('h2', '2026-06-01', 'Companion hearing'), 'b2', companion)],
+      supplements: [tag(doc(3, '2026-05-01', 'Companion document'), 'b2', companion)],
+    },
+    lastAction: 'Introduced', lastActionDate: '2026-02-01',
+    history: [{ date: '2026-02-01', action: 'Introduced', chamber: 'A' }],
+    groupActions: [{ billId: 'b2', billNumber: companion, date: '2026-03-01', action: 'Third reading', chamber: 'S' }],
+    groupActionSources: [{ billId: '42', billNumber: 'AB 1', lastAction: 'Introduced', lastActionDate: '2026-02-01' }, { billId: 'b2', billNumber: companion, lastAction: 'Third reading', lastActionDate: '2026-03-01' }],
+  })
+  const templatesIn = (id: string) => within(section(id)).getAllByTestId('tabular-row').map(r => r.style.gridTemplateColumns)
+
+  it.each([['SB 2'], ['HB11143']])('gives the Actions, Hearings, and Documents rows one grid, sized to the longest number (%s)', async (companion) => {
+    renderBillDetail(withCompanion(companion))
+    await screen.findByText('Companion hearing')
+    const all = ['section-actions', 'section-hearings', 'section-documents'].flatMap(templatesIn)
+    expect(all.length).toBeGreaterThan(5)
+    expect(new Set(all).size).toBe(1)
+    expect(all[0]).toBe(tabularRowGrid(badgeColumnWidth(['AB 1', companion])))
+  })
+
+  it('widens the grid for a longer number and not for a shorter one', async () => {
+    const { unmount } = renderBillDetail(withCompanion('SB 2'))
+    await screen.findByText('Companion hearing')
+    const short = templatesIn('section-hearings')[0]
+    unmount()
+    renderBillDetail(withCompanion('HB11143'))
+    await screen.findByText('Companion hearing')
+    expect(templatesIn('section-hearings')[0]).not.toBe(short)
+  })
+
+  it('gives an amendment row’s badge the same column width, right after the date', async () => {
+    renderBillDetail(withCompanion('HB11143'))
+    await screen.findByText('Companion amendment')
+    const rows = Array.from(section('section-amendments').querySelectorAll('[data-testid="amendment-row"]')) as HTMLElement[]
+    const widths = rows.map(r => (r.querySelector('[data-testid="amendment-badge"]') as HTMLElement).style.width)
+    expect(new Set(widths)).toEqual(new Set([badgeColumnWidth(['AB 1', 'HB11143'])]))
+    expect(rows[0].children[1]).toHaveAttribute('data-testid', 'amendment-badge')
+  })
+
+  it('keeps the date column of an amendment row at 80px, as in the other lists', async () => {
+    renderBillDetail(withCompanion('SB 2'))
+    await screen.findByText('Companion amendment')
+    const row = section('section-amendments').querySelector('[data-testid="amendment-row"]') as HTMLElement
+    expect((row.children[0] as HTMLElement).style.width).toBe('80px')
   })
 })

@@ -196,7 +196,7 @@ export const chamberStyle = (c?: string): React.CSSProperties => ({
   flexShrink: 0,
 })
 
-export function LegislativeHistory({ entries, votes, lastAction, lastActionDate, defaultOpen, hideHeader, group }: LegislativeHistoryProps & { defaultOpen?: boolean; hideHeader?: boolean; group?: GroupActions }) {
+export function LegislativeHistory({ entries, votes, lastAction, lastActionDate, defaultOpen, hideHeader, group, badgeWidth }: LegislativeHistoryProps & { defaultOpen?: boolean; hideHeader?: boolean; group?: GroupActions; badgeWidth?: string }) {
   const [open, setOpen] = useState(defaultOpen ?? false)
 
   // A source's last action shows only with its date (syntheticLatestAction), so a stored last action alone doesn't open the panel.
@@ -279,7 +279,7 @@ export function LegislativeHistory({ entries, votes, lastAction, lastActionDate,
               </div>
             )}
             <TabularRow
-              badgeWidth={group ? badgeColumnWidth(group.sources.map(s => s.billNumber)) : undefined}
+              badgeWidth={group ? badgeWidth ?? badgeColumnWidth(group.sources.map(s => s.billNumber)) : undefined}
               badge={group ? (item.billNumber ? <BillBadge billNumber={item.billNumber} mini /> : null) : undefined}
               showTopBorder={i > 0 && !(showGapNotice && i === 1) && !(timeline[i - 1].kind === 'action' && (timeline[i - 1] as { staleNotice?: string }).staleNotice)}
               borderLeftColor={item.kind === 'vote' ? (item.passed ? color.textSuccess : color.textDanger) : undefined}

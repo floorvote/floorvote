@@ -28,7 +28,7 @@ import { SessionChip } from '../components/SessionChip'
 import { SentimentBars } from '../components/SentimentBars'
 import { LegislativeHistory, syntheticLatestAction, groupActionRowCount } from '../components/LegislativeHistory'
 import { CommitteeLine, type CommitteeRef, type ReferralRef } from '../components/CommitteeLine'
-import { TabularRow } from '../components/TabularRow'
+import { TabularRow, badgeColumnWidth } from '../components/TabularRow'
 import { BillTextPanel, type DocumentRequest, type PassageRequest } from '../components/BillTextPanel'
 import { linkableClaims, type ClaimSourcesDetail } from '../lib/claimLinks'
 import { BillTextChip } from '../components/BillTextChip'
@@ -1647,6 +1647,13 @@ export function BillDetail() {
   const amendmentRows = groupedRows(bill.amendments, bill.billNumber, groupSupp, groupSupp?.amendments).filter(r => r.row.url || r.row.stateLink)
   const hearingRows = groupedRows(bill.calendar, bill.billNumber, groupSupp, groupSupp?.calendar)
   const documentRows = groupedRows(bill.supplements, bill.billNumber, groupSupp, groupSupp?.supplements).filter(r => r.row.stateLink || r.row.url)
+  // One badge column width for every list of a grouped page (#1154), set by the longest bill number in any of
+  // them, so badges line up down each list and across Actions, Amendments, Hearings, and Documents. Left out
+  // for a bill in no group, whose rows have no badge column.
+  const badgeWidth = groupSupp || bill.groupActions
+    ? badgeColumnWidth([bill.billNumber, ...(bill.groupBills ?? []).map(g => g.billNumber), ...(bill.groupActionSources ?? []).map(s => s.billNumber),
+        ...[...amendmentRows, ...hearingRows, ...documentRows].flatMap(r => r.billNumber === null ? [] : [r.billNumber])])
+    : undefined
   const hasAmendments = amendmentRows.length > 0
   // The same condition that renders the Actions section below.
   const hasActions = !!(bill.lastAction || (bill.groupActions?.length ?? 0) > 0 || (bill.groupSupplements?.votes.length ?? 0) > 0 || (bill.groupActionSources ?? []).some(s => s.lastAction && s.lastActionDate))
@@ -3043,10 +3050,10 @@ export function BillDetail() {
             >
               {amendments.map(({ row: a, billNumber }, i) => (
                 <div key={`a-${billNumber ?? ''}-${a.amendmentId}`} data-testid="amendment-row" style={{ display: 'flex', gap: 12, fontSize: fontSize.sm, padding: '6px 0 6px 8px', borderTop: i > 0 ? `1px solid ${color.surfaceMuted}` : undefined, alignItems: 'flex-start' }}>
-                  <div style={{ color: color.textMuted, whiteSpace: 'nowrap', minWidth: 80 }}>
+                  <div style={{ color: color.textMuted, whiteSpace: 'nowrap', width: 80, flexShrink: 0 }}>
                     <ItemDateText item={a} />
                   </div>
-                  {billNumber !== null && <span data-testid="amendment-badge" style={{ flexShrink: 0 }}><BillBadge billNumber={billNumber} mini /></span>}
+                  {billNumber !== null && <span data-testid="amendment-badge" style={{ flexShrink: 0, width: badgeWidth }}><BillBadge billNumber={billNumber} mini /></span>}
                   <span style={{ fontSize: fontSize.xs, fontWeight: fontWeight.bold, padding: '1px 5px', borderRadius: radius.sm, alignSelf: 'flex-start', whiteSpace: 'nowrap', flexShrink: 0, ...(a.adopted ? { color: color.textSuccessDark, background: color.bgSuccessChip } : { color: color.textSlate500, background: color.surfaceMuted }) }}>
                     AMENDMENT{a.adopted ? ' ✓' : ''}
                   </span>
@@ -3087,7 +3094,7 @@ export function BillDetail() {
                 </span>
               }
             >
-              <LegislativeHistory entries={bill.history} votes={bill.voteSummary ?? []} lastAction={bill.lastAction} lastActionDate={bill.lastActionDate} defaultOpen hideHeader group={group} />
+              <LegislativeHistory entries={bill.history} votes={bill.voteSummary ?? []} lastAction={bill.lastAction} lastActionDate={bill.lastActionDate} defaultOpen hideHeader group={group} badgeWidth={badgeWidth} />
             </CollapsibleSection>
           )
         })()}
@@ -3122,6 +3129,7 @@ export function BillDetail() {
                   <TabularRow
                     key={`${billNumber ?? ''}-${entry.eventHash || `hearing-${i}`}`}
                     badge={billNumber !== null ? <BillBadge billNumber={billNumber} mini /> : undefined}
+                    badgeWidth={badgeWidth}
                     showTopBorder={i > 0}
                     opacity={isPast ? 0.5 : 1}
                     date={
@@ -3180,6 +3188,7 @@ export function BillDetail() {
                 <TabularRow
                   key={`s-${billNumber ?? ''}-${s.supplementId}`}
                   badge={billNumber !== null ? <BillBadge billNumber={billNumber} mini /> : undefined}
+                  badgeWidth={badgeWidth}
                   showTopBorder={i > 0}
                   date={<span style={{ whiteSpace: 'nowrap' }}><ItemDateText item={s} /></span>}
                   chip={

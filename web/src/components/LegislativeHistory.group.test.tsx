@@ -94,6 +94,11 @@ describe('LegislativeHistory across a companion group', () => {
     expect(wide[0]).toBe(tabularRowGrid(badgeColumnWidth(['AB 1', 'HB11143'])))
   })
 
+  it('takes the page’s badge width when the caller passes one, so it matches the page’s other lists', () => {
+    render(<LegislativeHistory {...base} group={{ pageBillId: 'a', actions: pair, sources }} badgeWidth="11ch" />)
+    expect(new Set(screen.getAllByTestId('tabular-row').map(r => r.style.gridTemplateColumns))).toEqual(new Set([tabularRowGrid('11ch')]))
+  })
+
   it('lays a grouped row out as date, badge, chip, content', () => {
     render(<LegislativeHistory {...base} group={{ pageBillId: 'a', actions: pair, sources }} />)
     const row = screen.getAllByTestId('tabular-row')[0]
