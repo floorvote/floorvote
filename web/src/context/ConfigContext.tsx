@@ -3,8 +3,8 @@ import { apiFetch } from '../lib/api'
 import type { Attribution } from '../../../shared/dataAttribution'
 import type { AttachmentLimits } from '../lib/attachments'
 import { setDemoOffsetDays } from '../lib/time'
-import { setDemoDate } from '../lib/calendarGrid'
 import { applyDemoBootstrap } from '../lib/demoBootstrap'
+import { setDemoDate } from '../lib/calendarGrid'
 
 export interface OperatorConfig {
   name: string
