@@ -68,7 +68,18 @@ DEMO_MODE = "true"
 DEMO_SEED = "lake-michigan"
 ```
 
-Leave `DEMO_SEED` out and the tenant gets `lake-michigan`, a Great Lakes water policy team tracking bills across Michigan, Wisconsin, Illinois, Indiana, and Congress. It is the only seed that ships. An unrecognized value fails the reset loudly rather than falling back, so a tenant pinned to a seed that no longer exists stops resetting until you change or remove `DEMO_SEED`.
+Leave `DEMO_SEED` out and the tenant gets `lake-michigan`, a Great Lakes water policy team tracking bills across Michigan, Wisconsin, Illinois, Indiana, and Congress. `lake-michigan-2026-03` is the same team on a fixed date (see "A dated demo" below). An unrecognized value fails the reset loudly rather than falling back, so a tenant pinned to a seed that no longer exists stops resetting until you change or remove `DEMO_SEED`.
+
+### A dated demo
+
+A seed may declare a `date` (a calendar day) and an optional `timeZone` (default `America/Chicago`). That is the seed's "today", the Demo date. `lake-michigan-2026-03` declares 2026-03-06. On a demo running a dated seed:
+
+- The reset counts every seeded day offset (`daysAgo`, `offsetDays`, `createdDaysAgo`) from the start of that date instead of from the real clock, so seeded timestamps are the same on every reset.
+- `GET /api/config` carries `demoDate` and `demoOffsetDays`, the whole days between today in the seed's time zone and the date. Both are absent on every other instance, so a normal instance and an undated seed read the real clock.
+- The web app measures relative times from the real clock minus that offset (`displayNow` in `web/src/lib/time.ts`), so a comment seeded two days before the date reads "2d ago".
+- A visitor's writes (comment, vote, reaction, note, priority, position, custom field value, and the feed events, activity lines, and notifications they make) are stamped with the demo's now: the real instant minus the offset, never earlier than the start of the date (`api/src/lib/demoClock.ts`).
+
+The server and database clocks are not moved, and sessions, rate limits, caches, and the reset schedule stay on the real clock. The offset is whole days, so the demo's time of day is the real time of day, and the demo's now is the real now moved back that many days.
 
 The seed writes `ai_context`, `relevance_question`, `tag_taxonomy`, and `keywords` itself on every reset, so a demo tenant's content comes entirely from its seed module — there's no separate configuration step.
 

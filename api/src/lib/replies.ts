@@ -26,6 +26,7 @@ import { and, eq, exists, isNull, ne, notExists, type SQL } from 'drizzle-orm'
 import { getDb } from '../db/client'
 import { users, bills, sessions, comments, billMutes } from '../db/schema'
 import { writeNotifications } from './notifications'
+import { demoCreatedAt } from './demoClock'
 import { tiptapToEmailHtml } from './mentions'
 import { notificationEmailsEnabled } from './notificationEmails'
 import { senderFor, resolveAssocName } from './email'
@@ -48,6 +49,7 @@ interface ReplyEnv {
   RESEND_API_KEY: string
   APP_URL: string
   DEMO_MODE?: string
+  DEMO_SEED?: string
   EMAIL_PROVIDER?: string
   EMAIL?: import('./email').CloudflareEmailBinding
   ASSOCIATION_NAME?: string
@@ -135,7 +137,7 @@ export async function notifyParticipantsOfReply(
     commentId: comment.id,
     actorId: authorUserId,
     data: {},
-  })))
+  })), demoCreatedAt(env))
 
   const toEmail = recipients.filter(p => written.has(p.id))
   if (toEmail.length === 0 || !(await notificationEmailsEnabled(db))) return

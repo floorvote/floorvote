@@ -1,6 +1,7 @@
 import { getDb } from '../db/client'
 import { notifications, type MentionNotificationData, userRoles, users, bills, roles, sessions, comments } from '../db/schema'
 import { writeNotifications, mentionData } from './notifications'
+import { demoCreatedAt } from './demoClock'
 import { chunk, D1_MAX_PARAMS } from './chunk'
 import { eq, inArray, exists, and } from 'drizzle-orm'
 import { activeUser } from './accountDeletion'
@@ -187,6 +188,7 @@ interface MentionEnv {
   RESEND_API_KEY: string
   APP_URL: string
   DEMO_MODE?: string
+  DEMO_SEED?: string
   EMAIL_PROVIDER?: string
   EMAIL?: import('./email').CloudflareEmailBinding
   ASSOCIATION_NAME?: string
@@ -312,7 +314,7 @@ async function recordAndEmail(
     commentId,
     actorId: authorUserId,
     data: { sourceType: t.via, sourceId: t.sourceId },
-  })))
+  })), demoCreatedAt(env))
   const toEmail = newTargets.filter(t => written.has(t.userId))
 
   if (toEmail.length > 0 && await notificationEmailsEnabled(db)) {

@@ -60,7 +60,7 @@ import { useDemo } from '../context/DemoContext'
 import { useNotifications } from '../context/NotificationsContext'
 import { markNotificationsRead } from '../lib/demoReadState'
 import { peekJustCreatedDraft, clearJustCreatedDraft } from '../lib/justCreatedDraft'
-import { relativeTime, absoluteTime } from '../lib/time'
+import { relativeTime, absoluteTime, displayNowIso } from '../lib/time'
 import { COMMENT_STYLE } from '../../../shared/commentStyle'
 import { billDisplayTitle } from '../../../shared/billTitle'
 import { httpUrl } from '../../../shared/httpUrl'
@@ -1743,7 +1743,7 @@ export function BillDetail() {
                         current={priority}
                         onChange={(p, result) => {
                           setPriority(p)
-                          setPriorityMeta(p ? { setByName: displayName(user!), updatedAt: new Date().toISOString() } : null)
+                          setPriorityMeta(p ? { setByName: displayName(user!), updatedAt: displayNowIso() } : null)
                           refreshSidebar()
                           if (result?.promoted) startAnalyzingPoll()
                         }}
@@ -2718,7 +2718,7 @@ export function BillDetail() {
                             if (value === null) {
                               delete newValues[field.id]
                             } else {
-                              newValues[field.id] = { value, setBy: 'You', updatedAt: new Date().toISOString() }
+                              newValues[field.id] = { value, setBy: 'You', updatedAt: displayNowIso() }
                             }
                             return { ...prev, customFieldValues: newValues }
                           })
@@ -3525,7 +3525,7 @@ export function BillDetail() {
                 if (value === null) {
                   delete newValues[fieldId]
                 } else {
-                  newValues[fieldId] = { value, setBy, updatedAt: new Date().toISOString() }
+                  newValues[fieldId] = { value, setBy, updatedAt: displayNowIso() }
                 }
                 return { ...prev, customFieldValues: newValues }
               })
@@ -3554,7 +3554,7 @@ export function BillDetail() {
                     onChange={(p) => {
                       setPosition(p)
                       if (p) {
-                        setPositionMeta({ setByName: displayName(user!), updatedAt: new Date().toISOString() })
+                        setPositionMeta({ setByName: displayName(user!), updatedAt: displayNowIso() })
                       } else {
                         setPositionMeta(null)
                       }
