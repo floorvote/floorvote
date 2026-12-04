@@ -252,6 +252,15 @@ describe('runDemoReset with the default seed', () => {
     expect(JSON.parse(row!.value)).toContain('Demo — ')
   })
 
+  it('writes a dated seed\'s organization name bare: its marker says Demo on every page', async () => {
+    const dated = DEMO_SEEDS['lake-michigan-2026-03']
+    await runDemoReset(env.DB, dated)
+    const row = await env.DB.prepare(
+      `SELECT value FROM association_config WHERE key = 'association_name'`
+    ).first<{ value: string }>()
+    expect(JSON.parse(row!.value)).toBe(dated.associationName)
+  })
+
   it('writes the seed banner copy into config', async () => {
     await runDemoReset(env.DB, seed)
     const row = await env.DB.prepare(
