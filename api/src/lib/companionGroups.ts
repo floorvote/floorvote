@@ -6,7 +6,7 @@ import { nowDb } from './dbTime'
 import { filedSlug } from './sessionSlug'
 import { chunk } from './chunk'
 import { handleForms, isHandle, normalizeHandle, parseHandle, toHandle } from '../../../shared/billHandle'
-import type { GroupBill, GroupBillLink, GroupingEventMetadata, GroupingEventType, GroupNote, ReplacedTeamValue } from '../../../shared/companionGroups'
+import type { GroupAction, GroupActionSource, GroupBill, GroupBillLink, GroupingEventMetadata, GroupingEventType, GroupNote, ReplacedTeamValue } from '../../../shared/companionGroups'
 import { loadFieldDefs, readTeamValueRows, replacedTeamValues, teamValuesUnchanged } from './teamFields'
 import type { AppDb } from '../types'
 
@@ -63,6 +63,50 @@ export async function loadGroupBills(db: AppDb, billId: string): Promise<GroupBi
     .from(bills).where(inGroupOf(bills.id, billId)).all()
   const rows = found.map(({ session, sessionSlug, ...rest }) => ({ ...rest, sessionSlug: filedSlug({ session, sessionSlug }) ?? '' }))
   return rows.sort((a, b) => (a.billId === billId ? -1 : b.billId === billId ? 1 : compareBillNumbers(a, b)))
+}
+
+/**
+ * The actions of every bill in a group as one list, each tagged with its bill
+ * (`groupBills` is `loadGroupBills`'s result: the page's own bill first), plus
+ * each bill's stored last action. Actions are stored per bill on the tenant, so
+ * nothing is fetched from central. Newest first; on a shared date the page's own
+ * bill comes first, and each bill keeps its own stored order. A bill whose
+ * history is missing or unreadable contributes none, and an entry that is not an
+ * object with an action is skipped; one with no string date sorts last.
+ */
+export async function loadGroupActions(
+  db: AppDb,
+  groupBills: readonly GroupBillLink[],
+): Promise<{ actions: GroupAction[]; sources: GroupActionSource[] }> {
+  const rows = await db.select({ id: bills.id, history: bills.history, lastAction: bills.lastAction, lastActionDate: bills.lastActionDate })
+    .from(bills).where(inArray(bills.id, groupBills.map(b => b.billId))).all()
+  const byId = new Map(rows.map(r => [r.id, r]))
+  const actions: GroupAction[] = []
+  const sources: GroupActionSource[] = []
+  for (const g of groupBills) {
+    const row = byId.get(g.billId)
+    sources.push({ billId: g.billId, billNumber: g.billNumber, lastAction: row?.lastAction ?? null, lastActionDate: row?.lastActionDate ?? null })
+    let parsed: unknown = []
+    try { parsed = row?.history ? JSON.parse(row.history) : [] } catch { parsed = [] }
+    if (!Array.isArray(parsed)) continue
+    for (const e of parsed as unknown[]) {
+      if (!e || typeof e !== 'object') continue
+      const h = e as Record<string, unknown>
+      if (typeof h.action !== 'string') continue
+      actions.push({
+        billId: g.billId,
+        billNumber: g.billNumber,
+        date: typeof h.date === 'string' && h.date ? h.date : null,
+        action: h.action,
+        ...(typeof h.chamber === 'string' ? { chamber: h.chamber } : {}),
+        ...(typeof h.importance === 'number' ? { importance: h.importance } : {}),
+        ...(typeof h.videoUrl === 'string' ? { videoUrl: h.videoUrl } : {}),
+      })
+    }
+  }
+  // Array.sort is stable, and `actions` is already own bill first, each bill in stored order.
+  actions.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
+  return { actions, sources }
 }
 
 /**

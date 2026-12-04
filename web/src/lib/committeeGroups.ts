@@ -1,4 +1,4 @@
-import { chamberLabel } from '../components/LegislativeHistory'
+import { chamberLabel } from './chamberLabel'
 
 /** One committee in the Committee filter: central's id, its name with its chamber, and its count. */
 export type CommitteeOption = { value: string; label: string; count: number }

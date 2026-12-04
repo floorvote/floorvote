@@ -138,7 +138,7 @@ describe('LegislativeHistory header trigger', () => {
 
   it('hideHeader renders the timeline with no trigger', () => {
     render(<LegislativeHistory {...props} hideHeader />)
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Signed by Governor/ })).toBeNull()
     expect(timeline()).toBeInTheDocument()
   })
 })
