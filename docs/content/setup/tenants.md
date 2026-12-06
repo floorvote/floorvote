@@ -17,7 +17,7 @@ You should already have everything on the [setup checklist](/setup/#before-you-s
 
 - Your [central service](/setup/) is deployed, and its health check answers `"status":"ok"`.
 - `CLOUDFLARE_API_TOKEN` is set in your terminal (the deploy token from [central setup](/setup/#step-2-create-two-cloudflare-api-tokens)).
-- Your sending domain is verified in Cloudflare Email Service.
+- Your sending domain is on Cloudflare and verified in Cloudflare Email Service.
 - You have your central service's `ADMIN_SECRET` at hand. The script asks for it.
 - Your terminal is in the `floorvote` folder.
 
@@ -29,7 +29,7 @@ Each team's Worker sends bills to Google Gemini for summaries, scores, and tags.
 2. Open the gateway's **Settings**. Make sure **Authenticated Gateway** is on (it is by default on new gateways), then click **Create authentication token → Create an AI Gateway authentication token**. Save the token now; Cloudflare shows it once. This is `CF_AIG_TOKEN`, and the script asks for it.
 
 > [!IMPORTANT]
-> **A gateway and token are not enough. You also need to pay for the AI.** FloorVote calls Google Gemini through the gateway without sending a provider key of its own. With no key stored, requests bill against **Unified Billing** prepaid credits, and an empty balance returns `HTTP 402 — Insufficient wholesale credits`. The app shows no error when this happens: bills arrive with no summary or score, and only the Worker logs say why.
+> **You must also fund the AI.** FloorVote calls Google Gemini through the gateway without sending a provider key of its own. With no key stored, requests bill against **Unified Billing** prepaid credits, and an empty balance returns `HTTP 402 — Insufficient wholesale credits`. The app shows no error when this happens: bills arrive with no summary or score, and only the Worker logs say why.
 >
 > Choose one of two options:
 > - **Load Cloudflare credits** under **AI → AI Gateway → Credits**. Turn on auto top-up so the balance can't run dry. See [How much does it cost?](/overview/how-much-does-it-cost#ai-bill-summaries) for billing details.
@@ -78,7 +78,16 @@ Each team's Worker sends bills to Google Gemini for summaries, scores, and tags.
 
 Choose a short **slug** for the team, using lowercase letters, digits, and hyphens. It becomes part of the team's address and of its resource names.
 
-Single-state team:
+Check your settings first. This creates nothing:
+
+```bash
+./scripts/new-instance.sh --slug ri --states RI --name "Rhode Island Policy Coalition" \
+  --admin-email owner@example.org --admin-name "Jane Doe" --preflight-only
+```
+
+Then run the same command without `--preflight-only`. The script asks for your central `ADMIN_SECRET` and `CF_AIG_TOKEN`, then for two optional keys (`GEMINI_API_KEY` and `RESEND_API_KEY`; press Enter to skip either), whether to send an anonymous setup report, and finally `Proceed? [y/N]`.
+
+Written out, a single-state team looks like this:
 
 ```bash
 ./scripts/new-instance.sh \
@@ -89,7 +98,7 @@ Single-state team:
   --admin-name "Jane Doe"
 ```
 
-Multi-state team (pass comma-separated state codes; `US` is Congress):
+For a multi-state team, list the state codes separated by commas (`US` is Congress):
 
 ```bash
 ./scripts/new-instance.sh \
@@ -101,7 +110,6 @@ Multi-state team (pass comma-separated state codes; `US` is Congress):
 ```
 
 Useful flags:
-- `--preflight-only`: check your prerequisites and config without creating anything. A good first run.
 - `--from-step N`: resume after a failure without repeating the steps that finished.
 - `--no-attachments`: skip the private storage bucket for files attached to comments.
 - `--seed-dir <path> --session-id <id>`: load past bills from an unzipped LegiScan bulk download during setup.

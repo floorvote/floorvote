@@ -26,13 +26,13 @@ Development supported by the [Bipartisan Policy Center](https://bipartisanpolicy
 
 ## Features
 
-- **Bill coverage** for all 50 states, DC, and Congress, from [LegiScan](https://legiscan.com) or, for [select legislatures](https://floorvote.org/docs/setup/legislature-data), straight from the legislature's own data.
-- **Keyword matching** that pulls the bills your team cares about out of everything introduced.
-- **AI summaries with citations.** Each sentence of a summary links to the passage of the bill it describes. Your team writes its own instructions for what counts as relevant, and the AI scores and tags bills to match.
-- **Member votes, comments, and official positions**, so a team can talk a bill through and record where it stands.
-- **Email digests and hearing alerts** that each member tunes for themselves.
-- **Hearing calendars** and a team calendar for your own events.
-- **Private workspaces.** Each team gets its own database, member list, and settings. Teams on the same installation never see each other's data.
+- Bill coverage for all 50 states, DC, and Congress, from [LegiScan](https://legiscan.com) or, for [select legislatures](https://floorvote.org/docs/setup/legislature-data), straight from the legislature's own data.
+- Keyword matching that pulls the bills your team cares about out of everything introduced.
+- AI summaries with citations: each sentence of a summary links to the passage of the bill it describes. Your team writes its own instructions for what counts as relevant, and the AI scores and tags bills to match.
+- Member votes, comments, and official positions, so a team can talk a bill through and record where it stands.
+- Email digests and hearing alerts that each member tunes for themselves.
+- Hearing calendars and a team calendar for your own events.
+- A private workspace for each team, with its own database, member list, and settings. Teams on the same installation never see each other's data.
 
 See [What can FloorVote do?](https://floorvote.org/docs/overview/what-can-it-do) for the full tour, or try the [live demo](https://demo.floorvote.org).
 
@@ -64,18 +64,17 @@ To add more teams later, repeat step 2.
 
 ## Try it on your own computer
 
-You can run a full copy locally, with sample data and no Cloudflare account, to look around or work on the code:
+You can run a team's app on your own computer, with sample data and no Cloudflare account, to look around or work on the code:
 
 ```bash
 git clone https://github.com/floorvote/floorvote.git
 cd floorvote
 npm ci
-cd central && npm ci && cd ..
 cp api/.dev.vars.example api/.dev.vars
 npm run dev:local
 ```
 
-Then open `http://localhost:5173`. You are signed in automatically. See [Contributing](https://floorvote.org/docs/contributing/) for tests and development.
+Then open `http://localhost:5173`. You are signed in automatically. This local copy doesn't download real bills, since that's the central service's job. See [Contributing](https://floorvote.org/docs/contributing/) for tests and development.
 
 ## How it works
 
@@ -104,20 +103,9 @@ flowchart TB
 | Queues | Cloudflare Queues for bill ingest and delivery to each team |
 | Frontend | React 19, React Router 7, and Vite 8, served as Workers static assets |
 | Email | Cloudflare Email Service or [Resend](https://resend.com), either one first with the other as fallback |
-| AI | Google Gemini 2.5 Flash, through Cloudflare AI Gateway or a direct Google key ([`api/src/lib/llm.ts`](api/src/lib/llm.ts)) |
+| AI | Google Gemini 2.5 Flash through Cloudflare AI Gateway ([`api/src/lib/llm.ts`](api/src/lib/llm.ts)) |
 | Legislative data | LegiScan, plus opt-in direct providers for DC, Maryland, Virginia, and Congress |
 | Testing | Vitest, with real D1 databases for `api/` and `central/` and jsdom for `web/` |
-
-## Repository layout
-
-| Path | Contents |
-|---|---|
-| `api/` | Team instance: API, database migrations, queue consumer, AI analysis, email jobs |
-| `web/` | React app that each team instance serves |
-| `central/` | Central service: data providers, bill ingest, bill text storage, optional superadmin dashboard |
-| `shared/` | Code both sides use: types, filters, AI defaults, email helpers, security headers |
-| `docs/` | Documentation site, published at [floorvote.org/docs](https://floorvote.org/docs/) |
-| `scripts/` | Setup (`new-instance.sh`), checks (`verify-instance.sh`), and data seeding |
 
 ## Getting help
 

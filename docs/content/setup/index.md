@@ -32,7 +32,7 @@ flowchart TB
 
 ## Words you'll see
 
-You don't need to know these tools already. Here is what each one is and how this guide uses it.
+You don't need to know these tools already; this table says what each one does here.
 
 | Term | What it is |
 |---|---|
@@ -55,9 +55,10 @@ This is everything you need for the central service **and** your first team, in 
 - [ ] **A Cloudflare account on the [Workers Paid plan](https://www.cloudflare.com/plans/developer-platform/)** ($5/month). The free plan can't send email, and members sign in through emailed links.
 - [ ] **R2 turned on** in that account. In the Cloudflare dashboard, open **R2 → Overview** and activate it. This is free to start, but you can't create storage until you do it.
 - [ ] **A domain you control, set up for email in Cloudflare.** Sign-in links and digests must come from an address on a verified domain; a `*.workers.dev` address can't send. Your organization's existing domain works. Add the domain to your Cloudflare account so Cloudflare manages its DNS, then open **Email Service → Email Sending** in the dashboard and onboard it. Cloudflare adds the email DNS records for you. See Cloudflare's [Send emails guide](https://developers.cloudflare.com/email-service/get-started/send-emails/) for details.
-  - If you can't move your domain's DNS to Cloudflare, FloorVote can send through [Resend](https://resend.com) instead. See the email note in [Adding a team](/setup/tenants#step-3-run-new-instance-sh).
+  - Having Cloudflare manage DNS means pointing the domain's nameservers at Cloudflare. For your organization's main domain, check with whoever runs its website and email first. Many installations register a separate, inexpensive domain just for FloorVote instead.
+  - The setup script assumes this domain is on Cloudflare: it serves each team's site at `https://<team>.<your domain>`. Without that, you can still send email through [Resend](https://resend.com) (`--email-provider resend`) and serve the site on a `workers.dev` address, but you'll finish setup with the [manual reference](/setup/tenants-manual).
 - [ ] **A LegiScan API key.** [Register at LegiScan](https://legiscan.com/user/register), confirm your account, then generate a key at [legiscan.com/legiscan](https://legiscan.com/legiscan). The free tier covers many smaller installations ([tier details](/overview/how-much-does-it-cost#legiscan-free-for-most-paid-for-heavy-users)). Some legislatures can also be read [directly](/setup/legislature-data), without LegiScan.
-- [ ] **A way to pay for AI summaries.** You'll pick one when you add your first team: prepaid Cloudflare AI Gateway credits, or a Google AI Studio API key. About $10 covers roughly 2,000 bill summaries ([cost details](/overview/how-much-does-it-cost#ai-bill-summaries)).
+- [ ] **A way to pay for AI summaries.** When you add your first team, you'll create a Cloudflare AI Gateway in the dashboard and fund it with either prepaid Cloudflare credits or a Google AI Studio API key. About $10 covers roughly 2,000 bill summaries ([cost details](/overview/how-much-does-it-cost#ai-bill-summaries)).
 
 > [!IMPORTANT]
 > LegiScan provides bill data through its API but is not involved with FloorVote. Please don't contact LegiScan for help with FloorVote.
@@ -68,7 +69,8 @@ This is everything you need for the central service **and** your first team, in 
 - [ ] **Git.** Check with `git --version`. macOS offers to install it the first time you run that command. On Linux and WSL, use your package manager (for example, `sudo apt install git`).
 - [ ] **Node.js 22 or newer**, which includes npm and npx. Check with `node --version`. If it's missing or older than 22, install the LTS version from [nodejs.org](https://nodejs.org/), or use a version manager such as [nvm](https://github.com/nvm-sh/nvm).
 - [ ] **Access to the npm registry.** `npm ci` downloads libraries from `registry.npmjs.org`. If your network blocks it, ask your IT team to allow it, or point npm at your organization's internal mirror with `npm config set registry <mirror URL>`. FloorVote has no offline installer.
-- [ ] **`curl` and `openssl`.** Both come with macOS and almost every Linux distribution.
+- [ ] **`curl`, `openssl`, `python3`, and `unzip`.** These come with macOS and most Linux distributions. On Ubuntu or WSL, `sudo apt install curl openssl python3 unzip` adds any that are missing.
+- [ ] **A plain-text editor** for the config files, such as VS Code, nano, or TextEdit in plain-text mode.
 
 ### Keep a password manager open
 
@@ -114,7 +116,7 @@ An API token is a key that lets a program act on your Cloudflare account. You ne
    - **Zone** / **DNS** / **Edit** (for team sites on your own domain)
 3. Under **Account Resources**, select your account.
 4. Click **Continue to summary → Create Token**, and save the token.
-5. Make it available in your terminal. Add this line to `~/.zshrc` (macOS) or `~/.bashrc` (Linux and WSL), then open a new terminal window:
+5. Make it available in your terminal. Add this line to `~/.zshrc` (macOS) or `~/.bashrc` (Linux and WSL), then open a new terminal window and `cd` back into the `floorvote` folder:
 
 ```bash
 export CLOUDFLARE_API_TOKEN="paste-your-token-here"
@@ -198,7 +200,7 @@ crons = ["0 * * * *"]
 The example file also describes optional settings. You can leave those alone for now.
 
 > [!NOTE]
-> Older configs that say `src/index-legiscan.ts` and `migrations-legiscan` still work; those names point to `src/index.ts` and `migrations`. Switch when convenient.
+> If you're reusing a config from an older FloorVote release, the deploy checks it first. When it names a path that has since moved, the deploy stops before changing anything and prints the line to change.
 
 ## Step 5: Set the central service's secrets
 
@@ -251,7 +253,7 @@ You should see:
 {"status":"ok","operator":"Your Organization Name"}
 ```
 
-Your central service is running. It checks for new bills every hour.
+The central service now checks for new bills every hour.
 
 Return to the `floorvote` folder before you continue:
 

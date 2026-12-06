@@ -5,7 +5,7 @@ description: "What you need to deploy and operate FloorVote on Cloudflare: accou
 
 # How hard is it to set up?
 
-Deploying FloorVote is a technical task. You create resources in Cloudflare, set up DNS and secrets, and run setup scripts from a terminal, so it's more involved than signing up for a hosted service. On the other hand, **there are no servers, Docker containers, or database hosts to keep running**: everything runs on Cloudflare's managed services, in your own Cloudflare account.
+Deploying FloorVote is a technical task. You create resources in Cloudflare, set up DNS and secrets, and run setup scripts from a terminal, so it's more involved than signing up for a hosted service. In exchange, **there are no servers, Docker containers, or database hosts to keep running**: everything runs on Cloudflare's managed services, in your own Cloudflare account.
 
 That also means FloorVote needs Cloudflare. It can't run on your own server today. [Does FloorVote require Cloudflare?](/overview/does-it-need-cloudflare) explains why and what would change that.
 
@@ -31,8 +31,8 @@ flowchart LR
   S2 --> S3["3. Configure in browser\n(keywords, AI, invite team)"]
 ```
 
-1. **Deploy the central service (one time):** Create a D1 database, R2 bucket, and queue on Cloudflare, configure `central/wrangler.toml`, set your LegiScan key and admin secret, and run `npm run deploy:central`. See [Central service setup](/setup/).
-2. **Add a team workspace:** Create a Cloudflare AI Gateway once, then run `./scripts/new-instance.sh`. The script provisions the team's database, queue, and optional attachments bucket, writes its config block, deploys the Worker, binds it to central, creates the founding owner, and runs an end-to-end verification check (`scripts/verify-instance.sh`). See [Adding a team](/setup/tenants).
+1. **Deploy the central service (one time):** Create a database, a storage bucket, and a queue in Cloudflare, fill in one config file, store your LegiScan key and an admin password, and run one deploy command. See [Set up FloorVote](/setup/).
+2. **Add a team workspace:** Create a Cloudflare AI Gateway once, then run `./scripts/new-instance.sh`. The script creates the team's database and queue, deploys its site, connects it to the central service, creates the first admin account, and checks that bills and email reach it. See [Adding a team](/setup/tenants).
 3. **Configure in the browser:** Open the team's URL, sign in with a magic link, optionally seed historical bills for the active session, set your keywords and AI instructions, and invite your members.
 
 ## Ongoing operations
