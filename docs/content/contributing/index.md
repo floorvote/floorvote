@@ -42,7 +42,7 @@ From the repository root, `npm run test:scripts` runs the repo-tooling tests. Th
 
 ## Coding conventions
 
-The full rules live in the [`Developing` section of `AGENTS.md`](https://github.com/floorvote/floorvote/blob/main/AGENTS.md#developing) in the repository, which is also what coding agents read. Key points:
+The full rules live in the [`Rules` section of `AGENTS.md`](https://github.com/floorvote/floorvote/blob/main/AGENTS.md#rules) in the repository, which is also what coding agents read. Key points:
 
 - **Inline styles with design tokens** from `web/src/styles/tokens.ts` — no raw colors or font sizes
 - **Register new Material Symbols icons** in `web/index.html` before using them
@@ -66,7 +66,7 @@ FloorVote is licensed under [AGPL-3.0](https://github.com/floorvote/floorvote/bl
 
 Every commit must carry a `Signed-off-by` line certifying the [Developer Certificate of Origin](https://developercertificate.org/) — a short statement that you wrote the code, or otherwise have the right to submit it. The full text is in [`DCO`](https://github.com/floorvote/floorvote/blob/main/DCO) at the repository root.
 
-Enable the repository's git hooks once per clone, and the `commit-msg` hook warns when a commit has no sign-off:
+Enable the repository's git hooks once per clone, and the `commit-msg` hook warns when a commit has no sign-off. It warns instead of adding the line for you on purpose: the sign-off is your own statement that you have the right to submit the work, so a tool shouldn't make it on your behalf.
 
 ```bash
 git config core.hooksPath .githooks
