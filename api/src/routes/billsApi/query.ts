@@ -1,4 +1,5 @@
 import { eq, and, or, like, inArray, sql, ne, isNull, isNotNull, SQL } from 'drizzle-orm'
+import type { DiscussionFeatures } from '../../../../shared/discussionFeatures'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { getDb } from '../../db/client'
 import {
@@ -268,6 +269,8 @@ export type BillFilterContext = {
   newMatchMinRelevance: number
   /** The member's bills (`loadMyBillsInGroups`) when the caller has read them already, so a request reads them once. */
   myBillIds?: readonly string[]
+  /** Which team discussion features are on (`readDiscussionFeatures`), which decide what makes a bill the member's. */
+  discussion: DiscussionFeatures
   /**
    * The bills the search matches (`loadSearchIds`) when the caller has read them already, for a request that runs
    * many statements under the search (the facets): each then tests the ids by key instead of carrying the LIKEs.
@@ -421,10 +424,13 @@ export async function buildCustomFieldFilters(
  * The ids of the bills a member has voted on, noted, or commented on: the "my
  * bills" scope. Shared by the list filter and the facets' own count of it.
  */
-export async function loadMyBillIds(db: ReturnType<typeof getDb>, userId: string): Promise<string[]> {
+export async function loadMyBillIds(db: ReturnType<typeof getDb>, userId: string, discussion: DiscussionFeatures): Promise<string[]> {
   const [voteRows, noteRows, commentRows] = await Promise.all([
     db.select({ billId: memberVotes.billId }).from(memberVotes).where(eq(memberVotes.userId, userId)).all(),
-    db.select({ billId: notes.billId }).from(notes).where(and(eq(notes.userId, userId), ne(notes.content, ''))).all(),
+    // A note an admin's switch hides (#1172) doesn't make a bill the member's.
+    discussion.notes
+      ? db.select({ billId: notes.billId }).from(notes).where(and(eq(notes.userId, userId), ne(notes.content, ''))).all()
+      : Promise.resolve([]),
     db.select({ billId: comments.billId }).from(comments).where(and(eq(comments.userId, userId), isNull(comments.deletedAt))).all(),
   ])
   return [...new Set([...voteRows, ...noteRows, ...commentRows].map(r => r.billId))]
@@ -439,8 +445,8 @@ export async function loadMyBillIds(db: ReturnType<typeof getDb>, userId: string
  * one `IN` over it on a bill's id, with no probe of the bill's group. A bill in
  * no group is just its own.
  */
-export async function loadMyBillsInGroups(db: ReturnType<typeof getDb>, userId: string): Promise<string[]> {
-  const mine = await loadMyBillIds(db, userId)
+export async function loadMyBillsInGroups(db: ReturnType<typeof getDb>, userId: string, discussion: DiscussionFeatures): Promise<string[]> {
+  const mine = await loadMyBillIds(db, userId, discussion)
   if (mine.length === 0) return mine
   const rows = await db.select({ id: bills.id }).from(bills).where(inGroupsOf(bills.id, mine)).all()
   return rows.map(r => r.id)

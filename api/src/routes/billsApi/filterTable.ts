@@ -452,7 +452,7 @@ export const FILTER_TABLE: FilterTable = {
     condition: async (on, ctx) => {
       if (!on) return undefined
       // A member's engagement is with the group, as unvoted's votes are: a group is mine when any bill of it is.
-      const myIds = ctx.myBillIds ?? await loadMyBillsInGroups(ctx.db, ctx.userId)
+      const myIds = ctx.myBillIds ?? await loadMyBillsInGroups(ctx.db, ctx.userId, ctx.discussion)
       // Scope, not a bill fact: an empty set means no rows regardless of the group operator.
       return myIds.length === 0 ? NO_MATCH : myBillsCondition(myIds)
     },

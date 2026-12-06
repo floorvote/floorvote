@@ -8,6 +8,8 @@ import { pendingInviteBounces } from '../lib/inviteBounces'
 import { users, sessions, magicLinks, associationConfig, bills, comments, commentReactions, memberVotes, notes, feedEvents, officialPositions, roles, userRoles, authEvents } from '../db/schema'
 import { generateToken, hashToken } from '../lib/crypto'
 import { sendSignInLinkLogged } from '../lib/signInLink'
+import { discussionLocked, readSavedDiscussionFeatures } from '../lib/discussionFeatures'
+import { DISCUSSION_FEATURES, DISCUSSION_FEATURE_KEYS, type DiscussionFeatures } from '../../../shared/discussionFeatures'
 import { notificationEmailsEnabled, readWeekAheadDay, digestDayForNewPeople } from '../lib/notificationEmails'
 import { registerWithCentral } from '../cron/sync'
 import { matchesKeywords, billMatchText } from '../lib/keywords'
@@ -775,7 +777,12 @@ adminApiRouter.delete('/roles/:id', async (c) => {
   return new Response(null, { status: 204 })
 })
 
-const ALLOWED_CONFIG_KEYS = ['association_name', 'sync_frequency', 'keywords', 'org_noun', 'position_label', 'ai_context', 'relevance_question', 'tag_taxonomy', 'modules', 'notification_emails_enabled', 'week_ahead_day', 'new_match_min_relevance'] as const
+// The team discussion switches' config keys (#1172), each a boolean.
+const DISCUSSION_CONFIG_KEYS = DISCUSSION_FEATURES.map(f => DISCUSSION_FEATURE_KEYS[f])
+const discussionConfigFields = (features: DiscussionFeatures) =>
+  Object.fromEntries(DISCUSSION_FEATURES.map(f => [DISCUSSION_FEATURE_KEYS[f], features[f]]))
+
+const ALLOWED_CONFIG_KEYS = ['association_name', 'sync_frequency', 'keywords', 'org_noun', 'position_label', 'ai_context', 'relevance_question', 'tag_taxonomy', 'modules', 'notification_emails_enabled', 'week_ahead_day', 'new_match_min_relevance', ...DISCUSSION_CONFIG_KEYS] as const
 
 // GET /admin/config
 adminApiRouter.get('/config', async (c) => {
@@ -813,6 +820,9 @@ adminApiRouter.get('/config', async (c) => {
   result.accountDeletionEnabled = await getAccountDeletionEnabled(db)
   result.notification_emails_enabled = await notificationEmailsEnabled(db)
   result.week_ahead_day = await readWeekAheadDay(db)
+  // The team discussion switches as saved, and whether the operator's lock hides them (#1172).
+  Object.assign(result, discussionConfigFields(await readSavedDiscussionFeatures(db)))
+  result.discussion_locked = discussionLocked(c.env)
   const claimLinks = await readClaimLinksSetting(db)
   result.claim_links_enabled = claimLinks.enabled
   result.claim_links_changed_at = claimLinks.changedAt
@@ -869,6 +879,12 @@ adminApiRouter.put('/config', async (c) => {
 
   if ('notification_emails_enabled' in body && typeof body.notification_emails_enabled !== 'boolean') {
     return c.json({ error: 'notification_emails_enabled must be a boolean' }, 400)
+  }
+  for (const key of DISCUSSION_CONFIG_KEYS) {
+    if (!(key in body)) continue
+    if (typeof body[key] !== 'boolean') return c.json({ error: `${key} must be a boolean` }, 400)
+    // Under the operator's lock the switches are hidden, and no admin may turn a feature back on.
+    if (discussionLocked(c.env)) return c.json({ error: 'Team discussion features are turned off for this instance by its operator' }, 403)
   }
   if ('week_ahead_day' in body) {
     const d = body.week_ahead_day

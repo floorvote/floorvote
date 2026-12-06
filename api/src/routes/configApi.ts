@@ -5,6 +5,7 @@ import { getDb } from '../db/client'
 import { associationConfig, customFieldDefinitions } from '../db/schema'
 import { ensureAssociationName, associationNameFrom } from '../lib/associationName'
 import { getAccountDeletionEnabled } from '../lib/accountDeletion'
+import { readDiscussionFeatures } from '../lib/discussionFeatures'
 import { notificationEmailsEnabled, readWeekAheadDay } from '../lib/notificationEmails'
 import { attachmentsEnabled, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_COMMENT } from '../lib/attachments'
 import { loadEffectiveTaxonomy } from '../lib/taxonomy'
@@ -49,7 +50,7 @@ configRouter.get('/', async (c) => {
   await ensureAssociationName(c.env, db)
   const accountDeletionEnabled = await getAccountDeletionEnabled(db)
 
-  const [nameRow, sessionsRow, posLabelRow, coverageRow, posVocabRow, modulesRow, orgNounRow, demoBannerRow, demoResetAtRow, taxonomyItems, knownCapabilities, knownAttribution, centralDashboardUrl, emailsOn, weekAheadDay] = await Promise.all([
+  const [nameRow, sessionsRow, posLabelRow, coverageRow, posVocabRow, modulesRow, orgNounRow, demoBannerRow, demoResetAtRow, taxonomyItems, knownCapabilities, knownAttribution, centralDashboardUrl, emailsOn, weekAheadDay, discussion] = await Promise.all([
     db.select().from(associationConfig).where(eq(associationConfig.key, 'association_name')).get(),
     db.select().from(associationConfig).where(eq(associationConfig.key, 'sessions')).get(),
     db.select().from(associationConfig).where(eq(associationConfig.key, 'position_label')).get(),
@@ -66,6 +67,8 @@ configRouter.get('/', async (c) => {
     // Every signed-in person's Notifications page shows the admin's switch and the week ahead day.
     notificationEmailsEnabled(db),
     readWeekAheadDay(db),
+    // Which team discussion features are on (#1172), so the app hides the ones that are off.
+    readDiscussionFeatures(c.env, db),
   ])
 
   const associationName = associationNameFrom(nameRow, c.env)
@@ -226,6 +229,7 @@ configRouter.get('/', async (c) => {
 
   return c.json({ associationName, positionVocabulary, state: c.env.STATE ?? '', states, multiState, sessions, orgNoun, instanceDomains, demoMode, demoLocked, demoResetAt, ...(dated ? { demoDate: dated.date, demoOffsetDays: dated.offsetDays } : {}), modules, operator, attribution, centralDashboardUrl: centralDashboardUrl ?? undefined, accountDeletionEnabled, notificationEmailsEnabled: emailsOn, weekAheadDay, tagTaxonomy, demoBanner, capabilities,
     // Comment attachments (#465): their limits, or null while they are off.
+    discussion,
     attachments: attachmentsEnabled(c.env) ? { maxBytes: MAX_ATTACHMENT_BYTES, maxPerComment: MAX_ATTACHMENTS_PER_COMMENT } : null,
   })
 })

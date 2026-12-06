@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { readDiscussionFeatures } from '../lib/discussionFeatures'
 import { eq, ne, and, inArray, isNull, exists, desc, sql } from 'drizzle-orm'
 import { requireAuth } from '../middleware/auth'
 import { getDb } from '../db/client'
@@ -210,13 +211,17 @@ usersRouter.get('/me/bills', async (c) => {
   const db = getDb(c.env.DB)
   const currentUser = c.get('user')
 
+  const discussion = await readDiscussionFeatures(c.env, db)
   const [myVoteRows, myCommentRows, myNoteRows] = await Promise.all([
     db.select({ billId: memberVotes.billId, position: memberVotes.position, updatedAt: memberVotes.updatedAt })
       .from(memberVotes).where(eq(memberVotes.userId, currentUser.id)).all(),
     db.select({ billId: comments.billId, content: comments.content, createdAt: comments.createdAt })
       .from(comments).where(eq(comments.userId, currentUser.id)).all(),
-    db.select({ billId: notes.billId, updatedAt: notes.updatedAt, content: notes.content })
-      .from(notes).where(and(eq(notes.userId, currentUser.id), ne(notes.content, ''))).all(),
+    // Left out while an admin has private notes turned off (#1172).
+    discussion.notes
+      ? db.select({ billId: notes.billId, updatedAt: notes.updatedAt, content: notes.content })
+        .from(notes).where(and(eq(notes.userId, currentUser.id), ne(notes.content, ''))).all()
+      : Promise.resolve([]),
   ])
 
   const billIds = [

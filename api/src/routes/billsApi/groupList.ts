@@ -1,4 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm'
+import type { DiscussionFeatures } from '../../../../shared/discussionFeatures'
 import { bills, billCustomFieldValues, comments, memberVotes, notes, officialPositions, users } from '../../db/schema'
 import { activeUser } from '../../lib/accountDeletion'
 import { rowidOf } from '../../db/rowid'
@@ -383,6 +384,8 @@ type ViewerContext = {
   /** The list's filter, to mark which bills of a group meet it. Undefined when nothing is filtered. */
   filter: BillsFilter | undefined
   tagTaxonomy: Set<string>
+  /** Which team discussion features are on (`readDiscussionFeatures`): a note an admin's switch hides marks no row. */
+  discussion: DiscussionFeatures
 }
 
 /**
@@ -432,7 +435,7 @@ export async function loadGroupRows(db: AppDb, groupKeys: readonly string[], ctx
   const myVoteRows = allVotes.filter(v => v.userId === ctx.userId)
   const commentRows = ofKind('comments').map(r => ({ billId: r.a, count: Number(r.b) }))
   const myCommentRows = ofKind('comments').filter(r => Number(r.c) > 0).map(r => ({ billId: r.a }))
-  const myNoteRows = ofKind('note').map(r => ({ billId: r.a }))
+  const myNoteRows = ctx.discussion.notes ? ofKind('note').map(r => ({ billId: r.a })) : []
   const membersOf = new Map<string, BillRow[]>()
   for (const row of memberRows) membersOf.set(row.groupKey ?? row.id, [...(membersOf.get(row.groupKey ?? row.id) ?? []), row])
   const matched = ctx.filter ? new Set(memberRows.filter(r => Number(r.met) === 1).map(r => r.id)) : null

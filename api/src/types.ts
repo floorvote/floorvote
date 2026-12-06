@@ -48,6 +48,8 @@ export type Env = {
   INSTANCE_DOMAINS?: string
   CALENDAR_DEFAULT_TZ?: string
   DEMO_MODE?: string
+  // "off" turns every team discussion feature off and hides their switches on Config (lib/discussionFeatures.ts, #1172). Ignored on a demo.
+  DISCUSSION_FEATURES?: string
   DEMO_SEED?: string  // demoSeeds registry key; defaults to lake-michigan
   LIST_CACHE_TTL?: string  // GET /bills page-query cache TTL (seconds); default 0 (off), set per-tenant to enable
   FACETS_CACHE_TTL?: string  // GET /bills/facets per-member cache TTL (seconds); default 60, 0 turns it off (lib/facetsCache.ts)

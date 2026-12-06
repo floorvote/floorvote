@@ -23,7 +23,7 @@ import type { Env } from './types'
  */
 export class CentralApi extends WorkerEntrypoint<Env> {
   async engagementStats(excludeDomains?: string[]): Promise<EngagementSnapshot> {
-    return computeEngagementSnapshot(getDb(this.env.DB), excludeDomains)
+    return computeEngagementSnapshot(this.env, getDb(this.env.DB), excludeDomains)
   }
 
   async forceRegister(): Promise<boolean> {

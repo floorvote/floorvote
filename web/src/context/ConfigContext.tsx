@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { apiFetch } from '../lib/api'
 import type { Attribution } from '../../../shared/dataAttribution'
 import type { AttachmentLimits } from '../lib/attachments'
+import type { DiscussionFeatures } from '../lib/discussionFeatures'
 import { setDemoOffsetDays } from '../lib/time'
 import { applyDemoBootstrap } from '../lib/demoBootstrap'
 import { setDemoDate } from '../lib/calendarGrid'
@@ -50,6 +51,8 @@ export interface AppConfig {
   weekAheadDay?: number
   /** Comment attachments (#465): their limits, or null while off (no bucket bound, or a demo). */
   attachments?: AttachmentLimits | null
+  /** Which team discussion features are on (#1172). Missing (an older API, or a failed config read) reads as all on. */
+  discussion?: DiscussionFeatures
   /**
    * What each covered state's data can do, by state, from the provider central
    * reads it from. A state left out has none. Gate features on these, never on

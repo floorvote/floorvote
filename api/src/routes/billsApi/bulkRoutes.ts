@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { readDiscussionFeatures } from '../../lib/discussionFeatures'
 import { eq, and, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import { requireAdmin } from '../../middleware/auth'
 import { getDb } from '../../db/client'
@@ -84,6 +85,7 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
       const filter = await buildBillsFilter(db, f!, {
         userId: currentUser.id,
         newMatchMinRelevance: f!.newMatches ? await getNewMatchMinRelevance(db) : 0,
+        discussion: await readDiscussionFeatures(c.env, db),
       })
       selected = filter(billsAs('m'))
       // One more than the cap tells an over-cap selection from one at it.
@@ -365,7 +367,7 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
       // Same cap and message as GET /bills, checked before any write.
       const capError = subjectCapError(f!)
       if (capError) return c.json(capError, 400)
-      const filter = await buildBillsFilter(db, f!, { userId: currentUser.id, newMatchMinRelevance: f!.newMatches ? min : 0 })
+      const filter = await buildBillsFilter(db, f!, { userId: currentUser.id, newMatchMinRelevance: f!.newMatches ? min : 0, discussion: await readDiscussionFeatures(c.env, db) })
       // One bill per group, named by its key bill: a group is dismissed as one. One statement, so the
       // groups the filter names (every group on a broad filter) never travel as a parameter.
       toDismiss = await newMatchGroupKeys(db, filter(billsAs('m')), min)
@@ -426,6 +428,7 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
       const filter = await buildBillsFilter(db, f, {
         userId: c.get('user').id,
         newMatchMinRelevance: f.newMatches ? await getNewMatchMinRelevance(db) : 0,
+        discussion: await readDiscussionFeatures(c.env, db),
       })
       // The Drafts filter is on, so every bill it matches is a draft; the condition says so again here.
       const filterSql = and(filter(billsAs('m')), sql`m.is_draft = 1`)!
@@ -487,6 +490,7 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
       const filter = await buildBillsFilter(db, f, {
         userId: currentUser.id,
         newMatchMinRelevance: f.newMatches ? await getNewMatchMinRelevance(db) : 0,
+        discussion: await readDiscussionFeatures(c.env, db),
       })
 
       // One bill per companion group, named by its key bill.

@@ -1,7 +1,10 @@
 import { inArray } from 'drizzle-orm'
 import { associationConfig } from '../db/schema'
 import { computeEngagementStats, computeExcludedEngagementStats, type ExcludedEngagementStats } from './engagementStats'
-import type { AppDb } from '../types'
+import type { AppDb, Env } from '../types'
+import { readDiscussionFeatures } from './discussionFeatures'
+
+type LockEnv = Pick<Env, 'DISCUSSION_FEATURES' | 'DEMO_MODE'>
 
 export type EngagementSnapshot = {
   computedAt: string
@@ -10,9 +13,14 @@ export type EngagementSnapshot = {
   resend: { monthlyUsed: number; dailyUsed: number; usedAt: string; last429At: string }
 }
 
-export async function computeEngagementSnapshot(db: AppDb, excludeDomains?: string[]): Promise<EngagementSnapshot> {
-  const metrics = await computeEngagementStats(db)
-  const excluded = await computeExcludedEngagementStats(db, excludeDomains)
+export async function computeEngagementSnapshot(env: LockEnv, db: AppDb, excludeDomains?: string[]): Promise<EngagementSnapshot> {
+  const [metrics, excluded, discussion] = await Promise.all([
+    computeEngagementStats(db),
+    computeExcludedEngagementStats(db, excludeDomains),
+    readDiscussionFeatures(env, db),
+  ])
+  // A feature an admin turned off is counted as nothing, so central never learns how much hidden data is stored (#1172).
+  if (!discussion.notes) metrics.notes_created = 0
   const cfgRows = await db.select().from(associationConfig)
     .where(inArray(associationConfig.key, ['resend_monthly_used', 'resend_daily_used', 'resend_used_at', 'resend_last_429_at']))
     .all()

@@ -73,6 +73,7 @@ const EXPORT_CONFIG_KEYS = [
   'relevance_question', 'tag_taxonomy',
   'modules', 'sync_frequency',
   'notification_emails_enabled', 'week_ahead_day', 'state_coverage',
+  'notes_enabled',
 ] as const
 
 // Per-table base filter applied in addition to cursor pagination. Only the

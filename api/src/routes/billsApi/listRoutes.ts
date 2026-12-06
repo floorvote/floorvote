@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { readDiscussionFeatures } from '../../lib/discussionFeatures'
 import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
 import { getDb } from '../../db/client'
@@ -33,11 +34,14 @@ export function registerListRoutes(router: Hono<AppEnv>) {
     const offset = (page - 1) * pageSize
     const currentUser = c.get('user')
 
-    const newMatchMinRelevance = bf.newMatches ? await getNewMatchMinRelevance(db) : 0
+    const [newMatchMinRelevance, discussion] = await Promise.all([
+      bf.newMatches ? getNewMatchMinRelevance(db) : Promise.resolve(0),
+      readDiscussionFeatures(c.env, db),
+    ])
 
     // A group matches when any bill in it does, so the filter stays a condition
     // on one bill, applied to whichever bill a query is testing (groupList.ts).
-    const filter = await buildBillsFilter(db, bf, { userId: currentUser.id, newMatchMinRelevance })
+    const filter = await buildBillsFilter(db, bf, { userId: currentUser.id, newMatchMinRelevance, discussion })
     const filtered = filter(billsAs('m'))
     const hasFilter = filtered !== undefined
     // A filter is held twice in a statement when that leaves room under D1's 100 bound parameters, which lets the
@@ -113,6 +117,7 @@ export function registerListRoutes(router: Hono<AppEnv>) {
       userId: currentUser.id,
       filter: hasFilter ? filter : undefined,
       tagTaxonomy: await loadTaxonomyTagNameSet(db),
+      discussion,
     })
 
     return c.json({
@@ -148,9 +153,10 @@ export function registerListRoutes(router: Hono<AppEnv>) {
       // The member's bills are read once for the request: the my bills scope (when it is on) and the count beside the
       // facets both use them, alongside the threshold's read. So are the bills the search matches (`loadSearchIds`):
       // every count then tests them by key, where each carrying the search's LIKEs read every bill.
+      const discussion = await readDiscussionFeatures(c.env, db)
       const [newMatchMinRelevance, mine, searchIds] = await Promise.all([
         (isAdmin || bf.newMatches) ? getNewMatchMinRelevance(db) : Promise.resolve(0),
-        loadMyBillsInGroups(db, currentUser.id),
+        loadMyBillsInGroups(db, currentUser.id, discussion),
         bf.search ? loadSearchIds(db, bf.search) : Promise.resolve(undefined),
       ])
 
@@ -158,7 +164,7 @@ export function registerListRoutes(router: Hono<AppEnv>) {
       // condition on one bill, and a companion group meets it when a bill of it does (facetCounts.ts).
       // Bill facts join by the group operator, and the scopes (search, my bills, unvoted, new matches,
       // drafts) always narrow. A dimension's facet leaves its own fact out.
-      const parts = await buildFilterParts(db, bf, { userId: currentUser.id, newMatchMinRelevance, myBillIds: mine, searchIds, facets: true })
+      const parts = await buildFilterParts(db, bf, { userId: currentUser.id, newMatchMinRelevance, myBillIds: mine, searchIds, facets: true, discussion })
 
       // hasDrafts: does this TENANT have any draft at all, completely unfiltered
       // — no dimensional filters, no myBills/unvoted/newMatches scope. This is

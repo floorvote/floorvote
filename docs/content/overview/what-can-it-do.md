@@ -31,6 +31,8 @@ Admins can make prioritized bills show up in each member's sidebar as a standing
 
 Team members discuss each bill on its page with comments and reactions, file attachments, and personal notes. The page also shows who changed the bill's priority, position, or custom fields, and when.
 
+**Admins:** if your members shouldn't keep a kind of record in FloorVote, the **Team discussion** box on the Config page turns it off for everyone. **Private notes** is the first switch there. Off, notes are hidden and none can be written. Notes already written are kept, and come back if you turn it on again. Whoever runs your instance can also turn every switch off with the `DISCUSSION_FEATURES = "off"` setting, which hides the box's switches.
+
 ## Set positions
 
 Once the team has talked a bill through, admins can set the team's official position. That's the position your team might point to publicly or share with a coalition.

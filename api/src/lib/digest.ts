@@ -1,4 +1,5 @@
 import { and, eq, gt, inArray, exists, sql } from 'drizzle-orm'
+import { readDiscussionFeatures } from './discussionFeatures'
 import { feedEvents, bills, users, sessions, associationConfig } from '../db/schema'
 import { renderDigestEmail, digestSubject, digestCadence, digestCardKey, countUpdatedBills, countNewMatches, countViewBills, type DigestEvent, type DigestSettingsAnchor, type NewMatchDigestItem, type ViewDigestSection } from './digestEmail'
 import { buildViewSections, DIGEST_CATEGORIES } from './digestViews'
@@ -125,6 +126,7 @@ async function sendSchedule(
   const noKeys = new Set<string>()
   const viewSections = await buildViewSections(db, {
     userIds: recipients.map(r => r.id), since, now,
+    discussion: await readDiscussionFeatures(env, db),
     shownKeys: id => (hasPriorityPart(recipientById.get(id)!) ? priorityKeys : noKeys),
   })
 

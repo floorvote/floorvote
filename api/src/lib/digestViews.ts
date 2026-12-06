@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import type { DiscussionFeatures } from '../../../shared/discussionFeatures'
 import { bills, feedEvents, savedViews, savedViewSubscriptions, users } from '../db/schema'
 import { billsAs } from '../routes/billsApi/query'
 import { buildBillsFilter } from '../routes/billsApi/filterTable'
@@ -47,10 +48,10 @@ export async function loadViewSubscriptions(db: AppDb, userIds: readonly string[
  * and "unvoted" it means.
  */
 async function loadViewNews(
-  db: AppDb, bf: BillFilter, userId: string, since: string, now: string,
+  db: AppDb, bf: BillFilter, userId: string, since: string, now: string, discussion: DiscussionFeatures,
 ): Promise<{ events: DigestEvent[]; newBills: NewMatchDigestItem[] }> {
   const newMatchMinRelevance = bf.newMatches ? await getNewMatchMinRelevance(db) : 0
-  const built = await buildBillsFilter(db, bf, { userId, newMatchMinRelevance })
+  const built = await buildBillsFilter(db, bf, { userId, newMatchMinRelevance, discussion })
   const filter = built(bills)
   // The list shows a companion group when any bill in it meets the filter, so activity on any member is
   // activity in the view. The filter is held once, in the subquery, to stay clear of D1's bound on parameters.
@@ -104,7 +105,7 @@ async function loadViewNews(
  */
 export async function buildViewSections(
   db: AppDb,
-  opts: { userIds: readonly string[]; since: string; now: string; shownKeys: (userId: string) => ReadonlySet<string> },
+  opts: { userIds: readonly string[]; since: string; now: string; shownKeys: (userId: string) => ReadonlySet<string>; discussion: DiscussionFeatures },
 ): Promise<Map<string, ViewDigestSection[]>> {
   const { views, byUser } = await loadViewSubscriptions(db, opts.userIds)
   const sections = new Map<string, ViewDigestSection[]>()
@@ -122,7 +123,7 @@ export async function buildViewSections(
     // A filter that depends on the member (my bills, unvoted) is read for each, any other once.
     const key = isPerUserListRequest(bf) ? `${view.id}:${userId}` : view.id
     if (!news.has(key)) {
-      news.set(key, loadViewNews(db, bf, userId, opts.since, opts.now).catch(err => {
+      news.set(key, loadViewNews(db, bf, userId, opts.since, opts.now, opts.discussion).catch(err => {
         console.error(`digest: skipped saved view ${view.id}`, errorText(err), err)
         return null
       }))

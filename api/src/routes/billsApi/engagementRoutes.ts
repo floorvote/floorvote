@@ -14,6 +14,7 @@ import { COMMENT_PREVIEW_MAX, stripHtml, truncateWithEllipsis } from '../../../.
 import { sanitizeCommentHtml } from '../../lib/sanitizeHtml'
 import { attachmentSummaryText, attachToComment, checkAttachable, loadCommentAttachments } from '../../lib/attachments'
 import type { AppEnv } from '../../types'
+import { DISCUSSION_OFF_MESSAGES, discussionFeatureOn } from '../../lib/discussionFeatures'
 import { demoCreatedAt, demoNowDb } from '../../lib/demoClock'
 import { activeUser } from '../../lib/accountDeletion'
 import { resolveCustomFieldValues } from '../../lib/customFieldValues'
@@ -327,6 +328,7 @@ export function registerEngagementRoutes(router: Hono<AppEnv>) {
   // GET /bills/:id/note
   router.get('/:id/note', async (c) => {
     const db = getDb(c.env.DB)
+    if (!await discussionFeatureOn(c.env, db, 'notes')) return c.json({ error: DISCUSSION_OFF_MESSAGES.notes }, 403)
     const { id } = c.req.param()
     const currentUser = c.get('user')
     // The member's notes across the companion group: each one, and the one
@@ -338,6 +340,8 @@ export function registerEngagementRoutes(router: Hono<AppEnv>) {
   // PUT /bills/:id/note
   router.put('/:id/note', async (c) => {
     const db = getDb(c.env.DB)
+    // An admin turned private notes off (#1172): nothing new is saved, and what is stored stays as it was.
+    if (!await discussionFeatureOn(c.env, db, 'notes')) return c.json({ error: DISCUSSION_OFF_MESSAGES.notes }, 403)
     const { id } = c.req.param()
     const currentUser = c.get('user')
     const bill = await db.select({ id: bills.id }).from(bills).where(eq(bills.id, id)).get()

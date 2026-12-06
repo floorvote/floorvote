@@ -19,6 +19,7 @@ import { loadCommentAttachments } from '../../lib/attachments'
 import { loadTaxonomyTagNameSet, filterTagsToTaxonomy } from '../../lib/taxonomy'
 import { parseSubjects, loadSuppressedSubjectStates, isSubjectsSuppressedForState } from '../../lib/billSubjects'
 import { displayName, userDisplayNameSql } from '../../lib/displayName'
+import { readDiscussionFeatures } from '../../lib/discussionFeatures'
 import { groupMemberIds, groupVotes, inGroupOf, loadGroupActions, loadGroupBills, loadGroupNotes, mergeGroupNotes } from '../../lib/companionGroups'
 import { loadCompanionSupplements } from '../../lib/groupSupplements'
 import { loadFieldDefs, loadGroupTeamValues } from '../../lib/teamFields'
@@ -194,10 +195,12 @@ export async function buildBillDetail(
   // each read below resolves across the group (lib/companionGroups.ts). For an
   // ungrouped bill the group is the bill alone.
   const votes = groupVotes(db, billId)
+  // Team discussion features an admin turned off are left out of the page (#1172).
+  const discussion = await readDiscussionFeatures(env, db)
   const [groupBills, myVoteRow, myNotes, myMuteRow, isParticipant, teamValues, voteRows, commentRows, commentCountRow, textRows, priorityEventRow, threadEventRows, fieldDefs] = await Promise.all([
     groupBillsPromise,
     db.select({ position: votes.position }).from(votes).where(eq(votes.userId, currentUser.id)).get(),
-    loadGroupNotes(db, billId, currentUser.id),
+    discussion.notes ? loadGroupNotes(db, billId, currentUser.id) : Promise.resolve([]),
     // Muting any bill in the group mutes its one conversation.
     db.select({ userId: billMutes.userId }).from(billMutes)
       .where(and(inGroupOf(billMutes.billId, billId), eq(billMutes.userId, currentUser.id)))
@@ -550,6 +553,7 @@ export async function buildBillDetail(
     // holds them all under their bill numbers until the next save merges them.
     myNote: mergeGroupNotes(myNotes),
     myNotes,
+    discussion,
     commentsMuted: !!myMuteRow,
     // Whether the member would get reply notifications here (they commented on
     // the bill or its group), decided by the rule the reply emails use. The page

@@ -32,6 +32,7 @@ import TagTaxonomyTable from './TagTaxonomyTable'
 import { KeywordMatchSummary } from './KeywordMatchSummary'
 import { AttachmentStorage } from './AttachmentStorage'
 import { EmailsSection } from './EmailsSection'
+import { TeamDiscussionSection, type DiscussionSaved } from './TeamDiscussionSection'
 import { rowsFromTaxonomy, rowsToTaxonomy, type TaxonomyRow } from './taxonomyRows'
 
 type ChangedBy = { id: string; name: string | null; email: string } | null
@@ -52,6 +53,8 @@ type ConfigData = {
   claim_links_enabled?: boolean
   notification_emails_enabled?: boolean
   week_ahead_day?: number
+  notes_enabled?: boolean
+  discussion_locked?: boolean
 } & Partial<AiSettingRecords>
 
 type CustomFieldDef = {
@@ -172,6 +175,7 @@ export function Config() {
   const [claimLinks, setClaimLinks] = useState(true)
   // The Emails box: both come from the same load, and the box keeps its own copy once it has them.
   const [emailsEnabled, setEmailsEnabled] = useState<boolean | undefined>(undefined)
+  const [discussionSaved, setDiscussionSaved] = useState<DiscussionSaved>({ features: {}, locked: false })
   const [weekAheadDay, setWeekAheadDay] = useState<number | undefined>(undefined)
   // Who last changed each AI setting (#602). Empty for a setting nobody has changed.
   const [aiRecords, setAiRecords] = useState<Partial<AiSettingRecords>>({})
@@ -284,6 +288,7 @@ export function Config() {
         setClaimLinks(data.claim_links_enabled !== false)
         setEmailsEnabled(data.notification_emails_enabled)
         setWeekAheadDay(data.week_ahead_day)
+        setDiscussionSaved({ features: { notes: data.notes_enabled }, locked: data.discussion_locked === true })
         setAiRecords(pickAiRecords(data))
         const loadedRows = rowsFromTaxonomy(
           Array.isArray(data.tag_taxonomy) ? data.tag_taxonomy as TaxonomyItem[] : [],
@@ -1106,6 +1111,9 @@ export function Config() {
 
       {/* Emails */}
       <EmailsSection loading={loading} emailsEnabled={emailsEnabled} weekAheadDay={weekAheadDay} />
+
+      {/* Team discussion (#1172) */}
+      <TeamDiscussionSection loading={loading} saved={discussionSaved} />
 
       {/* Custom fields */}
       <div style={sectionCard}>

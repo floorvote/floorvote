@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useState, useRef } from 'react'
+import { discussionOn, type DiscussionFeatures } from '../lib/discussionFeatures'
 import { useParams, Link, useNavigate, useNavigation, useLocation, useLoaderData, redirect, type LoaderFunctionArgs } from 'react-router-dom'
 import { apiFetch, ApiError } from '../lib/api'
 import { noteOwnWrite } from '../lib/facetsFreshness'
@@ -594,6 +595,8 @@ type BillDetailData = {
   myNote: string | null
   /** The member's private notes across the bill's companion group, this bill's first. */
   myNotes?: GroupNote[]
+  /** Which team discussion features are on (#1172). Missing (an older API) reads as all on. */
+  discussion?: Partial<DiscussionFeatures>
   /** Where the bill's companion group formed or split, for the lines in its comment thread. */
   groupingEvents?: GroupingEvent[]
   /** The changes to the team fields of its companion group, for the same thread. Absent from an older server. */
@@ -3584,9 +3587,12 @@ export function BillDetail() {
 
           <SentimentBars voteCounts={voteCounts} memberVotes={bill.memberVotes} isAdmin={isAdmin} myVote={myVote} onVote={user?.canVote === true ? handleVote : undefined} canVote={user?.canVote} />
 
-          <div id="section-note" style={{ borderRadius: radius.lg, boxShadow: flashedSectionId === 'section-note' ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
-            <PersonalNote key={bill.id} billId={bill.id} initialContent={bill.myNote} notes={bill.myNotes} />
-          </div>
+          {/* Hidden while an admin has private notes turned off (#1172). */}
+          {discussionOn(bill.discussion, 'notes') && (
+            <div id="section-note" style={{ borderRadius: radius.lg, boxShadow: flashedSectionId === 'section-note' ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
+              <PersonalNote key={bill.id} billId={bill.id} initialContent={bill.myNote} notes={bill.myNotes} />
+            </div>
+          )}
         </div>
       </div>
 
