@@ -462,6 +462,29 @@ body.nav-pending * { cursor: wait !important; }
 }
 
 @media (max-width: 768px) {
+  /* The demo marker's button is inline text in a thin strip, about 30px tall.
+     A transparent 44px ::after extends its hit area past the strip's padding
+     without making the strip taller. Most of the gain is above the text:
+     main.app-main is positioned and later in tree order, so it covers the
+     overhang below the strip, leaving about 38px. If the button wraps onto two
+     lines, the ::after spans both lines and overlaps the FloorVote.org link, so
+     the link is positioned too and paints above it. */
+  .demo-marker-about {
+    position: relative;
+  }
+  .demo-marker a {
+    position: relative;
+  }
+  .demo-marker-about::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+
   /* Hide column header bar on mobile — header row is already hidden, but wrapper padding creates gap */
   .bill-list-header-wrapper {
     display: none !important;

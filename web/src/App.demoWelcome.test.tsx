@@ -242,6 +242,88 @@ describe('dated demo: the marker', () => {
     })
   })
 
+  // WCAG 2.5.3 (Label in Name, #1148): the visible text must be inside the accessible name.
+  it('on a phone, names the button with the short sentence it shows, then what it does', () => {
+    markSeen()
+    narrowScreen(() => {
+      renderSlot(DATED)
+      const button = screen.getByTestId('demo-marker-about')
+      expect(button).toHaveAccessibleName('Demo. Record as of Nov 20, 2025. About this demo')
+      expect(button).toHaveAccessibleName(expect.stringContaining(button.textContent!.trim()))
+      expect(button.getAttribute('aria-label')).not.toMatch(/November/)
+    })
+  })
+
+  it('on a desktop, names the button with the long sentence it shows, then what it does', () => {
+    markSeen()
+    renderSlot(DATED)
+    const button = screen.getByTestId('demo-marker-about')
+    expect(button).toHaveAccessibleName('Demo. Legislative record as of November 20, 2025. About this demo')
+    expect(button).toHaveAccessibleName(expect.stringContaining(button.textContent!.trim()))
+  })
+
+  // jsdom measures no layout, so pin the rules: on a phone the button's hit area
+  // reaches past the strip's padding through a transparent ::after, so the strip
+  // stays as thin as it is. The effective target is about 38px, mostly above the
+  // text: main.app-main is positioned and later in tree order, so it covers the
+  // overhang below the strip.
+  describe('tap target on a phone (mobile.css)', () => {
+    const css = readFileSync(resolve(__dirname, 'styles/mobile.css'), 'utf8')
+    // The bodies of the @media (max-width: 768px) blocks.
+    const phoneCss = (() => {
+      const out: string[] = []
+      const re = /@media \(max-width: 768px\)\s*\{/g
+      while (re.exec(css)) {
+        let depth = 1
+        let i = re.lastIndex
+        while (depth > 0 && i < css.length) {
+          if (css[i] === '{') depth++
+          else if (css[i] === '}') depth--
+          i++
+        }
+        out.push(css.slice(re.lastIndex, i - 1))
+      }
+      return out.join('\n')
+    })()
+    const rule = (selector: string) => {
+      const esc = selector.replace(/[.:()]/g, '\\$&')
+      return new RegExp(`${esc}\\s*\\{([^}]*)\\}`).exec(phoneCss)?.[1]
+    }
+
+    it('makes the button a positioning context', () => {
+      expect(rule('.demo-marker-about')).toMatch(/position:\s*relative/)
+    })
+
+    it('extends the target past the strip with a transparent 44px ::after (about 38px effective, mostly above the text)', () => {
+      const after = rule('.demo-marker-about::after')
+      expect(after).toBeDefined()
+      expect(after).toMatch(/content:\s*''/)
+      expect(after).toMatch(/position:\s*absolute/)
+      expect(after).toMatch(/height:\s*(4[4-9]|[5-9]\d)px/)
+      expect(after).toMatch(/top:\s*50%/)
+      expect(after).toMatch(/translateY\(-50%\)/)
+    })
+
+    it('spans the button horizontally (left and right 0)', () => {
+      const after = rule('.demo-marker-about::after')
+      expect(after).toBeDefined()
+      expect(after).toMatch(/left:\s*0\b/)
+      expect(after).toMatch(/right:\s*0\b/)
+    })
+
+    // When the button wraps onto two lines, the ::after spans the fragments'
+    // union box and overlaps the link. A positioned link paints above it, so the
+    // link keeps its taps.
+    it('positions the FloorVote.org link so it stacks above the button\'s ::after', () => {
+      expect(rule('.demo-marker a')).toMatch(/position:\s*relative/)
+    })
+
+    it('leaves the focus ring and the strip alone', () => {
+      expect(css).toMatch(/\.demo-marker-about:focus-visible\s*\{\s*outline:\s*2px solid var\(--fv-focus-ring\);\s*outline-offset:\s*2px;\s*\}/)
+      expect(phoneCss).not.toMatch(/\.demo-marker\s*\{/)
+    })
+  })
+
   it('is in view while the welcome screen is still open', () => {
     renderSlot(DATED)
     expect(welcome()).toBeInTheDocument()
