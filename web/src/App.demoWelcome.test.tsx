@@ -273,8 +273,7 @@ describe('dated demo: the marker', () => {
     const phoneCss = (() => {
       const out: string[] = []
       const re = /@media \(max-width: 768px\)\s*\{/g
-      let m: RegExpExecArray | null
-      while ((m = re.exec(css))) {
+      while (re.exec(css)) {
         let depth = 1
         let i = re.lastIndex
         while (depth > 0 && i < css.length) {
@@ -295,7 +294,7 @@ describe('dated demo: the marker', () => {
       expect(rule('.demo-marker-about')).toMatch(/position:\s*relative/)
     })
 
-    it('extends the target past the strip with a transparent 44px ::after centered on the button', () => {
+    it('extends the target past the strip with a transparent 44px ::after (about 38px effective, mostly above the text)', () => {
       const after = rule('.demo-marker-about::after')
       expect(after).toBeDefined()
       expect(after).toMatch(/content:\s*''/)
