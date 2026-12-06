@@ -142,4 +142,9 @@ describe('GET /bills/facets, the per-member cache', () => {
       put.mockRestore()
     }
   })
+
+  it('keeps counts made under a different notes switch apart (#1172)', () => {
+    const params = new URLSearchParams('myBills=1')
+    expect(facetsCacheKey({ TENANT_ID: 'one' }, 'u1', params, 'notes-off').url).not.toBe(facetsCacheKey({ TENANT_ID: 'one' }, 'u1', params).url)
+  })
 })

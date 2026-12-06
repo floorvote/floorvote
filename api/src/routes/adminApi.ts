@@ -9,7 +9,7 @@ import { users, sessions, magicLinks, associationConfig, bills, comments, commen
 import { generateToken, hashToken } from '../lib/crypto'
 import { sendSignInLinkLogged } from '../lib/signInLink'
 import { discussionLocked, readSavedDiscussionFeatures } from '../lib/discussionFeatures'
-import { DISCUSSION_FEATURES, DISCUSSION_FEATURE_KEYS, type DiscussionFeatures } from '../../../shared/discussionFeatures'
+import { ALL_DISCUSSION_ON, DISCUSSION_FEATURES, DISCUSSION_FEATURE_KEYS, type DiscussionFeatures } from '../../../shared/discussionFeatures'
 import { notificationEmailsEnabled, readWeekAheadDay, digestDayForNewPeople } from '../lib/notificationEmails'
 import { registerWithCentral } from '../cron/sync'
 import { matchesKeywords, billMatchText } from '../lib/keywords'
@@ -821,7 +821,8 @@ adminApiRouter.get('/config', async (c) => {
   result.notification_emails_enabled = await notificationEmailsEnabled(db)
   result.week_ahead_day = await readWeekAheadDay(db)
   // The team discussion switches as saved, and whether the operator's lock hides them (#1172).
-  Object.assign(result, discussionConfigFields(await readSavedDiscussionFeatures(db)))
+  // A demo keeps every feature on whatever is saved, so its switches show that.
+  Object.assign(result, discussionConfigFields(c.env.DEMO_MODE === 'true' ? ALL_DISCUSSION_ON : await readSavedDiscussionFeatures(db)))
   result.discussion_locked = discussionLocked(c.env)
   const claimLinks = await readClaimLinksSetting(db)
   result.claim_links_enabled = claimLinks.enabled

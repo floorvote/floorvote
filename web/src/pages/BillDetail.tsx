@@ -1102,6 +1102,12 @@ export function BillDetail() {
     setPosition(data.position?.position ?? null)
     setPositionMeta(data.position ? { setByName: data.position.setByName, updatedAt: data.position.updatedAt } : null)
     if (data.memberVotes !== undefined) setBill(b => b ? { ...b, memberVotes: data.memberVotes } : b)
+    // An admin turning private notes off or on (#1172) shows on an open page at the next poll. The note itself is
+    // taken only when the switch changed, so a poll never overwrites a note being edited.
+    setBill(b => {
+      if (!b || discussionOn(b.discussion, 'notes') === discussionOn(data.discussion, 'notes')) return b
+      return { ...b, discussion: data.discussion, myNote: data.myNote, myNotes: data.myNotes }
+    })
   }, [apiPath])
 
   const refetchBill = useCallback(async () => {

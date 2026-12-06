@@ -60,9 +60,14 @@ describe('private notes switch', () => {
       expect((await putConfig({ notes_enabled: true }, locked)).status).toBe(403)
     })
 
-    it('keeps every feature on for a demo, whatever is saved', async () => {
+    it('keeps every feature on for a demo, whatever is saved, and its Config shows that', async () => {
       await turnOff()
-      expect((await getJson('/api/config', { ...env, DEMO_MODE: 'true', DISCUSSION_FEATURES: 'off' })).body.discussion).toEqual({ notes: true })
+      const demo = { ...env, DEMO_MODE: 'true', DISCUSSION_FEATURES: 'off' }
+      expect((await getJson('/api/config', demo)).body.discussion).toEqual({ notes: true })
+      const res = await app.request('/api/admin/config', { headers: { Cookie: adminCookie } }, demo)
+      const body = await res.json() as Record<string, unknown>
+      expect(body.notes_enabled).toBe(true)
+      expect(body.discussion_locked).toBe(false)
     })
   })
 
@@ -90,6 +95,17 @@ describe('private notes switch', () => {
       expect((await getJson('/api/users/me/bills')).body).toEqual([])
       const list = await getJson('/api/bills?myBills=1')
       expect(list.body.bills).toEqual([])
+    })
+
+    it('leaves notes, and bills kept only for a note, out of the admin export', async () => {
+      const noteOnly = await seedBill({ billNumber: 'HB 2', matchType: null })
+      await getDb(env.DB).insert(notes).values({ id: crypto.randomUUID(), billId: noteOnly, userId: memberId, content: 'Hidden' })
+      const exp = async (table: string) => {
+        const res = await app.request(`/api/admin/export/${table}`, { headers: { Cookie: adminCookie } }, env)
+        return (await res.json() as { rows: { id: string }[] }).rows
+      }
+      expect(await exp('notes')).toEqual([])
+      expect((await exp('bills')).map(b => b.id)).toEqual([billId])
     })
 
     it('reports no notes to central', async () => {

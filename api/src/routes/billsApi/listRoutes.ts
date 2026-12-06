@@ -136,7 +136,8 @@ export function registerListRoutes(router: Hono<AppEnv>) {
   // Every count counts companion groups once (facetCounts.ts).
   router.get('/facets', async (c) => {
     // A member's response is kept for a minute (lib/facetsCache.ts); the page asks afresh after its own edits.
-    const key = facetsCacheKey(c.env, c.get('user').id, new URL(c.req.url).searchParams)
+    const discussion = await readDiscussionFeatures(c.env, getDb(c.env.DB))
+    const key = facetsCacheKey(c.env, c.get('user').id, new URL(c.req.url).searchParams, discussion.notes ? '' : 'notes-off')
     return cachedFacets(facetsCacheTtl(c.env), key, wantsFresh(c.req.raw), async () => {
       const db = getDb(c.env.DB)
       const currentUser = c.get('user')
@@ -153,7 +154,6 @@ export function registerListRoutes(router: Hono<AppEnv>) {
       // The member's bills are read once for the request: the my bills scope (when it is on) and the count beside the
       // facets both use them, alongside the threshold's read. So are the bills the search matches (`loadSearchIds`):
       // every count then tests them by key, where each carrying the search's LIKEs read every bill.
-      const discussion = await readDiscussionFeatures(c.env, db)
       const [newMatchMinRelevance, mine, searchIds] = await Promise.all([
         (isAdmin || bf.newMatches) ? getNewMatchMinRelevance(db) : Promise.resolve(0),
         loadMyBillsInGroups(db, currentUser.id, discussion),

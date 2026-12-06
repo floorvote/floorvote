@@ -30,11 +30,16 @@ export function facetsCacheTtl(env: { FACETS_CACHE_TTL?: string }): number {
   return Number.isNaN(n) || n < 0 ? 0 : n
 }
 
-/** The cache key of a member's facets request: the tenant, the member, and the parameters sorted. */
-export function facetsCacheKey(env: { TENANT_ID: string }, userId: string, params: URLSearchParams): Request {
+/**
+ * The cache key of a member's facets request: the tenant, the member, and the parameters sorted. `variant` names
+ * any instance setting the counts depend on (the private notes switch decides what "My bills" counts, #1172), so a
+ * changed setting never serves counts kept under the old one.
+ */
+export function facetsCacheKey(env: { TENANT_ID: string }, userId: string, params: URLSearchParams, variant = ''): Request {
   const sorted = [...params.entries()].sort(([ak, av], [bk, bv]) => (ak < bk ? -1 : ak > bk ? 1 : av < bv ? -1 : av > bv ? 1 : 0))
   const query = new URLSearchParams(sorted).toString()
-  return new Request(`https://facets-cache.internal/${encodeURIComponent(env.TENANT_ID)}/${encodeURIComponent(userId)}/facets?${query}`)
+  const suffix = variant ? `/${encodeURIComponent(variant)}` : ''
+  return new Request(`https://facets-cache.internal/${encodeURIComponent(env.TENANT_ID)}/${encodeURIComponent(userId)}/facets${suffix}?${query}`)
 }
 
 /** Whether the request asks to be counted afresh. */

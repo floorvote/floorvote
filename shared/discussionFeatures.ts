@@ -23,6 +23,5 @@ export type DiscussionFeatures = Record<DiscussionFeature, boolean>
 /** Every feature on: an instance that never saved a switch, and every demo. */
 export const ALL_DISCUSSION_ON: DiscussionFeatures = { notes: true }
 
-/** The var that turns every feature off for an instance and hides the switches, and the one value that does. */
-export const DISCUSSION_LOCK_VAR = 'DISCUSSION_FEATURES'
+/** The one value of the `DISCUSSION_FEATURES` var that turns every feature off for an instance and hides the switches. */
 export const DISCUSSION_LOCK_OFF = 'off'

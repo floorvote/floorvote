@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { discussionOn } from '../../lib/discussionFeatures'
 import React from 'react'
 import { useLocation, useNavigate, useSearchParams, type LoaderFunctionArgs } from 'react-router-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -1083,7 +1084,7 @@ export function BillList() {
               voted, Drafts). These always narrow and never join the chip
               row's AND/OR group operator, so they're clustered here, ahead
               of every bill-fact dimension, and separated visually below. */}
-          <HoverTooltip text="Show only bills you've voted on, commented on, or noted">
+          <HoverTooltip text={discussionOn(config?.discussion, 'notes') ? "Show only bills you've voted on, commented on, or noted" : "Show only bills you've voted on or commented on"}>
             <FilterToggle
               label={filterDimensionLabel('myBills')}
               active={f.myBills}

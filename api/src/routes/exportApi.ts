@@ -1,4 +1,6 @@
 import { Hono } from 'hono'
+import { readDiscussionFeatures } from '../lib/discussionFeatures'
+import type { DiscussionFeatures } from '../../../shared/discussionFeatures'
 import { getDb } from '../db/client'
 import {
   users, bills, billTexts,
@@ -50,7 +52,9 @@ const SAFE_USER_COLUMNS = ['id', 'email', 'name', 'role', 'title', 'invitedBy', 
 // or has engaged with. (match_type alone is insufficient — a bill can be
 // demoted to a null match_type by a keyword resync yet keep its AI summary or
 // engagement.) Applied to the `bills` and `billTexts` dumps and the /rich path.
-const MEANINGFUL_BILLS = sql`(
+// A note an admin's switch hides (#1172) doesn't make a bill meaningful, so the
+// export can't show that a hidden note exists.
+const meaningfulBills = (discussion: DiscussionFeatures) => sql`(
   ${bills.matchType} IS NOT NULL
   OR ${bills.aiProcessedAt} IS NOT NULL
   OR ${bills.priority} IS NOT NULL
@@ -58,7 +62,7 @@ const MEANINGFUL_BILLS = sql`(
     SELECT bill_id FROM member_votes
     UNION SELECT bill_id FROM official_positions
     UNION SELECT bill_id FROM comments
-    UNION SELECT bill_id FROM notes
+    ${discussion.notes ? sql`UNION SELECT bill_id FROM notes` : sql``}
   )
 )`
 
@@ -79,9 +83,11 @@ const EXPORT_CONFIG_KEYS = [
 // Per-table base filter applied in addition to cursor pagination. Only the
 // bill-bearing tables and association_config are scoped; engagement/feed/custom-
 // field tables only ever reference meaningful bills, so they're dumped whole.
-function baseFilter(tableName: TableName): SQL | undefined {
-  if (tableName === 'bills') return MEANINGFUL_BILLS
-  if (tableName === 'billTexts') return sql`${billTexts.billId} IN (SELECT id FROM bills WHERE ${MEANINGFUL_BILLS})`
+function baseFilter(tableName: TableName, discussion: DiscussionFeatures): SQL | undefined {
+  if (tableName === 'bills') return meaningfulBills(discussion)
+  if (tableName === 'billTexts') return sql`${billTexts.billId} IN (SELECT id FROM bills WHERE ${meaningfulBills(discussion)})`
+  // While an admin has private notes turned off, the export has none: it would be a side door back to them (#1172).
+  if (tableName === 'notes' && !discussion.notes) return sql`0`
   if (tableName === 'associationConfig') return inArray(associationConfig.key, [...EXPORT_CONFIG_KEYS])
   return undefined
 }
@@ -127,6 +133,7 @@ export const exportApiRouter = new Hono<AppEnv>()
 // NOTE: must be registered before the `/:table` route so it isn't swallowed.
 exportApiRouter.get('/rich', async (c) => {
   const db = getDb(c.env.DB)
+  const MEANINGFUL_BILLS = meaningfulBills(await readDiscussionFeatures(c.env, db))
 
   const cursor = c.req.query('cursor')
   const limitParam = c.req.query('limit')
@@ -226,7 +233,7 @@ exportApiRouter.get('/:table', async (c) => {
   const db = getDb(c.env.DB)
 
   const conditions: SQL[] = []
-  const base = baseFilter(name)
+  const base = baseFilter(name, await readDiscussionFeatures(c.env, db))
   if (base) conditions.push(base)
   if (cursor) conditions.push(gt(orderBy, cursor))
   const whereClause = conditions.length ? and(...conditions) : undefined
