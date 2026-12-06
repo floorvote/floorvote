@@ -18,87 +18,112 @@
 
 ---
 
-FloorVote is an open source bill tracker for teams monitoring legislation across all 50 states, DC, and Congress — with cited AI summaries, relevance scores, member voting, comments, official team positions, email digests, and hearing calendars.
+FloorVote is a bill tracker for advocacy groups, coalitions, and policy teams. It watches legislation in all 50 states, DC, and Congress, picks out the bills that match your keywords, and gives your team one shared place to read, discuss, vote on, and take positions on them.
 
-Each team gets a private, isolated instance with its own database, fed by a single shared central service running on your own Cloudflare account. For a product tour and feature overview, see **[floorvote.org](https://floorvote.org)** or **[What can FloorVote do?](https://floorvote.org/docs/overview/what-can-it-do)**.
+You host it yourself, so your team's discussions and votes stay in a database you control. One installation can serve many teams, each with its own private workspace.
 
 Development supported by the [Bipartisan Policy Center](https://bipartisanpolicy.org).
 
----
+## Features
 
-## Quickstart
+- **Bill coverage** for all 50 states, DC, and Congress, from [LegiScan](https://legiscan.com) or, for [select legislatures](https://floorvote.org/docs/setup/legislature-data), straight from the legislature's own data.
+- **Keyword matching** that pulls the bills your team cares about out of everything introduced.
+- **AI summaries with citations.** Each sentence of a summary links to the passage of the bill it describes. Your team writes its own instructions for what counts as relevant, and the AI scores and tags bills to match.
+- **Member votes, comments, and official positions**, so a team can talk a bill through and record where it stands.
+- **Email digests and hearing alerts** that each member tunes for themselves.
+- **Hearing calendars** and a team calendar for your own events.
+- **Private workspaces.** Each team gets its own database, member list, and settings. Teams on the same installation never see each other's data.
 
-### Run locally
+See [What can FloorVote do?](https://floorvote.org/docs/overview/what-can-it-do) for the full tour, or try the [live demo](https://demo.floorvote.org).
 
-Prerequisites: Node.js 22+, npm.
+## Requirements
+
+FloorVote runs on [Cloudflare's developer platform](https://developers.cloudflare.com/workers/), deployed into **your own Cloudflare account**. It does not run on a Linux server or in Docker today. [Does FloorVote require Cloudflare?](https://floorvote.org/docs/overview/does-it-need-cloudflare) explains why, which parts are tied to Cloudflare, and what it would take to run elsewhere.
+
+To deploy it you need:
+
+| What | Why | Cost |
+|---|---|---|
+| A Cloudflare account on the Workers Paid plan | Hosts the app, its databases, file storage, and email | $5/month base |
+| A domain you control | Sign-in links and digests must come from a verified address | Your organization's domain works; otherwise about $10/year |
+| A LegiScan API key | Bill data for most legislatures | Free tier (10,000 calls a month) usually covers a handful of states |
+| AI funding | Bill summaries | About $10 per 2,000 bills summarized, through Cloudflare AI Gateway credits or a Google AI Studio key |
+| A computer with a terminal, Git, and Node.js 22 or newer | You run the setup commands from here | Free |
+
+macOS, Linux, and Windows through WSL all work for the setup computer. Node.js includes `npm`, the package installer the setup commands use. See [How much does it cost?](https://floorvote.org/docs/overview/how-much-does-it-cost) for the details, including when LegiScan's paid tier makes sense.
+
+## Install
+
+Setup takes three stages. The [setup guide](https://floorvote.org/docs/setup/) walks through each one in order, starting with a single checklist of everything to gather first.
+
+1. **Deploy the central service, once.** This is the shared piece that downloads bill data for every team. You create a database, a storage bucket, and a queue in Cloudflare, add your LegiScan key, and run one deploy command.
+2. **Add a team.** `scripts/new-instance.sh` creates the team's database and queue, deploys its site, creates the first admin account, and checks that bills and email reach it.
+3. **Configure it in the browser.** Sign in, set your keywords and AI instructions, and invite your members.
+
+To add more teams later, repeat step 2.
+
+## Try it on your own computer
+
+You can run a full copy locally, with sample data and no Cloudflare account, to look around or work on the code:
 
 ```bash
+git clone https://github.com/floorvote/floorvote.git
+cd floorvote
 npm ci
 cd central && npm ci && cd ..
 cp api/.dev.vars.example api/.dev.vars
 npm run dev:local
 ```
 
-Open `http://localhost:5173`. `dev:local` seeds a fresh local D1 database and signs you in automatically in demo mode. See [Contributing](https://floorvote.org/docs/contributing/) for running tests and working on `central/`.
+Then open `http://localhost:5173`. You are signed in automatically. See [Contributing](https://floorvote.org/docs/contributing/) for tests and development.
 
-### Deploy
-
-FloorVote runs on Cloudflare (Workers, D1, R2, Queues, and Email Service). You need a **Cloudflare Workers Paid** account, a **domain you control** for verified email sending, a **LegiScan API key** (optional free direct feeds also exist for [select legislatures](https://floorvote.org/docs/setup/legislature-data)), and **AI funding** (Cloudflare AI Gateway credits or a Google AI Studio key).
-
-- **[Setup at a glance](https://floorvote.org/docs/overview/how-hard-is-it-to-set-up)** — accounts, deployment flow, and ongoing operations
-- **[Central service setup](https://floorvote.org/docs/setup/)** — one-time central Worker deployment
-- **[Adding a team](https://floorvote.org/docs/setup/tenants)** — automated team provisioning with `scripts/new-instance.sh`
-- **[Cost breakdown](https://floorvote.org/docs/overview/how-much-does-it-cost)** — Cloudflare, AI, and LegiScan tiers
-
----
-
-## Architecture
+## How it works
 
 ```mermaid
 flowchart TB
-  API["LegiScan API\n(+ optional direct feeds)"] -->|hourly cron| C
-  subgraph C ["Central service — one per operator"]
+  API["LegiScan API\n(+ optional direct feeds)"] -->|hourly| C
+  subgraph C ["Central service, one per installation"]
     CW["Worker + D1 + R2 + Queues"]
   end
-  C -->|per-tenant queue| TA["Tenant A — Worker + D1 + Queue"]
-  C -->|per-tenant queue| TB["Tenant B — Worker + D1 + Queue"]
+  C -->|per-team queue| TA["Team A: Worker + D1 + Queue"]
+  C -->|per-team queue| TB["Team B: Worker + D1 + Queue"]
 ```
 
-- **Central** — one per operator. Makes every legislative API call and stores all bill text in R2 and D1, so provider traffic, caching, and quota stay in one place however many teams you run. Does no AI processing.
-- **Tenants** — one per team. Each runs AI analysis (summary with bill-text citations, tags, relevance score) using its own configured instructions, keeps its own isolated D1 database, serves the React app via Workers Assets, and never calls legislative APIs directly.
+- **Central service:** one per installation. It makes every call to LegiScan and the legislatures and stores all bill text, so your API quota stays in one place however many teams you run. It does no AI work.
+- **Team instances** (called *tenants* in the code and docs): one per team. Each runs AI analysis with its own instructions, keeps its own database, and serves the web app. A team instance never calls a legislative API itself.
 
-Tenant and central communicate over Cloudflare service bindings in both directions, with no shared secret in transit. For the full pipeline — cron passes, ingestor, deduplication, and queue boundaries — see [Architecture](https://floorvote.org/docs/architecture/).
-
----
+[Architecture](https://floorvote.org/docs/architecture/) covers the full pipeline.
 
 ## Tech stack
 
 | Layer | Technology |
 |---|---|
-| Backend | Hono on Cloudflare Workers (`api/` tenant Worker, `central/` central Worker) |
-| Database | Cloudflare D1 (SQLite via Drizzle ORM) — isolated database per team and for central |
-| Storage | Cloudflare R2 — bill text on central; optional comment attachments per tenant |
-| Queues | Cloudflare Queues — central ingestor and per-tenant bill delivery |
-| Frontend | React 19 + React Router 7 + Vite 8, served via Workers Assets |
-| Email | Cloudflare Email Service, with Resend available as an optional fallback |
-| AI | Google Gemini 2.5 Flash via Cloudflare AI Gateway (overridable via `GEMINI_MODEL` and `GEMINI_THINKING_BUDGET`; default in [`api/src/lib/llm.ts`](api/src/lib/llm.ts)) |
-| Legislative data | LegiScan by default, plus opt-in direct providers for select legislatures ([Data directly from legislatures](https://floorvote.org/docs/setup/legislature-data)) |
-| Testing | Vitest with `@cloudflare/vitest-pool-workers` (real D1 bindings); Vitest + jsdom for `web/` |
-
----
+| Backend | [Hono](https://hono.dev) on Cloudflare Workers (`api/` team instance, `central/` central service) |
+| Database | Cloudflare D1 (SQLite, through Drizzle ORM), one database per team plus one for central |
+| Storage | Cloudflare R2 for bill text, plus optional comment attachments per team |
+| Queues | Cloudflare Queues for bill ingest and delivery to each team |
+| Frontend | React 19, React Router 7, and Vite 8, served as Workers static assets |
+| Email | Cloudflare Email Service or [Resend](https://resend.com), either one first with the other as fallback |
+| AI | Google Gemini 2.5 Flash, through Cloudflare AI Gateway or a direct Google key ([`api/src/lib/llm.ts`](api/src/lib/llm.ts)) |
+| Legislative data | LegiScan, plus opt-in direct providers for DC, Maryland, Virginia, and Congress |
+| Testing | Vitest, with real D1 databases for `api/` and `central/` and jsdom for `web/` |
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| `api/` | Tenant Worker (Hono API, Drizzle migrations, queue consumer, AI analysis, email jobs) |
-| `web/` | React SPA served by each tenant Worker |
-| `central/` | Central Worker (provider sync, ingestor, R2 bill storage, optional superadmin dashboard) |
-| `shared/` | Shared types, filter logic, AI defaults, email helpers, and security headers |
-| `docs/` | VitePress documentation site published at `floorvote.org/docs/` |
-| `scripts/` | Provisioning (`new-instance.sh`), verification (`verify-instance.sh`), and seeding scripts |
+| `api/` | Team instance: API, database migrations, queue consumer, AI analysis, email jobs |
+| `web/` | React app that each team instance serves |
+| `central/` | Central service: data providers, bill ingest, bill text storage, optional superadmin dashboard |
+| `shared/` | Code both sides use: types, filters, AI defaults, email helpers, security headers |
+| `docs/` | Documentation site, published at [floorvote.org/docs](https://floorvote.org/docs/) |
+| `scripts/` | Setup (`new-instance.sh`), checks (`verify-instance.sh`), and data seeding |
 
----
+## Getting help
+
+- **Setup questions and bugs:** open a [GitHub issue](https://github.com/floorvote/floorvote/issues).
+- **Security reports:** see [SECURITY.md](SECURITY.md). Please don't file these as public issues.
+- **No technical staff to run it?** [Get in touch](https://floorvote.org/#contact) to talk about options.
 
 ## Acknowledgments
 
@@ -110,10 +135,8 @@ Architecture and security have been reviewed and strengthened through a voluntee
 
 FloorVote was developed using [Claude Code](https://claude.com/claude-code), the [superpowers plugin](https://github.com/obra/superpowers), and [mattpocock/skills](https://github.com/mattpocock/skills).
 
----
-
 ## License
 
-FloorVote is open source under [AGPL-3.0](LICENSE). Contributions are accepted under the [Developer Certificate of Origin](DCO) — sign your commits with `git commit -s`. If you run a modified version as a network service, the AGPL requires you to offer your users the corresponding source.
+FloorVote is open source under [AGPL-3.0](LICENSE). Contributions are accepted under the [Developer Certificate of Origin](DCO); sign your commits with `git commit -s`. If you run a modified version as a network service, the AGPL requires you to offer your users the corresponding source.
 
 Bill data from [LegiScan](https://legiscan.com) is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

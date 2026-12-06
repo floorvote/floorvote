@@ -18,7 +18,7 @@ For which pieces can be scripted versus created by hand in the dashboard, see [`
 
 - Your [central service](/setup/) is deployed and running.
 - `CLOUDFLARE_API_TOKEN` is exported in your shell.
-- Your Cloudflare AI Gateway is created and funded, with `CF_AIG_TOKEN` and gateway slug handy (see [One-time AI Gateway setup](/setup/tenants#one-time-cloudflare-ai-gateway-setup)).
+- Your Cloudflare AI Gateway is created and funded, with `CF_AIG_TOKEN` and gateway slug handy (see [One-time AI Gateway setup](/setup/tenants#step-1-set-up-ai-once)).
 
 ## Step 1: Create a database
 
@@ -233,7 +233,7 @@ npx wrangler secret put TURNSTILE_SECRET_KEY --env [slug]
 > **Set both halves of Turnstile together.** With only the sitekey, protection is silently off; with only the secret, every login is rejected.
 
 Optional secrets:
-- `RESEND_API_KEY` — required if `EMAIL_PROVIDER="resend"`, and recommended as an email fallback alongside Cloudflare Email Service (see [email fallback rules](/setup/tenants#_1-provision-the-team-with-new-instance-sh)).
+- `RESEND_API_KEY` — required if `EMAIL_PROVIDER="resend"`, and recommended as an email fallback alongside Cloudflare Email Service (see [email fallback rules](/setup/tenants#step-3-run-new-instance-sh)).
 - `GEMINI_API_KEY` — only read if `AI_GATEWAY_ENABLED="false"`. (Never set `LEGISCAN_API_KEY` on a tenant.)
 
 ## Step 7: Bind the tenant on central

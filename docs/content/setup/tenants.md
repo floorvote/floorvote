@@ -1,44 +1,82 @@
 ---
 title: "Adding a team workspace"
-description: "Create a private team instance on Cloudflare using scripts/new-instance.sh: AI Gateway setup, automated provisioning, verification, and first-login configuration."
+description: "Create a private team instance on Cloudflare with scripts/new-instance.sh: AI setup, the one-time config files, provisioning, verification, and first sign-in."
 ---
 
 # Adding a team
 
-Each team gets its own isolated instance (called a *tenant*): one Cloudflare Worker, one D1 database, and one Queue. The Worker serves both the API and the React app, and all bill data flows from your [central service](/setup/) — teams never call LegiScan directly.
+Each team gets its own private instance (called a *tenant* in the code and docs): one Cloudflare Worker, one D1 database, and one queue. The Worker serves both the API and the web app. All bill data comes from your [central service](/setup/); a team never calls LegiScan itself.
 
-This page walks through the recommended scripted setup using `scripts/new-instance.sh`. If you prefer to inspect or run every step by hand, see the [Manual team setup reference](/setup/tenants-manual).
+This page uses `scripts/new-instance.sh`, which does nearly all the work. If you'd rather see or run every command by hand, use the [manual team setup reference](/setup/tenants-manual).
 
-## One-time Cloudflare AI Gateway setup
+Steps 1 and 2 happen once. For every team after the first, start at Step 3.
 
-AI analysis runs on each team's Worker through a single shared **Cloudflare AI Gateway**. Set this up once and reuse it for every team:
+## Before you start
 
-1. In the Cloudflare dashboard, go to **AI → AI Gateway → Create Gateway**, name it (e.g. `floorvote`), and note its slug (`CF_AIG_GATEWAY`).
-2. Open your gateway's **Settings**, make sure **Authenticated Gateway** is turned on (enabled by default on new gateways), and click **Create authentication token → Create an AI Gateway authentication token** (it gets the **Run** permission — save it now, it is shown once). This is your `CF_AIG_TOKEN`.
+You should already have everything on the [setup checklist](/setup/#before-you-start-what-to-gather). In particular:
+
+- Your [central service](/setup/) is deployed, and its health check answers `"status":"ok"`.
+- `CLOUDFLARE_API_TOKEN` is set in your terminal (the deploy token from [central setup](/setup/#step-2-create-two-cloudflare-api-tokens)).
+- Your sending domain is verified in Cloudflare Email Service.
+- You have your central service's `ADMIN_SECRET` at hand. The script asks for it.
+- Your terminal is in the `floorvote` folder.
+
+## Step 1: Set up AI (once)
+
+Each team's Worker sends bills to Google Gemini for summaries, scores, and tags. The requests go through a **Cloudflare AI Gateway**, which every team shares. Create it once:
+
+1. In the Cloudflare dashboard, go to **AI → AI Gateway → Create Gateway**. Name it (for example, `floorvote`) and note its slug. This is `CF_AIG_GATEWAY`.
+2. Open the gateway's **Settings**. Make sure **Authenticated Gateway** is on (it is by default on new gateways), then click **Create authentication token → Create an AI Gateway authentication token**. Save the token now; Cloudflare shows it once. This is `CF_AIG_TOKEN`, and the script asks for it.
 
 > [!IMPORTANT]
-> **A gateway and token are not enough — you also need AI funding.** FloorVote calls Google Gemini through the gateway without sending a provider key of its own. With no key stored, requests bill against **Unified Billing** prepaid credits, and an empty balance returns `HTTP 402 — Insufficient wholesale credits`. This fails silently from the app's point of view (bills arrive with no summary or score; check Worker logs if AI looks inert).
+> **A gateway and token are not enough. You also need to pay for the AI.** FloorVote calls Google Gemini through the gateway without sending a provider key of its own. With no key stored, requests bill against **Unified Billing** prepaid credits, and an empty balance returns `HTTP 402 — Insufficient wholesale credits`. The app shows no error when this happens: bills arrive with no summary or score, and only the Worker logs say why.
 >
 > Choose one of two options:
-> - **Load Cloudflare credits** under **AI → AI Gateway → Credits** (set auto top-up so it cannot run dry; see [How much does it cost?](/overview/how-much-does-it-cost#ai-bill-summaries) for billing details).
-> - **Bring your own key (BYOK):** store a Google AI Studio key on the gateway under the **`default` alias** so Google bills you directly (any other alias is ignored on this path).
+> - **Load Cloudflare credits** under **AI → AI Gateway → Credits**. Turn on auto top-up so the balance can't run dry. See [How much does it cost?](/overview/how-much-does-it-cost#ai-bill-summaries) for billing details.
+> - **Bring your own key (BYOK):** store a Google AI Studio key on the gateway under the **`default` alias**, so Google bills you directly. Any other alias is ignored on this path.
 >
 > The gateway's **Workers AI Billing** toggle (Standard vs. Unified) applies only to `@cf/…` models and does not affect Gemini.
 
-## Prerequisites
+## Step 2: Prepare the setup files (once)
 
-- Your [central service](/setup/) is deployed and running.
-- `CLOUDFLARE_API_TOKEN` is exported in your shell (same deploy token from central setup).
-- Your AI Gateway is created and funded, with `CF_AIG_TOKEN` ready.
-- Your sending domain is verified in Cloudflare Email Service.
-- **One-time repo files for `new-instance.sh`:**
-  1. Copy `api/wrangler.example.toml` to `api/wrangler.toml` (gitignored; the script appends each team's config block to it).
-  2. Generate a superadmin keypair with `node scripts/gen-superadmin-keys.mjs` (even if you don't enable the superadmin dashboard yet, `new-instance.sh` expects the public key in `scripts/.env.ops`).
-  3. Copy `scripts/.env.ops.example` to `scripts/.env.ops` (gitignored) and fill in the required values (`CF_ACCOUNT_ID`, `ACCOUNT_SUBDOMAIN`, `CF_AIG_GATEWAY`, `SUPERADMIN_JWT_PUBLIC_KEY`, `APP_DOMAINS`, `EMAIL_FROM`). Every team you add reuses that file.
+`new-instance.sh` reads its shared settings from two files that stay on your computer and are never committed. Create them once; every team you add reuses them.
 
-## 1. Provision the team with `new-instance.sh`
+1. Make your team config file from the example. The script adds a section to it for each team:
 
-`scripts/new-instance.sh` automates the full tenant setup: it creates the D1 database, queue, shared dead-letter queue, and optional comment-attachments R2 bucket, appends the config block to `api/wrangler.toml`, runs migrations, deploys the Worker, sets secrets, binds and registers the team on central, creates the founding owner, and runs end-to-end verification.
+   ```bash
+   cp api/wrangler.example.toml api/wrangler.toml
+   ```
+
+2. Generate a superadmin keypair. The script needs the public key even if you never turn on the [superadmin dashboard](/setup/superadmin):
+
+   ```bash
+   node scripts/gen-superadmin-keys.mjs
+   ```
+
+   Save both printed keys in your password manager. You'll paste the public one in the next step.
+
+3. Make the script's settings file from the example, then open `scripts/.env.ops` in a text editor and fill in the required values. Each one is explained in the file:
+
+   ```bash
+   cp scripts/.env.ops.example scripts/.env.ops
+   ```
+
+   | Setting | Where to find it |
+   |---|---|
+   | `CF_ACCOUNT_ID` | `npx wrangler whoami` |
+   | `ACCOUNT_SUBDOMAIN` | The middle part of your central service's address: `floorvote-central-legiscan.<this>.workers.dev` |
+   | `CF_AIG_GATEWAY` | The gateway slug from Step 1 |
+   | `SUPERADMIN_JWT_PUBLIC_KEY` | The public key you just generated, as one line in single quotes |
+   | `APP_DOMAINS` | Your domain. Each team's site will be `https://<slug>.<your domain>`. |
+   | `EMAIL_FROM` | The address emails come from, on your verified domain |
+
+   It's also worth setting `ALERT_EMAILS` to your own address, so you hear about failed jobs and email outages.
+
+## Step 3: Run `new-instance.sh`
+
+`scripts/new-instance.sh` creates the team's database, queue, shared dead-letter queue, and optional comment-attachments storage. It then adds the team's section to `api/wrangler.toml`, sets up the database tables, deploys the Worker, sets its secrets, connects it to the central service, creates the first admin account (the founding owner), and runs an end-to-end check.
+
+Choose a short **slug** for the team, using lowercase letters, digits, and hyphens. It becomes part of the team's address and of its resource names.
 
 Single-state team:
 
@@ -63,10 +101,10 @@ Multi-state team (pass comma-separated state codes; `US` is Congress):
 ```
 
 Useful flags:
-- `--from-step N` — resume after a failure without re-running completed steps.
-- `--preflight-only` — validate prerequisites and config without creating any resources.
-- `--no-attachments` — skip the private R2 bucket for comment file attachments.
-- `--seed-dir <path> --session-id <id>` — preload historical bills from an extracted LegiScan bulk zip during setup.
+- `--preflight-only`: check your prerequisites and config without creating anything. A good first run.
+- `--from-step N`: resume after a failure without repeating the steps that finished.
+- `--no-attachments`: skip the private storage bucket for files attached to comments.
+- `--seed-dir <path> --session-id <id>`: load past bills from an unzipped LegiScan bulk download during setup.
 
 > [!NOTE]
 > **Renamed resources?** By default every Cloudflare resource is prefixed `floorvote-`. If your deployment uses a custom prefix, keep it consistent everywhere and make sure it matches `TENANT_QUEUE_PREFIX` on central.
@@ -78,13 +116,13 @@ Useful flags:
 >
 > The hourly email-health check alerts `ALERT_EMAILS` through the healthy provider first, then the failing one. An outage's alerts, from the first to the recovery, arrive as one email conversation in Outlook and Apple Mail. A scheduled job that fails (the digest or the week-ahead email) emails `ALERT_EMAILS` too, as `cron failed: <job> on <host>`, and `resolved: <job> on <host>` once it next runs and does its work, also in one conversation. With only one provider configured, there is no fallback, and the alert goes through the same provider that is failing. `EMAIL_FROM` must be verified on both providers for fallback to work.
 
-## 2. Sign in and configure the team
+## Step 4: Sign in and configure the team
 
 Open the instance's URL in a browser, enter the founding owner's email, and click the magic link to sign in. Open **Settings → Config**.
 
 A new instance starts with blank keywords and default AI instructions:
 
-- **Explore first (recommended):** Leave keywords blank while bills load or seed — every bill arrives as a monitored bill at zero AI cost. Browse the corpus, then enter both your **Bill keywords** (click **Save keywords and sync**) and your **AI instructions** (context, relevance question, tag taxonomy — click **Save AI instructions**). Remember that those two sections save separately.
+- **Explore first (recommended):** Leave keywords blank while bills load. Every bill arrives as a monitored bill at zero AI cost. Browse the corpus, then enter both your **Bill keywords** (click **Save keywords and sync**) and your **AI instructions** (context, relevance question, and tag list; click **Save AI instructions**). Remember that those two sections save separately.
 - **Keywords already known:** Set keywords and AI instructions before seeding so matching bills are analyzed on the first pass.
 
 > [!NOTE]
@@ -92,7 +130,7 @@ A new instance starts with blank keywords and default AI instructions:
 
 While you're in **Settings**, set **What you call your group** under **Labels** (team, association, coalition, etc.) and invite your members under **Members**.
 
-## 3. When do bills start flowing in?
+## When do bills start arriving?
 
 - **State already tracked by another team on central:** the next scheduled full-sync pass links bills automatically (typically within a few hours).
 - **Brand-new state, not seeded:** central discovers the active session on its daily pass (worst case ~24 hours).
@@ -137,5 +175,5 @@ It never includes your slug, states, team name, email, Cloudflare account ID, or
 
 ## Next steps
 
-- **[Manual team setup reference](/setup/tenants-manual)** — every underlying command, `wrangler.toml` block, and session-seeding path in full detail.
-- **[Operating your deployment](/setup/operating)** — superadmin dashboard, upgrades, custom logos, model selection, and day-2 maintenance.
+- **[Manual team setup reference](/setup/tenants-manual)**: every underlying command, `wrangler.toml` block, and session-seeding path in full detail.
+- **[Operating your deployment](/setup/operating)**: superadmin dashboard, upgrades, custom logos, model selection, and day-2 maintenance.
