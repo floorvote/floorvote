@@ -463,10 +463,16 @@ body.nav-pending * { cursor: wait !important; }
 
 @media (max-width: 768px) {
   /* The demo marker's button is inline text in a thin strip, about 30px tall.
-     A transparent ::after gives it a 44px-tall hit area centered on the text,
-     without making the strip taller. It spans only the button horizontally, so
-     it never covers the FloorVote.org link beside it. */
+     A transparent 44px ::after extends its hit area past the strip's padding
+     without making the strip taller. Most of the gain is above the text:
+     main.app-main is positioned and later in tree order, so it covers the
+     overhang below the strip, leaving about 38px. If the button wraps onto two
+     lines, the ::after spans both lines and overlaps the FloorVote.org link, so
+     the link is positioned too and paints above it. */
   .demo-marker-about {
+    position: relative;
+  }
+  .demo-marker a {
     position: relative;
   }
   .demo-marker-about::after {

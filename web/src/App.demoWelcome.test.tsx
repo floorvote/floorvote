@@ -263,7 +263,10 @@ describe('dated demo: the marker', () => {
   })
 
   // jsdom measures no layout, so pin the rules: on a phone the button's hit area
-  // reaches 44px tall through a transparent ::after, so the strip stays as thin as it is.
+  // reaches past the strip's padding through a transparent ::after, so the strip
+  // stays as thin as it is. The effective target is about 38px, mostly above the
+  // text: main.app-main is positioned and later in tree order, so it covers the
+  // overhang below the strip.
   describe('tap target on a phone (mobile.css)', () => {
     const css = readFileSync(resolve(__dirname, 'styles/mobile.css'), 'utf8')
     // The bodies of the @media (max-width: 768px) blocks.
@@ -292,7 +295,7 @@ describe('dated demo: the marker', () => {
       expect(rule('.demo-marker-about')).toMatch(/position:\s*relative/)
     })
 
-    it('extends a transparent ::after to at least 44px tall, centered on the button', () => {
+    it('extends the target past the strip with a transparent 44px ::after centered on the button', () => {
       const after = rule('.demo-marker-about::after')
       expect(after).toBeDefined()
       expect(after).toMatch(/content:\s*''/)
@@ -302,11 +305,18 @@ describe('dated demo: the marker', () => {
       expect(after).toMatch(/translateY\(-50%\)/)
     })
 
-    it('stays within the button horizontally, so it never covers the FloorVote.org link', () => {
+    it('spans the button horizontally (left and right 0)', () => {
       const after = rule('.demo-marker-about::after')
       expect(after).toBeDefined()
       expect(after).toMatch(/left:\s*0\b/)
       expect(after).toMatch(/right:\s*0\b/)
+    })
+
+    // When the button wraps onto two lines, the ::after spans the fragments'
+    // union box and overlaps the link. A positioned link paints above it, so the
+    // link keeps its taps.
+    it('positions the FloorVote.org link so it stacks above the button\'s ::after', () => {
+      expect(rule('.demo-marker a')).toMatch(/position:\s*relative/)
     })
 
     it('leaves the focus ring and the strip alone', () => {
