@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import syncPipeline from '../../../docs/internal/sync-pipeline.md?raw'
 import providerGuide from '../../../docs/content/contributing/providers.md?raw'
-import legislatureData from '../../../docs/content/self-hosting/legislature-data.md?raw'
+import legislatureData from '../../../docs/content/setup/legislature-data.md?raw'
 
 // The operator runbook and the provider guide both tell an operator to bind a
 // provider's ingest queue before claiming or cutting over a large state (#401).

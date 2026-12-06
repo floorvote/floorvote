@@ -6,7 +6,7 @@ description: "How to add a data provider to FloorVote: the provider model, the r
 
 LegiScan supplies FloorVote's bill data for every state. A **provider** is an adapter that reads a legislature's own feed instead. DC, Maryland, Virginia, and Congress have providers today. You can add one for your state by copying a template directory, following this page, and testing the way maintainers do. You won't touch tenant, web, or pipeline code.
 
-[Using data directly from legislatures](/self-hosting/legislature-data) lists the providers that exist, their API keys, and who maintains them.
+[Using data directly from legislatures](/setup/legislature-data) lists the providers that exist, their API keys, and who maintains them.
 
 ## What a provider is
 
@@ -172,7 +172,7 @@ A provider test mocks `rateLimitedFetch` with [`unpacedFetch`](https://github.co
 
 Each provider declares who maintains it, as GitHub handles in `coverage.maintainers` in its `index.ts`. Everything else follows from that one declaration:
 
-- The provider table on [Using data directly from legislatures](/self-hosting/legislature-data) lists each provider's maintainers, and the API keys it declares in `coverage.keys`, each with where a deployer gets it.
+- The provider table on [Using data directly from legislatures](/setup/legislature-data) lists each provider's maintainers, and the API keys it declares in `coverage.keys`, each with where a deployer gets it.
 - [`.github/CODEOWNERS`](https://github.com/floorvote/floorvote/blob/main/.github/CODEOWNERS) is generated from the declarations (`npm run gen:codeowners`), so GitHub asks a provider's maintainers, and the project maintainer, to review changes to its source directory and its tests. Don't edit that file by hand. A test fails when it is out of date.
 - A pull request from an outside contributor that changes a provider's directory gets one comment mentioning that provider's maintainers, other than the author and the project maintainers (the owners of the `*` line in CODEOWNERS), who merge everything and are never mentioned. A pull request opened by a project maintainer gets no comment. The comment is updated rather than repeated as the branch changes, and a draft waits until it is marked ready for review.
 
@@ -206,7 +206,7 @@ curl -X POST "$CENTRAL/api/admin/state-providers/MD" \
   -d '{"provider":"mga"}'
 ```
 
-Central refuses the claim when the provider doesn't serve that state or isn't configured, and when the state's current provider has bills that instances track. Moving those bills without orphaning anyone's links takes a cutover, a separate operation that matches bills across providers and moves each matched bill onto the new provider's data, keeping its id so instances' links stay as they are. A new deployment, or a state no instance covers yet, can switch at once. A state whose provider later loses its key goes unsynced rather than falling back to LegiScan, since a fallback would duplicate every tracked bill. The operator's steps are on [Using data directly from legislatures](/self-hosting/legislature-data).
+Central refuses the claim when the provider doesn't serve that state or isn't configured, and when the state's current provider has bills that instances track. Moving those bills without orphaning anyone's links takes a cutover, a separate operation that matches bills across providers and moves each matched bill onto the new provider's data, keeping its id so instances' links stay as they are. A new deployment, or a state no instance covers yet, can switch at once. A state whose provider later loses its key goes unsynced rather than falling back to LegiScan, since a fallback would duplicate every tracked bill. The operator's steps are on [Using data directly from legislatures](/setup/legislature-data).
 
 A provider's bills queue for ingest on `INGESTOR_QUEUE`, the queue LegiScan's bills use, unless the provider declares `ingestQueue` (the env key of a queue binding, such as `MGA_INGESTOR_QUEUE`) and the operator has bound it. Declare one when your API can't take concurrent calls, or when a state's first sync or a cutover queues thousands of bills. Without its own queue, that backlog holds up every LegiScan ingest behind it. When a provider that declares one is claimed, the operator **binds its queue before claiming or cutting over a large state**: create the queue in Cloudflare, uncomment the provider's producer and consumer in their `central/wrangler.toml` (copied from `wrangler.example.toml`) at `max_concurrency = 1`, and deploy central before claiming. If the binding is missing, the provider still works on the shared queue, only slower for everyone. Add your provider's commented binding and consumer to `central/wrangler.example.toml`, next to the others, with a one-line reason for its concurrency.
 

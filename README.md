@@ -5,57 +5,50 @@
 </p>
 
 <p align="center">
-  <strong>Legislative tracking for teams.</strong>
+  <strong>Free, open source legislative tracking for teams.</strong>
 </p>
 
 <p align="center">
-  <a href="https://floorvote.org">floorvote.org</a>
+  <a href="https://floorvote.org">Website</a> ·
+  <a href="https://demo.floorvote.org">Live Demo</a> ·
+  <a href="https://floorvote.org/docs/">Docs</a> ·
+  <a href="https://floorvote.org/docs/setup/">Setup Guide</a> ·
+  <a href="https://floorvote.org/docs/contributing/">Contributing</a>
 </p>
 
 ---
 
-FloorVote is an open, self-hostable bill tracker for any team that tracks legislation—automatic bill summaries, member voting, email notifications, and hearing calendars, all for about $5-7/month in infrastructure.
+FloorVote is an open source bill tracker for teams monitoring legislation across all 50 states, DC, and Congress — with cited AI summaries, relevance scores, member voting, comments, official team positions, email digests, and hearing calendars.
 
-FloorVote monitors state and federal legislation and surfaces the bills that matter to your team—filtered by your keywords and summarized and tagged by AI according to your instructions. Your team can comment and vote on the bills, and your team can set an official position.
-
-FloorVote can be used by individuals or teams, but it's especially powerful for teams, whether big or small. Instead of everyone on a team monitoring bills on their own and comparing notes over email or in meetings, FloorVote gives the whole team one shared place to watch, discuss, and respond to the bills that matter to them.
-
-Each team gets a private, isolated deployment with its own database, member roster, bill list, activity feed, and calendar.
-
-**[See the demo site](https://demo.floorvote.org)** · **[Docs](https://floorvote.org/docs/)** · **[Get started](https://floorvote.org/docs/self-hosting/)** · **[Security](https://floorvote.org/docs/security/)** · **[Contributing](https://floorvote.org/docs/contributing/)**
+Each team gets a private, isolated instance with its own database, fed by a single shared central service running on your own Cloudflare account. For a product tour and feature overview, see **[floorvote.org](https://floorvote.org)** or **[What can FloorVote do?](https://floorvote.org/docs/overview/what-can-it-do)**.
 
 Development supported by the [Bipartisan Policy Center](https://bipartisanpolicy.org).
 
 ---
 
-## Features
+## Quickstart
 
-| | |
-|---|---|
-| **Bills** | Keyword filtering · AI summaries, tags, and relevance scores · full text, fiscal notes, and amendments · triage for new matches · search across title, summary, and abstract · filtering by tag and priority · custom fields |
-| **Team** | Support/oppose/neutral voting · comments with reactions and @-mentions · personal notes · priority flags · official team positions |
-| **Roles** | Owner, admin, and member · custom roles for committee assignments · per-member voting restrictions |
-| **Calendar** | Auto-added hearings · custom events · subscribe from any calendar app over ICS · spreadsheet import |
-| **Email** | Magic-link sign-in · daily or weekly digests · week-ahead hearing preview · new-match and mention alerts |
-| **Admin** | Configurable AI context, relevance question, and tag taxonomy · toggleable feature modules · bulk member invites · data export |
+### Run locally
 
-Each of these is explained in full on the docs site: **[What can FloorVote do?](https://floorvote.org/docs/overview/what-can-it-do.html)**
+Prerequisites: Node.js 22+, npm.
 
----
+```bash
+npm ci
+cd central && npm ci && cd ..
+cp api/.dev.vars.example api/.dev.vars
+npm run dev:local
+```
 
-## Tech stack
+Open `http://localhost:5173`. `dev:local` seeds a fresh local D1 database and signs you in automatically in demo mode. See [Contributing](https://floorvote.org/docs/contributing/) for running tests and working on `central/`.
 
-| | |
-|---|---|
-| Backend | Hono on Cloudflare Workers—tenant API, central API |
-| Database | Cloudflare D1 (SQLite via Drizzle ORM)—separate databases for central and each tenant |
-| Storage | Cloudflare R2—bill text, stored centrally |
-| Queues | Cloudflare Queues—central ingestor, per-tenant bill delivery |
-| Frontend | React 19 + React Router 7 + Vite 8, served via Workers Assets |
-| Email | Cloudflare Email Service, with Resend available as a fallback |
-| AI | Google Gemini 2.5 Flash via Cloudflare AI Gateway. *Chosen for its affordability, accuracy, and ability to handle long PDFs, which is how many bills arrive. The default lives in [`api/src/lib/llm.ts`](api/src/lib/llm.ts), and the `GEMINI_MODEL` and `GEMINI_THINKING_BUDGET` vars override it per environment.* |
-| Legislative data | LegiScan |
-| Testing | Vitest with `@cloudflare/vitest-plugin`; Vitest + jsdom for the frontend |
+### Deploy
+
+FloorVote runs on Cloudflare (Workers, D1, R2, Queues, and Email Service). You need a **Cloudflare Workers Paid** account, a **domain you control** for verified email sending, a **LegiScan API key** (optional free direct feeds also exist for [select legislatures](https://floorvote.org/docs/setup/legislature-data)), and **AI funding** (Cloudflare AI Gateway credits or a Google AI Studio key).
+
+- **[Setup at a glance](https://floorvote.org/docs/overview/how-hard-is-it-to-set-up)** — accounts, deployment flow, and ongoing operations
+- **[Central service setup](https://floorvote.org/docs/setup/)** — one-time central Worker deployment
+- **[Adding a team](https://floorvote.org/docs/setup/tenants)** — automated team provisioning with `scripts/new-instance.sh`
+- **[Cost breakdown](https://floorvote.org/docs/overview/how-much-does-it-cost)** — Cloudflare, AI, and LegiScan tiers
 
 ---
 
@@ -63,7 +56,7 @@ Each of these is explained in full on the docs site: **[What can FloorVote do?](
 
 ```mermaid
 flowchart TB
-  API["LegiScan API"] -->|hourly cron| C
+  API["LegiScan API\n(+ optional direct feeds)"] -->|hourly cron| C
   subgraph C ["Central service — one per operator"]
     CW["Worker + D1 + R2 + Queues"]
   end
@@ -71,13 +64,39 @@ flowchart TB
   C -->|per-tenant queue| TB["Tenant B — Worker + D1 + Queue"]
 ```
 
-**Central** — one per operator. It makes every legislative API call and stores all bill text, so provider traffic, caching, and quota all sit in one place however many teams you run. It does no AI processing.
+- **Central** — one per operator. Makes every legislative API call and stores all bill text in R2 and D1, so provider traffic, caching, and quota stay in one place however many teams you run. Does no AI processing.
+- **Tenants** — one per team. Each runs AI analysis (summary with bill-text citations, tags, relevance score) using its own configured instructions, keeps its own isolated D1 database, serves the React app via Workers Assets, and never calls legislative APIs directly.
 
-**Tenants** — one per team. Each runs the AI pass (summary, tags, relevance score) using its own configured context and taxonomy, keeps its own D1 database, serves the React app via Workers Assets, and never calls LegiScan directly. Because relevance is scored per team, the same bill can score very differently for two teams.
+Tenant and central communicate over Cloudflare service bindings in both directions, with no shared secret in transit. For the full pipeline — cron passes, ingestor, deduplication, and queue boundaries — see [Architecture](https://floorvote.org/docs/architecture/).
 
-Tenant and central talk to each other over Cloudflare service bindings in both directions, with no shared secret in transit.
+---
 
-For the full data flow—cron passes, the ingestor, deduplication, and queue boundaries—see [Architecture](https://floorvote.org/docs/architecture/) on the docs site.
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Backend | Hono on Cloudflare Workers (`api/` tenant Worker, `central/` central Worker) |
+| Database | Cloudflare D1 (SQLite via Drizzle ORM) — isolated database per team and for central |
+| Storage | Cloudflare R2 — bill text on central; optional comment attachments per tenant |
+| Queues | Cloudflare Queues — central ingestor and per-tenant bill delivery |
+| Frontend | React 19 + React Router 7 + Vite 8, served via Workers Assets |
+| Email | Cloudflare Email Service, with Resend available as an optional fallback |
+| AI | Google Gemini 2.5 Flash via Cloudflare AI Gateway (overridable via `GEMINI_MODEL` and `GEMINI_THINKING_BUDGET`; default in [`api/src/lib/llm.ts`](api/src/lib/llm.ts)) |
+| Legislative data | LegiScan by default, plus opt-in direct providers for select legislatures ([Data directly from legislatures](https://floorvote.org/docs/setup/legislature-data)) |
+| Testing | Vitest with `@cloudflare/vitest-pool-workers` (real D1 bindings); Vitest + jsdom for `web/` |
+
+---
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `api/` | Tenant Worker (Hono API, Drizzle migrations, queue consumer, AI analysis, email jobs) |
+| `web/` | React SPA served by each tenant Worker |
+| `central/` | Central Worker (provider sync, ingestor, R2 bill storage, optional superadmin dashboard) |
+| `shared/` | Shared types, filter logic, AI defaults, email helpers, and security headers |
+| `docs/` | VitePress documentation site published at `floorvote.org/docs/` |
+| `scripts/` | Provisioning (`new-instance.sh`), verification (`verify-instance.sh`), and seeding scripts |
 
 ---
 
@@ -85,12 +104,11 @@ For the full data flow—cron passes, the ingestor, deduplication, and queue bou
 
 FloorVote is created and maintained by [Will Adler](https://github.com/wtadler) of the [Bipartisan Policy Center Elections Project](https://bipartisanpolicy.org/policy-area/governance/elections/).
 
-Contributions (including [data providers](https://floorvote.org/docs/self-hosting/legislature-data) for DC, Maryland, and Virginia) from [Joshua Miller](https://github.com/anotherpanacea-eng) of [Open City Advocates](https://www.opencityadvocates.org/).
+Contributions (including [data providers](https://floorvote.org/docs/setup/legislature-data) for DC, Maryland, and Virginia) from [Joshua Miller](https://github.com/anotherpanacea-eng) of [Open City Advocates](https://www.opencityadvocates.org/).
 
 Architecture and security have been reviewed and strengthened through a volunteer engagement with [U.S. Digital Response](https://www.usdigitalresponse.org/) (volunteer: [Larry Hitchon](https://github.com/lhitchon)).
 
 FloorVote was developed using [Claude Code](https://claude.com/claude-code), the [superpowers plugin](https://github.com/obra/superpowers), and [mattpocock/skills](https://github.com/mattpocock/skills).
-
 
 ---
 

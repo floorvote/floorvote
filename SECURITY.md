@@ -8,4 +8,4 @@ Please include a description of the vulnerability, steps to reproduce, its poten
 
 ## More
 
-The [Security page](https://floorvote.org/docs/security/) describes what FloorVote protects for you and what a self-hosting operator stays responsible for.
+The [Security page](https://floorvote.org/docs/security/) describes what FloorVote protects for you and what operators running FloorVote on Cloudflare stay responsible for.

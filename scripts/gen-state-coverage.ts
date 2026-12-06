@@ -2,7 +2,7 @@
 // legislatures" page from the provider registry. The rest of the page is
 // written by hand.
 //
-//   npm run gen:state-coverage            rewrite the table in docs/content/self-hosting/legislature-data.md
+//   npm run gen:state-coverage            rewrite the table in docs/content/setup/legislature-data.md
 //   npm run gen:state-coverage -- --check exit 1 if the table is stale
 //
 // Run it after changing a provider's `coverage` or `states`. The drift test (scripts/lib/state-coverage.test.ts)

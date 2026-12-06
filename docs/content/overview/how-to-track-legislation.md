@@ -5,7 +5,7 @@ description: "The five steps of tracking state and federal bills, done by hand a
 
 # How to track legislation
 
-Tracking legislation comes down to the same five steps, whether you do it by hand or with software. Here's each step both ways.
+If you're currently tracking bills in spreadsheets or deciding whether your team needs dedicated software, legislative tracking comes down to the same five steps either way. Here's how each step compares — by hand versus in FloorVote.
 
 ## 1. Pick what to watch
 
@@ -35,4 +35,10 @@ Tracking legislation comes down to the same five steps, whether you do it by han
 
 **By hand:** Check each bill's status page and each committee's hearing schedule, often weekly during session.
 
-**In FloorVote:** Status changes show up in the activity feed and in daily or weekly [email digests](/overview/what-can-it-do#notifications). Hearings on your prioritized bills land on a [shared calendar](/overview/what-can-it-do#shared-calendar) that members can subscribe to, and a week-ahead email flags what's coming.
+**In FloorVote:** Status changes show up in the activity feed and in daily or weekly [email digests](/overview/what-can-it-do#notifications). Hearings on your priority bills land on a [shared calendar](/overview/what-can-it-do#shared-calendar) that members can subscribe to, and a week-ahead email flags what's coming.
+
+## Next steps
+
+- **[Try the live demo](https://demo.floorvote.org/)** — explore a working FloorVote workspace with no signup.
+- **[What can FloorVote do?](/overview/what-can-it-do)** — full feature overview.
+- **[How much does it cost?](/overview/how-much-does-it-cost)** — Cloudflare, AI, and LegiScan breakdown.

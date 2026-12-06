@@ -38,7 +38,7 @@ docs/.obsidian/
 docs/.claudian/
 
 # LegiScan bulk datasets, extracted from legiscan.com/gaits/datasets to seed a
-# new state (see docs/content/self-hosting/tenants.md, "Path B"). Hundreds of MB
+# new state (see docs/content/setup/tenants-manual.md, "Path B"). Hundreds of MB
 # of JSON per session — working input, never committed. Both spellings are
 # ignored because the docs and scripts have used each.
 bulkseed/

@@ -1,0 +1,122 @@
+---
+title: "Operating your deployment"
+description: "Day-to-day operation of a running FloorVote deployment: adding states, adding teams, upgrading, monitoring, summary citations, custom logos, and model selection."
+---
+
+# Operating your deployment
+
+Once your central service and at least one team are running, this page covers day-to-day operations: growing your deployment, keeping it up to date, and tuning team instances. For optional add-ons like the superadmin dashboard or GitHub Actions deploys, see [Optional features](/setup/optional).
+
+## Adding a new state to an existing tenant
+
+Update `state_coverage` in the tenant's `association_config` (the same `INSERT OR REPLACE` as [Step 4b](/setup/tenants-manual#step-4b-seed-the-state-list-multi-state-teams-only)), and run `force-register` ([Step 8](/setup/tenants-manual#step-8-register-the-tenant-with-central)) so central hears about it now instead of at the tenant's next daily registration. Then load that state's bills into central (see the seeding steps in [Step 12](/setup/tenants-manual#step-12-seed-the-active-session-s)). Central will then notify the tenant of any bills matching its keywords.
+
+## Adding another tenant
+
+Each new organization or topic focus is another tenant. Follow [Adding a team](/setup/tenants) again — you reuse the same account-level Cloudflare credentials every time, so the per-tenant work is small.
+
+## Upgrading
+
+Pull the latest code and redeploy. Always use the deploy scripts so migrations and the frontend build run:
+
+```bash
+git pull origin main
+npm ci
+cd central && npm ci && npm run deploy:central
+
+# Repeat for each tenant
+cd ../api && npm run deploy:tenant -- org-nj
+```
+
+> [!NOTE]
+> **Deploy central before the tenants.** Central now runs a migration for the superadmin profile table and adds each superadmin's name and title to the sign-in token. Tenants ignore token fields they don't know, so central first is always safe. A tenant deployed ahead of central keeps working, including emailed-link sign-in, but it doesn't receive superadmin profiles until central is upgraded.
+
+> [!NOTE]
+> **Check where your central settings live.** Older versions of `central/wrangler.example.toml` put a few optional settings only in the top-level block, outside `[env.legiscan]`: `DEAD_LETTER_QUEUE`, `EMAIL_FROM`, `ALERT_EMAILS`, `SUPERADMIN_JWT_PUBLIC_KEY`, and the dead-letter `[[queues.consumers]]` entry. Wrangler doesn't carry top-level vars or queue consumers into an environment, so if you filled any of these in at the top level, your central never used them. Job-failure alerts went nowhere, email used the default sender, and superadmin login stayed off. Move them into `[env.legiscan.vars]` and `[[env.legiscan.queues.consumers]]`, then redeploy. Keep the top-level `name` and compatibility settings, which the `legiscan` environment inherits. The rest of the old top-level block (its `main`, D1, R2, queue, cron, and `[vars]` entries) is unused and can be deleted.
+
+## Monitoring
+
+Each tenant Worker exposes `GET /api/health`. On the LegiScan central, the health check is also `GET /api/health` (the bare `/health` path is served by the admin dashboard). The central worker pulls aggregate engagement stats from each tenant once a day.
+
+## Summary citations
+
+A summary citation takes a reader from a statement in an AI summary to the bill text behind it. (Underneath, each statement is a "claim" and its citation a "claim link", the terms the instance's settings route uses.) When an instance analyzes a bill, it asks the model, in the same call, for a short quote from the bill that supports each claim in the summary. The instance then looks for each quote in the text the reader sees, and records how it matched. On an HTML bill, clicking a statement opens the bill text at that passage, highlighted. On a PDF, it opens the cited page, with the quote shown beside the link. A statement whose quote can't be found is shown as plain text, with no link.
+
+Links arrive with a bill's next analysis. Summaries already written are not backfilled, and a bill with no claim sources reads exactly as it did before.
+
+### The setting
+
+**Summary citations** is a per-instance setting, on by default. An admin can turn it off under **Settings → Config → AI instructions**. With the setting off, new analyses don't ask for claim sources and store none, and existing links show as plain text. Turning it back on shows the stored links again, and new analyses ask again.
+
+### What it costs
+
+Asking for claim sources adds a modest number of output tokens to each analysis — see [How much does it cost?](/overview/how-much-does-it-cost#ai-bill-summaries) for the measured figure.
+
+### Relevance scores
+
+Any change to the analysis prompt can shift relevance scores slightly on re-analyzed bills, which may nudge a few borderline bills across a digest threshold.
+
+### Reading the counts
+
+Central's dashboard shows, for each instance, how its stored claim sources resolved. Open **Tenants**, choose the instance, and find **Summary citations**, beside the instance's AI instructions status. Central asks the instance, which scans its bills at most every 30 minutes and reuses the answer in between. The section says how old the counts are, and the cut-off count is always current. When central can't ask, because it has no binding for the instance or the instance hasn't been upgraded to this release, the section says "unavailable" with the reason.
+
+Each claim source is counted once, by how its quote matched:
+
+| Status | What it means |
+|---|---|
+| **Exact** | Found character for character. |
+| **Normalized** | Found after folding spacing, curly quotes, and dashes, and ignoring retained redline markup. |
+| **Fuzzy** | Found by a close match (similarity of 0.8 or more), as when line numbers or a running header sit inside the passage. |
+| **Anchored** | Only the first or last 32 characters of a long quote matched, so the link lands near the passage but not on all of it. |
+| **Ungrounded** | Not found, or the quote was empty. The claim shows as plain text. |
+| **Unverified** | A PDF quote. The instance extracts no PDF text, so it can't check the quote, and the link goes by the cited page. This is expected, not a failure. |
+
+Two more signals sit beside the table:
+
+- **Asked, none stored** counts analyses that asked for claim sources and got nothing usable back. Each stored `[]`.
+- **Cut off, retried without claim sources** counts analyses whose response ran out of output inside the claim sources. The instance asks once more without them and stores the summary, so the bill is fine but has no links. These retries also leave no list on the bill, so they are counted under **No list stored** along with bills analyzed before summary citations, bills analyzed with the setting off, and bills analyzed on their title and abstract alone. The retry count starts from the release that added it. Each retry also logs `did not parse with claim sources asked; retrying without them`.
+
+For a healthy HTML instance, most quotes resolve as exact, normalized, or fuzzy; a large ungrounded share is worth investigating. Very long bills cap fuzzy-matching work (exact and normalized matches are never affected).
+
+The counts are read from the bills, so you can also query them directly:
+
+```bash
+npx wrangler d1 execute floorvote-[slug] --remote --env [slug] \
+  --command "SELECT json_extract(j.value, '$.status') AS status, COUNT(*) AS n FROM bills b, json_each(b.claim_sources) j WHERE json_valid(b.claim_sources) GROUP BY status"
+
+# Responses cut off inside claim sources and retried without them
+npx wrangler d1 execute floorvote-[slug] --remote --env [slug] \
+  --command "SELECT value FROM association_config WHERE key = 'claim_sources_cutoff_retries'"
+```
+
+Counts cover only bills analyzed since the instance began asking for claim sources, so they grow as bills are analyzed again.
+
+## Custom operator logos
+
+To show your organization's logo in the app, add `web/public/operator-logo.svg` before deploying (the deploy bundles it in). If it is absent, no logo renders (a harmless `404` for `/operator-logo.svg` in the browser network log is expected).
+
+Because the app supports light and dark mode, you can also add an optional `web/public/operator-logo-dark.svg` for dark mode. When present, dark mode uses it and light mode uses `operator-logo.svg`; when absent, both modes use `operator-logo.svg`. Check contrast against each background.
+
+## Hiding subjects
+
+Bills show the subject terms their legislature assigned whenever the provider supplies them, and the Bills page has a Subject filter. If a state's terms are too coarse to be useful, set `subjects_suppressed_states` in `association_config` to a JSON list of state codes (or `["*"]` for all states):
+
+```bash
+npx wrangler d1 execute floorvote-[slug] --remote --env [slug] \
+  --command "INSERT OR REPLACE INTO association_config (key, value) VALUES ('subjects_suppressed_states', '[\"NJ\"]')"
+```
+
+Hidden states' subjects disappear from bill pages, the Subject filter, and admin exports without redeploying. Delete the row to restore them.
+
+## Choosing the analysis model
+
+The bill analysis model and thinking budget both have built-in defaults, so you do not need to set either. Two optional per-tenant vars override them:
+
+```toml
+GEMINI_MODEL = "<model-name>"         # unset = built-in default
+GEMINI_THINKING_BUDGET = "-1"         # "-1" lets Gemini size it, "0" disables thinking
+```
+
+`GEMINI_MODEL` takes Google's own model name (not Cloudflare's `google/...` catalog prefix), since FloorVote calls Gemini through the gateway's pass-through endpoint. See Google's [Gemini model list](https://ai.google.dev/gemini-api/docs/models) and Cloudflare's [AI Gateway models](https://developers.cloudflare.com/ai/models/).
+
+**When to consider a different model.** For ordinary topical tags, the default is usually fine. For strict *mechanical* tags ("amends a section of chapter X"), a newer thinking-enabled model can be substantially more accurate, though at higher per-bill cost. Compare on a representative sample of your own bills before switching.

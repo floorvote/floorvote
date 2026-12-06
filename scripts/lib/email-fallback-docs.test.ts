@@ -14,10 +14,10 @@ const root = resolve(__dirname, '../..')
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8')
 
 describe('what the docs say falls back', () => {
-  const tenants = read('docs/content/self-hosting/tenants.md')
+  const tenants = read('docs/content/setup/tenants.md')
   const agents = read('AGENTS.md')
   const newInstance = read('scripts/new-instance.sh')
-  const operating = read('docs/content/self-hosting/operating.md')
+  const operating = read('docs/content/setup/superadmin.md')
 
   it('the tenants guide names the four kinds that fall back, and the two that never do', () => {
     expect(tenants).toContain('Sign-in, account, notification, and operator email falls back.')

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Provision a new tenant instance end-to-end (LegiScan path).
 #
-# Mirrors docs/content/self-hosting/tenants.md — keep the two in sync.
+# Mirrors docs/content/setup/tenants-manual.md — keep the two in sync.
 #
 # Prerequisites:
 #   - wrangler authenticated: CLOUDFLARE_API_TOKEN exported (see ~/.zshrc), or `npx wrangler login`
@@ -56,7 +56,7 @@
 # scripts/.env.ops) to answer without being asked. With no terminal on stdin the
 # answer is no, unless FLOORVOTE_INSTALL_PING is set to yes, and --preflight-only
 # never reports. A report that fails to send never changes the run's result. See
-# "The optional setup report" in docs/content/self-hosting/tenants.md.
+# "The optional setup report" in docs/content/setup/tenants.md.
 #
 # After the script completes, the only manual step is verifying the custom domain
 # (printed at the end). Bills begin flowing on the next central full-sync pass
@@ -267,7 +267,7 @@ MUTE_RATELIMIT_NS_ID=$(( RATELIMIT_NS_ID + 1 ))
 # step that was running), and version (the checkout's commit date). Nothing about
 # the team is sent. Never on --preflight-only, never without a terminal to ask on
 # unless FLOORVOTE_INSTALL_PING=yes, and a send that fails never changes the exit
-# code or the summary. docs/content/self-hosting/tenants.md documents it.
+# code or the summary. docs/content/setup/tenants.md documents it.
 INSTALL_PING_URL="${FLOORVOTE_INSTALL_PING_URL:-https://floorvote.org/api/install-event}"
 INSTALL_PING=no
 INSTALL_PING_STEP=preflight

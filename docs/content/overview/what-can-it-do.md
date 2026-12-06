@@ -1,17 +1,13 @@
 ---
-title: "Bill tracking features for policy teams"
-description: "AI bill summaries with member voting, comments, official team positions, email digests, and hearing calendars for teams tracking state and federal legislation."
+title: "Free legislative tracking features for teams"
+description: "AI bill summaries with inline citations, member voting, comments, official team positions, email digests, and hearing calendars across all 50 states, DC, and Congress."
 ---
 
 # What can FloorVote do?
 
-FloorVote is an open, self-hostable bill tracker for any team that tracks legislation—automatic bill summaries, member voting, email notifications, and hearing calendars, all for about $5-7/month in infrastructure.
+FloorVote is free, open source legislative tracking software that you deploy on your own Cloudflare account. It monitors legislation across all 50 states, DC, and Congress, surfacing the bills that matter to your team — filtered by your keywords, and summarized, scored, and tagged by AI according to your instructions.
 
-FloorVote monitors state and federal legislation and surfaces the bills that matter to your team—filtered by your keywords and summarized and tagged by AI according to your instructions. Your team can comment and vote on the bills, and your team can set an official position.
-
-FloorVote can be used by individuals or teams, but it's especially powerful for teams, whether big or small. Instead of everyone on a team monitoring bills on their own and comparing notes over email or in meetings, FloorVote gives the whole team one shared place to watch, discuss, and respond to the bills that matter to them.
-
-Each team gets a private, isolated deployment with its own database, member roster, bill list, activity feed, and calendar.
+Instead of everyone on a team checking legislature websites on their own and trading spreadsheets over email, FloorVote gives the whole team one shared workspace to review bills, vote, discuss, track hearings, and record official positions. Each team gets a private, isolated instance with its own database, member roster, bill list, activity feed, and calendar.
 
 ## Set keywords for the topics you care about
 
@@ -60,9 +56,9 @@ Everything starts on for every person, with the digest every morning. When an ad
 
 ## Feed
 
-A single feed shows everything happening across your tracked bills and your team—new bills, comments, votes, and position changes—so members can easily stay on top of the conversation.
+A single feed shows everything happening across your tracked bills and your team — new bills, status changes, comments, votes, and position changes — so members can stay on top of the conversation without digging through individual bill pages.
 
-Bills with a priority get a card for every change, and a bill with no priority gets one for any day the team comments, votes, or takes a position on it. Legislative activity on the rest of your analyzed bills gets one row a day instead: "Updates on 9 bills with no priority," followed by the two most relevant bills as chips and a count of the others. Companion bills count as one entry, and their movement shows when any of them is an analyzed match at or above your minimum relevance, even if the one that moved isn't. Open the row to see every bill that moved, most relevant first, with that day's changes. Admins can set a priority from the row, which gives the bill a card of its own from then on. On a day when only one of those bills moved, it shows as a regular card, with "Set priority" at the top right for admins. The row never lights the Feed dot and never goes in the email digest.
+Prioritized bills (and any bill your team comments, votes, or takes a position on) get their own cards. Legislative movement on the rest of your analyzed bills rolls up into a single expandable daily row (*"Updates on N bills with no priority"*), ranked by relevance, so routine movement never crowds out your top bills or floods email digests. Admins can assign a priority right from the row.
 
 ## Searchable bills page
 

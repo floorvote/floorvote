@@ -10,7 +10,7 @@
 import type { Provider } from '../../central/src/providers'
 
 /** The page that holds the generated table. */
-export const PAGE_PATH = 'docs/content/self-hosting/legislature-data.md'
+export const PAGE_PATH = 'docs/content/setup/legislature-data.md'
 
 /** The comments that bracket the generated table on the page. */
 export const TABLE_START = '<!-- provider-table:start. Generated from central/src/providers: change a provider, then run `npm run gen:state-coverage`. -->'
@@ -55,11 +55,17 @@ function keysOf(provider: Provider): string {
 export function renderProviderTable(providers: readonly Provider[]): string {
   const row = (p: Provider, states: string) =>
     `| ${p.displayName} | [\`${p.id}\`](${providerSourceUrl(p.id)}) | ${states} | ${keysOf(p)} | ${p.coverage.maintainers.map(handleLink).join(', ')} |`
+  const direct = providers.filter(p => p.states)
+  const federal = direct.filter(p => p.states!.includes('US'))
+  const states = direct
+    .filter(p => !p.states!.includes('US'))
+    .sort((a, b) => statesOf(a).localeCompare(statesOf(b)))
   return [
     '| Provider | ID | Covers | API key | Maintainers |',
     '| --- | --- | --- | --- | --- |',
     ...providers.filter(p => !p.states).map(p => row(p, ALL_COVERAGE)),
-    ...providers.filter(p => p.states).map(p => row(p, statesOf(p))),
+    ...federal.map(p => row(p, statesOf(p))),
+    ...states.map(p => row(p, statesOf(p))),
   ].join('\n')
 }
 

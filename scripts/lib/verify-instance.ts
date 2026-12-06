@@ -311,7 +311,7 @@ async function checkHealth(cfg: VerifyConfig, deps: Deps): Promise<Outcome> {
     return pass(`build ${build} answering at ${where}`)
   }
   if (sawShell) {
-    return fail(notes.join('; '), 'The URL served the app shell instead of the API. api/wrangler.toml [assets] needs run_worker_first = ["/api/*"] (see the self-hosting tenants guide).', 'deploy')
+    return fail(notes.join('; '), 'The URL served the app shell instead of the API. api/wrangler.toml [assets] needs run_worker_first = ["/api/*"] (see the setup tenants guide).', 'deploy')
   }
   return fail(notes.join('; '), 'Neither the custom domain nor the workers.dev URL answered. Did the deploy finish? If only the custom domain is down, it may not be verified yet; the workers.dev URL should still answer.', 'deploy')
 }
@@ -382,7 +382,7 @@ async function checkDelivery(cfg: VerifyConfig, deps: Deps): Promise<Outcome> {
 }
 
 function classifyAiError(message: string): string {
-  if (/402|credit/i.test(message)) return 'The AI Gateway has no credits (HTTP 402). Load credits or store a BYOK key on the gateway; see the AI Gateway notes in the self-hosting tenants guide.'
+  if (/402|credit/i.test(message)) return 'The AI Gateway has no credits (HTTP 402). Load credits or store a BYOK key on the gateway; see the AI Gateway notes in the setup tenants guide.'
   if (/401|403|unauthori[sz]ed|forbidden/i.test(message)) return 'The AI Gateway rejected the credentials. Check CF_AIG_TOKEN (and that "Authenticated Gateway" matches) and re-set the secret.'
   return 'The analysis failed. Check CF_AIG_TOKEN, CF_AIG_GATEWAY, and CF_ACCOUNT_ID on the instance, and the gateway\'s logs in the Cloudflare dashboard.'
 }
