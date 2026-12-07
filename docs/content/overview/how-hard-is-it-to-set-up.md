@@ -12,7 +12,7 @@ Deploying FloorVote is a technical task — you provision Cloudflare resources, 
 - **A Cloudflare account** on the [Workers Paid](https://www.cloudflare.com/plans/developer-platform/) plan ($5/month), with R2 enabled.
 - **A domain you control** to verify as your email sender; email is necessary for several FloorVote features, most importantly magic-link sign-in. Your organization's existing domain works; you can serve the app on a subdomain of it, like `bills.yourdomain.org`.
 - **A LegiScan account** and API key (free tier to start; optional free direct feeds also exist for [select legislatures](/setup/legislature-data)).
-- **AI funding:** either prepaid credits on Cloudflare AI Gateway or a Google AI Studio API key (BYOK).
+- **AI funding:** either prepaid credits on Cloudflare AI Gateway or a Google AI Studio API key. $10 is a good start; it should be enough for about 2,000 bill summaries.
 - **A machine with Node.js 22+ and a terminal** (macOS, Linux, or WSL).
 
 ## What setup looks like
