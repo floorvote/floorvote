@@ -626,6 +626,16 @@ describe('a comment posted on a companion', () => {
     expect(right.querySelector('[title]')).not.toBeNull()
   })
 
+  it('names the comment heading, its two halves, and the date for the phone stylesheet', async () => {
+    renderBillDetail(GROUP)
+    await screen.findByText('c2 text')
+    const right = commentEl('c2').querySelector('[data-testid="comment-header-right"]') as HTMLElement
+    expect(right).toHaveClass('comment-header-right')
+    expect(right.parentElement).toHaveClass('comment-header')
+    expect(commentEl('c2').querySelector('[data-testid="comment-header-left"]')).toHaveClass('comment-header-left')
+    expect(right.querySelector('[title]')).toHaveClass('comment-header-date')
+  })
+
   it('says the comment was posted on the companion when the pointer hovers the badge, and drops it when the pointer leaves', async () => {
     const user = userEvent.setup()
     renderBillDetail(GROUP)
