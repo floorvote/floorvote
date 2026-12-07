@@ -112,10 +112,20 @@ describe('provider-maintainers workflow', () => {
     { pulls = [pull(author)], listed = [] }: { pulls?: Pull[]; listed?: number[] } = {},
   ) {
     const calls: { kind: string; args: Record<string, unknown> }[] = []
+    const reads: { kind: string; args: Record<string, unknown> }[] = []
     const github = {
-      paginate: async (fn: (a: unknown) => unknown) => (fn === github.rest.pulls.listFiles ? files : fn === github.rest.pulls.list ? pulls.filter(p => p.state === 'open') : comments),
+      paginate: async (fn: (a: Record<string, unknown>) => unknown, args: Record<string, unknown>) => {
+        if (fn === github.rest.pulls.list) return pulls.filter(p => p.state === 'open')
+        reads.push({ kind: fn === github.rest.pulls.listFiles ? 'files' : 'comments', args })
+        return fn === github.rest.pulls.listFiles ? files : comments
+      },
       rest: {
-        repos: { getContent: async () => ({ data: { content: Buffer.from(CODEOWNERS).toString('base64') } }) },
+        repos: {
+          getContent: async (args: Record<string, unknown>) => {
+            reads.push({ kind: 'codeowners', args })
+            return { data: { content: Buffer.from(CODEOWNERS).toString('base64') } }
+          },
+        },
         pulls: {
           list: () => {},
           listFiles: () => {},
@@ -137,7 +147,7 @@ describe('provider-maintainers workflow', () => {
         },
       },
     }
-    return { github, context, calls }
+    return { github, context, calls, reads }
   }
   const go = async (...args: Parameters<typeof fake>) => {
     const f = fake(...args)
@@ -243,6 +253,16 @@ describe('provider-maintainers workflow', () => {
     // A draft on the other branch does not hide the run's own pull request.
     const calls = await go('someone', files, [], { pulls: [{ ...other, draft: true }, pull('someone', { number: 9 })] })
     expect(calls.map(c => c.args.issue_number)).toEqual([9])
+  })
+
+  it('reads each matched pull request\'s own files, comments, and base branch CODEOWNERS', async () => {
+    const f = fake('someone', files, [], { pulls: [pull('someone', { number: 3, base: { ref: 'release' } }), pull('someone', { number: 9 })], listed: [3, 9] })
+    await run(f.github, f.context)
+    expect(f.reads.map(r => [r.kind, r.args.ref ?? r.args.pull_number ?? r.args.issue_number])).toEqual([
+      ['codeowners', 'release'], ['files', 3], ['comments', 3],
+      ['codeowners', 'main'], ['files', 9], ['comments', 9],
+    ])
+    expect(f.calls.map(c => c.args.issue_number)).toEqual([3, 9])
   })
 
   it('uses the pull requests GitHub lists on the run, not every open one', async () => {
