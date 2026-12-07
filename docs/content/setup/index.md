@@ -134,9 +134,6 @@ crons = ["0 * * * *"]
 
 Get `CF_ACCOUNT_ID` from `npx wrangler whoami`. See `central/wrangler.example.toml` for the complete template and optional bindings.
 
-> [!NOTE]
-> Older configs that reference `src/index-legiscan.ts` and `migrations-legiscan` still work as aliases for `src/index.ts` and `migrations`, so switch when convenient.
-
 ### 3. Set central secrets
 
 From inside `central/`, generate a strong `ADMIN_SECRET` and save it to your password manager:

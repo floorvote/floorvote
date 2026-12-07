@@ -36,6 +36,19 @@ describe('Dialog', () => {
     expect(d).toHaveClass('tall-card')
   })
 
+  it('centers the card by default', () => {
+    mount()
+    const backdrop = screen.getByTestId('dialog-backdrop')
+    expect(backdrop.style.alignItems).toBe('center')
+    expect(backdrop.style.padding).toBe('')
+  })
+
+  it('docks the card to the bottom edge with align="bottom"', () => {
+    mount({ align: 'bottom' })
+    expect(screen.getByTestId('dialog-backdrop').style.alignItems).toBe('flex-end')
+    expect(screen.getByTestId('dialog-backdrop').style.justifyContent).toBe('center')
+  })
+
   it('moves focus inside on open', () => {
     mount()
     expect(document.activeElement).toBe(screen.getByLabelText('message'))

@@ -85,7 +85,7 @@ describe('dated demo: first paint from the page\'s own facts', () => {
     setMeta(FACTS)
     mount()
     expect(await screen.findByTestId('demo-marker')).toHaveTextContent('Legislative record as of November 20, 2025.')
-    expect(await screen.findByRole('dialog')).toHaveTextContent('You are exploring as Ada Quill, Research Lead at the fictional Great Plains Compact.')
+    expect(await screen.findByRole('dialog')).toHaveTextContent("You're exploring the demo as Ada Quill, Research Lead at the fictional Great Plains Compact.")
     expect(offsetDays()).toBe(378)
   })
 
