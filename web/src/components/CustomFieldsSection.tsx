@@ -98,6 +98,8 @@ const inputStyle: React.CSSProperties = {
   border: `1px solid ${color.borderDefault}`,
   fontFamily: 'inherit',
   width: 200,
+  maxWidth: '100%',
+  boxSizing: 'border-box',
 }
 
 export function CustomFieldsSection({ fields, billId, values, isAdmin, onUpdate, collect }: CustomFieldsSectionProps) {
@@ -146,7 +148,8 @@ export function CustomFieldsSection({ fields, billId, values, isAdmin, onUpdate,
 
   const ROW: React.CSSProperties = {
     display: 'grid',
-    gridTemplateColumns: '150px 1fr',
+    // minmax(0, …): a bare 1fr can't shrink below its content, so on a phone a date input ran past the card.
+    gridTemplateColumns: '150px minmax(0, 1fr)',
     alignItems: 'center',
     paddingTop: 4,
     paddingBottom: 4,
