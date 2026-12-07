@@ -126,6 +126,11 @@
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
 }
+/* On a phone the welcome docks to the bottom edge as a sheet: keep its button
+   clear of the home indicator. The inline padding is the fallback. */
+.demo-welcome-sheet .demo-welcome-body {
+  padding-bottom: calc(20px + env(safe-area-inset-bottom));
+}
 
 /* The dated demo's marker: "Demo." and the record sentence are one button that
    reopens the welcome, set as plain text. It underlines on hover, the only sign

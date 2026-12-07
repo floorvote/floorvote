@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
-import { color, fontSize, fontWeight, radius } from '../styles/tokens'
-import { primaryButtonColors } from '../styles/primaryButton'
+import type { ReactNode } from 'react'
+import { color, fontSize, fontWeight, radius, BRAND_FONT } from '../styles/tokens'
 import { PRODUCT_NAME, PRODUCT_SITE_NAME, PRODUCT_SITE_URL } from '../../../shared/brand'
 import { useAuth } from '../hooks/useAuth'
 import { useConfig } from '../context/ConfigContext'
@@ -11,6 +10,7 @@ import { demoOrgName } from '../lib/demoDate'
 import { demoBootstrap } from '../lib/demoBootstrap'
 import { demoSnapshotKey, rememberWelcomeClosed, welcomeSeenRecently } from '../lib/demoWelcomeSeen'
 import { Dialog } from './ui/Dialog'
+import { Wordmark } from './Wordmark'
 
 // What a dated demo (#1132) shows in place of the dismissible banner: a welcome
 // screen and a marker that stays. The welcome opens on a first visit, again 7
@@ -92,46 +92,104 @@ function DemoMarker({ demoDate, onOpenWelcome }: { demoDate: string; onOpenWelco
   )
 }
 
+/**
+ * The welcome screen. The navy brand strip of the sidebar and phone bar opens
+ * it, with the wordmark, a Demo tag, and a Honey rule; then a heading and three
+ * lines, each marked by an icon. On a desktop it is a centered card. On a phone
+ * it docks to the bottom edge as a sheet, so the button sits under the thumb and
+ * the app shows above it. The strip and the icons are decoration, hidden from
+ * screen readers: the heading names the dialog and the three lines describe it.
+ */
 function DemoWelcome({ name, title, date, onClose }: { name: string; title: string | null; date: string; onClose: () => void }) {
   const { config } = useConfig()
   const startRef = useRef<HTMLButtonElement>(null)
   const org = demoOrgName(associationNameNow(config))
-  const paragraph: CSSProperties = { fontSize: fontSize.base, lineHeight: 1.5, color: color.textPrimary, margin: '0 0 12px' }
+  const sheet = useIsBreakpoint('max', 768)
+  const gutter = sheet ? 20 : 28
+  const lines: { icon: string; text: ReactNode }[] = [
+    { icon: 'groups', text: <>You're exploring the demo as <strong style={{ fontWeight: fontWeight.semibold }}>{name}</strong>{title ? `, ${title}` : ''} at the fictional {org}.</> },
+    { icon: 'gavel', text: <>The bills are real, with histories frozen at <strong style={{ fontWeight: fontWeight.semibold }}>{date}</strong>.</> },
+    { icon: 'autorenew', text: <>Click anything. Changes reset every few hours.</> },
+  ]
 
   return (
     <Dialog
       onClose={onClose}
       labelledBy="demo-welcome-title"
-      describedBy="demo-welcome-body"
+      describedBy="demo-welcome-lines"
       initialFocus={startRef}
+      align={sheet ? 'bottom' : 'center'}
       // A short screen scrolls inside the card, so the button is always
       // reachable. The max height is the class's (mobile.css): it needs 100dvh
-      // with a 100vh fallback, which an inline style cannot say.
-      cardClassName="demo-welcome-card"
-      cardStyle={{ width: 556, padding: 28, overflowY: 'auto', boxSizing: 'border-box' }}
+      // with a 100vh fallback, which an inline style cannot say. On a phone,
+      // demo-welcome-sheet adds the home indicator's inset under the button.
+      cardClassName={sheet ? 'demo-welcome-card demo-welcome-sheet' : 'demo-welcome-card'}
+      cardStyle={{
+        width: sheet ? '100%' : 520,
+        maxWidth: sheet ? '100%' : undefined,
+        borderRadius: sheet ? '20px 20px 0 0' : radius.xl,
+        padding: 0,
+        overflowY: 'auto',
+        boxSizing: 'border-box',
+      }}
     >
-      <h2 id="demo-welcome-title" style={{ fontSize: fontSize.xxl, fontWeight: fontWeight.bold, color: color.textPrimary, margin: '0 0 14px' }}>
-        Welcome to the {PRODUCT_NAME} demo
-      </h2>
-      <div id="demo-welcome-body" style={{ margin: '0 0 10px' }}>
-        <p style={paragraph}>
-          You are exploring as {name}{title ? `, ${title}` : ''} at the fictional {org}.
-        </p>
-        <p style={paragraph}>The bills are real, with bill histories frozen at {date}.</p>
-        <p style={paragraph}>Anything you change resets every few hours.</p>
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <button
-          ref={startRef}
-          onClick={onClose}
+      <div
+        data-testid="demo-welcome-masthead"
+        aria-hidden="true"
+        style={{
+          background: color.brandNavy,
+          borderBottom: `3px solid ${color.accentAmber}`,
+          padding: sheet ? '18px 20px 16px' : '20px 28px',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        }}
+      >
+        <Wordmark dark size={sheet ? 22 : 26} />
+        <span
           style={{
-            ...primaryButtonColors(false),
-            border: 'none', borderRadius: radius.md, padding: '9px 18px',
-            fontSize: fontSize.base, fontWeight: fontWeight.semibold, fontFamily: 'inherit', cursor: 'pointer',
+            background: color.accentAmber, color: color.brandNavy,
+            borderRadius: radius.pill, padding: '6px 9px',
+            fontSize: fontSize.sm, fontWeight: fontWeight.bold, letterSpacing: '0.08em', textTransform: 'uppercase', lineHeight: 1,
           }}
         >
-          Start exploring
-        </button>
+          Demo
+        </span>
+      </div>
+      <div className="demo-welcome-body" style={{ padding: `${sheet ? 22 : 26}px ${gutter}px ${sheet ? 20 : 28}px` }}>
+        <h2
+          id="demo-welcome-title"
+          style={{ fontFamily: BRAND_FONT, fontSize: sheet ? fontSize.xxxl : 24, fontWeight: fontWeight.heavy, letterSpacing: '-0.01em', lineHeight: 1.2, color: color.textPrimary, margin: '0 0 18px' }}
+        >
+          Welcome to {PRODUCT_NAME}
+        </h2>
+        <ul id="demo-welcome-lines" style={{ listStyle: 'none', margin: '0 0 24px', padding: 0, display: 'grid', gap: 14 }}>
+          {lines.map((line) => (
+            <li key={line.icon} style={{ display: 'flex', gap: 14, alignItems: 'flex-start', fontSize: fontSize.base, lineHeight: 1.5, color: color.textPrimary }}>
+              <span
+                data-testid="demo-welcome-icon"
+                style={{ flex: 'none', width: 34, height: 34, borderRadius: '50%', background: color.claimHoverBg, color: color.textAmberDark, display: 'grid', placeItems: 'center' }}
+              >
+                <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: fontSize.xxl }}>{line.icon}</span>
+              </span>
+              <span style={{ paddingTop: 6 }}>{line.text}</span>
+            </li>
+          ))}
+        </ul>
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <button
+            ref={startRef}
+            onClick={onClose}
+            style={{
+              background: color.billBadgeNavy, color: color.textOnFill,
+              width: sheet ? '100%' : undefined,
+              border: 'none', borderRadius: radius.lg, padding: sheet ? '15px 20px' : '12px 20px',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+              fontSize: sheet ? fontSize.lg : fontSize.base, fontWeight: fontWeight.semibold, fontFamily: 'inherit', cursor: 'pointer',
+            }}
+          >
+            Start exploring
+            <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: fontSize.xl }}>arrow_forward</span>
+          </button>
+        </div>
       </div>
     </Dialog>
   )
