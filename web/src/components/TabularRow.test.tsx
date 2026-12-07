@@ -46,6 +46,32 @@ describe('TabularRow', () => {
   })
 })
 
+describe('TabularRow on a phone', () => {
+  // mobile.css stacks a row at phone width by these class names: an inline grid has no room for the columns there.
+  it('names the row and its date, chip, and content cells for the phone stylesheet', () => {
+    const { container } = render(<TabularRow date="d" chip="c" content="x" />)
+    const row = container.firstChild as HTMLElement
+    expect(row).toHaveClass('tabular-row')
+    expect(Array.from(row.children).map(c => c.className)).toEqual(['tabular-row-date', 'tabular-row-chip', 'tabular-row-content'])
+  })
+
+  it('names the badge cell too, between the date and the chip', () => {
+    const { container } = render(<TabularRow date="d" chip="c" badge="AB 1" content="x" />)
+    const row = container.firstChild as HTMLElement
+    expect(Array.from(row.children).map(c => c.className)).toEqual(['tabular-row-date', 'tabular-row-badge', 'tabular-row-chip', 'tabular-row-content'])
+  })
+
+  it('leaves an empty badge cell with no child nodes, so the phone stylesheet can drop it with :empty', () => {
+    render(<TabularRow date="d" chip="c" badge={null} content="x" />)
+    expect(screen.getByTestId('tabular-row-badge').childNodes.length).toBe(0)
+  })
+
+  it('leaves an empty chip cell with no child nodes as well', () => {
+    const { container } = render(<TabularRow date="d" chip={null} content="x" />)
+    expect((container.firstChild as HTMLElement).children[1].childNodes.length).toBe(0)
+  })
+})
+
 describe('badgeColumnWidth', () => {
   const chars = (w: string) => Number(/^([\d.]+)ch$/.exec(w)?.[1])
   it('grows with the longest bill number', () => {

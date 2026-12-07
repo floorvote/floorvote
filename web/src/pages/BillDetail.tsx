@@ -3033,12 +3033,12 @@ export function BillDetail() {
               openHint={<span style={{ fontSize: fontSize.xs, color: color.textMuted, fontWeight: fontWeight.normal, letterSpacing: 0, textTransform: 'none' as const }}>most recent first</span>}
             >
               {amendments.map(({ row: a, billNumber, billId }, i) => (
-                <div key={`a-${billNumber ?? ''}-${a.amendmentId}`} data-testid="amendment-row" style={{ display: 'flex', gap: 12, fontSize: fontSize.sm, padding: '6px 0 6px 8px', borderTop: i > 0 ? `1px solid ${color.surfaceMuted}` : undefined, alignItems: 'flex-start' }}>
-                  <div style={{ color: color.textMuted, whiteSpace: 'nowrap', minWidth: 80 }}>
+                <div key={`a-${billNumber ?? ''}-${a.amendmentId}`} data-testid="amendment-row" className="amendment-row" style={{ display: 'flex', gap: 12, fontSize: fontSize.sm, padding: '6px 0 6px 8px', borderTop: i > 0 ? `1px solid ${color.surfaceMuted}` : undefined, alignItems: 'flex-start' }}>
+                  <div className="amendment-row-date" style={{ color: color.textMuted, whiteSpace: 'nowrap', minWidth: 80 }}>
                     <ItemDateText item={a} />
                   </div>
                   {billNumber !== null && (
-                    <span data-testid="amendment-badge" style={{ flexShrink: 0, width: badgeWidth }}>
+                    <span data-testid="amendment-badge" className="amendment-row-badge" style={{ flexShrink: 0, width: badgeWidth }}>
                       {billId && <CompanionBadge billId={billId} billNumber={billNumber} groupBills={bill.groupBills} sentence={companionSentence('amendment', billNumber)} />}
                     </span>
                   )}

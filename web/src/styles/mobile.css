@@ -761,4 +761,44 @@ body.nav-pending * { cursor: wait !important; }
      it on the header/trailing placeholders they'd keep claiming column 1 of
      row 1 and break the two-row stack into three. */
   .tag-table .tag-table-reorder { display: none !important; }
+
+  /* Bill detail lists (Amendments, Actions, Hearings, Documents). Their
+     columns are inline styles sized for a desktop card: on a phone the fixed
+     date, badge, and chip columns leave the content a sliver, or push it off
+     the card. Each row stacks instead: date, bill badge, and chip on one
+     line, the content below at full width. !important because the desktop
+     layout is inline. */
+  .tabular-row {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center !important;
+    gap: 4px 8px !important;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+  }
+  /* A date cell can hold two things (a hearing's time, a roll call's
+     Passed/Failed chip): side by side here, not stacked. */
+  .tabular-row-date {
+    flex-direction: row !important;
+    align-items: center;
+    gap: 8px !important;
+  }
+  .tabular-row-content { flex-basis: 100%; }
+  /* An empty cell keeps the desktop columns aligned. In a wrapping line it
+     would only add a gap. */
+  .tabular-row-badge:empty { display: none !important; }
+  .tabular-row-chip:empty { display: none !important; }
+
+  /* The Amendments list has the same columns in its own markup. */
+  .amendment-row {
+    flex-wrap: wrap;
+    align-items: center !important;
+    gap: 4px 8px !important;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+  }
+  .amendment-row-date { min-width: 0 !important; }
+  .amendment-row-badge { width: auto !important; }
+  .amendment-row-badge:empty { display: none !important; }
+  .amendment-row > a { flex-basis: 100%; }
 }
