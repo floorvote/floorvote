@@ -828,6 +828,8 @@ body.nav-pending * { cursor: wait !important; }
   .bill-header-break { display: block; flex-basis: 100%; height: 0; }
   .bill-header-break-1 { order: 2; }
   .bill-header-meta { order: 3; }
+  /* No session and no update time: the row would be an empty line. */
+  .bill-header-meta:empty { display: none !important; }
   .bill-header-break-2 { order: 4; }
   .bill-header-priority-slot { order: 5; min-width: 0; }
   .bill-header-priority {
@@ -849,7 +851,7 @@ body.nav-pending * { cursor: wait !important; }
      squeezed each other until the chips wrapped mid-date and the score ran
      off the box. Two rows instead: the label and the score, then "based on"
      with its chips. */
-  .ai-summary-header { flex-wrap: wrap; row-gap: 6px; }
+  .ai-summary-header { flex-wrap: wrap; }
   /* Its children (the label, the based-on group) become the heading's own flex items. */
   .ai-summary-header-left { display: contents !important; }
   .ai-summary-header-right { order: 1; margin-left: auto; }

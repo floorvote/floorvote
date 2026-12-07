@@ -97,7 +97,8 @@ const inputStyle: React.CSSProperties = {
   borderRadius: radius.sm,
   border: `1px solid ${color.borderDefault}`,
   fontFamily: 'inherit',
-  width: 200,
+  // 218 with border-box is the 200px content box these inputs had, plus their padding and border.
+  width: 218,
   maxWidth: '100%',
   boxSizing: 'border-box',
 }
