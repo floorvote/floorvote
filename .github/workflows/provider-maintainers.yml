@@ -7,22 +7,32 @@ name: Provider maintainers
 # to .github/CODEOWNERS by `npm run gen:codeowners`; this reads that file from
 # the base branch.
 #
-# SECURITY: this runs on pull_request_target, which gives fork pull requests a
-# token that can write to the repository. It therefore never checks out or runs
-# the pull request's code. It reads the changed file list and the base branch's
-# CODEOWNERS through the API and posts one comment. Keep it that way: do not
-# add a checkout step, do not pass pull request text (title, body, branch name)
-# into a `run:` step, and keep the permissions below minimal.
+# SECURITY: this runs on workflow_run, after the "Provider maintainers request"
+# workflow (provider-maintainers-request.yml) finishes on a pull_request event.
+# It gets a token that can write to the repository even for a fork's pull
+# request, so it never checks out or runs the pull request's code and never
+# reads anything the triggering run produced. It finds the pull request
+# through the API by the triggering run's head commit and repository, reads
+# the changed file list and the base branch's CODEOWNERS through the API, and
+# posts one comment. Keep it that way: do not add a checkout step, do not
+# download the triggering run's artifacts, do not pass pull request text
+# (title, body, branch name) into a `run:` step, and keep the permissions
+# below minimal.
+#
+# This replaced a pull_request_target trigger, which GitHub blocks by default
+# in public repositories from December 2, 2026. workflow_run only runs this
+# file as it is on the default branch.
 #
 # One comment per pull request, found by its marker and updated in place, so a
 # push doesn't add another. Drafts are skipped until they are marked ready.
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_run:
+    workflows: [Provider maintainers request]
+    types: [completed]
 
 concurrency:
-  group: provider-maintainers-${{ github.event.pull_request.number }}
+  group: provider-maintainers-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: true
 
 permissions:
@@ -31,15 +41,23 @@ permissions:
 
 jobs:
   mention:
-    if: github.event.pull_request.draft == false
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const MARKER = '<!-- provider-maintainers -->'
-            const pr = context.payload.pull_request
+            const run = context.payload.workflow_run
             const { owner, repo } = context.repo
+
+            // The open pull request whose head is the triggering run's commit and
+            // repository, read from the API. A draft waits until it is ready.
+            const open = await github.paginate(github.rest.pulls.list, {
+              owner, repo, state: 'open', per_page: 100,
+            })
+            const pr = open.find(p => p.head.sha === run.head_sha && p.head.repo?.full_name === run.head_repository?.full_name)
+            if (!pr || pr.draft) return
             const author = pr.user.login.toLowerCase()
 
             // The project maintainers and each provider's maintainers, from the

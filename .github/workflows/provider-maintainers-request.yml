@@ -1,0 +1,24 @@
+name: Provider maintainers request
+
+# Starts the Provider maintainers workflow (provider-maintainers.yml) for a
+# pull request. This half runs on pull_request, so a fork's run gets a
+# read-only token and no secrets; it does nothing but finish. The other half
+# runs on workflow_run when this one succeeds, reads the pull request through
+# the API, and posts the comment.
+#
+# The split replaces pull_request_target, which GitHub blocks by default in
+# public repositories from December 2, 2026 unless an Actions policy allows it.
+# Drafts are skipped until they are marked ready.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  request:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - run: 'true'
