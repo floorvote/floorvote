@@ -93,23 +93,34 @@ describe('provider-maintainers workflow', () => {
     () => true,
   )
 
-  type Pull = { number: number; draft: boolean; user: { login: string }; base: { ref: string }; head: { sha: string; repo: { full_name: string } | null } }
+  type Pull = { number: number; state: string; draft: boolean; user: { login: string }; base: { ref: string }; head: { sha: string; ref: string; repo: { id: number } | null } }
+  const HEAD = { sha: 'abc123', ref: 'feature', repo: { id: 42 } }
   const pull = (author: string, over: Partial<Pull> = {}): Pull => ({
-    number: 7, draft: false, user: { login: author }, base: { ref: 'main' }, head: { sha: 'abc123', repo: { full_name: 'someone/floorvote' } }, ...over,
+    number: 7, state: 'open', draft: false, user: { login: author }, base: { ref: 'main' }, head: HEAD, ...over,
   })
 
   /**
    * A fake client for a pull request by `author` that changes `files`, with
-   * `comments` already on it. The triggering run's head is commit abc123 in
-   * someone/floorvote; `pulls` replaces the open pull requests the API lists.
+   * `comments` already on it. The triggering run's head is commit abc123 on
+   * branch `feature` of repository 42. `pulls` are the pull requests the API
+   * knows, and `listed` the numbers GitHub lists on the run (none for a fork).
    */
-  function fake(author: string, files: { filename: string; previous_filename?: string }[], comments: { id: number; user: { login: string }; body: string }[] = [], pulls: Pull[] = [pull(author)]) {
+  function fake(
+    author: string,
+    files: { filename: string; previous_filename?: string }[],
+    comments: { id: number; user: { login: string }; body: string }[] = [],
+    { pulls = [pull(author)], listed = [] }: { pulls?: Pull[]; listed?: number[] } = {},
+  ) {
     const calls: { kind: string; args: Record<string, unknown> }[] = []
     const github = {
-      paginate: async (fn: (a: unknown) => unknown) => (fn === github.rest.pulls.listFiles ? files : fn === github.rest.pulls.list ? pulls : comments),
+      paginate: async (fn: (a: unknown) => unknown) => (fn === github.rest.pulls.listFiles ? files : fn === github.rest.pulls.list ? pulls.filter(p => p.state === 'open') : comments),
       rest: {
         repos: { getContent: async () => ({ data: { content: Buffer.from(CODEOWNERS).toString('base64') } }) },
-        pulls: { list: () => {}, listFiles: () => {} },
+        pulls: {
+          list: () => {},
+          listFiles: () => {},
+          get: async ({ pull_number }: { pull_number: number }) => ({ data: pulls.find(p => p.number === pull_number)! }),
+        },
         issues: {
           listComments: () => {},
           createComment: async (args: Record<string, unknown>) => { calls.push({ kind: 'create', args }) },
@@ -119,7 +130,12 @@ describe('provider-maintainers workflow', () => {
     }
     const context = {
       repo: { owner: 'floorvote', repo: 'floorvote' },
-      payload: { workflow_run: { event: 'pull_request', head_sha: 'abc123', head_repository: { full_name: 'someone/floorvote' } } },
+      payload: {
+        workflow_run: {
+          event: 'pull_request', head_sha: 'abc123', head_branch: 'feature',
+          head_repository: { id: 42, full_name: 'someone/floorvote' }, pull_requests: listed.map(number => ({ number })),
+        },
+      },
     }
     return { github, context, calls }
   }
@@ -200,18 +216,37 @@ describe('provider-maintainers workflow', () => {
   const files = [{ filename: 'central/src/providers/lis/map.ts' }]
 
   it('posts nothing on a draft', async () => {
-    expect(await go('someone', files, [], [pull('someone', { draft: true })])).toEqual([])
+    expect(await go('someone', files, [], { pulls: [pull('someone', { draft: true })] })).toEqual([])
+    expect(await go('someone', files, [], { pulls: [pull('someone', { draft: true })], listed: [7] })).toEqual([])
   })
 
-  it('posts nothing when no open pull request has the run\'s head commit and repository', async () => {
-    expect(await go('someone', files, [], [])).toEqual([])
-    expect(await go('someone', files, [], [pull('someone', { head: { sha: 'other', repo: { full_name: 'someone/floorvote' } } })])).toEqual([])
-    expect(await go('someone', files, [], [pull('someone', { head: { sha: 'abc123', repo: { full_name: 'mallory/floorvote' } } })])).toEqual([])
-    expect(await go('someone', files, [], [pull('someone', { head: { sha: 'abc123', repo: null } })])).toEqual([])
+  it('posts nothing when no open pull request has the run\'s head commit, branch and repository', async () => {
+    expect(await go('someone', files, [], { pulls: [] })).toEqual([])
+    for (const head of [
+      { ...HEAD, sha: 'other' },
+      { ...HEAD, ref: 'other' },
+      { ...HEAD, repo: { id: 43 } },
+      { ...HEAD, repo: null },
+    ]) {
+      expect(await go('someone', files, [], { pulls: [pull('someone', { head })] })).toEqual([])
+      expect(await go('someone', files, [], { pulls: [pull('someone', { head })], listed: [7] })).toEqual([])
+    }
+    expect(await go('someone', files, [], { pulls: [pull('someone', { state: 'closed' })], listed: [7] })).toEqual([])
   })
 
-  it('comments on the pull request it matched', async () => {
-    const calls = await go('someone', files, [], [pull('someone', { number: 3, head: { sha: 'other', repo: { full_name: 'someone/floorvote' } } }), pull('someone', { number: 9 })])
+  it('comments only on the pull request for the run\'s branch when another branch shares the commit', async () => {
+    const other = pull('someone', { number: 3, head: { ...HEAD, ref: 'other' } })
+    for (const listed of [[], [9]]) {
+      const calls = await go('someone', files, [], { pulls: [other, pull('someone', { number: 9 })], listed })
+      expect(calls.map(c => c.args.issue_number)).toEqual([9])
+    }
+    // A draft on the other branch does not hide the run's own pull request.
+    const calls = await go('someone', files, [], { pulls: [{ ...other, draft: true }, pull('someone', { number: 9 })] })
+    expect(calls.map(c => c.args.issue_number)).toEqual([9])
+  })
+
+  it('uses the pull requests GitHub lists on the run, not every open one', async () => {
+    const calls = await go('someone', files, [], { pulls: [pull('someone', { number: 3 }), pull('someone', { number: 9 })], listed: [9] })
     expect(calls.map(c => c.args.issue_number)).toEqual([9])
   })
 
@@ -222,6 +257,7 @@ describe('provider-maintainers workflow', () => {
     expect(workflow).not.toMatch(/uses:\s*actions\/checkout/)
     expect(workflow).not.toMatch(/download-artifact|listWorkflowRunArtifacts|downloadArtifact/)
     expect(workflow).not.toMatch(/^\s+run:/m)
+    expect(workflow).toMatch(/cancel-in-progress: false\n {2}queue: max\n/)
     expect(workflow).toMatch(/permissions:\n {2}contents: read\n {2}pull-requests: write\n/)
     expect(workflow).toMatch(/uses: actions\/github-script@[0-9a-f]{40} # v/)
   })

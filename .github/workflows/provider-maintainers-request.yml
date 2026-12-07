@@ -9,6 +9,11 @@ name: Provider maintainers request
 # The split replaces pull_request_target, which GitHub blocks by default in
 # public repositories from December 2, 2026 unless an Actions policy allows it.
 # Drafts are skipped until they are marked ready.
+#
+# Two cases delay the comment, and a maintainer may need to ping by hand:
+# a first-time contributor's fork run waits until a maintainer approves it,
+# and GitHub starts no pull_request run while the pull request has a merge
+# conflict.
 
 on:
   pull_request:

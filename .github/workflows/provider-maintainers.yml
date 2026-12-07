@@ -33,7 +33,10 @@ on:
 
 concurrency:
   group: provider-maintainers-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
-  cancel-in-progress: true
+  # Serialize, never cancel: a run for an older commit finds no pull request
+  # and exits, so it must not replace the run for the current one.
+  cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: read
@@ -51,63 +54,75 @@ jobs:
             const run = context.payload.workflow_run
             const { owner, repo } = context.repo
 
-            // The open pull request whose head is the triggering run's commit and
-            // repository, read from the API. A draft waits until it is ready.
-            const open = await github.paginate(github.rest.pulls.list, {
-              owner, repo, state: 'open', per_page: 100,
-            })
-            const pr = open.find(p => p.head.sha === run.head_sha && p.head.repo?.full_name === run.head_repository?.full_name)
-            if (!pr || pr.draft) return
-            const author = pr.user.login.toLowerCase()
-
-            // The project maintainers and each provider's maintainers, from the
-            // base branch's CODEOWNERS.
-            const { data: file } = await github.rest.repos.getContent({
-              owner, repo, path: '.github/CODEOWNERS', ref: pr.base.ref,
-            })
-            const codeowners = Buffer.from(file.content, 'base64').toString('utf8')
-            const handles = owners => owners.filter(o => o.startsWith('@')).map(o => o.slice(1))
-            const maintainers = new Map()
-            const projectMaintainers = new Set()
-            for (const raw of codeowners.split('\n')) {
-              const [path, ...owners] = raw.replace(/#.*/, '').trim().split(/\s+/)
-              if (path === '*') for (const h of handles(owners)) projectMaintainers.add(h.toLowerCase())
-              const match = /^\/central\/src\/providers\/([^/]+)\/$/.exec(path)
-              if (match) maintainers.set(match[1], handles(owners))
+            // The pull requests whose head is exactly the triggering run's commit,
+            // repository and branch, read from the API. A pull request from this
+            // repository is listed on the run; a fork's is not, so it is found
+            // among the open pull requests. Each is checked against the run's head
+            // either way. A draft waits until it is ready.
+            const isRunHead = p => p.state === 'open'
+              && p.head.sha === run.head_sha
+              && p.head.ref === run.head_branch
+              && p.head.repo?.id != null && p.head.repo.id === run.head_repository?.id
+            const candidates = run.pull_requests?.length
+              ? await Promise.all(run.pull_requests.map(async ({ number }) =>
+                (await github.rest.pulls.get({ owner, repo, pull_number: number })).data))
+              : await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', per_page: 100 })
+            for (const pr of candidates.filter(isRunHead)) {
+              if (!pr.draft) await mention(pr)
             }
 
-            // A project maintainer's own pull request needs no ping.
-            if (projectMaintainers.has(author)) return
+            async function mention(pr) {
+              const author = pr.user.login.toLowerCase()
 
-            // The providers this pull request changes, in source or tests.
-            const files = await github.paginate(github.rest.pulls.listFiles, {
-              owner, repo, pull_number: pr.number, per_page: 100,
-            })
-            const changed = new Set()
-            for (const f of files) {
-              for (const name of [f.filename, f.previous_filename]) {
-                const match = name && /^central\/(?:src|test)\/providers\/([^/]+)\//.exec(name)
-                if (match && maintainers.has(match[1])) changed.add(match[1])
+              // The project maintainers and each provider's maintainers, from the
+              // base branch's CODEOWNERS.
+              const { data: file } = await github.rest.repos.getContent({
+                owner, repo, path: '.github/CODEOWNERS', ref: pr.base.ref,
+              })
+              const codeowners = Buffer.from(file.content, 'base64').toString('utf8')
+              const handles = owners => owners.filter(o => o.startsWith('@')).map(o => o.slice(1))
+              const maintainers = new Map()
+              const projectMaintainers = new Set()
+              for (const raw of codeowners.split('\n')) {
+                const [path, ...owners] = raw.replace(/#.*/, '').trim().split(/\s+/)
+                if (path === '*') for (const h of handles(owners)) projectMaintainers.add(h.toLowerCase())
+                const match = /^\/central\/src\/providers\/([^/]+)\/$/.exec(path)
+                if (match) maintainers.set(match[1], handles(owners))
               }
-            }
 
-            // Mention each provider's maintainers other than the author and the project maintainers.
-            const join = items => items.length < 3 ? items.join(' and ') : `${items.slice(0, -1).join(', ')}, and ${items.at(-1)}`
-            const lines = []
-            for (const id of [...changed].sort()) {
-              const who = maintainers.get(id).filter(h => h.toLowerCase() !== author && !projectMaintainers.has(h.toLowerCase())).map(h => `@${h}`)
-              if (who.length > 0) lines.push(`${join(who)}, this pull request changes the \`${id}\` provider, which you maintain.`)
-            }
-            if (lines.length === 0) return
-            const body = `${MARKER}\n${lines.join('\n\n')}`
+              // A project maintainer's own pull request needs no ping.
+              if (projectMaintainers.has(author)) return
 
-            // One comment: update it when the mentions change, never add another.
-            const comments = await github.paginate(github.rest.issues.listComments, {
-              owner, repo, issue_number: pr.number, per_page: 100,
-            })
-            const existing = comments.find(c => c.user?.login === 'github-actions[bot]' && c.body?.startsWith(MARKER))
-            if (!existing) {
-              await github.rest.issues.createComment({ owner, repo, issue_number: pr.number, body })
-            } else if (existing.body !== body) {
-              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body })
-            }
+              // The providers this pull request changes, in source or tests.
+              const files = await github.paginate(github.rest.pulls.listFiles, {
+                owner, repo, pull_number: pr.number, per_page: 100,
+              })
+              const changed = new Set()
+              for (const f of files) {
+                for (const name of [f.filename, f.previous_filename]) {
+                  const match = name && /^central\/(?:src|test)\/providers\/([^/]+)\//.exec(name)
+                  if (match && maintainers.has(match[1])) changed.add(match[1])
+                }
+              }
+
+              // Mention each provider's maintainers other than the author and the project maintainers.
+              const join = items => items.length < 3 ? items.join(' and ') : `${items.slice(0, -1).join(', ')}, and ${items.at(-1)}`
+              const lines = []
+              for (const id of [...changed].sort()) {
+                const who = maintainers.get(id).filter(h => h.toLowerCase() !== author && !projectMaintainers.has(h.toLowerCase())).map(h => `@${h}`)
+                if (who.length > 0) lines.push(`${join(who)}, this pull request changes the \`${id}\` provider, which you maintain.`)
+              }
+              if (lines.length === 0) return
+              const body = `${MARKER}\n${lines.join('\n\n')}`
+
+              // One comment: update it when the mentions change, never add another.
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner, repo, issue_number: pr.number, per_page: 100,
+              })
+              const existing = comments.find(c => c.user?.login === 'github-actions[bot]' && c.body?.startsWith(MARKER))
+              if (!existing) {
+                await github.rest.issues.createComment({ owner, repo, issue_number: pr.number, body })
+              } else if (existing.body !== body) {
+                await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body })
+              }
+              }
