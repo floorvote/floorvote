@@ -2,8 +2,7 @@
 //
 // Used by scripts/gen-codeowners.ts (writes the file) and by the drift test
 // beside this file (fails CI when the committed file no longer matches what
-// the providers declare). The pull request workflow that mentions maintainers
-// (.github/workflows/provider-maintainers.yml) reads the committed file.
+// the providers declare).
 
 import type { Provider } from '../../central/src/providers'
 import { STATES } from './state-coverage'

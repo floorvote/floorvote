@@ -174,7 +174,7 @@ Each provider declares who maintains it, as GitHub handles in `coverage.maintain
 
 - The provider table on [Using data directly from legislatures](/setup/legislature-data) lists each provider's maintainers, and the API keys it declares in `coverage.keys`, each with where a deployer gets it.
 - [`.github/CODEOWNERS`](https://github.com/floorvote/floorvote/blob/main/.github/CODEOWNERS) is generated from the declarations (`npm run gen:codeowners`), so GitHub asks a provider's maintainers, and the project maintainer, to review changes to its source directory and its tests. Don't edit that file by hand. A test fails when it is out of date.
-- A pull request from an outside contributor that changes a provider's directory gets one comment mentioning that provider's maintainers, other than the author and the project maintainers (the owners of the `*` line in CODEOWNERS), who merge everything and are never mentioned. A pull request opened by a project maintainer gets no comment. The comment is updated rather than repeated as the branch changes, and a draft waits until it is marked ready for review.
+- When an outside contributor's pull request changes a provider's directory, the project maintainer mentions that provider's maintainers on it.
 
 Maintainers review changes to their provider. The project maintainer merges.
 
