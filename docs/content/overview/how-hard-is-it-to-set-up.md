@@ -1,19 +1,25 @@
 ---
 title: "Setup at a glance: what running FloorVote involves"
-description: "What you need to deploy and operate FloorVote on Cloudflare: accounts, architecture, the three-step setup flow, and ongoing maintenance."
+description: "What you need to deploy and operate FloorVote on Cloudflare: accounts, the three-stage setup, and ongoing maintenance."
 ---
 
 # How hard is it to set up?
 
-Deploying FloorVote is a technical task — you provision Cloudflare resources, configure DNS and secrets, and run deploy scripts from a terminal rather than clicking through a signup form. Unlike traditional self-hosting, though, **there are no Linux servers, Docker containers, or database hosts to manage**: everything runs serverless on your own Cloudflare account.
+Deploying FloorVote is a technical task. You create resources in Cloudflare, set up DNS and secrets, and run setup scripts from a terminal, so it's more involved than signing up for a hosted service. In exchange, **there are no servers, Docker containers, or database hosts to keep running**: everything runs on Cloudflare's managed services, in your own Cloudflare account.
+
+That also means FloorVote needs a Cloudflare account. It can't run on your own server or on another cloud.
 
 ## What you need before starting
 
-- **A Cloudflare account** on the [Workers Paid](https://www.cloudflare.com/plans/developer-platform/) plan ($5/month), with R2 enabled.
-- **A domain you control** to verify as your email sender; email is necessary for several FloorVote features, most importantly magic-link sign-in. Your organization's existing domain works; you can serve the app on a subdomain of it, like `bills.yourdomain.org`.
-- **A LegiScan account** and API key (free tier to start; optional free direct feeds also exist for [select legislatures](/setup/legislature-data)).
-- **AI funding:** either prepaid credits on Cloudflare AI Gateway or a Google AI Studio API key. $10 is a good start; it should be enough for about 2,000 bill summaries.
-- **A machine with Node.js 22+ and a terminal** (macOS, Linux, or WSL).
+In short:
+
+- **A Cloudflare account** on the [Workers Paid](https://www.cloudflare.com/plans/developer-platform/) plan ($5/month), with R2 turned on.
+- **A domain you control**, so FloorVote can send sign-in links and digests from it. Your organization's existing domain works, and the app can live on a subdomain of it, like `bills.yourdomain.org`.
+- **A LegiScan account** and API key (free tier to start; some legislatures can also be read [directly](/setup/legislature-data)).
+- **A way to pay for AI summaries:** prepaid Cloudflare AI Gateway credits or a Google AI Studio API key. $10 is a good start; it should be enough for about 2,000 bill summaries.
+- **A computer with a terminal, Git, and Node.js 22 or newer** (macOS, Linux, or Windows with WSL).
+
+The setup guide's [checklist](/setup/#before-you-start-what-to-gather) has the complete list, with how to get each item.
 
 ## What setup looks like
 
@@ -25,8 +31,8 @@ flowchart LR
   S2 --> S3["3. Configure in browser\n(keywords, AI, invite team)"]
 ```
 
-1. **Deploy the central service (one time):** Create a D1 database, R2 bucket, and queue on Cloudflare, configure `central/wrangler.toml`, set your LegiScan key and admin secret, and run `npm run deploy:central`. See [Central service setup](/setup/).
-2. **Add a team workspace:** Create a Cloudflare AI Gateway once, then run `./scripts/new-instance.sh`. The script provisions the team's database, queue, and optional attachments bucket, writes its config block, deploys the Worker, binds it to central, creates the founding owner, and runs an end-to-end verification check (`scripts/verify-instance.sh`). See [Adding a team](/setup/tenants).
+1. **Deploy the central service (one time):** Create a database, a storage bucket, and a queue in Cloudflare, fill in one config file, store your LegiScan key and an admin password, and run one deploy command. See [Set up FloorVote](/setup/).
+2. **Add a team workspace:** Create a Cloudflare AI Gateway once, then run `./scripts/new-instance.sh`. The script creates the team's database and queue, deploys its site, connects it to the central service, creates the first admin account, and checks that bills and email reach it. See [Adding a team](/setup/tenants).
 3. **Configure in the browser:** Open the team's URL, sign in with a magic link, optionally seed historical bills for the active session, set your keywords and AI instructions, and invite your members.
 
 ## Ongoing operations
