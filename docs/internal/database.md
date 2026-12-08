@@ -1,0 +1,35 @@
+# Database and migrations
+
+How the tenant and central D1 schemas change, and the traps in writing a migration. `AGENTS.md` lists the short rules; this page holds the detail behind them.
+
+## Where things live
+
+Tenant migrations: `api/migrations/`. Central migrations: `central/migrations/`. Schema source of truth: `api/src/db/schema.ts` (tenant), `central/src/db/schema.ts` (central).
+
+Always add new migration files. Never edit existing ones.
+
+```bash
+# Tenant
+cd api && npm run migrate:local    # local D1
+cd api && npm run migrate:remote   # production D1
+
+# Central
+cd central && npm run migrate:local
+cd central && npm run migrate:remote
+```
+
+## Semicolons in SQL comments
+
+Keep `;` out of SQL comments in `api/migrations/`. The api test helper (`parseMigration` in `api/test/helpers.ts`) splits a file on `;` before it strips comments, so the words after the semicolon run as SQL. Every test that calls `applyMigrations()` then fails with a syntax error that points at the prose, not the cause. A period or an em dash does the same job.
+
+## Migrations with triggers
+
+A migration with a trigger (0103 is the first) registers in `applyMigrations` through `splitStatements`, not `parseMigration`, which would split the trigger's body apart. Wrangler ends a `CREATE TRIGGER` at the first `END` that follows a `;` and is followed by `;` (whitespace between, any case), and `splitStatements` follows the same rule. A migration that rebuilds `bills` must keep 0113's six group-tags triggers (which replaced 0106's, which replaced 0103's) and `idx_bills_group_tags`: drop the three on `bill_texts` (`bill_texts_group_tags_insert`, `_update`, `_delete`, whose bodies read `bills`, so the rename that puts the new table in place would fail on them) before the rename, then recreate all six, those three and `bills_group_tags_insert`, `_update`, `_delete`, and nothing may write `bills` with `INSERT OR REPLACE`, which skips the delete trigger and leaves a stale group tag that matches. Migration 0126's `group_subjects` triggers (#1030) follow the same rule: `bills_group_subjects_update` and `_delete` on `bills` go with the rebuild and are recreated after it, and the three on `bill_subjects` (`bill_subjects_group_subjects_insert`, `_delete`, and `_update`) read `bills`, so a rebuild of `bills` drops them before the rename and recreates them after, and a rebuild of `bill_subjects` itself drops and recreates those three too. The table itself is kept by those four triggers and nothing else writes it, and an `INSERT OR REPLACE` into `bills` would leave it stale too.
+
+## Numbers and names a downstream fork owns
+
+A downstream fork applied its own migrations in production, and moving it onto upstream depends on these staying free (`docs/internal/fork-upgrade.md`):
+
+- Central 0022, 0023, and 0024 and tenant 0071, 0072, and 0074 are reserved forever. Skip them.
+- Numbers 0900 and up, in both folders, are left for fork-only migrations (`0900_oca_*`). Upstream never uses them.
+- Upstream never creates, alters, or drops the fork's tables and columns, and never assumes they exist or don't. Central: `council_events`, `council_committees`, `council_directory`, `council_committee_history`, `council_changes`, and `people.term_start`, `people.term_end`, and `people.seated`. Tenant: `deep_analyses`, `team_links`, `crm_people`, `crm_contacts`, and `crm_followups`. Pick other names, and never `INSERT … SELECT` from a table that may not exist.

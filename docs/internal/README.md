@@ -1,6 +1,8 @@
 # FloorVote internal docs
 
-These pages are **not** part of the published docs site (`floorvote.org/docs`). They live in the repository for contributors and feature-adding coding agents, and hold the technical depth that's too detailed for the public pages.
+These pages are **not** part of the published docs site (`floorvote.org/docs`). They live in the repository for maintainers and coding agents alike, and hold the technical depth that's too detailed for the public pages. Write them for a person; `AGENTS.md` points agents at the page for each area.
+
+Where other material lives: `AGENTS.md` and `docs/agents/` are for coding agents only, and `README.md` and `docs/content/` are for people evaluating, hosting, or contributing to FloorVote. The "Where instructions live" section of `AGENTS.md` has the full split.
 
 Rule: relocate technical depth here — don't delete it.
 
@@ -15,6 +17,8 @@ The two interactive HTML companions are the exception: GitHub renders `.html` as
 | `calendar.md` | ICS calendar feed capability-URL security model. |
 | `turnstile.md` | Turnstile and login rate-limiting internals. |
 | `dates.md` | Date and time storage and display convention. |
+| `database.md` | Migrations: where they live, the `;`-in-comments and trigger traps, and the numbers and tables a downstream fork owns. |
+| `configuration.md` | Every tenant and central secret and var, and what each is for. |
 | `domains-and-email.md` | `APP_DOMAINS` / `EMAIL_FROM` nuance (CORS, cookie scope, domain migration). |
 | `tenant-automation.md` | What can and can't be scripted when adding a tenant (agent-facing), and how `verify-instance.sh` checks a new instance. |
 | `legiscan-member-votes.md` | Weekly per-member votes from LegiScan's bulk datasets, and backfilling older sessions. |
