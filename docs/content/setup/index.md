@@ -30,22 +30,6 @@ flowchart TB
 - **The central service** downloads bill data from LegiScan (and from any legislature feeds you turn on), stores the bill text, and sends each team the bills that match its keywords. One central service can feed any number of teams.
 - **Each team instance** has its own database, members, votes, comments, and AI instructions, and serves the web app your members use. The code and these docs call a team instance a *tenant*.
 
-## Words you'll see
-
-You don't need to know these tools already; this table says what each one does here.
-
-| Term | What it is |
-|---|---|
-| **Terminal** | The app where you type commands. On macOS it's called Terminal. On Windows, install [WSL](https://learn.microsoft.com/windows/wsl/install) and use its Ubuntu terminal. Every command in a gray box below goes here. |
-| **Git** | Downloads FloorVote's code, and later its updates. |
-| **Node.js** | Runs JavaScript programs on your computer. FloorVote's setup tools are written in JavaScript and need Node.js 22 or newer. |
-| **npm** | The package installer that comes with Node.js. `npm ci` downloads the exact library versions FloorVote is tested with. |
-| **npx** | Also comes with Node.js. It runs a tool that `npm ci` installed inside the project, so `npx wrangler` runs the project's copy of Wrangler. |
-| **Wrangler** | Cloudflare's command-line tool. It creates databases and queues in your account and uploads FloorVote to Cloudflare. You don't install it separately: `npm ci` installs it. |
-| **Worker** | A program that runs on Cloudflare's servers. FloorVote is one Worker for the central service plus one per team. |
-| **D1, R2, Queues** | Cloudflare's database (D1, which is SQLite), file storage (R2), and message queues (Queues, which pass bills from the central service to each team). |
-| **Secret** | A password or key stored in Cloudflare, out of your code. You set secrets with `npx wrangler secret put`, which asks you to paste the value. |
-
 ## Before you start: what to gather
 
 This is everything you need for the central service **and** your first team, in one list. Gather it all before Step 1 so you don't have to stop partway.
