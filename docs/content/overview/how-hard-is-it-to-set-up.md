@@ -7,7 +7,7 @@ description: "What you need to deploy and operate FloorVote on Cloudflare: accou
 
 Deploying FloorVote is a technical task. You create resources in Cloudflare, set up DNS and secrets, and run setup scripts from a terminal, so it's more involved than signing up for a hosted service. In exchange, **there are no servers, Docker containers, or database hosts to keep running**: everything runs on Cloudflare's managed services, in your own Cloudflare account.
 
-That also means FloorVote needs Cloudflare. It can't run on your own server today. [Does FloorVote require Cloudflare?](/overview/does-it-need-cloudflare) explains why and what would change that.
+That also means FloorVote needs a Cloudflare account. It can't run on your own server or on another cloud.
 
 ## What you need before starting
 

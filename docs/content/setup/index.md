@@ -13,7 +13,7 @@ Setup happens in three stages:
 2. **[Add a team](/setup/tenants).** You repeat this for each team that will use FloorVote.
 3. **Configure the team in your browser:** keywords, AI instructions, and members. The end of the team page covers this.
 
-If you haven't decided whether FloorVote fits your organization yet, read [How hard is it to set up?](/overview/how-hard-is-it-to-set-up) and [Does FloorVote require Cloudflare?](/overview/does-it-need-cloudflare) first.
+If you haven't decided whether FloorVote fits your organization yet, read [How hard is it to set up?](/overview/how-hard-is-it-to-set-up) first.
 
 ## How the pieces fit together
 

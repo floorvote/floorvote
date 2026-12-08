@@ -38,7 +38,7 @@ See [What can FloorVote do?](https://floorvote.org/docs/overview/what-can-it-do)
 
 ## Requirements
 
-FloorVote runs on [Cloudflare's developer platform](https://developers.cloudflare.com/workers/), deployed into **your own Cloudflare account**. It does not run on a Linux server or in Docker today. [Does FloorVote require Cloudflare?](https://floorvote.org/docs/overview/does-it-need-cloudflare) explains why, which parts are tied to Cloudflare, and what it would take to run elsewhere.
+FloorVote runs on [Cloudflare's developer platform](https://developers.cloudflare.com/workers/), deployed into **your own Cloudflare account**, so there are no servers to keep running. It doesn't run on your own server or on another cloud.
 
 To deploy it you need:
 
@@ -103,7 +103,7 @@ flowchart TB
 | Queues | Cloudflare Queues for bill ingest and delivery to each team |
 | Frontend | React 19, React Router 7, and Vite 8, served as Workers static assets |
 | Email | Cloudflare Email Service or [Resend](https://resend.com), either one first with the other as fallback |
-| AI | Google Gemini 2.5 Flash through Cloudflare AI Gateway ([`api/src/lib/llm.ts`](api/src/lib/llm.ts)) |
+| AI | Google Gemini through Cloudflare AI Gateway ([`api/src/lib/llm.ts`](api/src/lib/llm.ts)). Gemini 2.5 Flash is the default, and each team can [use a different model](https://floorvote.org/docs/setup/operating#choosing-the-analysis-model) |
 | Legislative data | LegiScan, plus opt-in direct providers for DC, Maryland, Virginia, and Congress |
 | Testing | Vitest, with real D1 databases for `api/` and `central/` and jsdom for `web/` |
 
