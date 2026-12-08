@@ -16,7 +16,7 @@ In short:
 - **A Cloudflare account** on the [Workers Paid](https://www.cloudflare.com/plans/developer-platform/) plan ($5/month), with R2 turned on.
 - **A domain you control**, so FloorVote can send sign-in links and digests from it. Your organization's existing domain works, and the app can live on a subdomain of it, like `bills.yourdomain.org`.
 - **A LegiScan account** and API key (free tier to start; some legislatures can also be read [directly](/setup/legislature-data)).
-- **A way to pay for AI summaries:** prepaid Cloudflare AI Gateway credits or a Google AI Studio API key.
+- **A way to pay for AI summaries:** prepaid Cloudflare AI Gateway credits or a Google AI Studio API key. $10 is a good start; it should be enough for about 2,000 bill summaries.
 - **A computer with a terminal, Git, and Node.js 22 or newer** (macOS, Linux, or Windows with WSL).
 
 The setup guide's [checklist](/setup/#before-you-start-what-to-gather) has the complete list, with how to get each item.

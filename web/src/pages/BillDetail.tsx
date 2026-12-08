@@ -1697,8 +1697,10 @@ export function BillDetail() {
       <div style={{ ...CARD, padding: '20px 24px' }}>
         <DismissAnnouncement message={dismissAnnouncement} />
 
-        {/* Chip strip */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: priorityMeta ? 20 : headerCompanions.length > 0 ? 8 : 12 }}>
+        {/* Chip strip. One wrapping line on a desktop. On a phone mobile.css re-flows it by class name into
+            three rows (bill and status with the menu, session and updated, priority), using the two
+            .bill-header-break spans, which a desktop never shows. */}
+        <div className="bill-header-strip" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: priorityMeta ? 20 : headerCompanions.length > 0 ? 8 : 12 }}>
           {/* This page's bill alone: the status, sponsors, and referrals here are its own.
               The group's other bills are on the "Grouped with" line below. */}
           <div data-testid="bill-header-badge" style={{ display: 'contents' }}>
@@ -1718,6 +1720,8 @@ export function BillDetail() {
           {bill.isDraft ? <DraftChip /> : (
             <StatusChip status={decodeStatus(bill.status)} onClick={() => navigate(billsListPath({ status: [bill.status] }))} />
           )}
+          <span aria-hidden="true" className="bill-header-break bill-header-break-1" />
+          <span className="bill-header-meta" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
           {bill.session && (
             <SessionChip
               session={bill.session}
@@ -1732,10 +1736,13 @@ export function BillDetail() {
             lastActionDate={bill.lastActionDate}
             relativeTime={relativeTime}
           />
-          <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+          </span>
+          <span aria-hidden="true" className="bill-header-break bill-header-break-2" />
+          <span className="bill-header-right" style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span className="bill-header-priority-slot" style={{ display: 'flex', alignItems: 'center' }}>
             {isAdmin
               ? (
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', position: 'relative' }}>
+                <div className="bill-header-priority" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', position: 'relative' }}>
                   {(() => {
                     const control = (
                       <CompactPrioritySelect
@@ -1755,7 +1762,7 @@ export function BillDetail() {
                     return isNewMatch ? <HoverTooltip text="New keyword match — set a priority or dismiss">{control}</HoverTooltip> : control
                   })()}
                   {priorityMeta && (
-                    <div title={absoluteTime(priorityMeta.updatedAt)} style={{ ...CHROME_TEXT, marginTop: 3, cursor: 'default', position: 'absolute', top: '100%', left: 0, whiteSpace: 'nowrap' }}>
+                    <div className="bill-header-priority-meta" title={absoluteTime(priorityMeta.updatedAt)} style={{ ...CHROME_TEXT, marginTop: 3, cursor: 'default', position: 'absolute', top: '100%', left: 0, whiteSpace: 'nowrap' }}>
                       Set by {priorityMeta.setByName} · {relativeTime(priorityMeta.updatedAt)}
                     </div>
                   )}
@@ -1763,10 +1770,10 @@ export function BillDetail() {
               )
               : priority
                 ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', position: 'relative' }}>
+                  <div className="bill-header-priority" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', position: 'relative' }}>
                     <PriorityBadge priority={priority} onClick={() => navigate(billsListPath({ priority: [priority] }))} />
                     {priorityMeta && (
-                      <div title={absoluteTime(priorityMeta.updatedAt)} style={{ ...CHROME_TEXT, marginTop: 3, cursor: 'default', position: 'absolute', top: '100%', left: 0, whiteSpace: 'nowrap' }}>
+                      <div className="bill-header-priority-meta" title={absoluteTime(priorityMeta.updatedAt)} style={{ ...CHROME_TEXT, marginTop: 3, cursor: 'default', position: 'absolute', top: '100%', left: 0, whiteSpace: 'nowrap' }}>
                         Set by {priorityMeta.setByName} · {relativeTime(priorityMeta.updatedAt)}
                       </div>
                     )}
@@ -1774,6 +1781,8 @@ export function BillDetail() {
                 )
                 : isNewMatch ? <NewMatchChip /> : null
             }
+            </span>
+            <span className="bill-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {(prevPath || nextPath) && (
               <>
                 <button
@@ -1878,6 +1887,7 @@ export function BillDetail() {
               }
               return menuRows
             })()} />
+            </span>
           </span>
         </div>
 
@@ -2789,17 +2799,19 @@ export function BillDetail() {
             )}
             {bill.tenantSummary && (
               <div style={{ marginBottom: bill.tags.length > 0 ? 10 : 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                {/* One line on a desktop. On a phone mobile.css puts the label and the relevance score on the first
+                    row and "based on" with its chips on the second, by class name. */}
+                <div className="ai-summary-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+                  <div className="ai-summary-header-left" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <span style={SECTION_LABEL}>
                       AI Summary
                     </span>
                     {/* Hidden while a run is in flight: the doc it points at is the
                         previous run's input, so it would be stale mid-regenerate. */}
                     {!regenerating && (analysisText || borrowedFrom) && (
-                          <>
+                          <span className="ai-summary-based-on" style={{ display: 'contents' }}>
                             <span style={{ fontSize: fontSize.sm, fontWeight: fontWeight.semibold, color: color.textMuted, letterSpacing: '0.06em', textTransform: 'uppercase' as const }}>
-                              <span style={{ marginRight: 6, marginLeft: 2 }}>·</span>based on
+                              <span className="ai-summary-dot" style={{ marginRight: 6, marginLeft: 2 }}>·</span>based on
                             </span>
                             {/* A summary from another bill in the group names that bill (#712). Its chip is that bill's version, never the page bill's. */}
                             {borrowedFrom && (
@@ -2828,14 +2840,17 @@ export function BillDetail() {
                                 title="Show this bill text version"
                               />
                             )}
-                          </>
+                          </span>
                         )}
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, ...(regenerating ? DIMMED_WHILE_RUNNING : {}) }}>
+                  <div className="ai-summary-header-right" style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, ...(regenerating ? DIMMED_WHILE_RUNNING : {}) }}>
                     {bill.relevanceScore != null && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        {/* The full label names the org ("Alliance relevance"). A phone has no room for it beside
+                            "AI Summary", so mobile.css swaps in the short one there. */}
                         <span style={SECTION_LABEL}>
-                          {orgRelevanceLabel(config?.orgNoun ?? DEFAULT_ORG_NOUN)}
+                          <span className="relevance-label-full">{orgRelevanceLabel(config?.orgNoun ?? DEFAULT_ORG_NOUN)}</span>
+                          <span className="relevance-label-short">Relevance</span>
                         </span>
                         <RelevanceChip score={bill.relevanceScore} onClick={() => navigate(billsListPath({ minRelevance: bill.relevanceScore }))} />
                       </div>
@@ -3033,12 +3048,12 @@ export function BillDetail() {
               openHint={<span style={{ fontSize: fontSize.xs, color: color.textMuted, fontWeight: fontWeight.normal, letterSpacing: 0, textTransform: 'none' as const }}>most recent first</span>}
             >
               {amendments.map(({ row: a, billNumber, billId }, i) => (
-                <div key={`a-${billNumber ?? ''}-${a.amendmentId}`} data-testid="amendment-row" style={{ display: 'flex', gap: 12, fontSize: fontSize.sm, padding: '6px 0 6px 8px', borderTop: i > 0 ? `1px solid ${color.surfaceMuted}` : undefined, alignItems: 'flex-start' }}>
-                  <div style={{ color: color.textMuted, whiteSpace: 'nowrap', minWidth: 80 }}>
+                <div key={`a-${billNumber ?? ''}-${a.amendmentId}`} data-testid="amendment-row" className="amendment-row" style={{ display: 'flex', gap: 12, fontSize: fontSize.sm, padding: '6px 0 6px 8px', borderTop: i > 0 ? `1px solid ${color.surfaceMuted}` : undefined, alignItems: 'flex-start' }}>
+                  <div className="amendment-row-date" style={{ color: color.textMuted, whiteSpace: 'nowrap', minWidth: 80 }}>
                     <ItemDateText item={a} />
                   </div>
                   {billNumber !== null && (
-                    <span data-testid="amendment-badge" style={{ flexShrink: 0, width: badgeWidth }}>
+                    <span data-testid="amendment-badge" className="amendment-row-badge" style={{ flexShrink: 0, width: badgeWidth }}>
                       {billId && <CompanionBadge billId={billId} billNumber={billNumber} groupBills={bill.groupBills} sentence={companionSentence('amendment', billNumber)} />}
                     </span>
                   )}
@@ -3328,10 +3343,12 @@ export function BillDetail() {
                 <Fragment key={comment.id}>
                 {idx > 0 && <ThreadRule />}
                 <div id={`comment-${comment.id}`} className={newCommentIds.has(comment.id) ? 'comment-new' : ''} style={{ borderRadius: radius.md, boxShadow: flashedCommentId === comment.id ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                  <div className="comment-header" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                     {/* Comment header (name / title / date) — shared with the
-                        @-mention email's card row via COMMENT_STYLE; keep both in sync there. */}
-                    <span data-testid="comment-header-left">
+                        @-mention email's card row via COMMENT_STYLE; keep both in sync there.
+                        On a phone mobile.css gives the name and title one line and the bill badge,
+                        date, and actions the next, by class name. */}
+                    <span data-testid="comment-header-left" className="comment-header-left">
                     <span
                       style={{ fontSize: COMMENT_STYLE.nameSize, fontWeight: COMMENT_STYLE.nameWeight, color: COMMENT_STYLE.nameColor, position: 'relative', cursor: 'default' }}
                       onMouseEnter={() => setHoveredCommentUser(comment.id)}
@@ -3365,14 +3382,14 @@ export function BillDetail() {
                       })()}
                     </span>
                     </span>
-                    <span data-testid="comment-header-right" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span data-testid="comment-header-right" className="comment-header-right" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       {/* A comment posted on a companion in this bill's group: that bill's badge, in the
                           right-hand cluster just before the time so its place does not depend on the name's
                           length. One from a bill no longer in the group links by id. */}
                       {comment.billId && comment.billId !== bill.id && comment.billNumber && (
                         <CompanionBadge billId={comment.billId} billNumber={comment.billNumber} groupBills={bill.groupBills} sentence={companionSentence('comment', comment.billNumber)} />
                       )}
-                      <span title={absoluteTime(comment.createdAt)} style={{ fontSize: COMMENT_STYLE.dateSize, color: COMMENT_STYLE.dateColor, cursor: 'default' }}>{relativeTime(comment.createdAt)}</span>
+                      <span className="comment-header-date" title={absoluteTime(comment.createdAt)} style={{ fontSize: COMMENT_STYLE.dateSize, color: COMMENT_STYLE.dateColor, cursor: 'default' }}>{relativeTime(comment.createdAt)}</span>
                       {(comment.userId === user?.id || user?.role === 'admin' || user?.role === 'owner') && editingCommentId !== comment.id && (
                         <>
                           {comment.userId === user?.id && (

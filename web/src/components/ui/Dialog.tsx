@@ -15,11 +15,13 @@ interface DialogProps {
   /** A class on the card, for a rule inline styles cannot hold (a `vh` value with a `dvh` override). */
   cardClassName?: string
   dismissOnBackdrop?: boolean
+  /** Where the card sits: centered (default), or docked to the bottom edge as a sheet. A sheet sets its own width and corners through cardStyle. */
+  align?: 'center' | 'bottom'
   children: ReactNode
 }
 
 export function Dialog({
-  onClose, label, labelledBy, describedBy, initialFocus = 'first', cardStyle, cardClassName, dismissOnBackdrop = true, children,
+  onClose, label, labelledBy, describedBy, initialFocus = 'first', cardStyle, cardClassName, dismissOnBackdrop = true, align = 'center', children,
 }: DialogProps) {
   const cardRef = useRef<HTMLDivElement>(null)
   useFocusTrap({ active: true, containerRef: cardRef, onEscape: onClose, initialFocus })
@@ -30,7 +32,7 @@ export function Dialog({
       role="presentation"
       onClick={(e) => { if (dismissOnBackdrop && e.target === e.currentTarget) onClose() }}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.3)',
-               display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}
+               display: 'flex', alignItems: align === 'bottom' ? 'flex-end' : 'center', justifyContent: 'center', zIndex: 1000 }}
     >
       <div
         ref={cardRef}

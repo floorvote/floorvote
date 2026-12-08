@@ -126,6 +126,11 @@
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
 }
+/* On a phone the welcome docks to the bottom edge as a sheet: keep its button
+   clear of the home indicator. The inline padding is the fallback. */
+.demo-welcome-sheet .demo-welcome-body {
+  padding-bottom: calc(20px + env(safe-area-inset-bottom));
+}
 
 /* The dated demo's marker: "Demo." and the record sentence are one button that
    reopens the welcome, set as plain text. It underlines on hover, the only sign
@@ -209,6 +214,13 @@ body.nav-pending * { cursor: wait !important; }
   font-size: 14px;
   animation: spin 1.2s linear infinite;
 }
+
+/* The bill header's row breaks and the short relevance label are for phones
+   only: the (max-width: 620px) block below turns them on. */
+.bill-header-break { display: none; }
+.relevance-label-short { display: none; }
+/* With no priority to show, the slot would still take a gap in the header's right-hand cluster. */
+.bill-header-priority-slot:empty { display: none !important; }
 
 .blue-link {
   color: var(--fv-link-blue);
@@ -756,4 +768,116 @@ body.nav-pending * { cursor: wait !important; }
      it on the header/trailing placeholders they'd keep claiming column 1 of
      row 1 and break the two-row stack into three. */
   .tag-table .tag-table-reorder { display: none !important; }
+
+  /* Bill detail lists (Amendments, Actions, Hearings, Documents). Their
+     columns are inline styles sized for a desktop card: on a phone the fixed
+     date, badge, and chip columns leave the content a sliver, or push it off
+     the card. Each row stacks instead: date, bill badge, and chip on one
+     line, the content below at full width. !important because the desktop
+     layout is inline. */
+  .tabular-row {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center !important;
+    gap: 4px 8px !important;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+  }
+  /* A date cell can hold two things (a hearing's time, a roll call's
+     Passed/Failed chip): side by side here, not stacked. */
+  .tabular-row-date {
+    flex-direction: row !important;
+    align-items: center;
+    gap: 8px !important;
+  }
+  .tabular-row-content { flex-basis: 100%; }
+  /* An empty cell keeps the desktop columns aligned. In a wrapping line it
+     would only add a gap. */
+  .tabular-row-badge:empty { display: none !important; }
+  .tabular-row-chip:empty { display: none !important; }
+
+  /* The Amendments list has the same columns in its own markup. */
+  .amendment-row {
+    flex-wrap: wrap;
+    align-items: center !important;
+    gap: 4px 8px !important;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+  }
+  .amendment-row-date { min-width: 0 !important; }
+  .amendment-row-badge { width: auto !important; }
+  .amendment-row-badge:empty { display: none !important; }
+  .amendment-row > a { flex-basis: 100%; }
+
+  /* Bill header chip strip. On a desktop it is one line: bill, status,
+     session, updated, then priority and the menu at the right. A phone has
+     no room, and the line wrapped wherever it happened to break, with "Set
+     by" floating over the row below. Three rows instead, in a set order:
+       1. bill and status, with the bill arrows and menu at the right
+       2. session and "Updated"
+       3. the priority control, with "Set by" beside it
+     The markup's order is unchanged. `order` and the two break spans (each
+     a full-width, zero-height line) place the rows. */
+  .bill-header-strip {
+    row-gap: 6px !important;
+    margin-bottom: 10px !important;
+  }
+  /* Its children (priority, actions) become the strip's own flex items. */
+  .bill-header-right { display: contents !important; }
+  .bill-header-actions { order: 1; margin-left: auto; }
+  .bill-header-break { display: block; flex-basis: 100%; height: 0; }
+  .bill-header-break-1 { order: 2; }
+  .bill-header-meta { order: 3; }
+  /* No session and no update time: the row would be an empty line. */
+  .bill-header-meta:empty { display: none !important; }
+  .bill-header-break-2 { order: 4; }
+  .bill-header-priority-slot { order: 5; min-width: 0; }
+  .bill-header-priority {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px;
+    min-width: 0;
+  }
+  /* In the flow beside the control, and free to wrap under a long name. */
+  .bill-header-priority-meta {
+    position: static !important;
+    margin-top: 0 !important;
+    white-space: normal !important;
+    min-width: 0;
+  }
+
+  /* AI summary heading. On a desktop: "AI Summary · based on [chips]" at the
+     left, the relevance score at the right. On a phone the two halves
+     squeezed each other until the chips wrapped mid-date and the score ran
+     off the box. Two rows instead: the label and the score, then "based on"
+     with its chips. */
+  .ai-summary-header { flex-wrap: wrap; }
+  /* Its children (the label, the based-on group) become the heading's own flex items. */
+  .ai-summary-header-left { display: contents !important; }
+  .ai-summary-header-right { order: 1; margin-left: auto; }
+  .ai-summary-based-on {
+    display: flex !important;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex-basis: 100%;
+    order: 2;
+  }
+  .ai-summary-based-on button { white-space: nowrap; }
+  /* The dot separates "based on" from the label on one line. It opens its own row here. */
+  .ai-summary-dot { display: none; }
+  /* The label with the org's name does not fit beside "AI Summary". */
+  .relevance-label-full { display: none; }
+  .relevance-label-short { display: inline; }
+
+  /* Comment heading. On a desktop: name and title at the left, bill badge,
+     date, and actions at the right. On a phone the right-hand cluster
+     squeezed the title onto a second line and broke the date in two. Two
+     lines instead: name and title, then badge and date with the actions at
+     the right. */
+  .comment-header { flex-wrap: wrap; row-gap: 2px; }
+  .comment-header-left { flex-basis: 100%; }
+  .comment-header-right { flex-basis: 100%; }
+  .comment-header-date { white-space: nowrap; }
+  .comment-header-right > button:first-of-type { margin-left: auto; }
 }

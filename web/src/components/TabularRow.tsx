@@ -5,6 +5,9 @@ import { color, fontSize } from '../styles/tokens'
  * Shared 3-column row (4 with a bill badge, which sits right after the date) used by the Actions, Hearings, and Documents lists on the
  * bill detail page. Column widths are fixed across all three lists so chips and
  * content align both within and across sections.
+ *
+ * At phone width the columns leave the content no room, so `mobile.css` stacks
+ * the row by its class names: date, badge, and chip on one line, content below.
  */
 export const TABULAR_ROW_GRID = '80px 120px 1fr'
 
@@ -73,19 +76,19 @@ export function TabularRow({ date, chip, badge, badgeWidth, content, showTopBord
     alignItems: 'start',
   }
   return (
-    <div data-testid="tabular-row" style={style}>
-      <div style={{ color: color.textMuted, display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+    <div data-testid="tabular-row" className="tabular-row" style={style}>
+      <div className="tabular-row-date" style={{ color: color.textMuted, display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
         {date}
       </div>
       {badge !== undefined && (
-        <div data-testid="tabular-row-badge" style={{ display: 'flex', alignItems: 'flex-start', minWidth: 0 }}>
+        <div data-testid="tabular-row-badge" className="tabular-row-badge" style={{ display: 'flex', alignItems: 'flex-start', minWidth: 0 }}>
           {badge}
         </div>
       )}
-      <div style={{ display: 'flex', alignItems: 'flex-start', minWidth: 0 }}>
+      <div className="tabular-row-chip" style={{ display: 'flex', alignItems: 'flex-start', minWidth: 0 }}>
         {chip}
       </div>
-      <div style={{ minWidth: 0 }}>
+      <div className="tabular-row-content" style={{ minWidth: 0 }}>
         {content}
       </div>
     </div>

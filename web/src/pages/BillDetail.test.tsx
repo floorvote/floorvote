@@ -211,6 +211,36 @@ describe('BillDetail org noun labels', () => {
     expect(await screen.findByText('Association relevance')).toBeInTheDocument()
   })
 
+  it('carries a short relevance label for phones beside the full one, which the stylesheet swaps', async () => {
+    makeMockApiFetch()
+    render(<MemoryRouter><BillDetail /></MemoryRouter>)
+    expect(await screen.findByText('Association relevance')).toHaveClass('relevance-label-full')
+    expect(screen.getByText('Relevance')).toHaveClass('relevance-label-short')
+  })
+
+  it('names the summary heading and its parts for the phone stylesheet', async () => {
+    makeMockApiFetch()
+    render(<MemoryRouter><BillDetail /></MemoryRouter>)
+    const full = await screen.findByText('Association relevance')
+    const header = full.closest('.ai-summary-header') as HTMLElement
+    expect(header).not.toBeNull()
+    expect(header.querySelector('.ai-summary-header-left')).toHaveTextContent('AI Summary')
+    expect(header.querySelector('.ai-summary-header-right')).toContainElement(full)
+  })
+
+  it('names the header strip, its right-hand cluster, and two row breaks for the phone stylesheet', async () => {
+    makeMockApiFetch()
+    render(<MemoryRouter><BillDetail /></MemoryRouter>)
+    const strip = (await screen.findByTestId('bill-header-badge')).parentElement as HTMLElement
+    expect(strip).toHaveClass('bill-header-strip')
+    expect(strip.querySelector('.bill-header-right .bill-header-actions')).not.toBeNull()
+    expect(strip.querySelector('.bill-header-right .bill-header-priority-slot')).not.toBeNull()
+    const breaks = strip.querySelectorAll(':scope > .bill-header-break')
+    expect(Array.from(breaks).map(b => b.className)).toEqual(['bill-header-break bill-header-break-1', 'bill-header-break bill-header-break-2'])
+    // Layout only: nothing for a screen reader.
+    breaks.forEach(b => expect(b).toHaveAttribute('aria-hidden', 'true'))
+  })
+
   it('gives the position badge no hover bubble, which only restated the "position" label', async () => {
     makeMockApiFetch()
     render(<MemoryRouter><BillDetail /></MemoryRouter>)
