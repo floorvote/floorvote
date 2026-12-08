@@ -11,6 +11,8 @@ FloorVote itself is free and open source — there are no license fees or per-se
 
 Cloudflare provides hosting (Workers, D1, R2, Queues), email delivery, and AI routing. You need the [Cloudflare Workers Paid](https://developers.cloudflare.com/workers/platform/pricing/) plan ($5/month), which includes generous usage allowances that cover most small-to-medium deployments.
 
+Cloudflare also has a free plan, but FloorVote can't run on it. The free plan sends email only to addresses you've verified in your own Cloudflare account, and FloorVote has to email your members their sign-in links. Its [usage limits](https://developers.cloudflare.com/workers/platform/limits/#account-plan-limits) also allow only very low activity.
+
 ### Emails
 
 Your Cloudflare Workers Paid account includes [3,000 emails per month](https://developers.cloudflare.com/email-service/platform/pricing/), and then $0.35 per 1,000 additional emails. You also need a domain you control to verify as your email sender (your organization's existing domain works; otherwise a domain costs around $10/year).
