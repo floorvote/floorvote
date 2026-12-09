@@ -43,7 +43,7 @@ describe('a demo reset over bills stored under the neutral handle', () => {
         if (prop === 'prepare') {
           return (sql: string) => {
             const stmt = target.prepare(sql)
-            if (!/UPDATE bills SET priority = NULL WHERE external_id NOT IN/.test(sql)) return stmt
+            if (!/UPDATE bills SET priority = NULL WHERE .*external_id NOT IN/.test(sql)) return stmt
             return new Proxy(stmt, { get(t, p) { return p === 'bind' ? (...v: unknown[]) => { binds.push(v.length); return t.bind(...v) } : Reflect.get(t, p, t) } })
           }
         }
