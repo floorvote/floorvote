@@ -66,11 +66,12 @@ function shedDetail(err: unknown): { status?: number; detail?: string } {
 /**
  * Record a shed on the bill itself, so exhausting the retry budget is visible.
  *
- * A shed throws before the upsert, so it writes no bill row at all. That makes a
- * dead-lettered bill indistinguishable from one that was never queued: the table
- * looks untouched, no bill records a reason, and the only trace is a log line on
- * a queue-consumer invocation, which `wrangler tail` does not surface. A 116-bill
- * reprocess lost 56 bills that way without anything in the database changing.
+ * A shed on a bill the instance holds throws before the upsert, so it writes
+ * nothing to the row. Unrecorded, a dead-lettered bill is indistinguishable
+ * from one that was never queued: the table looks untouched, no bill records a
+ * reason, and the only trace is a log line on a queue-consumer invocation, which
+ * `wrangler tail` does not surface. A 116-bill reprocess lost 56 bills that way
+ * without anything in the database changing.
  *
  * Writing on EVERY shed rather than only the last one is deliberate. A consumer
  * cannot see its own `max_retries` — it is wrangler config, and it varies per
@@ -81,11 +82,9 @@ function shedDetail(err: unknown): { status?: number; detail?: string } {
  * This is bookkeeping, not control flow: a failure here must never interfere with
  * the retry it is describing.
  *
- * LIMITATION: a shed throws before the upsert, so a bill with no row yet — a
- * first-time match that sheds on its very first analysis — has nothing to write
- * to, and the update matches zero rows. Those are still only visible in the logs.
- * The case this covers is the reprocess of bills that already exist, which is
- * where bills were actually being lost.
+ * A bill with no row yet (a first-time match that sheds on its very first
+ * analysis) is stored, unanalyzed, before its shed is thrown (applyCentralBill,
+ * #1189), so this finds a row for it too.
  */
 /**
  * How long to hold a shed message before redelivering it.
@@ -766,6 +765,12 @@ async function applyCentralBill(
   // Transient failure text, recorded so a bill that failed is distinguishable
   // from one never attempted. Truncated — this is a diagnostic breadcrumb, not a log.
   let aiError: string | null = null
+  // A shed on a bill this instance holds no row for (#1189). A shed retries the delivery, and only
+  // a row can carry the record of it (recordShedAttempt) that the hourly heal retries once the
+  // queue gives up. So the bill is first stored below as a transient failure stores it: matched,
+  // with its source, unanalyzed, and with no text hash to dedup on. The shed is thrown after that
+  // commit. The new-match flag and its feed event still wait for the analysis.
+  let shedAfterCommit: AiShedError | null = null
   if (shouldRunAi && !aiDedup) {
     const { aiContext, relevanceQuestion, taxonomy } = await loadAnalysisInputs(db)
     const { billText, billPdfBase64, hasFullText, textDocId, textHash } = await loadBillTextForAi(env, msg.billId, centralBill)
@@ -797,19 +802,24 @@ async function applyCentralBill(
           } catch (retryErr) {
             if (isGeminiShed(retryErr)) {
               const shed = shedDetail(retryErr)
-              throw new AiShedError(0, shed.status, shed.detail)
-            }
-            aiSkipReason = classifyAiError(retryErr)
-            if (aiSkipReason) {
-              console.warn(`[processor] AI permanently skipped for ${centralBill.number}: ${aiSkipReason}`)
+              shedAfterCommit = new AiShedError(0, shed.status, shed.detail)
+              if (existing) throw shedAfterCommit
+              aiError = `AI provider shed (status ${shed.status ?? 'unknown'}); will retry`
             } else {
-              aiError = String(retryErr).slice(0, 300)
-              console.error(`AI processing failed for ${centralBill.number}:`, retryErr)
+              aiSkipReason = classifyAiError(retryErr)
+              if (aiSkipReason) {
+                console.warn(`[processor] AI permanently skipped for ${centralBill.number}: ${aiSkipReason}`)
+              } else {
+                aiError = String(retryErr).slice(0, 300)
+                console.error(`AI processing failed for ${centralBill.number}:`, retryErr)
+              }
             }
           }
         } else {
           const shed = shedDetail(err)
-          throw new AiShedError(60, shed.status, shed.detail)
+          shedAfterCommit = new AiShedError(60, shed.status, shed.detail)
+          if (existing) throw shedAfterCommit
+          aiError = `AI provider shed (status ${shed.status ?? 'unknown'}); will retry`
         }
       } else {
         aiSkipReason = classifyAiError(err)
@@ -1094,6 +1104,10 @@ async function applyCentralBill(
   if (msg.calendar && (derivedMatchType !== null || existing?.priority != null || existing?.groupKey != null)) {
     await reconcileCalendar(db, env, billInternalId, msg, isNew, now)
   }
+
+  // A new bill's shed, now that the bill and its hearings are stored: the retry finds the row, so
+  // it announces nothing a first delivery would not have.
+  if (shedAfterCommit) throw shedAfterCommit
 }
 
 /**
