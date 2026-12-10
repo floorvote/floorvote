@@ -52,8 +52,9 @@ function keysOf(provider: Provider): string {
     .join('<br>')
 }
 
-/** What a bill no team tracks holds: everything when the provider ingests every bill (`ingestAll`), else what the list gives. */
-const untrackedOf = (provider: Provider) => provider.ingestAll ? 'Full data' : 'Status and latest action'
+/** The star on a provider that fully ingests only tracked bills (no `ingestAll`), and the note under the table that explains it. */
+const starOf = (provider: Provider) => provider.ingestAll ? '' : '\\*'
+export const STAR_NOTE = '\\* For bills no team tracks, this provider keeps only the status and latest action. A provider with no star keeps every bill\'s history, sponsors, votes, and text.'
 
 /**
  * How often a session with default hours syncs: the provider's full passes, and for one that lists change hashes
@@ -69,18 +70,19 @@ function syncsOf(provider: Provider): string {
 /** The table's Markdown, LegiScan first. */
 export function renderProviderTable(providers: readonly Provider[]): string {
   const row = (p: Provider, states: string) =>
-    `| ${p.displayName} | [\`${p.id}\`](${providerSourceUrl(p.id)}) | ${states} | ${keysOf(p)} | ${untrackedOf(p)} | ${syncsOf(p)} | ${p.coverage.maintainers.map(handleLink).join(', ')} |`
+    `| ${p.displayName}${starOf(p)} | [\`${p.id}\`](${providerSourceUrl(p.id)}) | ${states} | ${keysOf(p)} | ${syncsOf(p)} | ${p.coverage.maintainers.map(handleLink).join(', ')} |`
   const direct = providers.filter(p => p.states)
   const federal = direct.filter(p => p.states!.includes('US'))
   const states = direct
     .filter(p => !p.states!.includes('US'))
     .sort((a, b) => statesOf(a).localeCompare(statesOf(b)))
   return [
-    '| Provider | ID | Covers | API key | Bills no team tracks | Syncs | Maintainers |',
-    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| Provider | ID | Covers | API key | Syncs | Maintainers |',
+    '| --- | --- | --- | --- | --- | --- |',
     ...providers.filter(p => !p.states).map(p => row(p, ALL_COVERAGE)),
     ...federal.map(p => row(p, statesOf(p))),
     ...states.map(p => row(p, statesOf(p))),
+    ...(providers.some(p => starOf(p)) ? ['', STAR_NOTE] : []),
   ].join('\n')
 }
 
