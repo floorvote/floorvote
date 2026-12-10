@@ -3,3 +3,12 @@
 Releases are published as GitHub Releases (the first is `v2026.10.0`), and the repository holds no release notes file. This page holds the draft entries for the next release, so they're reviewed with the code that earns them. When the release is cut, paste the entries into the release body and clear this page.
 
 Keep each entry to what a deployer or an admin needs: what changed, what to do, and anything that moves. Name no instance or tenant.
+
+## Every Congress bill fully ingested
+
+If Congress syncs from GovInfo, every Congress bill now gets a full ingest whether or not it matches an instance's keywords, as Maryland, Virginia, and DC bills already do, so instances covering Congress receive every bill's history, sponsors, votes, and texts. Analysis is unchanged: AI still runs only on keyword and manual matches, and untracked bills send members no notifications. A central whose Congress is still on LegiScan sees no change.
+
+- **Bind `GOVINFO_INGESTOR_QUEUE` before upgrading.** Without it, the backfill below goes to the shared ingest queue, up to 2,000 ingests a pass, and every instance's LegiScan bills wait behind it. Create the queue (`wrangler queues create central-govinfo-ingestor`), uncomment its producer and consumer in `central/wrangler.toml` as in `wrangler.example.toml`, with `max_concurrency = 1`, and deploy central.
+- **A backfill over about four days.** The bills GovInfo hasn't fully ingested, including every untracked bill the cutover moved from LegiScan (about 20,000 for the 119th Congress), are queued at most 2,000 a pass, counting the ones still waiting in the queue. GovInfo passes three times a day (5, 13, and 23 ET), so expect GovInfo's ingest queue, and each covering instance's queue, to stay busy for about four days.
+- **A cutover of another state paces its untracked bills too.** Moving Maryland, Virginia, or DC to its own provider used to queue every untracked moved bill's first ingest in the cutover's first pass. They now take their turn from the provider's per-pass budget (500 for Maryland and Virginia, 200 for DC), and each gets a status stub while it waits. Tracked bills are still queued at once.
+- **More storage.** Central's D1 grows by about 45 to 90 MB, and its R2 by about 2.6 to 5.8 GB of bill PDFs, for the 119th Congress. GovInfo spends no LegiScan calls.

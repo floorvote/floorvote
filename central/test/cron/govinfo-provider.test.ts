@@ -184,9 +184,13 @@ describe('Congress from GovInfo Bill Status', () => {
     // One download of each type's zip, and its listing (#616), and nothing else.
     expect(calls.filter(c => ZIP_URL.test(c.url)).map(c => [c.method, c.url])).toEqual(BILL_TYPES.map(t => ['GET', zipUrl(t)]))
     expect(calls.filter(c => LISTING_URL.test(c.url)).map(c => [c.method, c.url])).toEqual(BILL_TYPES.map(t => ['GET', listingUrl(t)]))
-    // The one bill the instance's keyword matches is then read from its own file (#617), and nothing else is asked of GovInfo.
-    expect(calls.filter(c => !ZIP_URL.test(c.url) && !LISTING_URL.test(c.url) && !PDF_URL.test(c.url) && !XML_URL.test(c.url)).map(c => c.url))
-      .toEqual([HR3132_FILE])
+    // Each bill is then read from its own file (#617), since GovInfo full-ingests every bill (#836): first the one
+    // the instance's keyword matches, then the rest. Nothing else is asked of GovInfo (the House's roll calls the
+    // files link come from the House Clerk).
+    const others = calls.filter(c => !ZIP_URL.test(c.url) && !LISTING_URL.test(c.url) && !PDF_URL.test(c.url) && !XML_URL.test(c.url)).map(c => c.url)
+    expect(others[0]).toBe(HR3132_FILE)
+    const fileOf = (name: string) => `https://www.govinfo.gov/bulkdata/BILLSTATUS/119/${name.replace(/\d+$/, '')}/BILLSTATUS-119${name}.xml`
+    expect(others.filter(u => !u.startsWith('https://clerk.house.gov/')).sort()).toEqual(BILLS.map(([name]) => fileOf(name)).sort())
     // Each text version's XML is asked for beside its PDF (#1101), and for no other package.
     const pkgs = (re: RegExp) => calls.map(c => re.exec(c.url)?.[1]).filter((p): p is string => !!p).sort()
     expect(pkgs(XML_URL)).toEqual(pkgs(PDF_URL))
@@ -231,14 +235,16 @@ describe('Congress from GovInfo Bill Status', () => {
     expect(labels.billTypes.map((t: any) => t.value).sort()).toEqual(['B', 'CR', 'JR', 'R'])
   })
 
-  it('sends a matching instance its matched bills as full notifications, and the rest as monitor stubs', async () => {
+  it('sends a matching instance its matched bill first, and every other bill from its first full ingest, with no monitor stubs (#836)', async () => {
     await claim()
     const { run } = await syncAndIngest()
     const hb3132 = await billId('HB3132')
-    expect(queuedIds(run)).toEqual([hb3132])
+    expect(queuedIds(run)[0]).toBe(hb3132)
+    expect(queuedIds(run)).toHaveLength(BILLS.length)
     const sent = sentToTenant(run)
-    expect(sent.filter((m: any) => !m.stubOnly).map((m: any) => m.billId)).toEqual([toLegacyHandle(hb3132)])
-    expect(sent.filter((m: any) => m.stubOnly)).toHaveLength(BILLS.length - 1)
+    expect(sent.filter((m: any) => m.stubOnly)).toEqual([])
+    expect(sent.find((m: any) => m.billId === toLegacyHandle(hb3132))).toMatchObject({ matchType: 'keyword' })
+    expect(new Set(sent.map((m: any) => m.billId)).size).toBe(BILLS.length)
   })
 
   it('serves a matched bill\'s title, official title as its description, status date, and latest action', async () => {
@@ -1016,12 +1022,16 @@ describe('between full reads (#616)', () => {
     const before = await everyBill()
     change('hr7895', becomesLaw)
     change('s4126', goesToCommittee)
-    const reports = await sync()
+    const run = makeRun()
+    const reports = await sync(run)
     // Eight listings, asked for as JSON, then the two files, and no zip.
     expect(listingCalls()).toEqual(allListings)
     expect(calls.filter(isFile).map(fileName).sort()).toEqual([file('hr7895'), file('s4126')].sort())
     expect(calls).toHaveLength(BILL_TYPES.length + 2)
     expect(reports).toEqual([expect.objectContaining({ records: BILLS.length })])
+    // GovInfo full-ingests every changed bill (#836), so the pass queues just the two, and their ingests serve the new status.
+    expect(queuedIds(run).sort()).toEqual([await billId('HB7895'), await billId('SB4126')].sort())
+    await seam.ingest(queuedIds(run), run)
     expect(await bill('HB7895')).toMatchObject({ status: 'Became law' })
     expect(await bill('SB4126')).toMatchObject({ status: 'In committee' })
     for (const [, number] of BILLS) {

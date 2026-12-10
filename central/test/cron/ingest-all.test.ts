@@ -425,6 +425,33 @@ describe('migration 0049', () => {
   })
 })
 
+describe('untracked bills a cutover moved here (#836)', () => {
+  /** As a cutover leaves the provider's bills: carried from LegiScan, each holding LegiScan's detail. */
+  const carryAll = () => env.DB.prepare(`UPDATE bills SET carried_from = 'legiscan' WHERE provider = 'example'`).run()
+
+  it('take their first ingests from perPass, the ones LegiScan fully ingested too', async () => {
+    feed([1, 2, 3].map(n => rec(n)))
+    await pass(cheap(10))
+    await carryAll()
+    const { queued, bodies: sent } = await pass(cheap(2), { ingest: false })
+    expect(queued).toHaveLength(2)
+    for (const body of sent) expect(body).toEqual({ billId: body.billId, queuedBy: 'example', firstFullIngest: true })
+  })
+
+  it('leave a bill filed while they wait for their turn a routine match', async () => {
+    const db = drizzle(env.DB, { schema })
+    feed([1, 2, 3].map(n => rec(n)))
+    await pass(cheap(10))
+    await carryAll()
+    await db.insert(schema.keywordRegistry).values({ tenantId: 'team', keyword: 'library' })
+    feed([...[1, 2, 3].map(n => rec(n)), rec(4, 'Library Hours Act of 2026')])
+    const { bodies: sent } = await pass(cheap(10), { ingest: false })
+    const filed = (await db.select().from(schema.bills).where(eq(schema.bills.billNumber, 'B26-0004')).get())!.billId
+    expect(sent.filter(b => b.firstFullIngest)).toHaveLength(3)
+    expect(sent.find(b => b.billId === filed)?.matchProvenance).toEqual({ team: 'routine' })
+  })
+})
+
 describe('perPass', () => {
   it('is one budget across all of a provider\'s sessions in a pass', async () => {
     feed([
@@ -438,8 +465,8 @@ describe('perPass', () => {
 })
 
 describe('the providers that declare ingestAll', () => {
-  it('are Maryland and Virginia at 500 a pass and DC at 200, and LegiScan declares nothing', () => {
+  it('are Maryland and Virginia at 500 a pass, DC at 200, and Congress at 2,000, and LegiScan declares nothing', () => {
     const declared = Object.fromEntries(PROVIDERS.filter(p => p.ingestAll).map(p => [p.id, p.ingestAll!.perPass]))
-    expect(declared).toEqual({ mga: 500, lis: 500, lims: 200 })
+    expect(declared).toEqual({ mga: 500, lis: 500, lims: 200, govinfo: 2000 })
   })
 })

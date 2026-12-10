@@ -264,15 +264,15 @@ describe('loadStateRows: after a cutover', () => {
     expect((await rowFor('RI')).waitingFirstIngest).toBe(1)
   })
 
-  // #1082: a provider that doesn't full-ingest every bill (GovInfo, LegiScan)
-  // gives a moved bill its first ingest only once an instance tracks it, so an
-  // untracked one, sent its stub, waits for nothing.
+  // #1082: a provider that doesn't full-ingest every bill (LegiScan, after an
+  // undo) gives a moved bill its first ingest only once an instance tracks it,
+  // so an untracked one, sent its stub, waits for nothing.
   it('leaves out an untracked moved bill of a provider that first-ingests only tracked ones', async () => {
-    await owner('US', 'govinfo')
+    await owner('US', 'legiscan')
     await tenant('a', ['US'])
-    await session(1, 'US', { provider: 'govinfo' })
+    await session(1, 'US', { provider: 'legiscan' })
     const bill = (billId: number) =>
-      ({ billId, sessionId: 1, state: 'US', stateId: 1, billNumber: `HB${billId}`, changeHash: 'h', title: 't', provider: 'govinfo', carriedFrom: 'legiscan' }) as any
+      ({ billId, sessionId: 1, state: 'US', stateId: 1, billNumber: `HB${billId}`, changeHash: 'h', title: 't', provider: 'legiscan', carriedFrom: 'govinfo' }) as any
     await db().insert(schema.bills).values([bill(1), bill(2)])
     await db().insert(schema.bills).values([bill(3)])
     await db().insert(schema.billTenants).values([

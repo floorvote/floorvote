@@ -163,9 +163,10 @@ export async function loadStateRows(db: Db, env: Env, now: Date = new Date()): P
   const syncHealth = await loadStateSyncHealth(db, now.getTime())
 
   // Moved bills, and how many of them an instance tracks: an owner that
-  // full-ingests every bill (`ingestAll`) queues each one's first ingest, and
-  // any other (GovInfo, LegiScan) only a tracked one's (cron/sync.ts), so an
-  // untracked one, sent its stub, waits for nothing until an instance tracks it.
+  // full-ingests every bill (`ingestAll`) queues each one's first ingest in
+  // its turn, and any other (LegiScan, after an undo) only a tracked one's
+  // (cron/sync.ts), so an untracked one, sent its stub, waits for nothing
+  // until an instance tracks it.
   const waiting = new Map((await db.select({
     state: bills.state,
     n: sql<number>`COUNT(*)`,

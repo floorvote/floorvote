@@ -4,14 +4,16 @@ import { drizzle } from 'drizzle-orm/d1'
 import * as schema from '../../src/db/schema'
 
 // A cutover of Congress from LegiScan to GovInfo, for its first ingests
-// (#1082). The first pass after a cutover used to queue a full GovInfo ingest
-// for every moved bill, tracked or not, on the queue LegiScan shares, since
-// GovInfo declared none of its own: tens of thousands of ingests that every
-// instance's LegiScan work waited behind. Now GovInfo has its own queue
-// (GOVINFO_INGESTOR_QUEUE, the shared one when unbound), and only a moved bill
-// an instance tracks, or one in a companion group with a tracked bill, gets a
-// first ingest. Every other moved bill gets a stub, and isn't queued again.
-// Recorded GovInfo files go in, with the network stubbed at fetch.
+// (#1082, #836). The first pass after a cutover once queued a full GovInfo
+// ingest for every moved bill, tracked or not, on the queue LegiScan shares:
+// tens of thousands of ingests that every instance's LegiScan work waited
+// behind. GovInfo has its own queue (GOVINFO_INGESTOR_QUEUE, the shared one
+// when unbound). A moved bill an instance tracks, or one in a companion group
+// with a tracked bill, gets its first ingest at once. GovInfo declares
+// ingestAll (#836), so every other moved bill gets its first ingest in its
+// turn, from the per-pass budget bills new to central share, and a stub while
+// it waits for one. Recorded GovInfo files go in, with the network stubbed at
+// fetch.
 vi.mock('../../src/lib/rateLimitedFetch', () => import('../helpers/unpacedFetch'))
 vi.mock('../../src/lib/sync-schedule', async () => {
   const actual = await vi.importActual<typeof import('../../src/lib/sync-schedule')>('../../src/lib/sync-schedule')
@@ -144,27 +146,38 @@ const queuedAnywhere = (run: GovRun): number[] => [...ingestIds(run.own), ...ing
 const carriedFrom = async (billId: number) =>
   (await env.DB.prepare('SELECT carried_from FROM bills WHERE bill_id = ?').bind(billId).first<any>())?.carried_from ?? null
 
+/** GovInfo's declared ingestAll, put back after a test that changes it. */
+const declaredIngestAll = govinfo.ingestAll
+/** Sets GovInfo's ingestAll for one test: a smaller budget, or none (undefined), as it was before #836. */
+const setIngestAll = (value: { perPass: number } | undefined) => {
+  (govinfo as { ingestAll?: { perPass: number } }).ingestAll = value
+}
+
 describe('the first pass after a cutover to GovInfo', () => {
   it('moves all seven bills', async () => {
     const body = await cutover(makeRun())
     expect(body.bills.matched).toBe(7)
   })
 
-  it('queues a first ingest only for the tracked bills and the companion grouped with one, and stubs the rest', async () => {
+  it('queues a first ingest for every moved bill within the budget, the untracked ones quiet and behind the tracked bills, and stubs none', async () => {
     const run = makeRun()
     await cutover(run)
-    expect(queuedAnywhere(run).sort()).toEqual([...TRACKED, ...GROUPED].sort())
+    const order = queuedAnywhere(run)
+    expect(order).toEqual(expect.arrayContaining([...TRACKED, ...GROUPED, ...UNTRACKED]))
+    const lastMatched = Math.max(...[...TRACKED, ...GROUPED].map(id => order.indexOf(id)))
+    for (const billId of UNTRACKED) {
+      expect(order.indexOf(billId), `bill ${billId}`).toBeGreaterThan(lastMatched)
+      expect(bodies(run.own).find(b => b.billId === billId)).toEqual({ billId, queuedBy: 'govinfo', firstFullIngest: true })
+    }
     const stubs = stubbed(run)
-    for (const billId of UNTRACKED) expect(stubs, `bill ${billId}`).toContain(billId)
-    for (const billId of TRACKED) expect(stubs, `bill ${billId}`).not.toContain(billId)
+    for (const billId of [...TRACKED, ...GROUPED, ...UNTRACKED]) expect(stubs, `bill ${billId}`).not.toContain(billId)
   })
 
-  it('leaves an untracked moved bill waiting for nothing once its stub is sent', async () => {
+  it('counts every moved bill as waiting for its first ingest, untracked ones too', async () => {
     const run = makeRun()
     await cutover(run)
     const us = (await loadStateRows(db(), run.env as any)).find(r => r.state === 'US')!
-    // Only the tracked bills still wait for a first ingest; the untracked ones are settled.
-    expect(us.waitingFirstIngest).toBe(TRACKED.length)
+    expect(us.waitingFirstIngest).toBe(TRACKED.length + GROUPED.length + UNTRACKED.length)
   })
 
   it('queues none of the untracked moved bills on a second pass, and sends them no second stub', async () => {
@@ -220,6 +233,13 @@ describe('a cutover\'s first pass reads a moved bill\'s relationships with the p
   // and an untracked identical companion was sent a stub carrying a status the
   // cutover moved: a bill_updated on the instance, and its identical links
   // re-synced as related and deleted.
+  //
+  // Since GovInfo declares ingestAll (#836), every moved bill gets a full
+  // ingest whether or not it is a companion, which would hide what these tests
+  // check. They run GovInfo without ingestAll, as a provider that stubs bills
+  // nothing tracks (as GovInfo did before #836) still reads companions so.
+  beforeEach(() => setIngestAll(undefined))
+  afterEach(() => setIngestAll(declaredIngestAll))
   it('recognizes the untracked identical companion of a tracked bill, whose labels are LegiScan\'s', async () => {
     const run = makeRun()
     await cutover(run)
@@ -347,6 +367,101 @@ describe('a cutover\'s first pass reads a moved bill\'s relationships with the p
   })
 })
 
+const WITH_FIRST_INGEST = new Set([...TRACKED, ...GROUPED])
+/** The bills a run queued only for their first ingest: everything but the tracked bills and the grouped companion, whose matches queue them. */
+const backfill = (run: GovRun): number[] => queuedAnywhere(run).filter(id => !WITH_FIRST_INGEST.has(id))
+
+describe('GovInfo\'s full ingest of Congress (#836)', () => {
+  afterEach(() => setIngestAll(declaredIngestAll))
+
+  it('declares ingestAll at 2,000 a pass', () => {
+    expect(govinfo.ingestAll).toEqual({ perPass: 2000 })
+  })
+
+  it('keeps the default full-pass hours: an hourly read costs too much for it', () => {
+    expect(govinfo.fullHoursEt).toBeUndefined()
+  })
+
+  it('queues every changed bill it has already fully ingested, untracked too, on GovInfo\'s queue', async () => {
+    await cutover(makeRun())
+    // The bills new to central at the cutover, which nothing tracks, as if their first ingests had landed and GovInfo then changed them.
+    await env.DB.prepare(`UPDATE bills SET texts_fetched_at = datetime('now'), detail_hash = 'gi-v1', change_hash = 'older',
+      first_ingest_queued_at = NULL WHERE state = 'US' AND carried_from IS NULL`).run()
+    const fresh = (await env.DB.prepare(`SELECT bill_id FROM bills WHERE state = 'US' AND change_hash = 'older'`).all<any>()).results.map(r => r.bill_id as number)
+    expect(fresh.length).toBeGreaterThan(0)
+    const next = makeRun()
+    await runSnapshotSync(govinfo, next.env as any, db(), { force: true })
+    expect(ingestIds(next.own)).toEqual(expect.arrayContaining(fresh))
+    expect(stubbed(next).filter(id => fresh.includes(id))).toEqual([])
+    expect(ingestIds(next.ingestor as any)).toEqual([])
+  })
+
+  it('queues at most perPass first ingests a pass, moved bills and bills new to central alike', async () => {
+    setIngestAll({ perPass: 2 })
+    const run = makeRun()
+    await cutover(run)
+    expect(backfill(run)).toHaveLength(2)
+  })
+
+  it('stubs the untracked moved bills a pass doesn\'t queue', async () => {
+    setIngestAll({ perPass: 0 })
+    const run = makeRun()
+    await cutover(run)
+    expect(queuedAnywhere(run).filter(id => UNTRACKED.includes(id))).toEqual([])
+    expect(stubbed(run)).toEqual(expect.arrayContaining(UNTRACKED))
+  })
+
+  it('leaves a moved bill whose first ingest waits in the queue alone on the next pass', async () => {
+    setIngestAll({ perPass: 2000 })
+    const run = makeRun()
+    await cutover(run)
+    expect(backfill(run)).toEqual(expect.arrayContaining(UNTRACKED))
+    const next = makeRun()
+    await runSnapshotSync(govinfo, next.env as any, db(), { force: true })
+    expect(queuedAnywhere(next).filter(id => UNTRACKED.includes(id))).toEqual([])
+    expect(stubbed(next).filter(id => UNTRACKED.includes(id))).toEqual([])
+  })
+
+  it('drains every untracked moved bill over later passes, at most perPass a pass, and tells the instance of no change', async () => {
+    // HB131 holds LegiScan's full ingest: its detail is another provider's, so it still needs GovInfo's first ingest.
+    await env.DB.prepare(`UPDATE bills SET texts_fetched_at = datetime('now'), detail_hash = 'ls-v1' WHERE bill_id = ?`).bind(HB131).run()
+    setIngestAll({ perPass: 3 })
+    const perPass: number[] = []
+    const sent: any[] = []
+    for (let i = 0; i < 30; i++) {
+      const run = makeRun()
+      if (i === 0) await cutover(run)
+      else await runSnapshotSync(govinfo, run.env as any, db(), { force: true })
+      perPass.push(backfill(run).length)
+      await drain(run)
+      sent.push(...seam.sentToTenant(run).filter((m: any) => UNTRACKED.includes(parseHandle(m.billId)!) && !m.stubOnly))
+      const left = await env.DB.prepare(`SELECT COUNT(*) AS n FROM bills WHERE state = 'US' AND carried_from IS NOT NULL`).first<any>()
+      if (left.n === 0) break
+    }
+    expect(Math.max(...perPass)).toBeLessThanOrEqual(3)
+    for (const billId of UNTRACKED) expect(await carriedFrom(billId), `bill ${billId}`).toBeNull()
+    expect(sent.length).toBeGreaterThan(0)
+    for (const m of sent) {
+      expect(m.changes, 'a change record the instance would write a feed event for').toBeUndefined()
+      expect(m.calendar?.changes ?? []).toEqual([])
+    }
+    const logged = await env.DB.prepare(`SELECT COUNT(*) AS n FROM bill_change_log WHERE bill_id IN (${UNTRACKED.join(',')})`).first<any>()
+    expect(logged.n).toBe(0)
+  })
+
+  it('gives a moved bill LegiScan had fully ingested a first ingest the ingestor runs', async () => {
+    await env.DB.prepare(`UPDATE bills SET texts_fetched_at = datetime('now'), detail_hash = 'ls-v1' WHERE bill_id = ?`).bind(HB131).run()
+    const run = makeRun()
+    await cutover(run)
+    const message = bodies(run.own).find(b => b.billId === HB131)
+    expect(message).toMatchObject({ billId: HB131, queuedBy: 'govinfo', firstFullIngest: true })
+    const m = { body: message, ack: vi.fn(), retry: vi.fn() }
+    await processIngestorQueue({ messages: [m] } as any, run.env as any, db())
+    const row = await env.DB.prepare('SELECT detail_hash, change_hash FROM bills WHERE bill_id = ?').bind(HB131).first<any>()
+    expect(row.detail_hash).toBe(row.change_hash)
+  })
+})
+
 describe('GovInfo\'s ingest queue', () => {
   it('takes GovInfo\'s ingests when GOVINFO_INGESTOR_QUEUE is bound, and the shared queue gets none', async () => {
     const run = makeRun()
@@ -358,6 +473,7 @@ describe('GovInfo\'s ingest queue', () => {
   it('falls back to INGESTOR_QUEUE when GOVINFO_INGESTOR_QUEUE is unbound', async () => {
     const run = makeRun({ bound: false })
     await cutover(run)
-    expect(ingestIds(run.ingestor as any).sort()).toEqual([...TRACKED, ...GROUPED].sort())
+    expect(ingestIds(run.ingestor as any)).toEqual(expect.arrayContaining([...TRACKED, ...GROUPED, ...UNTRACKED]))
+    expect(run.own.sendBatch).not.toHaveBeenCalled()
   })
 })

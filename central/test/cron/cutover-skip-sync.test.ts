@@ -269,10 +269,12 @@ describe('a cutover confirmed as before', () => {
     expect(body.sync.passes).toBeDefined()
     expect(body.sync.skipped).toBeUndefined()
     expect(await billCount()).toBe(snapshotSize)
-    // The default first sync queues only tracked moved bills (and their companions) for a first ingest (#1082); untracked ones reach instances as stubs.
-    expect(seam.queuedIds(run)).toEqual(expect.arrayContaining([TRACKED]))
-    expect(seam.queuedIds(run)).not.toEqual(expect.arrayContaining([UNTRACKED_A]))
-    expect(seam.queuedIds(run)).not.toEqual(expect.arrayContaining([UNTRACKED_B]))
+    // The default first sync queues the tracked moved bill for its first ingest, and, since GovInfo declares
+    // ingestAll (#836), the untracked ones for theirs from its per-pass budget, which holds every bill here.
+    const byBill = new Map(seam.queued(run).map(m => [m.billId, m]))
+    expect(byBill.get(TRACKED)).toMatchObject({ queuedBy: 'govinfo' })
+    expect(byBill.get(UNTRACKED_A)).toEqual({ billId: UNTRACKED_A, queuedBy: 'govinfo', firstFullIngest: true })
+    expect(byBill.get(UNTRACKED_B)).toEqual({ billId: UNTRACKED_B, queuedBy: 'govinfo', firstFullIngest: true })
   })
 
   it('leaves the new provider\'s sessions with their sync on', async () => {

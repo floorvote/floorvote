@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
 import { drizzle } from 'drizzle-orm/d1'
 import * as schema from '../../src/db/schema'
 import { clearDb } from '../helpers/migrations'
@@ -520,11 +520,12 @@ describe('a cutover', () => {
     ])
 
     // LIMS's first pass ran at once: it queued the moved tracked bill under the
-    // id instances hold, and gave the monitored one LIMS's status.
+    // id instances hold, and the monitored one for its first full ingest from
+    // LIMS's budget (#836), which sends it in place of a stub.
     expect(queued(run.limsQueue).map(b => b.billId)).toContain(B0400)
     expect(queued(run.limsQueue).map(b => b.billId)).not.toContain(limsBillId('B26-0400'))
-    const stub = sentToTenant(run).find((m: any) => m.billId === toLegacyHandle(B0001))
-    expect(stub).toMatchObject({ stubOnly: true })
+    expect(queued(run.limsQueue)).toContainEqual({ billId: B0001, queuedBy: 'lims', firstFullIngest: true })
+    expect(sentToTenant(run).filter((m: any) => m.billId === toLegacyHandle(B0001) && m.stubOnly)).toEqual([])
 
     // Between the cutover and the first ingest, LegiScan's documents and votes stay on show (#1089).
     const interim = await getJson(`/bills/${toLegacyHandle(B0400)}`)
@@ -904,7 +905,7 @@ describe('a moved bill no instance tracks', () => {
     // Queued on LIMS's own queue, for its first ingest, though nothing tracks
     // it, and after the tracked bill, so that one doesn't wait behind it.
     const order = queued(run.limsQueue)
-    expect(order).toContainEqual({ billId: B0001, firstIngestFor: 'lims' })
+    expect(order).toContainEqual({ billId: B0001, queuedBy: 'lims', firstFullIngest: true })
     expect(order.findIndex(b => b.billId === B0400)).toBeLessThan(order.findIndex(b => b.billId === B0001))
     expect(run.ingestor.sendBatch).not.toHaveBeenCalled()
     const before = await getJson(`/bills/${toLegacyHandle(B0001)}`)
@@ -944,7 +945,12 @@ describe('a moved bill no instance tracks', () => {
     expect(queued(next.limsQueue).map(b => b.billId)).not.toContain(B0001)
   })
 
-  it('reaches the instance as one stub from LIMS\'s first pass, which already shows LIMS\'s status', async () => {
+  it('reaches the instance as one stub from a LIMS pass that leaves it for later, which already shows LIMS\'s status', async () => {
+    // No budget for first ingests this pass (#836): the moved bill waits for a later one, with a stub meanwhile.
+    const { lims } = await import('../../src/providers/lims')
+    const declared = lims.ingestAll
+    ;(lims as { ingestAll?: { perPass: number } }).ingestAll = { perPass: 0 }
+    onTestFinished(() => { (lims as { ingestAll?: { perPass: number } }).ingestAll = declared })
     const run = makeEnv()
     // What the instance reads for each stub, at the moment it is sent.
     const readAtSend: string[] = []
@@ -958,13 +964,14 @@ describe('a moved bill no instance tracks', () => {
     expect(sentToTenant(run).filter((m: any) => m.stubOnly).map((m: any) => m.billId)).not.toContain(toLegacyHandle(B0400))
   })
 
-  it('is queued again by a forced sync while its first ingest waits, at no second LIMS call', async () => {
+  it('isn\'t queued again by a forced sync while its first ingest waits, and costs one LIMS call', async () => {
     const run = makeEnv()
     expect((await cutover(run, '?confirm=true')).status).toBe(200)
     const { runSnapshotSync } = await import('../../src/cron/sync-snapshots')
     const { lims } = await import('../../src/providers/lims')
     await runSnapshotSync(lims, run.env, drizzle(env.DB, { schema }), { force: true })
-    expect(queued(run.limsQueue).filter(b => b.billId === B0001)).toHaveLength(2)
+    // Its first ingest waits in the queue, holding its place in LIMS's budget (#836).
+    expect(queued(run.limsQueue).filter(b => b.billId === B0001)).toHaveLength(1)
 
     await drain(run.limsQueue, run)
     expect(calls.filter(u => u.endsWith('LegislationDetails/B26-0001'))).toHaveLength(1)
