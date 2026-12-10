@@ -134,7 +134,7 @@ A new instance starts with blank keywords and default AI instructions:
 - **Keywords already known:** Set keywords and AI instructions before seeding so matching bills are analyzed on the first pass.
 
 > [!TIP]
-> **Monitored or analyzed?** A bill that matches a keyword is analyzed by AI. Every other bill is monitored: searchable and kept current, at no AI cost. How much data a monitored bill carries depends on [where its state's data comes from](/setup/legislature-data#providers-and-their-keys). See [Set keywords](/overview/what-can-it-do#set-keywords-for-the-topics-you-care-about).
+> **Analyzed or monitored?** A bill that matches a keyword is analyzed by AI. Every other bill is monitored: searchable and kept current, but without AI analysis and cost. How much data a monitored bill carries depends on [where its state's data comes from](/setup/legislature-data#providers-and-their-keys). See [Set keywords](/overview/what-can-it-do#set-keywords-for-the-topics-you-care-about).
 
 > [!NOTE]
 > Setting keywords to a single `*` analyzes *every* bill in your covered states. FloorVote asks for confirmation and shows the bill count before queuing, since every analyzed bill uses AI credits.
