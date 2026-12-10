@@ -291,6 +291,18 @@ describe('loadStateRows: after a cutover', () => {
     expect((await rowFor(LIMS_STATE)).waitingFirstIngest).toBe(1)
   })
 
+  it('leaves out an untracked moved bill a provider that full-ingests every bill has given up on (#836)', async () => {
+    await owner(LIMS_STATE, 'lims')
+    await tenant('a', [LIMS_STATE])
+    await session(1, LIMS_STATE, { provider: 'lims' })
+    const bill = (billId: number, firstIngestTries: number | null) =>
+      ({ billId, sessionId: 1, state: LIMS_STATE, stateId: 1, billNumber: `B${billId}`, changeHash: 'h', title: 't', provider: 'lims', carriedFrom: 'legiscan', firstIngestTries }) as any
+    // Bill 2's first ingest failed three times, so no pass queues it again.
+    await db().insert(schema.bills).values([bill(1, 2), bill(2, 4)])
+    await db().insert(schema.billTenants).values([{ billId: 1, tenantId: 'a', matchType: null }, { billId: 2, tenantId: 'a', matchType: null }])
+    expect((await rowFor(LIMS_STATE)).waitingFirstIngest).toBe(1)
+  })
+
   it('is zero when none are waiting', async () => {
     await owner(LIMS_STATE, 'lims')
     expect((await rowFor(LIMS_STATE)).waitingFirstIngest).toBe(0)

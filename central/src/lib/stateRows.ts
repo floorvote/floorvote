@@ -2,6 +2,7 @@ import { desc, gte, isNotNull, isNull, sql } from 'drizzle-orm'
 import { apiCallLog, bills, billCalendar, bodyEvents, cutovers, sessions, stateProviders, tenants } from '../db/schema'
 import { DEFAULT_PROVIDER_ID, PROVIDERS, findProvider, type Provider } from '../providers'
 import { isSnapshotProvider } from '../cron/sync-snapshots'
+import { FIRST_INGEST_TRIES } from '../cron/sync'
 import { providerCapabilities } from './capabilities'
 import { monthStartDb } from './legiscanBudget'
 import { providerConfigured } from './providerRouting'
@@ -166,11 +167,14 @@ export async function loadStateRows(db: Db, env: Env, now: Date = new Date()): P
   // full-ingests every bill (`ingestAll`) queues each one's first ingest in
   // its turn, and any other (LegiScan, after an undo) only a tracked one's
   // (cron/sync.ts), so an untracked one, sent its stub, waits for nothing
-  // until an instance tracks it.
+  // until an instance tracks it. Nor does an untracked one whose first ingest
+  // the owner gave up on after FIRST_INGEST_TRIES failures, so the count can
+  // reach zero.
+  const trackedSql = sql`EXISTS (SELECT 1 FROM bill_tenants bt WHERE bt.bill_id = bills.bill_id AND bt.match_type IS NOT NULL)`
   const waiting = new Map((await db.select({
     state: bills.state,
-    n: sql<number>`COUNT(*)`,
-    tracked: sql<number>`SUM(CASE WHEN EXISTS (SELECT 1 FROM bill_tenants bt WHERE bt.bill_id = bills.bill_id AND bt.match_type IS NOT NULL) THEN 1 ELSE 0 END)`,
+    n: sql<number>`SUM(CASE WHEN ${trackedSql} OR COALESCE(${bills.firstIngestTries}, 0) <= ${FIRST_INGEST_TRIES} THEN 1 ELSE 0 END)`,
+    tracked: sql<number>`SUM(CASE WHEN ${trackedSql} THEN 1 ELSE 0 END)`,
   }).from(bills)
     .where(isNotNull(bills.carriedFrom)).groupBy(bills.state).all()).map(r => [r.state, { all: Number(r.n), tracked: Number(r.tracked ?? 0) }]))
   const billEvents = new Map((await db.select({ state: bills.state, n: sql<number>`COUNT(*)` }).from(billCalendar)
