@@ -9,7 +9,7 @@ import { parseHandle } from '../../../shared/billHandle'
 import type { GroupBillTexts } from '../../../shared/companionGroups'
 import { orderGroupTexts } from '../lib/groupTexts'
 import { claimGlow, CLAIM_GLOW_FLASH } from '../lib/claimGlow'
-import { focusPassage, markPassage, scrollToPassage, type ClaimDocument, type PageQuote, type Passage, type Span } from '../lib/claimLinks'
+import { focusPassage, markPassage, passageFromOffsets, scrollToPassage, type ClaimDocument, type PageQuote, type Passage, type Span } from '../lib/claimLinks'
 import { describePageTarget, looksLikePdf, pdfPageTarget } from '../lib/pdfPages'
 import { color, radius, fontSize, fontWeight } from '../styles/tokens'
 
@@ -45,6 +45,12 @@ export type HtmlPassageRequest = RequestBase & {
   quoteAt: Span
   /** The claim's other passages (#802), all highlighted with the first. */
   rest?: Passage[]
+  /**
+   * A passage deep link (#1129) names only offsets: `matched` is empty and the
+   * passage is the document's text at `quoteAt`, found once the document loads.
+   * A range that doesn't fit opens the document with no highlight.
+   */
+  fromOffsets?: boolean
   quote?: undefined
   page?: undefined
 }
@@ -243,7 +249,14 @@ export function BillTextPanel({ billId, texts, externalOpen, requestedDocId, req
   // loads so the browser scrolls to it (scrollToPassage and focusPassage in lib/claimLinks.ts, per frame below).
   // Null when the passage isn't in the document.
   const requestShown = activePassage && activePassage.document.docId === selectedDocId ? activePassage : null
-  const passageShown = requestShown && !isPdfRequest(requestShown) ? requestShown : null
+  const passageRequested = requestShown && !isPdfRequest(requestShown) ? requestShown : null
+  // A deep link's passage is the document's text at its offsets (#1129); one that doesn't fit shows the document plain.
+  const passageShown = useMemo(() => {
+    if (!passageRequested?.fromOffsets) return passageRequested
+    if (content === null) return null
+    const fitted = passageFromOffsets(content, passageRequested.quoteAt)
+    return fitted ? { ...passageRequested, matched: fitted.matched } : null
+  }, [passageRequested, content])
   const marked = useMemo(() => (passageShown && content !== null ? markPassage(content, [passageShown, ...(passageShown.rest ?? [])]) : null), [passageShown, content])
   const passageMissing = passageShown !== null && content !== null && marked === null
   // Each passage frame goes to the passage on its first load, since going there
@@ -423,7 +436,9 @@ export function BillTextPanel({ billId, texts, externalOpen, requestedDocId, req
 
   // The quote behind a PDF claim, above the PDF, whether or not the PDF loads.
   // It wears the preview's glow, animates in (not under reduced motion), and closes (#696).
-  const quoteCaption = pdfRequest && pdfTarget && closedQuoteKey !== pdfRequest.key ? (
+  // A page deep link (#1129) carries no quote: the PDF opens at the page with no quote box.
+  const hasQuote = !!pdfRequest && (pdfRequest.quote !== '' || (pdfRequest.rest?.length ?? 0) > 0)
+  const quoteCaption = pdfRequest && pdfTarget && hasQuote && closedQuoteKey !== pdfRequest.key ? (
     <>
       <style>{`
         @keyframes claim-quote-in {
