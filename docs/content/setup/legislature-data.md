@@ -77,7 +77,7 @@ GovInfo's Bill Status data comes from the Government Publishing Office and the L
   ```
 
 - **A cutover moves the current Congress.** Earlier Congresses' bills stay on LegiScan's data.
-- **Every bill gets its full data, not only the ones teams track.** Instances receive each Congress bill's history, sponsors, votes, and text. Central fetches bills nobody tracks at most 2,000 per sync, three times a day, so after a cutover the roughly 20,000 bills of a Congress take about four days to fill in, while the bills teams track arrive first. Until then a bill nobody tracks shows its new status with the history LegiScan last gave it. AI analysis still runs only on bills that match a team's keywords or that a team adds by hand.
+- **Every bill gets its full data, not only the ones teams track.** Instances receive each Congress bill's history, sponsors, votes, and text. Central fetches the bills teams track first, and the rest at most 2,000 per sync, three times a day. After a cutover, the roughly 20,000 bills of a Congress take about four days to fill in with a Congress.gov key. Without one, central fetches each moved bill three times while it waits for a calendar that never comes, so they take about ten days. Until then, a bill nobody tracks shows its new status with whatever history LegiScan gave it, and many had none. AI analysis still runs only on bills teams track. An identical bill grouped with a tracked one is analyzed through its group, so its new text can bring a fresh analysis.
 - **Bill text** is formatted from the XML GovInfo publishes beside each PDF. When the XML can't be used, as for public laws, central stores the PDF instead.
 - **Instances credit "Congress.gov"** for Congress in the footer's "Data:" line, in place of LegiScan.
 
