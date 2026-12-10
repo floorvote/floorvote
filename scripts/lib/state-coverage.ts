@@ -8,6 +8,7 @@
 // way, in scripts/lib/codeowners.ts.
 
 import type { Provider } from '../../central/src/providers'
+import { DEFAULT_RAW_HOURS_ET, defaultFullHours } from '../../central/src/lib/sync-schedule'
 
 /** The page that holds the generated table. */
 export const PAGE_PATH = 'docs/content/setup/legislature-data.md'
@@ -51,18 +52,32 @@ function keysOf(provider: Provider): string {
     .join('<br>')
 }
 
+/** What a bill no team tracks holds: everything when the provider ingests every bill (`ingestAll`), else what the list gives. */
+const untrackedOf = (provider: Provider) => provider.ingestAll ? 'Full data' : 'Status and latest action'
+
+/**
+ * How often a session with default hours syncs: the provider's full passes, and for one that lists change hashes
+ * the raw passes between them, which refresh only tracked bills.
+ */
+function syncsOf(provider: Provider): string {
+  const full = defaultFullHours(provider).length
+  if (full === 24) return 'Every hour'
+  const lighter = provider.listChangeHashes ? `, and ${DEFAULT_RAW_HOURS_ET.length} lighter checks of tracked bills` : ''
+  return `${full} times a day${lighter}`
+}
+
 /** The table's Markdown, LegiScan first. */
 export function renderProviderTable(providers: readonly Provider[]): string {
   const row = (p: Provider, states: string) =>
-    `| ${p.displayName} | [\`${p.id}\`](${providerSourceUrl(p.id)}) | ${states} | ${keysOf(p)} | ${p.coverage.maintainers.map(handleLink).join(', ')} |`
+    `| ${p.displayName} | [\`${p.id}\`](${providerSourceUrl(p.id)}) | ${states} | ${keysOf(p)} | ${untrackedOf(p)} | ${syncsOf(p)} | ${p.coverage.maintainers.map(handleLink).join(', ')} |`
   const direct = providers.filter(p => p.states)
   const federal = direct.filter(p => p.states!.includes('US'))
   const states = direct
     .filter(p => !p.states!.includes('US'))
     .sort((a, b) => statesOf(a).localeCompare(statesOf(b)))
   return [
-    '| Provider | ID | Covers | API key | Maintainers |',
-    '| --- | --- | --- | --- | --- |',
+    '| Provider | ID | Covers | API key | Bills no team tracks | Syncs | Maintainers |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
     ...providers.filter(p => !p.states).map(p => row(p, ALL_COVERAGE)),
     ...federal.map(p => row(p, statesOf(p))),
     ...states.map(p => row(p, statesOf(p))),

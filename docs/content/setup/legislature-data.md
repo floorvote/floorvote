@@ -10,14 +10,19 @@ Every state, DC, and Congress syncs from [LegiScan](https://legiscan.com) by def
 
 This table lists every provider FloorVote has. It doesn't say which one your deployment uses: every state starts on LegiScan until you switch it.
 
+Two columns show how providers differ for a team:
+
+- **Bills no team tracks** is what a bill holds when no team's keywords match it. "Full data" means its history, sponsors, votes, and text, the same as a tracked bill. AI analysis runs only on tracked bills either way.
+- **Syncs** is how often central reads the provider, unless you change a session's hours on the dashboard.
+
 <!-- provider-table:start. Generated from central/src/providers: change a provider, then run `npm run gen:state-coverage`. -->
-| Provider | ID | Covers | API key | Maintainers |
-| --- | --- | --- | --- | --- |
-| LegiScan | [`legiscan`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/legiscan) | All 50 states, the District of Columbia, and Congress | [`LEGISCAN_API_KEY`](https://legiscan.com/legiscan) | [@wtadler](https://github.com/wtadler) |
-| GovInfo Bill Status | [`govinfo`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/govinfo) | United States (Congress) (US) | Optional: [`CONGRESS_API_KEY`](https://api.congress.gov/sign-up/) adds committee hearings and markups | [@wtadler](https://github.com/wtadler) |
-| DC Council | [`lims`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lims) | District of Columbia (DC) | [`LIMS_API_KEY`](https://lims.dccouncil.gov/api/help/index.html) | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
-| Maryland General Assembly | [`mga`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mga) | Maryland (MD) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
-| Virginia General Assembly | [`lis`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lis) | Virginia (VA) | Optional: [`LIS_API_KEY`](https://lis.virginia.gov/developers) adds bill text (non-commercial use only) | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
+| Provider | ID | Covers | API key | Bills no team tracks | Syncs | Maintainers |
+| --- | --- | --- | --- | --- | --- | --- |
+| LegiScan | [`legiscan`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/legiscan) | All 50 states, the District of Columbia, and Congress | [`LEGISCAN_API_KEY`](https://legiscan.com/legiscan) | Status and latest action | 3 times a day, and 7 lighter checks of tracked bills | [@wtadler](https://github.com/wtadler) |
+| GovInfo Bill Status | [`govinfo`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/govinfo) | United States (Congress) (US) | Optional: [`CONGRESS_API_KEY`](https://api.congress.gov/sign-up/) adds committee hearings and markups | Full data | 3 times a day | [@wtadler](https://github.com/wtadler) |
+| DC Council | [`lims`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lims) | District of Columbia (DC) | [`LIMS_API_KEY`](https://lims.dccouncil.gov/api/help/index.html) | Full data | Every hour | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
+| Maryland General Assembly | [`mga`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mga) | Maryland (MD) | None | Full data | Every hour | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
+| Virginia General Assembly | [`lis`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lis) | Virginia (VA) | Optional: [`LIS_API_KEY`](https://lis.virginia.gov/developers) adds bill text (non-commercial use only) | Full data | Every hour | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 <!-- provider-table:end -->
 
 Set a key as a secret on central, from inside `central/`:
@@ -60,6 +65,9 @@ A cutover moves a state's bills and legislators to the new provider. Each bill k
 4. **Confirm** with the same request and `?confirm=true`. A demo or seeded deployment that should keep only the bills it has uses `?confirm=true&sync=false`.
 5. **Ask each team's admin to re-pick committees in their event rules,** since the new provider has its own committee ids.
 
+> [!NOTE]
+> After a cutover to a provider with "Full data" above, bills no team tracks fill in gradually: central fetches tracked bills first, then the rest a batch per sync. A Congress of about 20,000 bills takes about four days with a Congress.gov key and about ten without. Until a bill's turn, it shows its new status with whatever history it had.
+
 To undo, call `POST /api/admin/state-providers/<STATE>/undo-cutover`, which is a dry run until you add `?confirm=true`.
 
 For what a cutover does to calendars, ids, URLs, and queues, see the [sync pipeline notes](https://github.com/floorvote/floorvote/blob/main/docs/internal/sync-pipeline.md).
@@ -77,7 +85,6 @@ GovInfo's Bill Status data comes from the Government Publishing Office and the L
   ```
 
 - **A cutover moves the current Congress.** Earlier Congresses' bills stay on LegiScan's data.
-- **Every bill gets its full data, not only the ones teams track.** Instances receive each Congress bill's history, sponsors, votes, and text. Central fetches the bills teams track first, and the rest at most 2,000 per sync, three times a day. After a cutover, the roughly 20,000 bills of a Congress take about four days to fill in with a Congress.gov key. Without one, central fetches each moved bill three times while it waits for a calendar that never comes, so they take about ten days. Until then, a bill nobody tracks shows its new status with whatever history LegiScan gave it, and many had none. AI analysis still runs only on bills teams track. An identical bill grouped with a tracked one is analyzed through its group, so its new text can bring a fresh analysis.
 - **Bill text** is formatted from the XML GovInfo publishes beside each PDF. When the XML can't be used, as for public laws, central stores the PDF instead.
 - **Instances credit "Congress.gov"** for Congress in the footer's "Data:" line, in place of LegiScan.
 

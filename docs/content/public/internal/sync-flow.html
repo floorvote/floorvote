@@ -351,6 +351,7 @@
   <div>
     <h1>FloorVote — Sync Architecture</h1>
     <p class="subtitle">How legislative data flows from LegiScan → central → tenants</p>
+    <p class="subtitle">This is the LegiScan path, the default. A provider that reads a legislature's own data, as GovInfo does for Congress, can ingest every changed bill in full, matched or not; <code>sync-pipeline.md</code> describes that path.</p>
   </div>
   <div class="controls">
     <span class="controls-label">Detail:</span>
@@ -598,7 +599,7 @@
             <ol style="margin-left:14px; font-size:11px; line-height:1.5; margin-bottom:6px;">
               <li>Find keyword bills that no longer match any keyword</li>
               <li>If engaged (votes/comments) → promote to <code>match_type='manual'</code></li>
-              <li>If unengaged → demote to <code>match_type=null</code> (lightweight stub)</li>
+              <li>If unengaged → demote to <code>match_type=null</code> (a monitored bill)</li>
             </ol>
             <div style="font-size:11px; font-weight:600; color:#0f766e; margin-bottom:2px;">Forward pass (add new)</div>
             <ol style="margin-left:14px; font-size:11px; line-height:1.5;">

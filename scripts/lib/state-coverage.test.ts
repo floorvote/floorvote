@@ -77,6 +77,19 @@ describe('renderProviderTable', () => {
     expect(t).toContain('[`A_KEY`](https://example.org/a)<br>Optional: [`B_KEY`]')
   })
 
+  it('says what a bill no team tracks gets, from whether the provider ingests every bill', () => {
+    expect(renderProviderTable([{ ...base, ingestAll: undefined } as Provider])).toContain('| Status and latest action |')
+    expect(renderProviderTable([{ ...base, ingestAll: { perPass: 5 } } as Provider])).toContain('| Full data |')
+  })
+
+  it('says how often a provider syncs, from its declared hours', () => {
+    const hourly = Array.from({ length: 24 }, (_, h) => h)
+    expect(renderProviderTable([{ ...base, fullHoursEt: hourly, listChangeHashes: undefined } as Provider])).toContain('| Every hour |')
+    expect(renderProviderTable([{ ...base, fullHoursEt: undefined, listChangeHashes: undefined } as Provider])).toContain('| 3 times a day |')
+    const legiscan = PROVIDERS.find(p => p.id === 'legiscan')!
+    expect(renderProviderTable([legiscan])).toContain('| 3 times a day, and 7 lighter checks of tracked bills |')
+  })
+
   it('lists LegiScan before the direct providers', () => {
     const lines = renderProviderTable(PROVIDERS).split('\n')
     expect(lines[2]).toMatch(/^\| LegiScan \|/)
