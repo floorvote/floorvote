@@ -207,6 +207,23 @@ When step 1 matches but another bill answers to the slug by step 2, as the 2026 
 
 ### Moving a state to another provider (cutover)
 
+**Operator checklist.** These steps live here, not on the published site.
+
+1. Set the new provider's keys as central secrets.
+2. Bind the provider's ingest queue and deploy central, or the moved bills' ingests share LegiScan's queue.
+3. For Congress with `CONGRESS_API_KEY` set, wait for the first read of committee meetings, which takes a day or two. It is done when this returns a row:
+
+   ```bash
+   npx wrangler d1 execute central-bills-ls --remote --env legiscan \
+     --command "SELECT key FROM provider_cache WHERE provider = 'govinfo' AND key LIKE 'warm/%'"
+   ```
+
+4. Run the dry run below and read its report. It can take several minutes.
+5. Confirm with `?confirm=true`.
+6. Ask each covering instance's admin to re-pick committees in their event rules.
+
+A cutover of Congress moves the current Congress only. Under a provider that declares `ingestAll`, untracked moved bills then fill in from the first-ingest budget: about four days for a Congress of 20,000 bills with a Congress.gov key, and about ten without.
+
 A claim can't move a state whose provider has tracked bills there. A cutover does, without writing to any instance's database, and an undo puts it back (`central/src/lib/cutover.ts`, from #296). Both are operator-only and off the tenant surface allowlist, and both are dry runs unless `?confirm=true`:
 
 ```bash

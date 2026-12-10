@@ -1,5 +1,5 @@
 ---
-description: "Which data providers FloorVote has, the API key each needs, and how to switch a state or Congress from LegiScan to a legislature's own data."
+description: "Which data providers FloorVote has, the API key each needs, and how to switch a state or Congress to a legislature's own data."
 ---
 
 # Using data directly from legislatures
@@ -45,46 +45,16 @@ curl -X POST "$CENTRAL/api/admin/state-providers/VA" \
   -d '{"provider":"lis"}'
 ```
 
-The state syncs from its new provider at the next pass. The dashboard's States page shows it as "Claimed". If instances already track bills from the state, central refuses and names them. Use a cutover instead.
+The state syncs from its new provider at the next pass. The dashboard's States page shows it as "Claimed". If instances already track bills from the state, central refuses and names them. Moving those bills is a separate operation, described in the [sync pipeline notes](https://github.com/floorvote/floorvote/blob/main/docs/internal/sync-pipeline.md).
 
-## Move bills teams already track
-
-A cutover moves a state's bills and legislators to the new provider. Each bill keeps its page, link, comments, and votes, and nothing is written to any instance's database.
-
-1. **Set the provider's keys** from the table.
-2. **Bind the provider's ingest queue** (`MGA_INGESTOR_QUEUE`, `LIS_INGESTOR_QUEUE`, `LIMS_INGESTOR_QUEUE`, or `GOVINFO_INGESTOR_QUEUE`) before you cut over. Create the queue (`wrangler queues create central-govinfo-ingestor`, for example), uncomment its producer and consumer in `central/wrangler.toml` as in `wrangler.example.toml`, and deploy central. Without it, the cutover's work delays every other state's bills.
-3. **Run the dry run.** It changes nothing and reports which bills and legislators match, which don't, and how calendars will change:
-
-   ```bash
-   curl -X POST "$CENTRAL/api/admin/state-providers/VA/cutover" \
-     -H "x-admin-secret: $ADMIN_SECRET" -H "content-type: application/json" \
-     -d '{"provider":"lis"}' > cutover-dry-run.json
-   ```
-
-   It can take several minutes.
-4. **Confirm** with the same request and `?confirm=true`. A demo or seeded deployment that should keep only the bills it has uses `?confirm=true&sync=false`.
-5. **Ask each team's admin to re-pick committees in their event rules,** since the new provider has its own committee ids.
-
-> [!NOTE]
-> After a cutover to a provider with "Full data" above, bills no team tracks fill in gradually: central fetches tracked bills first, then the rest a batch per sync. A Congress of about 20,000 bills takes about four days with a Congress.gov key and about ten without. Until a bill's turn, it shows its new status with whatever history it had.
-
-To undo, call `POST /api/admin/state-providers/<STATE>/undo-cutover`, which is a dry run until you add `?confirm=true`.
-
-For what a cutover does to calendars, ids, URLs, and queues, see the [sync pipeline notes](https://github.com/floorvote/floorvote/blob/main/docs/internal/sync-pipeline.md).
+> [!TIP]
+> **Bind the provider's ingest queue first** (`MGA_INGESTOR_QUEUE`, `LIS_INGESTOR_QUEUE`, `LIMS_INGESTOR_QUEUE`, or `GOVINFO_INGESTOR_QUEUE`). Create the queue (`wrangler queues create central-govinfo-ingestor`, for example), uncomment its producer and consumer in `central/wrangler.toml` as in `wrangler.example.toml`, and deploy central. Without it the provider still works, but its bills share a queue with every other state's and arrive more slowly.
 
 ## Congress
 
 GovInfo's Bill Status data comes from the Government Publishing Office and the Library of Congress. It spends no LegiScan calls, and it adds Congressional Research Service summaries, links between identical House and Senate bills, member votes, and bill text formatted as in the printed bill.
 
 - **Bills and votes need no key.** Committee hearings and markups need the optional `CONGRESS_API_KEY`. Without it, Congress's calendars stay empty.
-- **Before a cutover, let the first read of committee meetings finish,** if you set the key. Once the key is set, central reads Congress's committee meetings in the background, which takes a day or two. A cutover before then can lose hearings that bills carried over from LegiScan. The read is done when this returns a row:
-
-  ```bash
-  npx wrangler d1 execute central-bills-ls --remote --env legiscan \
-    --command "SELECT key FROM provider_cache WHERE provider = 'govinfo' AND key LIKE 'warm/%'"
-  ```
-
-- **A cutover moves the current Congress.** Earlier Congresses' bills stay on LegiScan's data.
 - **Bill text** is formatted from the XML GovInfo publishes beside each PDF. When the XML can't be used, as for public laws, central stores the PDF instead.
 - **Instances credit "Congress.gov"** for Congress in the footer's "Data:" line, in place of LegiScan.
 
