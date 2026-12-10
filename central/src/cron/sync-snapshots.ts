@@ -120,7 +120,7 @@ async function syncSessions(
   const failures: SessionFailure[] = []
   const recoveries: Recovery[] = []
   // One budget of first full ingests for all the sessions (Provider.ingestAll).
-  const firstIngests = await firstIngestBudget(db, provider)
+  const firstIngests = await firstIngestBudget(db, provider, env)
   for (const session of toSync) {
     const covering = coveringByState.get(session.state)
     if (!covering) continue
@@ -346,11 +346,11 @@ async function runSnapshotPass(
   const entries = await storeRecords(provider, session, records, db, ctx, new Set(listed.map(r => r.billId)))
   const queue = ingestQueueFor(provider, env)
   // A provider that full-ingests every bill (`ingestAll`) gives every bill a
-  // cutover moved here its first ingest too, tracked or not. One that doesn't
-  // (GovInfo) gives it only to a moved bill an instance tracks, or one in a
-  // companion group with a tracked bill, and a stub to the rest (#1082).
+  // cutover moved here its first ingest too, tracked or not: a tracked one at
+  // once, and an untracked one in its turn, from the same per-pass budget as
+  // a bill that has never been ingested (#836).
   const queued = new Set(await applyMasterList(session, entries, covering, env, db, queue,
-    { deferQueuedUpdates: true, ingestMovedBills: !!provider.ingestAll, tolerateLogFailure: true, ingestAll: firstIngests }))
+    { deferQueuedUpdates: true, tolerateLogFailure: true, ingestAll: firstIngests }))
   const newEtag = snapshot.unchanged ? storedEtag : snapshot.etag ?? null
   if (await ownerOfState(db, session.state) === provider.id) {
     const still = storedEtag === null ? isNull(sessions.snapshotEtag) : eq(sessions.snapshotEtag, storedEtag)

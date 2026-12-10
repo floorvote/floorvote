@@ -264,15 +264,15 @@ describe('loadStateRows: after a cutover', () => {
     expect((await rowFor('RI')).waitingFirstIngest).toBe(1)
   })
 
-  // #1082: a provider that doesn't full-ingest every bill (GovInfo, LegiScan)
-  // gives a moved bill its first ingest only once an instance tracks it, so an
-  // untracked one, sent its stub, waits for nothing.
+  // #1082: a provider that doesn't full-ingest every bill (LegiScan, after an
+  // undo) gives a moved bill its first ingest only once an instance tracks it,
+  // so an untracked one, sent its stub, waits for nothing.
   it('leaves out an untracked moved bill of a provider that first-ingests only tracked ones', async () => {
-    await owner('US', 'govinfo')
+    await owner('US', 'legiscan')
     await tenant('a', ['US'])
-    await session(1, 'US', { provider: 'govinfo' })
+    await session(1, 'US', { provider: 'legiscan' })
     const bill = (billId: number) =>
-      ({ billId, sessionId: 1, state: 'US', stateId: 1, billNumber: `HB${billId}`, changeHash: 'h', title: 't', provider: 'govinfo', carriedFrom: 'legiscan' }) as any
+      ({ billId, sessionId: 1, state: 'US', stateId: 1, billNumber: `HB${billId}`, changeHash: 'h', title: 't', provider: 'legiscan', carriedFrom: 'govinfo' }) as any
     await db().insert(schema.bills).values([bill(1), bill(2)])
     await db().insert(schema.bills).values([bill(3)])
     await db().insert(schema.billTenants).values([
@@ -288,6 +288,18 @@ describe('loadStateRows: after a cutover', () => {
     await session(1, LIMS_STATE, { provider: 'lims' })
     await db().insert(schema.bills).values({ billId: 1, sessionId: 1, state: LIMS_STATE, stateId: 1, billNumber: 'B1', changeHash: 'h', title: 't', provider: 'lims', carriedFrom: 'legiscan' } as any)
     await db().insert(schema.billTenants).values({ billId: 1, tenantId: 'a', matchType: null })
+    expect((await rowFor(LIMS_STATE)).waitingFirstIngest).toBe(1)
+  })
+
+  it('leaves out an untracked moved bill a provider that full-ingests every bill has given up on (#836)', async () => {
+    await owner(LIMS_STATE, 'lims')
+    await tenant('a', [LIMS_STATE])
+    await session(1, LIMS_STATE, { provider: 'lims' })
+    const bill = (billId: number, firstIngestTries: number | null) =>
+      ({ billId, sessionId: 1, state: LIMS_STATE, stateId: 1, billNumber: `B${billId}`, changeHash: 'h', title: 't', provider: 'lims', carriedFrom: 'legiscan', firstIngestTries }) as any
+    // Bill 2's first ingest failed three times, so no pass queues it again.
+    await db().insert(schema.bills).values([bill(1, 2), bill(2, 4)])
+    await db().insert(schema.billTenants).values([{ billId: 1, tenantId: 'a', matchType: null }, { billId: 2, tenantId: 'a', matchType: null }])
     expect((await rowFor(LIMS_STATE)).waitingFirstIngest).toBe(1)
   })
 

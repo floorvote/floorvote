@@ -158,16 +158,19 @@ export type BillMessage = {
    */
   queuedBy?: string
   /**
-   * As `queuedBy`, for an untracked bill queued only for that first ingest.
-   * It is also skipped once the bill has had that ingest, so a pass that
-   * queues the bill again while an earlier message waits costs nothing. A
-   * tracked bill's message never is: it may also be for a new keyword match,
-   * which instances must hear of.
+   * As `queuedBy`, for an untracked bill queued only for that first ingest
+   * by a cutover confirmed without its first sync (lib/cutover.ts). The sync
+   * of a provider that declares ingestAll queues such a bill as a first full
+   * ingest instead (`firstFullIngest`). It is also skipped once the bill has
+   * had that ingest, so a copy queued while an earlier message waits costs
+   * nothing. A tracked bill's message never is: it may also be for a new
+   * keyword match, which instances must hear of.
    */
   firstIngestFor?: string
   /**
    * The first full ingest of a bill a provider's ingestAll queued before it
-   * had one (cron/sync.ts). While the bill still has had none, the ingest
+   * had one from that provider (cron/sync.ts), including an untracked bill a
+   * cutover moved there (#836). While the bill still has had none, the ingest
    * stores its data and sends it with no changes, as a new bill's is: its
    * backlog of actions, documents, and past hearings isn't news.
    */

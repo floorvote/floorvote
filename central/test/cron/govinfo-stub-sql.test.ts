@@ -58,7 +58,9 @@ const run = async (statements: string[]) => {
 /** What a load leaves in central, by native key: no central id, no timestamp, which differ by when and in what order they were written. */
 async function stored() {
   const all = async (sql: string) => (await env.DB.prepare(sql).all()).results as Record<string, unknown>[]
-  const strip = ({ bill_id: _b, created_at: _c, updated_at: _u, id: _i, ...rest }: Record<string, unknown>) => rest
+  // first_ingest_queued_at records the sync queuing a bill's first full ingest (GovInfo declares ingestAll, #836),
+  // which the statements never do: it isn't data about the bill.
+  const strip = ({ bill_id: _b, created_at: _c, updated_at: _u, id: _i, first_ingest_queued_at: _q, ...rest }: Record<string, unknown>) => rest
   return {
     ids: (await all(`SELECT kind, native_key FROM provider_ids WHERE provider = 'govinfo' AND kind = 'bill' ORDER BY native_key`)),
     // The loader's record also keeps the dated fields the sync's does not (map.ts's `dated` option): compare without them.
@@ -105,10 +107,12 @@ describe('the statements that load a Congress without the snapshot sync', () => 
     const sessionId = 3000000001
     await withSession(sessionId)
     await run(govinfoStubStatements(await recorded()))
+    // Leaving out first_ingest_queued_at, which the sync stamps on each bill it queues for its first full ingest (#836).
     const rows = async () => [
       (await env.DB.prepare('SELECT * FROM provider_ids ORDER BY id').all()).results,
       (await env.DB.prepare('SELECT * FROM provider_records ORDER BY bill_id').all()).results,
-      (await env.DB.prepare('SELECT * FROM bills ORDER BY bill_id').all()).results,
+      (await env.DB.prepare('SELECT * FROM bills ORDER BY bill_id').all<Record<string, unknown>>()).results
+        .map(({ first_ingest_queued_at: _q, ...rest }) => rest),
     ]
     const before = await rows()
     expect(before[2]).toHaveLength(fixtureFiles.size)

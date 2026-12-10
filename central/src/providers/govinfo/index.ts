@@ -54,6 +54,10 @@ export const govinfo: Provider<'CONGRESS_API_KEY'> = {
   envKeys: ['CONGRESS_API_KEY'],
   // A cutover of Congress moves tens of thousands of bills; their own queue keeps their ingests from holding up LegiScan's.
   ingestQueue: 'GOVINFO_INGESTOR_QUEUE',
+  // A full ingest calls no metered API. GovInfo runs three passes a day, and the budget counts the first
+  // ingests still waiting in the queue, so about 20,000 bills drain in about four days (#836). Its full
+  // pass is too slow to run every hour, so it keeps the default full-pass hours.
+  ingestAll: { perPass: 2000 },
   states: [GOVINFO_STATE],
   // A bill's measure carries every roll call its actions link, so one its file no longer links is dropped with its member votes.
   replacesRollCalls: true,

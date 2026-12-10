@@ -131,11 +131,11 @@ async function cutOverAndIngest() {
   const body = await res.json() as any
   expect(res.status, JSON.stringify(body)).toBe(200)
   expect(body.sync?.error, JSON.stringify(body.sync)).toBeUndefined()
-  // Only the tracked HB43 is queued for its first ingest (#1082). HB2 is
-  // ingested here as it would be once an instance tracks it.
+  // The tracked HB43 is queued for its first ingest, and the untracked HB2 for
+  // its own from GovInfo's per-pass budget (#836).
   const queued = seam.queued(run).map(m => m.billId)
   expect(queued).toContain(HB43)
-  expect(queued).not.toContain(HB2)
+  expect(queued).toContain(HB2)
   const messages = await seam.ingest([HB43, HB2], run)
   for (const m of messages) expect(m.retry, JSON.stringify(m.body)).not.toHaveBeenCalled()
   return body

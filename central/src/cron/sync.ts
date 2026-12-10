@@ -19,7 +19,7 @@ import { errorText } from '../../../shared/errorText'
 const BATCH = 80
 const FLUSH_BATCH = 500
 /** Runs of a bill's first full ingest under `ingestAll` that may fail before it is given up on (0048). */
-const FIRST_INGEST_TRIES = 3
+export const FIRST_INGEST_TRIES = 3
 /**
  * How long a queued first full ingest may wait for the ingestor to run it
  * before a pass takes its message for lost and queues it again (0049).
@@ -27,17 +27,28 @@ const FIRST_INGEST_TRIES = 3
 const FIRST_INGEST_WAIT_MS = 24 * 60 * 60 * 1000
 
 /**
+ * The most first full ingests a provider that declares its own ingest queue
+ * keeps waiting while that queue is unbound, so its backfill doesn't hold up
+ * LegiScan's bills on the shared queue: DC's `perPass` (#836).
+ */
+export const SHARED_QUEUE_FIRST_INGESTS = 200
+
+/**
  * The first full ingests a provider's run may queue under `ingestAll`: its
  * `perPass`, less the ones still waiting in the queue from earlier runs, so the
- * queue never holds more than `perPass` of them. One budget for all the
- * provider's sessions, which applyMasterList takes down as it queues.
+ * queue never holds more than `perPass` of them. A provider whose own queue
+ * (`ingestQueue`) isn't bound, so whose ingests go on the shared one, gets at
+ * most SHARED_QUEUE_FIRST_INGESTS. One budget for all the provider's
+ * sessions, which applyMasterList takes down as it queues.
  */
-export async function firstIngestBudget(db: Db, provider: Provider): Promise<{ left: number } | undefined> {
+export async function firstIngestBudget(db: Db, provider: Provider, env: Env): Promise<{ left: number } | undefined> {
   if (!provider.ingestAll) return undefined
+  const shared = !!provider.ingestQueue && !env[provider.ingestQueue]
+  const perPass = shared ? Math.min(provider.ingestAll.perPass, SHARED_QUEUE_FIRST_INGESTS) : provider.ingestAll.perPass
   const waiting = await db.select({ n: sql<number>`COUNT(*)` }).from(bills)
     .where(and(eq(bills.provider, provider.id), sql`${bills.firstIngestQueuedAt} > ${dbTimeAgo(FIRST_INGEST_WAIT_MS)}`))
     .get()
-  return { left: Math.max(0, provider.ingestAll.perPass - (waiting?.n ?? 0)) }
+  return { left: Math.max(0, perPass - (waiting?.n ?? 0)) }
 }
 
 /**
@@ -347,20 +358,6 @@ export async function applyMasterList(
      */
     deferQueuedUpdates?: boolean
     /**
-     * Queue every bill a cutover moved here for its first ingest, tracked or
-     * not, so none is left with its documents and votes cleared
-     * (lib/cutover.ts). The snapshot sync sets this for a provider that
-     * declares `ingestAll`, which full-ingests every bill anyway. Without it
-     * (LegiScan, whose getBill per untracked bill would spend its monthly
-     * budget, and GovInfo, whose tens of thousands of moved bills would each
-     * cost a full ingest, #1082), only a moved bill an instance tracks, or
-     * one whose identical companion it tracks, is queued. Every other moved
-     * bill gets a stub with the new provider's status and keeps
-     * carried_from, so it isn't queued again until an instance tracks it,
-     * and its first ingest then is the quiet one.
-     */
-    ingestMovedBills?: boolean
-    /**
      * Declare every new keyword match this pass makes bulk, whatever the list
      * holds. An operator import sets this: the bills it brings in are picks,
      * not bills the regular sync found (BillMessage.matchProvenance).
@@ -375,9 +372,17 @@ export async function applyMasterList(
     /**
      * For a provider that declares Provider.ingestAll: queue every changed
      * bill for a full ingest, tracked or not, in place of a monitor stub, and
-     * up to `left` bills that have never had one, taking them off `left`.
-     * The snapshot sync passes its provider's firstIngestBudget, shared by
-     * the provider's sessions.
+     * up to `left` bills that have never had one from this provider, taking
+     * them off `left`. An untracked bill a cutover moved here is one of those
+     * (#836). The snapshot sync passes its provider's firstIngestBudget,
+     * shared by the provider's sessions.
+     *
+     * Without it (LegiScan, whose getBill per untracked bill would spend its
+     * monthly budget), only a moved bill an instance tracks, or one whose
+     * identical companion it tracks, is queued for its first ingest. Every
+     * other moved bill gets a stub with the new provider's status and keeps
+     * carried_from, so it isn't queued again until an instance tracks it, and
+     * its first ingest then is the quiet one.
      */
     ingestAll?: { left: number }
   } = {},
@@ -490,8 +495,6 @@ export async function applyMasterList(
   const provenanceByBill = new Map<number, Record<string, MatchProvenance>>()
   /** Bills a cutover moved here that are still waiting for their first ingest. */
   const carried = new Set<number>()
-  /** Of those, the untracked ones, queued only for that ingest. */
-  const untrackedFirst = new Set<number>()
   /** Bills queued only for `ingestAll`, which go after the ones instances track. */
   const ingestAllOnly = new Set<number>()
   /** Of those, the never-ingested ones, whose first full ingest is quiet (BillMessage.firstFullIngest). */
@@ -644,17 +647,21 @@ export async function applyMasterList(
     }
     const tracked = untracked.length < coveringTenants.length
 
-    // With `ingestAll`, a changed bill that has had a full ingest is queued
-    // for another. One that never has is a candidate for a first full ingest,
-    // changed or not, until that ingest has run FIRST_INGEST_TRIES times
-    // without landing (the ingestor counts them); after the loop, up to the
-    // budget's `left` are chosen. One whose first full ingest is still waiting
-    // in the queue is left alone: it isn't queued again, and its ingest will
-    // send it. The ingest notifies every linked instance with its own match
-    // type (queue/processor.ts), so a queued bill's stubs are left out. A bill
-    // a cutover moved here is left to `ingestMovedBills` below.
-    const ingestAllFree = !!opts.ingestAll && !stored?.carriedFrom && !toQueue.has(entry.bill_id)
-    if (ingestAllFree && stored?.ingested && billChanged) {
+    // With `ingestAll`, a changed bill that has had a full ingest from this
+    // provider is queued for another. One that never has is a candidate for a
+    // first full ingest, changed or not, until that ingest has run
+    // FIRST_INGEST_TRIES times without landing (the ingestor counts them);
+    // after the loop, up to the budget's `left` are chosen. One whose first
+    // full ingest is still waiting in the queue is left alone: it isn't queued
+    // again, and its ingest will send it. The ingest notifies every linked
+    // instance with its own match type (queue/processor.ts), so a queued
+    // bill's stubs are left out. A bill a cutover moved here has had no full
+    // ingest from this provider until its first one clears carried_from, even
+    // when it holds the previous provider's, so it takes its turn from the
+    // same budget rather than all at once (#836).
+    const ingestAllFree = !!opts.ingestAll && !toQueue.has(entry.bill_id)
+    const needsFirst = !stored?.ingested || !!stored?.carriedFrom
+    if (ingestAllFree && !needsFirst && billChanged) {
       toQueue.add(entry.bill_id)
       ingestAllOnly.add(entry.bill_id)
     }
@@ -662,7 +669,7 @@ export async function applyMasterList(
     const waiting = !!stored?.firstIngestQueuedAt && stored.firstIngestQueuedAt > firstIngestCutoff
     // A bill any instance tracks gets its first ingest from the match path,
     // which reports its changes, never a quiet one from here.
-    const firstCandidate = ingestAllFree && !stored?.ingested && !tracked && tries <= FIRST_INGEST_TRIES
+    const firstCandidate = ingestAllFree && needsFirst && !tracked && tries <= FIRST_INGEST_TRIES
     if (firstCandidate && waiting) {
       // Its queued ingest sends it.
     } else if (firstCandidate) {
@@ -674,22 +681,9 @@ export async function applyMasterList(
       for (const tenantId of stubFor) pushStub(tenantId, entry.bill_id)
     }
 
-    // With `ingestMovedBills`, an untracked bill a cutover moved here gets its
-    // first ingest too, queued each pass until that ingest clears
-    // carried_from. That ingest is quiet and sends instances no changes, so
-    // the bill's row takes the list's status and change hash now rather than
-    // waiting for it: the stubs this pass sends show the new provider's
-    // status, and the previous provider's full pass after an undo sees the
-    // bill changed.
-    if (stored?.carriedFrom) {
-      carried.add(entry.bill_id)
-      if (opts.ingestMovedBills && !toQueue.has(entry.bill_id)) {
-        toQueue.add(entry.bill_id)
-        untrackedFirst.add(entry.bill_id)
-      }
-    }
+    if (stored?.carriedFrom) carried.add(entry.bill_id)
 
-    if (changedUpdate && opts.deferQueuedUpdates && toQueue.has(entry.bill_id) && !untrackedFirst.has(entry.bill_id)) {
+    if (changedUpdate && opts.deferQueuedUpdates && toQueue.has(entry.bill_id)) {
       // Still record the latest action: the ingestor's getBill-shaped record has
       // none, and detectChanges does not diff it. change_hash stays behind so a
       // failed ingest is re-queued on the next pass.
@@ -702,6 +696,17 @@ export async function applyMasterList(
     }
   }
 
+  // A pass that queues a bill a cutover moved here for its first ingest from
+  // this provider through a match (lib/cutover.ts) is a cutover's pass: the
+  // new provider's first, or the one where a moved bill starts to match. The
+  // bills it lists that the old provider lacked are existing legislation new
+  // only to central, so none of its matches is routine. An untracked moved
+  // bill a pass doesn't queue (LegiScan's, after an undo) keeps carried_from
+  // for good, and one `ingestAll`'s budget queues below may wait days for its
+  // turn, so neither counts: a bill filed meanwhile is still a routine match.
+  // An operator import (`bulk`) is bulk throughout.
+  const cutoverPass = [...carried].some(billId => toQueue.has(billId))
+
   // `ingestAll`'s first full ingests: untried bills first, then in list order,
   // up to the budget left. Each is stamped as queued, and the ingestor counts
   // a try when it runs the message, so a bill whose ingest keeps failing goes
@@ -709,7 +714,9 @@ export async function applyMasterList(
   // a stub then, showing its current status, and its tries go one past the
   // limit, so it stubs as usual after. These bills' rows took the list's
   // status and change hash above (nothing deferred them), since a first full
-  // ingest reports no changes to diff.
+  // ingest reports no changes to diff. For a moved bill, that also makes its
+  // stubs show the new provider's status, and lets the previous provider's
+  // full pass after an undo see the bill changed.
   if (opts.ingestAll) {
     const picks = new Set(firstCandidates.filter(c => c.tries < FIRST_INGEST_TRIES)
       .sort((a, b) => a.tries - b.tries)
@@ -731,14 +738,7 @@ export async function applyMasterList(
     }
   }
 
-  // A pass that queues a bill a cutover moved here for its first ingest from
-  // this provider (lib/cutover.ts) is a cutover's pass: the new provider's
-  // first, or the one where a moved bill starts to match. The bills it lists
-  // that the old provider lacked are existing legislation new only to
-  // central, so none of its matches is routine. An untracked moved bill this
-  // pass doesn't queue (LegiScan's, after an undo) keeps carried_from for
-  // good, so it doesn't count. An operator import (`bulk`) is bulk throughout.
-  if (opts.bulk || [...carried].some(billId => toQueue.has(billId))) {
+  if (opts.bulk || cutoverPass) {
     for (const byTenant of provenanceByBill.values()) {
       for (const tenantId of Object.keys(byTenant)) byTenant[tenantId] = 'bulk'
     }
@@ -762,13 +762,12 @@ export async function applyMasterList(
     return []
   }
 
-  // Untracked first ingests go last, and `ingestAll`'s before them, so the
-  // bills instances track don't wait behind either. A moved bill's message,
-  // and an `ingestAll` one, names this provider, so one left over after an
-  // undo is skipped without a provider call (queue/processor.ts), and the
-  // provider the bill has then queues its own. An untracked one's is also
-  // skipped once the bill has had its first ingest, so a copy queued while an
-  // earlier one waits costs nothing.
+  // `ingestAll`'s ingests go last, so the bills instances track don't wait
+  // behind them. A moved bill's message, and an `ingestAll` one, names this
+  // provider, so one left over after an undo is skipped without a provider
+  // call (queue/processor.ts), and the provider the bill has then queues its
+  // own. A first full ingest's is also skipped once the bill has had it, so a
+  // copy queued while an earlier one waits costs nothing.
   // Stamped as waiting only now the provider still owns the state, just
   // before the send, so the one failure left is a stamp with no message,
   // which a day's wait heals.
@@ -776,13 +775,11 @@ export async function applyMasterList(
   for (let i = 0; i < stamps.length; i += FLUSH_BATCH) {
     await db.batch(stamps.slice(i, i + FLUSH_BATCH) as [any, ...any[]])
   }
-  const rank = (billId: number) => untrackedFirst.has(billId) ? 2 : ingestAllOnly.has(billId) ? 1 : 0
-  const queueIds = [...toQueue].sort((a, b) => rank(a) - rank(b))
+  const queueIds = [...toQueue].sort((a, b) => Number(ingestAllOnly.has(a)) - Number(ingestAllOnly.has(b)))
   for (let i = 0; i < queueIds.length; i += 100) {
     await ingestorQueue.sendBatch(
       queueIds.slice(i, i + 100)
-        .map<BillMessage>(billId => (untrackedFirst.has(billId) ? { billId, firstIngestFor: session.provider }
-          : firstFull.has(billId) ? { billId, queuedBy: session.provider, firstFullIngest: true }
+        .map<BillMessage>(billId => (firstFull.has(billId) ? { billId, queuedBy: session.provider, firstFullIngest: true }
           : carried.has(billId) || ingestAllOnly.has(billId) ? { billId, queuedBy: session.provider } : { billId }))
         .map(body => {
           const matchProvenance = provenanceByBill.get(body.billId)

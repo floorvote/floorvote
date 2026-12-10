@@ -105,17 +105,18 @@ const bodies = (q: MockQueue): any[] => [
  * as stubs, and the full messages it was sent. `fail` names bills whose
  * ingest runs and fails (a provider that keeps failing them).
  */
-async function pass(provider: Provider, opts: { ingest?: boolean; fail?: number[] } = {}) {
+async function pass(provider: Provider, opts: { ingest?: boolean; fail?: number[]; bound?: boolean } = {}) {
   const db = drizzle(env.DB, { schema })
   const own = mockQueue()
   const shared = mockQueue()
   const team = mockQueue()
   const e = {
     ...(env as any), ADMIN_SECRET: 'test-secret',
-    INGESTOR_QUEUE: shared, LIMS_INGESTOR_QUEUE: own, [tenantQueueBindingName('team')]: team,
+    INGESTOR_QUEUE: shared, [tenantQueueBindingName('team')]: team,
+    ...(opts.bound === false ? {} : { LIMS_INGESTOR_QUEUE: own }),
   }
   await runSnapshotSync(provider, e, db)
-  const ingests = bodies(own).filter(b => b.calendarRecheck === undefined)
+  const ingests = bodies(opts.bound === false ? shared : own).filter(b => b.calendarRecheck === undefined)
   if (opts.ingest !== false) {
     const messages = ingests.map(body => ({ body, ack: vi.fn(), retry: vi.fn() }))
     for (const id of opts.fail ?? []) failingBills.add(id)
@@ -425,6 +426,52 @@ describe('migration 0049', () => {
   })
 })
 
+describe('untracked bills a cutover moved here (#836)', () => {
+  /** As a cutover leaves the provider's bills: carried from LegiScan, each holding LegiScan's detail. */
+  const carryAll = () => env.DB.prepare(`UPDATE bills SET carried_from = 'legiscan' WHERE provider = 'example'`).run()
+
+  it('take their first ingests from perPass, the ones LegiScan fully ingested too', async () => {
+    feed([1, 2, 3].map(n => rec(n)))
+    await pass(cheap(10))
+    await carryAll()
+    const { queued, bodies: sent } = await pass(cheap(2), { ingest: false })
+    expect(queued).toHaveLength(2)
+    for (const body of sent) expect(body).toEqual({ billId: body.billId, queuedBy: 'example', firstFullIngest: true })
+  })
+
+  it('leave a bill filed while they wait for their turn a routine match', async () => {
+    const db = drizzle(env.DB, { schema })
+    feed([1, 2, 3].map(n => rec(n)))
+    await pass(cheap(10))
+    await carryAll()
+    await db.insert(schema.keywordRegistry).values({ tenantId: 'team', keyword: 'library' })
+    feed([...[1, 2, 3].map(n => rec(n)), rec(4, 'Library Hours Act of 2026')])
+    const { bodies: sent } = await pass(cheap(10), { ingest: false })
+    const filed = (await db.select().from(schema.bills).where(eq(schema.bills.billNumber, 'B26-0004')).get())!.billId
+    expect(sent.filter(b => b.firstFullIngest)).toHaveLength(3)
+    expect(sent.find(b => b.billId === filed)?.matchProvenance).toEqual({ team: 'routine' })
+  })
+})
+
+describe('a provider whose own ingest queue is unbound', () => {
+  const many = Array.from({ length: 250 }, (_, i) => rec(i + 1))
+
+  it('queues at most 200 first ingests a pass on the shared queue, whatever its perPass', async () => {
+    feed(many)
+    const { queued } = await pass(cheap(500), { ingest: false, bound: false })
+    expect(queued).toHaveLength(200)
+  })
+
+  it('still queues every changed bill it has already fully ingested', async () => {
+    feed(many)
+    await pass(cheap(500))
+    expect(await ingested()).toHaveLength(250)
+    feed(many.map(r => ({ ...r, Title: `${r.Title}, as amended` })))
+    const { queued } = await pass(cheap(500), { ingest: false, bound: false })
+    expect(queued).toHaveLength(250)
+  })
+})
+
 describe('perPass', () => {
   it('is one budget across all of a provider\'s sessions in a pass', async () => {
     feed([
@@ -438,8 +485,8 @@ describe('perPass', () => {
 })
 
 describe('the providers that declare ingestAll', () => {
-  it('are Maryland and Virginia at 500 a pass and DC at 200, and LegiScan declares nothing', () => {
+  it('are Maryland and Virginia at 500 a pass, DC at 200, and Congress at 2,000, and LegiScan declares nothing', () => {
     const declared = Object.fromEntries(PROVIDERS.filter(p => p.ingestAll).map(p => [p.id, p.ingestAll!.perPass]))
-    expect(declared).toEqual({ mga: 500, lis: 500, lims: 200 })
+    expect(declared).toEqual({ mga: 500, lis: 500, lims: 200, govinfo: 2000 })
   })
 })
