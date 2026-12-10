@@ -1,7 +1,9 @@
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { MarkdownSummary } from './MarkdownSummary'
+import { useInRouterContext, useNavigate } from 'react-router-dom'
 import { sanitizeHtml } from '../lib/sanitizeHtml'
+import { unwrapDeadClaimLinks } from '../lib/claimLinks'
 import { TOOLTIP_STYLE, ROLE_CHIP, tooltipPositionBelow, displayName, sortRoles } from '../lib/chipStyles'
 import { color, fontSize, fontWeight } from '../styles/tokens'
 import { MENTION_STYLE } from '../../../shared/mentionStyle'
@@ -10,7 +12,32 @@ const ALLOWED_TAGS = ['p', 'strong', 'em', 'a', 'blockquote', 'ul', 'ol', 'li', 
 const ALLOWED_ATTR = ['href', 'target', 'rel', 'data-type', 'data-id', 'data-label']
 
 export function sanitize(html: string): string {
-  return sanitizeHtml(html, { allowedTags: ALLOWED_TAGS, allowedAttr: ALLOWED_ATTR })
+  // A summary citation saved from an older build links to a placeholder hash that opens nothing: show its text (#1129).
+  return unwrapDeadClaimLinks(sanitizeHtml(html, { allowedTags: ALLOWED_TAGS, allowedAttr: ALLOWED_ATTR }))
+}
+
+/**
+ * The router's navigate, or null outside a router (a comment rendered on its own).
+ * Whether a component is inside a router never changes while it is mounted, so the
+ * hook is called on every render or on none.
+ */
+function useOptionalNavigate(): ReturnType<typeof useNavigate> | null {
+  const inRouter = useInRouterContext()
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  return inRouter ? useNavigate() : null
+}
+
+/**
+ * The hash of a link to the page the reader is on (same origin and path, with a
+ * hash), or null for any other link. Such a link, such as a pasted passage link
+ * (#1129) or a `#comment-…` link, opens in place rather than in a new tab.
+ */
+export function samePageHash(href: string | null, here: Location = window.location): string | null {
+  if (!href) return null
+  let url: URL
+  try { url = new URL(href, here.href) } catch { return null }
+  if (url.origin !== here.origin || url.pathname !== here.pathname || url.hash.length < 2) return null
+  return url.hash
 }
 
 interface UserData {
@@ -47,6 +74,7 @@ interface Props {
 export function CommentContent({ content, users = [], roles = [], fontSize: fontSizeValue = fontSize.base }: Props) {
   const [tooltip, setTooltip] = useState<MentionTooltipData | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  const navigate = useOptionalNavigate()
   // The mention the pointer is currently over, so we recompute the tooltip only
   // when it changes (not on every mouseover event within the same chip).
   const hoveredMentionRef = useRef<HTMLElement | null>(null)
@@ -137,6 +165,17 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
     }
   }
 
+  // A plain click on a link to this page navigates in place (#1129). A modified or middle click keeps the new tab.
+  function handleClick(e: React.MouseEvent) {
+    if (!navigate || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    const link = (e.target as Element).closest?.('a[href]')
+    if (!link) return
+    const hash = samePageHash(link.getAttribute('href'))
+    if (hash === null) return
+    e.preventDefault()
+    navigate({ pathname: window.location.pathname, search: window.location.search, hash })
+  }
+
   function handleMouseLeave() {
     hoveredMentionRef.current = null
     setTooltip(null)
@@ -150,6 +189,7 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
       ref={containerRef}
       onMouseOver={handleMouseOver}
       onMouseLeave={handleMouseLeave}
+      onClick={handleClick}
       style={{ position: 'relative' }}
     >
       <style>{`

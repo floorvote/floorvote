@@ -49,7 +49,7 @@ interface Props {
    * focus, in a card portaled to the body so the summary box can't clip it, and
    * the link is described by it for a screen reader. Escape dismisses it.
    */
-  claimLinks?: readonly { index: number; claim: string; popover?: string }[]
+  claimLinks?: readonly { index: number; claim: string; popover?: string; href?: string }[]
   /**
    * Called with a claim's index, and its link, when the link is activated by
    * click or Enter. The link is where focus returns when what it opened closes.
@@ -114,7 +114,7 @@ export function MarkdownSummary({ children, fontSize, color: textColor = color.t
   const claimsKey = JSON.stringify(claimLinks ?? [])
   const quoteIdPrefix = `claim-quote${useId()}`
   const html = useMemo(
-    () => linkClaimsInHtml(sanitized, JSON.parse(claimsKey) as { index: number; claim: string; popover?: string }[], quoteIdPrefix),
+    () => linkClaimsInHtml(sanitized, JSON.parse(claimsKey) as { index: number; claim: string; popover?: string; href?: string }[], quoteIdPrefix),
     [sanitized, claimsKey, quoteIdPrefix],
   )
   const hasClaimLinks = html !== sanitized

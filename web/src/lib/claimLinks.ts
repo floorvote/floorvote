@@ -136,8 +136,9 @@ const collapse = (s: string) => s.replace(/\s+/g, ' ').trim()
  * claim's), so links never nest, and never across blocks.
  *
  * Each link is an `<a href>` so it's reachable from the keyboard and activates
- * with Enter. It carries a fixed href, a class, and its claim's index, nothing
- * taken from the claim.
+ * with Enter. It carries a class, its claim's index, and an href: the claim's
+ * passage deep link (`passageHash`, #1129) when it has a well-formed one, else a
+ * fixed placeholder. Nothing is taken from the claim's text.
  *
  * A claim with a `popover` (a PDF's quote, #572, or an HTML claim's passage,
  * #696) is wrapped with it:
@@ -148,7 +149,7 @@ const collapse = (s: string) => s.replace(/\s+/g, ' ').trim()
  */
 export function linkClaimsInHtml(
   html: string,
-  claims: readonly { index: number; claim: string; popover?: string }[],
+  claims: readonly { index: number; claim: string; popover?: string; href?: string }[],
   idPrefix = 'claim-quote',
 ): string {
   if (claims.length === 0) return html
@@ -216,7 +217,7 @@ function streamOf(nodes: Text[]): { s: string; at: { node: Text; offset: number 
   return { s: out.join(''), at }
 }
 
-function linkOne(root: DocumentFragment, { index, claim, popover }: { index: number; claim: string; popover?: string }, idPrefix: string): boolean {
+function linkOne(root: DocumentFragment, { index, claim, popover, href }: { index: number; claim: string; popover?: string; href?: string }, idPrefix: string): boolean {
   const needles = [...new Set([collapse(claim), collapse(stripMarkdown(claim))])].filter(n => n.length > 0)
   if (needles.length === 0) return false
   const doc = root.ownerDocument
@@ -231,7 +232,8 @@ function linkOne(root: DocumentFragment, { index, claim, popover }: { index: num
         range.setEnd(last.node, last.offset + 1)
         if (!linkable(range, nodes, root)) continue
         const a = doc.createElement('a')
-        a.setAttribute('href', `#${PASSAGE_ID}`)
+        // A passage deep link (#1129) when the claim has one, so a copied link still opens its passage.
+        a.setAttribute('href', href !== undefined && isPassageHash(href) ? href : `#${PASSAGE_ID}`)
         a.setAttribute('class', 'claim-link')
         a.setAttribute('data-claim', String(index))
         a.appendChild(range.extractContents())
@@ -528,4 +530,151 @@ export function scrollToPassage(frame: HTMLIFrameElement): void {
 export function focusPassage(frame: HTMLIFrameElement): void {
   frame.focus()
   scrollToPassage(frame)
+}
+
+// ── Passage deep links (#1129) ──────────────────────────────────────────────
+//
+// A summary citation's href names its document and passage, so a link copied
+// out of the summary (into a comment, or a new tab) still opens it. The bill
+// page already opens a document from `#text-{docId}`; a passage extends that:
+//
+//   #text-{docId}:{start}-{end}   an HTML passage, as offsets into billHtmlToText
+//   #text-{docId}:p{page}         a PDF's cited page
+//
+// The highlight is derived from the offsets and the document alone, never from
+// the claim sources, so a link keeps working after a re-analysis replaces them.
+// The hash is parsed as integers and a doc id, never as markup, and the doc id
+// is then matched against the bill's known documents.
+
+/** What a doc id in a passage link may contain. Anything else gets no deep link. */
+const DOC_ID = /^[A-Za-z0-9_.~-]+$/
+
+/** A bill text hash: the document, and the passage or page in it when the hash names a valid one. */
+export type TextHash = { docId: string; range?: Span; page?: number }
+
+/** The passage deep link for a claim on a document, or undefined when the doc id can't carry one. */
+export function passageHash(docId: string, link: ClaimLink): string | undefined {
+  if (!DOC_ID.test(docId)) return undefined
+  if ('quote' in link) return link.page !== null && Number.isInteger(link.page) && link.page > 0 ? `#text-${docId}:p${link.page}` : `#text-${docId}`
+  const { start, end } = link.quoteAt
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start) return `#text-${docId}`
+  return `#text-${docId}:${start}-${end}`
+}
+
+const isPassageHash = (href: string) => parseTextHash(href) !== null
+
+const NONNEG_INT = /^(0|[1-9][0-9]{0,8})$/
+
+/**
+ * A `#text-…` hash's parts, or null when it isn't one. A hash with a valid doc
+ * id and a missing or malformed passage (reversed, negative, non-numeric,
+ * extra segments) names the document alone, so it opens without a highlight.
+ */
+export function parseTextHash(hash: string): TextHash | null {
+  if (!hash.startsWith('#text-')) return null
+  const rest = hash.slice('#text-'.length)
+  const colon = rest.indexOf(':')
+  const docId = colon === -1 ? rest : rest.slice(0, colon)
+  if (!DOC_ID.test(docId)) return null
+  if (colon === -1) return { docId }
+  const target = rest.slice(colon + 1)
+  const page = /^p([0-9]+)$/.exec(target)
+  if (page) {
+    return NONNEG_INT.test(page[1]) && Number(page[1]) > 0 ? { docId, page: Number(page[1]) } : { docId }
+  }
+  const range = /^([0-9]+)-([0-9]+)$/.exec(target)
+  if (range && NONNEG_INT.test(range[1]) && NONNEG_INT.test(range[2])) {
+    const start = Number(range[1])
+    const end = Number(range[2])
+    if (end > start) return { docId, range: { start, end } }
+  }
+  return { docId }
+}
+
+/**
+ * The passage an offsets-only link names, as `markPassage` takes it: the text
+ * of `billHtmlToText(html)` in the range. Null when the range doesn't fit the
+ * document or holds only whitespace, and the document then opens unhighlighted.
+ */
+export function passageFromOffsets(html: string, quoteAt: Span): Passage | null {
+  const text = billHtmlToText(html)
+  if (quoteAt.start < 0 || quoteAt.end > text.length || quoteAt.end <= quoteAt.start) return null
+  // As the server stores `matched`: the legislature's kept markup removed and whitespace collapsed.
+  const matched = text.slice(quoteAt.start, quoteAt.end)
+    .replace(/<[^>]{0,300}>/g, tag => (KEEP_TAG.test(tag) ? '' : tag))
+    .replace(/\s+/g, ' ')
+    .trim()
+  return matched === '' ? null : { matched, quoteAt }
+}
+
+/**
+ * Whether a link points at the summary's old placeholder href (`#fv-claim-passage`)
+ * alone. Copied from an older build, it resolves to the bill page with a hash
+ * the page has no handler for, so it opens nothing.
+ */
+export function isDeadClaimHref(href: string | null): boolean {
+  if (href === null) return false
+  try {
+    return new URL(href, 'https://placeholder.invalid/').hash === `#${PASSAGE_ID}`
+  } catch {
+    return false
+  }
+}
+
+/**
+ * HTML with every dead placeholder link (`isDeadClaimHref`) unwrapped to its
+ * contents, so its text and inline marks stay and the link goes. Other links
+ * are untouched. Parsed in an inert template: nothing in it loads or runs.
+ */
+export function unwrapDeadClaimLinks(html: string): string {
+  if (!html.includes(PASSAGE_ID)) return html
+  const template = document.createElement('template')
+  template.innerHTML = html
+  const dead = [...template.content.querySelectorAll('a[href]')].filter(a => isDeadClaimHref(a.getAttribute('href')))
+  if (dead.length === 0) return html
+  for (const a of dead) a.replaceWith(...a.childNodes)
+  return template.innerHTML
+}
+
+/** Where a `#text-…` hash's document is: the bill it belongs to, and how the page opens it. */
+export type HashDocument = {
+  billId: string
+  billNumber: string | null
+  document: ClaimDocument
+  /** `list`: one of the page's own or its group's versions. `analysis`: the shown analysis's document, from another bill. */
+  via: 'list' | 'analysis'
+}
+
+/**
+ * The document a `#text-…` hash names, matched against the documents the bill
+ * page knows: its own versions, its group's, then the shown analysis's (which
+ * on a companion group's page can be another member's). Null for any other id.
+ */
+export function findHashDocument(
+  docId: string,
+  bill: {
+    id: string
+    billNumber: string
+    texts?: readonly ClaimDocument[]
+    groupTexts?: readonly { billId: string; billNumber: string; texts: readonly ClaimDocument[] }[]
+    claimSources?: ClaimSourcesDetail | null
+    analysisBillNumber?: string | null
+  },
+): HashDocument | null {
+  const own = (bill.texts ?? []).find(t => t.docId === docId)
+  if (own) return { billId: bill.id, billNumber: bill.billNumber, document: own, via: 'list' }
+  for (const g of bill.groupTexts ?? []) {
+    const t = g.texts.find(v => v.docId === docId)
+    if (t) return { billId: g.billId, billNumber: g.billNumber, document: t, via: 'list' }
+  }
+  const cs = bill.claimSources
+  if (cs && cs.document.docId === docId) {
+    return {
+      billId: cs.billId,
+      billNumber: cs.billId === bill.id ? bill.billNumber : (bill.analysisBillNumber ?? null),
+      document: cs.document,
+      via: 'analysis',
+    }
+  }
+  return null
 }

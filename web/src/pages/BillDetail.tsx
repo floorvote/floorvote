@@ -31,7 +31,7 @@ import { LegislativeHistory, syntheticLatestAction, groupActionRowCount } from '
 import { CommitteeLine, type CommitteeRef, type ReferralRef } from '../components/CommitteeLine'
 import { TabularRow, badgeColumnWidth } from '../components/TabularRow'
 import { BillTextPanel, type DocumentRequest, type PassageRequest } from '../components/BillTextPanel'
-import { linkableClaims, type ClaimSourcesDetail } from '../lib/claimLinks'
+import { findHashDocument, linkableClaims, parseTextHash, passageHash, type ClaimSourcesDetail } from '../lib/claimLinks'
 import { BillTextChip } from '../components/BillTextChip'
 import { PersonalNote } from '../components/PersonalNote'
 import { InfoTooltip } from '../components/InfoTooltip'
@@ -999,7 +999,32 @@ export function BillDetail() {
     if (handledSectionHashRef.current === handled) return
 
     if (hash.startsWith('#text-')) {
-      const docId = hash.slice('#text-'.length)
+      // A passage deep link (#1129), #text-{docId}:{start}-{end} or :p{page}, opens the bill text on that
+      // document with the passage highlighted or at that page. A document the page doesn't know, or a passage
+      // that doesn't fit, opens the bill text with no highlight. A hash with no passage opens the version.
+      const target = parseTextHash(hash)
+      const found = target && bill ? findHashDocument(target.docId, bill) : null
+      if (target && !bill) return
+      if (found && bill) {
+        const isPdf = found.document.mime === 'application/pdf'
+        const base = { key: ++passageKeyRef.current, billId: found.billId, billNumber: found.billNumber, document: found.document }
+        handledSectionHashRef.current = handled
+        setShowBillText(true)
+        if (target?.range && !isPdf) {
+          setRequestBillId(bill.id)
+          setPassage({ ...base, matched: '', quoteAt: target.range, fromOffsets: true })
+        } else if (target?.page && isPdf) {
+          setRequestBillId(bill.id)
+          setPassage({ ...base, quote: '', page: target.page })
+        } else if (found.via === 'analysis') {
+          setRequestBillId(bill.id)
+          setDocRequest(base)
+        } else {
+          setRequestedDocId(found.document.docId)
+        }
+        return
+      }
+      const docId = target?.docId ?? hash.slice('#text-'.length)
       if (docId) {
         setRequestedDocId(docId)
         setShowBillText(true)
@@ -1034,7 +1059,7 @@ export function BillDetail() {
       }, 1500)
     }, 0)
     return () => clearTimeout(timerId)
-  }, [location.hash, location.key, bill?.id, hasPanelExtras])
+  }, [location.hash, location.key, bill, hasPanelExtras])
 
   // Value-stable key: refresh() hands back a new array every time (a fresh parse
   // of the response, NotificationsContext.tsx), so depending on `notifications` itself
@@ -1596,6 +1621,8 @@ export function BillDetail() {
   const claimLinks = claimSources && (claimSources.billId !== bill.id || bill.texts.some(t => t.docId === claimSources.document.docId))
     ? linkableClaims(claimSources, bill.claimLinksEnabled)
     : []
+  // Each citation's href is its passage deep link (#1129), so a copied citation opens the passage wherever it is pasted.
+  const summaryClaimLinks = claimSources ? claimLinks.map(l => ({ ...l, href: passageHash(claimSources.document.docId, l) })) : claimLinks
   // A summary from another member of the group says whose it is, links or not (#560).
   const borrowedFrom = bill.analysisBillId && bill.analysisBillId !== bill.id && bill.analysisBillNumber
     ? { billId: bill.analysisBillId, billNumber: bill.analysisBillNumber }
@@ -2862,7 +2889,7 @@ export function BillDetail() {
                   </div>
                 </div>
                 <div style={regenerating ? DIMMED_WHILE_RUNNING : undefined}>
-                <MarkdownSummary fontSize={fontSize.base} color={color.textSlate} lineHeight={1.5} claimLinks={claimLinks} onClaimActivate={openClaim}>
+                <MarkdownSummary fontSize={fontSize.base} color={color.textSlate} lineHeight={1.5} claimLinks={summaryClaimLinks} onClaimActivate={openClaim}>
                   {bill.tenantSummary}
                 </MarkdownSummary>
                 </div>

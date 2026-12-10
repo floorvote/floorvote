@@ -32,6 +32,7 @@ import '@/styles/_variables.scss'
 import '@/styles/_keyframe-animations.scss'
 import '@/components/tiptap-node/blockquote-node/blockquote-node.scss'
 import '@/components/tiptap-node/list-node/list-node.scss'
+import { isDeadClaimHref, unwrapDeadClaimLinks } from '../lib/claimLinks'
 
 // Strips leading/trailing empty paragraphs (<p></p>, <p><br></p>, whitespace-only)
 // from TipTap HTML output before saving.
@@ -155,6 +156,9 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
         link: {
           openOnClick: false,
           enableClickSelection: true,
+          // A summary citation copied from an older build links to a placeholder hash that opens nothing (#1129):
+          // it is kept as plain text, never a link.
+          isAllowedUri: (url, ctx) => !isDeadClaimHref(url) && ctx.defaultValidate(url),
         },
       }),
       Placeholder.configure({ placeholder }),
@@ -250,6 +254,8 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
       attributes: {
         class: 'comment-editor',
       },
+      // Pasted HTML loses a dead citation link before the editor parses it, keeping its text and marks (#1129).
+      transformPastedHTML: unwrapDeadClaimLinks,
     },
   })
 
