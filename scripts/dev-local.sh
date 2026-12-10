@@ -40,6 +40,17 @@ if [ ! -f "$DEV_VARS" ]; then
   fi
 fi
 
+# --- 1b. ensure api/wrangler.toml exists -------------------------------------
+# wrangler.toml is gitignored (it holds an operator's own tenants), so a fresh
+# clone or a new worktree has none, and every wrangler command below would stop
+# with "No configuration file found". The example's [env.dev] block is all
+# local dev needs, so start from it.
+WRANGLER_TOML="$ROOT/api/wrangler.toml"
+if [ ! -f "$WRANGLER_TOML" ]; then
+  echo "==> api/wrangler.toml missing — copying api/wrangler.example.toml"
+  cp "$ROOT/api/wrangler.example.toml" "$WRANGLER_TOML"
+fi
+
 # Force DEMO_MODE=true so local visitors are auto-logged-in as demo-user.
 #
 # This edits .dev.vars in place, so back it up first and restore it on exit.

@@ -19,11 +19,11 @@
     "hono": "^4.13.23"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "^1.10.0",
-    "@cloudflare/workers-types": "^5.20261128.1",
+    "@cloudflare/vitest-plugin": "^1.10.3",
+    "@cloudflare/workers-types": "^5.20261203.1",
     "drizzle-kit": "^0.31.11",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12",
-    "wrangler": "^4.169.0"
+    "wrangler": "^4.171.0"
   }
 }

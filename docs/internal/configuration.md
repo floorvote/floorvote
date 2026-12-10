@@ -1,0 +1,66 @@
+# Configuration reference: secrets and vars
+
+Every secret and var the tenant and central Workers read, and what each is for. The setup guide (`docs/content/setup/`) walks an operator through setting them. This page is the lookup table for maintainers and coding agents.
+
+When you add, rename, or remove a secret or var, update this page, the matching `*.example.toml` or `.dev.vars.example`, and the setup guide in the same change.
+
+## Tenant secrets
+
+Set each with `wrangler secret put <NAME> --env <tenant>` from `api/`:
+
+| Secret | Purpose |
+|---|---|
+| `CF_AIG_TOKEN` | Cloudflare AI Gateway auth token (required) |
+| `CENTRAL_ADMIN_SECRET` | Must match central's `ADMIN_SECRET`; removable after adding a CentralApi service binding |
+| `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile login protection (optional; unset → gate fails open) |
+| `RESEND_API_KEY` | Optional second email provider. The `EMAIL` binding goes first only with `EMAIL_PROVIDER=cloudflare`; otherwise Resend goes first and needs `RESEND_API_KEY`, and a bound binding is the fallback. With both configured, the other is the fallback for sign-in, account, notification, and operator email. Digests and week-ahead mail never fall back |
+| `GEMINI_API_KEY` | Optional fallback AI key (only when `AI_GATEWAY_ENABLED` is unset/false) |
+
+## Tenant vars
+
+Set in `[env.<tenant>.vars]` in `api/wrangler.toml`:
+
+| Var | Purpose |
+|---|---|
+| `APP_URL` | Base URL for magic links and email links |
+| `TENANT_ID` | Unique identifier for this org |
+| `CENTRAL_API_URL` | URL of the central worker |
+| `STATE` | Two-letter state abbreviation (empty for multi-state) |
+| `AI_GATEWAY_ENABLED` | `"true"` to route Gemini through Cloudflare AI Gateway |
+| `CF_ACCOUNT_ID` | Cloudflare account ID (required for AI Gateway) |
+| `CF_AIG_GATEWAY` | AI Gateway slug (required for AI Gateway) |
+| `TURNSTILE_SITE_KEY` | Public Turnstile sitekey (optional; unset → no widget) |
+| `SUPERADMIN_JWT_PUBLIC_KEY` | ES256 public JWK for verifying central-issued superadmin tokens (optional) |
+
+## Central secrets (the `legiscan` env)
+
+Set each with `wrangler secret put <NAME> --env legiscan` from `central/`:
+
+| Secret | Purpose |
+|---|---|
+| `LEGISCAN_API_KEY` | LegiScan bill data |
+| `ADMIN_SECRET` | Protects `/api/admin/*` and `/api/tenants/*` routes |
+| `RESEND_API_KEY` | Admin dashboard magic-link email, unless central sends through Cloudflare Email (an `EMAIL` binding; `EMAIL_PROVIDER=cloudflare` makes it the first one tried, but the binding alone counts as a sender). Dashboard login needs at least one of those two senders plus `ADMIN_APP_URL`: `dash-auth.ts` sends nothing, logs a warning, and still answers ok if either is missing. With both configured, the sign-in link and ops alerts fall back to the second when the first is down |
+| `CF_QUEUES_TOKEN` | Cloudflare API token (Queues: Edit) for dynamic per-tenant queue delivery |
+| `SUPERADMIN_JWT_PRIVATE_KEY` | ES256 private JWK — central is the sole issuer of superadmin tokens |
+| `SUPERADMIN_EMAILS` | Comma-separated superadmin allowlist |
+| `CF_ANALYTICS_TOKEN` | Cloudflare API token for two features: D1 anomaly watch (Account → D1: Read) and Login Activity delivery status (Zone → Analytics: Read, scoped to `CF_FLOORVOTE_ZONE_ID`'s zone). Both permission groups can live on one token. (optional) |
+| `CF_FLOORVOTE_ZONE_ID` | Cloudflare zone ID (not account ID — found on the domain's Overview page) for the Login Activity delivery-status GraphQL query. Required alongside `CF_ANALYTICS_TOKEN`'s zone permission for that feature; otherwise it silently no-ops. (optional) |
+| `CF_EMAIL_TOKEN` | Cloudflare API token (Email Sending: Read) for reading the suppression list: the login-activity suppression banner, and the previously-bounced check in bulk invite and change-email. Without it, that check counts only bounces the instance recorded. (optional) |
+| `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile for dashboard login (optional) |
+
+## Central vars
+
+Set in `[env.legiscan.vars]` in `central/wrangler.toml`:
+
+| Var | Purpose |
+|---|---|
+| `OPERATOR_NAME` | Display name for the operator |
+| `ADMIN_APP_URL` | Base URL for the admin dashboard (for magic-link emails). Also sent to instances, with the body-events answer, for the superadmin Profile link |
+| `CF_ACCOUNT_ID` | Cloudflare account ID (for analytics queries) |
+| `SUPERADMIN_JWT_PUBLIC_KEY` | ES256 public JWK (same value as on tenants) |
+| `TURNSTILE_SITE_KEY` | Public Turnstile sitekey for dashboard login (optional) |
+
+## Local development
+
+Run `cp api/.dev.vars.example api/.dev.vars` (and `central/.dev.vars.example` if working on central). Both are fully annotated and every key is optional for `npm run dev:local` — the file just needs to exist. Uncomment a key only to exercise that integration locally.

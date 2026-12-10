@@ -107,7 +107,7 @@ export default withMermaid(
         {
           text: 'Set up',
           items: [
-            { text: 'Central service', link: '/setup/' },
+            { text: 'Start here: central service', link: '/setup/' },
             { text: 'Adding a team', link: '/setup/tenants' },
             { text: 'Manual team setup', link: '/setup/tenants-manual' },
             { text: 'Operating', link: '/setup/operating' },

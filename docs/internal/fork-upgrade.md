@@ -73,7 +73,7 @@ When porting what you keep:
 
 Wrangler records each applied file by name in `d1_migrations` and applies every file in the folder it hasn't recorded, in order. Your production has applied your own files and upstream's under different names, so both sets apply and nothing runs twice. Your central's `0020_lims_records.sql` and upstream's `0020_legiscan_limit_10k.sql` are both recorded, and upstream's `0021_lims_records.sql` creates `lims_records` only if it doesn't exist, so it keeps yours, which has the same columns.
 
-- **Upstream keeps your numbers and names free.** Central 0022, 0023, and 0024 and tenant 0071, 0072, and 0074 are reserved upstream for good. `AGENTS.md` also lists your tables and columns (`council_*`, `people.term_start`, `people.term_end`, `people.seated`, `deep_analyses`, `team_links`, and `crm_*`), which upstream never creates, changes, or assumes exist or don't.
+- **Upstream keeps your numbers and names free.** Central 0022, 0023, and 0024 and tenant 0071, 0072, and 0074 are reserved upstream for good. `docs/internal/database.md` also lists your tables and columns (`council_*`, `people.term_start`, `people.term_end`, `people.seated`, `deep_analyses`, `team_links`, and `crm_*`), which upstream never creates, changes, or assumes exist or don't.
 - **Put future fork-only migrations in their own range:** `0900_oca_<what>.sql`, in `central/migrations/` or `api/migrations/`. Upstream leaves 0900 and up to forks, and `AGENTS.md` records that, so your names never meet upstream's. Use the next free number in the range for each one.
 - **Never rename or edit a file production applied.** A renamed file runs again.
 - **Change only your own tables.** Never alter or drop an upstream table or column. A column you add to an upstream table (as `people.seated` is) is one upstream could someday add under the same name, so prefer a table of your own keyed to upstream's id.
@@ -83,7 +83,7 @@ Wrangler records each applied file by name in `d1_migrations` and applies every 
 
 ## Keep Fork Features Separate
 
-Your data layer is already apart from upstream's: the 0900 range, the tables and columns `AGENTS.md` lists as yours, and the rehearsal script. Your feature code isn't. The Council directory, CRM, deep analyses, team links, and hearing briefs hook into shared upstream files: the cron list in `central/src/index.ts`, the tenant surface allowlist (`central/src/lib/tenantSurface.ts`), the api router, and the web routes. Each upstream change to one of those files is a hand merge. This is fork-side work. Upstream adds nothing for it and promises no hooks.
+Your data layer is already apart from upstream's: the 0900 range, the tables and columns `docs/internal/database.md` lists as yours, and the rehearsal script. Your feature code isn't. The Council directory, CRM, deep analyses, team links, and hearing briefs hook into shared upstream files: the cron list in `central/src/index.ts`, the tenant surface allowlist (`central/src/lib/tenantSurface.ts`), the api router, and the web routes. Each upstream change to one of those files is a hand merge. This is fork-side work. Upstream adds nothing for it and promises no hooks.
 
 The pattern that keeps those merges small:
 

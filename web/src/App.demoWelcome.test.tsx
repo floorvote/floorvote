@@ -41,6 +41,17 @@ function markSeen(daysAgo = 0, snapshot = SNAPSHOT) {
   localStorage.setItem(SEEN_KEY, JSON.stringify({ snapshot, closedAt: Date.now() - daysAgo * DAY }))
 }
 
+/** Run `run` with every max-width media query matching, as on a phone. */
+const narrowScreen = (run: () => void) => {
+  const wide = window.matchMedia
+  window.matchMedia = ((query: string) => ({ ...wide(query), matches: true })) as typeof window.matchMedia
+  try {
+    run()
+  } finally {
+    window.matchMedia = wide
+  }
+}
+
 const marker = () => screen.queryByTestId('demo-marker')
 const welcome = () => screen.queryByRole('dialog')
 
@@ -62,20 +73,112 @@ describe('dated demo: the welcome screen', () => {
   it('opens on a first visit and names the persona, their title, the organization, and the demo date from config', () => {
     renderSlot(DATED)
     const dialog = screen.getByRole('dialog')
-    expect(dialog).toHaveAccessibleName('Welcome to the FloorVote demo')
+    expect(dialog).toHaveAccessibleName('Welcome to FloorVote')
     expect(dialog).toHaveAttribute('aria-modal', 'true')
-    expect(dialog).toHaveTextContent('You are exploring as Ada Quill, Research Lead at the fictional Great Plains Compact.')
-    expect(dialog).toHaveTextContent('The bills are real, with bill histories frozen at November 20, 2025.')
-    expect(dialog).toHaveTextContent('Anything you change resets every few hours.')
-    // Three plain paragraphs, no table or definition list.
-    expect(dialog.querySelectorAll('p')).toHaveLength(3)
+    const items = within(dialog).getAllByRole('listitem')
+    expect(items.map((li) => li.lastElementChild!.textContent)).toEqual([
+      "You're exploring the demo as Ada Quill, Research Lead at the fictional Great Plains Compact.",
+      'The bills are real, with histories frozen at November 20, 2025.',
+      'Click anything. Changes reset every few hours.',
+    ])
     expect(dialog.querySelector('dl, table')).toBeNull()
   })
 
-  it('describes itself to a screen reader with its body copy', () => {
+  it('describes itself to a screen reader with its three lines, without the icon names', () => {
     renderSlot(DATED)
     const dialog = screen.getByRole('dialog')
-    expect(dialog).toHaveAccessibleDescription(/You are exploring as Ada Quill, Research Lead at the fictional Great Plains Compact\..*Anything you change resets every few hours\./)
+    expect(dialog).toHaveAccessibleDescription(
+      "You're exploring the demo as Ada Quill, Research Lead at the fictional Great Plains Compact. " +
+      'The bills are real, with histories frozen at November 20, 2025. ' +
+      'Click anything. Changes reset every few hours.',
+    )
+  })
+
+  it('opens with the navy brand strip: the wordmark, a Demo tag, and a Honey rule, none of it in the name', () => {
+    renderSlot(DATED)
+    const dialog = screen.getByRole('dialog')
+    const strip = within(dialog).getByTestId('demo-welcome-masthead')
+    expect(dialog.firstElementChild).toBe(strip)
+    expect(strip.style.background).toBe(color.brandNavy)
+    expect(strip.style.borderBottom).toBe(`3px solid ${color.accentAmber}`)
+    expect(strip).toHaveAttribute('aria-hidden', 'true')
+    expect(strip).toHaveTextContent(/^FloorVoteDemo$/)
+    // White "Floor" on the navy, as in the sidebar.
+    expect(within(strip).getByText('Floor').style.color).toBe(color.textOnBrand)
+    expect(within(strip).getByText('Vote').style.color).toBe(color.accentAmber)
+  })
+
+  it('marks each line with its icon, hidden from screen readers', () => {
+    renderSlot(DATED)
+    const icons = within(screen.getByRole('dialog')).getAllByRole('listitem').map((li) => li.querySelector('.material-symbols-outlined')!)
+    expect(icons.map((i) => i.textContent)).toEqual(['groups', 'gavel', 'autorenew'])
+    for (const i of icons) expect(i).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('loads every icon it draws in the page\'s icon font subset', () => {
+    // index.html subsets Material Symbols by name; a missing name renders as its text.
+    const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8')
+    const names = html.match(/icon_names=([a-z_,]+)/)![1].split(',')
+    for (const n of ['groups', 'gavel', 'autorenew', 'arrow_forward']) expect(names).toContain(n)
+  })
+
+  it('reads at contrast in both color modes: the Demo tag at AA, each icon at 3:1 on its circle', () => {
+    renderSlot(DATED)
+    const dialog = screen.getByRole('dialog')
+    const tag = within(dialog).getByText('Demo')
+    const circles = within(dialog).getAllByRole('listitem').map((li) => li.querySelector<HTMLElement>('[data-testid="demo-welcome-icon"]')!)
+    expect(circles).toHaveLength(3)
+    for (const mode of ['light', 'dark'] as const) {
+      expect(contrast(resolveColor(tag.style.color, mode), resolveColor(tag.style.background, mode)), `${mode} tag`).toBeGreaterThanOrEqual(4.5)
+      for (const c of circles) {
+        expect(contrast(resolveColor(c.style.color, mode), resolveColor(c.style.background, mode)), `${mode} icon`).toBeGreaterThanOrEqual(3)
+      }
+    }
+  })
+
+  it('has a navy "Start exploring" button with an arrow that is not part of its name', () => {
+    renderSlot(DATED)
+    const button = screen.getByRole('button', { name: 'Start exploring' })
+    // The app's navy button (as in the feedback dialog): navy in light mode, a light navy with dark ink in dark mode.
+    expect(button.style.background).toBe(color.billBadgeNavy)
+    expect(button.style.color).toBe(color.textOnFill)
+    const arrow = button.querySelector('.material-symbols-outlined')!
+    expect(arrow).toHaveTextContent('arrow_forward')
+    expect(arrow).toHaveAttribute('aria-hidden', 'true')
+    for (const mode of ['light', 'dark'] as const) {
+      expect(contrast(resolveColor(button.style.color, mode), resolveColor(button.style.background, mode)), mode).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('is a centered card on a desktop, with the button at the right', () => {
+    renderSlot(DATED)
+    const card = screen.getByRole('dialog')
+    expect(screen.getByTestId('dialog-backdrop').style.alignItems).toBe('center')
+    expect(card.style.width).toBe('520px')
+    expect(card.style.borderRadius).toBe('12px')
+    expect(card).not.toHaveClass('demo-welcome-sheet')
+    expect(screen.getByRole('button', { name: 'Start exploring' }).style.width).toBe('')
+  })
+
+  it('docks to the bottom edge on a phone as a sheet: full width, top corners rounded, a full-width button, no handle', () => {
+    narrowScreen(() => {
+      renderSlot(DATED)
+      const card = screen.getByRole('dialog')
+      expect(screen.getByTestId('dialog-backdrop').style.alignItems).toBe('flex-end')
+      expect(card.style.width).toBe('100%')
+      expect(card.style.maxWidth).toBe('100%')
+      expect(card.style.borderRadius).toBe('20px 20px 0 0')
+      expect(card).toHaveClass('demo-welcome-sheet')
+      // The brand strip is the sheet's top edge: nothing (no grab handle) sits above it.
+      expect(card.firstElementChild).toBe(screen.getByTestId('demo-welcome-masthead'))
+      expect(screen.getByRole('button', { name: 'Start exploring' }).style.width).toBe('100%')
+    })
+  })
+
+  it('keeps the sheet\'s button clear of a phone\'s home indicator', () => {
+    // jsdom does not load mobile.css, so pin the rule: the body's bottom padding adds the safe-area inset.
+    const css = readFileSync(resolve(__dirname, 'styles/mobile.css'), 'utf8')
+    expect(css).toMatch(/\.demo-welcome-sheet \.demo-welcome-body\s*\{\s*padding-bottom:\s*calc\(20px \+ env\(safe-area-inset-bottom\)\);\s*\}/)
   })
 
   it('scrolls inside the card on a short screen, so the button stays reachable', () => {
@@ -94,7 +197,7 @@ describe('dated demo: the welcome screen', () => {
   it('leaves the title out when the persona has none', () => {
     auth.user = { name: 'Ada Quill', title: null }
     renderSlot(DATED)
-    expect(screen.getByRole('dialog')).toHaveTextContent('You are exploring as Ada Quill at the fictional Great Plains Compact.')
+    expect(screen.getByRole('dialog')).toHaveTextContent("You're exploring the demo as Ada Quill at the fictional Great Plains Compact.")
   })
 
   it('does not open again in this browser once closed, across sessions', () => {
@@ -216,15 +319,6 @@ describe('dated demo: when the welcome comes back', () => {
 })
 
 describe('dated demo: the marker', () => {
-  const narrowScreen = (run: () => void) => {
-    const wide = window.matchMedia
-    window.matchMedia = ((query: string) => ({ ...wide(query), matches: true })) as typeof window.matchMedia
-    try {
-      run()
-    } finally {
-      window.matchMedia = wide
-    }
-  }
 
   it('shows one line naming the demo, the date of the legislative record, and where to learn more', () => {
     markSeen()
@@ -365,7 +459,7 @@ describe('dated demo: the marker', () => {
     renderSlot(DATED)
     expect(welcome()).not.toBeInTheDocument()
     fireEvent.click(screen.getByTestId('demo-marker-about'))
-    expect(screen.getByRole('dialog')).toHaveAccessibleName('Welcome to the FloorVote demo')
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Welcome to FloorVote')
     fireEvent.click(screen.getByRole('button', { name: 'Start exploring' }))
     expect(welcome()).not.toBeInTheDocument()
     expect(marker()).toBeInTheDocument()
