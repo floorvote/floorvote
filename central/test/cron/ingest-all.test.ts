@@ -105,17 +105,18 @@ const bodies = (q: MockQueue): any[] => [
  * as stubs, and the full messages it was sent. `fail` names bills whose
  * ingest runs and fails (a provider that keeps failing them).
  */
-async function pass(provider: Provider, opts: { ingest?: boolean; fail?: number[] } = {}) {
+async function pass(provider: Provider, opts: { ingest?: boolean; fail?: number[]; bound?: boolean } = {}) {
   const db = drizzle(env.DB, { schema })
   const own = mockQueue()
   const shared = mockQueue()
   const team = mockQueue()
   const e = {
     ...(env as any), ADMIN_SECRET: 'test-secret',
-    INGESTOR_QUEUE: shared, LIMS_INGESTOR_QUEUE: own, [tenantQueueBindingName('team')]: team,
+    INGESTOR_QUEUE: shared, [tenantQueueBindingName('team')]: team,
+    ...(opts.bound === false ? {} : { LIMS_INGESTOR_QUEUE: own }),
   }
   await runSnapshotSync(provider, e, db)
-  const ingests = bodies(own).filter(b => b.calendarRecheck === undefined)
+  const ingests = bodies(opts.bound === false ? shared : own).filter(b => b.calendarRecheck === undefined)
   if (opts.ingest !== false) {
     const messages = ingests.map(body => ({ body, ack: vi.fn(), retry: vi.fn() }))
     for (const id of opts.fail ?? []) failingBills.add(id)
@@ -449,6 +450,25 @@ describe('untracked bills a cutover moved here (#836)', () => {
     const filed = (await db.select().from(schema.bills).where(eq(schema.bills.billNumber, 'B26-0004')).get())!.billId
     expect(sent.filter(b => b.firstFullIngest)).toHaveLength(3)
     expect(sent.find(b => b.billId === filed)?.matchProvenance).toEqual({ team: 'routine' })
+  })
+})
+
+describe('a provider whose own ingest queue is unbound', () => {
+  const many = Array.from({ length: 250 }, (_, i) => rec(i + 1))
+
+  it('queues at most 200 first ingests a pass on the shared queue, whatever its perPass', async () => {
+    feed(many)
+    const { queued } = await pass(cheap(500), { ingest: false, bound: false })
+    expect(queued).toHaveLength(200)
+  })
+
+  it('still queues every changed bill it has already fully ingested', async () => {
+    feed(many)
+    await pass(cheap(500))
+    expect(await ingested()).toHaveLength(250)
+    feed(many.map(r => ({ ...r, Title: `${r.Title}, as amended` })))
+    const { queued } = await pass(cheap(500), { ingest: false, bound: false })
+    expect(queued).toHaveLength(250)
   })
 })
 

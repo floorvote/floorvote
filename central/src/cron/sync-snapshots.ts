@@ -120,7 +120,7 @@ async function syncSessions(
   const failures: SessionFailure[] = []
   const recoveries: Recovery[] = []
   // One budget of first full ingests for all the sessions (Provider.ingestAll).
-  const firstIngests = await firstIngestBudget(db, provider)
+  const firstIngests = await firstIngestBudget(db, provider, env)
   for (const session of toSync) {
     const covering = coveringByState.get(session.state)
     if (!covering) continue

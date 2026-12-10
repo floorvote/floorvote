@@ -19,7 +19,7 @@ import { errorText } from '../../../shared/errorText'
 const BATCH = 80
 const FLUSH_BATCH = 500
 /** Runs of a bill's first full ingest under `ingestAll` that may fail before it is given up on (0048). */
-const FIRST_INGEST_TRIES = 3
+export const FIRST_INGEST_TRIES = 3
 /**
  * How long a queued first full ingest may wait for the ingestor to run it
  * before a pass takes its message for lost and queues it again (0049).
@@ -27,17 +27,28 @@ const FIRST_INGEST_TRIES = 3
 const FIRST_INGEST_WAIT_MS = 24 * 60 * 60 * 1000
 
 /**
+ * The most first full ingests a provider that declares its own ingest queue
+ * keeps waiting while that queue is unbound, so its backfill doesn't hold up
+ * LegiScan's bills on the shared queue: DC's `perPass` (#836).
+ */
+export const SHARED_QUEUE_FIRST_INGESTS = 200
+
+/**
  * The first full ingests a provider's run may queue under `ingestAll`: its
  * `perPass`, less the ones still waiting in the queue from earlier runs, so the
- * queue never holds more than `perPass` of them. One budget for all the
- * provider's sessions, which applyMasterList takes down as it queues.
+ * queue never holds more than `perPass` of them. A provider whose own queue
+ * (`ingestQueue`) isn't bound, so whose ingests go on the shared one, gets at
+ * most SHARED_QUEUE_FIRST_INGESTS. One budget for all the provider's
+ * sessions, which applyMasterList takes down as it queues.
  */
-export async function firstIngestBudget(db: Db, provider: Provider): Promise<{ left: number } | undefined> {
+export async function firstIngestBudget(db: Db, provider: Provider, env: Env): Promise<{ left: number } | undefined> {
   if (!provider.ingestAll) return undefined
+  const shared = !!provider.ingestQueue && !env[provider.ingestQueue]
+  const perPass = shared ? Math.min(provider.ingestAll.perPass, SHARED_QUEUE_FIRST_INGESTS) : provider.ingestAll.perPass
   const waiting = await db.select({ n: sql<number>`COUNT(*)` }).from(bills)
     .where(and(eq(bills.provider, provider.id), sql`${bills.firstIngestQueuedAt} > ${dbTimeAgo(FIRST_INGEST_WAIT_MS)}`))
     .get()
-  return { left: Math.max(0, provider.ingestAll.perPass - (waiting?.n ?? 0)) }
+  return { left: Math.max(0, perPass - (waiting?.n ?? 0)) }
 }
 
 /**
