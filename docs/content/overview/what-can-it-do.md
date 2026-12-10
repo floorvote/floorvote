@@ -13,7 +13,12 @@ Instead of everyone on a team checking legislature websites on their own and tra
 
 Point FloorVote at the states you track—and Congress, if federal legislation matters to you—and you get access to every bill introduced there.
 
-From that full pool, you set keywords for the issues your team actually cares about. Whenever a bill's title, description, or bill number matches one of your keywords, FloorVote pulls it out for a closer look—summarizing, tagging, and everything else below—so nobody on your team has to track the whole legislative session by hand. Bills that don't match stay on the Bills page with their status, but without AI analysis.
+From that full pool, you set keywords for the issues your team actually cares about. Whenever a bill's title, description, or bill number matches one of your keywords, FloorVote pulls it out for a closer look—summarizing, tagging, and everything else below—so nobody on your team has to track the whole legislative session by hand. Bills that don't match stay on the Bills page without AI analysis.
+
+So every bill is one of two kinds:
+
+- **Analyzed bills** match a keyword, or an admin picked them by hand. They get a summary, tags, and a relevance score, and they appear in your feed, notifications, and calendar.
+- **Monitored bills** are all the rest. They are searchable, and their status and latest action stay current. Where FloorVote reads a legislature's own data, as it can for Congress, they also carry history, sponsors, votes, and text. An admin can analyze any of them with one click.
 
 ## Custom AI summaries, relevance scores, tags
 

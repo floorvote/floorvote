@@ -7,7 +7,7 @@ import { PAGE_PATH, STATES, TABLE_END, TABLE_START, renderProviderTable, withPro
 
 const ROOT = resolve(__dirname, '../..')
 const read = (path: string) => readFileSync(resolve(ROOT, path), 'utf8')
-const rowsOf = (page: string, name: string) => page.split('\n').filter(l => l.startsWith(`| ${name} |`))
+const rowsOf = (page: string, name: string) => page.split('\n').filter(l => l.startsWith(`| ${name} |`) || l.startsWith(`| ${name}\\* |`))
 
 describe('the provider table on the legislature data page', () => {
   it('matches what the providers declare (run `npm run gen:state-coverage`)', () => {
@@ -77,9 +77,23 @@ describe('renderProviderTable', () => {
     expect(t).toContain('[`A_KEY`](https://example.org/a)<br>Optional: [`B_KEY`]')
   })
 
+  it('stars a provider that fetches full data only for tracked bills, and names it in the note under the table', () => {
+    const full = { ...base, id: 'full', displayName: 'Full Feed', ingestAll: { perPass: 5 } } as Provider
+    const starred = renderProviderTable([{ ...base, ingestAll: undefined } as Provider, full])
+    expect(starred).toContain(`| ${base.displayName}\\* |`)
+    expect(starred).toContain('| Full Feed |')
+    expect(starred).toContain(`\n\n\\* For bills that don't match any team's keywords and that no admin has picked to analyze, ${base.displayName} keeps only the title, status, and latest action. Other providers keep every bill's history, sponsors, votes, and text.`)
+    const plain = renderProviderTable([full])
+    expect(plain).not.toContain('\\*')
+  })
+
+  it('has no column for sync hours, which each session can change', () => {
+    expect(renderProviderTable(PROVIDERS).split('\n')[0]).toBe('| Provider | ID | Covers | API key | Maintainers |')
+  })
+
   it('lists LegiScan before the direct providers', () => {
     const lines = renderProviderTable(PROVIDERS).split('\n')
-    expect(lines[2]).toMatch(/^\| LegiScan \|/)
+    expect(lines[2]).toMatch(/^\| LegiScan\\\* \|/)
   })
 })
 
@@ -88,7 +102,7 @@ describe('withProviderTable', () => {
     const page = `before\n${TABLE_START}\nstale\n${TABLE_END}\nafter\n`
     const out = withProviderTable(page, PROVIDERS)
     expect(out.startsWith(`before\n${TABLE_START}\n| Provider |`)).toBe(true)
-    expect(out.endsWith(`|\n${TABLE_END}\nafter\n`)).toBe(true)
+    expect(out.endsWith(`sponsors, votes, and text.\n${TABLE_END}\nafter\n`)).toBe(true)
     expect(out).not.toContain('stale')
   })
 

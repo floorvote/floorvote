@@ -51,10 +51,25 @@ function keysOf(provider: Provider): string {
     .join('<br>')
 }
 
+/** The star on a provider that fully ingests only tracked bills (no `ingestAll`). */
+const starOf = (provider: Provider) => provider.ingestAll ? '' : '\\*'
+
+/** "A", "A and B", "A, B, and C". */
+const listOf = (names: string[]) =>
+  names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`
+
+/** The note under the table that explains the star, naming the starred providers. None when no provider is starred. */
+function starNote(providers: readonly Provider[]): string[] {
+  const starred = providers.filter(p => starOf(p)).map(p => p.displayName)
+  if (starred.length === 0) return []
+  const others = starred.length < providers.length ? " Other providers keep every bill's history, sponsors, votes, and text." : ''
+  return ['', `\\* For bills that don't match any team's keywords and that no admin has picked to analyze, ${listOf(starred)} ${starred.length === 1 ? 'keeps' : 'keep'} only the title, status, and latest action.${others}`]
+}
+
 /** The table's Markdown, LegiScan first. */
 export function renderProviderTable(providers: readonly Provider[]): string {
   const row = (p: Provider, states: string) =>
-    `| ${p.displayName} | [\`${p.id}\`](${providerSourceUrl(p.id)}) | ${states} | ${keysOf(p)} | ${p.coverage.maintainers.map(handleLink).join(', ')} |`
+    `| ${p.displayName}${starOf(p)} | [\`${p.id}\`](${providerSourceUrl(p.id)}) | ${states} | ${keysOf(p)} | ${p.coverage.maintainers.map(handleLink).join(', ')} |`
   const direct = providers.filter(p => p.states)
   const federal = direct.filter(p => p.states!.includes('US'))
   const states = direct
@@ -66,6 +81,7 @@ export function renderProviderTable(providers: readonly Provider[]): string {
     ...providers.filter(p => !p.states).map(p => row(p, ALL_COVERAGE)),
     ...federal.map(p => row(p, statesOf(p))),
     ...states.map(p => row(p, statesOf(p))),
+    ...starNote(providers),
   ].join('\n')
 }
 

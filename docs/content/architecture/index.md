@@ -41,6 +41,8 @@ flowchart TB
     Admin -.->|"reingest-bill,<br/>reingest-tenant, etc."| IQ
 ```
 
+The diagram shows LegiScan, the default. Where central reads a legislature's own data and a full bill costs nothing, it ingests every changed bill, matched or not, in place of the status-only update. The [provider table](/setup/legislature-data#providers-and-their-keys) says which providers do.
+
 For the full, code-grounded pipeline — the cron passes, the ingestor, deduplication, and queue boundaries — see [`docs/internal/sync-pipeline.md`](https://github.com/floorvote/floorvote/blob/main/docs/internal/sync-pipeline.md) in the repository.
 
 ## Why it's built this way

@@ -207,6 +207,23 @@ When step 1 matches but another bill answers to the slug by step 2, as the 2026 
 
 ### Moving a state to another provider (cutover)
 
+**Operator checklist.** These steps live here, not on the published site.
+
+1. Set the new provider's keys as central secrets.
+2. Bind the provider's ingest queue and deploy central, or the moved bills' ingests share LegiScan's queue.
+3. For Congress with `CONGRESS_API_KEY` set, wait for the first read of committee meetings, which takes a day or two. It is done when this returns a row:
+
+   ```bash
+   npx wrangler d1 execute central-bills-ls --remote --env legiscan \
+     --command "SELECT key FROM provider_cache WHERE provider = 'govinfo' AND key LIKE 'warm/%'"
+   ```
+
+4. Run the dry run below and read its report. It can take several minutes.
+5. Confirm with `?confirm=true`.
+6. Ask each covering instance's admin to re-pick committees in their event rules.
+
+A cutover of Congress moves the current Congress only. Under a provider that declares `ingestAll`, untracked moved bills then fill in from the first-ingest budget: about four days for a Congress of 20,000 bills with a Congress.gov key, and about ten without.
+
 A claim can't move a state whose provider has tracked bills there. A cutover does, without writing to any instance's database, and an undo puts it back (`central/src/lib/cutover.ts`, from #296). Both are operator-only and off the tenant surface allowlist, and both are dry runs unless `?confirm=true`:
 
 ```bash
@@ -323,7 +340,7 @@ Neither makes a provider call or runs AI. Changing a label needs the same resend
 
 ### The provider table
 
-The published page `docs/content/self-hosting/legislature-data.md` is written by hand, except for its provider table, between the `provider-table:start` and `provider-table:end` comments, which `npm run gen:state-coverage` (`scripts/gen-state-coverage.ts`) rewrites from the registry. A provider declares `coverage` in code: its maintainers, as GitHub handles with no @, and the API keys it reads (`coverage.keys`), each with where a deployer gets it and, for an optional key, what it adds. The table has one row for LegiScan, which covers every state, DC, and Congress, then one row for each direct provider with its `states`, keys, and maintainers. The old URLs of the State coverage and Congress pages redirect to it (`docs/.vitepress/config.ts`, `buildEnd`).
+The published page `docs/content/setup/legislature-data.md` is written by hand, except for its provider table, between the `provider-table:start` and `provider-table:end` comments, which `npm run gen:state-coverage` (`scripts/gen-state-coverage.ts`) rewrites from the registry. A provider declares `coverage` in code: its maintainers, as GitHub handles with no @, and the API keys it reads (`coverage.keys`), each with where a deployer gets it and, for an optional key, what it adds. The table has one row for LegiScan, which covers every state, DC, and Congress, then one row for each direct provider with its `states`, keys, and maintainers. A provider with no `ingestAll` gets a star, and a note under the table names the starred providers and says they keep only the title, status, and latest action for bills no team tracks. The published docs point to the table rather than naming which states get full data, so the prose can't drift from the providers. The old URLs of the State coverage and Congress pages redirect to it (`docs/.vitepress/config.ts`, `buildEnd`).
 
 The drift test in `scripts/lib/state-coverage.test.ts` (the `check-scripts` job) fails when the committed table doesn't match the generator, when a declared key isn't one of the provider's `envKeys`, and when `.github/CODEOWNERS` doesn't have a line for each registered provider's directory naming its declared maintainers and the owners of the `*` line, so the project maintainer stays a code owner of every provider. `npm run gen:state-coverage -- --check` runs the table check without vitest. A directory that isn't registered, such as the provider template, isn't listed or checked. `ci.yml` ignores `docs/**`, so a PR that edits only the page (and not a provider) isn't checked. Regenerate the table instead of editing it.
 
