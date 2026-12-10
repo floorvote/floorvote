@@ -8,6 +8,7 @@ export const feedTsToEpoch = dbTsToEpoch
 // Minutes, hours, "Yesterday", and days through six days; from seven days on a
 // plain date ("Oct 14", with the year when it is not the current one), in the
 // viewer's time zone. Hover text (absoluteTime) keeps the full date and time.
+// The Feed (feedRowTime) turns to weeks, months and years at the same point instead.
 const PLAIN_DATE_FROM_DAYS = 7
 
 // What "now" is for display. On a demo whose seed declares a date (the Demo date), GET /config
@@ -73,22 +74,42 @@ export function relativeDay(iso: string): string {
   return sameYear ? formatShortMonthDay(iso) : formatShortMonthDayYear(iso)
 }
 
+// A Feed row's age past a week, in coarser units so it never runs to three digits and never
+// repeats its day header: weeks through 27 days, then whole calendar months (at least one), then
+// years from the same day a year on. `days` is whole local calendar days, 7 or more.
+function coarseAge(epoch: number, now: number, days: number): string {
+  if (days < 28) return `${Math.floor(days / 7)}w ago`
+  const from = new Date(epoch)
+  const to = new Date(now)
+  const months = (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth())
+    - (to.getDate() < from.getDate() ? 1 : 0)
+  if (months >= 12) return `${Math.floor(months / 12)}y ago`
+  return `${Math.max(1, months)}mo ago`
+}
+
 /**
- * A feed row's time label. A change from the legislature is known only by its calendar day, and a
- * frozen dated demo receives no new ones, so on a dated demo every such row is day-precision:
- * it reads as a day, never an hour count. Member rows, and every row on any other instance,
- * read as relativeTime and absoluteTime do. A row a week or more old has no label (text '').
+ * A feed row's time label (#1187). Every row has one. Under 24 hours it reads as relativeTime
+ * does ("Just now", "5m ago", "3h ago"). From there it counts the viewer's local calendar days,
+ * as the day header above it does, so the two agree: "Yesterday", "2d ago" to "6d ago", then
+ * weeks, months and years (coarseAge). A change from the legislature is known only by its
+ * calendar day, and a frozen dated demo receives no new ones, so on a dated demo every such row
+ * is day-precision: it reads "Today" rather than an hour count, then the same table.
  */
 export function feedRowTime(iso: string, legislative: boolean | undefined): { text: string; title: string } {
   const epoch = dbTsToEpoch(iso)
   const now = displayNow()
-  // A row sits under its day's header, so once the label would be a plain date it would only
-  // repeat the header, and the time of day that far back is often just when a sync ran: no label.
+  const days = localDaysAgo(epoch, now)
   if (legislative && isDatedDemo()) {
-    return { text: localDaysAgo(epoch, now) >= PLAIN_DATE_FROM_DAYS ? '' : relativeDay(iso), title: formatLongDayOfTimestamp(iso) }
+    return { text: days >= PLAIN_DATE_FROM_DAYS ? coarseAge(epoch, now, days) : relativeDay(iso), title: formatLongDayOfTimestamp(iso) }
   }
-  const old = now - epoch >= PLAIN_DATE_FROM_DAYS * 86400_000
-  return { text: old ? '' : relativeTime(iso), title: absoluteTime(iso) }
+  // A row stamped later than now, or under 24 hours old, stays in minutes and hours.
+  if (now - epoch < 86400_000) return { text: relativeTime(iso), title: absoluteTime(iso) }
+  // At least a day: a 25-hour daylight-saving day can hold 24 hours within one calendar day.
+  const calendarDays = Math.max(1, days)
+  const text = calendarDays === 1 ? 'Yesterday'
+    : calendarDays < PLAIN_DATE_FROM_DAYS ? `${calendarDays}d ago`
+      : coarseAge(epoch, now, calendarDays)
+  return { text, title: absoluteTime(iso) }
 }
 
 // A feed item (row) is "unread" — and gets a blue dot — when it happened after

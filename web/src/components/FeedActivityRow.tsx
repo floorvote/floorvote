@@ -73,11 +73,9 @@ export function FeedActivityRow({ event, seenAt = null, currentUserId = null }: 
       <span style={{ fontSize: fontSize.sm, color: color.textSlate500, flex: 1, minWidth: 0, lineHeight: 1.4, textAlign: 'left' }}>
         {model.text}
       </span>
-      {time.text && (
-        <span title={time.title} style={{ fontSize: fontSize.sm, color: color.textMuted, flexShrink: 0 }}>
-          {time.text}
-        </span>
-      )}
+      <span title={time.title} style={{ fontSize: fontSize.sm, color: color.textMuted, flexShrink: 0 }}>
+        {time.text}
+      </span>
       {unread && (
         <span data-unread style={{ width: 8, height: 8, borderRadius: '50%', background: color.accentBlue, flexShrink: 0, marginTop: 5, marginLeft: 2 }} />
       )}

@@ -1,5 +1,5 @@
-// A bill-less Feed row ("3 new bills matched your keywords") a week or more old shows no time
-// label: its day header already gives the date.
+// A bill-less Feed row ("3 new bills matched your keywords") a week or more old reads as a
+// relative age in weeks, months or years (#1187), never a plain date that repeats its day header.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -28,9 +28,9 @@ function renderRow(createdAt: string) {
 }
 
 describe('FeedActivityRow time label', () => {
-  it('is left out on a row a week or more old', () => {
+  it('reads as months on a row months old, not as a plain date', () => {
     const { container } = renderRow(new Date(2026, 4, 21, 14, 15).toISOString())
-    expect(container.querySelector('span[title]')).toBeNull()
+    expect(container.querySelector('span[title]')?.textContent).toBe('6mo ago')
     expect(container.textContent).not.toContain('May 21')
   })
 
