@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test'
-import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { drizzle } from 'drizzle-orm/d1'
 import * as schema from '../../src/db/schema'
 import { clearDb } from '../helpers/migrations'
@@ -9,6 +9,7 @@ import detailsHnRaw from '../fixtures/lims/details-HN26-0171.json?raw'
 import detailsReprogRaw from '../fixtures/lims/details-REPROG26-0153.json?raw'
 import membersRaw from '../fixtures/lims/members-26.json?raw'
 import { listedOnlyDetails } from '../helpers/limsListedOnly'
+import { patchIngestAll } from '../helpers/ingestAll'
 
 // Cutting DC over from LegiScan to LIMS at the main seam (#296): a central
 // whose DC bills came from LegiScan and are tracked by an instance, LIMS's
@@ -948,9 +949,7 @@ describe('a moved bill no instance tracks', () => {
   it('reaches the instance as one stub from a LIMS pass that leaves it for later, which already shows LIMS\'s status', async () => {
     // No budget for first ingests this pass (#836): the moved bill waits for a later one, with a stub meanwhile.
     const { lims } = await import('../../src/providers/lims')
-    const declared = lims.ingestAll
-    ;(lims as { ingestAll?: { perPass: number } }).ingestAll = { perPass: 0 }
-    onTestFinished(() => { (lims as { ingestAll?: { perPass: number } }).ingestAll = declared })
+    patchIngestAll(lims, { perPass: 0 })
     const run = makeEnv()
     // What the instance reads for each stub, at the moment it is sent.
     const readAtSend: string[] = []

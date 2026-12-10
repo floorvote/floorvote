@@ -111,7 +111,9 @@ async function processBill(msg: BillMessage, env: Env, db: Db): Promise<void> {
   // Otherwise the run counts a try and frees the bill for later passes, once
   // per queued message, whatever its retries. A bill a cutover moved here
   // hasn't had its first until that clears carried_from, whatever detail the
-  // previous provider left it.
+  // previous provider left it. A run that ends waiting for the bill's calendar
+  // hands its try back (ingestMeasure), so only failures use them up.
+  let triedFirst = false
   if (msg.firstFullIngest && known) {
     if (known.carriedFrom === null && (known.textsFetchedAt !== null || known.detailHash !== null)) {
       console.log(`[processor-ls] bill ${msg.billId} already had its first full ingest; skipped`)
@@ -119,10 +121,11 @@ async function processBill(msg: BillMessage, env: Env, db: Db): Promise<void> {
         .where(and(eq(bills.billId, msg.billId), isNotNull(bills.firstIngestQueuedAt)))
       return
     }
-    await db.update(bills).set({
+    const counted = await db.update(bills).set({
       firstIngestTries: sql`COALESCE(${bills.firstIngestTries}, 0) + 1`,
       firstIngestQueuedAt: null,
-    }).where(and(eq(bills.billId, msg.billId), isNotNull(bills.firstIngestQueuedAt)))
+    }).where(and(eq(bills.billId, msg.billId), isNotNull(bills.firstIngestQueuedAt))).returning({ billId: bills.billId })
+    triedFirst = counted.length > 0
   }
 
   if (msg.calendarRecheck !== undefined) {
@@ -179,6 +182,7 @@ async function processBill(msg: BillMessage, env: Env, db: Db): Promise<void> {
     forceTextRefetch: msg.forceTextRefetch ?? false,
     matchProvenance: msg.matchProvenance,
     firstFullIngest: msg.firstFullIngest,
+    triedFirst,
   })
 }
 
@@ -235,6 +239,8 @@ export type IngestOptions = {
   matchProvenance?: Record<string, MatchProvenance>
   /** BillMessage.firstFullIngest: quiet while the bill has had no full ingest. */
   firstFullIngest?: boolean
+  /** This run counted one of the bill's first-ingest tries, which a carry wait hands back. */
+  triedFirst?: boolean
 }
 
 /**
@@ -775,6 +781,11 @@ export async function ingestMeasure(
         ? {
             carriedFrom: sql`CASE WHEN ${stillOurs} THEN ${bills.carriedFrom} ELSE ${provider.id} END`,
             carriedWaits: sql`CASE WHEN ${stillOurs} THEN COALESCE(${bills.carriedWaits}, 0) + 1 ELSE NULL END`,
+            // A wait for the calendar is no failure: the try this run counted goes back, so the
+            // bill is picked again in its turn and only failed runs can give it up (#836).
+            ...(opts.triedFirst ? {
+              firstIngestTries: sql`CASE WHEN ${stillOurs} THEN MAX(COALESCE(${bills.firstIngestTries}, 0) - 1, 0) ELSE ${bills.firstIngestTries} END`,
+            } : {}),
           }
         : { carriedFrom: sql`CASE WHEN ${stillOurs} THEN NULL ELSE ${provider.id} END`, carriedWaits: null })
       .where(and(eq(bills.billId, bill.bill_id), eq(bills.carriedFrom, existingBillRow!.carriedFrom!)))
