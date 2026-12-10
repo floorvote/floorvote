@@ -8,7 +8,6 @@
 // way, in scripts/lib/codeowners.ts.
 
 import type { Provider } from '../../central/src/providers'
-import { DEFAULT_RAW_HOURS_ET, defaultFullHours } from '../../central/src/lib/sync-schedule'
 
 /** The page that holds the generated table. */
 export const PAGE_PATH = 'docs/content/setup/legislature-data.md'
@@ -52,37 +51,37 @@ function keysOf(provider: Provider): string {
     .join('<br>')
 }
 
-/** The star on a provider that fully ingests only tracked bills (no `ingestAll`), and the note under the table that explains it. */
+/** The star on a provider that fully ingests only tracked bills (no `ingestAll`). */
 const starOf = (provider: Provider) => provider.ingestAll ? '' : '\\*'
-export const STAR_NOTE = '\\* For bills no team tracks, this provider keeps only the status and latest action. A provider with no star keeps every bill\'s history, sponsors, votes, and text.'
 
-/**
- * How often a session with default hours syncs: the provider's full passes, and for one that lists change hashes
- * the raw passes between them, which refresh only tracked bills.
- */
-function syncsOf(provider: Provider): string {
-  const full = defaultFullHours(provider).length
-  if (full === 24) return 'Every hour'
-  const lighter = provider.listChangeHashes ? `, and ${DEFAULT_RAW_HOURS_ET.length} lighter checks of tracked bills` : ''
-  return `${full} times a day${lighter}`
+/** "A", "A and B", "A, B, and C". */
+const listOf = (names: string[]) =>
+  names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`
+
+/** The note under the table that explains the star, naming the starred providers. None when no provider is starred. */
+function starNote(providers: readonly Provider[]): string[] {
+  const starred = providers.filter(p => starOf(p)).map(p => p.displayName)
+  if (starred.length === 0) return []
+  const others = starred.length < providers.length ? " Other providers keep every bill's history, sponsors, votes, and text." : ''
+  return ['', `\\* For bills that don't match any team's keywords and that no admin has picked to analyze, ${listOf(starred)} ${starred.length === 1 ? 'keeps' : 'keep'} only the title, status, and latest action.${others}`]
 }
 
 /** The table's Markdown, LegiScan first. */
 export function renderProviderTable(providers: readonly Provider[]): string {
   const row = (p: Provider, states: string) =>
-    `| ${p.displayName}${starOf(p)} | [\`${p.id}\`](${providerSourceUrl(p.id)}) | ${states} | ${keysOf(p)} | ${syncsOf(p)} | ${p.coverage.maintainers.map(handleLink).join(', ')} |`
+    `| ${p.displayName}${starOf(p)} | [\`${p.id}\`](${providerSourceUrl(p.id)}) | ${states} | ${keysOf(p)} | ${p.coverage.maintainers.map(handleLink).join(', ')} |`
   const direct = providers.filter(p => p.states)
   const federal = direct.filter(p => p.states!.includes('US'))
   const states = direct
     .filter(p => !p.states!.includes('US'))
     .sort((a, b) => statesOf(a).localeCompare(statesOf(b)))
   return [
-    '| Provider | ID | Covers | API key | Syncs | Maintainers |',
-    '| --- | --- | --- | --- | --- | --- |',
+    '| Provider | ID | Covers | API key | Maintainers |',
+    '| --- | --- | --- | --- | --- |',
     ...providers.filter(p => !p.states).map(p => row(p, ALL_COVERAGE)),
     ...federal.map(p => row(p, statesOf(p))),
     ...states.map(p => row(p, statesOf(p))),
-    ...(providers.some(p => starOf(p)) ? ['', STAR_NOTE] : []),
+    ...starNote(providers),
   ].join('\n')
 }
 

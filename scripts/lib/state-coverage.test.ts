@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { PROVIDERS } from '../../central/src/providers'
 import type { Provider } from '../../central/src/providers'
-import { PAGE_PATH, STAR_NOTE, STATES, TABLE_END, TABLE_START, renderProviderTable, withProviderTable } from './state-coverage'
+import { PAGE_PATH, STATES, TABLE_END, TABLE_START, renderProviderTable, withProviderTable } from './state-coverage'
 
 const ROOT = resolve(__dirname, '../..')
 const read = (path: string) => readFileSync(resolve(ROOT, path), 'utf8')
@@ -77,22 +77,18 @@ describe('renderProviderTable', () => {
     expect(t).toContain('[`A_KEY`](https://example.org/a)<br>Optional: [`B_KEY`]')
   })
 
-  it('stars a provider that fetches full data only for tracked bills, and explains the star under the table', () => {
-    const starred = renderProviderTable([{ ...base, ingestAll: undefined } as Provider])
+  it('stars a provider that fetches full data only for tracked bills, and names it in the note under the table', () => {
+    const full = { ...base, id: 'full', displayName: 'Full Feed', ingestAll: { perPass: 5 } } as Provider
+    const starred = renderProviderTable([{ ...base, ingestAll: undefined } as Provider, full])
     expect(starred).toContain(`| ${base.displayName}\\* |`)
-    expect(starred).toContain('\n\n\\* For bills no team tracks, this provider keeps only the status and latest action.')
-    const plain = renderProviderTable([{ ...base, ingestAll: { perPass: 5 } } as Provider])
-    expect(plain).toContain(`| ${base.displayName} |`)
+    expect(starred).toContain('| Full Feed |')
+    expect(starred).toContain(`\n\n\\* For bills that don't match any team's keywords and that no admin has picked to analyze, ${base.displayName} keeps only the title, status, and latest action. Other providers keep every bill's history, sponsors, votes, and text.`)
+    const plain = renderProviderTable([full])
     expect(plain).not.toContain('\\*')
-    expect(plain).not.toContain('Bills no team tracks')
   })
 
-  it('says how often a provider syncs, from its declared hours', () => {
-    const hourly = Array.from({ length: 24 }, (_, h) => h)
-    expect(renderProviderTable([{ ...base, fullHoursEt: hourly, listChangeHashes: undefined } as Provider])).toContain('| Every hour |')
-    expect(renderProviderTable([{ ...base, fullHoursEt: undefined, listChangeHashes: undefined } as Provider])).toContain('| 3 times a day |')
-    const legiscan = PROVIDERS.find(p => p.id === 'legiscan')!
-    expect(renderProviderTable([legiscan])).toContain('| 3 times a day, and 7 lighter checks of tracked bills |')
+  it('has no column for sync hours, which each session can change', () => {
+    expect(renderProviderTable(PROVIDERS).split('\n')[0]).toBe('| Provider | ID | Covers | API key | Maintainers |')
   })
 
   it('lists LegiScan before the direct providers', () => {
@@ -106,7 +102,7 @@ describe('withProviderTable', () => {
     const page = `before\n${TABLE_START}\nstale\n${TABLE_END}\nafter\n`
     const out = withProviderTable(page, PROVIDERS)
     expect(out.startsWith(`before\n${TABLE_START}\n| Provider |`)).toBe(true)
-    expect(out.endsWith(`|\n\n${STAR_NOTE}\n${TABLE_END}\nafter\n`)).toBe(true)
+    expect(out.endsWith(`sponsors, votes, and text.\n${TABLE_END}\nafter\n`)).toBe(true)
     expect(out).not.toContain('stale')
   })
 

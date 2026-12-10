@@ -10,18 +10,16 @@ Every state, DC, and Congress syncs from [LegiScan](https://legiscan.com) by def
 
 This table lists every provider FloorVote has. It doesn't say which one your deployment uses: every state starts on LegiScan until you switch it.
 
-**Syncs** is how often central reads the provider, unless you change a session's hours on the dashboard.
-
 <!-- provider-table:start. Generated from central/src/providers: change a provider, then run `npm run gen:state-coverage`. -->
-| Provider | ID | Covers | API key | Syncs | Maintainers |
-| --- | --- | --- | --- | --- | --- |
-| LegiScan\* | [`legiscan`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/legiscan) | All 50 states, the District of Columbia, and Congress | [`LEGISCAN_API_KEY`](https://legiscan.com/legiscan) | 3 times a day, and 7 lighter checks of tracked bills | [@wtadler](https://github.com/wtadler) |
-| GovInfo Bill Status | [`govinfo`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/govinfo) | United States (Congress) (US) | Optional: [`CONGRESS_API_KEY`](https://api.congress.gov/sign-up/) adds committee hearings and markups | 3 times a day | [@wtadler](https://github.com/wtadler) |
-| DC Council | [`lims`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lims) | District of Columbia (DC) | [`LIMS_API_KEY`](https://lims.dccouncil.gov/api/help/index.html) | Every hour | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
-| Maryland General Assembly | [`mga`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mga) | Maryland (MD) | None | Every hour | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
-| Virginia General Assembly | [`lis`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lis) | Virginia (VA) | Optional: [`LIS_API_KEY`](https://lis.virginia.gov/developers) adds bill text (non-commercial use only) | Every hour | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
+| Provider | ID | Covers | API key | Maintainers |
+| --- | --- | --- | --- | --- |
+| LegiScan\* | [`legiscan`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/legiscan) | All 50 states, the District of Columbia, and Congress | [`LEGISCAN_API_KEY`](https://legiscan.com/legiscan) | [@wtadler](https://github.com/wtadler) |
+| GovInfo Bill Status | [`govinfo`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/govinfo) | United States (Congress) (US) | Optional: [`CONGRESS_API_KEY`](https://api.congress.gov/sign-up/) adds committee hearings and markups | [@wtadler](https://github.com/wtadler) |
+| DC Council | [`lims`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lims) | District of Columbia (DC) | [`LIMS_API_KEY`](https://lims.dccouncil.gov/api/help/index.html) | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
+| Maryland General Assembly | [`mga`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mga) | Maryland (MD) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
+| Virginia General Assembly | [`lis`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lis) | Virginia (VA) | Optional: [`LIS_API_KEY`](https://lis.virginia.gov/developers) adds bill text (non-commercial use only) | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 
-\* For bills no team tracks, this provider keeps only the status and latest action. A provider with no star keeps every bill's history, sponsors, votes, and text.
+\* For bills that don't match any team's keywords and that no admin has picked to analyze, LegiScan keeps only the title, status, and latest action. Other providers keep every bill's history, sponsors, votes, and text.
 <!-- provider-table:end -->
 
 Set a key as a secret on central, from inside `central/`:
