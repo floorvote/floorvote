@@ -324,7 +324,7 @@ function renderNewMatchCard(card: NewMatchCard, appUrl: string, forMember: boole
   // The bill page is where the amber "New · Set priority" dropdown is, so an admin's pill links there. A member
   // can't set a priority, so their pill is a plain label. A caller's own chip (a view's "New in view") wins.
   const pill = chip ?? (forMember ? NEW_MATCH_CHIP : { label: 'New · Set priority', ...AMBER_PILL, href: billHref })
-  return `${renderBillCardOpen({ model, billHref, appUrl, chip: pill, otherBadges })}${BILL_CARD_CLOSE}`
+  return `${renderBillCardOpen({ model, billHref, appUrl, chip: pill, otherBadges, relevanceScore: it.relevanceScore })}${BILL_CARD_CLOSE}`
 }
 
 // The newly found bills part: everyone whose own switch for it is on, whatever their role (#1035). Not

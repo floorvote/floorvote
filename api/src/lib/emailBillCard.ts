@@ -1,5 +1,5 @@
 import { color, fontSize, fontWeight, radius } from '../../../shared/tokens'
-import { PRIORITY_COLORS } from '../../../shared/billChipColors'
+import { PRIORITY_COLORS, RELEVANCE_METER } from '../../../shared/billChipColors'
 import { CARD_STYLE, type BillCardModel } from '../../../shared/billCardModel'
 import { COMMENT_STYLE } from '../../../shared/commentStyle'
 import { emailIconSrc } from '../../../shared/emailIcons'
@@ -27,10 +27,29 @@ export function formatEmailDateTime(iso: string): string {
 // digest's "New match"); it takes the priority chip's padding and radius.
 export type BillCardChip = { label: string; bg: string; text: string; /** A border color, drawn as 1px solid. */ border?: string; /** Makes the chip a link. */ href?: string }
 
+// The app's relevance chip (web RelevanceChip): a count-chip gray chip with a meter, then "N/10 relevance". The
+// meter is one table of cells (a Honey fill cell at score x 10% of the track, then the rest), not inline-block
+// spans, so it keeps its shape in Outlook. It is decorative; the score text carries the meaning. A bill with no
+// score gets no chip.
+export function renderRelevanceChip(score: number | null | undefined): string {
+  if (score == null) return ''
+  const m = RELEVANCE_METER
+  const pct = Math.max(0, Math.min(100, score * 10))
+  const cell = 'font-size:0;line-height:0;mso-line-height-rule:exactly;padding:0;'
+  const inner = m.height - 2
+  const fill = pct > 0 ? `<td width="${pct}%" height="${inner}" style="${cell}height:${inner}px;background:${m.fill};">&nbsp;</td>` : ''
+  const rest = pct < 100 ? `<td height="${inner}" style="${cell}height:${inner}px;">&nbsp;</td>` : ''
+  const meter = `<table role="presentation" aria-hidden="true" width="${m.width}" height="${m.height}" cellpadding="0" cellspacing="0" style="width:${m.width}px;height:${m.height}px;box-sizing:border-box;border-collapse:separate;background:${m.track};border:1px solid ${m.border};border-radius:${m.radius}px;overflow:hidden;"><tbody><tr>${fill}${rest}</tr></tbody></table>`
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="background:${color.countChipBg};border-radius:${radius.sm}px;"><tbody><tr>
+            <td style="padding:3px 0 3px 10px;vertical-align:middle;">${meter}</td>
+            <td style="padding:3px 10px 3px 6px;vertical-align:middle;font-size:${fontSize.sm}px;font-weight:${fontWeight.semibold};color:${color.textSecondary};white-space:nowrap;">${score}/10 relevance</td>
+          </tr></tbody></table>`
+}
+
 /** A bill's badge beside the first, in a companion group's card. */
 export type BillCardBadge = { text: string; href: string }
 
-export function renderBillCardOpen({ model, billHref, chip, otherBadges = [] }: { model: BillCardModel; billHref: string; appUrl: string; chip?: BillCardChip; otherBadges?: BillCardBadge[] }): string {
+export function renderBillCardOpen({ model, billHref, chip, otherBadges = [], relevanceScore }: { model: BillCardModel; billHref: string; appUrl: string; chip?: BillCardChip; otherBadges?: BillCardBadge[]; /** A new-bill card's relevance score, shown as a chip before the pill. */ relevanceScore?: number | null }): string {
   const pc = model.priority ? PRIORITY_COLORS[model.priority] : null
   const badgeText = model.state ? `${escHtml(model.state)} ${escHtml(model.billNumber)}` : escHtml(model.billNumber)
   const badge = link(billHref, `<span style="display:inline-block;background:${CARD_STYLE.badgeBg};color:${CARD_STYLE.badgeColor};font-size:${fontSize.sm}px;font-weight:${fontWeight.bold};padding:3px 10px;border-radius:${radius.sm}px;letter-spacing:0.02em;">${badgeText}</span>`)
@@ -41,7 +60,12 @@ export function renderBillCardOpen({ model, billHref, chip, otherBadges = [] }: 
   const chipSpan = chipSpec
     ? `<span style="display:inline-block;background:${chipSpec.bg};color:${chipSpec.text};${chipBorder}font-size:${fontSize.sm}px;font-weight:${fontWeight.semibold};padding:3px 10px;border-radius:${radius.sm}px;white-space:nowrap;">${escHtml(chipSpec.label)}</span>`
     : ''
-  const priorityChip = chipSpec && 'href' in chipSpec && chipSpec.href ? link(chipSpec.href, chipSpan) : chipSpan
+  const pill = chipSpec && 'href' in chipSpec && chipSpec.href ? link(chipSpec.href, chipSpan) : chipSpan
+  // The relevance chip sits before the pill in the same top-right cell, as table cells so it holds in Outlook.
+  const relevance = renderRelevanceChip(relevanceScore)
+  const priorityChip = relevance
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" align="right"><tbody><tr><td style="vertical-align:middle;">${relevance}</td>${pill ? `<td width="6" style="width:6px;font-size:0;line-height:0;">&nbsp;</td><td style="vertical-align:middle;">${pill}</td>` : ''}</tr></tbody></table>`
+    : pill
   // The summary is abridged and rendered as a list (see emailSummary.ts); nothing to show means no row.
   const summaryHtml = renderEmailSummary(model.summary, billHref)
   const titlePadBottom = summaryHtml ? 4 : 10
