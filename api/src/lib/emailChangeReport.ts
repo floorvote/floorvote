@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import type { AppDb, Env } from '../types'
 import { users, sessions, emailChanges, emailChangeReports, authEvents } from '../db/schema'
-import { generateToken, hashToken } from './crypto'
+import { generateToken, hashToken, hashLinkToken } from './crypto'
 import { recordAuthEvent } from './authEvents'
 import { senderFor, resolveAssocName } from './email'
 import type { AccountMessage } from '../../../shared/emailSender'
@@ -83,7 +83,7 @@ async function reportFor(db: AppDb, rawToken: string): Promise<{ row: ReportRow;
   const found = await db
     .select({ row: emailChangeReports, live: sql<number>`datetime(${emailChangeReports.expiresAt}) > datetime('now')` })
     .from(emailChangeReports)
-    .where(eq(emailChangeReports.tokenHash, await hashToken(rawToken)))
+    .where(eq(emailChangeReports.tokenHash, await hashLinkToken(rawToken)))
     .get()
   return found ? { row: found.row, live: found.live === 1 } : null
 }

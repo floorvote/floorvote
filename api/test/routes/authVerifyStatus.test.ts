@@ -34,6 +34,12 @@ describe('GET /auth/verify/status', () => {
     expect(await (await status(token)).json()).toEqual({ status: 'expired' })
   })
 
+  // A mail link checker can append characters (such as '>') after the token.
+  it('reports a live token that arrives with characters after it as valid', async () => {
+    const token = await seedMagicLink(userId, { used: false })
+    expect(await (await status(`${token}>`)).json()).toEqual({ status: 'valid', email: 'owner@example.com' })
+  })
+
   it('reports an unknown token as invalid', async () => {
     expect(await (await status('nope')).json()).toEqual({ status: 'invalid' })
   })

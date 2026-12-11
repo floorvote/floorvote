@@ -159,6 +159,14 @@ describe('loading the link', () => {
     expect(sent).toHaveLength(0)
   })
 
+  // A mail link checker can append characters (such as '>') after the token.
+  it('works when the link arrives with characters after the token', async () => {
+    expect((await status(`${token}>`)).body).toEqual({ status: 'valid' })
+    const r = await press(`${token}>`)
+    expect(r.status).toBe(200)
+    expect(await sessionCount(jane)).toBe(0)
+  })
+
   it('keeps the token out of the URL: a GET with the token in the query is not served', async () => {
     const res = await app.request(`/api/auth/email-change/not-me/status?token=${token}`, {}, testEnv())
     expect(res.status).toBe(404)

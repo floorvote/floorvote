@@ -341,6 +341,14 @@ describe('confirming from the new address', () => {
     expect(sent).toHaveLength(0)
   })
 
+  // A mail link checker can append characters (such as '>') after the token.
+  it('works when the link arrives with characters after the token', async () => {
+    expect((await status(`${token}>`)).body).toEqual({ status: 'valid', email: 'jane@newjob.org' })
+    const r = await confirm(`${token}>`)
+    expect(r.status).toBe(200)
+    expect((await member(jane)).email).toBe('jane@newjob.org')
+  })
+
   it('keeps the token out of the URL: the status call is a POST, and a GET with the token in the query is not served', async () => {
     const res = await app.request(`/api/auth/email-change/status?token=${token}`, {}, testEnv())
     expect(res.status).toBe(404)

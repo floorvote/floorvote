@@ -1,7 +1,7 @@
 import { and, eq, isNull, ne, or, sql } from 'drizzle-orm'
 import type { AppDb, Env } from '../types'
 import { users, sessions, magicLinks, emailChanges } from '../db/schema'
-import { generateToken, hashToken } from './crypto'
+import { generateToken, hashToken, hashLinkToken } from './crypto'
 import { checkMemberAddresses, normalizeMemberAddress } from './memberAddress'
 import { isPreviouslyBounced } from './bouncedAddresses'
 import { superadminEmailStatus } from './superadminCentral'
@@ -317,7 +317,7 @@ async function pendingFor(db: AppDb, rawToken: string): Promise<{ row: PendingRo
   const row = await db
     .select({ row: emailChanges, live: sql<number>`datetime(${emailChanges.expiresAt}) > datetime('now')` })
     .from(emailChanges)
-    .where(eq(emailChanges.tokenHash, await hashToken(rawToken)))
+    .where(eq(emailChanges.tokenHash, await hashLinkToken(rawToken)))
     .get()
   return row ? { row: row.row, live: row.live === 1 } : null
 }

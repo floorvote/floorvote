@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { app } from '../../src/index'
 import { clearDb, appFetch, seedUser, seedSession, seedMagicLink } from '../helpers'
 import { getDb } from '../../src/db/client'
-import { users, authEvents, sessions } from '../../src/db/schema'
+import { users, authEvents, sessions, magicLinks } from '../../src/db/schema'
 import { eq } from 'drizzle-orm'
 import { signSuperadminJwt } from '../../../shared/superadminJwt'
 import { _resetSuperadminAllowlistCache } from '../../src/lib/superadminCentral'
@@ -419,6 +419,39 @@ describe('POST /auth/verify', () => {
     )
     expect(res.status).toBe(200)
     expect((await res.json() as { ok: boolean }).ok).toBe(true)
+  })
+
+  // Some recipients' mail link checkers hand the browser the link with a '>'
+  // after the token (it arrives as %3E). The 64 hex characters are the whole
+  // secret, so what follows them must not cost the member their sign-in.
+  it('signs in with a valid token that arrives with characters after it', async () => {
+    const userId = await seedUser({ email: 'suffix@example.com' })
+    const rawToken = await seedMagicLink(userId)
+
+    const res = await app.request(
+      '/api/auth/verify',
+      { method: 'POST', body: JSON.stringify({ token: `${rawToken}>` }), headers: { 'Content-Type': 'application/json' } },
+      env,
+    )
+    expect(res.status).toBe(200)
+    expect(res.headers.get('set-cookie')).toContain('session=')
+    const link = await getDb(env.DB).select().from(magicLinks).where(eq(magicLinks.userId, userId)).get()
+    expect(link?.usedAt).not.toBeNull()
+  })
+
+  it('still refuses a token that is missing characters or has some in front', async () => {
+    const userId = await seedUser({ email: 'mangled@example.com' })
+    const rawToken = await seedMagicLink(userId)
+
+    for (const token of [`${rawToken.slice(0, 63)}>`, `>${rawToken}`]) {
+      const res = await app.request(
+        '/api/auth/verify',
+        { method: 'POST', body: JSON.stringify({ token }), headers: { 'Content-Type': 'application/json' } },
+        env,
+      )
+      expect(res.status).toBe(400)
+      expect((await res.json() as { error: string }).error).toBe('invalid')
+    }
   })
 
   it('rejects an expired token whose expires_at is stored in space format', async () => {

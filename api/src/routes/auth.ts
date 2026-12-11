@@ -5,7 +5,7 @@ import { getDb } from '../db/client'
 import { users, sessions, magicLinks, termsAcceptances } from '../db/schema'
 import { nowDb } from '../lib/dbTime'
 import { dbTsToEpoch } from '../../../shared/time'
-import { generateToken, hashToken } from '../lib/crypto'
+import { generateToken, hashToken, hashLinkToken } from '../lib/crypto'
 import { sendSignInLinkLogged } from '../lib/signInLink'
 import { recordAuthEvent, authReqContext } from '../lib/authEvents'
 import { getSuperAdminCookieDomain } from '../lib/superadmin'
@@ -195,7 +195,7 @@ authRoutes.get('/verify/status', async (c) => {
     .select({ usedAt: magicLinks.usedAt, expiresAt: magicLinks.expiresAt, email: users.email })
     .from(magicLinks)
     .innerJoin(users, eq(users.id, magicLinks.userId))
-    .where(eq(magicLinks.tokenHash, await hashToken(rawToken)))
+    .where(eq(magicLinks.tokenHash, await hashLinkToken(rawToken)))
     .get()
 
   if (!link) return c.json({ status: 'invalid' })
@@ -217,7 +217,7 @@ authRoutes.post('/verify', async (c) => {
   }
 
   const db = getDb(c.env.DB)
-  const tokenHash = await hashToken(body.token)
+  const tokenHash = await hashLinkToken(body.token)
 
   const result = await db
     .update(magicLinks)
