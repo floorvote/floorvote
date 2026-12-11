@@ -5,6 +5,20 @@ import { color, radius, fontSize } from './tokens'
 // and font-weight stay with each variant; this is only the dimensions.
 export const CHIP_MINI_DIMS = { padding: '2px 6px', radius: radius.sm, fontSize: fontSize.xs } as const
 
+// The relevance meter drawn inside the gray relevance chip (web bill list, split
+// pane, bill page, and the digest email's new-bill cards): a white track with
+// rounded ends and a Honey fill at score x 10% with a flat right edge. The web
+// build resolves the colors to CSS variables, email uses the light literals. The
+// track takes the stronger border because it sits on a gray chip.
+export const RELEVANCE_METER = {
+  width: 32,
+  height: 8,
+  radius: radius.sm,
+  fill: color.accentAmber,
+  track: color.white,
+  border: color.borderStrong,
+} as const
+
 export const PRIORITY_COLORS: Record<string, { fill: string; text: string; dot: string; label: string }> = {
   high:   { fill: color.priorityHigh,   text: color.textOnFill, dot: color.priorityHigh,   label: 'High priority' },
   medium: { fill: color.priorityMedium, text: color.textOnFill, dot: color.priorityMedium, label: 'Medium priority' },
@@ -15,8 +29,9 @@ export const POSITION_COLORS: Record<string, { bg: string; color: string; border
   Support:       { bg: color.bgSuccessChip,   color: color.textSuccessDark,  border: color.borderGreenStrong },
   Oppose:        { bg: color.bgRedPriority,   color: color.textDanger,       border: color.bgRedDisabled },
   Neutral:       { bg: color.countChipBg,     color: color.textSlate500,     border: color.borderDefault },
-  // Amend deepened (borderAmber fill + textAmberWarning) so it no longer reads as the
-  // relevance-score amber (#fef3c7 / textAmberDark) — ΔE ~25 apart, no new hue.
+  // Amend deepened (borderAmber fill + textAmberWarning) so it reads as its own
+  // amber, apart from the old pale-amber relevance chip it was first tuned against
+  // (#fef3c7 / textAmberDark, ΔE ~25 apart, no new hue). Relevance is gray now.
   // Its border was the same token as its fill, so Amend was the only position
   // chip drawn with no outline at all — visible wherever c.border is actually
   // painted, i.e. the CompactPositionSelect dropdown. accentAmber restores the
