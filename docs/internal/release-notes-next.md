@@ -4,6 +4,10 @@ Releases are published as GitHub Releases (the first is `v2026.10.0`), and the r
 
 Keep each entry to what a deployer or an admin needs: what changed, what to do, and anything that moves. Name no instance or tenant.
 
+## Default analysis model is now Gemini 3.5 Flash-Lite
+
+Google retired Gemini 2.5 Flash on December 1, 2026, and since December 2 has answered every request for `gemini-2.5-flash` with `gemini-3.5-flash-lite`, at the same price per token. The built-in default now names `gemini-3.5-flash-lite`, with thinking still off, so it matches the model already running. Nothing changes on deploy, and there is nothing to do. An instance that sets `GEMINI_MODEL = "gemini-2.5-flash"` gets the same model either way, and can switch the value to `gemini-3.5-flash-lite` or remove it.
+
 ## Every Congress bill fully ingested
 
 If Congress syncs from GovInfo, every Congress bill now gets a full ingest whether or not it matches an instance's keywords, as Maryland, Virginia, and DC bills already do, so instances covering Congress receive every bill's history, sponsors, votes, and texts. Analysis is unchanged: AI still runs only on keyword and manual matches, and untracked bills send members no notifications. A central whose Congress is still on LegiScan sees no change.

@@ -103,7 +103,7 @@ flowchart TB
 | Queues | Cloudflare Queues for bill ingest and delivery to each team |
 | Frontend | React 19, React Router 7, and Vite 8, served as Workers static assets |
 | Email | Cloudflare Email Service or [Resend](https://resend.com), either one first with the other as fallback |
-| AI | Google Gemini through Cloudflare AI Gateway ([`api/src/lib/llm.ts`](api/src/lib/llm.ts)). Gemini 2.5 Flash is the default, and each team can [use a different model](https://floorvote.org/docs/setup/operating#choosing-the-analysis-model) |
+| AI | Google Gemini through Cloudflare AI Gateway ([`api/src/lib/llm.ts`](api/src/lib/llm.ts)). Gemini 3.5 Flash-Lite is the default, and each team can [use a different model](https://floorvote.org/docs/setup/operating#choosing-the-analysis-model) |
 | Legislative data | LegiScan, plus opt-in direct providers for DC, Maryland, Virginia, and Congress |
 | Testing | Vitest, with real D1 databases for `api/` and `central/` and jsdom for `web/` |
 

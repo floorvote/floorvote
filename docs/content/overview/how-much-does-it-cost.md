@@ -21,7 +21,7 @@ Your Cloudflare Workers Paid account includes [3,000 emails per month](https://d
 
 When a tracked bill gets new text, FloorVote sends it to an AI model for summarizing, scoring, and tagging according to your team's instructions. Cloudflare's [AI Gateway](https://developers.cloudflare.com/ai-gateway/) routes those requests — either billed against prepaid Cloudflare credits (which carry a 5% purchase fee) or directly to your own Google AI Studio key.
 
-AI cost scales with how many bills match your keywords, how many states you track, and how often bill text changes. With Google Gemini 2.5 Flash (the default), $10 summarizes roughly 2,000 bills. That's the model FloorVote uses by default because it appears to be cost-effective and does a good job with bill formats (HTML and long PDFs).
+AI cost scales with how many bills match your keywords, how many states you track, and how often bill text changes. With Google Gemini 3.5 Flash-Lite (the default), $10 summarizes roughly 2,000 bills. Google retired Gemini 2.5 Flash, FloorVote's earlier default, on December 1, 2026, and now answers its requests with 3.5 Flash-Lite at the same price per token, so this estimate is unchanged. Both handle the bill formats FloorVote sends (HTML and long PDFs).
 
 Summary citations add a modest amount to each analysis — about 490 output tokens per analysis (measured in October 2026). Citations are on by default so each statement in a summary links straight to the supporting passage in the bill text, but an admin can turn them off under **Settings → Config → AI instructions**.
 
