@@ -219,38 +219,43 @@ function validateAndClamp(parsed: unknown, claimSources: ClaimSourceInput | null
  * fleet. The model is an operator decision about cost and quality, so it lives
  * in wrangler vars rather than in tenant-editable config.
  *
- * The DEFAULTS ARE THE INCUMBENT CONFIGURATION, deliberately. A measured
- * comparison on 103 bills with ground truth (2026-09-05) scoring tags whose
- * criterion is mechanical rather than topical:
+ * THE DEFAULT IS THE MODEL GOOGLE ALREADY SERVES. Google retired
+ * gemini-2.5-flash, the earlier default, on 2026-12-01, and since 2026-12-02
+ * has answered every request for it with gemini-3.5-flash-lite (the response's
+ * `modelVersion`), billed at 3.5 Flash-Lite's per-token price, which is the
+ * same. Naming it here changed nothing at runtime. It keeps the code and the
+ * gateway logs truthful, and stops Google's next re-routing of a retired name
+ * from changing the model unannounced. Retired names and where each now routes:
+ * https://ai.google.dev/gemini-api/docs/deprecations
  *
- *   gemini-2.5-flash, no thinking    25% precision  1.0x cost  <- this default
- *   gemini-2.5-flash, thinking       33% precision  2.5x
- *   gemini-3.5-flash, no thinking    75% precision  7.8x
- *   gemini-3.1-flash-lite, thinking 100% precision  2.3x
- *   gemini-3.5-flash-lite, thinking 100% precision  3.4x
- *   gemini-3.8-flash, thinking      100% precision  6.9x
- *   gemini-3.5-flash, thinking      100% precision 13.7x
+ * A measured comparison on 103 bills with ground truth (2026-09-05) scored tags
+ * whose criterion is mechanical rather than topical. Rows for models Google no
+ * longer serves are dropped. Cost multiples are per bill against retired
+ * 2.5 Flash without thinking, which cost about what this default costs:
  *
- * Every current-generation model tested reaches 100%, so among those the choice
- * is price, not capability — do not reach for the biggest one. Cost multiples
- * are per bill against this default; the 3.x models tokenise the same PDF at
- * roughly double the input tokens, and thinking tokens bill as output.
+ *   gemini-3.5-flash-lite, no thinking  not measured  ~1.0x cost  <- this default
+ *   gemini-3.1-flash-lite, thinking     100% precision  2.3x
+ *   gemini-3.5-flash-lite, thinking     100% precision  3.4x
+ *   gemini-3.8-flash, thinking          100% precision  6.9x
  *
- * The default is still the old model because the failure this fixes has only
- * been observed on mechanical tags, which one tenant uses. Raising the cost of
- * every tenant's every bill to fix a problem one tenant has is not a trade this
- * default gets to make silently.
+ * Every current-generation model tested with thinking reaches 100%, so among
+ * those the choice is price, not capability — do not reach for the biggest one.
+ * The 3.x models tokenise the same PDF at roughly double 2.5 Flash's input
+ * tokens, and thinking tokens bill as output.
  *
- * Flip this once the cost question is settled — it is one line, and the tenant
- * already running the newer model is the evidence for whether it regresses
- * ordinary topical tagging.
+ * Thinking stays off by default because the failure it fixes has only been
+ * observed on mechanical tags, which one tenant uses. Roughly tripling the cost
+ * of every tenant's every bill to fix a problem one tenant has is not a trade
+ * this default gets to make silently. Measure this default on the 103-bill set
+ * before trusting it with mechanical tags.
  *
- * Two results that read as surprising and are not: thinking on the older model
- * is not a fix, and model generation matters more than thinking does. Do not
- * re-tune either default from a small sample — a 12-bill screen put the old
- * model at 100%, and the 103-bill run put the same configuration at 33%.
+ * Two lessons from the dropped rows still hold: thinking on an older model was
+ * not a fix (2.5 Flash went from 25% to 33%), and model generation mattered more
+ * than thinking (3.5 Flash without thinking reached 75%). Do not re-tune either
+ * default from a small sample — a 12-bill screen put 2.5 Flash with thinking at
+ * 100%, and the 103-bill run put the same configuration at 33%.
  */
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash'
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
 
 /** -1 asks Gemini to size the thinking budget itself; 0 disables thinking. */
 const DEFAULT_THINKING_BUDGET = 0

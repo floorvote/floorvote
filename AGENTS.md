@@ -59,7 +59,7 @@ Central reads legislative data through providers in `central/src/providers/`, wi
 | Queues | Cloudflare Queues (ingestor + per-tenant delivery) |
 | Frontend | React 19 + React Router 7 + Vite 8 (Workers Assets) |
 | Email | Cloudflare Email Service or Resend, through one purpose-level sender (`shared/emailSender.ts`). With both configured, `EMAIL_PROVIDER` picks the first one tried and the other is the fallback for sign-in, account, notification, and operator email. Digests and week-ahead mail never fall back |
-| AI | Google Gemini 2.5 Flash via Cloudflare AI Gateway. `api/src/lib/llm.ts` holds the default; override per env with the `GEMINI_MODEL` and `GEMINI_THINKING_BUDGET` vars |
+| AI | Google Gemini 3.5 Flash-Lite via Cloudflare AI Gateway. `api/src/lib/llm.ts` holds the default; override per env with the `GEMINI_MODEL` and `GEMINI_THINKING_BUDGET` vars |
 | Legislative data | LegiScan by default, plus opt-in providers for DC (LIMS), Maryland (MGA), Virginia (LIS), and Congress (GovInfo) |
 | Testing | Vitest + @cloudflare/vitest-plugin; Vitest + jsdom |
 

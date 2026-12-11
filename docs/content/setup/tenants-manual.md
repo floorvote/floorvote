@@ -102,7 +102,7 @@ CF_ACCOUNT_ID = "<your-account-id>"
 CF_AIG_GATEWAY = "<your-gateway-slug>"
 
 # optional — override the default analysis model and thinking budget
-# GEMINI_MODEL = "gemini-2.5-flash"
+# GEMINI_MODEL = "gemini-3.5-flash-lite"
 # GEMINI_THINKING_BUDGET = "0"
 
 # "cloudflare" (default); Resend is also supported as an optional fallback

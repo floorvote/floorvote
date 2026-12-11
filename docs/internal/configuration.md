@@ -29,6 +29,8 @@ Set in `[env.<tenant>.vars]` in `api/wrangler.toml`:
 | `AI_GATEWAY_ENABLED` | `"true"` to route Gemini through Cloudflare AI Gateway |
 | `CF_ACCOUNT_ID` | Cloudflare account ID (required for AI Gateway) |
 | `CF_AIG_GATEWAY` | AI Gateway slug (required for AI Gateway) |
+| `GEMINI_MODEL` | Analysis model, by Google's own name (optional; unset → `gemini-3.5-flash-lite`, the default in `api/src/lib/llm.ts`) |
+| `GEMINI_THINKING_BUDGET` | Analysis thinking budget: `"0"` off, `"-1"` sized by Gemini (optional; unset → `0`) |
 | `TURNSTILE_SITE_KEY` | Public Turnstile sitekey (optional; unset → no widget) |
 | `SUPERADMIN_JWT_PUBLIC_KEY` | ES256 public JWK for verifying central-issued superadmin tokens (optional) |
 
