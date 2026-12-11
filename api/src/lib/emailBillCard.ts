@@ -35,10 +35,11 @@ export function renderRelevanceChip(score: number | null | undefined): string {
   if (score == null) return ''
   const m = RELEVANCE_METER
   const pct = Math.max(0, Math.min(100, score * 10))
-  const cell = 'font-size:0;line-height:0;padding:0;'
-  const fill = pct > 0 ? `<td width="${pct}%" style="${cell}height:${m.height - 2}px;background:${m.fill};">&nbsp;</td>` : ''
-  const rest = pct < 100 ? `<td style="${cell}height:${m.height - 2}px;">&nbsp;</td>` : ''
-  const meter = `<table role="presentation" aria-hidden="true" width="${m.width}" cellpadding="0" cellspacing="0" style="width:${m.width}px;height:${m.height}px;box-sizing:border-box;border-collapse:separate;background:${m.track};border:1px solid ${m.border};border-radius:${m.radius}px;overflow:hidden;"><tbody><tr>${fill}${rest}</tr></tbody></table>`
+  const cell = 'font-size:0;line-height:0;mso-line-height-rule:exactly;padding:0;'
+  const inner = m.height - 2
+  const fill = pct > 0 ? `<td width="${pct}%" height="${inner}" style="${cell}height:${inner}px;background:${m.fill};">&nbsp;</td>` : ''
+  const rest = pct < 100 ? `<td height="${inner}" style="${cell}height:${inner}px;">&nbsp;</td>` : ''
+  const meter = `<table role="presentation" aria-hidden="true" width="${m.width}" height="${m.height}" cellpadding="0" cellspacing="0" style="width:${m.width}px;height:${m.height}px;box-sizing:border-box;border-collapse:separate;background:${m.track};border:1px solid ${m.border};border-radius:${m.radius}px;overflow:hidden;"><tbody><tr>${fill}${rest}</tr></tbody></table>`
   return `<table role="presentation" cellpadding="0" cellspacing="0" style="background:${color.countChipBg};border-radius:${radius.sm}px;"><tbody><tr>
             <td style="padding:3px 0 3px 10px;vertical-align:middle;">${meter}</td>
             <td style="padding:3px 10px 3px 6px;vertical-align:middle;font-size:${fontSize.sm}px;font-weight:${fontWeight.semibold};color:${color.textSecondary};white-space:nowrap;">${score}/10 relevance</td>

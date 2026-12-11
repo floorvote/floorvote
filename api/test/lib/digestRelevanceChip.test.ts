@@ -9,7 +9,7 @@ import { color } from '../../../shared/tokens'
 const APP = 'https://app.example.test'
 const item = (n: number, relevanceScore: number | null, over: Partial<NewMatchDigestItem> = {}): NewMatchDigestItem => ({
   billId: `m${n}`, billNumber: `HB ${1000 + n}`, billTitle: `Matched bill ${n}`,
-  billState: 'RI', billSession: '2026', relevanceScore, ...over,
+  billState: 'XX', billSession: '2026', relevanceScore, ...over,
 })
 const renderMatches = (newMatches: NewMatchDigestItem[], extra: Partial<Parameters<typeof renderDigestEmail>[0]> = {}) =>
   renderDigestEmail({ events: [], assocName: 'Test Org', appUrl: APP, newMatches, ...extra })
@@ -66,6 +66,17 @@ describe('digest new-match cards: the relevance chip', () => {
     expect(chip).not.toContain(color.bgAmberPriority)
   })
 
+  it('gives the meter Outlook height hints so it cannot grow to a line-height row', () => {
+    const [chunk] = cardsOf(renderMatches([item(1, 6)]))
+    const meter = meterOf(chunk)
+    const inner = RELEVANCE_METER.height - 2
+    expect(meter).toContain(`height="${RELEVANCE_METER.height}"`)
+    expect(meter.match(/mso-line-height-rule:exactly/g)?.length).toBe(2)
+    const cells = [...meter.matchAll(/<td[^>]*>/g)].map(m => m[0])
+    expect(cells).toHaveLength(2)
+    for (const c of cells) expect(c).toContain(`height="${inner}"`)
+  })
+
   it('builds the meter from table cells, with no inline-block widths', () => {
     const [chunk] = cardsOf(renderMatches([item(1, 6)]))
     const meter = meterOf(chunk)
@@ -113,7 +124,7 @@ describe('digest new-match cards: the relevance chip', () => {
     const html = renderMatches(items)
     const cards = cardsOf(html)
     expect(cards).toHaveLength(10)
-    const listed = cards.map(c => Number(c.match(/RI HB (\d{4})</)?.[1]) - 1000)
+    const listed = cards.map(c => Number(c.match(/XX HB (\d{4})</)?.[1]) - 1000)
     // Scores: m1..m10 = 1..10, m11 = 1, m12 = 2. Top 10 by score, ties in input order.
     expect(listed).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 12])
     cards.forEach(c => expect(text(c)).toMatch(/\d+\/10 relevance/))
@@ -122,7 +133,7 @@ describe('digest new-match cards: the relevance chip', () => {
 
   it('keeps unscored matches last, after every scored card', () => {
     const cards = cardsOf(renderMatches([item(1, null), item(2, 3), item(3, 8)]))
-    expect(cards.map(c => c.match(/RI HB (\d{4})</)?.[1])).toEqual(['1003', '1002', '1001'])
+    expect(cards.map(c => c.match(/XX HB (\d{4})</)?.[1])).toEqual(['1003', '1002', '1001'])
   })
 })
 
@@ -141,7 +152,7 @@ describe('digest "New in view" cards: the relevance chip', () => {
 
   it('shows no chip for an unscored bill, and keeps the order highest score first', () => {
     const cards = cardsOf(renderView([item(1, null), item(2, 4), item(3, 9)]))
-    expect(cards.map(c => c.match(/RI HB (\d{4})</)?.[1])).toEqual(['1003', '1002', '1001'])
+    expect(cards.map(c => c.match(/XX HB (\d{4})</)?.[1])).toEqual(['1003', '1002', '1001'])
     expect(text(cards[0])).toContain('9/10 relevance')
     expect(text(cards[1])).toContain('4/10 relevance')
     expect(text(cards[2])).not.toContain('relevance')
