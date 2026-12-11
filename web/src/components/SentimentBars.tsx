@@ -73,8 +73,8 @@ function Bar({
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
       {labelEl}
-      <div style={{ flex: 1, height: 8, background: color.white, border: `1px solid ${color.borderDefault}`, borderRadius: radius.sm, overflow: 'hidden' }}>
-        <div style={{ width: `${pct}%`, height: '100%', background: barColor, borderRadius: radius.sm, transition: 'width 0.3s' }} />
+      <div data-testid="vote-bar-track" style={{ flex: 1, height: 8, background: color.white, border: `1px solid ${color.borderDefault}`, borderRadius: radius.sm, overflow: 'hidden' }}>
+        <div data-testid="vote-bar-fill" style={{ width: `${pct}%`, height: '100%', background: barColor, transition: 'width 0.3s' }} />
       </div>
       <span style={{ width: 24, textAlign: 'right', fontSize: fontSize.sm, color: color.textSecondary }}>{count}</span>
     </div>
