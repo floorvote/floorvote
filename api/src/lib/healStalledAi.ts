@@ -70,9 +70,9 @@ function toDbTime(d: Date): string {
  * ai_skip_reason IS NULL excludes deliberate permanent skips (pdf_too_large,
  * unreadable_document) — retrying those burns quota to fail identically.
  *
- * Out of scope, by construction: a first-time bill that sheds before its row
- * exists has nothing to write ai_attempted_at to, so this predicate cannot see
- * it. Those remain log-only, as recordShedAttempt already documents.
+ * A first-time bill whose analysis is shed is here too: the processor stores it,
+ * unanalyzed and stamped, before the shed is retried (queue/processor.ts, #1189),
+ * so once the queue's retries run out this predicate finds it.
  */
 function stalledWhere(cutoff: string) {
   return and(
