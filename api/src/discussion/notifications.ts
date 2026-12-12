@@ -1,8 +1,8 @@
 // The notifications inbox: one stored row per event a member is notified about.
 //
 // Each kind has a writer and a renderer. The writer stores rows when the event
-// happens (mentions: lib/mentions.ts, replies: lib/replies.ts, reactions:
-// lib/reactions.ts, all through writeNotifications below). The renderer turns a stored row into the API shape
+// happens (mentions: discussion/mentions.ts, replies: discussion/replies.ts, reactions:
+// discussion/reactions.ts, all through writeNotifications below). The renderer turns a stored row into the API shape
 // GET /notifications returns, discriminated on `kind`. Adding a kind means adding it to the schema's `kind`
 // enum, a writer, and a renderer here, and a renderer in the web panel.
 //
@@ -11,14 +11,14 @@
 import { and, desc, eq, inArray, isNull, lte, ne, sql } from 'drizzle-orm'
 import type { getDb } from '../db/client'
 import { notifications, comments, users, bills, roles, type MentionNotificationData, type ReplyNotificationData, type ReactionNotificationData, type NotificationKind } from '../db/schema'
-import { filedSlug } from './sessionSlug'
+import { filedSlug } from '../lib/sessionSlug'
 import { stripHtml } from '../../../shared/feedUtils'
-import { chunk, D1_MAX_PARAMS } from './chunk'
-import { nowDb } from './dbTime'
+import { chunk, D1_MAX_PARAMS } from '../lib/chunk'
+import { nowDb } from '../lib/dbTime'
 import { attachmentSummaryText, loadCommentAttachments } from './attachments'
-import { sanitizeCommentHtml } from './sanitizeHtml'
-import { activeUser } from './accountDeletion'
-import { userDisplayNameSql } from './displayName'
+import { sanitizeCommentHtml } from '../lib/sanitizeHtml'
+import { activeUser } from '../lib/accountDeletion'
+import { userDisplayNameSql } from '../lib/displayName'
 
 type Db = ReturnType<typeof getDb>
 

@@ -404,7 +404,7 @@ export const commentReactions = sqliteTable('comment_reactions', {
   uniqReaction: uniqueIndex('comment_reactions_comment_user_emoji_unique').on(t.commentId, t.userId, t.emoji),
 }))
 
-/** A file attached to a comment (#465). See migration 0115 and lib/attachments.ts. */
+/** A file attached to a comment (#465). See migration 0115 and discussion/attachments.ts. */
 export const commentAttachments = sqliteTable('comment_attachments', {
   id: text('id').primaryKey(),
   commentId: text('comment_id'),
@@ -656,7 +656,7 @@ export type ReactionNotificationData = {
  * The notifications inbox: one row per event a member is notified about, of a
  * `kind` ('mention', 'reply', or 'reaction'). Rows are written when the event happens and
  * never recomputed from comments. Rows for deleted comments are hidden at read
- * time, not deleted. Writers and renderers per kind live in lib/notifications.ts.
+ * time, not deleted. Writers and renderers per kind live in discussion/notifications.ts.
  */
 export const notifications = sqliteTable('notifications', {
   id: text('id').primaryKey(),

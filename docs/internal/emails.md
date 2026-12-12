@@ -24,14 +24,14 @@ api/src/lib/hearingAlertEmail.ts
                               is "Hearing tomorrow: SB 12", "Hearing moved: ...", "Hearing cancelled: ...", or "N hearing updates on your priority bills".
                               Its window is lib/hearingAlertWindow.ts; its cursor and retries live in association_config.
                               Each hearing feed event's metadata names its calendar row's uid, by which the job finds it
-api/src/lib/mentions.ts       renderMentionEmail()
+api/src/discussion/mentions.ts       renderMentionEmail()
 api/src/lib/emailChangeEmail.ts
                               renderEmailChangeConfirmEmail() (to the new address) +
                               renderEmailChangeNoticeEmail() (account-security notices to the old address) +
                               renderEmailChangeReportedEmail() (alert to owners and admins after "This wasn't me")
 api/src/lib/emailChangeReport.ts
                               issues each notice's "This wasn't me" token, and reportNotMe() sends the alert
-api/src/lib/replies.ts        renderReplyEmail() (sets In-Reply-To and References, never Message-ID, plus a one-click
+api/src/discussion/replies.ts        renderReplyEmail() (sets In-Reply-To and References, never Message-ID, plus a one-click
                               List-Unsubscribe that mutes the bill, only when APP_URL is https)
 api/src/lib/inviteBounceEmail.ts
                               renderInviteBounceEmail() + notifyInviteBounces() (hourly, after the bounce check)

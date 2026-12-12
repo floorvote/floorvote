@@ -3,7 +3,7 @@ import type { SQLiteColumn } from 'drizzle-orm/sqlite-core'
 import {
   bills, memberVotes, officialPositions, comments, commentReactions, notes, feedEvents, billTexts, calendarEventBills,
 } from '../db/schema'
-import { removeFilesOfDeletedComments } from './attachments'
+import { removeFilesOfDeletedComments } from '../discussion/attachments'
 import type { AppDb } from '../types'
 import { errorText } from '../../../shared/errorText'
 

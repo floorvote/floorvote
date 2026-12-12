@@ -14,7 +14,7 @@
 //      runs longer or shorter than declared fails the write, and whatever
 //      landed is deleted at once. The file is never held whole in memory.
 //   2. Posting the comment attaches the uploaded files (attachToComment).
-//   3. Downloads go through GET /api/attachments/:id (routes/attachmentsApi.ts),
+//   3. Downloads go through GET /api/attachments/:id (discussion/routes/attachments.ts),
 //      only for a file on a comment that still shows.
 //
 // Deleting the comment marks its files deleted, and purgeAttachments, hourly,
@@ -29,8 +29,8 @@
 
 import { and, eq, inArray, isNull, isNotNull, lt, sql, or } from 'drizzle-orm'
 import { commentAttachments } from '../db/schema'
-import { checkAttachmentBytes, checkAttachmentName, SNIFF_BYTES } from './attachmentType'
-import { nowDb, toDbTs } from './dbTime'
+import { checkAttachmentBytes, checkAttachmentName, SNIFF_BYTES } from '../lib/attachmentType'
+import { nowDb, toDbTs } from '../lib/dbTime'
 import type { AppDb, Env } from '../types'
 
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024

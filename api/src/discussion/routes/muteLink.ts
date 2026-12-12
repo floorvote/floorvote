@@ -1,9 +1,9 @@
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import { getDb } from '../db/client'
-import { muteFromLink } from '../lib/billMutes'
-import { checkRateLimit } from '../../../shared/rateLimit'
-import type { AppEnv } from '../types'
+import { getDb } from '../../db/client'
+import { muteFromLink } from '../billMutes'
+import { checkRateLimit } from '../../../../shared/rateLimit'
+import type { AppEnv } from '../../types'
 
 // POST /api/mute-link: mute a bill from a reply email, with no session (#355).
 //
@@ -13,7 +13,7 @@ import type { AppEnv } from '../types'
 // footer link, posts the token in a JSON body once the member presses its
 // button. Neither is a GET, so a mail scanner following links mutes nothing.
 //
-// The token is signed for one member and one bill (lib/billMutes.ts), so it can
+// The token is signed for one member and one bill (discussion/billMutes.ts), so it can
 // mute only that. Every refusal is the same 404, whatever was wrong with it.
 //
 // Unauthenticated, and every request costs an HMAC check, so it is rate limited

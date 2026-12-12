@@ -26,20 +26,20 @@ import { and, eq, exists, isNull, ne, notExists, type SQL } from 'drizzle-orm'
 import { getDb } from '../db/client'
 import { users, bills, userSessions, comments, billMutes } from '../db/schema'
 import { writeNotifications } from './notifications'
-import { demoCreatedAt } from './demoClock'
+import { demoCreatedAt } from '../lib/demoClock'
 import { tiptapToEmailHtml } from './mentions'
-import { notificationEmailsEnabled } from './notificationEmails'
-import { senderFor, resolveAssocName } from './email'
+import { notificationEmailsEnabled } from '../lib/notificationEmails'
+import { senderFor, resolveAssocName } from '../lib/email'
 import type { NotificationMessage } from '../../../shared/emailSender'
-import { activeUser } from './accountDeletion'
+import { activeUser } from '../lib/accountDeletion'
 import { muteLinkTokens } from './billMutes'
-import { displayName } from './displayName'
-import { inGroupOf } from './companionGroups'
+import { displayName } from '../lib/displayName'
+import { inGroupOf } from '../lib/companionGroups'
 import { billUrl } from '../../../shared/sessionSlug'
 import { PRODUCT_NAME } from '../../../shared/brand'
 import { buildBillCardModel } from '../../../shared/billCardModel'
-import { renderBillCardOpen, BILL_CARD_CLOSE, renderCommentRow, formatEmailDateTime } from './emailBillCard'
-import { renderEmailShell, emailButton, emailFooterLink } from './emailShell'
+import { renderBillCardOpen, BILL_CARD_CLOSE, renderCommentRow, formatEmailDateTime } from '../lib/emailBillCard'
+import { renderEmailShell, emailButton, emailFooterLink } from '../lib/emailShell'
 import { fontWeight } from '../../../shared/tokens'
 
 type Db = ReturnType<typeof getDb>
@@ -51,7 +51,7 @@ interface ReplyEnv {
   DEMO_MODE?: string
   DEMO_SEED?: string
   EMAIL_PROVIDER?: string
-  EMAIL?: import('./email').CloudflareEmailBinding
+  EMAIL?: import('../lib/email').CloudflareEmailBinding
   ASSOCIATION_NAME?: string
 }
 

@@ -6,7 +6,7 @@ import { getDb } from '../../src/db/client'
 import { bills, memberVotes, officialPositions, comments, notes, calendarEvents, associationConfig } from '../../src/db/schema'
 import { loadGroupTeamValues } from '../../src/lib/teamFields'
 import { app } from '../../src/index'
-import { DEMO_BILL_COMMENT_CAP } from '../../src/routes/billsApi/engagementRoutes'
+import { DEMO_BILL_COMMENT_CAP } from '../../src/discussion/routes/billDiscussion'
 
 // Setting a priority starts a central calendar backfill in the background, so every
 // test here needs central answered. A test that needs a specific response stubs its own.

@@ -1,22 +1,22 @@
 import { getDb } from '../db/client'
 import { notifications, type MentionNotificationData, userRoles, users, bills, roles, userSessions, comments } from '../db/schema'
 import { writeNotifications, mentionData } from './notifications'
-import { demoCreatedAt } from './demoClock'
-import { chunk, D1_MAX_PARAMS } from './chunk'
+import { demoCreatedAt } from '../lib/demoClock'
+import { chunk, D1_MAX_PARAMS } from '../lib/chunk'
 import { eq, inArray, exists, and } from 'drizzle-orm'
-import { activeUser } from './accountDeletion'
+import { activeUser } from '../lib/accountDeletion'
 import { billUrl } from '../../../shared/sessionSlug'
 import { PRODUCT_NAME } from '../../../shared/brand'
-import { senderFor, resolveAssocName } from './email'
+import { senderFor, resolveAssocName } from '../lib/email'
 import type { NotificationMessage } from '../../../shared/emailSender'
 import { color, fontSize, fontWeight, radius } from '../../../shared/tokens'
 import { buildBillCardModel } from '../../../shared/billCardModel'
 import { MENTION_STYLE } from '../../../shared/mentionStyle'
-import { renderBillCardOpen, BILL_CARD_CLOSE, renderCommentRow, formatEmailDateTime } from './emailBillCard'
-import { renderEmailShell, emailButton, emailFooterLink } from './emailShell'
-import { sanitizeCommentHtml } from './sanitizeHtml'
-import { displayName } from './displayName'
-import { notificationEmailsEnabled } from './notificationEmails'
+import { renderBillCardOpen, BILL_CARD_CLOSE, renderCommentRow, formatEmailDateTime } from '../lib/emailBillCard'
+import { renderEmailShell, emailButton, emailFooterLink } from '../lib/emailShell'
+import { sanitizeCommentHtml } from '../lib/sanitizeHtml'
+import { displayName } from '../lib/displayName'
+import { notificationEmailsEnabled } from '../lib/notificationEmails'
 
 type Mention = {
   type: 'user' | 'role' | 'admins' | 'everyone'
@@ -190,7 +190,7 @@ interface MentionEnv {
   DEMO_MODE?: string
   DEMO_SEED?: string
   EMAIL_PROVIDER?: string
-  EMAIL?: import('./email').CloudflareEmailBinding
+  EMAIL?: import('../lib/email').CloudflareEmailBinding
   ASSOCIATION_NAME?: string
 }
 

@@ -7,7 +7,7 @@ import { isUnreadForDemo, readNotificationIds } from '../lib/demoReadState'
 // the data. The panel imports it back; the reverse would be a cycle.
 //
 // GET /notifications returns one row per notification, discriminated on `kind`
-// (api/src/lib/notifications.ts). Mentions, replies, and reactions so far. A new
+// (api/src/discussion/notifications.ts). Mentions, replies, and reactions so far. A new
 // kind adds a member to the NotificationItem union and a renderer in the panel.
 type NotificationBase = {
   id: string

@@ -2,7 +2,7 @@
  * NotificationsSlideOver — reaction rows
  *
  * GET /notifications collapses a comment's reaction notifications into one row
- * (api/src/lib/notifications.ts). The panel names who reacted, links to the
+ * (api/src/discussion/notifications.ts). The panel names who reacted, links to the
  * member's own comment, and shows the unread rail like any other kind.
  */
 import { describe, it, expect, vi } from 'vitest'

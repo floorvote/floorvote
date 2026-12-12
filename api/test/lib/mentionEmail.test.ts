@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { renderMentionEmail, tiptapToEmailHtml, type MentionEmailInput } from '../../src/lib/mentions'
+import { renderMentionEmail, tiptapToEmailHtml, type MentionEmailInput } from '../../src/discussion/mentions'
 import { MENTION_STYLE } from '../../../shared/mentionStyle'
 
 const base: MentionEmailInput = {

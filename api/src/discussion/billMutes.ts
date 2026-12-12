@@ -16,9 +16,9 @@
 import { and, eq } from 'drizzle-orm'
 import type { getDb } from '../db/client'
 import { associationConfig, billMutes, bills, users } from '../db/schema'
-import { activeUser } from './accountDeletion'
-import { inGroupOf } from './companionGroups'
-import { generateToken, secretsMatch } from './crypto'
+import { activeUser } from '../lib/accountDeletion'
+import { inGroupOf } from '../lib/companionGroups'
+import { generateToken, secretsMatch } from '../lib/crypto'
 import { billUrl } from '../../../shared/sessionSlug'
 
 type Db = ReturnType<typeof getDb>

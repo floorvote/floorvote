@@ -117,7 +117,7 @@ export function countBadge(active = false, activeBg = 'transparent'): React.CSSP
 // light-blue topic tag and calmer than a solid fill. Colours come from the shared
 // MENTION_STYLE so this stays in lockstep with the role/everyone mention CSS in
 // CommentContent.tsx, RichTextEditor.tsx, NotificationsSlideOver.tsx, and the
-// emails (api/src/lib/mentions.ts). The X button style is admin-only.
+// emails (api/src/discussion/mentions.ts). The X button style is admin-only.
 export const ROLE_CHIP: React.CSSProperties = {
   fontSize: fontSize.xs,
   fontWeight: MENTION_STYLE.weight,
