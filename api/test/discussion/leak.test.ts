@@ -32,7 +32,8 @@ function leaks(value: unknown, path = '$'): string[] {
     const at = `${path}.${key}`
     if (key === 'myVote' && v !== null) found.push(`${at} is ${JSON.stringify(v)}`)
     if (key === 'voteCounts' && v && typeof v === 'object' && Object.values(v).some(n => n !== 0)) found.push(`${at} counts votes`)
-    if (['commentCount', 'commentsTotal', 'unreadCount', 'votes_cast', 'comments_written', 'comment_reactions'].includes(key) && typeof v === 'number' && v !== 0) {
+    if (key === 'hasComment' && v === true) found.push(`${at} is true`)
+    if (['commentCount', 'commentsTotal', 'unreadCount', 'voteCount', 'votes_cast', 'comments_written', 'comment_reactions'].includes(key) && typeof v === 'number' && v !== 0) {
       found.push(`${at} is ${v}`)
     }
     if (['memberVotes', 'comments', 'notifications', 'reactions', 'attachments'].includes(key) && Array.isArray(v) && v.length > 0) {
@@ -47,14 +48,17 @@ describe('with team discussion off, nothing of it leaks', () => {
   let ownerCookie: string
   let memberCookie: string
   let billId: string
+  let ownerId: string
+  let memberId: string
+  const eventId = `event-${MARK}`
   const commentId = `comment-${MARK}`
   const attachmentId = `attachment-${MARK}`
 
   beforeEach(async () => {
     await clearDb()
     const db = getDb(env.DB)
-    const ownerId = await seedUser({ role: 'owner', email: 'owner@example.com' })
-    const memberId = await seedUser({ role: 'member', email: 'member@example.com' })
+    ownerId = await seedUser({ role: 'owner', email: 'owner@example.com' })
+    memberId = await seedUser({ role: 'member', email: 'member@example.com' })
     ownerCookie = `session=${await seedSession(ownerId)}`
     memberCookie = `session=${await seedSession(memberId)}`
     billId = await seedBill({ billNumber: 'HB 1', matchType: 'keyword', priority: 'high' })
@@ -66,7 +70,7 @@ describe('with team discussion off, nothing of it leaks', () => {
     })
     await db.insert(notifications).values({ id: `notification-${MARK}`, recipientId: ownerId, kind: 'reply', billId, commentId, actorId: memberId })
     await db.insert(billMutes).values({ userId: ownerId, billId })
-    await db.insert(feedEvents).values({ id: `event-${MARK}`, type: 'comment_added', billId, userId: memberId, metadata: JSON.stringify({ preview: MARK, commentId }) })
+    await db.insert(feedEvents).values({ id: eventId, type: 'comment_added', billId, userId: memberId, metadata: JSON.stringify({ preview: MARK, commentId }) })
     await db.insert(memberVotes).values({ id: `vote-${MARK}`, billId, userId: memberId, position: 'support' })
     // Every email a scheduled job might send goes to someone who wants it.
     await db.insert(associationConfig).values({ key: 'notification_emails_enabled', value: 'true' }).onConflictDoNothing()
@@ -79,12 +83,14 @@ describe('with team discussion off, nothing of it leaks', () => {
     for (const r of app.routes) {
       if (r.method !== 'GET' && r.method !== 'ALL') continue
       if (!r.path.startsWith('/api/')) continue
-      for (const id of [billId, commentId, attachmentId]) {
+      for (const id of [billId, commentId, attachmentId, eventId, ownerId, memberId]) {
         const filled = fill(r.path, id)
         if (filled.includes('__table__')) for (const t of EXPORT_TABLES) paths.add(filled.replace('__table__', t))
         else paths.add(filled)
       }
     }
+    // The list's scopes and sorts read votes and comments too.
+    for (const q of ['myBills=1', 'unvoted=1', 'sort=votes', 'sort=comments', 'sort=activity']) paths.add(`/api/bills?${q}`)
     return [...paths]
   }
 
@@ -110,6 +116,12 @@ describe('with team discussion off, nothing of it leaks', () => {
       `member GET /api/bills/${billId}`,
       'owner GET /api/admin/export/comments',
       'owner GET /api/notifications',
+      'member GET /api/feed',
+    ]))
+    // The counts the off-pass checks are nonzero here, on each surface that carries them.
+    const counted = [...bodies].filter(([, body]) => leaks({ x: body }).some(l => !l.includes('marker'))).map(([k]) => k)
+    expect(counted).toEqual(expect.arrayContaining([
+      'member GET /api/bills', 'member GET /api/bills?myBills=1', 'owner GET /api/admin/members', 'member GET /api/stats/sidebar',
     ]))
   })
 
@@ -119,7 +131,7 @@ describe('with team discussion off, nothing of it leaks', () => {
     expect(found).toEqual([])
   })
 
-  it('sends none of it in an email', async () => {
+  async function sendAll(bindings: object): Promise<string[]> {
     const sent: string[] = []
     stubFetch((url, init) => {
       sent.push(`${url} ${typeof init?.body === 'string' ? init.body : ''}`)
@@ -127,9 +139,21 @@ describe('with team discussion off, nothing of it leaks', () => {
     })
     const db = getDb(env.DB)
     await db.insert(feedEvents).values({ id: crypto.randomUUID(), type: 'bill_updated', billId, userId: 'system', metadata: JSON.stringify({ changes: [] }) })
-    await runDigest(OFF as never, db, { ignoreSchedule: true })
-    await runWeekAhead(OFF as never, db)
-    await runHearingAlerts(OFF as never, db)
+    await runDigest(bindings as never, db, { ignoreSchedule: true })
+    await runWeekAhead(bindings as never, db)
+    await runHearingAlerts(bindings as never, db)
+    return sent
+  }
+
+  it('sends it in the digest while discussion is on, so the emails below are real', async () => {
+    const sent = await sendAll(env)
+    expect(sent.length).toBeGreaterThan(0)
+    expect(sent.some(s => s.toLowerCase().includes(MARK))).toBe(true)
+  })
+
+  it('sends none of it in an email', async () => {
+    const sent = await sendAll(OFF)
+    expect(sent.length).toBeGreaterThan(0)
     expect(sent.filter(s => s.toLowerCase().includes(MARK))).toEqual([])
   })
 

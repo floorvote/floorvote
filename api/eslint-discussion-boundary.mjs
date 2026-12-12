@@ -5,8 +5,12 @@ import { fileURLToPath } from 'node:url'
 // member votes are read and written only in src/discussion/, so every read can honor the instance's discussion
 // setting in one place. Outside src/discussion/, code may:
 //   - import the module only through its index, src/discussion/index.ts;
-//   - not import those tables from src/db/schema, or reach them as `schema.<table>` on a namespace import;
-//   - not name them in SQL text (FROM, JOIN, INTO, UPDATE, TABLE).
+//   - not import those tables from src/db/schema, or use a namespace import of it except as `schema.<other table>`
+//     (no computed access, destructuring, or passing the namespace on), nor `require` anything;
+//   - not reach them through drizzle's relational API (`db.query.<table>`, `db._.fullSchema`);
+//   - not name them in SQL text: the four names only a table has (member_votes, comment_reactions,
+//     comment_attachments, bill_mutes) anywhere, and comments and notifications after FROM, JOIN, INTO, UPDATE,
+//     TABLE, or a comma in a FROM list, quoted or schema-qualified; nor pass any of the six to `sql.raw`.
 // src/db/ defines the tables and is exempt. Checked by scripts/check-discussion-boundary.mjs, which
 // `npm run lint` runs.
 
@@ -19,8 +23,12 @@ const withoutExt = p => p.replace(/\.(ts|js|mjs)$/, '')
 
 /** The schema exports that are discussion tables. */
 export const DISCUSSION_TABLES = new Set(['comments', 'commentReactions', 'commentAttachments', 'memberVotes', 'notifications', 'billMutes'])
-/** SQL text that names a discussion table. */
-const SQL_NAMING = /\b(?:FROM|JOIN|INTO|UPDATE|TABLE)\s+(comments|comment_reactions|comment_attachments|member_votes|notifications|bill_mutes)\b/i
+/** The discussion tables' SQL names. */
+const SQL_TABLES = new Set(['comments', 'comment_reactions', 'comment_attachments', 'member_votes', 'notifications', 'bill_mutes'])
+/** Names only a discussion table has, so any mention of one in a string is SQL naming it. */
+const SQL_UNAMBIGUOUS = /\b(comment_reactions|comment_attachments|member_votes|bill_mutes)\b/i
+/** The two names that are also ordinary words, caught where SQL puts a table: after a keyword or a FROM list's comma. */
+const SQL_NAMING = /(?:\b(?:FROM|JOIN|INTO|UPDATE|TABLE)|\bFROM\b[^;()]*?,)\s*(?:[\w]+\.)?["`[]?(comments|notifications)\b/i
 
 /** The import path a node names, or null when it is computed at runtime. */
 function specifierOf(source) {
@@ -67,19 +75,57 @@ export const discussionBoundary = {
     }
 
     function checkText(node, text) {
-      const m = SQL_NAMING.exec(text)
+      const m = SQL_UNAMBIGUOUS.exec(text) ?? SQL_NAMING.exec(text)
       if (m) context.report({ node, message: `SQL here names the discussion table '${m[1]}': read or write it through src/discussion/index.ts.` })
     }
+    const isSchemaNamespace = node => node?.type === 'Identifier' && schemaNamespaces.has(node.name)
+    const propName = node => !node.computed && node.property.type === 'Identifier' ? node.property.name : null
 
     return {
       ImportDeclaration: node => checkImport(node, node.source),
       ExportNamedDeclaration: node => node.source && checkImport(node, node.source),
       ExportAllDeclaration: node => checkImport(node, node.source),
       ImportExpression: node => checkImport(node, node.source),
+      // A schema namespace is used only as `schema.<table>`, so which table it names can be read here.
+      Identifier(node) {
+        if (!isSchemaNamespace(node)) return
+        const parent = node.parent
+        if (parent.type === 'ImportNamespaceSpecifier') return
+        // A type (`typeof schema`, as AppDb is built) reads no rows.
+        if (parent.type === 'TSTypeQuery' || parent.type === 'TSQualifiedName') return
+        if (parent.type === 'MemberExpression' && parent.object === node) {
+          const name = propName(parent)
+          if (name === null) {
+            context.report({ node: parent, message: 'Computed access on the schema namespace can\'t be checked against the discussion boundary: name the table.' })
+          } else if (DISCUSSION_TABLES.has(name)) {
+            context.report({ node: parent, message: `'${name}' is a discussion table: read or write it through src/discussion/index.ts.` })
+          }
+          return
+        }
+        context.report({ node, message: 'The schema namespace may be used only as `schema.<table>`: anything else could carry the discussion tables past the boundary.' })
+      },
       MemberExpression(node) {
-        if (node.object.type === 'Identifier' && schemaNamespaces.has(node.object.name)
-          && node.property.type === 'Identifier' && !node.computed && DISCUSSION_TABLES.has(node.property.name)) {
-          context.report({ node, message: `'${node.property.name}' is a discussion table: read or write it through src/discussion/index.ts.` })
+        // drizzle's relational API reaches every table in the schema from any db, with no import.
+        const name = propName(node)
+        if (node.object.type === 'MemberExpression' && propName(node.object) === 'query' && (name === null || DISCUSSION_TABLES.has(name))) {
+          context.report({ node, message: `\`query.${name ?? '[…]'}\` reaches a discussion table through drizzle's relational API: use src/discussion/index.ts.` })
+        }
+        if (node.object.type === 'MemberExpression' && propName(node.object) === '_' && name === 'fullSchema') {
+          context.report({ node, message: '`_.fullSchema` reaches every table, the discussion tables included.' })
+        }
+      },
+      CallExpression(node) {
+        if (node.callee.type === 'Identifier' && node.callee.name === 'require') {
+          context.report({ node, message: '`require` isn\'t checked against the discussion boundary: use an import.' })
+        }
+        const callee = node.callee
+        if (callee.type === 'MemberExpression' && propName(callee) === 'raw') {
+          const arg = node.arguments[0]
+          const text = arg?.type === 'Literal' && typeof arg.value === 'string' ? arg.value
+            : arg?.type === 'TemplateLiteral' && arg.expressions.length === 0 ? arg.quasis[0].value.cooked : null
+          if (text !== null && SQL_TABLES.has(text.trim().replace(/^["`[]|["`\]]$/g, '').toLowerCase())) {
+            context.report({ node, message: `\`raw('${text}')\` names a discussion table: read or write it through src/discussion/index.ts.` })
+          }
         }
       },
       Literal(node) { if (typeof node.value === 'string') checkText(node, node.value) },

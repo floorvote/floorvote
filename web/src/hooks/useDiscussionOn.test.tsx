@@ -20,7 +20,7 @@ describe('useDiscussionOn', () => {
 })
 
 describe('Not yet voted', () => {
-  const ctx = { uniqueStates: ['RI'], isAdmin: false, isMultiState: false }
+  const ctx = { uniqueStates: ['RI'], isAdmin: false, isMultiState: false, hasDrafts: false, draftsActive: false, newMatchesActive: false }
   it('is offered unless discussion is off', () => {
     expect(isFilterDimensionVisible('unvoted', ctx)).toBe(true)
     expect(isFilterDimensionVisible('unvoted', { ...ctx, discussionOn: true })).toBe(true)

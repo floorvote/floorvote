@@ -12,6 +12,8 @@ export type DraftDeletePreview = {
   engagedDrafts: number
   /** The engagement on the drafts, all members' together. */
   engagement: { votes: number; comments: number; notes: number; positions: number }
+  /** True while the instance's comments and member votes are off (#1172) and the drafts hold some, whose counts then read 0. */
+  hiddenDiscussion?: boolean
 }
 
 /** Asks the server what deleting these drafts, or the drafts this filter selects, would take. Writes nothing. */
@@ -34,11 +36,15 @@ function joinAnd(items: string[]): string {
 }
 
 /** The engagement there is, in the order votes, comments, notes, positions: "3 votes, 2 comments, and 1 note". */
-function workList(e: DraftDeletePreview['engagement']): string {
+function workList(preview: DraftDeletePreview): string {
+  const e = preview.engagement
   const kinds: Array<[number, string, string]> = [
     [e.votes, 'vote', 'votes'], [e.comments, 'comment', 'comments'], [e.notes, 'note', 'notes'], [e.positions, 'position', 'positions'],
   ]
-  return joinAnd(kinds.filter(([count]) => count > 0).map(([count, one, many]) => counted(count, one, many)))
+  const items = kinds.filter(([count]) => count > 0).map(([count, one, many]) => counted(count, one, many))
+  // Comments and votes kept while they're turned off are deleted too, so the confirm names them, without a count.
+  if (preview.hiddenDiscussion) items.push('stored comments and votes')
+  return joinAnd(items)
 }
 
 const UNDONE = "This can't be undone."
@@ -50,8 +56,8 @@ export const GAINED_ENGAGEMENT = 'This draft gained votes, comments, notes, or p
 export function singleDraftDeleteConfirm(preview: DraftDeletePreview): string {
   if (!hasEngagement(preview)) return `Delete this draft bill? ${UNDONE}`
   const e = preview.engagement
-  const pieces = e.votes + e.comments + e.notes + e.positions
-  return `Delete this draft bill? Your team's ${workList(e)} on it will be deleted too. `
+  const pieces = e.votes + e.comments + e.notes + e.positions + (preview.hiddenDiscussion ? 2 : 0)
+  return `Delete this draft bill? Your team's ${workList(preview)} on it will be deleted too. `
     + `To keep ${pieces === 1 ? 'it' : 'them'}, link the draft to its filed bill instead. ${UNDONE}`
 }
 
@@ -65,6 +71,6 @@ export function bulkDraftDeleteConfirm(preview: DraftDeletePreview): string {
   if (!hasEngagement(preview)) return `${head} ${UNDONE}${filedNote}`
   const one = preview.engagedDrafts === 1
   return `${head} ${n(preview.engagedDrafts)} of them ${one ? 'has' : 'have'} your team's work on ${one ? 'it' : 'them'}: `
-    + `${workList(preview.engagement)}, which will be deleted too. `
+    + `${workList(preview)}, which will be deleted too. `
     + `To keep it, link ${one ? 'that draft to its filed bill' : 'those drafts to their filed bills'} instead. ${UNDONE}${filedNote}`
 }

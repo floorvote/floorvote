@@ -1097,10 +1097,12 @@ export function BillDetail() {
       void refreshNotifications()
       return
     }
+    // With discussion off (#1172) there are no notifications to mark, and the route refuses.
+    if (!discussionOn) return
     apiFetch(`/notifications/mark-read-by-bill/${bill.id}`, { method: 'POST' })
       .then(() => refreshNotifications())
       .catch(() => {})
-  }, [bill?.id, refreshNotifications, demoMode, demoSettled, billNotificationIds, demoResetAt])
+  }, [bill?.id, refreshNotifications, demoMode, demoSettled, billNotificationIds, demoResetAt, discussionOn])
 
   useEffect(() => {
     apiFetch<CustomFieldDef[]>('/config/custom-fields')

@@ -2,7 +2,8 @@ import { and, inArray, ne, sql, type SQL } from 'drizzle-orm'
 import type { SQLiteColumn } from 'drizzle-orm/sqlite-core'
 import { bills, officialPositions, notes, feedEvents, billTexts, calendarEventBills } from '../db/schema'
 import {
-  billHasDiscussion, billsWithDiscussion, deleteDiscussionOfDeletedBills, discussionCounts, removeFilesOfDeletedComments,
+  billHasDiscussion, billsWithDiscussion, deleteDiscussionOfDeletedBills, discussionCounts, discussionOn, removeFilesOfDeletedComments,
+  type DiscussionEnv,
 } from '../discussion'
 import type { AppDb } from '../types'
 import { errorText } from '../../../shared/errorText'
@@ -233,6 +234,11 @@ export type DraftDeletePreview = {
   engagedDrafts: number
   /** The engagement on the drafts: votes, live comments, non-empty notes, and official positions. */
   engagement: { votes: number; comments: number; notes: number; positions: number }
+  /**
+   * While the instance's discussion is off (#1172), whether the drafts hold stored comments or votes, which the
+   * delete also takes. Their counts then read 0, since nothing shows how many there are.
+   */
+  hiddenDiscussion?: boolean
 }
 
 /** The most bills a preview reads: one more than the 1,000 a delete takes, so a selection past the cap shows. */
@@ -243,7 +249,7 @@ export const DRAFT_DELETE_PREVIEW_LIMIT = 1001
  * At most DRAFT_DELETE_PREVIEW_LIMIT bills are read, so `drafts + filed` over
  * 1,000 means the selection is past the cap and its counts are partial.
  */
-export async function previewDraftDelete(db: AppDb, where: SQL): Promise<DraftDeletePreview> {
+export async function previewDraftDelete(env: DiscussionEnv, db: AppDb, where: SQL): Promise<DraftDeletePreview> {
   const counts = discussionCounts(sql`d`)
   const rows = await db.all(sql`WITH sel AS (SELECT m.id, m.is_draft FROM bills m WHERE ${where} LIMIT ${DRAFT_DELETE_PREVIEW_LIMIT}),
     d AS (SELECT id FROM sel WHERE is_draft = 1)
@@ -257,11 +263,14 @@ export async function previewDraftDelete(db: AppDb, where: SQL): Promise<DraftDe
       (SELECT COUNT(*) FROM notes WHERE bill_id IN d AND content <> '') AS notes,
       (SELECT COUNT(*) FROM official_positions WHERE bill_id IN d) AS positions`) as Array<Record<string, number> & { draft_ids: string }>
   const r = rows[0]
+  const shown = discussionOn(env)
+  const discussion = Number(r.votes) + Number(r.comments)
   return {
     draftIds: JSON.parse(r.draft_ids) as string[],
     drafts: Number(r.drafts),
     filed: Number(r.filed),
     engagedDrafts: Number(r.engaged),
-    engagement: { votes: Number(r.votes), comments: Number(r.comments), notes: Number(r.notes), positions: Number(r.positions) },
+    engagement: { votes: shown ? Number(r.votes) : 0, comments: shown ? Number(r.comments) : 0, notes: Number(r.notes), positions: Number(r.positions) },
+    ...(shown ? {} : { hiddenDiscussion: discussion > 0 }),
   }
 }
