@@ -1,7 +1,7 @@
 import { and, eq, gt, inArray, exists, sql } from 'drizzle-orm'
 import { feedEvents, bills, users, userSessions, associationConfig } from '../db/schema'
 import { renderDigestEmail, digestSubject, digestCadence, digestCardKey, countUpdatedBills, countNewMatches, countViewBills, type DigestEvent, type DigestSettingsAnchor, type NewMatchDigestItem, type ViewDigestSection } from './digestEmail'
-import { buildViewSections, DIGEST_CATEGORIES } from './digestViews'
+import { buildViewSections, digestCategories } from './digestViews'
 import { senderFor, unsubscribeHeaders } from './email'
 import { nowDb } from './dbTime'
 import { getNewMatchMinRelevance, routineNewMatchWhere } from './newMatch'
@@ -87,7 +87,7 @@ async function sendSchedule(
     // activeUser excludes events authored by a deactivated member; events from the
     // synthetic 'system' author don't match a users row, so it's a no-op for those.
     // A companion group is one policy: a group with a priority qualifies through any member, and its events share a card.
-    .where(and(groupHasPriority(bills), inArray(feedEvents.type, DIGEST_CATEGORIES as any), sql`datetime(${feedEvents.createdAt}) > datetime(${since})`, eq(feedEvents.suppressed, false), activeUser))
+    .where(and(groupHasPriority(bills), inArray(feedEvents.type, digestCategories(env) as any), sql`datetime(${feedEvents.createdAt}) > datetime(${since})`, eq(feedEvents.suppressed, false), activeUser))
     .all()
   // A companion group's events wear the group's priority, whichever member holds it.
   const groupPriorities = await loadGroupPriorities(db, eventRows.map(e => e.billGroupKey))

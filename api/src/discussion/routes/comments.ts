@@ -12,6 +12,7 @@ import { attachmentSummaryText, loadCommentAttachments, softDeleteCommentAttachm
 import { isReactionEmoji } from '../../../../shared/reactionEmojis'
 import { COMMENT_PREVIEW_MAX, stripHtml, truncateWithEllipsis } from '../../../../shared/feedUtils'
 import type { AppEnv } from '../../types'
+import { requireDiscussion } from './guard'
 
 export const commentsApiRouter = new Hono<AppEnv>()
 
@@ -30,6 +31,7 @@ export const commentsApiRouter = new Hono<AppEnv>()
 // "emoji" field is a bug on a real tenant too.
 
 commentsApiRouter.use('*', requireAuth)
+commentsApiRouter.use('*', requireDiscussion)
 
 // PATCH /comments/:id — edit own comment
 commentsApiRouter.patch('/:id', async (c) => {

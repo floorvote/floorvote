@@ -27,6 +27,7 @@
 // The feature is off until an operator binds the bucket, and always off on a
 // demo.
 
+import { discussionOn } from './setting'
 import { and, eq, inArray, isNull, isNotNull, lt, sql, or } from 'drizzle-orm'
 import { commentAttachments } from '../db/schema'
 import { checkAttachmentBytes, checkAttachmentName, SNIFF_BYTES } from '../lib/attachmentType'
@@ -54,7 +55,7 @@ export const NOT_SET_UP = 'File attachments are not set up.'
 
 /** Whether uploads can work here: the bucket is bound, and it isn't a demo. */
 export function attachmentsEnabled(env: Env): boolean {
-  return env.DEMO_MODE !== 'true' && !!env.ATTACHMENTS_BUCKET
+  return env.DEMO_MODE !== 'true' && !!env.ATTACHMENTS_BUCKET && discussionOn(env)
 }
 
 function keyPrefix(env: Env): string {

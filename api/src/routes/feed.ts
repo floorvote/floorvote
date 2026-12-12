@@ -11,6 +11,7 @@ import { activeUser } from '../lib/accountDeletion'
 import type { AppDb, AppEnv } from '../types'
 import { groupHasPriority, loadGroupPriorities, priorityWorn } from '../lib/teamFields'
 import { getNewMatchMinRelevance, loadUntriagedNewMatchGroups, untriagedNewMatch } from '../lib/newMatch'
+import { hiddenFeedTypes } from '../discussion'
 import { defaultFeedShows, entryLeads, rowDays, rowPage, utcDay, type DayEntry, type RowDay } from '../lib/noPriorityRow'
 
 export const feedRouter = new Hono<AppEnv>()
@@ -53,12 +54,16 @@ feedRouter.get('/', async (c) => {
   // rolls the members' events into one card. The group's EXISTS arm follows the
   // plain one, and only a bill in a group reaches it.
   const passiveTypes = [...PASSIVE_EVENT_TYPES]
+  // With discussion off, comment and vote events stay out of the feed and the nav dot, and a stored comment counts as
+  // no engagement, here and in the no-priority row's rule (lib/noPriorityRow) (#1172).
+  const hidden = hiddenFeedTypes(c.env)
+  const notEngagement = [...passiveTypes, ...hidden]
   const engagementOnDay = (siblingBills: SQL) => sql`EXISTS (
       SELECT 1 FROM feed_events sib
        WHERE ${siblingBills}
          AND sib.suppressed != 1
          AND date(sib.created_at) = date(${feedEvents.createdAt})
-         AND sib.type NOT IN (${sql.join(passiveTypes.map((t) => sql`${t}`), sql`, `)})
+         AND sib.type NOT IN (${sql.join(notEngagement.map((t) => sql`${t}`), sql`, `)})
     )`
   const defaultVisible = or(
     groupHasPriority(bills),
@@ -89,7 +94,8 @@ feedRouter.get('/', async (c) => {
   // There is one feed: this route reads no `scope` (the "All analyzed bills" one
   // is gone, #922), so a client that still sends the parameter gets this feed.
   const minRelevance = await getNewMatchMinRelevance(db)
-  const baseWhere = and(ne(feedEvents.suppressed, true), activeUser, defaultFeedShows(defaultVisible, minRelevance))
+  const baseWhere = and(ne(feedEvents.suppressed, true), activeUser, defaultFeedShows(defaultVisible, minRelevance, hidden),
+    hidden.length > 0 ? notInArray(feedEvents.type, hidden) : undefined)
 
   const [rows, countRow, latestRow, seenRow] = await Promise.all([
     db
@@ -147,6 +153,7 @@ feedRouter.get('/', async (c) => {
         ne(feedEvents.userId, currentUser.id),
         defaultVisible,
         activeUser,
+        hidden.length > 0 ? notInArray(feedEvents.type, hidden) : undefined,
       ))
       .get(),
     // Current user's seen baseline, so other open windows can clear the nav dot
@@ -191,7 +198,7 @@ feedRouter.get('/', async (c) => {
   const loneCandidates = rows.filter((r) =>
     r.billId !== null && LEGISLATIVE_EVENT_TYPES.includes(r.type) && wornPriority(r) === null)
   const days = pageRows.length > 0 || loneCandidates.length > 0
-    ? await rowDays(db, [...pageRows, ...loneCandidates].map((r) => utcDay(r.createdAt)), minRelevance)
+    ? await rowDays(db, [...pageRows, ...loneCandidates].map((r) => utcDay(r.createdAt)), minRelevance, hidden)
     : new Map<string, RowDay>()
   for (const r of loneCandidates) {
     const entries = days.get(utcDay(r.createdAt))?.entries ?? []
@@ -326,9 +333,10 @@ feedRouter.get('/events/:id/bills', async (c) => {
     const removedParam = c.req.query('removed') ?? ''
     const removed = /^\d+$/.test(removedParam) ? Number(removedParam) : 0
     const start = Math.max(0, (page - 1) * limit - removed)
-    const entries = (await rowDays(db, [day], minRelevance)).get(day)?.entries ?? []
+    const hidden = hiddenFeedTypes(c.env)
+    const entries = (await rowDays(db, [day], minRelevance, hidden)).get(day)?.entries ?? []
     return c.json({
-      entries: await rowPage(db, day, minRelevance, entries.slice(start, start + limit)),
+      entries: await rowPage(db, day, minRelevance, entries.slice(start, start + limit), hidden),
       total: entries.length,
       page,
       limit,

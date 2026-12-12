@@ -7,13 +7,15 @@ import {
   customFieldDefinitions, billCustomFieldValues,
   calendarEvents, calendarEventBills,
 } from '../db/schema'
-import { gt, and, inArray, sql, type SQL } from 'drizzle-orm'
+import { gt, and, inArray, notInArray, sql, type SQL } from 'drizzle-orm'
 import { centralFetch } from '../lib/centralFetch'
 import { HANDLE_PREFIXES, legacyHandle, parseHandle } from '../../../shared/billHandle'
 import { EXPORT_TABLES, type ExportTable } from '../../../shared/exportTables'
 import { loadSuppressedSubjectStates, isSubjectsSuppressedForState } from '../lib/billSubjects'
-import type { AppEnv, Env } from '../types'
-import { discussedBillIdsForExport, exportDiscussionPage, isDiscussionExportTable, type DiscussionExportTable } from '../discussion'
+import type { AppEnv } from '../types'
+import {
+  discussedBillIdsForExport, exportDiscussionPage, hiddenFeedTypes, isDiscussionExportTable, type DiscussionEnv, type DiscussionExportTable,
+} from '../discussion'
 
 // The discussion tables are exported by the discussion module (exportDiscussionPage), which owns them.
 const tableMap = {
@@ -48,7 +50,7 @@ const SAFE_USER_COLUMNS = ['id', 'email', 'name', 'role', 'title', 'invitedBy', 
 // or has engaged with. (match_type alone is insufficient — a bill can be
 // demoted to a null match_type by a keyword resync yet keep its AI summary or
 // engagement.) Applied to the `bills` and `billTexts` dumps and the /rich path.
-const meaningfulBills = (env: Pick<Env, 'DEMO_MODE'>) => sql`(
+const meaningfulBills = (env: DiscussionEnv) => sql`(
   ${bills.matchType} IS NOT NULL
   OR ${bills.aiProcessedAt} IS NOT NULL
   OR ${bills.priority} IS NOT NULL
@@ -75,10 +77,15 @@ const EXPORT_CONFIG_KEYS = [
 // Per-table base filter applied in addition to cursor pagination. Only the
 // bill-bearing tables and association_config are scoped; engagement/feed/custom-
 // field tables only ever reference meaningful bills, so they're dumped whole.
-function baseFilter(env: Pick<Env, 'DEMO_MODE'>, tableName: TableName): SQL | undefined {
+function baseFilter(env: DiscussionEnv, tableName: TableName): SQL | undefined {
   if (tableName === 'bills') return meaningfulBills(env)
   if (tableName === 'billTexts') return sql`${billTexts.billId} IN (SELECT id FROM bills WHERE ${meaningfulBills(env)})`
   if (tableName === 'associationConfig') return inArray(associationConfig.key, [...EXPORT_CONFIG_KEYS])
+  // With discussion off, a comment's event (which holds its preview) is left out like the comment (#1172).
+  if (tableName === 'feedEvents') {
+    const hidden = hiddenFeedTypes(env)
+    return hidden.length > 0 ? notInArray(feedEvents.type, hidden) : undefined
+  }
   return undefined
 }
 

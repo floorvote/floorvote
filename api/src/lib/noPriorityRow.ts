@@ -35,6 +35,8 @@ import type { AppDb } from '../types'
 const typeList = (types: Iterable<string>) => sql.raw([...types].map((t) => `'${t}'`).join(', '))
 const LEGISLATIVE = typeList(LEGISLATIVE_EVENT_TYPES)
 const PASSIVE = typeList(PASSIVE_EVENT_TYPES)
+/** The types that are no engagement: the passive ones, and `hidden`, the discussion types while discussion is off (#1172). */
+const notEngagement = (hidden: readonly string[]) => hidden.length === 0 ? PASSIVE : typeList([...PASSIVE_EVENT_TYPES, ...hidden])
 
 /** The names an event and its bill go by in a query: `m` and `mb` in the row's own queries. */
 type Aliases = { ev: SQL; bill: SQL }
@@ -43,12 +45,12 @@ const M: Aliases = { ev: sql.raw('m'), bill: sql.raw('mb') }
 const O: Aliases = { ev: sql.raw('o'), bill: sql.raw('ob') }
 
 /** The team engaged, on the UTC day of event `on.ev`, with a bill `sibBills` picks out of `feed_events sib`. */
-const engagedThatDay = (on: Aliases, sibBills: SQL) => sql`EXISTS (
+const engagedThatDay = (on: Aliases, sibBills: SQL, hidden: readonly string[]) => sql`EXISTS (
     SELECT 1 FROM feed_events sib
      WHERE ${sibBills}
        AND sib.suppressed != 1
        AND date(sib.created_at) = date(${on.ev}.created_at)
-       AND sib.type NOT IN (${PASSIVE})
+       AND sib.type NOT IN (${notEngagement(hidden)})
   )`
 
 /** The events and bills the rules below read, outer loop first. */
@@ -84,7 +86,7 @@ const qualifies = (bill: SQL, minRelevance: number) => sql`((${bill}.match_type 
  * `2026-03-04T09:00:00Z`) begin with the UTC date, so comparing the raw column
  * with the dates picks exactly the days in the range, through the index.
  */
-function standsFor(from: SQL, to: SQL, minRelevance: number, as: Aliases = M): SQL {
+function standsFor(from: SQL, to: SQL, minRelevance: number, hidden: readonly string[], as: Aliases = M): SQL {
   const { ev: m, bill: mb } = as
   return sql`${m}.created_at >= ${from} AND ${m}.created_at < ${to}
     AND ${m}.suppressed != 1
@@ -92,8 +94,8 @@ function standsFor(from: SQL, to: SQL, minRelevance: number, as: Aliases = M): S
     AND ${qualifies(mb, minRelevance)}
     AND ${mb}.priority IS NULL
     AND (${mb}.group_key IS NULL OR NOT EXISTS (SELECT 1 FROM bills g WHERE g.group_key = ${mb}.group_key AND g.priority IS NOT NULL))
-    AND NOT ${engagedThatDay(as, sql`sib.bill_id = ${mb}.id`)}
-    AND (${mb}.group_key IS NULL OR NOT ${engagedThatDay(as, sql`sib.bill_id IN (SELECT g.id FROM bills g WHERE g.group_key = ${mb}.group_key)`)})`
+    AND NOT ${engagedThatDay(as, sql`sib.bill_id = ${mb}.id`, hidden)}
+    AND (${mb}.group_key IS NULL OR NOT ${engagedThatDay(as, sql`sib.bill_id IN (SELECT g.id FROM bills g WHERE g.group_key = ${mb}.group_key)`, hidden)})`
 }
 
 /** What a day's row is, for the whole feed: `MANY` for two or more entries, else its one entry's key. */
@@ -114,11 +116,11 @@ const MANY = '*'
  * again for each use. A day costs two passes over its events at most, and on a
  * busy day each pass stops at its first find.
  */
-const dayEntries = (minRelevance: number) => sql`
+const dayEntries = (minRelevance: number, hidden: readonly string[]) => sql`
   WITH day_first AS MATERIALIZED (
     SELECT date(r.created_at) AS day, (
       SELECT ${entryOf(M.bill)} FROM ${EVENTS_THEN_BILLS}
-       WHERE ${standsFor(sql`date(r.created_at)`, sql`date(r.created_at, '+1 day')`, minRelevance)}
+       WHERE ${standsFor(sql`date(r.created_at)`, sql`date(r.created_at, '+1 day')`, minRelevance, hidden)}
        LIMIT 1
     ) AS entry
       FROM feed_events r
@@ -127,7 +129,7 @@ const dayEntries = (minRelevance: number) => sql`
   SELECT day_first.day, CASE WHEN EXISTS (
       SELECT 1 FROM ${eventsThenBills(O)}
        WHERE ${entryOf(O.bill)} != day_first.entry
-         AND ${standsFor(sql`day_first.day`, sql`date(day_first.day, '+1 day')`, minRelevance, O)}
+         AND ${standsFor(sql`day_first.day`, sql`date(day_first.day, '+1 day')`, minRelevance, hidden, O)}
     ) THEN ${sql.raw(`'${MANY}'`)} ELSE day_first.entry END
     FROM day_first
    WHERE day_first.entry IS NOT NULL`
@@ -158,11 +160,11 @@ const dayEntries = (minRelevance: number) => sql`
  * changes, standsFor must change with it, or a bill could show in the row and
  * as its own card, or in neither.
  */
-export function defaultFeedShows(defaultVisible: SQL | undefined, minRelevance: number): SQL | undefined {
+export function defaultFeedShows(defaultVisible: SQL | undefined, minRelevance: number, hidden: readonly string[] = []): SQL | undefined {
   const isRow = sql`${feedEvents.type} = ${NO_PRIORITY_UPDATES}`
   const inTheRowsPlace = sql`((${isRow} OR (${feedEvents.type} IN (${LEGISLATIVE})
       AND ${qualifies(sql`${bills}`, minRelevance)}))
-    AND (date(${feedEvents.createdAt}), CASE WHEN ${isRow} THEN ${sql.raw(`'${MANY}'`)} ELSE ${entryOf(sql`${bills}`)} END) IN (${dayEntries(minRelevance)}))`
+    AND (date(${feedEvents.createdAt}), CASE WHEN ${isRow} THEN ${sql.raw(`'${MANY}'`)} ELSE ${entryOf(sql`${bills}`)} END) IN (${dayEntries(minRelevance, hidden)}))`
   return or(defaultVisible, inTheRowsPlace)
 }
 
@@ -190,7 +192,7 @@ export type RowDay = { entries: DayEntry[]; lastAt: string }
  * group's moved members are listed most relevant first by their own scores. A
  * day with no bill is absent from the map.
  */
-export async function rowDays(db: AppDb, days: readonly string[], minRelevance: number): Promise<Map<string, RowDay>> {
+export async function rowDays(db: AppDb, days: readonly string[], minRelevance: number, hidden: readonly string[] = []): Promise<Map<string, RowDay>> {
   const out = new Map<string, RowDay>()
   if (days.length === 0) return out
   const sorted = [...new Set(days)].sort()
@@ -203,7 +205,7 @@ export async function rowDays(db: AppDb, days: readonly string[], minRelevance: 
            ) END AS entry_relevance,
            MAX(datetime(m.created_at)) AS last_at
       FROM ${EVENTS_THEN_BILLS}
-     WHERE ${standsFor(sql`${sorted[0]}`, sql`${nextDay(sorted[sorted.length - 1])}`, minRelevance)}
+     WHERE ${standsFor(sql`${sorted[0]}`, sql`${nextDay(sorted[sorted.length - 1])}`, minRelevance, hidden)}
        AND date(m.created_at) IN (SELECT value FROM json_each(${JSON.stringify(sorted)}))
      GROUP BY day, mb.id
   `) as Array<{ day: string; id: string; group_key: string | null; relevance: number; entry_relevance: number; last_at: string }>
@@ -341,7 +343,7 @@ export type RowEntry = { key: string; newMatch: boolean; bills: RowBill[]; event
  * unary + keeps SQLite from looking each bill up by bill_id instead, which
  * would read each one's whole history, a cost that grows through a session.
  */
-export async function rowPage(db: AppDb, day: string, minRelevance: number, entries: readonly DayEntry[]): Promise<RowEntry[]> {
+export async function rowPage(db: AppDb, day: string, minRelevance: number, entries: readonly DayEntry[], hidden: readonly string[] = []): Promise<RowEntry[]> {
   const ids = entries.flatMap((e) => e.memberIds)
   if (ids.length === 0) return []
   const leads = await groupLeads(db, entries.map(groupKeyOf))
@@ -350,7 +352,7 @@ export async function rowPage(db: AppDb, day: string, minRelevance: number, entr
   const events = await db.all(sql`
     SELECT m.id, m.type, m.bill_id, m.metadata, m.created_at
       FROM ${EVENTS_THEN_BILLS}
-     WHERE ${standsFor(sql`${day}`, sql`${nextDay(day)}`, minRelevance)}
+     WHERE ${standsFor(sql`${day}`, sql`${nextDay(day)}`, minRelevance, hidden)}
        AND +m.bill_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
   `) as Array<{ id: string; type: string; bill_id: string; metadata: string; created_at: string }>
   const byBill = new Map<string, RowEvent[]>()

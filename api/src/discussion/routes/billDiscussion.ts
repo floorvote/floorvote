@@ -11,6 +11,7 @@ import { COMMENT_PREVIEW_MAX, stripHtml, truncateWithEllipsis } from '../../../.
 import { sanitizeCommentHtml } from '../../lib/sanitizeHtml'
 import { attachmentSummaryText, attachToComment, checkAttachable, loadCommentAttachments } from '../attachments'
 import type { AppEnv } from '../../types'
+import { requireDiscussion } from './guard'
 import { demoNowDb } from '../../lib/demoClock'
 import { activeUser } from '../../lib/accountDeletion'
 import { displayName } from '../../lib/displayName'
@@ -26,7 +27,7 @@ export const DEMO_BILL_COMMENT_CAP = 60
 
 export function registerBillDiscussionRoutes(router: Hono<AppEnv>) {
   // POST /bills/:id/votes
-  router.post('/:id/votes', async (c) => {
+  router.post('/:id/votes', requireDiscussion, async (c) => {
     const db = getDb(c.env.DB)
     const { id } = c.req.param()
     const currentUser = c.get('user')
@@ -73,7 +74,7 @@ export function registerBillDiscussionRoutes(router: Hono<AppEnv>) {
   })
 
   // DELETE /bills/:id/votes
-  router.delete('/:id/votes', async (c) => {
+  router.delete('/:id/votes', requireDiscussion, async (c) => {
     const db = getDb(c.env.DB)
     const { id } = c.req.param()
     const currentUser = c.get('user')
@@ -90,7 +91,7 @@ export function registerBillDiscussionRoutes(router: Hono<AppEnv>) {
   })
 
   // GET /bills/:id/comments
-  router.get('/:id/comments', async (c) => {
+  router.get('/:id/comments', requireDiscussion, async (c) => {
     const db = getDb(c.env.DB)
     const { id } = c.req.param()
     const currentUser = c.get('user')
@@ -155,7 +156,7 @@ export function registerBillDiscussionRoutes(router: Hono<AppEnv>) {
   })
 
   // POST /bills/:id/comments
-  router.post('/:id/comments', async (c) => {
+  router.post('/:id/comments', requireDiscussion, async (c) => {
     const db = getDb(c.env.DB)
     const { id } = c.req.param()
     const currentUser = c.get('user')
@@ -236,7 +237,7 @@ export function registerBillDiscussionRoutes(router: Hono<AppEnv>) {
   // PUT /bills/:id/mute: mute this bill's comments for the member (#355). No
   // reply notifications for it, in the app or by email. Mentions still arrive.
   // Works whether or not the member has commented on the bill.
-  router.put('/:id/mute', async (c) => {
+  router.put('/:id/mute', requireDiscussion, async (c) => {
     const db = getDb(c.env.DB)
     const { id } = c.req.param()
     const bill = await db.select({ id: bills.id }).from(bills).where(eq(bills.id, id)).get()
@@ -246,7 +247,7 @@ export function registerBillDiscussionRoutes(router: Hono<AppEnv>) {
   })
 
   // DELETE /bills/:id/mute: unmute it.
-  router.delete('/:id/mute', async (c) => {
+  router.delete('/:id/mute', requireDiscussion, async (c) => {
     const db = getDb(c.env.DB)
     await unmuteBill(db, c.get('user').id, c.req.param('id'))
     return c.json({ muted: false })

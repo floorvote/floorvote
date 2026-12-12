@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { discussionOn } from '../../discussion'
 import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
 import { getDb } from '../../db/client'
@@ -53,10 +54,12 @@ export function registerListRoutes(router: Hono<AppEnv>) {
     // cache entirely and always run fresh.
     // The key is the whole bill filter (lib/listCache.ts), so a filter that changes the bill set can't be left out of it.
     // newMatches is the triage worklist: it changes as bills are triaged, and is low-volume, so it skips the shared page cache.
-    const cacheable = !isPerUserListRequest(bf) && !bf.newMatches
+    // With member votes off the server ignores unvoted (#1172), so such a request reads the same shared page as one without it.
+    const cacheFilter = discussionOn(c.env) ? bf : { ...bf, unvoted: false }
+    const cacheable = !isPerUserListRequest(cacheFilter) && !bf.newMatches
     const ttl = listCacheTtl(c.env)
     const cacheKey = cacheable
-      ? cacheKeyFor(c.env, { filter: bf, sort: sort ?? 'default', dir: sortDir, page, pageSize })
+      ? cacheKeyFor(c.env, { filter: cacheFilter, sort: sort ?? 'default', dir: sortDir, page, pageSize })
       : null
 
     let total: number

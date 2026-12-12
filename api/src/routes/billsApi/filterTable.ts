@@ -15,7 +15,7 @@ import { loadSuppressedSubjectStates, isSubjectsSuppressedForState, encodeSubjec
 import { loadTaxonomyTagNameSet } from '../../lib/taxonomy'
 import { newMatchWhere } from '../../lib/newMatch'
 import { holdsGroupPriority, holdsGroupValue } from '../../lib/teamFields'
-import { loadVotedInGroups, type DiscussionEnv } from '../../discussion'
+import { discussionOn, loadVotedInGroups, type DiscussionEnv } from '../../discussion'
 
 /**
  * The API's table of filters: one entry for each filter the shared bill filter names (`shared/billFilter.ts`),
@@ -431,10 +431,11 @@ export const FILTER_TABLE: FilterTable = {
     },
   },
   // A member's votes are the group's: unvoted means no vote on any bill in it. One JSON parameter of the bills to leave out.
+  // With member votes off (#1172) the scope narrows nothing and counts no bills.
   unvoted: {
     kind: 'scope',
-    condition: async (on, ctx) => on ? unvotedCondition(await loadVotedInGroups(ctx.env, ctx.db, ctx.userId)) : undefined,
-    facet: currentCount('unvotedCount', async fc =>
+    condition: async (on, ctx) => on && discussionOn(ctx.env) ? unvotedCondition(await loadVotedInGroups(ctx.env, ctx.db, ctx.userId)) : undefined,
+    facet: currentCount('unvotedCount', async fc => !discussionOn(fc.env) ? 0 :
       countGroups(fc.db, both(fc.currentOnM, unvotedCondition(await loadVotedInGroups(fc.env, fc.db, fc.userId))(m)))),
   },
   newMatches: {
