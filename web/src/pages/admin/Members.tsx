@@ -20,6 +20,7 @@ import { MemberNameCell } from '../../components/MemberNameCell'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useDelayedReset } from '../../hooks/useDelayedReset'
 import { useDemo } from '../../context/DemoContext'
+import { useDiscussionOn } from '../../hooks/useDiscussionOn'
 import { color, radius, fontSize, fontWeight, shadow } from '../../styles/tokens'
 import { primaryButtonColors } from '../../styles/primaryButton'
 import { orgRolesLabel } from '../../lib/orgNoun'
@@ -227,6 +228,8 @@ function uniqueActiveRecipients(shown: Member[]): string[] {
 }
 
 export function Members() {
+  // No votes to allow while the operator has comments and member votes off (#1172), so no Can vote column.
+  const discussionOn = useDiscussionOn()
   usePageTitle('Members')
   const { user } = useAuth()
   const { demoLocked } = useDemo()
@@ -1164,7 +1167,7 @@ export function Members() {
               onChange={e => handleSortBy(e.target.value as MemberSortColumn)}
               style={{ fontSize: fontSize.sm, height: 30, padding: '0 8px', borderRadius: radius.md, border: `1px solid ${color.borderDefault}`, background: color.white, color: color.textPrimary }}
             >
-              {SORT_BY_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              {SORT_BY_OPTIONS.filter(([value]) => discussionOn || value !== 'canVote').map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
             <button
               type="button"
@@ -1191,14 +1194,14 @@ export function Members() {
                     <InfoTooltip
                       align="center"
                       maxWidth={320}
-                      text={<>All members can comment, leave personal notes, view and subscribe to the shared calendar, and vote (unless “Can vote” is unchecked below). <strong>Admins</strong> can also set bill positions, add bills manually, set priorities, see how each member voted, manage custom fields, manage members, manage the calendar, and download all data. <strong>Owners</strong> can also promote and demote other owners and delete all member interactions.</>}
+                      text={<>{discussionOn ? <>All members can comment, leave personal notes, view and subscribe to the shared calendar, and vote (unless “Can vote” is unchecked below). </> : <>All members can leave personal notes and view and subscribe to the shared calendar. </>}<strong>Admins</strong> can also set bill positions, add bills manually, set priorities, {discussionOn && 'see how each member voted, '}manage custom fields, manage members, manage the calendar, and download all data. <strong>Owners</strong> can also promote and demote other owners and delete all member interactions.</>}
                     />
                     </span>
                   </span>
                 </th>
                 <th style={HEADER_CELL}>{rolesLabel}</th>
                 <th aria-sort={ariaSort('lastActive')} style={HEADER_CELL}>{sortHeader('lastActive', 'Last active')}</th>
-                <th aria-sort={ariaSort('canVote')} style={HEADER_CELL}>{sortHeader('canVote', 'Can vote')}</th>
+                {discussionOn && <th aria-sort={ariaSort('canVote')} style={HEADER_CELL}>{sortHeader('canVote', 'Can vote')}</th>}
                 <th aria-label="Actions" style={HEADER_CELL} />
               </tr>
             </thead>
@@ -1320,7 +1323,7 @@ export function Members() {
                     <td data-label="Last active" style={{ padding: '10px 12px', color: color.textMuted }}>
                       {member.hasLoggedIn ? <span title={absoluteTime(member.lastActive)}>{relativeTime(member.lastActive)}</span> : '—'}
                     </td>
-                    <td data-label="Can vote" style={{ padding: '10px 12px', textAlign: 'center' }}>
+                    {discussionOn && <td data-label="Can vote" style={{ padding: '10px 12px', textAlign: 'center' }}>
                       <input
                         type="checkbox"
                         checked={member.canVote}
@@ -1329,7 +1332,7 @@ export function Members() {
                         title={demoLocked ? 'Locked in demo mode' : member.canVote ? 'Click to remove voting rights' : 'Click to grant voting rights'}
                         style={{ cursor: demoLocked ? 'not-allowed' : 'pointer', width: 16, height: 16 }}
                       />
-                    </td>
+                    </td>}
                     <td data-label="Actions" style={{ padding: '10px 12px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                         {hasAnyAction ? (

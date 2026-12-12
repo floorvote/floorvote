@@ -14,6 +14,7 @@ import { HoverTooltip } from '../../components/HoverTooltip'
 import { useSidebarRefresh } from '../../context/SidebarRefreshContext'
 import { useDemo } from '../../context/DemoContext'
 import { useConfig } from '../../context/ConfigContext'
+import { useDiscussionOn } from '../../hooks/useDiscussionOn'
 import { CARD } from '../../lib/cardStyle'
 import { color, radius, fontSize, fontWeight } from '../../styles/tokens'
 import { TABLE_BORDER, TABLE_HEADER_ROW } from '../../styles/tableChrome'
@@ -261,7 +262,9 @@ export function BillList() {
     () => ({ status: f.status, priority: f.priority, position: f.position, year: f.year, minRelevance: f.minRelevance, tag: f.tag }),
     [f.status, f.priority, f.position, f.year, f.minRelevance, f.tag],
   )
-  const filterDimensionCtx = { uniqueStates: f.uniqueStates, isAdmin, isMultiState: f.isMultiState, hasDrafts: facetCounts.hasDrafts, draftsActive: f.drafts, newMatchesActive: f.newMatches, stageUseful, stageActive: f.stage.length > 0 }
+  // Comments and member votes, unless the operator turned them off (#1172).
+  const discussionOn = useDiscussionOn()
+  const filterDimensionCtx = { discussionOn, uniqueStates: f.uniqueStates, isAdmin, isMultiState: f.isMultiState, hasDrafts: facetCounts.hasDrafts, draftsActive: f.drafts, newMatchesActive: f.newMatches, stageUseful, stageActive: f.stage.length > 0 }
   // Where Stage was offered, Status is one control grouped under stage headings (#677). An API that sends no
   // statusGroups cannot say which stage a status is in, so the page keeps the two separate controls it had.
   // Until the first facets reply is applied nothing says which API this is, so it is the grouped control that waits
@@ -1130,7 +1133,7 @@ export function BillList() {
               voted, Drafts). These always narrow and never join the chip
               row's AND/OR group operator, so they're clustered here, ahead
               of every bill-fact dimension, and separated visually below. */}
-          <HoverTooltip text="Show only bills you've voted on, commented on, or noted">
+          <HoverTooltip text={discussionOn ? "Show only bills you've voted on, commented on, or noted" : "Show only bills you've noted"}>
             <FilterToggle
               label={filterDimensionLabel('myBills')}
               active={f.myBills}
@@ -1148,14 +1151,32 @@ export function BillList() {
               />
             </HoverTooltip>
           )}
-          <HoverTooltip text="Show only bills you haven't voted on">
+          {isFilterDimensionVisible('unvoted', filterDimensionCtx) && (
+            <HoverTooltip text="Show only bills you haven't voted on">
+              <FilterToggle
+                label={filterDimensionLabel('unvoted')}
+                active={f.unvoted}
+                onToggle={() => f.setUnvoted(!f.unvoted)}
+                count={filterCounts.unvotedCount}
+              />
+            </HoverTooltip>
+          )}
             <FilterToggle
               label={filterDimensionLabel('unvoted')}
               active={f.unvoted}
               onToggle={() => f.setUnvoted(!f.unvoted)}
               count={filterCounts.unvotedCount}
             />
-          </HoverTooltip>
+          {isFilterDimensionVisible('unvoted', filterDimensionCtx) && (
+            <HoverTooltip text="Show only bills you haven't voted on">
+              <FilterToggle
+                label={filterDimensionLabel('unvoted')}
+                active={f.unvoted}
+                onToggle={() => f.setUnvoted(!f.unvoted)}
+                count={filterCounts.unvotedCount}
+              />
+            </HoverTooltip>
+          )}
           {isFilterDimensionVisible('drafts', filterDimensionCtx) && (
             <HoverTooltip text="Show only draft bills — pre-filed, not yet introduced">
               <FilterToggle
@@ -1508,7 +1529,7 @@ export function BillList() {
                   onPriorityChange={handlePriorityChange}
                   onPositionChange={handlePositionChange}
                   onTriageDismiss={handleTriageDismiss}
-                  onVote={user?.canVote ? handleVote : undefined}
+                  onVote={user?.canVote && discussionOn ? handleVote : undefined}
                   filter={rowFilter}
                   sortedPaths={sortedPaths}
                   nextId={sorted[virtualRow.index + 1]?.id}
@@ -1551,6 +1572,7 @@ export function BillList() {
         newMatchesCount={filterCounts.newMatchesCount}
         unvoted={f.unvoted}
         unvotedCount={filterCounts.unvotedCount}
+        showUnvoted={isFilterDimensionVisible('unvoted', filterDimensionCtx)}
         drafts={f.drafts}
         draftCount={filterCounts.draftCount}
         hasDrafts={filterCounts.hasDrafts}
