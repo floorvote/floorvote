@@ -2,6 +2,7 @@ import { inArray } from 'drizzle-orm'
 import { associationConfig } from '../db/schema'
 import { computeEngagementStats, computeExcludedEngagementStats, type ExcludedEngagementStats } from './engagementStats'
 import type { AppDb } from '../types'
+import type { DiscussionEnv } from '../discussion'
 
 export type EngagementSnapshot = {
   computedAt: string
@@ -10,9 +11,9 @@ export type EngagementSnapshot = {
   resend: { monthlyUsed: number; dailyUsed: number; usedAt: string; last429At: string }
 }
 
-export async function computeEngagementSnapshot(db: AppDb, excludeDomains?: string[]): Promise<EngagementSnapshot> {
-  const metrics = await computeEngagementStats(db)
-  const excluded = await computeExcludedEngagementStats(db, excludeDomains)
+export async function computeEngagementSnapshot(env: DiscussionEnv, db: AppDb, excludeDomains?: string[]): Promise<EngagementSnapshot> {
+  const metrics = await computeEngagementStats(env, db)
+  const excluded = await computeExcludedEngagementStats(env, db, excludeDomains)
   const cfgRows = await db.select().from(associationConfig)
     .where(inArray(associationConfig.key, ['resend_monthly_used', 'resend_daily_used', 'resend_used_at', 'resend_last_429_at']))
     .all()

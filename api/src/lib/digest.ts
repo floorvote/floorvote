@@ -123,7 +123,7 @@ async function sendSchedule(
   // as a priority bill, so a bill appears once. Someone without the priority part sees it in the view.
   const priorityKeys = new Set(events.map(digestCardKey))
   const noKeys = new Set<string>()
-  const viewSections = await buildViewSections(db, {
+  const viewSections = await buildViewSections(env, db, {
     userIds: recipients.map(r => r.id), since, now,
     shownKeys: id => (hasPriorityPart(recipientById.get(id)!) ? priorityKeys : noKeys),
   })

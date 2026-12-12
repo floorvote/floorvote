@@ -115,6 +115,7 @@ Code comments cite these by number, so append new rules at the end and never ren
 11. Don't leave `web/dist` around during local dev — it breaks the Vite `/api` proxy.
 12. Stub `fetch` per test with `stubFetch` (`api/test/helpers.ts`). An unstubbed request fails the test and names its URL (`api/test/setup.ts`).
 13. Send requests that start background work (`ctx.waitUntil`, such as email) through `appFetch`, not `SELF.fetch`. The work then finishes, and a failure in it fails the test.
+14. Read and write comments, their reactions, attachments, notifications, and mutes, and member votes only in `api/src/discussion/`, and reach that module from elsewhere only through `api/src/discussion/index.ts`, so every read honors the instance's discussion setting. ESLint enforces this (`api/eslint-discussion-boundary.mjs`).
 
 ### Deploying and configuration
 

@@ -4,6 +4,7 @@ import { legacyHandle, normalizeHandle } from '../../../shared/billHandle'
 import { NO_PRIORITY_UPDATES } from '../../../shared/feedUtils'
 import { seedAnchorMs, seedNowMs } from './demoClock'
 import { toDbTs } from './dbTime'
+import { clearDiscussionStatements, seedDiscussionBatches } from '../discussion'
 
 /** N days ago in the SQLite space format that stored timestamps require.
  *  Counts BACKWARD: positive n is the past, and n = 0 is now. This is the seed's
@@ -81,13 +82,9 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
 
   // Step 1: Truncate engagement tables (order respects FK constraints)
   await db.batch([
-    db.prepare('DELETE FROM comment_reactions'),
-    db.prepare('DELETE FROM notifications'),  // before comments, so the reset never leans on the FK cascade
-    db.prepare('DELETE FROM comments'),
-    db.prepare('DELETE FROM member_votes'),
+    ...clearDiscussionStatements(db),
     db.prepare('DELETE FROM official_positions'),
     db.prepare('DELETE FROM notes'),
-    db.prepare('DELETE FROM bill_mutes'),
     db.prepare('DELETE FROM feed_events'),
     // Activity lines. A visitor's priority, position, or custom field change writes a
     // field_changed row that the reset's put-it-back never undoes, so it would outlive the
@@ -277,49 +274,8 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
     ).bind(p.id, ...spellings(p.externalId), p.position, p.setBy, setAt, setAt, ...spellings(p.externalId))
   }))
 
-  // Member votes spread across several bills
-  await batch(seed.votes.map((v) => {
-    const ts = daysAgo(v.daysAgo)
-    return db.prepare(
-      `INSERT OR IGNORE INTO member_votes (id, bill_id, user_id, position, created_at, updated_at)
-       SELECT ?, ${BILL_BY_HANDLE}, ?, ?, ?, ?
-       WHERE ${BILL_BY_HANDLE} IS NOT NULL`
-    ).bind(v.id, ...spellings(v.externalId), v.userId, v.position, ts, ts, ...spellings(v.externalId))
-  }))
-
-  // Comments — some include @mentions (span[data-type=mention] format)
-  await batch(seed.comments.map((c) =>
-    db.prepare(
-      `INSERT OR IGNORE INTO comments (id, bill_id, user_id, content, created_at)
-       SELECT ?, ${BILL_BY_HANDLE}, ?, ?, ?
-       WHERE ${BILL_BY_HANDLE} IS NOT NULL`
-    ).bind(c.id, ...spellings(c.externalId), c.userId, c.content, daysAgo(c.daysAgo, c.minutesLater), ...spellings(c.externalId)),
-  ))
-
-  // Mention notifications — one row per (comment, notified user), unread, from
-  // the comment's author. Guarded on the comment existing, which itself is
-  // guarded on the bill existing. The seed's literal ids are kept verbatim,
-  // which is what the browser's demo read state (web/src/lib/demoReadState.ts)
-  // keys on.
-  await batch(seed.mentions.map((m) =>
-    db.prepare(
-      `INSERT OR IGNORE INTO notifications (id, recipient_id, kind, bill_id, comment_id, actor_id, data, created_at)
-       SELECT ?, ?, 'mention', bill_id, id, user_id, json_object('sourceType', ?, 'sourceId', ?), ?
-       FROM comments WHERE id = ? LIMIT 1`
-    ).bind(m.id, m.userId, m.sourceType, m.sourceId, daysAgo(m.daysAgo), m.commentId),
-  ))
-
-  // Reactions hang off comments, so they only land for comments that landed —
-  // which in turn only land for bills that exist in this tenant. deleted_at is
-  // left NULL; the unique index on (comment_id, user_id, emoji) makes the
-  // OR IGNORE meaningful on a repeat reset.
-  await batch(seed.reactions.map((r) =>
-    db.prepare(
-      `INSERT OR IGNORE INTO comment_reactions (id, comment_id, user_id, emoji, created_at)
-       SELECT ?, id, ?, ?, ?
-       FROM comments WHERE id = ? LIMIT 1`
-    ).bind(r.id, r.userId, r.emoji, daysAgo(r.daysAgo), r.commentId),
-  ))
+  // Votes, comments, their mention notifications, and their reactions, in that order.
+  for (const stmts of seedDiscussionBatches(db, seed, { byHandle: BILL_BY_HANDLE, spellings }, daysAgo)) await batch(stmts)
 
   // Feed events
   const feedEventInsert = (e: DemoSeed['feedEvents'][number], at: string) =>

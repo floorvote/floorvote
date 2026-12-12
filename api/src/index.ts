@@ -4,19 +4,15 @@ import { getCookie } from 'hono/cookie'
 import { bodyLimit } from 'hono/body-limit'
 import { authRoutes } from './routes/auth'
 import { billsApiRouter } from './routes/billsApi'
-import { commentsApiRouter } from './discussion/routes/comments'
-import { attachmentsRouter } from './discussion/routes/attachments'
-import { purgeAttachments } from './discussion/attachments'
+import { attachmentsRouter, commentsApiRouter, muteLinkRouter, notificationsRouter, purgeAttachments } from './discussion'
 import { feedRouter } from './routes/feed'
 import { usersRouter, rolesRouter } from './routes/users'
 import { statsRouter } from './routes/stats'
 import { feedbackRouter } from './routes/feedback'
 import { adminApiRouter } from './routes/adminApi'
-import { notificationsRouter } from './discussion/routes/notifications'
 import { configRouter } from './routes/configApi'
 import { calendarRouter } from './routes/calendarApi'
 import { savedViewsRouter } from './routes/savedViewsApi'
-import { muteLinkRouter } from './discussion/routes/muteLink'
 import { registerWithCentral } from './cron/sync'
 import { withDemoBootstrap } from './lib/demoBootstrap'
 import { runDemoReset } from './lib/demoReset'
@@ -251,7 +247,7 @@ app.get('/api/internal/engagement-stats', async (c) => {
   if (await internalAuthFail(c)) return c.json({ error: 'unauthorized' }, 401)
   const raw = c.req.query('excludeDomains')
   const excludeDomains = raw ? raw.split(',').map(s => s.trim()).filter(Boolean) : undefined
-  const snap = await computeEngagementSnapshot(getDb(c.env.DB), excludeDomains)
+  const snap = await computeEngagementSnapshot(c.env, getDb(c.env.DB), excludeDomains)
   return c.json({ data: snap, meta: { generatedAt: snap.computedAt } })
 })
 

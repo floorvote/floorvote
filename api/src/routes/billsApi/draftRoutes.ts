@@ -4,9 +4,10 @@ import type { Context } from 'hono'
 import { requireAdmin } from '../../middleware/auth'
 import { getDb } from '../../db/client'
 import {
-  bills, memberVotes, officialPositions, comments, notes, feedEvents, billTexts,
-  billCustomFieldValues, calendarEventBills, notifications, billMutes, teamEvents,
+  bills, officialPositions, notes, feedEvents, billTexts,
+  billCustomFieldValues, calendarEventBills, teamEvents,
 } from '../../db/schema'
+import { moveDiscussionToBill } from '../../discussion'
 import type { AppEnv } from '../../types'
 import { centralFetch } from '../../lib/centralFetch'
 import { backfillCalendar } from '../../lib/calendarBackfill'
@@ -156,20 +157,14 @@ export function registerDraftRoutes(router: Hono<AppEnv>) {
       .from(officialPositions).where(eq(officialPositions.billId, filedBillId)).get()
     const filedNoteUserIds = (await db.select({ userId: notes.userId })
       .from(notes).where(eq(notes.billId, filedBillId)).all()).map(r => r.userId)
-    const filedVoteUserIds = (await db.select({ userId: memberVotes.userId })
-      .from(memberVotes).where(eq(memberVotes.billId, filedBillId)).all()).map(r => r.userId)
     const filedFieldIds = (await db.select({ fieldId: billCustomFieldValues.fieldId })
       .from(billCustomFieldValues).where(eq(billCustomFieldValues.billId, filedBillId)).all()).map(r => r.fieldId)
     const filedEventIds = (await db.select({ eventId: calendarEventBills.eventId })
       .from(calendarEventBills).where(eq(calendarEventBills.billId, filedBillId)).all()).map(r => r.eventId)
-    const filedMuteUserIds = (await db.select({ userId: billMutes.userId })
-      .from(billMutes).where(eq(billMutes.billId, filedBillId)).all()).map(r => r.userId)
 
     // Heterogeneous update/delete queries collected for db.batch(); type as the element array.
     const ops: Parameters<typeof db.batch>[0][number][] = []
-    ops.push(db.update(comments).set({ billId: filedBillId }).where(eq(comments.billId, draftId)))
-    // Notifications name their bill and cascade-delete with it, so they follow their comments.
-    ops.push(db.update(notifications).set({ billId: filedBillId }).where(eq(notifications.billId, draftId)))
+    ops.push(...await moveDiscussionToBill(db, draftId, filedBillId))
     if (filedHasPosition) {
       ops.push(db.delete(officialPositions).where(eq(officialPositions.billId, draftId)))
     } else {
@@ -179,15 +174,6 @@ export function registerDraftRoutes(router: Hono<AppEnv>) {
       ops.push(db.delete(notes).where(and(eq(notes.billId, draftId), inArray(notes.userId, filedNoteUserIds))))
     }
     ops.push(db.update(notes).set({ billId: filedBillId }).where(eq(notes.billId, draftId)))
-    if (filedVoteUserIds.length) {
-      ops.push(db.delete(memberVotes).where(and(eq(memberVotes.billId, draftId), inArray(memberVotes.userId, filedVoteUserIds))))
-    }
-    ops.push(db.update(memberVotes).set({ billId: filedBillId }).where(eq(memberVotes.billId, draftId)))
-    // A member who muted the draft stays muted on the filed bill. Mutes cascade-delete with the draft.
-    if (filedMuteUserIds.length) {
-      ops.push(db.delete(billMutes).where(and(eq(billMutes.billId, draftId), inArray(billMutes.userId, filedMuteUserIds))))
-    }
-    ops.push(db.update(billMutes).set({ billId: filedBillId }).where(eq(billMutes.billId, draftId)))
     // Custom field values cascade-delete with the draft, so they must move first.
     // Filed bill wins on a shared field; set_by/updated_at are kept as-is.
     if (filedFieldIds.length) {

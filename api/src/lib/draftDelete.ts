@@ -1,9 +1,9 @@
-import { and, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm'
+import { and, inArray, ne, sql, type SQL } from 'drizzle-orm'
 import type { SQLiteColumn } from 'drizzle-orm/sqlite-core'
+import { bills, officialPositions, notes, feedEvents, billTexts, calendarEventBills } from '../db/schema'
 import {
-  bills, memberVotes, officialPositions, comments, commentReactions, notes, feedEvents, billTexts, calendarEventBills,
-} from '../db/schema'
-import { removeFilesOfDeletedComments } from '../discussion/attachments'
+  billHasDiscussion, billsWithDiscussion, deleteDiscussionOfDeletedBills, discussionCounts, removeFilesOfDeletedComments,
+} from '../discussion'
 import type { AppDb } from '../types'
 import { errorText } from '../../../shared/errorText'
 
@@ -45,9 +45,8 @@ export type DraftDeleteVerdict =
   | 'engaged'
 
 /** Whether bill `b` has engagement: a vote, an official position, a live comment, or a non-empty note. */
-const ENGAGED_B = sql`(EXISTS (SELECT 1 FROM member_votes v WHERE v.bill_id = b.id)
+const ENGAGED_B = sql`(${billHasDiscussion(sql`b.id`)}
     OR EXISTS (SELECT 1 FROM official_positions p WHERE p.bill_id = b.id)
-    OR EXISTS (SELECT 1 FROM comments c WHERE c.bill_id = b.id AND c.deleted_at IS NULL)
     OR EXISTS (SELECT 1 FROM notes n WHERE n.bill_id = b.id AND n.content <> ''))`
 
 /**
@@ -77,13 +76,12 @@ export async function draftDeleteVerdicts(
     return verdicts
   }
 
-  const [votes, positions, liveComments, liveNotes] = await Promise.all([
-    db.select({ id: memberVotes.billId }).from(memberVotes).where(inArray(memberVotes.billId, drafts)).all(),
+  const [discussed, positions, liveNotes] = await Promise.all([
+    billsWithDiscussion(db, drafts),
     db.select({ id: officialPositions.billId }).from(officialPositions).where(inArray(officialPositions.billId, drafts)).all(),
-    db.select({ id: comments.billId }).from(comments).where(and(inArray(comments.billId, drafts), isNull(comments.deletedAt))).all(),
     db.select({ id: notes.billId }).from(notes).where(and(inArray(notes.billId, drafts), ne(notes.content, ''))).all(),
   ])
-  const engaged = new Set([...votes, ...positions, ...liveComments, ...liveNotes].map(r => r.id))
+  const engaged = new Set([...discussed, ...[...positions, ...liveNotes].map(r => r.id)])
   for (const id of drafts) verdicts.set(id, engaged.has(id) ? 'engaged' : 'delete')
   return verdicts
 }
@@ -119,17 +117,16 @@ export function draftDeleteStatements(
     : sql`(SELECT b.id FROM bills b WHERE b.id IN ${named} AND b.is_draft = 1 AND NOT ${ENGAGED_B})`
   // A row of a named bill that no longer exists.
   const ofDeleted = (column: SQLiteColumn) => sql`${column} IN ${named} AND NOT EXISTS (SELECT 1 FROM bills WHERE bills.id = ${column})`
+  const discussion = deleteDiscussionOfDeletedBills(db, named, ofDeleted)
   return [
     // DELETED_BILLS
     db.delete(bills).where(sql`${bills.id} IN ${deletable}`).returning({ id: bills.id }),
-    // Reactions name their comment and have no foreign key, so they go before the comments do.
-    db.delete(commentReactions).where(sql`${commentReactions.commentId} IN (SELECT c.id FROM comments c
-      WHERE c.bill_id IN ${named} AND NOT EXISTS (SELECT 1 FROM bills WHERE bills.id = c.bill_id))`),
+    discussion.reactions,
     // DELETED_COMMENTS. Their files' rows stay until `deleteCleared` has removed the bytes.
-    db.delete(comments).where(ofDeleted(comments.billId)).returning({ id: comments.id }),
+    discussion.comments,
     db.delete(feedEvents).where(ofDeleted(feedEvents.billId)),
     db.delete(officialPositions).where(ofDeleted(officialPositions.billId)),
-    db.delete(memberVotes).where(ofDeleted(memberVotes.billId)),
+    discussion.votes,
     db.delete(notes).where(ofDeleted(notes.billId)),
     db.delete(billTexts).where(ofDeleted(billTexts.billId)),
     // calendar_event_bills has no FK, so these rows would orphan on the dead draft id.
@@ -247,6 +244,7 @@ export const DRAFT_DELETE_PREVIEW_LIMIT = 1001
  * 1,000 means the selection is past the cap and its counts are partial.
  */
 export async function previewDraftDelete(db: AppDb, where: SQL): Promise<DraftDeletePreview> {
+  const counts = discussionCounts(sql`d`)
   const rows = await db.all(sql`WITH sel AS (SELECT m.id, m.is_draft FROM bills m WHERE ${where} LIMIT ${DRAFT_DELETE_PREVIEW_LIMIT}),
     d AS (SELECT id FROM sel WHERE is_draft = 1)
     SELECT
@@ -254,8 +252,8 @@ export async function previewDraftDelete(db: AppDb, where: SQL): Promise<DraftDe
       (SELECT COUNT(*) FROM d) AS drafts,
       (SELECT COUNT(*) FROM sel WHERE is_draft = 0) AS filed,
       (SELECT COUNT(*) FROM d b WHERE ${ENGAGED_B}) AS engaged,
-      (SELECT COUNT(*) FROM member_votes WHERE bill_id IN d) AS votes,
-      (SELECT COUNT(*) FROM comments WHERE bill_id IN d AND deleted_at IS NULL) AS comments,
+      ${counts.votes} AS votes,
+      ${counts.comments} AS comments,
       (SELECT COUNT(*) FROM notes WHERE bill_id IN d AND content <> '') AS notes,
       (SELECT COUNT(*) FROM official_positions WHERE bill_id IN d) AS positions`) as Array<Record<string, number> & { draft_ids: string }>
   const r = rows[0]
