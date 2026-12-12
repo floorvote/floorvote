@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
-import type { DiscussionEnv } from '../discussion'
+import { hiddenFeedTypes, type DiscussionEnv } from '../discussion'
 import { bills, feedEvents, savedViews, savedViewSubscriptions, users } from '../db/schema'
 import { billsAs } from '../routes/billsApi/query'
 import { buildBillsFilter } from '../routes/billsApi/filterTable'
@@ -15,6 +15,12 @@ import { errorText } from '../../../shared/errorText'
 
 /** The feed events the digest reports: what happened on a bill. Shared with the priority section. */
 export const DIGEST_CATEGORIES = ['bill_updated', 'hearing_added', 'hearing_changed', 'hearing_cancelled', 'position_set', 'comment_added', 'priority_set']
+
+/** The digest's categories on this instance: with discussion off, no comment events (#1172). */
+export function digestCategories(env: DiscussionEnv): string[] {
+  const hidden: readonly string[] = hiddenFeedTypes(env)
+  return DIGEST_CATEGORIES.filter(t => !hidden.includes(t))
+}
 
 type SubscribedView = { id: string; name: string; slug: string | null; query: string }
 
@@ -71,7 +77,7 @@ async function loadViewNews(
     .leftJoin(users, eq(feedEvents.userId, users.id))
     .where(and(
       groupInView,
-      inArray(feedEvents.type, DIGEST_CATEGORIES as any),
+      inArray(feedEvents.type, digestCategories(env) as any),
       sql`datetime(${feedEvents.createdAt}) > datetime(${since})`,
       sql`datetime(${feedEvents.createdAt}) <= datetime(${now})`,
       eq(feedEvents.suppressed, false),

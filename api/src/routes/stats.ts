@@ -13,7 +13,7 @@ import { centralFetch } from '../lib/centralFetch'
 import { chunkedForms, normalizeHandle, parseHandle, toHandle } from '../../../shared/billHandle'
 import { loadUpcomingDemoHearings } from '../lib/demoCalendar'
 import { demoToday } from '../lib/demoClock'
-import { myGroupVote } from '../discussion'
+import { discussionOn, myGroupVote } from '../discussion'
 import { billsAs } from './billsApi/query'
 import { countGroups } from './billsApi/groupList'
 import { getNewMatchMinRelevance, newMatchWhere } from '../lib/newMatch'
@@ -88,12 +88,15 @@ statsRouter.get('/sidebar', async (c) => {
     // 1. Count priority bills
     db.select({ count: count() }).from(bills).where(isNotNull(bills.priority)).get(),
     // 2. Priority bills user hasn't voted on. A vote on a bill's companion
-    // counts, since a member has one vote on a companion group.
-    db
-      .select({ count: count() })
-      .from(bills)
-      .where(and(isNotNull(bills.priority), sql`${myGroupVote(c.env, bills.id, userId)} IS NULL`))
-      .get(),
+    // counts, since a member has one vote on a companion group. None while
+    // member votes are off (#1172).
+    discussionOn(c.env)
+      ? db
+          .select({ count: count() })
+          .from(bills)
+          .where(and(isNotNull(bills.priority), sql`${myGroupVote(c.env, bills.id, userId)} IS NULL`))
+          .get()
+      : Promise.resolve({ count: 0 }),
     // 3. Priority bills with user's vote, ordered high→medium→low
     db
       .select({

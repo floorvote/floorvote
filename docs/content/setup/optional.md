@@ -14,3 +14,13 @@ Skip all of these during your initial setup and come back only when you need one
 - **[Data directly from legislatures](/setup/legislature-data)** — read bills directly from select legislatures and Congress instead of LegiScan (using zero LegiScan calls).
 - **[Turnstile](/setup/turnstile)** — add a Cloudflare Turnstile human-check to sign-in screens on top of the built-in per-IP rate limiter.
 - **[Public demo site](/setup/demo)** — run a public, auto-login showcase instance that resets on a schedule.
+
+## Turning off team discussion
+
+Some teams don't want member comments and votes stored in the cloud. To turn them off for one team, add this to that team's `[env.<slug>.vars]` in `api/wrangler.toml` and redeploy:
+
+```toml
+DISCUSSION_FEATURES = "off"
+```
+
+Members then see no comments, reactions, attachments, or member votes, FloorVote saves no new ones and sends no reply or mention emails, and the daily engagement counts your central service collects leave them out. Private notes stay on, since only their author sees them. Nothing already stored is deleted: remove the line and redeploy, and everything comes back. Deleting stored comments and votes is a separate step, done outside the app.

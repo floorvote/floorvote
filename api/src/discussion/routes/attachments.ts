@@ -14,10 +14,12 @@ import {
   ATTACHMENT_QUOTA_BYTES, attachmentsEnabled, isOwnKey, removePendingUpload, uploadAttachment, usedBytes,
 } from '../attachments'
 import type { AppEnv } from '../../types'
+import { requireDiscussion } from './guard'
 
 export const attachmentsRouter = new Hono<AppEnv>()
 
 attachmentsRouter.use('*', requireAuth)
+attachmentsRouter.use('*', requireDiscussion)
 
 // The name rides in the query string so the body can be the file itself,
 // streamed, with its Content-Length as the declared size.

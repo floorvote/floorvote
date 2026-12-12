@@ -4,6 +4,7 @@ import { getDb } from '../../db/client'
 import { muteFromLink } from '../billMutes'
 import { checkRateLimit } from '../../../../shared/rateLimit'
 import type { AppEnv } from '../../types'
+import { requireDiscussion } from './guard'
 
 // POST /api/mute-link: mute a bill from a reply email, with no session (#355).
 //
@@ -39,7 +40,7 @@ muteLinkRouter.post('/', async (c, next) => {
     return c.json({ error: 'Too many requests. Please wait a moment and try again.' }, 429)
   }
   await next()
-}, bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
+}, requireDiscussion, bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
   let token: unknown = c.req.query('token')
   if (token === undefined && (c.req.header('content-type') ?? '').includes('application/json')) {
     const body = await c.req.json<{ token?: unknown }>().catch(() => null)
