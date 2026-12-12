@@ -82,7 +82,7 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
       // Same cap and message as GET /bills, checked before any write.
       const capError = subjectCapError(f!)
       if (capError) return c.json(capError, 400)
-      const filter = await buildBillsFilter(db, f!, {
+      const filter = await buildBillsFilter(db, f!, { env: c.env,
         userId: currentUser.id,
         newMatchMinRelevance: f!.newMatches ? await getNewMatchMinRelevance(db) : 0,
       })
@@ -366,7 +366,7 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
       // Same cap and message as GET /bills, checked before any write.
       const capError = subjectCapError(f!)
       if (capError) return c.json(capError, 400)
-      const filter = await buildBillsFilter(db, f!, { userId: currentUser.id, newMatchMinRelevance: f!.newMatches ? min : 0 })
+      const filter = await buildBillsFilter(db, f!, { env: c.env, userId: currentUser.id, newMatchMinRelevance: f!.newMatches ? min : 0 })
       // One bill per group, named by its key bill: a group is dismissed as one. One statement, so the
       // groups the filter names (every group on a broad filter) never travel as a parameter.
       toDismiss = await newMatchGroupKeys(db, filter(billsAs('m')), min)
@@ -424,7 +424,7 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
       if (!f.drafts) return c.json({ error: 'A filter must have the Drafts filter on to delete drafts.' }, 400)
       const capError = subjectCapError(f)
       if (capError) return c.json(capError, 400)
-      const filter = await buildBillsFilter(db, f, {
+      const filter = await buildBillsFilter(db, f, { env: c.env,
         userId: c.get('user').id,
         newMatchMinRelevance: f.newMatches ? await getNewMatchMinRelevance(db) : 0,
       })
@@ -485,7 +485,7 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
       if (capError) return c.json(capError, 400)
       // This is the read that pre-populates the bulk-edit form's initial values, and it must agree with
       // the write that follows it.
-      const filter = await buildBillsFilter(db, f, {
+      const filter = await buildBillsFilter(db, f, { env: c.env,
         userId: currentUser.id,
         newMatchMinRelevance: f.newMatches ? await getNewMatchMinRelevance(db) : 0,
       })

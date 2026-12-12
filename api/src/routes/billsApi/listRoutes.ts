@@ -37,7 +37,7 @@ export function registerListRoutes(router: Hono<AppEnv>) {
 
     // A group matches when any bill in it does, so the filter stays a condition
     // on one bill, applied to whichever bill a query is testing (groupList.ts).
-    const filter = await buildBillsFilter(db, bf, { userId: currentUser.id, newMatchMinRelevance })
+    const filter = await buildBillsFilter(db, bf, { env: c.env, userId: currentUser.id, newMatchMinRelevance })
     const filtered = filter(billsAs('m'))
     const hasFilter = filtered !== undefined
     // A filter is held twice in a statement when that leaves room under D1's 100 bound parameters, which lets the
@@ -106,6 +106,7 @@ export function registerListRoutes(router: Hono<AppEnv>) {
     // values, votes, and comments across each group. Enrichment is always fresh
     // per request, so a shared cache never leaks one user's state to another.
     const result = await loadGroupRows(db, groupKeys, {
+      env: c.env,
       userId: currentUser.id,
       filter: hasFilter ? filter : undefined,
       tagTaxonomy: await loadTaxonomyTagNameSet(db),
@@ -146,7 +147,7 @@ export function registerListRoutes(router: Hono<AppEnv>) {
       // every count then tests them by key, where each carrying the search's LIKEs read every bill.
       const [newMatchMinRelevance, mine, searchIds] = await Promise.all([
         (isAdmin || bf.newMatches) ? getNewMatchMinRelevance(db) : Promise.resolve(0),
-        loadMyBillsInGroups(db, currentUser.id),
+        loadMyBillsInGroups(c.env, db, currentUser.id),
         bf.search ? loadSearchIds(db, bf.search) : Promise.resolve(undefined),
       ])
 
@@ -154,7 +155,7 @@ export function registerListRoutes(router: Hono<AppEnv>) {
       // condition on one bill, and a companion group meets it when a bill of it does (facetCounts.ts).
       // Bill facts join by the group operator, and the scopes (search, my bills, unvoted, new matches,
       // drafts) always narrow. A dimension's facet leaves its own fact out.
-      const parts = await buildFilterParts(db, bf, { userId: currentUser.id, newMatchMinRelevance, myBillIds: mine, searchIds, facets: true })
+      const parts = await buildFilterParts(db, bf, { env: c.env, userId: currentUser.id, newMatchMinRelevance, myBillIds: mine, searchIds, facets: true })
 
       // hasDrafts: does this TENANT have any draft at all, completely unfiltered
       // — no dimensional filters, no myBills/unvoted/newMatches scope. This is
@@ -200,7 +201,7 @@ export function registerListRoutes(router: Hono<AppEnv>) {
 
       // Every filter's count, from the table (filterTable.ts): each leaves its own filter out, and the rest narrow it.
       const counts = await countFacets(makeFacetContext({
-        db, parts, userId: currentUser.id, isAdmin, hasDrafts, newMatchMinRelevance, mine, suppressedSubjectStates, selected,
+        db, env: c.env, parts, userId: currentUser.id, isAdmin, hasDrafts, newMatchMinRelevance, mine, suppressedSubjectStates, selected,
       }), selected)
       return c.json(facetsResponse(counts, tenant))
     })

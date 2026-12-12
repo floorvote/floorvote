@@ -1,8 +1,9 @@
 import { and, eq, gt, inArray, isNotNull, sql } from 'drizzle-orm'
 import {
-  associationConfig, bills, billIdenticalLinks, billTexts, calendarEventBills, calendarEvents, commentReactions, comments,
-  feedEvents, memberVotes, notes, officialPositions,
+  associationConfig, bills, billIdenticalLinks, billTexts, calendarEventBills, calendarEvents,
+  feedEvents, notes, officialPositions,
 } from '../db/schema'
+import { billHasDiscussion, deleteDiscussionOfBills } from '../discussion'
 import { getDb } from '../db/client'
 import { centralFetch } from './centralFetch'
 import { recomputeGroups } from './companionGroups'
@@ -371,8 +372,7 @@ async function protectedBills(db: AppDb, billIds: string[]): Promise<Set<string>
   const rows = await db.all(sql`SELECT b.id AS id FROM bills b
     WHERE b.id IN (SELECT value FROM json_each(${JSON.stringify(billIds)}))
       AND (b.priority IS NOT NULL
-        OR EXISTS (SELECT 1 FROM comments x WHERE x.bill_id = b.id)
-        OR EXISTS (SELECT 1 FROM member_votes x WHERE x.bill_id = b.id)
+        OR ${billHasDiscussion(sql`b.id`, { includeDeleted: true })}
         OR EXISTS (SELECT 1 FROM official_positions x WHERE x.bill_id = b.id)
         OR EXISTS (SELECT 1 FROM notes x WHERE x.bill_id = b.id)
         OR EXISTS (SELECT 1 FROM bill_custom_field_values x WHERE x.bill_id = b.id)
@@ -494,11 +494,9 @@ function deleteStatements(db: AppDb, gone: Array<{ id: string; externalId: strin
   const named = sql`(SELECT value FROM json_each(${JSON.stringify(gone.map(g => g.id))}))`
   const handles = sql`(SELECT value FROM json_each(${JSON.stringify(gone.flatMap(g => handleForms(g.externalId)))}))`
   return [
-    db.delete(commentReactions).where(sql`${commentReactions.commentId} IN (SELECT c.id FROM comments c WHERE c.bill_id IN ${named})`),
-    db.delete(comments).where(sql`${comments.billId} IN ${named}`),
+    ...deleteDiscussionOfBills(db, named),
     db.delete(feedEvents).where(sql`${feedEvents.billId} IN ${named}`),
     db.delete(officialPositions).where(sql`${officialPositions.billId} IN ${named}`),
-    db.delete(memberVotes).where(sql`${memberVotes.billId} IN ${named}`),
     db.delete(notes).where(sql`${notes.billId} IN ${named}`),
     db.delete(calendarEventBills).where(sql`${calendarEventBills.billId} IN ${named}`),
     // The bill's own hearings. An event an admin made that only mentions the bill stays, as it does when a draft is deleted.

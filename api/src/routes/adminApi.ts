@@ -7,7 +7,8 @@ import { requireAuth, requireAdmin, requireOwner } from '../middleware/auth'
 import { getDb } from '../db/client'
 import { hasLoggedInSelect } from '../lib/loginHistory'
 import { pendingInviteBounces } from '../lib/inviteBounces'
-import { users, userSessions, magicLinks, associationConfig, bills, comments, commentReactions, memberVotes, notes, feedEvents, officialPositions, roles, userRoles, authEvents } from '../db/schema'
+import { users, userSessions, magicLinks, associationConfig, bills, notes, feedEvents, officialPositions, roles, userRoles, authEvents } from '../db/schema'
+import { clearAllDiscussion, deleteMembersDiscussion, voteCountsByMember } from '../discussion'
 import { generateToken, hashToken } from '../lib/crypto'
 import { sendSignInLinkLogged } from '../lib/signInLink'
 import { notificationEmailsEnabled, readWeekAheadDay, digestDayForNewPeople } from '../lib/notificationEmails'
@@ -99,16 +100,7 @@ adminApiRouter.get('/members', async (c) => {
     rolesByUser.get(row.userId)!.push({ id: row.roleId, name: row.roleName })
   }
 
-  // Fetch vote counts per user
-  const voteCountRows = userIds.length > 0
-    ? await db
-        .select({ userId: memberVotes.userId, count: sql<number>`COUNT(*)` })
-        .from(memberVotes)
-        .where(inArray(memberVotes.userId, userIds))
-        .groupBy(memberVotes.userId)
-        .all()
-    : []
-  const voteCountByUser = new Map(voteCountRows.map(r => [r.userId, r.count]))
+  const voteCountByUser = await voteCountsByMember(c.env, db, userIds)
 
   // Per-user login-trouble signal (last 14 days): >=2 *login* link requests AND the most
   // recent login request is more recent than the last successful sign-in (i.e. they've been
@@ -609,27 +601,12 @@ adminApiRouter.delete('/members/:id', async (c) => {
     }
   }
 
-  // Delete comment reactions on the user's comments first (no direct userId column)
-  const userCommentIds = await db
-    .select({ id: comments.id })
-    .from(comments)
-    .where(eq(comments.userId, targetId))
-    .all()
-  if (userCommentIds.length > 0) {
-    await db.delete(commentReactions).where(
-      inArray(commentReactions.commentId, userCommentIds.map((c) => c.id)),
-    )
-  }
-
-  // Also delete reactions the user themselves placed on others' comments
-  await db.delete(commentReactions).where(eq(commentReactions.userId, targetId))
-
-  // Delete all user-owned rows atomically
+  // Reactions on the member's comments and the ones they placed go first, then all user-owned rows atomically.
+  const discussionDeletes = await deleteMembersDiscussion(db, targetId)
   await db.batch([
     db.delete(userSessions).where(eq(userSessions.userId, targetId)),
     db.delete(magicLinks).where(eq(magicLinks.userId, targetId)),
-    db.delete(comments).where(eq(comments.userId, targetId)),
-    db.delete(memberVotes).where(eq(memberVotes.userId, targetId)),
+    ...discussionDeletes,
     db.delete(notes).where(eq(notes.userId, targetId)),
     db.delete(feedEvents).where(eq(feedEvents.userId, targetId)),
     db.delete(users).where(eq(users.id, targetId)),
@@ -1355,9 +1332,7 @@ adminApiRouter.post('/promote-bill/:billId', async (c) => {
 // POST /admin/clear-interactions
 adminApiRouter.post('/clear-interactions', requireOwner, async (c) => {
   const db = getDb(c.env.DB)
-  await db.delete(commentReactions)
-  await db.delete(comments)
-  await db.delete(memberVotes)
+  await clearAllDiscussion(db)
   await db.delete(officialPositions)
   await db.delete(notes)
   await db.update(bills).set({ priority: null })

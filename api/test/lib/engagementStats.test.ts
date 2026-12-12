@@ -70,7 +70,7 @@ describe('computeEngagementStats', () => {
   it('returns expected values for the 13 metrics', async () => {
     await seedKnownActivity()
     const db = getDb(env.DB)
-    const result = await computeEngagementStats(db)
+    const result = await computeEngagementStats(env, db)
     expect(result.total_members).toBe(3)
     expect(result.active_members_7d).toBe(1)
     expect(result.active_members_30d).toBe(2)
@@ -89,7 +89,7 @@ describe('computeEngagementStats', () => {
 
   it('returns zeros on empty db', async () => {
     const db = getDb(env.DB)
-    const result = await computeEngagementStats(db)
+    const result = await computeEngagementStats(env, db)
     expect(result.total_members).toBe(0)
     expect(result.bills_with_engagement).toBe(0)
     expect(result.bills_ai_processed).toBe(0)
@@ -129,7 +129,7 @@ describe('computeExcludedEngagementStats', () => {
   it('drops users on excluded domains, matching exact + subdomain', async () => {
     await seedForExclusion()
     const db = getDb(env.DB)
-    const ex = await computeExcludedEngagementStats(db, ['bipartisanpolicy.org'])
+    const ex = await computeExcludedEngagementStats(env, db, ['bipartisanpolicy.org'])
     expect(ex).not.toBeNull()
     expect(ex!.total_members).toBe(2)     // int1 (@) + int2 (.subdomain) excluded
     expect(ex!.active_members_7d).toBe(1) // only ext1's session remains
@@ -141,8 +141,8 @@ describe('computeExcludedEngagementStats', () => {
   it('returns null when no valid domains are configured', async () => {
     await seedForExclusion()
     const db = getDb(env.DB)
-    expect(await computeExcludedEngagementStats(db, [])).toBeNull()
-    expect(await computeExcludedEngagementStats(db, ['localhost'])).toBeNull() // no dot → normalized out
+    expect(await computeExcludedEngagementStats(env, db, [])).toBeNull()
+    expect(await computeExcludedEngagementStats(env, db, ['localhost'])).toBeNull() // no dot → normalized out
   })
 })
 
@@ -166,13 +166,13 @@ describe('computeEngagementStats bills_ai_stalled', () => {
     await seedBill('b', { aiAttemptedAt: twoHoursAgo, aiProcessedAt: oneHourAgo }) // succeeded
     await seedBill('c', { aiAttemptedAt: twoHoursAgo, aiSkipReason: 'pdf_too_large' }) // permanent skip
     const db = getDb(env.DB)
-    const stats = await computeEngagementStats(db)
+    const stats = await computeEngagementStats(env, db)
     expect(stats.bills_ai_stalled).toBe(1)
   })
 
   it('reports 0 for bills_ai_stalled_oldest_hours when nothing is stalled', async () => {
     const db = getDb(env.DB)
-    const stats = await computeEngagementStats(db)
+    const stats = await computeEngagementStats(env, db)
     expect(stats.bills_ai_stalled_oldest_hours).toBe(0)
   })
 
@@ -182,7 +182,7 @@ describe('computeEngagementStats bills_ai_stalled', () => {
     const thirtyHoursAgo = new Date(Date.now() - (30 * 3600 - 60) * 1000).toISOString().slice(0, 19).replace('T', ' ')
     await seedBill('d', { aiAttemptedAt: thirtyHoursAgo, aiProcessedAt: null, matchType: 'keyword' })
     const db = getDb(env.DB)
-    const stats = await computeEngagementStats(db)
+    const stats = await computeEngagementStats(env, db)
     expect(stats.bills_ai_stalled_oldest_hours).toBe(29)
   })
 })

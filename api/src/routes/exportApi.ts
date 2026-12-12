@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { getDb } from '../db/client'
 import {
   users, bills, billTexts,
-  memberVotes, officialPositions, comments, commentReactions, commentAttachments, notes,
+  officialPositions, notes,
   feedEvents, publicReports, associationConfig,
   customFieldDefinitions, billCustomFieldValues,
   calendarEvents, calendarEventBills,
@@ -13,17 +13,15 @@ import { centralFetch } from '../lib/centralFetch'
 import { HANDLE_PREFIXES, legacyHandle, parseHandle } from '../../../shared/billHandle'
 import { EXPORT_TABLES, type ExportTable } from '../../../shared/exportTables'
 import { loadSuppressedSubjectStates, isSubjectsSuppressedForState } from '../lib/billSubjects'
-import type { AppEnv } from '../types'
+import type { AppEnv, Env } from '../types'
+import { discussedBillIdsForExport, exportDiscussionPage, isDiscussionExportTable, type DiscussionExportTable } from '../discussion'
 
+// The discussion tables are exported by the discussion module (exportDiscussionPage), which owns them.
 const tableMap = {
   users,
   bills,
   billTexts,
-  memberVotes,
   officialPositions,
-  comments,
-  commentReactions,
-  commentAttachments,
   notes,
   feedEvents,
   publicReports,
@@ -43,7 +41,7 @@ const tableMap = {
 // Compile-time guarantee that the route's tableMap covers exactly the shared
 // export list — keeps frontend and backend from drifting (the cause of the
 // "Unknown table name" bug). A backend test also asserts this at runtime.
-const _exhaustive: Record<ExportTable, unknown> = tableMap
+const _exhaustive: Record<ExportTable, unknown> = { ...tableMap, ...({} as Record<DiscussionExportTable, unknown>) }
 void _exhaustive
 
 type TableName = keyof typeof tableMap
@@ -57,16 +55,15 @@ const SAFE_USER_COLUMNS = ['id', 'email', 'name', 'role', 'title', 'invitedBy', 
 // or has engaged with. (match_type alone is insufficient — a bill can be
 // demoted to a null match_type by a keyword resync yet keep its
 // engagement or an analysis from before it was cleared.) Applied to the `bills` and `billTexts` dumps and the /rich path.
-const MEANINGFUL_BILLS = sql`(
+const meaningfulBills = (env: Pick<Env, 'DEMO_MODE'>) => sql`(
   ${bills.matchType} IS NOT NULL
   OR ${bills.aiProcessedAt} IS NOT NULL
   OR ${bills.priority} IS NOT NULL
   OR ${bills.id} IN (
-    SELECT bill_id FROM member_votes
-    UNION SELECT bill_id FROM official_positions
-    UNION SELECT bill_id FROM comments
+    SELECT bill_id FROM official_positions
     UNION SELECT bill_id FROM notes
   )
+  OR ${bills.id} IN ${discussedBillIdsForExport(env)}
 )`
 
 // association_config is a key/value grab-bag that also holds internal caches
@@ -90,8 +87,8 @@ export const EXPORT_CONFIG_KEYS = [
 // Per-table base filter applied in addition to cursor pagination. Only the
 // bill-bearing tables and association_config are scoped; engagement/feed/custom-
 // field tables only ever reference meaningful bills, so they're dumped whole.
-function baseFilter(tableName: TableName): SQL | undefined {
-  if (tableName === 'bills') return MEANINGFUL_BILLS
+function baseFilter(env: Pick<Env, 'DEMO_MODE'>, tableName: TableName): SQL | undefined {
+  if (tableName === 'bills') return meaningfulBills(env)
   if (tableName === 'associationConfig') return inArray(associationConfig.key, [...EXPORT_CONFIG_KEYS])
   return undefined
 }
@@ -145,10 +142,10 @@ function getCursorSpec(tableName: TableName): { orderBy: any[]; after: (cursor: 
 // and their texts from the bill_id index, in one statement. It asks for `limit + 1` bills: the extra one says whether
 // another page follows, and its texts are dropped.
 // Texts added or changed below the cursor while an export runs are missed by that export.
-async function billTextsPage(db: ReturnType<typeof getDb>, cursor: string | undefined, limit: number) {
+async function billTextsPage(env: Pick<Env, 'DEMO_MODE'>, db: ReturnType<typeof getDb>, cursor: string | undefined, limit: number) {
   const pageBills = db.$with('page_bills').as(
     db.select({ id: bills.id }).from(bills)
-      .where(cursor ? and(MEANINGFUL_BILLS, gt(bills.id, cursor)) : MEANINGFUL_BILLS)
+      .where(cursor ? and(meaningfulBills(env), gt(bills.id, cursor)) : meaningfulBills(env))
       .orderBy(bills.id)
       .limit(limit + 1),
   )
@@ -192,8 +189,8 @@ exportApiRouter.get('/rich', async (c) => {
   // restricting here avoids pulling rich data for monitored bills.
   const isCentralBill = sql`(${sql.join(HANDLE_PREFIXES.map(prefix => sql`${bills.externalId} LIKE ${`${prefix}%`}`), sql` OR `)})`
   const where = cursor
-    ? sql`${isCentralBill} AND ${MEANINGFUL_BILLS} AND ${bills.id} > ${cursor}`
-    : sql`${isCentralBill} AND ${MEANINGFUL_BILLS}`
+    ? sql`${isCentralBill} AND ${meaningfulBills(c.env)} AND ${bills.id} > ${cursor}`
+    : sql`${isCentralBill} AND ${meaningfulBills(c.env)}`
 
   let billRows = await db
     .select({ id: bills.id, externalId: bills.externalId, billNumber: bills.billNumber })
@@ -263,14 +260,6 @@ exportApiRouter.get('/rich', async (c) => {
 exportApiRouter.get('/:table', async (c) => {
   const tableName = c.req.param('table') as string
 
-  if (!(tableName in tableMap)) {
-    return c.json({ error: 'Unknown table name' }, 400)
-  }
-
-  const name = tableName as TableName
-  const table = tableMap[name]
-  const { orderBy, after, cursorOf } = getCursorSpec(name)
-
   const cursor = c.req.query('cursor')
   const limitParam = c.req.query('limit')
   let limit = limitParam ? parseInt(limitParam, 10) : 500
@@ -279,13 +268,24 @@ exportApiRouter.get('/:table', async (c) => {
 
   const db = getDb(c.env.DB)
 
+  if (isDiscussionExportTable(tableName)) {
+    return c.json({ table: tableName, ...await exportDiscussionPage(c.env, db, tableName, cursor, limit) })
+  }
+  if (!(tableName in tableMap)) {
+    return c.json({ error: 'Unknown table name' }, 400)
+  }
+
+  const name = tableName as TableName
+  const table = tableMap[name]
+  const { orderBy, after, cursorOf } = getCursorSpec(name)
+
   if (name === 'billTexts') {
-    const page = await billTextsPage(db, cursor, limit)
+    const page = await billTextsPage(c.env, db, cursor, limit)
     return c.json({ table: name, rows: page.rows, nextCursor: page.nextCursor })
   }
 
   const conditions: SQL[] = []
-  const base = baseFilter(name)
+  const base = baseFilter(c.env, name)
   if (base) conditions.push(base)
   if (cursor) conditions.push(after(cursor))
   const whereClause = conditions.length ? and(...conditions) : undefined

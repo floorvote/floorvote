@@ -3,7 +3,8 @@
 // used by the stale keyword rule (lib/staleKeywordMatch.ts) and by a group split (lib/companionGroups.ts).
 
 import { and, isNull, sql, type SQL } from 'drizzle-orm'
-import { bills, memberVotes, officialPositions, comments, notes } from '../db/schema'
+import { bills, officialPositions, notes } from '../db/schema'
+import { billHasDiscussion } from '../discussion'
 import type { AppDb } from '../types'
 
 /**
@@ -13,9 +14,8 @@ import type { AppDb } from '../types'
  */
 export function engagementCondition(): SQL {
   return sql`(
-    EXISTS (SELECT 1 FROM ${memberVotes} WHERE ${memberVotes.billId} = ${bills.id})
+    ${billHasDiscussion(bills.id)}
     OR EXISTS (SELECT 1 FROM ${officialPositions} WHERE ${officialPositions.billId} = ${bills.id})
-    OR EXISTS (SELECT 1 FROM ${comments} WHERE ${comments.billId} = ${bills.id} AND ${comments.deletedAt} IS NULL)
     OR EXISTS (SELECT 1 FROM ${notes} WHERE ${notes.billId} = ${bills.id} AND ${notes.content} <> '')
   )`
 }
