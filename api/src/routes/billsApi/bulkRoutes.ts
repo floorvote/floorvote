@@ -430,7 +430,7 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
       })
       // The Drafts filter is on, so every bill it matches is a draft; the condition says so again here.
       const filterSql = and(filter(billsAs('m')), sql`m.is_draft = 1`)!
-      const result = await previewDraftDelete(db, filterSql)
+      const result = await previewDraftDelete(c.env, db, filterSql)
       if (result.drafts > 1000) {
         // The preview reads one past the cap, so the count for the message is read only when refusing.
         const rows = await db.all(sql`SELECT COUNT(*) AS n FROM bills m WHERE ${filterSql}`) as { n: number }[]
@@ -449,7 +449,7 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
       return c.json({ error: `Too many bills (${raw.length}). Select 1,000 or fewer.` }, 400)
     }
     const ids = [...new Set(raw)]
-    if (preview) return c.json(await previewDraftDelete(db, sql`m.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`))
+    if (preview) return c.json(await previewDraftDelete(c.env, db, sql`m.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`))
 
     const deleted: string[] = []
     const skipped: Array<{ id: string; reason: DraftSkipReason }> = []

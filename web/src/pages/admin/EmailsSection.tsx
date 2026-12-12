@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useConfig } from '../../context/ConfigContext'
+import { useDiscussionOn } from '../../hooks/useDiscussionOn'
 import { useDemo } from '../../context/DemoContext'
 import { apiFetch } from '../../lib/api'
 import { DEFAULT_WEEK_AHEAD_DAY } from '../../lib/notifications'
@@ -16,7 +17,8 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 // The dropdown's choices, Sunday (0) to Saturday (6), as week_ahead_day stores them.
 const DAY_OPTIONS = DAYS.map((label, i) => ({ value: String(i), label }))
 
-const CONFIRM_OFF = 'Turn off email to members? No one will get the email digest, the week ahead email, hearing alerts, or mention and reply emails until you turn it back on. Sign-in links and invites still send.'
+// Mention and reply emails exist only while comments are on (#1172), so the copy names them only then.
+const confirmOff = (discussionOn: boolean) => `Turn off email to members? No one will get the email digest, the week ahead email, ${discussionOn ? 'hearing alerts, or mention and reply emails' : 'or hearing alerts'} until you turn it back on. Sign-in links and invites still send.`
 const SAVE_ERROR = "Couldn't save that change. Try again."
 
 interface Props {
@@ -45,6 +47,7 @@ export function EmailsSection({ loading, emailsEnabled, weekAheadDay }: Props) {
 }
 
 function EmailsControls({ emailsEnabled, weekAheadDay }: Omit<Props, 'loading'>) {
+  const discussionOn = useDiscussionOn()
   const { demoLocked } = useDemo()
   const { config, patchConfig } = useConfig()
   const orgNoun = config?.orgNoun ?? DEFAULT_ORG_NOUN
@@ -70,7 +73,7 @@ function EmailsControls({ emailsEnabled, weekAheadDay }: Omit<Props, 'loading'>)
   function changeEmails(next: boolean) {
     if (saving) return
     // Turning it off stops email for everyone, so ask first. Turning it on needs no question.
-    if (!next && !window.confirm(CONFIRM_OFF)) return
+    if (!next && !window.confirm(confirmOff(discussionOn))) return
     setOn(next)
     void save({ notification_emails_enabled: next }, () => patchConfig?.({ notificationEmailsEnabled: next }), () => setOn(!next))
   }
@@ -89,7 +92,7 @@ function EmailsControls({ emailsEnabled, weekAheadDay }: Omit<Props, 'loading'>)
           <div>
             <div style={SETTING_BOX_TITLE}>Send email to members</div>
             <div style={SETTING_BOX_DESC}>
-              The email digest, the week ahead email, hearing alerts, and emails about mentions and replies. Each person chooses which of these they get on their Notifications tab. Sign-in links and invites always send.
+              {discussionOn ? 'The email digest, the week ahead email, hearing alerts, and emails about mentions and replies.' : 'The email digest, the week ahead email, and hearing alerts.'} Each person chooses which of these they get on their Notifications tab. Sign-in links and invites always send.
             </div>
           </div>
           <IosToggle checked={on} disabled={demoLocked} busy={saving} onChange={changeEmails} ariaLabel="Send email to members" />

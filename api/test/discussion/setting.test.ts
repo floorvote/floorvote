@@ -93,3 +93,23 @@ describe('with discussion off', () => {
     expect(await types(OFF)).not.toContain('comment_added')
   })
 })
+
+describe('the draft delete preview with discussion off', () => {
+  it('counts no comments or votes, says some are stored, and still protects the draft', async () => {
+    await clearDb()
+    const adminId = await seedUser({ role: 'admin', email: 'admin@example.com' })
+    const cookie = `session=${await seedSession(adminId)}`
+    const draftId = await seedBill({ billNumber: 'DRAFT 1', isDraft: true })
+    await getDb(env.DB).insert(memberVotes).values({ id: crypto.randomUUID(), billId: draftId, userId: adminId, position: 'support' })
+    const preview = async (bindings: object) => (await (await appFetch('/api/bills/bulk-delete', {
+      method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [draftId], preview: true }),
+    }, bindings)).json()) as Record<string, unknown>
+    const off = await preview(OFF)
+    expect(off.engagedDrafts).toBe(1)
+    expect(off.engagement).toEqual({ votes: 0, comments: 0, notes: 0, positions: 0 })
+    expect(off.hiddenDiscussion).toBe(true)
+    const on = await preview(env)
+    expect(on.engagement).toEqual({ votes: 1, comments: 0, notes: 0, positions: 0 })
+    expect(on).not.toHaveProperty('hiddenDiscussion')
+  })
+})
