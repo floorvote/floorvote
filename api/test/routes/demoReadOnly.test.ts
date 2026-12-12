@@ -228,7 +228,7 @@ describe('demo write rate limit', () => {
 // destructive one — can ship silently.
 const DENIED = new Set([
   'DELETE /api/admin/custom-fields/:id',
-  // Comment attachments are off on a demo (lib/attachments.ts), and these refuse there too.
+  // Comment attachments are off on a demo (discussion/attachments.ts), and these refuse there too.
   'DELETE /api/attachments/:id',
   'POST /api/attachments',
   'DELETE /api/admin/members/:id',

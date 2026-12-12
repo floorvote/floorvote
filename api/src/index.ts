@@ -4,19 +4,19 @@ import { getCookie } from 'hono/cookie'
 import { bodyLimit } from 'hono/body-limit'
 import { authRoutes } from './routes/auth'
 import { billsApiRouter } from './routes/billsApi'
-import { commentsApiRouter } from './routes/commentsApi'
-import { attachmentsRouter } from './routes/attachmentsApi'
-import { purgeAttachments } from './lib/attachments'
+import { commentsApiRouter } from './discussion/routes/comments'
+import { attachmentsRouter } from './discussion/routes/attachments'
+import { purgeAttachments } from './discussion/attachments'
 import { feedRouter } from './routes/feed'
 import { usersRouter, rolesRouter } from './routes/users'
 import { statsRouter } from './routes/stats'
 import { feedbackRouter } from './routes/feedback'
 import { adminApiRouter } from './routes/adminApi'
-import { notificationsRouter } from './routes/notificationsApi'
+import { notificationsRouter } from './discussion/routes/notifications'
 import { configRouter } from './routes/configApi'
 import { calendarRouter } from './routes/calendarApi'
 import { savedViewsRouter } from './routes/savedViewsApi'
-import { muteLinkRouter } from './routes/muteLink'
+import { muteLinkRouter } from './discussion/routes/muteLink'
 import { registerWithCentral } from './cron/sync'
 import { withDemoBootstrap } from './lib/demoBootstrap'
 import { runDemoReset } from './lib/demoReset'
@@ -173,7 +173,7 @@ app.route('/api/stats', statsRouter)
 app.route('/api/feedback', feedbackRouter)
 app.route('/api/notifications', notificationsRouter)
 app.route('/api/calendar', calendarRouter)
-// No session: a reply email's signed mute link (routes/muteLink.ts).
+// No session: a reply email's signed mute link (discussion/routes/muteLink.ts).
 app.route('/api/mute-link', muteLinkRouter)
 
 app.get('/api/health', (c) => c.json({ ok: true, build: BUILD_SHA }))

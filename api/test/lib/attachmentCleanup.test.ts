@@ -3,7 +3,7 @@ import { env } from 'cloudflare:test'
 import { clearDb, seedUser, seedBill, seedComment } from '../helpers'
 import { getDb } from '../../src/db/client'
 import { commentAttachments } from '../../src/db/schema'
-import { purgeAttachments } from '../../src/lib/attachments'
+import { purgeAttachments } from '../../src/discussion/attachments'
 
 const NOW = new Date('2026-10-19T12:00:00Z')
 

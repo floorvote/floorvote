@@ -4,7 +4,7 @@ import { clearDb, seedUser, seedSession, seedBill, seedComment, seedCommentMenti
 import { getDb } from '../../src/db/client'
 import { associationConfig, billCustomFieldValues, commentReactions, customFieldDefinitions, feedEvents, memberVotes, officialPositions } from '../../src/db/schema'
 import { runDigest } from '../../src/lib/digest'
-import { extractAndNotifyMentions } from '../../src/lib/mentions'
+import { extractAndNotifyMentions } from '../../src/discussion/mentions'
 
 // Central's superadmin allowlist is fetched in the background on a first
 // authenticated request; answer it so the network guard stays quiet.

@@ -4,7 +4,7 @@ import { color, fontWeight } from './tokens'
 // renders a mention so the web UI and the emails can't drift apart:
 //   web   — ROLE_CHIP (web/src/lib/chipStyles.ts) and the mention <style> blocks
 //           in CommentContent.tsx, RichTextEditor.tsx, NotificationsSlideOver.tsx
-//   email — api/src/lib/mentions.ts (inline comment mentions + the role footer)
+//   email — api/src/discussion/mentions.ts (inline comment mentions + the role footer)
 //
 // Guard: api/test/lib/mentionEmail.test.ts asserts the rendered email uses these
 // exact values, so hardcoding a colour in the email (the old drift) fails CI.

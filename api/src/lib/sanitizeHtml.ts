@@ -1,7 +1,7 @@
 // Server-side HTML sanitizer for user comment content.
 //
 // Comments are stored verbatim and later interpolated into @-mention notification
-// emails (api/src/lib/mentions.ts). On-screen rendering is already safe because
+// emails (api/src/discussion/mentions.ts). On-screen rendering is already safe because
 // web/src/components/CommentContent.tsx runs the stored HTML through DOMPurify, but
 // the email path does not — so any unsanitized stored HTML is a stored-XSS /
 // content-injection vector in mail clients. We therefore sanitize on WRITE.

@@ -4,7 +4,7 @@ import { eq, isNull } from 'drizzle-orm'
 import { clearDb, appFetch, stubFetch, seedUser, seedSession, seedBill } from '../helpers'
 import { getDb } from '../../src/db/client'
 import { commentAttachments, comments, feedEvents } from '../../src/db/schema'
-import { purgeAttachments, uploadAttachment, UPLOAD_DEADLINE_MS } from '../../src/lib/attachments'
+import { purgeAttachments, uploadAttachment, UPLOAD_DEADLINE_MS } from '../../src/discussion/attachments'
 
 // The test config binds ATTACHMENTS_BUCKET, which is all the feature needs.
 const OFF = () => ({ ...env, ATTACHMENTS_BUCKET: undefined })

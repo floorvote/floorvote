@@ -1,9 +1,9 @@
 import { Hono } from 'hono'
-import { requireAuth } from '../middleware/auth'
-import { getDb } from '../db/client'
-import { listNotifications, markAllRead, markCommentRead, markBillRead } from '../lib/notifications'
-import type { AppEnv } from '../types'
-import { demoNowDb } from '../lib/demoClock'
+import { requireAuth } from '../../middleware/auth'
+import { getDb } from '../../db/client'
+import { listNotifications, markAllRead, markCommentRead, markBillRead } from '../notifications'
+import type { AppEnv } from '../../types'
+import { demoNowDb } from '../../lib/demoClock'
 
 export const notificationsRouter = new Hono<AppEnv>()
 notificationsRouter.use('*', requireAuth)
