@@ -15,6 +15,7 @@ import { MemberNameCell } from '../../components/MemberNameCell'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useDelayedReset } from '../../hooks/useDelayedReset'
 import { useDemo } from '../../context/DemoContext'
+import { useDiscussionOn } from '../../hooks/useDiscussionOn'
 import { color, radius, fontSize, fontWeight, shadow } from '../../styles/tokens'
 import { primaryButtonColors } from '../../styles/primaryButton'
 import { orgRolesLabel } from '../../lib/orgNoun'
@@ -182,6 +183,8 @@ function uniqueActiveRecipients(shown: Member[]): string[] {
 }
 
 export function Members() {
+  // No votes to allow while the operator has comments and member votes off (#1172), so no Can vote column.
+  const discussionOn = useDiscussionOn()
   usePageTitle('Members')
   const { user } = useAuth()
   const { demoLocked } = useDemo()
@@ -1073,7 +1076,7 @@ export function Members() {
                     <InfoTooltip
                       align="center"
                       maxWidth={320}
-                      text={<>All members can comment, leave personal notes, view and subscribe to the shared calendar, and vote (unless “Can vote” is unchecked below). <strong>Admins</strong> can also set bill positions, add bills manually, set priorities, see how each member voted, manage custom fields, manage members, manage the calendar, and download all data. <strong>Owners</strong> can also promote and demote other owners and delete all member interactions.</>}
+                      text={<>{discussionOn ? <>All members can comment, leave personal notes, view and subscribe to the shared calendar, and vote (unless “Can vote” is unchecked below). </> : <>All members can leave personal notes and view and subscribe to the shared calendar. </>}<strong>Admins</strong> can also set bill positions, add bills manually, set priorities, {discussionOn && 'see how each member voted, '}manage custom fields, manage members, manage the calendar, and download all data. <strong>Owners</strong> can also promote and demote other owners and delete all member interactions.</>}
                     />
                   </span>
                 </th>
@@ -1081,7 +1084,7 @@ export function Members() {
                 <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Invited by</th>
                 <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Last active</th>
                 <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Status</th>
-                <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Can vote</th>
+                {discussionOn && <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Can vote</th>}
                 <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Actions</th>
               </tr>
             </thead>
@@ -1248,7 +1251,7 @@ export function Members() {
                         )}
                       </div>
                     </td>
-                    <td data-label="Can vote" style={{ padding: '10px 12px', textAlign: 'center' }}>
+                    {discussionOn && <td data-label="Can vote" style={{ padding: '10px 12px', textAlign: 'center' }}>
                       <input
                         type="checkbox"
                         checked={member.canVote}
@@ -1257,7 +1260,7 @@ export function Members() {
                         title={demoLocked ? 'Locked in demo mode' : member.canVote ? 'Click to remove voting rights' : 'Click to grant voting rights'}
                         style={{ cursor: demoLocked ? 'not-allowed' : 'pointer', width: 16, height: 16 }}
                       />
-                    </td>
+                    </td>}
                     <td data-label="Actions" style={{ padding: '10px 12px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                         {hasAnyAction ? (
