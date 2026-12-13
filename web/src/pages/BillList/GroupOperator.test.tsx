@@ -55,6 +55,17 @@ describe('GroupOperator', () => {
     expect(button).toHaveAccessibleName(/AND/)
   })
 
+  it('names Drafts among the filters that always narrow, in its tooltip and its accessible name', async () => {
+    for (const match of ['all', 'any'] as const) {
+      const { unmount } = render(<GroupOperator match={match} onToggle={vi.fn()} />)
+      const button = screen.getByRole('button')
+      expect(button).toHaveAccessibleName(/drafts/i)
+      fireEvent.focus(button)
+      expect(await screen.findByText(/Not yet voted, and Drafts always narrow\./)).toBeInTheDocument()
+      unmount()
+    }
+  })
+
   it('is a native submit-less button and reports its pressed state', () => {
     const { rerender } = render(<GroupOperator match="all" onToggle={vi.fn()} />)
     const button = screen.getByRole('button')
