@@ -34,15 +34,17 @@ function newestRegular(rows: Row[]): Row | undefined {
  * current when it is the state's newest regular session, or a special that
  * has not adjourned (sine_die 0). The same for every provider.
  *
- * A state with no sessions is left out.
+ * A state with no sessions is left out. `*` in `states` (a tenant's coverage of
+ * every state) means every state central holds sessions for.
  */
-export async function orderedSessions(db: Db, states: string[]): Promise<Record<string, OrderedSession[]>> {
+export async function orderedSessions(db: Db, states: readonly string[]): Promise<Record<string, OrderedSession[]>> {
   if (states.length === 0) return {}
-  const rows: Row[] = await db.select({
+  const query = db.select({
     sessionId: sessions.sessionId, state: sessions.state, sessionName: sessions.sessionName,
     yearStart: sessions.yearStart, yearEnd: sessions.yearEnd, special: sessions.special,
     sequence: sessions.sequence, sineDie: sessions.sineDie,
-  }).from(sessions).where(inArray(sessions.state, states)).all()
+  }).from(sessions)
+  const rows: Row[] = states.includes('*') ? await query.all() : await query.where(inArray(sessions.state, [...states])).all()
 
   const byState = new Map<string, Row[]>()
   for (const r of rows) byState.set(r.state, [...(byState.get(r.state) ?? []), r])

@@ -49,6 +49,8 @@ tenantsRoutes.use('*', async (c, next) => {
 tenantsRoutes.get('/current-session/:state', async (c) => {
   const db = drizzle(c.env.DB, { schema })
   const state = c.req.param('state').toUpperCase()
+  // "*" is coverage of every state, never one state: refuse it rather than read them all.
+  if (state === '*') return c.json({ error: 'not a state' }, 400)
   const row = ((await orderedSessions(db, [state]))[state] ?? []).find(s => s.current && !s.special)
   if (!row) return c.json({ error: 'no session for state' }, 404)
   return c.json({ yearStart: row.yearStart, yearEnd: row.yearEnd, sineDie: row.sineDie })
