@@ -58,7 +58,7 @@ describe('runDigest: the three parts', () => {
     await makeView('v-ri', 'Transportation', 'state=RI')
     const ada = await person('ada@example.com', 'member', { priority: false, found: false })
     await follow(ada, 'v-ri')
-    await seedBill({ billNumber: 'H 101', state: 'RI', session: '2026' })
+    await seedBill({ billNumber: 'H 101', state: 'RI', session: '2026', newMatchAt: ago(1) })
     const pri = await settled({ billNumber: 'P 1', state: 'UT', session: '2026', priority: 'high' })
     await event(pri)
     await routine('NM 1')
@@ -206,7 +206,7 @@ describe('runDigest: the notification emails switch', () => {
     await person('plain@example.com', 'member')
     const admin = await person('admin@example.com', 'admin')
     await follow(admin, 'v-ri')
-    await seedBill({ billNumber: 'H 101', state: 'RI', session: '2026' })
+    await seedBill({ billNumber: 'H 101', state: 'RI', session: '2026', newMatchAt: ago(1) })
     await event(await settled({ billNumber: 'P 1', state: 'UT', session: '2026', priority: 'high' }))
     await routine('NM 7')
   }
