@@ -183,7 +183,7 @@ describe('buildListSummary: the filter list reads like the chips', () => {
       // A chip in a capsule carries its value alone (#1221): the summary's label is the capsule's name and the value.
       const labelOf = (key: string, name: string, value: string) =>
         key === 'year' ? `Year: ${value}` : key === 'minRelevance' ? (value === '10' ? 'Relevance 10' : `Relevance ${value}`)
-        : key.startsWith('field.') ? (value === 'Yes' ? name : `${name}: ${value}`) : value
+        : key.startsWith('field.') ? (value === name ? name : `${name}: ${value}`) : value
       const chipTexts = buildActiveFilterGroups(args).flatMap(g => g.chips.map(chip => {
         const { container, unmount } = render(<div>{chip}</div>)
         const text = (container.textContent ?? '').replace(/×$/, '')

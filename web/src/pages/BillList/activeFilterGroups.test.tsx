@@ -248,6 +248,15 @@ describe('buildActiveFilterGroups: drawn from the one list of active filters', (
       expect(screen.getByText('Alpha')).toBeInTheDocument()
     })
 
+    it('draws a binary field as plain chips named for the field, and no capsule name', () => {
+      const defs = [{ id: 'f9', slug: 'flag', name: 'Flagged Twice', type: 'binary', options: null }] as never
+      const groups = buildActiveFilterGroups({ ...base, field: { f9: ['1'] }, customFieldDefs: defs })
+      expect(groups[0].plain).toBe(true)
+      render(<>{groups[0].chips}</>)
+      expect(screen.getByText('Flagged Twice')).toBeInTheDocument()
+      expect(screen.queryByText('Yes')).not.toBeInTheDocument()
+    })
+
     it('builds a chip for each scope that is on, in the bar\'s order, and none for one that is off', () => {
       const chips = buildScopeChips({ myBills: true, newMatches: false, unvoted: true, drafts: true }, { myBills: noop, newMatches: noop, unvoted: noop, drafts: noop })
       expect(chips.map(c => c.label)).toEqual(['My bills', 'Not yet voted', 'Drafts'])

@@ -12,7 +12,7 @@ import type { CustomFieldDef } from './types'
  * One active dimension: the capsule's name, its value chips, and whether it always narrows (the session year), which
  * puts it before the bracket in the filter bar rather than in it (#1221).
  */
-export type ActiveFilterGroup = { key: string; name: string; chips: ReactNode[]; narrows?: boolean }
+export type ActiveFilterGroup = { key: string; name: string; chips: ReactNode[]; narrows?: boolean; plain?: true }
 
 export type ActiveFilterGroupArgs = {
   state: string[]
@@ -148,6 +148,9 @@ const REGISTRY_KEYS: ReadonlySet<string> = new Set(['state', 'status', 'position
 const dimensionName = (key: string): string =>
   REGISTRY_KEYS.has(key) ? filterDimensionLabel(key as FilterDimensionKey) : key === 'minRelevance' ? 'Relevance' : key
 
+/** The values of a yes/no field that a link may carry to say no. */
+const NO_VALUES: ReadonlySet<string> = new Set(['0', 'false', 'no'])
+
 /** The scope filters that are on, as the chips the bar draws for them, each with the control that turns it off. */
 export type ScopeChip = { key: string; label: string; onRemove: () => void }
 export function buildScopeChips(
@@ -167,8 +170,9 @@ export function buildScopeChips(
 export function buildActiveFilterGroups(a: ActiveFilterGroupArgs): ActiveFilterGroup[] {
   const groups: ActiveFilterGroup[] = []
   const drawn = chipGate(a.active)
-  const push = (key: string, chips: ReactNode[], name?: string) => {
-    if (chips.length > 0 && drawn(key)) groups.push({ key, name: name ?? dimensionName(key), chips, ...(filterAlwaysNarrows(key) ? { narrows: true } : {}) })
+  // A `plain` group is a yes/no field: its chips stand alone, named for the field, with no capsule.
+  const push = (key: string, chips: ReactNode[], name?: string, plain?: boolean) => {
+    if (chips.length > 0 && drawn(key)) groups.push({ key, name: name ?? dimensionName(key), chips, ...(plain ? { plain: true as const } : {}), ...(filterAlwaysNarrows(key) ? { narrows: true } : {}) })
   }
 
   push('state', a.state.map(s => (
@@ -251,11 +255,19 @@ export function buildActiveFilterGroups(a: ActiveFilterGroupArgs): ActiveFilterG
   )))
   for (const [fieldId, values] of Object.entries(a.field)) {
     const def = a.customFieldDefs.find(fld => fld.id === fieldId || fld.slug === fieldId)
+    if (def?.type === 'binary') {
+      // A yes/no field is on or off, like the scope filters: one chip named for the field. Its only stored value is "1", so a
+      // "no" is not reachable from the controls, but a link can carry one.
+      push(`field.${fieldId}`, values.map(v => (
+        <ActiveChip key={`cf-${fieldId}-${v}`} label={NO_VALUES.has(v) ? `${def.name}: No` : def.name} color="blue" onRemove={() => a.onRemoveField(fieldId, v)} />
+      )), def.name, true)
+      continue
+    }
     push(`field.${fieldId}`, values.map(v => {
       return (
         <ActiveChip
           key={`cf-${fieldId}-${v}`}
-          label={v === FILTER_ANY ? 'Any' : def?.type === 'binary' ? 'Yes' : v}
+          label={v === FILTER_ANY ? 'Any' : v}
           color="gray"
           onRemove={() => a.onRemoveField(fieldId, v)}
         />

@@ -155,4 +155,48 @@ describe('ActiveFilterBar', () => {
     expect(screen.getByText('Not yet voted')).toBeInTheDocument()
     expect(joiners()).toHaveLength(1)
   })
+
+  describe('a yes/no custom field (#1221)', () => {
+    const FLAG = { id: 'cf-flag', slug: 'reviewed', name: 'Reviewed Twice', type: 'binary' as const, options: null, displayOrder: 0 }
+    const SELECT = { id: 'cf-sel', slug: 'phase', name: 'Phase', type: 'dropdown' as const, options: ['Early', 'Late'], displayOrder: 1 }
+
+    it('draws one plain chip named for the field, with no capsule and no Yes chip', () => {
+      bar({ field: { 'cf-flag': ['1'] }, customFieldDefs: [FLAG] })
+      expect(screen.getByText('Reviewed Twice')).toBeInTheDocument()
+      expect(screen.queryByText('Yes')).toBeNull()
+      expect(screen.queryByTestId('capsule-field.cf-flag')).toBeNull()
+    })
+
+    it('styles it as the scope chips are, and removes the param with its ×', () => {
+      const onRemoveField = vi.fn()
+      bar({ field: { 'cf-flag': ['1'] }, customFieldDefs: [FLAG], onRemoveField }, { scopes: [myBills()] })
+      const chip = screen.getByText('Reviewed Twice').closest('span') as HTMLElement
+      const scopeChip = screen.getByText('My bills').closest('span') as HTMLElement
+      expect(chip.getAttribute('style')).toBe(scopeChip.getAttribute('style'))
+      fireEvent.click(within(chip).getByRole('button', { name: '×' }))
+      expect(onRemoveField).toHaveBeenCalledWith('cf-flag', '1')
+    })
+
+    it('stays a fact group in the bracket, joined by the operator', () => {
+      bar({ field: { 'cf-flag': ['1'] }, customFieldDefs: [FLAG], subject: ['UT:Elections'] }, { match: 'any' })
+      const b = bracket()!
+      expect(within(b).getByText('Reviewed Twice')).toBeInTheDocument()
+      expect(within(b).getByText('OR')).toBeInTheDocument()
+      expect(within(b).getByText('ANY OF')).toBeInTheDocument()
+    })
+
+    it('reads a "no" value as the same plain chip, "<Field>: No"', () => {
+      bar({ field: { 'cf-flag': ['0'] }, customFieldDefs: [FLAG] })
+      expect(screen.getByText('Reviewed Twice: No')).toBeInTheDocument()
+    })
+
+    it('still draws a dropdown field as a capsule with gray value chips', () => {
+      bar({ field: { 'cf-sel': ['Early', 'Late'] }, customFieldDefs: [SELECT] })
+      const capsule = screen.getByTestId('capsule-field.cf-sel')
+      expect(within(capsule).getByText('Phase')).toBeInTheDocument()
+      expect(within(capsule).getByText('Early')).toBeInTheDocument()
+      expect(within(capsule).getByText('Late')).toBeInTheDocument()
+      expect(within(capsule).getAllByText('or')).toHaveLength(1)
+    })
+  })
 })

@@ -18,6 +18,8 @@ const And = () => (
 )
 
 function Capsule({ group }: { group: ActiveFilterGroup }) {
+  // A yes/no field is a plain chip, as a scope filter is: no capsule.
+  if (group.plain) return <span key={group.key} data-testid={`chip-${group.key}`} style={{ display: 'contents' }}>{group.chips}</span>
   return (
     <span data-testid={`capsule-${group.key}`} style={{
       display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 3, padding: '2px 3px 2px 6px',
