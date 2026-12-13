@@ -139,7 +139,7 @@ describe('tenantSurface allowlist matcher', () => {
       ['GET',  '/api/tenants/ri/upcoming-hearings?days=14',    'routes/stats.ts'],
       ['GET',  '/api/tenants/ri/body-events?from=2026-09-01&to=2027-01-31', 'lib/bodyEvents.ts (hourly body-event sync)'],
       ['GET',  '/api/tenants/ri/body-event-options',            'lib/eventRules.ts (event rules settings)'],
-      ['GET',  '/api/tenants/ri/sessions',                     'cron (legislative_sessions refresh, #1207)'],
+      ['GET',  '/api/tenants/ri/sessions',                     'lib/legislativeSessions.ts (hourly legislative_sessions refresh)'],
       ['GET',  '/api/tenants/current-session/RI',              'billsApi/draftRoutes.ts (draft default year)'],
       ['GET',  '/api/admin/superadmin/emails',                 'lib/superadminCentral.ts'],
       ['POST', '/api/admin/superadmin/profile',                'lib/superadminProfile.ts (emailed-link sign-in)'],

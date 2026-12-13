@@ -72,6 +72,7 @@ export const CENTRAL_READS: readonly CentralRead[] = [
   { method: 'GET', path: '/bills/sessions', cut: 'none', why: 'Sessions and their years: facts about the legislature, with no dated entry.' },
   { method: 'GET', path: '/bills/labels', cut: 'none', why: 'Vocabulary labels and capabilities, with no dated entry.' },
   { method: 'GET', path: '/tenants/:id/body-event-options', cut: 'none', why: 'Names of states, committees, and event types for event rules, with no dated entry.' },
+  { method: 'GET', path: '/tenants/:id/sessions', cut: 'none', why: 'Each covered state\'s sessions in order and which are current: facts about the legislature, with no dated entry. A demo runs no hourly job and never asks.' },
   { method: 'GET', path: '/tenants/current-session/:state', cut: 'none', why: 'The current session\'s years and whether it has adjourned, with no date to cut by.' },
   { method: 'POST', path: '/tenants/register', cut: 'none', why: 'A write. The answer is an acknowledgement.' },
   { method: 'POST', path: '/tenants/reprocess/:id', cut: 'none', why: 'A write. The answer counts what was queued.' },

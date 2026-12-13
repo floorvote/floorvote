@@ -618,6 +618,25 @@ export const bodyEventChanges = sqliteTable('body_event_changes', {
   createdAt: text('created_at').notNull().default(sql`(datetime('now'))`),
 })
 
+/**
+ * The instance's copy of central's session order (#1207, lib/legislativeSessions.ts): each covered
+ * state's sessions in the state's order, with which are current. `position` is the place in the
+ * state's order (0 is the newest). No rows means the copy has not arrived yet.
+ */
+export const legislativeSessions = sqliteTable('legislative_sessions', {
+  state: text('state').notNull(),
+  sessionId: text('session_id').notNull(),
+  name: text('name').notNull(),
+  yearStart: integer('year_start').notNull(),
+  yearEnd: integer('year_end').notNull(),
+  special: integer('special', { mode: 'boolean' }).notNull().default(false),
+  sequence: integer('sequence').notNull().default(0),
+  sineDie: integer('sine_die', { mode: 'boolean' }).notNull().default(false),
+  current: integer('current', { mode: 'boolean' }).notNull().default(false),
+  position: integer('position').notNull(),
+  refreshedAt: text('refreshed_at').notNull().default(sql`(datetime('now'))`),
+}, t => [primaryKey({ columns: [t.state, t.sessionId] })])
+
 /** A mention notification's kind-specific data: how the mention reached the recipient. */
 export type MentionNotificationData = {
   sourceType: 'user' | 'role' | 'admins' | 'everyone'

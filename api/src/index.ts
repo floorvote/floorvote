@@ -42,6 +42,7 @@ import { demoCutoffDate } from './lib/demoCutoff'
 import { runJob } from './lib/jobAlert'
 import { healStalledAiBills, HEAL_MAX_ATTEMPTS } from './lib/healStalledAi'
 import { syncBodyEvents } from './lib/bodyEvents'
+import { syncLegislativeSessions } from './lib/legislativeSessions'
 import { nowDb } from './lib/dbTime'
 import { runEmailHealth } from './lib/emailHealthJob'
 import { runInviteBounceCheck } from './lib/inviteBounces'
@@ -366,6 +367,17 @@ export default {
           }
         } catch (err) {
           console.error(`[body-events] sync failed, skipping this run: ${errorText(err)}`)
+        }
+      }))
+      // The copy of central's session order the bill list sorts by (lib/legislativeSessions.ts, #1207).
+      // Logged rather than thrown, like body-events: a central blip leaves the last copy standing, and
+      // the next hour retries.
+      ctx.waitUntil(runJob(env, 'legislative-sessions', async () => {
+        try {
+          const r = await syncLegislativeSessions(env, db)
+          if (r.sessions > 0) console.log(`[legislative-sessions] states=${r.states} sessions=${r.sessions}`)
+        } catch (err) {
+          console.error(`[legislative-sessions] refresh failed, keeping the last copy: ${errorText(err)}`)
         }
       }))
       // Short-notice hearing alerts (#1074): hearings on priority bills recorded
