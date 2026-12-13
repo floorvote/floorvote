@@ -33,9 +33,11 @@ describe('subjectGroupsOf', () => {
     expect(ca.options).toEqual([{ value: 'CA:Water', label: 'Water', count: 4 }])
   })
 
-  it('leaves out a subject that is not picked and has no bills', () => {
-    const groups = subjectGroupsOf({ 'CA:Water': 1 }, ['TX:Parks'])
-    expect(groups.flatMap(g => g.options.map(o => o.value))).not.toContain('CA:Air')
+  it('lists only the counted and the picked subjects, and nothing else', () => {
+    expect(subjectGroupsOf({ 'CA:Water': 1 }, ['TX:Parks'])).toEqual([
+      { state: 'CA', options: [{ value: 'CA:Water', label: 'Water', count: 1 }] },
+      { state: 'TX', options: [{ value: 'TX:Parks', label: 'Parks', count: 0 }] },
+    ])
   })
 
   it('keeps a colon inside the label and ignores a value with no state', () => {

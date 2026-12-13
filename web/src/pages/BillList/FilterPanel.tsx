@@ -653,6 +653,11 @@ export function SubjectFilterDropdown({
                 </div>
               )}
             </div>
+            {loadFailed && !showLoading && rows.length > 0 && (
+              <div style={{ padding: '8px 12px', fontSize: fontSize.sm, color: color.textMuted, flex: '0 0 auto' }}>
+                Couldn’t load subjects.
+              </div>
+            )}
             {showLoading ? (
               <div style={{ padding: '16px 12px', fontSize: fontSize.sm, color: color.textMuted }}>
                 Loading…

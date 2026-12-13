@@ -15,7 +15,9 @@ export function subjectGroupsOf(counts: Record<string, number> | undefined, pick
     const idx = value.indexOf(':')
     if (idx <= 0) continue
     const state = value.slice(0, idx)
-    byState.set(state, [...(byState.get(state) ?? []), { value, label: value.slice(idx + 1), count }])
+    let options = byState.get(state)
+    if (!options) byState.set(state, options = [])
+    options.push({ value, label: value.slice(idx + 1), count })
   }
   return [...byState.entries()]
     .sort(([a], [b]) => a.localeCompare(b))

@@ -494,6 +494,19 @@ describe('SubjectFilterDropdown', () => {
     expect(within(menu).queryAllByRole('checkbox')).toEqual([])
   })
 
+  // A picked subject stays in the list at 0 (#1206), so rows can be present when the counts did not arrive: the
+  // failure shows above them, as the 0s are then unknown rather than zero.
+  it('says the counts could not load above the picked subjects it still lists', () => {
+    const groups = [{ state: 'UT', options: [{ value: 'UT:Roads', label: 'Roads', count: 0 }] }]
+    renderPanel({ subjectGroups: groups, selectedSubjects: ['UT:Roads'], loadFailed: true })
+    fireEvent.click(screen.getByRole('button', { name: /^Subject/ }))
+    const menu = screen.getByRole('group', { name: /^Subject/ })
+    const message = within(menu).getByText('Couldn’t load subjects.')
+    const box = within(menu).getByRole('checkbox', { name: /Roads/ })
+    expect(box).toBeChecked()
+    expect(message.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('shows Loading, not the failure, when the counts are asked for again while it is open', () => {
     const props = { subjectGroups: [], selectedSubjects: [], onSubjectChange: () => {} }
     const { rerender } = render(<SubjectFilterDropdown {...props} loadFailed />)
