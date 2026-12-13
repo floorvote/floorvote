@@ -178,6 +178,7 @@ describe('every route that serves central data', () => {
     'lib/verifyAi.ts': 'An operator check that analyzes one bill and stores nothing. Off on a demo.',
     'lib/deliveryProbe.ts': 'Reads a bill to prove delivery works, and serves none of it.',
     'lib/eventRules.ts': 'The names of states, committees, and event types for the event rules. No dated entry.',
+    'lib/legislativeSessions.ts': 'The instance\'s copy of each state\'s session order. No dated entry, and the hourly job that fills it never runs on a demo.',
     'lib/staleKeywordMatch.ts': 'A write: tells central a match type.',
     'lib/superadminProfile.ts': 'A write: a superadmin\'s profile.',
     'lib/superadminCentral.ts': 'The operator\'s superadmin emails. No legislative data.',

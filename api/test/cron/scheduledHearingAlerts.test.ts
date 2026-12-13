@@ -18,6 +18,7 @@ vi.mock('../../src/lib/emailHealthJob', () => ({ runEmailHealth: vi.fn(async () 
 vi.mock('../../src/lib/inviteBounces', () => ({ runInviteBounceCheck: vi.fn(async () => []) }))
 vi.mock('../../src/lib/inviteBounceEmail', () => ({ notifyInviteBounces: vi.fn(async () => {}) }))
 vi.mock('../../src/lib/bodyEvents', () => ({ syncBodyEvents: vi.fn(async () => null) }))
+vi.mock('../../src/lib/legislativeSessions', () => ({ syncLegislativeSessions: vi.fn(async () => ({ states: 0, sessions: 0 })) }))
 vi.mock('../../src/lib/demoReset', () => ({ runDemoReset: vi.fn(async () => {}) }))
 
 import worker from '../../src/index'

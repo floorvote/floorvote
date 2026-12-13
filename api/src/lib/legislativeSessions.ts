@@ -1,0 +1,120 @@
+import { sql, type SQL } from 'drizzle-orm'
+import { legislativeSessions } from '../db/schema'
+import { centralFetch } from './centralFetch'
+import type { AppDb, Env } from '../types'
+import type { BillsTable } from './teamFields'
+
+/**
+ * The instance's copy of central's session order (#1207).
+ *
+ * Central defines, for each state, the order of its sessions (newest start year,
+ * then highest sequence) and which are current: the newest regular session, and
+ * any special that has not adjourned (central/src/lib/sessionOrder.ts). It sends
+ * both through `GET /tenants/:tenantId/sessions`. The hourly job keeps a copy in
+ * `legislative_sessions`, so a bill list that holds more than one session can sort
+ * the next session's bills above an ended session's, and the priority warning
+ * (#1209) can tell a session that is over, with no call to central when a page
+ * is read.
+ *
+ * - **Refresh.** One `db.batch`, which D1 runs as one transaction, replaces the
+ *   whole copy with central's answer. A failed call, a malformed answer, or one with no
+ *   sessions at all throws before anything is written, so the last copy stands, and an instance that has
+ *   never had an answer has no copy.
+ * - **No copy.** Every reader treats "no rows" as "not known yet" and does what
+ *   it did before this table: the bill list sorts by `year_end` (see
+ *   `sessionYearTier`), and the warning stays quiet (`billSessionCurrent`).
+ */
+
+/** One session as central sends it. */
+interface CentralSession {
+  sessionId: number | string
+  name: string
+  yearStart: number
+  yearEnd: number
+  special: boolean
+  sequence: number
+  sineDie: boolean
+  current: boolean
+}
+
+function parseSessions(body: unknown): Record<string, CentralSession[]> {
+  const bad = () => new Error('central sessions: the answer is not a session order')
+  const states = (body as { states?: unknown } | null)?.states
+  if (!states || typeof states !== 'object' || Array.isArray(states)) throw bad()
+  const out: Record<string, CentralSession[]> = {}
+  for (const [state, list] of Object.entries(states)) {
+    if (!Array.isArray(list)) throw bad()
+    for (const s of list as Partial<CentralSession>[]) {
+      const ok = s && (typeof s.sessionId === 'number' || typeof s.sessionId === 'string')
+        && typeof s.name === 'string' && Number.isFinite(s.yearStart) && Number.isFinite(s.yearEnd)
+        && typeof s.special === 'boolean' && typeof s.sineDie === 'boolean' && typeof s.current === 'boolean'
+        && Number.isFinite(s.sequence)
+      if (!ok) throw bad()
+    }
+    out[state] = list as CentralSession[]
+  }
+  return out
+}
+
+// A row binds ten parameters and D1 allows 100 in one statement.
+const INSERT_CHUNK = 9
+
+/**
+ * Replace the copy with central's answer for this instance's states. Throws, and
+ * leaves the copy as it was, when central cannot be reached or answers badly.
+ */
+export async function syncLegislativeSessions(env: Env, db: AppDb): Promise<{ states: number; sessions: number }> {
+  const res = await centralFetch(env, `/tenants/${env.TENANT_ID}/sessions`)
+  if (!res.ok) throw new Error(`central sessions HTTP ${res.status}`)
+  const byState = parseSessions(await res.json())
+
+  const rows = Object.entries(byState).flatMap(([state, list]) => list.map((s, position) => ({
+    state, sessionId: String(s.sessionId), name: s.name, yearStart: s.yearStart, yearEnd: s.yearEnd,
+    special: s.special, sequence: s.sequence, sineDie: s.sineDie, current: s.current, position,
+  })))
+  // Every instance covers a state with sessions, so an answer with none is central failing to read them, not
+  // an instance that covers nothing: keep the last copy, as for an error.
+  if (rows.length === 0) throw new Error('central sessions: the answer has no sessions')
+  const inserts = []
+  for (let i = 0; i < rows.length; i += INSERT_CHUNK) inserts.push(db.insert(legislativeSessions).values(rows.slice(i, i + INSERT_CHUNK)))
+  await db.batch([db.delete(legislativeSessions), ...inserts] as [ReturnType<typeof db.delete>, ...typeof inserts])
+  return { states: Object.values(byState).filter(l => l.length > 0).length, sessions: rows.length }
+}
+
+/**
+ * Whether a bill's session is current, as one SQL value over `legislative_sessions`
+ * for the bill table (or alias) `b`: 1 when it is, 0 when the session is over (not
+ * its state's newest regular session, and not a special still meeting), and NULL
+ * when the copy says nothing about it (no copy yet, or a session it does not list).
+ * A draft is always 1, since it belongs to no session that can end.
+ *
+ * Every reader of "is this bill's session current" goes through this expression: the
+ * default sort below, and the priority warning (#1209), so they cannot disagree.
+ */
+export function billSessionCurrent(b: BillsTable): SQL {
+  return sql`CASE WHEN ${b.isDraft} THEN 1 ELSE (SELECT ls.current FROM legislative_sessions ls WHERE ls.state = ${b.state} AND ls.session_id = ${b.sessionId}) END`
+}
+
+/** Sorts above every session's position, so current sessions tie at the top. */
+const CURRENT_TIER = 1_000_000
+/** A session that is over starts here, less its position in its state's order. */
+const ENDED_TIER = 100_000
+
+/**
+ * The default order's first tier for bill table `b`, larger first: current
+ * sessions at the top, tied across states, then every other session by its
+ * position in its state's order (most recent first). Drafts sort as current.
+ *
+ * A bill whose session the copy does not list falls back on its `year_end`: a
+ * session that ends this year or later counts as current, an earlier one sorts
+ * below every session the copy placed. With no copy at all the tier is
+ * `withoutCopy`, so the list sorts exactly as it did before this table.
+ */
+export function sessionYearTier(b: BillsTable, withoutCopy: SQL, currentYear: SQL): SQL {
+  return sql`CASE WHEN NOT EXISTS (SELECT 1 FROM legislative_sessions) THEN ${withoutCopy} ELSE COALESCE(
+    CASE WHEN ${b.isDraft} THEN ${sql.raw(String(CURRENT_TIER))} END,
+    (SELECT CASE WHEN ls.current = 1 THEN ${sql.raw(String(CURRENT_TIER))} ELSE ${sql.raw(String(ENDED_TIER))} - ls.position END
+       FROM legislative_sessions ls WHERE ls.state = ${b.state} AND ls.session_id = ${b.sessionId}),
+    CASE WHEN COALESCE(${b.yearEnd}, 0) >= ${currentYear} THEN ${sql.raw(String(CURRENT_TIER))} ELSE COALESCE(${b.yearEnd}, 0) END
+  ) END`
+}

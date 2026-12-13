@@ -15,6 +15,7 @@ vi.mock('../../src/lib/inviteBounces', () => ({ runInviteBounceCheck: vi.fn(asyn
 // The hourly body-events sync would otherwise reach central (test/setup.ts
 // builds the schema, so it finds its tables and runs).
 vi.mock('../../src/lib/bodyEvents', () => ({ syncBodyEvents: vi.fn(async () => ({ upserted: 0, cancelled: 0, removed: 0, covered: 0 })) }))
+vi.mock('../../src/lib/legislativeSessions', () => ({ syncLegislativeSessions: vi.fn(async () => ({ states: 0, sessions: 0 })) }))
 
 import worker from '../../src/index'
 import { healStalledAiBills } from '../../src/lib/healStalledAi'

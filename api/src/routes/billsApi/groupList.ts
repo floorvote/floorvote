@@ -2,12 +2,13 @@ import { sql, type SQL } from 'drizzle-orm'
 import { bills, billCustomFieldValues, comments, memberVotes, notes, officialPositions, users } from '../../db/schema'
 import { activeUser } from '../../lib/accountDeletion'
 import { rowidOf } from '../../db/rowid'
-import { resolveTeamValues, type GroupTeamValues } from '../../lib/teamFields'
+import { resolveTeamValues, type BillsTable, type GroupTeamValues } from '../../lib/teamFields'
 import { billSlug } from '../../lib/sessionSlug'
 import { filterTagsToTaxonomy } from '../../lib/taxonomy'
 import type { AppDb } from '../../types'
 import { billsAs, buildBillNumberBoost, type BillsFilter } from './query'
 import { newMatchWhere } from '../../lib/newMatch'
+import { sessionYearTier } from '../../lib/legislativeSessions'
 import { billNum, billPrefix, compareLead, groupedNewestTextDate, leadOrder } from '../../lib/groupLead'
 
 /**
@@ -135,13 +136,20 @@ const leadNumber = (): SQL => sql`CASE WHEN ${c.groupKey} IS NULL THEN ${c.billN
 type KeyName = 'year' | 'yearend' | 'priority' | 'position' | 'relevance' | 'last' | 'status' | 'state' | 'lead' | 'boost'
 
 const KEYS: Record<Exclude<KeyName, 'boost'>, () => SQL> = {
-  // The "year" tier: active (non-sine-die) sessions clamp to the current year so they tie at the top,
-  // and past sessions keep their real year_end, most recent first. Drafts are exempt from the clamp
-  // because a draft's future year_end is deliberate (defaultDraftYear pre-files into the next session).
-  year: () => aggregate(
-    sql`CASE WHEN ${c.isDraft} THEN COALESCE(${c.yearEnd}, 0) ELSE MIN(COALESCE(${c.yearEnd}, 0), ${CURRENT_YEAR}) END`,
-    sql`MAX(CASE WHEN g.is_draft THEN COALESCE(g.year_end, 0) ELSE MIN(COALESCE(g.year_end, 0), ${CURRENT_YEAR}) END)`,
-  ),
+  // The "year" tier (#1207): current sessions first, tied across states, then every other session in its
+  // state's order, from the instance's copy of central's session order (lib/legislativeSessions.ts). Drafts
+  // sort as current. Until the copy arrives the tier is what it was: a session's year_end capped at this
+  // year, so active sessions tie at the top and past ones keep their real year_end, most recent first, and
+  // a draft keeps its own year_end because it is deliberately pre-filed into the next session
+  // (defaultDraftYear). The group's is its best bill's.
+  year: () => {
+    const g = billsAs('g')
+    const before = (t: BillsTable) => sql`CASE WHEN ${t.isDraft} THEN COALESCE(${t.yearEnd}, 0) ELSE MIN(COALESCE(${t.yearEnd}, 0), ${CURRENT_YEAR}) END`
+    return aggregate(
+      sessionYearTier(c, before(c), CURRENT_YEAR),
+      sql`MAX(${sessionYearTier(g, before(g), CURRENT_YEAR)})`,
+    )
+  },
   yearend: () => aggregate(sql`${c.yearEnd}`, sql`MAX(g.year_end)`),
   // The group's current priority and position are the ones set most recently on any bill in it.
   priority: () => sql`CASE WHEN ${c.groupKey} IS NULL THEN ${priorityRank(sql`${c.priority}`)} ELSE COALESCE(
