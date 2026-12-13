@@ -154,8 +154,8 @@ export type CountRow = { values: unknown[]; n: number; /** The `extras` of the r
  * The most values the current filter may bind for a statement to hold it twice (`freshOf`). The per-bill form
  * binds 2V + S values for a filter of V, where the scopes S are part of V (so S < V), and the custom field id
  * lists a statement adds come on top. Under match=any the cube's `hit` column holds the joined facts once more, up
- * to V of them, and it is left out when V is above this limit, so a cube statement binds up to 3V: 25 keeps it under
- * D1's 100. A test sets it to 0 to run the list form.
+ * to V of them, so a cube statement of this form binds up to 3V: 25 keeps it under D1's 100 (`countCube` measures its
+ * statements all the same). A test sets it to 0 to run the list form.
  */
 export const freshForm = { perBillMax: 25 }
 
@@ -331,10 +331,15 @@ export type CubeRow = { values: unknown[]; bills: number; fresh: number; hit: nu
 /** The two statements' rows, with the keys of the facts each row says it meets, in the order of `CubeRow.meets`. */
 export type Cube = { facts: string[]; fresh: boolean; hits: boolean; whole: CubeRow[]; grouped: CubeRow[] }
 
-/** Counts the cube under `c`, `c.where` holding every condition but the facts on the five columns, which are `facts`. */
-export async function countCube(db: AppDb, c: Counting, facts: Array<{ key: string; condition: SQL }>, hit?: SQL): Promise<Cube> {
+/**
+ * Counts the cube under `c`, `c.where` holding every condition but the facts on the five columns, which are `facts`. The
+ * `hit` column is counted when the statements hold it within D1's limit on bound values, with the freshness test they take
+ * (`freshTestOf`): the column binds the joined facts once more, so a long pick may need the keys of the current result in
+ * place of the `cur` table, or, with a pick longer still, leave the column out (`Cube.hits`).
+ */
+export async function countCube(db: AppDb, c: Counting, facts: Array<{ key: string; condition: SQL }>, joined?: SQL): Promise<Cube> {
   const w = c.where(m)
-  const statements = (f: Fresh | undefined) => {
+  const statements = (f: Fresh | undefined, hit: SQL | undefined) => {
     const cte = withCtes([f?.cte])
     const columns = [
       ...valueColumns(CUBE_COLUMNS),
@@ -348,9 +353,16 @@ export async function countCube(db: AppDb, c: Counting, facts: Array<{ key: stri
       sql`${cte}SELECT ${sql.join([sql`${m.groupKey} AS gk`, ...columns], sql`, `)} FROM bills m WHERE ${m.groupKey} IS NOT NULL${w ? sql` AND ${w}` : sql``} GROUP BY ${sql.join([sql`${m.groupKey}`, ...CUBE_COLUMNS], sql`, `)}`,
     ]
   }
-  const freshTest = await freshTestOf(c, statements)
+  const fits = (built: SQL[], room = 0) => built.every(s => boundValues(s) + room <= D1_MAX_PARAMS)
+  // A pick whose facts leave no room for the keys' test, which binds at least two values, leaves the column out at once.
+  let hit = joined && fits(statements(undefined, joined), 2) ? joined : undefined
+  let freshTest = await freshTestOf(c, f => statements(f, hit))
+  if (hit && !fits(statements(freshTest, hit))) {
+    hit = undefined
+    freshTest = await freshTestOf(c, f => statements(f, undefined))
+  }
   const fresh = freshTest?.test(m)
-  const [whole, grouped] = await Promise.all(statements(freshTest).map(s => db.all(s) as Promise<Record<string, unknown>[]>))
+  const [whole, grouped] = await Promise.all(statements(freshTest, hit).map(s => db.all(s) as Promise<Record<string, unknown>[]>))
   const row = (r: Record<string, unknown>): CubeRow => ({
     values: valuesOf(r, CUBE_COLUMNS.length),
     bills: Number(r.n),

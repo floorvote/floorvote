@@ -655,6 +655,30 @@ describe('GET /bills/facets query plans', () => {
     expect(evaluating.length, evaluating.map(s => s.replace(/\s+/g, ' ').slice(0, 120)).join('\n')).toBeLessThanOrEqual(1)
   })
 
+  // A search's ids and a pick of subjects, under a year (#1221's narrowing year). Both are a bill's id IN a list, which the
+  // planner costs alike, so it took the first one written: the subjects, about 37,000 rows on the largest instance, where the
+  // search matched a few bills or none. Each of a dozen statements read them at 40 to 90 ms, about 1.1 s a page load against
+  // 0.3 s when the search's ids led. The ids lead the conjunction, so every count starts from them.
+  it('starts every count under a search and a pick of subjects from the search\'s ids, not the subjects\' rows', async () => {
+    const subjects = Array.from({ length: 15 }, (_, i) => `subject=TX:Subject%20${i}`).join('&')
+    const wrong: string[] = []
+    let checked = 0
+    for (const qs of [`search=Title%2012&${subjects}&year=2025&match=any`, `search=Title%2012&${subjects}&year=2025`]) {
+      for (const q of [pageLoad(qs), menu(qs)]) {
+        for (const s of await statementsFor(q)) {
+          if (!/json_each\(\?\)/.test(s.sql) || !/subject_name\) IN/.test(s.sql)) continue
+          checked++
+          const lines = (await plan(s)).split('\n').map(l => l.trim())
+          const ids = lines.findIndex(l => /^SCAN json_each\b/.test(l))
+          const rows = lines.findIndex(l => /idx_bill_subjects_name \(state=\? AND subject_name=\?\)/.test(l))
+          if (rows !== -1 && (ids === -1 || rows < ids)) wrong.push(`"${q}"\n${s.sql.replace(/\s+/g, ' ')}\n${lines.join('\n')}`)
+        }
+      }
+    }
+    expect(checked, 'no statement holds both the search and the subjects').toBeGreaterThan(10)
+    expect(wrong, wrong.join('\n\n')).toEqual([])
+  })
+
   // The page load under a year (#1023): its tag, drafts, and unvoted counts read the year column's index and then the
   // table, for most bills, where the facets index read whole is cheaper.
   it('reads the bills under a year from the facets index, for every count of the page load', async () => {

@@ -164,6 +164,52 @@ describe('the facets cube under match=any stays within the bound-value limit', (
     })
   })
 
+  // A narrowing dimension's count is the cube's `hit` column when the cube's statements hold it within the limit, whatever the
+  // length of the filter: a long subject pick with the keys of the current result read binds the pick once, about 60 values.
+  // Counted in statements of its own instead, the year and the session each read the subject pick's rows twice more, about
+  // 0.5 s a page load on the largest instance.
+  describe('a long subject pick and three years, under match=any', () => {
+    const seen: Array<{ sql: string; params: unknown[] }> = []
+    const facetsOf = async (query: Array<[string, string]>) => {
+      seen.length = 0
+      const realPrepare = env.DB.prepare.bind(env.DB)
+      const spy = vi.spyOn(env.DB, 'prepare').mockImplementation((sql: string) => {
+        const stmt = realPrepare(sql)
+        const realBind = stmt.bind.bind(stmt)
+        stmt.bind = ((...args: unknown[]) => { seen.push({ sql, params: args }); return realBind(...args) }) as typeof stmt.bind
+        return stmt
+      })
+      try { return await get('/facets', query) } finally { spy.mockRestore() }
+    }
+    const query: Array<[string, string]> = [
+      ...SUBJECTS.map(s => ['subject', `UT:${s}`] as [string, string]), ['year', '2024'], ['year', '2025'], ['year', '2026'], ['match', 'any'],
+    ]
+    // A count of a narrowing dimension in a statement of its own (`narrowCount`): grouped by the session or the year alone.
+    const ownCount = /^SELECT "m"\."(session|year_start)" AS v0, COUNT\(\*\)|GROUP BY "m"\."group_key", "m"\."(session|year_start)"\)/
+
+    for (const [name, setup] of [
+      ['in the list form', () => { freshForm.perBillMax = 25; countStrategy.keysMax = 0 }],
+      ['with the current keys read', () => { freshForm.perBillMax = 25; countStrategy.keysMax = 5000 }],
+    ] as const) {
+      it(`counts the year and the session from the cube, every statement within the limit, ${name}`, async () => {
+        setup()
+        const facets = await facetsOf(query)
+        expect(facets.status, JSON.stringify(facets.body).slice(0, 300)).toBe(200)
+        const flat = seen.map(s => ({ sql: s.sql.replace(/\s+/g, ' ').trim(), n: s.params.length }))
+        expect(flat.filter(s => s.n > 100).map(s => `${s.n}: ${s.sql.slice(0, 120)}`)).toEqual([])
+        expect(flat.filter(s => ownCount.test(s.sql)).map(s => s.sql.slice(0, 160))).toEqual([])
+        for (const year of ['2024', '2025', '2026']) {
+          const total = (await get('', [...query.filter(([k]) => k !== 'year'), ['year', year]])).body.pagination.total
+          expect(facets.body.year[year] ?? 0, `year ${year}`).toBe(total)
+        }
+        for (const session of ['2024', '2025', '2026']) {
+          const total = (await get('', [...query, ['sessionName', session]])).body.pagination.total
+          expect(facets.body.sessionName[session] ?? 0, `session ${session}`).toBe(total)
+        }
+      })
+    }
+  })
+
   // One companion group split across two years, so the fallback's per-group counting is exercised.
   describe('a companion group split across two years', () => {
     beforeEach(async () => {
