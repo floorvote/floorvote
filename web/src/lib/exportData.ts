@@ -25,8 +25,10 @@ export type ExportProgress = (tableName: string, tableIndex: number, totalTables
 
 // Each page costs D1 real work, and D1 refuses every query on a database for a few seconds once it has spent about
 // 3.5 seconds in a ten-second window (error 7429). Asking back to back kept a large instance's export near a full
-// duty cycle, so the loop waits about as long as a page took before the next (halving the load), and, when the
-// server answers that the database is overloaded, asks for the same page again after a growing wait.
+// duty cycle, so the loop waits about as long as a page took before the next, and, when the server answers that
+// the database is overloaded, asks for the same page again after a growing wait. The pause alone would not keep a
+// table whose pages are expensive under the budget: the margin comes from each page being cheap (see billTextsPage
+// in api/src/routes/exportApi.ts); the pause and the retry cover the rest.
 const MAX_PACE_MS = 3_000
 const OVERLOAD_BACKOFF_MS = [2_000, 5_000, 10_000, 20_000]
 
@@ -53,7 +55,9 @@ function makePager(report: (waitingSeconds?: number) => void) {
         return data
       } catch (err) {
         if (!isOverloaded(err) || attempt >= OVERLOAD_BACKOFF_MS.length) throw err
-        const wait = OVERLOAD_BACKOFF_MS[attempt]
+        // The server's Retry-After (ApiError.retryAfterMs) is a floor: the overload clears within its ten-second window.
+        const hinted = (err as { retryAfterMs?: unknown }).retryAfterMs
+        const wait = Math.max(OVERLOAD_BACKOFF_MS[attempt], typeof hinted === 'number' ? hinted : 0)
         report(wait / 1000)
         await sleep(wait)
         report()

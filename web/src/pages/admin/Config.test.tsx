@@ -359,6 +359,18 @@ describe('Config — data export control accessibility', () => {
     act(() => { resolveExport() })
   })
 
+  it('shows a plain message, not the raw code, when the export gives up on an overloaded database', async () => {
+    const { exportAllData } = await import('../../lib/exportData')
+    vi.mocked(exportAllData).mockRejectedValue(Object.assign(new Error('database_overloaded'), { status: 503 }))
+
+    render(<Config />)
+    const exportBtn = await screen.findByRole('button', { name: /download all data/i })
+    act(() => { exportBtn.click() })
+
+    expect(await screen.findByText('The database is busy. Try the export again in a minute.')).toBeInTheDocument()
+    expect(screen.queryByText('database_overloaded')).not.toBeInTheDocument()
+  })
+
   it('announces aria-disabled="true" in demo mode (demoLocked)', async () => {
     demo.demoLocked = true
     render(<Config />)

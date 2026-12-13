@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeAll } from 'vitest'
 import { env, SELF } from 'cloudflare:test'
 import { clearDb, seedUser, seedSession } from '../helpers'
 
-// The admin export reads every table a page at a time. On the largest instance (about 100,000 bills) a page that
+// The admin export reads every table a page at a time. On a large instance a page that
 // rescanned its table, or recomputed the set of meaningful bills before it started, kept D1 busy for a third of a
 // second a page and, with the client asking back to back, tripped D1's overload guard (error 7429), which fails
 // every query on the database for a few seconds. Like billsFacetsPlan.test.ts, this reads the query plans of the
@@ -84,10 +84,17 @@ describe('GET /admin/export/:table query plans', () => {
     }
   })
 
-  it('pages a composite-key table from its key index, with no sort of the table', async () => {
+  // Every composite-key table the export pages by its key pair (COMPOSITE_KEYS in exportApi.ts), with its key columns.
+  it.each([
+    ['calendarEventBills', 'calendar_event_bills'],
+    ['billCustomFieldValues', 'bill_custom_field_values'],
+    ['userRoles', 'user_roles'],
+    ['billGroupOverrides', 'bill_group_overrides'],
+    ['companionSuggestionDismissals', 'companion_suggestion_dismissals'],
+  ])('pages %s from its key index, with no sort of the table', async (route, sqlTable) => {
     const cursor = encodeURIComponent(`bill00030${String.fromCharCode(0)}f1`)
     for (const qs of ['limit=500', `limit=500&cursor=${cursor}`]) {
-      const rows = (await plansFor(`billCustomFieldValues?${qs}`, /bill_custom_field_values/i)).filter(p => /^select/i.test(p.sql))
+      const rows = (await plansFor(`${route}?${qs}`, new RegExp(sqlTable, 'i'))).filter(p => /^select/i.test(p.sql))
       expect(rows.length, `no page statement for "${qs}"`).toBeGreaterThan(0)
       for (const p of rows) {
         expect(p.plan, `${p.sql}\n${p.plan}`).not.toMatch(TABLE_SCAN)

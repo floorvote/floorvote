@@ -128,6 +128,32 @@ describe('exportAllData: overloaded database', () => {
     }
   })
 
+  it('waits for the server\'s Retry-After when it is longer than the backoff step', async () => {
+    const err = Object.assign(apiError(503, 'database_overloaded'), { retryAfterMs: 10_000 })
+    installServer({ failures: { [firstTable]: [err] } })
+    const result = await runExport()
+    expect(result.ok).toBe(true)
+    const attempts = calls.filter(c => c.path === firstTable)
+    expect(attempts[1].at - attempts[0].at).toBeGreaterThanOrEqual(PAGE_MS + 10_000)
+  })
+
+  it('keeps its own backoff when that is longer than the server\'s Retry-After', async () => {
+    const failures = Array.from({ length: 4 }, () => Object.assign(apiError(503, 'database_overloaded'), { retryAfterMs: 1_000 }))
+    installServer({ failures: { [firstTable]: failures } })
+    await runExport()
+    const attempts = calls.filter(c => c.path === firstTable)
+    // Fourth retry's step is 20 s, not the hinted 1 s.
+    expect(attempts[4].at - attempts[3].at).toBeGreaterThanOrEqual(PAGE_MS + 20_000)
+  })
+
+  it('tells the progress text the wait it really uses', async () => {
+    const err = Object.assign(apiError(503, 'database_overloaded'), { retryAfterMs: 10_000 })
+    installServer({ failures: { [firstTable]: [err] } })
+    const seen: unknown[][] = []
+    await runExport((...args: unknown[]) => { seen.push(args) })
+    expect(seen.find(a => a[3] != null)![3]).toBe(10)
+  })
+
   it('gives up with the server\'s error after the last backoff', async () => {
     const failures = Array.from({ length: 10 }, () => apiError(503, 'database_overloaded'))
     installServer({ failures: { [firstTable]: failures } })

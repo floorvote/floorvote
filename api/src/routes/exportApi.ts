@@ -144,6 +144,7 @@ function getCursorSpec(tableName: TableName): { orderBy: any[]; after: (cursor: 
 // (error 7429) when the client asked back to back. Here the page's bills come from one range seek on the bills key
 // and their texts from the bill_id index, in one statement. It asks for `limit + 1` bills: the extra one says whether
 // another page follows, and its texts are dropped.
+// Texts added or changed below the cursor while an export runs are missed by that export.
 async function billTextsPage(db: ReturnType<typeof getDb>, cursor: string | undefined, limit: number) {
   const pageBills = db.$with('page_bills').as(
     db.select({ id: bills.id }).from(bills)
