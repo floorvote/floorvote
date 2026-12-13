@@ -243,6 +243,10 @@ export const bills = sqliteTable('bills', {
   fullyIngestedAt: text('fully_ingested_at'),
   textStatus: text('text_status'),
   newMatchAt: text('new_match_at'),
+  // When the bill became new in a saved view's digest (#1222, migration 0132), set once, the first write
+  // winning: stored, for a bill with no keyword match, and a keyword match's first analysis or permanent skip.
+  // Never cleared, so a view announces a bill at most once.
+  viewNewAt: text('view_new_at'),
   // Where the keyword match came from, as central declared it (MatchProvenance
   // in types.ts). NULL, for any match made before central declared one, counts
   // as bulk. Holds the latest declaration until the match is recorded

@@ -38,15 +38,8 @@ export async function loadViewSubscriptions(db: AppDb, userIds: readonly string[
 }
 
 /**
- * When a bill became new in a view (#1222). A keyword match is new when its first analysis lands (`new_match_at`, set
- * once), so a view announces it once, with its summary, and a view filtered by tag or relevance sees it then. One not yet
- * analyzed (NULL) is not new yet. Every other bill (a manual add, a companion, an untracked bill) is new when stored.
- */
-const newInViewAt = sql`CASE WHEN ${bills.matchType} = 'keyword' THEN ${bills.newMatchAt} ELSE ${bills.createdAt} END`
-
-/**
  * What is new in one view in the digest's window: the activity on the bills of the groups the view shows, and the
- * bills that became new in the window (newInViewAt) and meet its filter (a draft is left out of the latter, since
+ * bills that became new in the window (`view_new_at`, #1222) and meet its filter (a draft is left out of the latter, since
  * creating one is not a bill entering the view, though its activity is listed as the list would show it).
  *
  * `bf` is the view's stored query as the shared `parseBillFilter` read it (the function the bill list reads its
@@ -95,8 +88,8 @@ async function loadViewNews(
     .where(and(
       filter,
       eq(bills.isDraft, false),
-      sql`datetime(${newInViewAt}) > datetime(${since})`,
-      sql`datetime(${newInViewAt}) <= datetime(${now})`,
+      sql`datetime(${bills.viewNewAt}) > datetime(${since})`,
+      sql`datetime(${bills.viewNewAt}) <= datetime(${now})`,
     ))
     .all()
 

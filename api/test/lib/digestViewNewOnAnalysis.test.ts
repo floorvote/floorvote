@@ -51,10 +51,15 @@ async function newIn(viewId: string, since: string, now: string): Promise<Array<
 }
 const numbersIn = async (viewId: string, since: string, now: string) => (await newIn(viewId, since, now)).map(b => b.billNumber)
 
-/** A bill seeded with a fixed stored time. */
+/**
+ * A bill seeded with a fixed stored time, stamped new in views as the processor stamps it: a keyword match when its
+ * analysis landed (newMatchAt here), any other bill when stored. `viewNewAt` overrides.
+ */
 async function bill(over: Parameters<typeof seedBill>[0] & { createdAt: string }) {
   const { createdAt, ...rest } = over
-  const id = await seedBill({ state: 'RI', session: '2026', ...rest })
+  const keyword = !('matchType' in over) || over.matchType === 'keyword'
+  const viewNewAt = 'viewNewAt' in over ? over.viewNewAt : keyword ? (over.newMatchAt ?? null) : createdAt
+  const id = await seedBill({ state: 'RI', session: '2026', ...rest, viewNewAt })
   await db().update(bills).set({ createdAt }).where(eq(bills.id, id))
   return id
 }
@@ -70,7 +75,7 @@ describe('view news: a keyword bill is new when its first analysis lands', () =>
     const id = await bill({ billNumber: 'H 101', matchType: 'keyword', createdAt: IN_1 })
     expect(await numbersIn('v-all', W0, W1)).toEqual([])
 
-    await db().update(bills).set({ newMatchAt: IN_2, aiProcessedAt: IN_2, tenantSummary: 'Moves the filing deadline' }).where(eq(bills.id, id))
+    await db().update(bills).set({ newMatchAt: IN_2, viewNewAt: IN_2, aiProcessedAt: IN_2, tenantSummary: 'Moves the filing deadline' }).where(eq(bills.id, id))
     expect(await newIn('v-all', W1, W2)).toEqual([{ billNumber: 'H 101', summary: 'Moves the filing deadline' }])
     expect(await numbersIn('v-all', W0, W1)).toEqual([])
   })
@@ -109,12 +114,12 @@ describe('view news: a keyword bill is new when its first analysis lands', () =>
     expect(await numbersIn('v-all', W1, W2)).toEqual(['S 201'])
   })
 
-  it('lists a bill once that was keyword-matched and analyzed, then manually added, by when it was stored', async () => {
-    // Protected or promoted to manual after its match was recorded: it now counts by created_at,
-    // which lies before the window its analysis landed in, so it is not announced again.
-    await bill({ billNumber: 'H 101', matchType: 'manual', createdAt: IN_1, newMatchAt: IN_2 })
-    expect(await numbersIn('v-all', W0, W1)).toEqual(['H 101'])
-    expect(await numbersIn('v-all', W1, W2)).toEqual([])
+  it('lists a bill once that was keyword-matched and analyzed, then manually added, in its analysis window', async () => {
+    // Protected or promoted to manual after its analysis stamped it: the stamp stays.
+    await bill({ billNumber: 'H 101', matchType: 'manual', createdAt: IN_1, newMatchAt: IN_2, viewNewAt: IN_2 })
+    expect(await numbersIn('v-all', W0, W1)).toEqual([])
+    expect(await numbersIn('v-all', W1, W2)).toEqual(['H 101'])
+    expect(await numbersIn('v-all', W2, W3)).toEqual([])
   })
 
   it('counts a keyword bill analyzed exactly at a window\'s end in that window, not the next', async () => {
@@ -134,7 +139,7 @@ describe('view news: a keyword bill is new when its first analysis lands', () =>
     const id = await bill({ billNumber: 'H 101', matchType: 'keyword', createdAt: IN_1 })
     expect(await numbersIn('v-tag', W0, W1)).toEqual([])
 
-    await db().update(bills).set({ newMatchAt: IN_2, aiProcessedAt: IN_2, tags: JSON.stringify(['Elections']), tenantSummary: 'Changes voter rolls' }).where(eq(bills.id, id))
+    await db().update(bills).set({ newMatchAt: IN_2, viewNewAt: IN_2, aiProcessedAt: IN_2, tags: JSON.stringify(['Elections']), tenantSummary: 'Changes voter rolls' }).where(eq(bills.id, id))
     expect(await newIn('v-tag', W1, W2)).toEqual([{ billNumber: 'H 101', summary: 'Changes voter rolls' }])
   })
 
@@ -144,7 +149,7 @@ describe('view news: a keyword bill is new when its first analysis lands', () =>
     await bill({ billNumber: 'H 102', matchType: 'keyword', createdAt: IN_1, newMatchAt: IN_2, relevanceScore: 3 })
     expect(await numbersIn('v-rel', W0, W1)).toEqual([])
 
-    await db().update(bills).set({ newMatchAt: IN_2, aiProcessedAt: IN_2, relevanceScore: 8 }).where(eq(bills.id, id))
+    await db().update(bills).set({ newMatchAt: IN_2, viewNewAt: IN_2, aiProcessedAt: IN_2, relevanceScore: 8 }).where(eq(bills.id, id))
     expect(await numbersIn('v-rel', W1, W2)).toEqual(['H 101'])
   })
 })
@@ -259,20 +264,74 @@ describe('view news through the processor', () => {
     }
   })
 
-  // Pinned, not chosen: new_match_at is set only by an analysis that lands, so a keyword bill whose analysis is
-  // skipped for good (a document the model cannot read) is never new in a view. Before #1222 it was listed when
-  // stored, with no summary.
-  it('never announces a keyword bill whose analysis is permanently skipped', async () => {
-    vi.mocked(processBill).mockRejectedValue(Object.assign(new Error('The document has no pages.'), { status: 400 }))
+  it('announces a keyword bill whose analysis is permanently skipped once, in the window the skip is recorded', async () => {
+    vi.mocked(processBill).mockRejectedValue(new Error('upstream 500'))
     await processCentralNotification(NEW_MATCH, procEnv(), db())
+    at(IN_2)
+    vi.mocked(processBill).mockRejectedValue(Object.assign(new Error('The document has no pages.'), { status: 400 }))
+    await processCentralNotification({ ...NEW_MATCH, forceAI: true }, procEnv(), db())
     const row = await stored()
     expect(row.aiSkipReason).toBe('unreadable_document')
     expect(row.newMatchAt).toBeNull()
-    at(IN_2)
-    await processCentralNotification({ ...NEW_MATCH, forceMetadata: true }, procEnv(), db())
-    expect((await stored()).newMatchAt).toBeNull()
+    at(IN_3)
+    await processCentralNotification({ ...NEW_MATCH, forceAI: true }, procEnv(), db())
     expect(await numbersIn('v-all', W0, W1)).toEqual([])
+    expect(await numbersIn('v-all', W1, W2)).toEqual(['HB 100'])
+    expect(await numbersIn('v-all', W2, W3)).toEqual([])
+  })
+
+  it('announces a skipped bill once, in the skip window, when a later text is analyzed', async () => {
+    vi.mocked(processBill).mockRejectedValue(Object.assign(new Error('The document has no pages.'), { status: 400 }))
+    await processCentralNotification(NEW_MATCH, procEnv(), db())
+    expect((await stored()).aiSkipReason).toBe('unreadable_document')
+
+    at(IN_2)
+    vi.mocked(processBill).mockResolvedValue(ANALYSIS as never)
+    serve(centralBill({ updatedAt: '2026-01-12T12:00:00Z', textHash: 'hash-new' }))
+    await processCentralNotification({ tenantId: 'test-org', billId: BILL_ID }, procEnv(), db())
+    expect((await stored()).tenantSummary).toBe(ANALYSIS.summary)
+
+    expect(await numbersIn('v-all', W0, W1)).toEqual(['HB 100'])
     expect(await numbersIn('v-all', W1, W2)).toEqual([])
+  })
+
+  it('announces an untracked bill once, when stored, though it keyword-matches later', async () => {
+    await db().update(associationConfig).set({ value: JSON.stringify(['zoning']) }).where(eq(associationConfig.key, 'keywords'))
+    await processCentralNotification({ tenantId: 'test-org', billId: BILL_ID }, procEnv(), db())
+    expect((await stored()).matchType).toBeNull()
+
+    at(IN_2)
+    vi.mocked(processBill).mockResolvedValue(ANALYSIS as never)
+    serve(centralBill({ updatedAt: '2026-01-12T12:00:00Z' }))
+    await processCentralNotification(NEW_MATCH, procEnv(), db())
+    const row = await stored()
+    expect(row.matchType).toBe('keyword')
+    expect(row.newMatchAt).not.toBeNull()
+
+    expect(await numbersIn('v-all', W0, W1)).toEqual(['HB 100'])
+    expect(await numbersIn('v-all', W1, W2)).toEqual([])
+  })
+
+  it('announces a manually added bill once, when stored, though central later sends it as a keyword match', async () => {
+    vi.mocked(processBill).mockResolvedValue(ANALYSIS as never)
+    await processCentralNotification({ tenantId: 'test-org', billId: BILL_ID, matchType: 'manual' }, procEnv(), db())
+    expect((await stored()).matchType).toBe('manual')
+
+    at(IN_2)
+    serve(centralBill({ updatedAt: '2026-01-12T12:00:00Z', textHash: 'hash-new' }))
+    await processCentralNotification(NEW_MATCH, procEnv(), db())
+    expect((await stored()).matchType).toBe('manual')
+
+    expect(await numbersIn('v-all', W0, W1)).toEqual(['HB 100'])
+    expect(await numbersIn('v-all', W1, W2)).toEqual([])
+  })
+
+  it('stamps the bill new when its analysis commits, so one that started before a digest and lands after it is in the next window', async () => {
+    at('2026-06-09 07:59:58')
+    vi.mocked(processBill).mockImplementation(async () => { at('2026-06-09 08:00:03'); return ANALYSIS as never })
+    await processCentralNotification(NEW_MATCH, procEnv(), db())
+    expect(await numbersIn('v-all', W0, W1)).toEqual([])
+    expect(await newIn('v-all', W1, W2)).toEqual([{ billNumber: 'HB 100', summary: ANALYSIS.summary }])
   })
 
   it('announces a keyword bill analyzed on its first delivery in that window only', async () => {

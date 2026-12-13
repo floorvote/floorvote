@@ -17,9 +17,13 @@ import { renderDigestEmail, digestSubject, type DigestEvent, type NewMatchDigest
 // outgoing email captured.
 
 const APP = 'https://app.example.test'
-// A keyword match is new in a view when its first analysis lands (#1222), so a bill these tests seed was analyzed when stored.
-const seedBill = (over: Parameters<typeof seedAnyBill>[0] = {}) =>
-  seedAnyBill({ newMatchAt: new Date().toISOString().slice(0, 19).replace('T', ' '), ...over })
+// A bill is new in a view at its view stamp (#1222): a keyword match's first analysis, any other bill's storing. A bill
+// these tests seed is stamped as stored now, and a keyword match (the helper's default) was analyzed then.
+const seedBill = (over: Parameters<typeof seedAnyBill>[0] = {}) => {
+  const at = new Date().toISOString().slice(0, 19).replace('T', ' ')
+  const keyword = !('matchType' in over) || over.matchType === 'keyword'
+  return seedAnyBill({ ...(keyword ? { newMatchAt: at } : {}), viewNewAt: at, ...over })
+}
 const CARDS = /box-shadow:0 1px 3px/g
 const cards = (html: string) => (html.match(CARDS) ?? []).length
 const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ')
@@ -182,7 +186,7 @@ describe('runDigest: saved views', () => {
     expect(res.status).toBe(200)
   }
   // A bill older than the digest window, so it is in a view but is not news.
-  const settled = (over: Parameters<typeof seedBill>[0]) => seedBill(over).then(async id => { await db().update(bills).set({ createdAt: old(), newMatchAt: old() }).where(eq(bills.id, id)); return id })
+  const settled = (over: Parameters<typeof seedBill>[0]) => seedBill(over).then(async id => { await db().update(bills).set({ createdAt: old(), newMatchAt: old(), viewNewAt: old() }).where(eq(bills.id, id)); return id })
   async function event(billId: string, metadata: unknown = { changes: [{ changeType: 'action_added', newValue: 'Referred' }] }, createdAt = ago(2)) {
     await db().insert(feedEvents).values({ id: crypto.randomUUID(), type: 'bill_updated' as never, billId, userId: 'system', metadata: JSON.stringify(metadata), createdAt })
   }
