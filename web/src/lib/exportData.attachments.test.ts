@@ -477,7 +477,7 @@ describe('exportAllData: attached files', () => {
     attachmentRows = [att('a1', 'c1', 'a.pdf'), att('a2', 'c1', 'b.pdf'), att('a3', 'c2', 'c.pdf')]
     files = { a1: '1', a2: '2', a3: '3' }
     const details: (string | undefined)[] = []
-    await exportAllData('csv', (t, _i, _n, d) => { if (t === 'attachments') details.push(d) }, ON)
+    await exportAllData('csv', (t, _i, _n, _w, d) => { if (t === 'attachments') details.push(d) }, ON)
     expect(details).toContain('Attached files 1 of 3')
     expect(details).toContain('Attached files 3 of 3')
   })

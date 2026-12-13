@@ -1,6 +1,6 @@
 import Papa from 'papaparse'
 import JSZip from 'jszip'
-import { apiFetch } from './api'
+import { ApiError, apiFetch } from './api'
 import { epochToLocalDay } from '../../../shared/time'
 import { EXPORT_TABLES, type ExportTable } from '../../../shared/exportTables'
 import {
@@ -50,17 +50,21 @@ function isOverloaded(err: unknown): boolean {
   return !!e && e.status === 503 && e.message === 'database_overloaded'
 }
 
-/** Requests the export's pages one at a time, with the pacing and retry above. One per export. */
-function makePager(report: (waitingSeconds?: number) => void) {
+/**
+ * Runs the export's requests one at a time, with the pacing and retry above: table pages, the attachment usage read,
+ * and every attached-file download alike, since they all spend the same database's budget. One per export.
+ * `fn` makes one request; it must throw an error `isOverloaded` recognizes when the server says the database is overloaded.
+ */
+function makePacer(report: (waitingSeconds?: number) => void) {
   let lastPageMs = 0
   let first = true
-  return async function page<T>(path: string): Promise<T> {
+  return async function pace<T>(fn: () => Promise<T>): Promise<T> {
     if (!first) await sleep(Math.min(lastPageMs, MAX_PACE_MS))
     first = false
     for (let attempt = 0; ; attempt++) {
       const startedAt = Date.now()
       try {
-        const data = await apiFetch<T>(path)
+        const data = await fn()
         lastPageMs = Date.now() - startedAt
         return data
       } catch (err) {
@@ -78,7 +82,11 @@ function makePager(report: (waitingSeconds?: number) => void) {
   }
 }
 
-type Pager = ReturnType<typeof makePager>
+type Pace = ReturnType<typeof makePacer>
+
+/** A paced request for one of the export's JSON pages. */
+const pagerOf = (pace: Pace) => <T>(path: string): Promise<T> => pace(() => apiFetch<T>(path))
+type Pager = ReturnType<typeof pagerOf>
 
 async function fetchAllRows(table: ExportTable, page: Pager): Promise<Record<string, unknown>[]> {
   const allRows: Record<string, unknown>[] = []
@@ -121,11 +129,13 @@ async function fetchAllRich(page: Pager): Promise<{
 }
 
 /** The instance's attachment usage, 'off' when the server says attachments are off, or 'unreadable' when the read fails. */
-async function readAttachmentUsage(): Promise<{ usedBytes: number } | 'off' | 'unreadable'> {
+async function readAttachmentUsage(pace: Pace): Promise<{ usedBytes: number } | 'off' | 'unreadable'> {
   try {
-    const usage = await apiFetch<{ enabled: boolean; usedBytes: number }>('/attachments/usage')
+    const usage = await pace(() => apiFetch<{ enabled: boolean; usedBytes: number }>('/attachments/usage'))
     return usage?.enabled ? { usedBytes: usage.usedBytes } : 'off'
-  } catch {
+  } catch (err) {
+    // An overload that outlasted the retries is the database being busy, not attachments being unreadable.
+    if (isOverloaded(err)) throw err
     return 'unreadable'
   }
 }
@@ -142,14 +152,36 @@ function liveAttachments(rows: Record<string, unknown>[]): LiveAttachment[] {
   )
 }
 
-async function downloadAttachment(id: string): Promise<ArrayBuffer | null> {
+/** The file's bytes, or null when it cannot be had (gone, refused, or the network failed). An overloaded database throws instead, for the pacer to retry. */
+async function downloadAttachment(id: string, pace: Pace): Promise<ArrayBuffer | null> {
   try {
-    const res = await fetch(attachmentUrl(id), { credentials: 'include' })
-    if (!res.ok) return null
-    return await res.arrayBuffer()
-  } catch {
+    return await pace(async () => {
+      const res = await fetch(attachmentUrl(id), { credentials: 'include' })
+      if (res.status === 503 && await overloadedBody(res)) {
+        throw new ApiError(503, 'database_overloaded', undefined, { error: 'database_overloaded' }, retryAfterMsOf(res))
+      }
+      if (!res.ok) return null
+      return await res.arrayBuffer()
+    })
+  } catch (err) {
+    if (isOverloaded(err)) throw err
     return null
   }
+}
+
+/** Whether a 503's body is the API's `database_overloaded`. */
+async function overloadedBody(res: Response): Promise<boolean> {
+  try {
+    return ((await res.json()) as { error?: unknown } | null)?.error === 'database_overloaded'
+  } catch {
+    return false
+  }
+}
+
+/** The response's Retry-After as milliseconds, when it is a number of seconds (the form the API sends). */
+function retryAfterMsOf(res: Response): number | undefined {
+  const raw = res.headers?.get('Retry-After')
+  return raw != null && /^\d+$/.test(raw.trim()) ? parseInt(raw, 10) * 1000 : undefined
 }
 
 /**
@@ -229,7 +261,8 @@ export async function exportAllData(
 
   // What the pager is working on, so its wait notices name the right table.
   let current = { table: 'users', index: 0 }
-  const page = makePager(waitingSeconds => onProgress?.(current.table, current.index, totalSteps, waitingSeconds))
+  const pace = makePacer(waitingSeconds => onProgress?.(current.table, current.index, totalSteps, waitingSeconds))
+  const page = pagerOf(pace)
 
   for (let i = 0; i < EXPORT_TABLES.length; i++) {
     const table = EXPORT_TABLES[i]
@@ -249,9 +282,11 @@ export async function exportAllData(
   writeFile('billRollCalls', rich.votes)
 
   // Attached files, filed under the comment they belong to. Above the size limit, or with attachments off, none are fetched.
+  // The usage read and the downloads are paced like the pages, and their wait notices name this step.
+  current = { table: 'attachments', index: EXPORT_TABLES.length + 1 }
   onProgress?.('attachments', EXPORT_TABLES.length + 1, totalSteps)
   const outcome: AttachmentExportOutcome = { attachments: 'off', missing: [] }
-  const usage = options.attachmentsEnabled === true || options.attachmentsEnabled === 'unknown' ? await readAttachmentUsage() : 'off'
+  const usage = options.attachmentsEnabled === true || options.attachmentsEnabled === 'unknown' ? await readAttachmentUsage(pace) : 'off'
   if (usage === 'unreadable') {
     outcome.attachments = 'unchecked'
     folder.file('attachments/README.txt', uncheckedReadme())
@@ -275,7 +310,7 @@ export async function exportAllData(
       usedFolders.set(dir.toLowerCase(), commentId)
       const names = uniqueFileNames(list.map(a => a.name))
       for (let i = 0; i < list.length; i++) {
-        const bytes = await downloadAttachment(list[i].id)
+        const bytes = await downloadAttachment(list[i].id, pace)
         onProgress?.('attachments', EXPORT_TABLES.length + 1, totalSteps, undefined, `Attached files ${++done} of ${total}`)
         if (bytes === null) outcome.missing.push({ commentId, name: list[i].name })
         else folder.file(`attachments/${dir}/${names[i]}`, bytes)
