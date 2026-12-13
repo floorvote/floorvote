@@ -39,7 +39,7 @@ export async function loadViewSubscriptions(db: AppDb, userIds: readonly string[
 
 /**
  * What is new in one view in the digest's window: the activity on the bills of the groups the view shows, and the
- * bills that entered the instance in the window and meet its filter (a draft is left out of the latter, since
+ * bills that became new in the window (`view_new_at`, #1222) and meet its filter (a draft is left out of the latter, since
  * creating one is not a bill entering the view, though its activity is listed as the list would show it).
  *
  * `bf` is the view's stored query as the shared `parseBillFilter` read it (the function the bill list reads its
@@ -88,8 +88,8 @@ async function loadViewNews(
     .where(and(
       filter,
       eq(bills.isDraft, false),
-      sql`datetime(${bills.createdAt}) > datetime(${since})`,
-      sql`datetime(${bills.createdAt}) <= datetime(${now})`,
+      sql`datetime(${bills.viewNewAt}) > datetime(${since})`,
+      sql`datetime(${bills.viewNewAt}) <= datetime(${now})`,
     ))
     .all()
 
