@@ -97,6 +97,7 @@ export function billsFacetParams(filter: BillFilter): string {
  */
 export function billFilterForUrl(filter: BillFilter, defs: ReadonlyArray<CustomFieldNames> = []): BillFilter {
   const named = withCustomFieldKeys(filter, defs, 'slug')
+  // The `!== ''` keeps the value as it is when there is no search, since withBillFilter always builds a new one.
   return named.search.trim() === '' && named.search !== '' ? withBillFilter({ search: '' }, named) : named
 }
 

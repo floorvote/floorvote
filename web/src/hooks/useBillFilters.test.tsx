@@ -710,6 +710,22 @@ describe('useBillFilters holds one bill filter value', () => {
       expect(result.current.urlSearch).toBe('')
     })
 
+    it('writes nothing after the pause when the hook unmounts with a keystroke pending', () => {
+      const writes: string[] = []
+      const { result, unmount } = renderHook(() => {
+        const h = useHarness()
+        writes.push(h.urlSearch)
+        return h
+      }, { wrapper })
+      type(result, 'water')
+      const before = writes.length
+      unmount()
+      expect(() => pause()).not.toThrow()
+      expect(vi.getTimerCount()).toBe(0)
+      expect(writes.length).toBe(before)
+      expect(writes.some(w => w.includes('search='))).toBe(false)
+    })
+
     it('a search counts as an active filter once typed, before it reaches the URL', () => {
       const { result } = renderHook(useHarness, { wrapper })
       type(result, 'water')
