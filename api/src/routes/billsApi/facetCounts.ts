@@ -108,8 +108,8 @@ export type CountRow = { values: unknown[]; n: number; /** The `extras` of the r
 /**
  * The most values the current filter may bind for a statement to hold it twice (`freshOf`). The per-bill form
  * binds 2V + S values for a filter of V, where the scopes S are part of V (so S < V), and the custom field id
- * lists a statement adds come on top. Under match=any the cube's `hit` column holds the joined facts once more (up
- * to V of them, and it is left out above this limit), so a cube statement binds up to 3V: 25 keeps either under
+ * lists a statement adds come on top. Under match=any the cube's `hit` column holds the joined facts once more, up
+ * to V of them, and it is left out when V is above this limit, so a cube statement binds up to 3V: 25 keeps it under
  * D1's 100. A test sets it to 0 to run the list form.
  */
 export const freshForm = { perBillMax: 25 }

@@ -60,4 +60,52 @@ describe('the facets cube under match=any stays within the bound-value limit', (
       })
     })
   }
+
+  // The CTE form holds the whole filter twice (and the cube's rows test the narrowing values again), so a filter that is long
+  // through its narrowing values (many years picked) with a short joined pick is over the limit when the `hit` column rides
+  // along: the gate is on the whole filter's values, not the joined facts'.
+  describe('many years picked with a short pick, in the list form', () => {
+    beforeEach(() => { freshForm.perBillMax = 25; countStrategy.keysMax = 0 })
+    const years = Array.from({ length: 30 }, (_, i) => String(2000 + i))
+    const query: Array<[string, string]> = [...pick(11), ...years.map(y => ['year', y] as [string, string])]
+
+    it('answers 200, and each unpicked year\'s count is the list total for picking it', async () => {
+      const facets = await get('/facets', query)
+      expect(facets.status).toBe(200)
+      for (const year of ['2024', '2025', '2026']) {
+        const total = (await get('', [...query.filter(([k]) => k !== 'year'), ['year', year]])).body.pagination.total
+        expect(facets.body.year[year] ?? 0, `year ${year}`).toBe(total)
+      }
+    })
+  })
+
+  // One companion group split across two years, so the fallback's per-group counting is exercised.
+  describe('a companion group split across two years', () => {
+    beforeEach(async () => {
+      freshForm.perBillMax = 0; countStrategy.keysMax = 0
+      await clearDb()
+      token = await seedSession(await seedUser())
+      const db = getDb(env.DB)
+      const a = await seedBill({ id: 'g-a', billNumber: 'GA 1', session: '2025', yearStart: 2025, status: 'Passed' })
+      const b = await seedBill({ id: 'g-b', billNumber: 'GB 1', session: '2026', yearStart: 2026, status: 'Introduced' })
+      await seedBill({ id: 'solo', billNumber: 'SO 1', session: '2026', yearStart: 2026, status: 'Passed' })
+      await db.insert(billSubjects).values({ billId: b, subjectName: SUBJECTS[1], state: 'UT' })
+      const { bills } = await import('../../src/db/schema')
+      const { inArray } = await import('drizzle-orm')
+      await db.update(bills).set({ groupKey: 'grp-1' }).where(inArray(bills.id, [a, b])).run()
+    })
+
+    it('counts the group once under each year it has a bill meeting the joined facts, as the list totals', async () => {
+      const q = pick(30)
+      const facets = await get('/facets', [...q, ['year', '2026']])
+      expect(facets.status).toBe(200)
+      for (const year of ['2025', '2026']) {
+        const total = (await get('', [...q, ['year', year]])).body.pagination.total
+        expect(facets.body.year[year], `year ${year}`).toBe(total)
+      }
+      // 2025: the group (its Passed bill). 2026: the group (its subject bill) and the solo Passed bill.
+      expect(facets.body.year['2025']).toBe(1)
+      expect(facets.body.year['2026']).toBe(2)
+    })
+  })
 })

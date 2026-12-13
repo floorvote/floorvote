@@ -833,11 +833,12 @@ export function makeFacetContext(req: FacetRequest): FacetContext {
   const usesCube = FACETS.some(f => f.facet.cube === true && (req.selected ?? everyFacet)(f.filter))
   // Under OR with facts the operator joins, a narrowing dimension counts the bills that meet them with its value picked: the
   // cube counts them in a `hit` column, which holds those facts once more in each statement, beside the freshness test. That
-  // binds their values on top of the filter's own (twice in the per-bill form, a statement of its own in the list form), so
-  // it is kept to the number of values the per-bill form is (`freshForm.perBillMax`); a longer pick counts the narrowing
-  // dimension in a statement of its own, which holds the filter once (`narrowCount`).
+  // binds their values on top of the filter's own (the filter is held twice in either form of the freshness test), so it is
+  // kept to a whole filter of the number of values the per-bill form is (`freshForm.perBillMax`): a statement then binds
+  // at most about 3 of them. A longer filter, whatever makes it long, counts the narrowing dimension in a statement of its
+  // own, which holds the filter once (`narrowCount`).
   const joined = shiftFacets ? or(...parts.facts.filter(f => !f.narrows).map(f => f.condition(m)))! : undefined
-  const hit = joined && new SQLiteSyncDialect().sqlToQuery(joined).params.length <= freshForm.perBillMax ? joined : undefined
+  const hit = joined && new SQLiteSyncDialect().sqlToQuery(currentOnM!).params.length <= freshForm.perBillMax ? joined : undefined
   let cubeOnce: Promise<Cube> | undefined
   const cube = () => cubeOnce ??= countCube(db, {
     where: any ? composeFilter(parts, { facts: false, omit: CUBE_FACT_KEYS }) : composeFilter(parts, { omit: CUBE_FACT_KEYS }),
