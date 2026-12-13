@@ -1161,22 +1161,6 @@ export function BillList() {
               />
             </HoverTooltip>
           )}
-            <FilterToggle
-              label={filterDimensionLabel('unvoted')}
-              active={f.unvoted}
-              onToggle={() => f.setUnvoted(!f.unvoted)}
-              count={filterCounts.unvotedCount}
-            />
-          {isFilterDimensionVisible('unvoted', filterDimensionCtx) && (
-            <HoverTooltip text="Show only bills you haven't voted on">
-              <FilterToggle
-                label={filterDimensionLabel('unvoted')}
-                active={f.unvoted}
-                onToggle={() => f.setUnvoted(!f.unvoted)}
-                count={filterCounts.unvotedCount}
-              />
-            </HoverTooltip>
-          )}
           {isFilterDimensionVisible('drafts', filterDimensionCtx) && (
             <HoverTooltip text="Show only draft bills — pre-filed, not yet introduced">
               <FilterToggle
