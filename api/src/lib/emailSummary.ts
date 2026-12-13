@@ -13,7 +13,7 @@ import { escHtml } from './escHtml'
 
 const esc = escHtml
 
-// Inline styles, because Gmail and Outlook drop <style>. Top-level blocks keep a
+// Inline styles carry the layout; head <style> rules (the shell's narrow-screen query) are only a progressive enhancement, since some clients drop them. Top-level blocks keep a
 // 6px gap (trimmed from the last one); a nested list sits flush in its item.
 const P_STYLE = 'margin:0 0 6px 0;'
 const TOP_LIST_STYLE = 'margin:0 0 6px 18px;padding:0;'

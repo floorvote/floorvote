@@ -54,6 +54,13 @@ describe('card header: chips can drop below the badge on a narrow screen', () =>
     const html = open({ relevanceScore: null })
     expect(html).toMatch(/<td[^>]*class="fv-card-chips"/)
   })
+  it('renders the badge alone, with no empty chip cell, when there is no chip, priority, or score', () => {
+    const html = renderBillCardOpen({ model, billHref: 'https://x.test/RI/2026/HB1469', appUrl: 'https://x.test' })
+    expect(badgeSpans(html)).toHaveLength(1)
+    expect(html).toMatch(/<td[^>]*class="fv-card-badges"/)
+    expect(html).not.toContain('fv-card-chips')
+    expect(html).not.toContain('fv-card-chip-group')
+  })
   it('the shell carries a narrow-screen query that stacks the cells and left-aligns the chips', () => {
     const shell = renderEmailShell({ instanceName: 'Test Org', signalHtml: 's', bodyHtml: '', footerHtml: '' })
     const css = shell.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? ''
