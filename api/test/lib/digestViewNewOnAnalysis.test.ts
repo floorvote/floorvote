@@ -312,6 +312,29 @@ describe('view news through the processor', () => {
     expect(await numbersIn('v-all', W1, W2)).toEqual([])
   })
 
+  it('announces a bill analyzed before it matched once, when stored, though it keyword-matches later with no new analysis', async () => {
+    // A companion pulled in through its group is analyzed without matching. When it later matches with its text
+    // unchanged, the model doesn't run again and the match is recorded from the earlier analysis (priorMatchEvent).
+    await db().update(associationConfig).set({ value: JSON.stringify(['zoning']) }).where(eq(associationConfig.key, 'keywords'))
+    vi.mocked(processBill).mockResolvedValue(ANALYSIS as never)
+    await processCentralNotification({ tenantId: 'test-org', billId: BILL_ID, forceAI: true }, procEnv(), db())
+    const before = await stored()
+    expect(before.matchType).toBeNull()
+    expect(before.aiProcessedAt).not.toBeNull()
+    expect(processBill).toHaveBeenCalledTimes(1)
+
+    at(IN_2)
+    serve(centralBill({ updatedAt: '2026-01-12T12:00:00Z' }))
+    await processCentralNotification(NEW_MATCH, procEnv(), db())
+    const row = await stored()
+    expect(row.matchType).toBe('keyword')
+    expect(row.newMatchAt).not.toBeNull()
+    expect(processBill).toHaveBeenCalledTimes(1)
+
+    expect(await numbersIn('v-all', W0, W1)).toEqual(['HB 100'])
+    expect(await numbersIn('v-all', W1, W2)).toEqual([])
+  })
+
   it('announces a manually added bill once, when stored, though central later sends it as a keyword match', async () => {
     vi.mocked(processBill).mockResolvedValue(ANALYSIS as never)
     await processCentralNotification({ tenantId: 'test-org', billId: BILL_ID, matchType: 'manual' }, procEnv(), db())

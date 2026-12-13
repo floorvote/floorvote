@@ -11,11 +11,15 @@
 --
 -- The backfill keys each bill as the view news did before this column: a
 -- keyword match on new_match_at (NULL while it has no analysis), any other
--- bill on created_at. It writes only rows with no stamp, so running it again
--- changes nothing.
+-- bill on created_at. A keyword match permanently skipped never gets
+-- new_match_at, and the view news announced it when stored, so it takes
+-- created_at, or a later text would announce it again. It writes only rows
+-- with no stamp, so running it again changes nothing.
 ALTER TABLE bills ADD COLUMN view_new_at TEXT;
 
 UPDATE bills
-   SET view_new_at = CASE WHEN match_type = 'keyword' THEN new_match_at ELSE created_at END
+   SET view_new_at = CASE WHEN match_type = 'keyword'
+                          THEN COALESCE(new_match_at, CASE WHEN ai_skip_reason IS NOT NULL THEN created_at END)
+                          ELSE created_at END
  WHERE view_new_at IS NULL
-   AND (match_type IS NOT 'keyword' OR new_match_at IS NOT NULL);
+   AND (match_type IS NOT 'keyword' OR new_match_at IS NOT NULL OR ai_skip_reason IS NOT NULL);

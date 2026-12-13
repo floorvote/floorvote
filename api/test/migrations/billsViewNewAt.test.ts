@@ -1,17 +1,20 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { env } from 'cloudflare:test'
-import { resetDb, applyMigrations, parseMigration } from '../helpers'
+import { resetDb, applyMigrations, parseMigration, seedUser } from '../helpers'
+import { getDb } from '../../src/db/client'
+import { buildViewSections } from '../../src/lib/digestViews'
 import migration0132 from '../../migrations/0132_bills_view_new_at.sql?raw'
 
 // 0132 adds bills.view_new_at, when a bill became new in a saved view's digest (#1222), and backfills it as the
-// view news read it before: a keyword match's new_match_at (NULL while it has none), any other bill's created_at.
+// view news read it before: a keyword match's new_match_at (NULL while it has none, or created_at for one
+// permanently skipped, which that read announced when stored), any other bill's created_at.
 // Invented bills throughout.
 
-type Row = { id: string; match: 'keyword' | 'manual' | null; created: string; newMatch: string | null }
+type Row = { id: string; match: 'keyword' | 'manual' | null; created: string; newMatch: string | null; skip?: string }
 
 async function insert(r: Row) {
-  await env.DB.prepare(`INSERT INTO bills (id, bill_number, title, state, status, session, match_type, created_at, new_match_at)
-    VALUES (?, ?, 't', 'TX', 's', 's', ?, ?, ?)`).bind(r.id, r.id.toUpperCase(), r.match, r.created, r.newMatch).run()
+  await env.DB.prepare(`INSERT INTO bills (id, bill_number, title, state, status, session, match_type, created_at, new_match_at, ai_skip_reason)
+    VALUES (?, ?, 't', 'TX', 's', 's', ?, ?, ?, ?)`).bind(r.id, r.id.toUpperCase(), r.match, r.created, r.newMatch, r.skip ?? null).run()
 }
 async function viewNewAt(): Promise<Record<string, string | null>> {
   const { results } = await env.DB.prepare('SELECT id, view_new_at FROM bills ORDER BY id').all<{ id: string; view_new_at: string | null }>()
@@ -21,12 +24,15 @@ async function viewNewAt(): Promise<Record<string, string | null>> {
 const ROWS: Row[] = [
   { id: 'k-analyzed', match: 'keyword', created: '2026-03-01 10:00:00', newMatch: '2026-03-02 09:00:00' },
   { id: 'k-waiting', match: 'keyword', created: '2026-03-01 10:00:00', newMatch: null },
+  // Permanently skipped, so it never got new_match_at: the view news announced it when stored, and must not again.
+  { id: 'k-skipped', match: 'keyword', created: '2026-03-02 10:00:00', newMatch: null, skip: 'unreadable_document' },
   { id: 'manual', match: 'manual', created: '2026-03-03 10:00:00', newMatch: null },
   { id: 'manual-was-keyword', match: 'manual', created: '2026-03-04 10:00:00', newMatch: '2026-03-05 10:00:00' },
   { id: 'untracked', match: null, created: '2026-03-06 10:00:00', newMatch: null },
 ]
 const EXPECTED = {
   'k-analyzed': '2026-03-02 09:00:00',
+  'k-skipped': '2026-03-02 10:00:00',
   'k-waiting': null,
   'manual': '2026-03-03 10:00:00',
   'manual-was-keyword': '2026-03-04 10:00:00',
@@ -61,5 +67,18 @@ describe('migration 0132: bills.view_new_at', () => {
   it('leaves the old Worker\'s insert working, with no stamp', async () => {
     await insert({ id: 'old-worker', match: null, created: '2026-03-07 10:00:00', newMatch: null })
     expect((await viewNewAt())['old-worker']).toBeNull()
+  })
+
+  it('lists a backfilled skipped keyword bill in its stored window, and a waiting one in none, in a saved view', async () => {
+    const userId = await seedUser({ email: 'ada@example.com', role: 'member' })
+    await env.DB.prepare('INSERT INTO saved_views (id, name, query, slug, created_by, display_order) VALUES (?, ?, ?, ?, ?, 0)')
+      .bind('v-tx', 'Everything', 'state=TX', 'everything', userId).run()
+    await env.DB.prepare('INSERT INTO saved_view_subscriptions (user_id, view_id) VALUES (?, ?)').bind(userId, 'v-tx').run()
+    const listed = async (since: string, now: string) => {
+      const sections = await buildViewSections(getDb(env.DB), { userIds: [userId], since, now, shownKeys: () => new Set() })
+      return (sections.get(userId)?.[0]?.newBills ?? []).map(b => b.billId).sort()
+    }
+    expect(await listed('2026-03-02 00:00:00', '2026-03-03 00:00:00')).toEqual(['k-analyzed', 'k-skipped'])
+    expect(await listed('2026-03-03 00:00:00', '2030-01-01 00:00:00')).toEqual(['manual', 'manual-was-keyword', 'untracked'])
   })
 })
