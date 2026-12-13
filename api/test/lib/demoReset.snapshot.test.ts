@@ -15,7 +15,7 @@ import { DEMO_SEEDS } from '../../src/lib/demoSeeds'
 // deterministic across runs and across the refactor.
 const TABLES = [
   'users', 'roles', 'user_roles', 'custom_field_definitions', 'association_config',
-  'sessions', 'magic_links', 'official_positions', 'member_votes', 'comments',
+  'user_sessions', 'magic_links', 'official_positions', 'member_votes', 'comments',
   'notifications', 'comment_reactions', 'feed_events', 'bill_custom_field_values', 'notes',
   'calendar_events', 'team_events',
 ]

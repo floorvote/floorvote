@@ -58,7 +58,7 @@ exports[`a reset to the lake-michigan-2026-03 seed > matches the recorded snapsh
 {"id":"lm-cf-3","name":"Policy Concerns","type":"text","options":null,"display_order":3,"created_at":"<sql-now>","updated_at":"<sql-now>","slug":"policy-concerns","pinned":1,"multiple":0}
 {"id":"lm-cf-4","name":"Compliance Deadline","type":"date","options":null,"display_order":4,"created_at":"<sql-now>","updated_at":"<sql-now>","slug":"compliance-deadline","pinned":0,"multiple":0}
 {"id":"lm-cf-5","name":"Testimony Submitted","type":"binary","options":null,"display_order":5,"created_at":"<sql-now>","updated_at":"<sql-now>","slug":"testimony","pinned":0,"multiple":0}
-### sessions (15)
+### user_sessions (15)
 {"id":"demo-sess-demo-user","user_id":"demo-user","token_hash":"demo-token-demo-user","expires_at":"<sql-now>","last_active":"2026-03-06 06:00:00"}
 {"id":"demo-sess-lm-user-comms","user_id":"lm-user-comms","token_hash":"demo-token-lm-user-comms","expires_at":"<sql-now>","last_active":"2026-02-28 06:00:00"}
 {"id":"demo-sess-lm-user-data","user_id":"lm-user-data","token_hash":"demo-token-lm-user-data","expires_at":"<sql-now>","last_active":"2026-02-14 06:00:00"}

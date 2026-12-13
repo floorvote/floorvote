@@ -63,7 +63,7 @@ const MEANINGFUL_BILLS = sql`(
 )`
 
 // association_config is a key/value grab-bag that also holds internal caches
-// (sessions), operational counters (resend_*, last_digest_at), a secret feed
+// (userSessions), operational counters (resend_*, last_digest_at), a secret feed
 // token (calendar_feed_slug), and dead keys. The export emits only meaningful,
 // user-facing config — a whitelist so any future internal key is excluded by
 // default rather than silently leaking.

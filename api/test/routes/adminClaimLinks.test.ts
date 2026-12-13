@@ -220,7 +220,7 @@ describe('the claim links setting (admin API)', () => {
 
     it('keeps the record when the admin is later removed, without naming a person', async () => {
       await put(adminCookie, { enabled: false })
-      await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(adminId).run()
+      await env.DB.prepare('DELETE FROM user_sessions WHERE user_id = ?').bind(adminId).run()
       await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(adminId).run()
       const body = await config(ownerCookie)
       expect(body.claim_links_enabled).toBe(false)

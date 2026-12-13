@@ -228,7 +228,7 @@ describe('who changed each AI setting (admin API)', () => {
     it('keeps the time and names no one when the admin who made the change was removed', async () => {
       at('2026-10-20T14:05:09Z')
       await put(adminCookie, { ai_context: 'Custom.' })
-      await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(adminId).run()
+      await env.DB.prepare('DELETE FROM user_sessions WHERE user_id = ?').bind(adminId).run()
       await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(adminId).run()
       const res = await app.request('/api/admin/config', { headers: { Cookie: ownerCookie } }, env)
       expect(res.status).toBe(200)

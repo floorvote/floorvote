@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { env, SELF } from 'cloudflare:test'
-import { resetDb, applyMigrations, seedSession, seedComment, seedRole } from '../helpers'
+import { resetDb, applyMigrations, seedLegacySession, seedComment, seedRole } from '../helpers'
 
 type NotificationRow = {
   id: string
@@ -55,7 +55,7 @@ describe('migration 0085_notifications', () => {
     await resetDb()
     await applyMigrations({ before: '0085' })
     janeId = await seedUser({ name: 'Jane', email: 'jane@example.com' })
-    janeCookie = `session=${await seedSession(janeId)}`
+    janeCookie = `session=${await seedLegacySession(janeId)}`
     bobId = await seedUser({ name: 'Bob', email: 'bob@example.com' })
     // Raw SQL: seedBill writes every column the app's schema names, and later
     // migrations add bills columns a pre-0085 database doesn't have.
@@ -121,7 +121,7 @@ describe('migration 0085_notifications', () => {
   it('keeps each member\'s mentions their own', async () => {
     const comment = await seedComment(billId, bobId, '<p>both</p>')
     const caraId = await seedUser({ name: 'Cara', email: 'cara@example.com' })
-    const caraCookie = `session=${await seedSession(caraId)}`
+    const caraCookie = `session=${await seedLegacySession(caraId)}`
     await oldMention('m-jane', comment, janeId, 'user', janeId, '2026-01-01 09:00:00', '2026-01-01 10:00:00')
     await oldMention('m-cara', comment, caraId, 'user', caraId, '2026-01-01 09:00:00', null)
 

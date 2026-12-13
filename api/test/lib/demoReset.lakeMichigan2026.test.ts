@@ -69,7 +69,7 @@ describe('a reset to the lake-michigan-2026-03 seed', () => {
       ['comments', 'created_at'], ['member_votes', 'created_at'], ['member_votes', 'updated_at'],
       ['official_positions', 'created_at'], ['official_positions', 'updated_at'], ['comment_reactions', 'created_at'],
       ['notifications', 'created_at'], ['feed_events', 'created_at'], ['team_events', 'created_at'],
-      ['bill_custom_field_values', 'updated_at'], ['notes', 'created_at'], ['users', 'created_at'], ['sessions', 'last_active'],
+      ['bill_custom_field_values', 'updated_at'], ['notes', 'created_at'], ['users', 'created_at'], ['user_sessions', 'last_active'],
     ]
     // Team rows on the date itself carry working-hour minutes, so "after the date" is after its end (06:00 UTC to 06:00 UTC, Chicago standard time).
     const dateEnd = new Date(Date.parse(`${SEED_DATE_START.replace(' ', 'T')}Z`) + 86400_000).toISOString().slice(0, 19).replace('T', ' ')
@@ -104,10 +104,10 @@ describe('a reset to the lake-michigan-2026-03 seed', () => {
     // The real clock on purpose: session and link expiry, column defaults, and the demo's now (the feed's seen mark).
     const SQL_CLOCK = new Set([
       'users.last_active', 'users.last_seen_feed', 'roles.created_at', 'custom_field_definitions.created_at',
-      'custom_field_definitions.updated_at', 'sessions.expires_at', 'magic_links.expires_at', 'calendar_events.created_at', 'calendar_events.updated_at', 'saved_views.created_at', 'saved_views.updated_at',
+      'custom_field_definitions.updated_at', 'user_sessions.expires_at', 'magic_links.expires_at', 'calendar_events.created_at', 'calendar_events.updated_at', 'saved_views.created_at', 'saved_views.updated_at',
     ])
     const tables = [
-      'users', 'roles', 'user_roles', 'custom_field_definitions', 'sessions', 'magic_links', 'official_positions',
+      'users', 'roles', 'user_roles', 'custom_field_definitions', 'user_sessions', 'magic_links', 'official_positions',
       'member_votes', 'comments', 'notifications', 'comment_reactions', 'feed_events', 'bill_custom_field_values', 'notes',
       'calendar_events', 'team_events', 'saved_views',
     ]

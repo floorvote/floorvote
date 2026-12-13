@@ -192,7 +192,7 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
   const seedUserIds = seed.users.map((u) => u.id)
   const placeholders = placeholdersFor(seedUserIds)
   await batch([
-    db.prepare(`DELETE FROM sessions WHERE user_id NOT IN (${placeholders})`).bind(...seedUserIds),
+    db.prepare(`DELETE FROM user_sessions WHERE user_id NOT IN (${placeholders})`).bind(...seedUserIds),
     db.prepare(`DELETE FROM users WHERE id NOT IN (${placeholders})`).bind(...seedUserIds),
   ])
 
@@ -200,13 +200,13 @@ export async function runDemoReset(db: D1Database, seed: DemoSeed): Promise<void
   // The sidebar member count and the @everyone/@role mention lists only count
   // users that have a session row (the "exclude invite-pending users" rule in
   // stats.ts / users.ts), and the admin dashboard's active_members_7d/_30d are
-  // derived from sessions.last_active. Demo personas never sign in via magic
+  // derived from user_sessions.last_active. Demo personas never sign in via magic
   // link, so without these rows the app reports "1 member" despite the full
   // seeded roster. The seed's staggered lastActiveDaysAgo values give a
   // realistic active curve.
   const sessionExpires = new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 19).replace('T', ' ')
   await batch(seed.users.map((u) =>
-    db.prepare(`INSERT OR REPLACE INTO sessions (id, user_id, token_hash, expires_at, last_active) VALUES (?, ?, ?, ?, ?)`)
+    db.prepare(`INSERT OR REPLACE INTO user_sessions (id, user_id, token_hash, expires_at, last_active) VALUES (?, ?, ?, ?, ?)`)
       .bind(`demo-sess-${u.id}`, u.id, `demo-token-${u.id}`, sessionExpires, daysAgo(u.lastActiveDaysAgo)),
   ))
 

@@ -66,13 +66,13 @@ export async function computeEngagementStats(db: DB): Promise<EngagementStats> {
     oldestStalled,
   ] = await Promise.all([
     db.select({ n: sql<number>`COUNT(*)` }).from(schema.users).get(),
-    db.select({ n: sql<number>`COUNT(DISTINCT ${schema.sessions.userId})` })
-      .from(schema.sessions)
-      .where(gt(schema.sessions.lastActive, sevenDaysAgo))
+    db.select({ n: sql<number>`COUNT(DISTINCT ${schema.userSessions.userId})` })
+      .from(schema.userSessions)
+      .where(gt(schema.userSessions.lastActive, sevenDaysAgo))
       .get(),
-    db.select({ n: sql<number>`COUNT(DISTINCT ${schema.sessions.userId})` })
-      .from(schema.sessions)
-      .where(gt(schema.sessions.lastActive, thirtyDaysAgo))
+    db.select({ n: sql<number>`COUNT(DISTINCT ${schema.userSessions.userId})` })
+      .from(schema.userSessions)
+      .where(gt(schema.userSessions.lastActive, thirtyDaysAgo))
       .get(),
     db.select({ n: sql<number>`COUNT(*)` }).from(schema.memberVotes).get(),
     db.select({ n: sql<number>`COUNT(*)` })
@@ -181,10 +181,10 @@ export async function computeExcludedEngagementStats(
   const [members, active7, active30, votes, comments, reactions] = await Promise.all([
     db.select({ n: sql<number>`COUNT(*)` }).from(schema.users)
       .where(notInArray(schema.users.id, excludedUserIds)).get(),
-    db.select({ n: sql<number>`COUNT(DISTINCT ${schema.sessions.userId})` }).from(schema.sessions)
-      .where(and(gt(schema.sessions.lastActive, sevenDaysAgo), notInArray(schema.sessions.userId, excludedUserIds))).get(),
-    db.select({ n: sql<number>`COUNT(DISTINCT ${schema.sessions.userId})` }).from(schema.sessions)
-      .where(and(gt(schema.sessions.lastActive, thirtyDaysAgo), notInArray(schema.sessions.userId, excludedUserIds))).get(),
+    db.select({ n: sql<number>`COUNT(DISTINCT ${schema.userSessions.userId})` }).from(schema.userSessions)
+      .where(and(gt(schema.userSessions.lastActive, sevenDaysAgo), notInArray(schema.userSessions.userId, excludedUserIds))).get(),
+    db.select({ n: sql<number>`COUNT(DISTINCT ${schema.userSessions.userId})` }).from(schema.userSessions)
+      .where(and(gt(schema.userSessions.lastActive, thirtyDaysAgo), notInArray(schema.userSessions.userId, excludedUserIds))).get(),
     db.select({ n: sql<number>`COUNT(*)` }).from(schema.memberVotes)
       .where(notInArray(schema.memberVotes.userId, excludedUserIds)).get(),
     db.select({ n: sql<number>`COUNT(*)` }).from(schema.comments)

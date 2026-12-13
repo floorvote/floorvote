@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import { eq, and, isNull, gt, sql } from 'drizzle-orm'
 import { getDb } from '../db/client'
-import { users, sessions, magicLinks, termsAcceptances } from '../db/schema'
+import { users, userSessions, magicLinks, termsAcceptances } from '../db/schema'
 import { nowDb } from '../lib/dbTime'
 import { dbTsToEpoch } from '../../../shared/time'
 import { generateToken, hashToken } from '../lib/crypto'
@@ -64,7 +64,7 @@ authRoutes.post('/demo-login', async (c) => {
   // Hand out the ONE shared demo session rather than minting a row per call.
   // This endpoint is on the visitor entry path — web/src/pages/Login.tsx
   // auto-posts it whenever demoMode is true and the visit isn't manual — so a
-  // fresh `sessions` row per request is the same unbounded growth from bot
+  // fresh `user_sessions` row per request is the same unbounded growth from bot
   // traffic that ensureDemoSession was written to stop (see demoSession.ts).
   // Idempotent, and it now hands out the same session the HTML auto-login
   // middleware does instead of a second, divergent one.
@@ -261,7 +261,7 @@ authRoutes.post('/verify', async (c) => {
   const sessionToken = await generateToken()
   const sessionHash = await hashToken(sessionToken)
   const expiresInstant = new Date(Date.now() + SESSION_DURATION_MS)
-  await db.insert(sessions).values({
+  await db.insert(userSessions).values({
     id: crypto.randomUUID(),
     userId,
     tokenHash: sessionHash,
@@ -405,7 +405,7 @@ authRoutes.get('/me', async (c) => {
           const sessionToken = await generateToken()
           const sessionHash = await hashToken(sessionToken)
           const expiresInstant = new Date(Date.now() + SESSION_DURATION_MS)
-          await db.insert(sessions).values({
+          await db.insert(userSessions).values({
             id: crypto.randomUUID(),
             userId: localUser!.id,
             tokenHash: sessionHash,
@@ -448,8 +448,8 @@ authRoutes.get('/me', async (c) => {
 
   const sessionWithUser = await db
     .select({
-      sessionId: sessions.id,
-      sessionExpiry: sessions.expiresAt,
+      sessionId: userSessions.id,
+      sessionExpiry: userSessions.expiresAt,
       userId: users.id,
       email: users.email,
       name: users.name,
@@ -464,9 +464,9 @@ authRoutes.get('/me', async (c) => {
       lastSeenFeed: users.lastSeenFeed,
       lastActive: users.lastActive,
     })
-    .from(sessions)
-    .innerJoin(users, eq(sessions.userId, users.id))
-    .where(eq(sessions.tokenHash, tokenHash))
+    .from(userSessions)
+    .innerJoin(users, eq(userSessions.userId, users.id))
+    .where(eq(userSessions.tokenHash, tokenHash))
     .get()
 
   if (!sessionWithUser) return c.json({ error: 'Not authenticated' }, 401)
@@ -485,12 +485,12 @@ authRoutes.get('/me', async (c) => {
 
   const newExpiryInstant = new Date(Date.now() + SESSION_DURATION_MS)
   await db
-    .update(sessions)
+    .update(userSessions)
     .set({ expiresAt: expiryDb(SESSION_DURATION_MS), lastActive: nowDb() })
-    .where(eq(sessions.id, sessionWithUser.sessionId))
+    .where(eq(userSessions.id, sessionWithUser.sessionId))
 
   // Debounce: only write users.last_active when it's missing or stale (>5 min).
-  // The sessions update above (expiresAt + its own last_active) always runs.
+  // The user_sessions update above (expiresAt + its own last_active) always runs.
   if (
     !sessionWithUser.lastActive ||
     dbTsToEpoch(sessionWithUser.lastActive) < Date.now() - LASTACTIVE_DEBOUNCE_MS
@@ -578,12 +578,12 @@ authRoutes.post('/logout', async (c) => {
   if (rawToken) {
     const db = getDb(c.env.DB)
     const tokenHash = await hashToken(rawToken)
-    const session = await db.select({ userId: sessions.userId }).from(sessions).where(eq(sessions.tokenHash, tokenHash)).get()
+    const session = await db.select({ userId: userSessions.userId }).from(userSessions).where(eq(userSessions.tokenHash, tokenHash)).get()
     if (session) {
       const u = await db.select({ email: users.email }).from(users).where(eq(users.id, session.userId)).get()
       await recordAuthEvent(db, { event: 'logout', email: u?.email ?? 'unknown', userId: session.userId, ...authReqContext(c) })
     }
-    await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash))
+    await db.delete(userSessions).where(eq(userSessions.tokenHash, tokenHash))
   }
   deleteCookie(c, 'session', { path: '/', httpOnly: true, secure: true, sameSite: 'Lax' })
   forgetInstance(c)

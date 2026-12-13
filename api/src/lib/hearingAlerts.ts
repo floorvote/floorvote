@@ -1,5 +1,5 @@
 import { and, eq, exists, inArray, ne, sql } from 'drizzle-orm'
-import { associationConfig, bills, bodyEventChanges, calendarEventBills, calendarEvents, feedEvents, sessions, users } from '../db/schema'
+import { associationConfig, bills, bodyEventChanges, calendarEventBills, calendarEvents, feedEvents, userSessions, users } from '../db/schema'
 import { prioritizedBillEntry, billEntryGroupKey } from './calendarVisibility'
 import { groupHasPriority } from './teamFields'
 import { notificationEmailsEnabled } from './notificationEmails'
@@ -190,7 +190,7 @@ export async function runHearingAlerts(env: Env, db: AppDb, opts: { now?: Date }
   const recipients = await db.select({ id: users.id, email: users.email }).from(users)
     .where(and(
       eq(users.emailWeekAheadEnabled, 1),
-      exists(db.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, users.id))),
+      exists(db.select({ id: userSessions.id }).from(userSessions).where(eq(userSessions.userId, users.id))),
     )).all()
 
   // Each recipient's window starts at the cursor, or earlier for one still pending.

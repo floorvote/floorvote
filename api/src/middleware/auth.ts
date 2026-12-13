@@ -2,7 +2,7 @@ import { createMiddleware } from 'hono/factory'
 import { getCookie } from 'hono/cookie'
 import { eq, sql, getTableColumns } from 'drizzle-orm'
 import { getDb } from '../db/client'
-import { sessions, users } from '../db/schema'
+import { userSessions, users } from '../db/schema'
 import { hashToken } from '../lib/crypto'
 import { isTermsExempt } from '../lib/termsAcceptance'
 import { isSuperadminRequest } from '../lib/superadminRequest'
@@ -54,8 +54,8 @@ export const requireAuth = createMiddleware<{
 
   const session = await db
     .select()
-    .from(sessions)
-    .where(eq(sessions.tokenHash, tokenHash))
+    .from(userSessions)
+    .where(eq(userSessions.tokenHash, tokenHash))
     .get()
 
   if (!session) return c.json({ error: 'Not authenticated' }, 401)
@@ -66,7 +66,7 @@ export const requireAuth = createMiddleware<{
   const expiryMs = dbTsToEpoch(session.expiresAt)
   if (isNaN(expiryMs) || expiryMs < Date.now()) {
     // Clean up the expired session row
-    await db.delete(sessions).where(eq(sessions.id, session.id))
+    await db.delete(userSessions).where(eq(userSessions.id, session.id))
     return c.json({ error: 'Not authenticated' }, 401)
   }
 

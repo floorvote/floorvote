@@ -15,7 +15,7 @@ const toDb = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace('T'
 
 // Tables that carry timestamps the reset derives from a seed offset.
 const TABLES = [
-  'users', 'sessions', 'magic_links', 'official_positions', 'member_votes', 'comments',
+  'users', 'user_sessions', 'magic_links', 'official_positions', 'member_votes', 'comments',
   'notifications', 'comment_reactions', 'feed_events', 'bill_custom_field_values', 'notes',
   'calendar_events', 'team_events',
 ]
@@ -23,7 +23,7 @@ const TABLES = [
 // Columns that are the real clock on purpose: expiry of a session or link, a column default
 // (no JS clock reaches it), and the reset's own bookkeeping.
 const REAL_CLOCK = new Set([
-  'sessions.expires_at', 'magic_links.expires_at', 'users.last_active', 'users.last_seen_feed',
+  'user_sessions.expires_at', 'magic_links.expires_at', 'users.last_active', 'users.last_seen_feed',
   'calendar_events.created_at', 'calendar_events.updated_at',
 ])
 

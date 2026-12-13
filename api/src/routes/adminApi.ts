@@ -5,7 +5,7 @@ import { requireAuth, requireAdmin, requireOwner } from '../middleware/auth'
 import { getDb } from '../db/client'
 import { hasLoggedInSelect } from '../lib/loginHistory'
 import { pendingInviteBounces } from '../lib/inviteBounces'
-import { users, sessions, magicLinks, associationConfig, bills, comments, commentReactions, memberVotes, notes, feedEvents, officialPositions, roles, userRoles, authEvents } from '../db/schema'
+import { users, userSessions, magicLinks, associationConfig, bills, comments, commentReactions, memberVotes, notes, feedEvents, officialPositions, roles, userRoles, authEvents } from '../db/schema'
 import { generateToken, hashToken } from '../lib/crypto'
 import { sendSignInLinkLogged } from '../lib/signInLink'
 import { notificationEmailsEnabled, readWeekAheadDay, digestDayForNewPeople } from '../lib/notificationEmails'
@@ -519,7 +519,7 @@ adminApiRouter.patch('/members/:id', async (c) => {
     // Invalidate sessions when role or deactivation changes so it takes effect immediately.
     // Skip for canVote-only updates — no need to boot the user for that.
     if (updates.role !== undefined || updates.deactivatedAt !== undefined) {
-      await db.delete(sessions).where(eq(sessions.userId, targetId))
+      await db.delete(userSessions).where(eq(userSessions.userId, targetId))
     }
   }
 
@@ -575,7 +575,7 @@ adminApiRouter.delete('/members/:id', async (c) => {
 
   // Delete all user-owned rows atomically
   await db.batch([
-    db.delete(sessions).where(eq(sessions.userId, targetId)),
+    db.delete(userSessions).where(eq(userSessions.userId, targetId)),
     db.delete(magicLinks).where(eq(magicLinks.userId, targetId)),
     db.delete(comments).where(eq(comments.userId, targetId)),
     db.delete(memberVotes).where(eq(memberVotes.userId, targetId)),

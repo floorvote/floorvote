@@ -13,3 +13,10 @@ If Congress syncs from GovInfo, every Congress bill now gets a full ingest wheth
 - **A given-up bill leaves the States page's waiting count.** A moved bill whose first ingest failed three times is no longer counted as waiting, so the count can reach zero.
 - **A cutover of another state paces its untracked bills too.** Moving Maryland, Virginia, or DC to its own provider used to queue every untracked moved bill's first ingest in the cutover's first pass. They now take their turn from the provider's per-pass budget (500 for Maryland and Virginia, 200 for DC), and each gets a status stub while it waits. Tracked bills are still queued at once.
 - **More storage.** Central's D1 grows by about 45 to 90 MB, and its R2 by about 2.6 to 5.8 GB of bill PDFs, for the 119th Congress. Each instance covering Congress grows too, by roughly 30 MB: an estimate scaled from the 12 to 15 MB measured for about 9,500 fully ingested bills (#831). GovInfo spends no LegiScan calls.
+
+## The tenant login table is now `user_sessions`
+
+Migration 0130 renames each tenant's login table from `sessions` to `user_sessions`, so a bare `sessions` can only mean legislative sessions. Every row and index is kept, and nobody is signed out. `deploy.sh` applies the migration before the new Worker is live, so signed-in requests may fail for about a minute during a deploy.
+
+- **Rolling the Worker back past this release breaks sign-in.** The older Worker reads `sessions`, so every signed-in request fails until you roll forward again or run `ALTER TABLE user_sessions RENAME TO sessions`.
+- **Forks that query the table themselves** must change `sessions` to `user_sessions` in their own queries and migrations. Central's `sessions` table (legislative sessions) keeps its name.

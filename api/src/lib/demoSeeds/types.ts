@@ -17,7 +17,7 @@ export type DemoSeedUser = {
   title: string
   createdDaysAgo: number
   canVote: boolean
-  /** Drives sessions.last_active and magic_links.used_at, which the sidebar
+  /** Drives user_sessions.last_active and magic_links.used_at, which the sidebar
    *  member count and the admin active-member stats both read. */
   lastActiveDaysAgo: number
 }

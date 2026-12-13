@@ -1,7 +1,7 @@
 import { and, eq, ne, isNull, isNotNull, gte, lt, exists, or, sql } from 'drizzle-orm'
 import type { JobSkipped } from './jobAlert'
 import { alias } from 'drizzle-orm/sqlite-core'
-import { calendarEvents, calendarEventBills, bills, users, sessions, associationConfig } from '../db/schema'
+import { calendarEvents, calendarEventBills, bills, users, userSessions, associationConfig } from '../db/schema'
 import { renderWeekAheadEmail, capBodyEvents, fitToBudget, type WeekAheadEvent, type WeekAheadDay } from './weekAheadEmail'
 import { senderFor, unsubscribeHeaders } from './email'
 import { nowDb } from './dbTime'
@@ -200,7 +200,7 @@ export async function runWeekAhead(env: Env, db: AppDb): Promise<JobSkipped | un
   const recipients = await db.select({ email: users.email }).from(users)
     .where(and(
       eq(users.emailWeekAheadEnabled, 1),
-      exists(db.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, users.id))),
+      exists(db.select({ id: userSessions.id }).from(userSessions).where(eq(userSessions.userId, users.id))),
     )).all()
   if (recipients.length === 0) { await stampLastWeekAhead(db, nowDb()); return }
 

@@ -1,5 +1,5 @@
 import { and, eq, gt, inArray, exists, sql } from 'drizzle-orm'
-import { feedEvents, bills, users, sessions, associationConfig } from '../db/schema'
+import { feedEvents, bills, users, userSessions, associationConfig } from '../db/schema'
 import { renderDigestEmail, digestSubject, digestCadence, digestCardKey, countUpdatedBills, countNewMatches, countViewBills, type DigestEvent, type DigestSettingsAnchor, type NewMatchDigestItem, type ViewDigestSection } from './digestEmail'
 import { buildViewSections, DIGEST_CATEGORIES } from './digestViews'
 import { senderFor, unsubscribeHeaders } from './email'
@@ -42,7 +42,7 @@ export async function runDigest(
       id: users.id, email: users.email, role: users.role, matchesEnabled: users.emailDigestMatchesEnabled, priorityEnabled: users.emailDigestEnabled,
       weeklyDay: users.emailDigestWeeklyDay,
     }).from(users)
-    .where(exists(db.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, users.id))))
+    .where(exists(db.select({ id: userSessions.id }).from(userSessions).where(eq(userSessions.userId, users.id))))
     .all()
 
   // The daily digest goes every run, and today's weekday's weekly one with it. A send-now run sends every weekday's.

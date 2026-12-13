@@ -51,7 +51,7 @@ describe('runDemoReset with the lake-michigan seed', () => {
     // One session and one used magic link per persona (Step 3b/3c of demoReset.ts) —
     // without these the sidebar member count and active-member stats read as empty
     // despite the full seeded roster.
-    expect(await count('sessions')).toBe(seed.users.length)
+    expect(await count('user_sessions')).toBe(seed.users.length)
     expect(await count('magic_links')).toBe(seed.users.length)
   })
 

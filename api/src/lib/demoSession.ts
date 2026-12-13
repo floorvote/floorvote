@@ -4,7 +4,7 @@ import { hashToken } from './crypto'
  * Shared demo session — prevents write amplification.
  *
  * When DEMO_MODE=true the auto-login middleware (api/src/index.ts) logs every
- * visitor in as `demo-user`. It previously minted a BRAND-NEW `sessions` row on
+ * visitor in as `demo-user`. It previously minted a BRAND-NEW `user_sessions` row on
  * every cookieless (or stale-cookie) request, each with a 30-day expiry. Because
  * demo HTML is served `no-store` (so the edge can't absorb it), every crawler /
  * bot hit ran the Worker and inserted another row — unbounded growth between
@@ -51,7 +51,7 @@ export function demoSessionCookie(token: string = DEMO_SESSION_TOKEN): string {
 export async function ensureDemoSession(db: D1Database): Promise<string> {
   const tokenHash = await hashToken(DEMO_SESSION_TOKEN)
   await db
-    .prepare('INSERT OR IGNORE INTO sessions (id, user_id, token_hash, expires_at) VALUES (?, ?, ?, ?)')
+    .prepare('INSERT OR IGNORE INTO user_sessions (id, user_id, token_hash, expires_at) VALUES (?, ?, ?, ?)')
     .bind(DEMO_SESSION_ID, 'demo-user', tokenHash, DEMO_SESSION_EXPIRES_DB)
     .run()
   return DEMO_SESSION_TOKEN

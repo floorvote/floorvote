@@ -253,7 +253,7 @@ describe('editing a comment re-notifies only newly mentioned people', () => {
       const before = await mentionRows(commentId)
       expect(before.map(r => r.userId).sort()).toEqual([ids.jane, ids.bob, ids.cara].sort())
 
-      await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(ids.cara).run()
+      await env.DB.prepare('DELETE FROM user_sessions WHERE user_id = ?').bind(ids.cara).run()
       await makeMember('Dana')
       await edit(commentId, `<p>Heads-up ${everyone}</p>`)
 

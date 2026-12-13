@@ -5,7 +5,7 @@ import { app } from '../../src/index'
 import { clearDb, seedUser, seedSession, seedMagicLink } from '../helpers'
 import { fakeBinding, stubResend } from '../../../shared/emailTestKit'
 import { getDb } from '../../src/db/client'
-import { users, sessions, authEvents, emailChanges, emailChangeReports, emailSendStats } from '../../src/db/schema'
+import { users, userSessions, authEvents, emailChanges, emailChangeReports, emailSendStats } from '../../src/db/schema'
 import { _resetSuperadminAllowlistCache } from '../../src/lib/superadminCentral'
 import { hashToken } from '../../src/lib/crypto'
 import { issueNotMeToken, reportNotMe } from '../../src/lib/emailChangeReport'
@@ -78,7 +78,7 @@ async function eventsFor(id: string) {
   return getDb(env.DB).select().from(authEvents).where(eq(authEvents.userId, id)).all()
 }
 async function sessionCount(userId: string) {
-  return (await getDb(env.DB).select().from(sessions).where(eq(sessions.userId, userId)).all()).length
+  return (await getDb(env.DB).select().from(userSessions).where(eq(userSessions.userId, userId)).all()).length
 }
 const reportRows = () => getDb(env.DB).select().from(emailChangeReports).all()
 const alerts = () => sent.filter(m => m.subject.includes("didn't change their sign-in email"))

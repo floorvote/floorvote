@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { env } from 'cloudflare:test'
-import { resetDb, applyMigrations, seedSession } from '../helpers'
+import { resetDb, applyMigrations } from '../helpers'
 
 // Migration 0128 finishes the rename of users.subtitle to users.title (#539,
 // #564). 0105 added `title` and copied every `subtitle` into it, and 0120
@@ -67,14 +67,15 @@ describe('migration 0128_drop_users_subtitle', () => {
     await applyMigrations({ before: '0128' })
     await env.DB.prepare('INSERT INTO users (id, email, name, role, title, subtitle, can_vote) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .bind('u1', 'u1@example.com', 'Una', 'admin', 'Town Clerk', 'Town Clerk', 0).run()
-    await seedSession('u1')
+    // Before 0130 the login table is still called sessions.
+    await env.DB.prepare("INSERT INTO sessions (id, user_id, token_hash, expires_at) VALUES ('s1', 'u1', 'hash-u1', '2999-01-01')").run()
     const otherColumns = (await columns()).filter(c => c !== 'subtitle').join(', ')
     const before = await env.DB.prepare(`SELECT ${otherColumns} FROM users WHERE id = ?`).bind('u1').first()
 
     await applyMigrations()
 
     expect(await env.DB.prepare(`SELECT ${otherColumns} FROM users WHERE id = ?`).bind('u1').first()).toEqual(before)
-    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?').bind('u1').first()).toEqual({ n: 1 })
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM user_sessions WHERE user_id = ?').bind('u1').first()).toEqual({ n: 1 })
   })
 
   it('refuses a write that still names subtitle, so a stray old query fails loudly instead of writing nowhere', async () => {

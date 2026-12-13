@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import type { AppDb, Env } from '../types'
-import { users, sessions, emailChanges, emailChangeReports, authEvents } from '../db/schema'
+import { users, userSessions, emailChanges, emailChangeReports, authEvents } from '../db/schema'
 import { generateToken, hashToken } from './crypto'
 import { recordAuthEvent } from './authEvents'
 import { senderFor, resolveAssocName } from './email'
@@ -131,7 +131,7 @@ export async function reportNotMe(
   // and its own row is missing from `spent`, so it alerts nobody.
   const live = sql`EXISTS (SELECT 1 FROM email_change_reports WHERE id = ${row.id} AND datetime(expires_at) > datetime('now'))`
   const [, cancelled, spent] = await db.batch([
-    db.delete(sessions).where(and(eq(sessions.userId, row.userId), live)),
+    db.delete(userSessions).where(and(eq(userSessions.userId, row.userId), live)),
     db.delete(emailChanges).where(and(
       eq(emailChanges.userId, row.userId),
       // Only a change this mailbox was told about, and only one the member asked for.

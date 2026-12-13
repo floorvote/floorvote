@@ -24,7 +24,7 @@ export const users = sqliteTable('users', {
   lastSeenFeed: text('last_seen_feed'),
 })
 
-export const sessions = sqliteTable('sessions', {
+export const userSessions = sqliteTable('user_sessions', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull(),
   tokenHash: text('token_hash').notNull().unique(),

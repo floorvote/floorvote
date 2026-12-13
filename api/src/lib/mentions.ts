@@ -1,5 +1,5 @@
 import { getDb } from '../db/client'
-import { notifications, type MentionNotificationData, userRoles, users, bills, roles, sessions, comments } from '../db/schema'
+import { notifications, type MentionNotificationData, userRoles, users, bills, roles, userSessions, comments } from '../db/schema'
 import { writeNotifications, mentionData } from './notifications'
 import { demoCreatedAt } from './demoClock'
 import { chunk, D1_MAX_PARAMS } from './chunk'
@@ -240,7 +240,7 @@ async function resolveMentionTargets(
       db.select({ roleId: userRoles.roleId, userId: userRoles.userId })
         .from(userRoles)
         .innerJoin(users, eq(userRoles.userId, users.id))
-        .where(and(inArray(userRoles.roleId, roleIds), exists(db.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, users.id)))))
+        .where(and(inArray(userRoles.roleId, roleIds), exists(db.select({ id: userSessions.id }).from(userSessions).where(eq(userSessions.userId, users.id)))))
         .all(),
     ])
 
@@ -264,7 +264,7 @@ async function resolveMentionTargets(
       .where(and(
         inArray(users.role, ['admin', 'owner']),
         activeUser,
-        exists(db.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, users.id))),
+        exists(db.select({ id: userSessions.id }).from(userSessions).where(eq(userSessions.userId, users.id))),
       ))
       .all()
     for (const a of adminRows) {
@@ -277,7 +277,7 @@ async function resolveMentionTargets(
   const hasEveryone = mentions.some(m => m.type === 'everyone')
   if (hasEveryone && (authorRole === 'admin' || authorRole === 'owner')) {
     const allUsers = await db.select({ id: users.id }).from(users)
-      .where(exists(db.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, users.id))))
+      .where(exists(db.select({ id: userSessions.id }).from(userSessions).where(eq(userSessions.userId, users.id))))
       .all()
     for (const u of allUsers) {
       if (u.id !== authorUserId && !targets.has(u.id)) {

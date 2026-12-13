@@ -24,7 +24,7 @@
 // bill, that mute it.
 import { and, eq, exists, isNull, ne, notExists, type SQL } from 'drizzle-orm'
 import { getDb } from '../db/client'
-import { users, bills, sessions, comments, billMutes } from '../db/schema'
+import { users, bills, userSessions, comments, billMutes } from '../db/schema'
 import { writeNotifications } from './notifications'
 import { demoCreatedAt } from './demoClock'
 import { tiptapToEmailHtml } from './mentions'
@@ -100,7 +100,7 @@ async function replyRecipients(db: Db, billId: string, authorUserId: string): Pr
       // app as well as email. A mention doesn't come through here.
       eq(users.emailRepliesEnabled, 1),
       activeUser,
-      exists(db.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, users.id))),
+      exists(db.select({ id: userSessions.id }).from(userSessions).where(eq(userSessions.userId, users.id))),
       // A mute on any bill in the group silences the whole conversation.
       notExists(db.select({ userId: billMutes.userId }).from(billMutes).where(and(eq(billMutes.userId, users.id), inGroupOf(billMutes.billId, billId)))),
     ))

@@ -8,7 +8,7 @@ import { generateToken, hashToken } from '../src/lib/crypto'
 // The schema (migrations, resetDb, clearDb) lives in test/schema.ts, which must
 // not import the app; see its header.
 export { parseMigration, migrationsFromFiles, applyMigrations, resetDb, rememberSchema, clearDb } from './schema'
-import { users, sessions, magicLinks, bills, billTexts, roles, userRoles, comments, notifications, calendarEvents, authEvents } from '../src/db/schema'
+import { users, userSessions, magicLinks, bills, billTexts, roles, userRoles, comments, notifications, calendarEvents, authEvents } from '../src/db/schema'
 
 // Send a request to the app and wait for the background work it starts
 // (`ctx.waitUntil`, such as a magic-link email or a central backfill) before
@@ -72,13 +72,23 @@ export async function seedSession(userId: string): Promise<string> {
   const rawToken = await generateToken()
   const tokenHash = await hashToken(rawToken)
   const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
-  await db.insert(sessions).values({
+  await db.insert(userSessions).values({
     id: crypto.randomUUID(),
     userId,
     tokenHash,
     expiresAt,
     lastActive: new Date().toISOString(),
   })
+  return rawToken
+}
+
+// A login as a database holds it before migration 0130 renamed the table. For
+// migration tests that seed rows at an older schema, where seedSession() has no
+// user_sessions table to write to.
+export async function seedLegacySession(userId: string): Promise<string> {
+  const rawToken = await generateToken()
+  await env.DB.prepare('INSERT INTO sessions (id, user_id, token_hash, expires_at) VALUES (?, ?, ?, ?)')
+    .bind(crypto.randomUUID(), userId, await hashToken(rawToken), new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()).run() // ts-write-ok: expiry is compared as an ISO instant, as seedSession writes it
   return rawToken
 }
 

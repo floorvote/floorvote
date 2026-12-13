@@ -18,6 +18,10 @@ cd central && npm run migrate:local
 cd central && npm run migrate:remote
 ```
 
+## Table names
+
+The tenant login table is `user_sessions` (renamed from `sessions` by migration 0130, #1211), so a bare `sessions` can only mean central's legislative sessions.
+
 ## Semicolons in SQL comments
 
 Keep `;` out of SQL comments in `api/migrations/`. The api test helper (`parseMigration` in `api/test/helpers.ts`) splits a file on `;` before it strips comments, so the words after the semicolon run as SQL. Every test that calls `applyMigrations()` then fails with a syntax error that points at the prose, not the cause. A period or an em dash does the same job.
