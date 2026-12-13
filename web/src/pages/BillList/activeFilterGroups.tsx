@@ -5,7 +5,7 @@ import { PRIORITY_COLORS, POSITION_COLORS, POSITION_FALLBACK } from '../../lib/c
 import { fontSize, radius } from '../../styles/tokens'
 import { ActiveChip } from './FilterPanel'
 import { FILTER_ANY, type ActiveFilter } from '../../../../shared/billFilter'
-import { chipFilters, filterAlwaysNarrows, filterDimensionLabel, type FilterDimensionKey } from '../../lib/filterDimensions'
+import { chipFilters, filterAlwaysNarrows, filterDimensionLabel, FILTER_DIMENSIONS, type FilterDimensionKey } from '../../lib/filterDimensions'
 import type { CustomFieldDef } from './types'
 
 /**
@@ -106,7 +106,15 @@ export function committeeChipLabel(id: string, scope: 'current' | 'any' | undefi
 // chip never falls back to printing the raw key.
 export function customFieldChipLabel(fieldId: string, v: string, defs: ReadonlyArray<ChipFieldDef>): string {
   const field = defs.find(fld => fld.id === fieldId || fld.slug === fieldId)
-  return field?.type === 'binary' ? (field?.name ?? fieldId) : `${field?.name ?? fieldId}: ${v === FILTER_ANY ? 'Any' : v}`
+  return field?.type === 'binary' ? binaryChipLabel(field.name ?? fieldId, v) : `${field?.name ?? fieldId}: ${v === FILTER_ANY ? 'Any' : v}`
+}
+
+/** The values of a yes/no field that a link may carry to say no. Its only stored value is "1", so the controls never write one. */
+const NO_VALUES: ReadonlySet<string> = new Set(['0', 'false', 'no'])
+
+/** A yes/no field's chip: the field's name, or "<name>: No" for a "no" a link carries. The bar and the summary both read it here. */
+export function binaryChipLabel(name: string, v: string): string {
+  return NO_VALUES.has(v) ? `${name}: No` : name
 }
 
 export type ActiveFilterLabelArgs = Pick<ActiveFilterGroupArgs,
@@ -144,12 +152,9 @@ export function activeFilterLabelGroups(a: ActiveFilterLabelArgs): { key: string
 }
 
 /** The group keys that are dimensions of the registry. A capsule's name is read from it as it renders, so a renamed dimension is renamed everywhere. */
-const REGISTRY_KEYS: ReadonlySet<string> = new Set(['state', 'status', 'position', 'priority', 'year', 'tag', 'subject', 'committee'])
+const REGISTRY_KEYS: ReadonlySet<string> = new Set(FILTER_DIMENSIONS.map(d => d.key))
 const dimensionName = (key: string): string =>
   REGISTRY_KEYS.has(key) ? filterDimensionLabel(key as FilterDimensionKey) : key === 'minRelevance' ? 'Relevance' : key
-
-/** The values of a yes/no field that a link may carry to say no. */
-const NO_VALUES: ReadonlySet<string> = new Set(['0', 'false', 'no'])
 
 /** The scope filters that are on, as the chips the bar draws for them, each with the control that turns it off. */
 export type ScopeChip = { key: string; label: string; onRemove: () => void }
@@ -259,7 +264,7 @@ export function buildActiveFilterGroups(a: ActiveFilterGroupArgs): ActiveFilterG
       // A yes/no field is on or off, like the scope filters: one chip named for the field. Its only stored value is "1", so a
       // "no" is not reachable from the controls, but a link can carry one.
       push(`field.${fieldId}`, values.map(v => (
-        <ActiveChip key={`cf-${fieldId}-${v}`} label={NO_VALUES.has(v) ? `${def.name}: No` : def.name} color="blue" onRemove={() => a.onRemoveField(fieldId, v)} />
+        <ActiveChip key={`cf-${fieldId}-${v}`} label={binaryChipLabel(def.name, v)} color="blue" onRemove={() => a.onRemoveField(fieldId, v)} />
       )), def.name, true)
       continue
     }

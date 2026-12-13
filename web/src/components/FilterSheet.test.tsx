@@ -582,7 +582,9 @@ describe('FilterSheet scope and operator parity', () => {
   it('offers the operator when two groups are active: a lead and one joiner, in one bracket', () => {
     renderSheet({ tag: ['Education'], status: ['active'] })
     const bracket = screen.getByTestId('filter-bracket')
-    expect(within(bracket).getAllByRole('button', { name: /bracketed/i }).map(b => b.textContent)).toEqual(['ALL OF', 'AND'])
+    expect(within(bracket).getAllByRole('button', { hidden: true }).map(b => b.textContent).filter(t => /^(ALL OF|AND)$/.test(t ?? ''))).toEqual(['ALL OF', 'AND'])
+    // The lead is the only one a screen reader or the keyboard meets.
+    expect(within(bracket).getAllByRole('button', { name: /bracketed/i }).map(b => b.textContent)).toEqual(['ALL OF'])
   })
 
   describe('the same algebra as desktop (#1221)', () => {

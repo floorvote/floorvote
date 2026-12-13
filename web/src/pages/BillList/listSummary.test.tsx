@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render } from '@testing-library/react'
 import { billsQueryFromSearch, type BillsQuery } from './billsQuery'
 import { buildListSummary, type SummaryFieldDef } from './listSummary'
-import { buildActiveFilterGroups, type ActiveFilterGroupArgs } from './activeFilterGroups'
+import { buildActiveFilterGroups, activeFilterLabelGroups, binaryChipLabel, type ActiveFilterGroupArgs } from './activeFilterGroups'
 import { FILTER_ANY, activeFilterCount, activeFilters, encodeSubjectFilter, withBillFilter } from '../../../../shared/billFilter'
 
 // A list URL as the query the pane summarizes. A search term never rides in the URL the app builds, so a test sets it beside.
@@ -180,16 +180,25 @@ describe('buildListSummary: the filter list reads like the chips', () => {
         onRemoveState: noop, onRemoveStatus: noop, onRemoveStage: noop, onRemovePosition: noop, onRemovePriority: noop,
         onRemoveYear: noop, onRemoveTag: noop, onRemoveSubject: noop, onRemoveField: noop, onRemoveMinRelevance: noop,
       }
-      // A chip in a capsule carries its value alone (#1221): the summary's label is the capsule's name and the value.
-      const labelOf = (key: string, name: string, value: string) =>
-        key === 'year' ? `Year: ${value}` : key === 'minRelevance' ? (value === '10' ? 'Relevance 10' : `Relevance ${value}`)
-        : key.startsWith('field.') ? (value === name ? name : `${name}: ${value}`) : value
-      const chipTexts = buildActiveFilterGroups(args).flatMap(g => g.chips.map(chip => {
-        const { container, unmount } = render(<div>{chip}</div>)
-        const text = (container.textContent ?? '').replace(/×$/, '')
-        unmount()
-        return labelOf(g.key, g.name, text)
-      }))
+      // A chip in a capsule carries its value alone (#1221), so it is the end of the summary's label for it, which holds the
+      // capsule's name too. Both come from activeFilterLabelGroups' words (the bar's own functions), with no mapping kept here.
+      const labels = activeFilterLabelGroups({ ...args, active: undefined })
+      const groups = buildActiveFilterGroups(args)
+      expect(groups.map(g => g.key)).toEqual(labels.map(l => l.key))
+      const chipTexts: string[] = []
+      groups.forEach((g, gi) => {
+        expect(g.chips).toHaveLength(labels[gi].labels.length)
+        g.chips.forEach((chip, ci) => {
+          const { container, unmount } = render(<div>{chip}</div>)
+          const text = (container.textContent ?? '').replace(/×$/, '')
+          unmount()
+          const label = labels[gi].labels[ci]
+          expect(label.endsWith(text), `${g.key}: "${label}" ends with "${text}"`).toBe(true)
+          // A plain chip is named for the field and has no capsule, so it is the whole label.
+          if (g.plain) expect(label).toBe(text)
+          chipTexts.push(label)
+        })
+      })
       const s = buildListSummary({ values: v, customFieldDefs: defs, isMultiState })
       expect(s.filters).toEqual(chipTexts)
       expect(s.filterCount).toBe(chipTexts.length)
@@ -237,5 +246,22 @@ describe('buildListSummary: committee filters (#471)', () => {
   it('words the chip by the committee scope', () => {
     const s = summarize('committee=c1&committeeScope=current', {}, { committeeLabels: { c1: 'Judiciary (Senate)' } })
     expect(s.filters).toEqual(['In Judiciary (Senate)'])
+  })
+
+  describe('a yes/no field\'s label, on the bar and in the summary', () => {
+    const defs = [{ id: 'f2', slug: 'tracked', name: 'Tracked by team', type: 'binary' as const, options: null, displayOrder: 0 }]
+    it.each([['1', 'Tracked by team'], ['0', 'Tracked by team: No'], ['false', 'Tracked by team: No']])('reads %s as "%s" in both', (value, label) => {
+      expect(binaryChipLabel('Tracked by team', value)).toBe(label)
+      expect(summarize(`field.tracked=${value}`, {}, { customFieldDefs: defs }).filters).toEqual([label])
+      const noop = vi.fn()
+      const groups = buildActiveFilterGroups({
+        state: [], status: [], stage: [], position: [], priority: [], year: [], tag: [], subject: [], field: { f2: [value] }, minRelevance: 0,
+        positionOptions: [], customFieldDefs: defs, isMultiState: false,
+        onRemoveState: noop, onRemoveStatus: noop, onRemoveStage: noop, onRemovePosition: noop, onRemovePriority: noop,
+        onRemoveYear: noop, onRemoveTag: noop, onRemoveSubject: noop, onRemoveField: noop, onRemoveMinRelevance: noop,
+      })
+      const { container } = render(<div>{groups[0].chips}</div>)
+      expect((container.textContent ?? '').replace(/×$/, '')).toBe(label)
+    })
   })
 })

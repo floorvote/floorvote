@@ -108,7 +108,9 @@ export type CountRow = { values: unknown[]; n: number; /** The `extras` of the r
 /**
  * The most values the current filter may bind for a statement to hold it twice (`freshOf`). The per-bill form
  * binds 2V + S values for a filter of V, where the scopes S are part of V (so S < V), and the custom field id
- * lists a statement adds come on top, so 25 keeps it under D1's 100. A test sets it to 0 to run the list form.
+ * lists a statement adds come on top. Under match=any the cube's `hit` column holds the joined facts once more (up
+ * to V of them, and it is left out above this limit), so a cube statement binds up to 3V: 25 keeps either under
+ * D1's 100. A test sets it to 0 to run the list form.
  */
 export const freshForm = { perBillMax: 25 }
 
@@ -272,12 +274,14 @@ export async function countHolders(db: AppDb, c: Counting, source: { values: SQL
  *
  * The facts on the five columns (`facts`, each a condition on `m` that reads only those columns) are not in the WHERE:
  * each row says whether its five values meet each one, so a facet can leave its own fact out of the sum where its
- * statement of its own left it out of the WHERE. Under match=any no fact is passed and nothing is applied, and the rows
- * carry the fresh bills instead (`Counting.fresh`), each tested once in the scan.
+ * statement of its own left it out of the WHERE. Under match=any the facts the group operator joins are not applied: the
+ * rows carry the fresh bills instead (`Counting.fresh`), each tested once in the scan. The facts that always narrow (the
+ * year, the session) are still passed and applied to the rows. With `hit`, the rows also count the bills that meet the
+ * joined facts, which is what a narrowing dimension's own count is (`cubeCounts`' `by: 'hit'`).
  */
 export const CUBE_COLUMNS: SQL[] = [sql`${m.status}`, sql`${m.statusStage}`, sql`${m.state}`, sql`${m.session}`, sql`${m.yearStart}`]
 
-/** One row of a cube: the five values, the bills, the fresh bills (under match=any), the highest status rank, whether the values meet each fact, and the group of a grouped row. */
+/** One row of a cube: the five values, the bills, the fresh bills (under match=any), the bills that meet the joined facts (`hit`), the highest status rank, whether the values meet each fact, and the group of a grouped row. */
 export type CubeRow = { values: unknown[]; bills: number; fresh: number; hit: number; rank: number; meets: boolean[]; group?: string }
 
 /** The two statements' rows, with the keys of the facts each row says it meets, in the order of `CubeRow.meets`. */

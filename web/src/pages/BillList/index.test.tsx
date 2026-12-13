@@ -1471,6 +1471,40 @@ describe('BillList active filter chips — group operator interleaving', () => {
     expect(within(chipRow).getAllByTestId('fixed-and')).toHaveLength(1)
   })
 
+  it('writes match=any to the URL when the lead is clicked, and removes it when clicked again (#1221)', async () => {
+    render(
+      <MemoryRouter initialEntries={['/bills?status=2&state=RI']}>
+        <AuthProvider>
+          <SidebarRefreshProvider><BillList /></SidebarRefreshProvider>
+          <LocationProbe />
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+    await screen.findByText('Early Voting Centers')
+    expect(screen.getByTestId('loc').textContent).not.toContain('match=any')
+    fireEvent.click(within(screen.getByTestId('filter-bracket')).getByText('ALL OF'))
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toContain('match=any'))
+    fireEvent.click(within(screen.getByTestId('filter-bracket')).getByText('ANY OF'))
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).not.toContain('match=any'))
+  })
+
+  it('removes a scope\'s param from the URL with its chip\'s ×', async () => {
+    render(
+      <MemoryRouter initialEntries={['/bills?status=2&unvoted=1']}>
+        <AuthProvider>
+          <SidebarRefreshProvider><BillList /></SidebarRefreshProvider>
+          <LocationProbe />
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+    await screen.findByText('Early Voting Centers')
+    expect(screen.getByTestId('loc').textContent).toContain('unvoted=1')
+    const chip = within(screen.getByTestId('active-filter-chips')).getByText('Not yet voted').closest('span') as HTMLElement
+    fireEvent.click(within(chip).getByRole('button', { name: '×' }))
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).not.toContain('unvoted'))
+    expect(screen.getByTestId('loc').textContent).toContain('status=2')
+  })
+
   it('does not clear match=any when a filter dimension drops the group count to one', async () => {
     render(
       <MemoryRouter initialEntries={['/bills?status=2&state=RI&match=any']}>

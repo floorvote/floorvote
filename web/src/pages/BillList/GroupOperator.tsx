@@ -37,6 +37,9 @@ export function GroupOperator({ match, onToggle, lead }: { match: 'all' | 'any';
         onClick={onToggle}
         aria-label={ariaLabel}
         aria-pressed={any}
+        // The bracket's lead is the one control a keyboard or a screen reader meets: a joiner flips the same setting, so it
+        // is left out of the tab order and the accessibility tree, and a mouse click on it still toggles.
+        {...(lead ? {} : { tabIndex: -1, 'aria-hidden': true as const })}
         style={{
           fontSize: fontSize.xs, fontWeight: fontWeight.semibold, letterSpacing: '0.05em',
           padding: '1px 6px', margin: '0 2px', cursor: 'pointer',

@@ -71,13 +71,14 @@ describe('ActiveFilterBar', () => {
     expect(within(b).queryByText('OR')).toBeNull()
   })
 
-  it('flips the lead and every joiner together on one toggle', () => {
+  it('flips the lead and every joiner together on one toggle, with the lead the only tab stop', () => {
     const onToggleMatch = vi.fn()
     bar({ subject: ['UT:Elections'], tag: ['Clerk'], status: ['Introduced'] }, { match: 'any', onToggleMatch })
     const b = bracket()!
-    const buttons = within(b).getAllByRole('button').filter(x => /^(ANY OF|ALL OF|OR|AND)$/.test(x.textContent ?? ''))
-    expect(buttons.map(x => x.textContent)).toEqual(['ANY OF', 'OR', 'OR'])
-    for (const x of buttons) fireEvent.click(x)
+    const operators = within(b).getAllByRole('button', { hidden: true }).filter(x => /^(ANY OF|ALL OF|OR|AND)$/.test(x.textContent ?? ''))
+    expect(operators.map(x => x.textContent)).toEqual(['ANY OF', 'OR', 'OR'])
+    expect(operators.filter(x => x.getAttribute('tabindex') !== '-1')).toHaveLength(1)
+    for (const x of operators) fireEvent.click(x)
     expect(onToggleMatch).toHaveBeenCalledTimes(3)
   })
 

@@ -7,7 +7,7 @@ import {
   committeeMembership, multiFilter, myBillsCondition, positionCondition, priorityCondition, statusFilterValues, subjectMembership, tagCondition,
   unindexedIn, unvotedCondition, type BillFilterContext, type BillsCondition, type BillsFilter,
 } from './query'
-import { countBy, countCube, countHolders, cubeCounts, cubeRows, currentOfCube, freshOf, freshOfKeys, loadCurrentKeys, type Counting, type CountRow, type Cube } from './facetCounts'
+import { CUBE_COLUMNS, freshForm, countBy, countCube, countHolders, cubeCounts, cubeRows, currentOfCube, freshOf, freshOfKeys, loadCurrentKeys, type Counting, type CountRow, type Cube } from './facetCounts'
 import { countGroups } from './groupList'
 import { FILTER_ANY, FILTER_NONE, type BillFilter } from '../../../../shared/billFilter'
 import { stagePosition, type StatusStage } from '../../../../shared/statusStages'
@@ -100,6 +100,11 @@ export type FacetContext = {
   groupsMeeting: (own: string) => Promise<number>
   /** The cube the five bill-column facets and the status groups are summed from, counted once a request (`countCube`). */
   cube: () => Promise<Cube>
+  /**
+   * The groups with each value of a cube column, counted for a dimension that always narrows (the session year, the
+   * session), whose own filter is left out: the groups that meet the facts the operator joins with that value picked.
+   */
+  narrowCount: (column: number, own: string) => Promise<CountRow[]>
   /** A map of counts as the facet shows it: under OR, each value's resulting total instead of its own. */
   shift: (counts: Counts) => Promise<Counts>
 }
@@ -151,9 +156,9 @@ const billColumn = (column: number, keep?: (value: unknown) => boolean, narrows?
   cube: true,
   empty: () => ({}),
   // A narrowing dimension's count is the groups that meet the OR of the other facts with that value picked, not a union
-  // with the current result: the cube's `hit` count of the bills that meet those facts, and not shifted.
+  // with the current result, and so it is not shifted (`FacetContext.narrowCount`).
   count: async (fc, own) => narrows
-    ? countsOf(cubeCounts(await fc.cube(), column, own, 'hit'), keep)
+    ? countsOf(await fc.narrowCount(column, own), keep)
     : fc.shift(countsOf(cubeCounts(await fc.cube(), column, own), keep)),
 })
 
@@ -711,8 +716,9 @@ export async function buildFilterParts(db: AppDb, f: BillFilter, ctx: BillFilter
 
 /**
  * The parts joined into one filter on a bill. `omit` leaves out the named
- * facts, as a facet does for its own dimension, and `facts: false` leaves out
- * every one, keeping the scopes alone.
+ * facts, as a facet does for its own dimension. `facts: false` leaves out the facts
+ * the group operator joins, keeping the scopes and the facts that always narrow
+ * (the session year and session, less any in `omit`), which AND with everything.
  */
 export function composeFilter(parts: FilterParts, opts: { omit?: ReadonlySet<string>; facts?: boolean } = {}): BillsFilter {
   if (parts.noMatch) return () => sql`1 = 0`
@@ -754,8 +760,10 @@ export type FacetRequest = Pick<FacetContext, 'db' | 'userId' | 'isAdmin' | 'has
  * widens the set). Under OR (match=any) that logic inverts: a value's marginal contribution to an OR is
  * independent of the other groups, so dropping just one term still narrows the count to bills matching every
  * OTHER active filter, which is wrong (the tag facet must not be scoped down to the subject-matching bills
- * only). So under match=any every facet counts over the scopes alone, with no bill fact at all, each filter
- * evaluated independently of the others.
+ * only). So under match=any every facet counts over the scopes and the facts that always narrow (the year and the
+ * session, less the facet's own), with none of the facts the operator joins, each filter evaluated independently of
+ * the others. A facet of the year or the session is the exception: it counts the bills that meet the joined facts, with
+ * its value picked (`narrowCount`).
  *
  * Under match=any a facet count is the RESULTING TOTAL, what the list will show if you pick this value, which is
  * what AND mode's disjunctive faceting has always meant. Counting the value's whole population instead made one
@@ -823,14 +831,28 @@ export function makeFacetContext(req: FacetRequest): FacetContext {
   // The cube, counted once when a facet asks for it. Under AND its WHERE leaves out the facts on its columns, which
   // its rows say whether they meet; under OR it counts over the scopes, as every facet does, with the fresh bills.
   const usesCube = FACETS.some(f => f.facet.cube === true && (req.selected ?? everyFacet)(f.filter))
+  // Under OR with facts the operator joins, a narrowing dimension counts the bills that meet them with its value picked: the
+  // cube counts them in a `hit` column, which holds those facts once more in each statement, beside the freshness test. That
+  // binds their values on top of the filter's own (twice in the per-bill form, a statement of its own in the list form), so
+  // it is kept to the number of values the per-bill form is (`freshForm.perBillMax`); a longer pick counts the narrowing
+  // dimension in a statement of its own, which holds the filter once (`narrowCount`).
+  const joined = shiftFacets ? or(...parts.facts.filter(f => !f.narrows).map(f => f.condition(m)))! : undefined
+  const hit = joined && new SQLiteSyncDialect().sqlToQuery(joined).params.length <= freshForm.perBillMax ? joined : undefined
   let cubeOnce: Promise<Cube> | undefined
   const cube = () => cubeOnce ??= countCube(db, {
     where: any ? composeFilter(parts, { facts: false, omit: CUBE_FACT_KEYS }) : composeFilter(parts, { omit: CUBE_FACT_KEYS }),
     fresh,
     freshKeys,
   }, parts.facts.filter(f => CUBE_FACT_KEYS.has(f.key) && (!any || f.narrows)).map(f => ({ key: f.key, condition: f.condition(m) })),
-  // Under OR with facts the operator joins, a narrowing dimension counts the bills that meet them with its value picked.
-  shiftFacets ? or(...parts.facts.filter(f => !f.narrows).map(f => f.condition(m)))! : undefined)
+  hit)
+  const narrowCount = async (column: number, own: string): Promise<CountRow[]> => {
+    if (joined && !hit) {
+      // The groups meeting the scopes, the other narrowing facts, and the joined facts, by the column's value.
+      const where = composeFilter(parts, { omit: new Set([own]) })
+      return countBy(db, { ...counting(own), where, fresh: undefined, freshKeys: undefined }, { values: [CUBE_COLUMNS[column]], from: sql`bills m` })
+    }
+    return cubeCounts(await cube(), column, own, 'hit')
+  }
   // The list's total is only queried at all when shiftFacets is active: under AND mode (or with no bill-fact
   // filter active) the shift is the identity and the value would be thrown away.
   const currentTotal = !shiftFacets ? Promise.resolve(0) : usesCube ? cube().then(currentOfCube)
@@ -853,7 +875,7 @@ export function makeFacetContext(req: FacetRequest): FacetContext {
   return {
     db, userId: req.userId, isAdmin: req.isAdmin, match: parts.match, committeeScope: parts.committeeScope, committeesPicked: parts.committeesPicked, hasDrafts: req.hasDrafts, newMatchMinRelevance: req.newMatchMinRelevance,
     mine: req.mine, suppressedSubjectStates: req.suppressedSubjectStates,
-    factKeys: parts.facts.map(f => f.key), currentOnM, counting, groupsMeeting, cube,
+    factKeys: parts.facts.map(f => f.key), currentOnM, counting, groupsMeeting, cube, narrowCount,
     shift: async counts => {
       if (!shiftFacets) return counts
       const total = await currentTotal
