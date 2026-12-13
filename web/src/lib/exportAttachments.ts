@@ -10,18 +10,43 @@ export const ATTACHMENTS_TOO_LARGE_MESSAGE =
 
 /** What the export did with attached files: off for the instance, included, or left out for size. `missing` lists files that failed to download. */
 export type AttachmentExportOutcome = {
-  attachments: 'off' | 'included' | 'too-large'
+  attachments: 'off' | 'included' | 'too-large' | 'unchecked'
   missing: { commentId: string; name: string }[]
 }
 
-export const missingFilesMessage = (count: number): string =>
-  `${count} attached ${count === 1 ? 'file' : 'files'} could not be downloaded and ${count === 1 ? 'is' : 'are'} listed in attachments/README.txt.`
+export const ATTACHMENTS_UNCHECKED_MESSAGE =
+  'The size of your attached files could not be checked, so the files could not be included in the export. Every table and the list of files are included. Try again, or ask your operator for a full copy of the files.'
 
-/** One path segment that cannot leave its folder: no separators, no NUL or control characters, never empty, `.`, or `..`. */
+export const missingFilesMessage = (count: number): string =>
+  `${count} attached ${count === 1 ? 'file' : 'files'} could not be downloaded (${count === 1 ? 'it' : 'they'} may be on a hidden comment) and ${count === 1 ? 'is' : 'are'} listed in attachments/README.txt.`
+
+/** The longest file name kept in the zip, extension included. */
+export const MAX_NAME_LENGTH = 120
+
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g
+const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/i
+
+/** Text for the README on one line: control characters, newlines included, collapse to one space. */
+export const oneLine = (raw: string): string => raw.replace(CONTROL, ' ').trim()
+
+/**
+ * One path segment that cannot leave its folder and opens on Windows and macOS:
+ * NFC, no separators or control characters, no trailing dots or spaces, a
+ * Windows device name (CON, NUL.pdf) prefixed, never empty, `.`, or `..`, and at
+ * most MAX_NAME_LENGTH characters with the extension kept.
+ */
 export function safeSegment(raw: string, fallback: string): string {
-  let s = raw.replace(/[\u0000-\u001f\u007f/\\]/g, '_').trim()
-  if (s === '' || s === '.' || s === '..') s = fallback
-  return s
+  let s = raw.normalize('NFC').replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, '_').trim().replace(/[. ]+$/, '')
+  if (s === '') s = fallback
+  if (WINDOWS_RESERVED.test(s)) s = `_${s}`
+  return capLength(s)
+}
+
+function capLength(name: string, max = MAX_NAME_LENGTH): string {
+  if (name.length <= max) return name
+  const dot = name.lastIndexOf('.')
+  const ext = dot > 0 && name.length - dot <= 16 ? name.slice(dot) : ''
+  return name.slice(0, max - ext.length).replace(/[. ]+$/, '') + ext
 }
 
 /**
@@ -48,11 +73,17 @@ export function uniqueFileNames(names: string[]): string[] {
     const dot = name.lastIndexOf('.')
     const stem = dot > 0 ? name.slice(0, dot) : name
     const ext = dot > 0 ? name.slice(dot) : ''
+    // The suffix goes on after the cap, so a long name stays distinct and within the limit.
+    const make = (n: number) => {
+      const suffix = ` (${n})`
+      const room = Math.max(1, MAX_NAME_LENGTH - suffix.length - ext.length)
+      return stem.slice(0, room).replace(/[. ]+$/, '') + suffix + ext
+    }
     let n = 2
-    let candidate = `${stem} (${n})${ext}`
+    let candidate = make(n)
     while (taken.has(candidate.toLowerCase()) || reserved.has(candidate.toLowerCase())) {
       n++
-      candidate = `${stem} (${n})${ext}`
+      candidate = make(n)
     }
     taken.add(candidate.toLowerCase())
     out.push(candidate)
@@ -64,11 +95,15 @@ export function tooLargeReadme(): string {
   return `${ATTACHMENTS_TOO_LARGE_MESSAGE}\n`
 }
 
+export function uncheckedReadme(): string {
+  return `${ATTACHMENTS_UNCHECKED_MESSAGE}\n`
+}
+
 export function missingReadme(missing: { commentId: string; name: string }[]): string {
-  const lines = missing.map(m => `- ${m.name} (comment ${m.commentId})`)
+  const lines = missing.map(m => `- ${oneLine(m.name)} (comment ${oneLine(m.commentId)})`)
   return [
-    'Some attached files could not be downloaded and are not in this export.',
-    'Ask your operator for a copy of these files:',
+    'Some attached files could not be downloaded and are not in this export. A file that cannot be downloaded may be on a hidden comment, such as a deleted comment or a deactivated member\'s.',
+    'Ask your operator for a copy of these files if you need them:',
     '',
     ...lines,
     '',

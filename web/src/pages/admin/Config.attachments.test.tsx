@@ -109,6 +109,75 @@ describe('Config: export attachment notices', () => {
     expect(screen.getByText(/attachments\/README\.txt/)).toBeInTheDocument()
   })
 
+  it('tells the admin when the attachment total could not be read, and the files were not checked', async () => {
+    mockConfig({ enabled: true, usedBytes: 1, quotaBytes: 5 * GB })
+    ;(await exportMock()).mockResolvedValue({ attachments: 'unchecked', missing: [] })
+    renderConfig()
+    await clickExport()
+    const { ATTACHMENTS_UNCHECKED_MESSAGE } = await import('../../lib/exportAttachments')
+    expect(await screen.findByText(ATTACHMENTS_UNCHECKED_MESSAGE)).toBeInTheDocument()
+  })
+
+  it('words the missing-files notice without alarm, mentioning hidden comments', async () => {
+    mockConfig({ enabled: true, usedBytes: 1, quotaBytes: 5 * GB })
+    ;(await exportMock()).mockResolvedValue({ attachments: 'included', missing: [{ commentId: 'c1', name: 'a.pdf' }] })
+    renderConfig()
+    await clickExport()
+    expect(await screen.findByText(/may be on a hidden comment/i)).toBeInTheDocument()
+  })
+
+  it('keeps one empty role=status container in the page before any export, filled afterward', async () => {
+    mockConfig({ enabled: true, usedBytes: 1, quotaBytes: 5 * GB })
+    ;(await exportMock()).mockResolvedValue({ attachments: 'too-large', missing: [] })
+    renderConfig()
+    const btn = await screen.findByRole('button', { name: /download all data/i })
+    const region = document.querySelector('[data-testid="export-notice"]')!
+    expect(region).not.toBeNull()
+    expect(region.getAttribute('role')).toBe('status')
+    expect(region.textContent).toBe('')
+    await act(async () => { btn.click() })
+    await waitFor(() => expect(document.querySelector('[data-testid="export-notice"]')).toBe(region))
+    expect(region.textContent).toMatch(/500 MB/)
+  })
+
+  it('passes the instance attachments flag to the export: off without config, on with it', async () => {
+    mockConfig({ enabled: true, usedBytes: 1, quotaBytes: 5 * GB })
+    const ex = await exportMock()
+    ex.mockResolvedValue({ attachments: 'off', missing: [] })
+    renderConfig()
+    await clickExport()
+    expect(ex.mock.calls[0][2]).toEqual({ attachmentsEnabled: false })
+  })
+
+  it('passes attachmentsEnabled true when the instance config has attachment limits', async () => {
+    mockConfig({ enabled: true, usedBytes: 1, quotaBytes: 5 * GB })
+    const ex = await exportMock()
+    ex.mockResolvedValue({ attachments: 'included', missing: [] })
+    const { ConfigContext } = await import('../../context/ConfigContext')
+    render(
+      <ConfigContext.Provider value={{ config: { attachments: { maxBytes: 1, maxPerComment: 10 } } as never, multiState: false, loading: false }}>
+        <UnsavedTextContext.Provider value={createUnsavedRegistry()}><Config /></UnsavedTextContext.Provider>
+      </ConfigContext.Provider>,
+    )
+    await clickExport()
+    expect(ex.mock.calls[0][2]).toEqual({ attachmentsEnabled: true })
+  })
+
+  it('shows the file count while fetching files', async () => {
+    mockConfig({ enabled: true, usedBytes: 1, quotaBytes: 5 * GB })
+    const ex = await exportMock()
+    let release!: () => void
+    ex.mockImplementation(async (_f, onProgress) => {
+      onProgress?.('attachments', 17, 18, 'Attached files 3 of 12')
+      await new Promise<void>(r => { release = r })
+      return { attachments: 'included', missing: [] }
+    })
+    renderConfig()
+    await clickExport()
+    expect(await screen.findByText(/Attached files 3 of 12/)).toBeInTheDocument()
+    await act(async () => { release() })
+  })
+
   it('uses the singular for one missing file', async () => {
     mockConfig({ enabled: true, usedBytes: 1, quotaBytes: 5 * GB })
     ;(await exportMock()).mockResolvedValue({ attachments: 'included', missing: [{ commentId: 'c1', name: 'a.pdf' }] })

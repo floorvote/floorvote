@@ -4,9 +4,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import JSZip from 'jszip'
 import { exportAllData } from './exportData'
+import { ATTACHMENTS_UNCHECKED_MESSAGE } from './exportAttachments'
 
 const MB = 1024 * 1024
 const LIMIT = 500 * MB
+const ON = { attachmentsEnabled: true }
 
 type Row = Record<string, unknown>
 type Att = { id: string; commentId: string | null; name: string; confirmedAt?: string | null; deletedAt?: string | null }
@@ -60,6 +62,10 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 const fileRequests = () => requested.filter(u => /^\/api\/attachments\/[^/]+$/.test(u) && u !== '/api/attachments/usage')
 
+async function readReadme(): Promise<string> {
+  return (await readZip()).text('attachments/README.txt')
+}
+
 async function readZip(): Promise<{ names: string[]; text: (p: string) => Promise<string> }> {
   const buf = await new Promise<ArrayBuffer>((resolve, reject) => {
     const r = new FileReader()
@@ -81,7 +87,7 @@ describe('exportAllData: attached files', () => {
   it('puts each live attachment at attachments/<comment id>/<file name> for two comments', async () => {
     attachmentRows = [att('a1', 'c1', 'Testimony.pdf'), att('a2', 'c2', 'Letter.docx')]
     files = { a1: 'bytes-one', a2: 'bytes-two' }
-    const outcome = await exportAllData('csv')
+    const outcome = await exportAllData('csv', undefined, ON)
     const zip = await readZip()
     expect(zip.names).toContain('attachments/c1/Testimony.pdf')
     expect(zip.names).toContain('attachments/c2/Letter.docx')
@@ -94,14 +100,14 @@ describe('exportAllData: attached files', () => {
   it('writes the same files for the JSON format', async () => {
     attachmentRows = [att('a1', 'c1', 'x.pdf')]
     files = { a1: 'b' }
-    await exportAllData('json')
+    await exportAllData('json', undefined, ON)
     expect((await readZip()).names).toContain('attachments/c1/x.pdf')
   })
 
   it('keeps the commentAttachments table beside the files', async () => {
     attachmentRows = [att('a1', 'c1', 'x.pdf')]
     files = { a1: 'b' }
-    await exportAllData('csv')
+    await exportAllData('csv', undefined, ON)
     expect((await readZip()).names).toContain('commentAttachments.csv')
   })
 
@@ -113,7 +119,7 @@ describe('exportAllData: attached files', () => {
       att('orph', null, 'orphan.pdf'),
     ]
     files = { live: 'ok', del: 'x', unc: 'x', orph: 'x' }
-    await exportAllData('csv')
+    await exportAllData('csv', undefined, ON)
     const zip = await readZip()
     expect(fileRequests()).toEqual(['/api/attachments/live'])
     expect(zip.names.filter(n => n.startsWith('attachments/'))).toEqual(['attachments/c1/live.pdf'])
@@ -121,7 +127,7 @@ describe('exportAllData: attached files', () => {
 
   it('a comment whose attachments are all deleted gets no folder and no request', async () => {
     attachmentRows = [att('d1', 'c9', 'a.pdf', { deletedAt: '2026-02-01' }), att('d2', 'c9', 'b.pdf', { deletedAt: '2026-02-01' })]
-    const outcome = await exportAllData('csv')
+    const outcome = await exportAllData('csv', undefined, ON)
     const zip = await readZip()
     expect(fileRequests()).toEqual([])
     expect(zip.names.some(n => n.startsWith('attachments/'))).toBe(false)
@@ -132,7 +138,7 @@ describe('exportAllData: attached files', () => {
     it('keeps three files with the same name under distinct names, each with its own bytes', async () => {
       attachmentRows = [att('a1', 'c1', 'scan.pdf'), att('a2', 'c1', 'scan.pdf'), att('a3', 'c1', 'scan.pdf')]
       files = { a1: 'one', a2: 'two', a3: 'three' }
-      await exportAllData('csv')
+      await exportAllData('csv', undefined, ON)
       const zip = await readZip()
       const inC1 = zip.names.filter(n => n.startsWith('attachments/c1/'))
       expect(new Set(inC1).size).toBe(3)
@@ -146,7 +152,7 @@ describe('exportAllData: attached files', () => {
     it('treats names that differ only in case as clashing, so a case-insensitive disk keeps both', async () => {
       attachmentRows = [att('a1', 'c1', 'Report.PDF'), att('a2', 'c1', 'report.pdf')]
       files = { a1: 'upper', a2: 'lower' }
-      await exportAllData('csv')
+      await exportAllData('csv', undefined, ON)
       const zip = await readZip()
       const inC1 = zip.names.filter(n => n.startsWith('attachments/c1/'))
       expect(inC1).toHaveLength(2)
@@ -156,7 +162,7 @@ describe('exportAllData: attached files', () => {
     it('does not let a generated name collide with a real file of that name', async () => {
       attachmentRows = [att('a1', 'c1', 'a.pdf'), att('a2', 'c1', 'a.pdf'), att('a3', 'c1', 'a (2).pdf')]
       files = { a1: '1', a2: '2', a3: '3' }
-      await exportAllData('csv')
+      await exportAllData('csv', undefined, ON)
       const zip = await readZip()
       const inC1 = zip.names.filter(n => n.startsWith('attachments/c1/'))
       expect(new Set(inC1.map(n => n.toLowerCase())).size).toBe(3)
@@ -166,7 +172,7 @@ describe('exportAllData: attached files', () => {
     it('does not clash the same name across different comments', async () => {
       attachmentRows = [att('a1', 'c1', 'scan.pdf'), att('a2', 'c2', 'scan.pdf')]
       files = { a1: '1', a2: '2' }
-      await exportAllData('csv')
+      await exportAllData('csv', undefined, ON)
       const zip = await readZip()
       expect(zip.names).toContain('attachments/c1/scan.pdf')
       expect(zip.names).toContain('attachments/c2/scan.pdf')
@@ -175,7 +181,7 @@ describe('exportAllData: attached files', () => {
     it('handles a name with no extension and a dotfile', async () => {
       attachmentRows = [att('a1', 'c1', 'README'), att('a2', 'c1', 'README'), att('a3', 'c1', '.env'), att('a4', 'c1', '.env')]
       files = { a1: '1', a2: '2', a3: '3', a4: '4' }
-      await exportAllData('csv')
+      await exportAllData('csv', undefined, ON)
       const zip = await readZip()
       const inC1 = zip.names.filter(n => n.startsWith('attachments/c1/'))
       expect(new Set(inC1.map(n => n.toLowerCase())).size).toBe(4)
@@ -198,7 +204,7 @@ describe('exportAllData: attached files', () => {
       it(`contains ${label}`, async () => {
         attachmentRows = [att('a1', 'c1', name)]
         files = { a1: 'payload' }
-        await exportAllData('csv')
+        await exportAllData('csv', undefined, ON)
         const zip = await readZip()
         const attNames = zip.names.filter(n => n.startsWith('attachments/'))
         expect(attNames).toHaveLength(1)
@@ -216,7 +222,7 @@ describe('exportAllData: attached files', () => {
     it('contains a comment id with path separators or dots', async () => {
       attachmentRows = [att('a1', '../x', 'f.pdf'), att('a2', 'a/b', 'g.pdf')]
       files = { a1: '1', a2: '2' }
-      await exportAllData('csv')
+      await exportAllData('csv', undefined, ON)
       const zip = await readZip()
       const attNames = zip.names.filter(n => n.startsWith('attachments/'))
       expect(attNames).toHaveLength(2)
@@ -229,7 +235,7 @@ describe('exportAllData: attached files', () => {
     it('keeps the original name readable in the README entry for a failed hostile name', async () => {
       attachmentRows = [att('a1', 'c1', '../../evil.txt')]
       files = { a1: 'NOT_OK' }
-      await exportAllData('csv')
+      await exportAllData('csv', undefined, ON)
       const zip = await readZip()
       expect(zip.names.filter(n => n.startsWith('attachments/') && n !== 'attachments/README.txt')).toEqual([])
       expect(await zip.text('attachments/README.txt')).toContain('evil.txt')
@@ -241,7 +247,7 @@ describe('exportAllData: attached files', () => {
       usage = { enabled: true, usedBytes: LIMIT + 1, quotaBytes: 5 * 1024 * MB }
       attachmentRows = [att('a1', 'c1', 'x.pdf')]
       files = { a1: 'b' }
-      const outcome = await exportAllData('csv')
+      const outcome = await exportAllData('csv', undefined, ON)
       const zip = await readZip()
       expect(fileRequests()).toEqual([])
       expect(zip.names).toContain('attachments/README.txt')
@@ -259,7 +265,7 @@ describe('exportAllData: attached files', () => {
       usage = { enabled: true, usedBytes: LIMIT, quotaBytes: 5 * 1024 * MB }
       attachmentRows = [att('a1', 'c1', 'x.pdf')]
       files = { a1: 'b' }
-      const outcome = await exportAllData('csv')
+      const outcome = await exportAllData('csv', undefined, ON)
       const zip = await readZip()
       expect(fileRequests()).toEqual(['/api/attachments/a1'])
       expect(zip.names).toContain('attachments/c1/x.pdf')
@@ -269,7 +275,7 @@ describe('exportAllData: attached files', () => {
 
     it('uses the same message in the README as the settings page', async () => {
       usage = { enabled: true, usedBytes: LIMIT + 1, quotaBytes: 5 * 1024 * MB }
-      await exportAllData('json')
+      await exportAllData('json', undefined, ON)
       const { ATTACHMENTS_TOO_LARGE_MESSAGE } = await import('./exportAttachments')
       expect(await (await readZip()).text('attachments/README.txt')).toContain(ATTACHMENTS_TOO_LARGE_MESSAGE)
     })
@@ -279,7 +285,7 @@ describe('exportAllData: attached files', () => {
     it('completes the zip with the other files, and lists the missing file by name and comment', async () => {
       attachmentRows = [att('a1', 'c1', 'good.pdf'), att('a2', 'c2', 'broken.pdf'), att('a3', 'c2', 'fine.pdf')]
       files = { a1: 'one', a2: 'NOT_OK', a3: 'three' }
-      const outcome = await exportAllData('csv')
+      const outcome = await exportAllData('csv', undefined, ON)
       const zip = await readZip()
       expect(zip.names).toContain('attachments/c1/good.pdf')
       expect(zip.names).toContain('attachments/c2/fine.pdf')
@@ -295,7 +301,7 @@ describe('exportAllData: attached files', () => {
     it('treats a network error the same as an error status', async () => {
       attachmentRows = [att('a1', 'c1', 'net.pdf'), att('a2', 'c1', 'ok.pdf')]
       files = { a1: 'FAIL', a2: 'fine' }
-      const outcome = await exportAllData('csv')
+      const outcome = await exportAllData('csv', undefined, ON)
       const zip = await readZip()
       expect(zip.names).toContain('attachments/c1/ok.pdf')
       expect(await zip.text('attachments/README.txt')).toContain('net.pdf')
@@ -305,7 +311,7 @@ describe('exportAllData: attached files', () => {
     it('lists every missing file when all of them fail', async () => {
       attachmentRows = [att('a1', 'c1', 'x.pdf'), att('a2', 'c2', 'y.pdf')]
       files = { a1: 'NOT_OK', a2: 'FAIL' }
-      const outcome = await exportAllData('csv')
+      const outcome = await exportAllData('csv', undefined, ON)
       const readme = await (await readZip()).text('attachments/README.txt')
       expect(readme).toContain('x.pdf')
       expect(readme).toContain('y.pdf')
@@ -318,7 +324,7 @@ describe('exportAllData: attached files', () => {
       usage = { enabled: false, usedBytes: 0, quotaBytes: 5 * 1024 * MB }
       attachmentRows = [att('a1', 'c1', 'x.pdf')]
       files = { a1: 'b' }
-      const outcome = await exportAllData('csv')
+      const outcome = await exportAllData('csv', undefined, ON)
       const zip = await readZip()
       expect(fileRequests()).toEqual([])
       expect(zip.names.some(n => n.startsWith('attachments/'))).toBe(false)
@@ -326,19 +332,117 @@ describe('exportAllData: attached files', () => {
       expect(outcome).toEqual({ attachments: 'off', missing: [] })
     })
 
-    it('treats an unreadable usage total as off, rather than failing the export', async () => {
+    it('makes zero requests to /api/attachments* when the instance flag is off', async () => {
+      attachmentRows = [att('a1', 'c1', 'x.pdf')]
+      files = { a1: 'b' }
+      const outcome = await exportAllData('csv', undefined, { attachmentsEnabled: false })
+      expect(requested.filter(u => u.startsWith('/api/attachments'))).toEqual([])
+      expect((await readZip()).names.some(n => n.startsWith('attachments/'))).toBe(false)
+      expect(outcome).toEqual({ attachments: 'off', missing: [] })
+    })
+
+    it('makes zero attachment requests when no option is given', async () => {
+      await exportAllData('csv')
+      expect(requested.filter(u => u.startsWith('/api/attachments'))).toEqual([])
+    })
+  })
+
+  describe('an unreadable usage total while attachments are on', () => {
+    it('is reported as unchecked, fetches no files, and says so in the README (network error)', async () => {
       usage = new TypeError('boom')
       attachmentRows = [att('a1', 'c1', 'x.pdf')]
-      const outcome = await exportAllData('csv')
+      const outcome = await exportAllData('csv', undefined, ON)
+      const zip = await readZip()
       expect(fileRequests()).toEqual([])
-      expect((await readZip()).names.some(n => n.startsWith('attachments/'))).toBe(false)
-      expect(outcome.attachments).toBe('off')
+      expect(outcome).toEqual({ attachments: 'unchecked', missing: [] })
+      expect(await zip.text('attachments/README.txt')).toContain(ATTACHMENTS_UNCHECKED_MESSAGE)
+      expect(zip.names).toContain('users.csv')
     })
+
+    it('is reported as unchecked on a 5xx', async () => {
+      attachmentRows = [att('a1', 'c1', 'x.pdf')]
+      const orig = globalThis.fetch
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+        String(input) === '/api/attachments/usage' ? new Response('{"error":"x"}', { status: 503 }) : (orig as typeof fetch)(input, init)))
+      const outcome = await exportAllData('csv', undefined, ON)
+      expect(outcome.attachments).toBe('unchecked')
+      expect(await (await readZip()).text('attachments/README.txt')).toContain(ATTACHMENTS_UNCHECKED_MESSAGE)
+    })
+  })
+
+  describe('README text', () => {
+    it('collapses control characters and newlines in names and comment ids so they cannot forge lines', async () => {
+      attachmentRows = [att('a1', 'c1\n- fake (comment z)', 'x.pdf\n- forged.pdf (comment q)\r\u0007')]
+      files = { a1: 'NOT_OK' }
+      await exportAllData('csv', undefined, ON)
+      const readme = await (await readReadme())
+      const lines = readme.split(/\r?\n/)
+      expect(lines.filter(l => l.startsWith('- '))).toHaveLength(1)
+      expect(readme).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f]/)
+    })
+
+    it('words a failed download as possibly on a hidden comment', async () => {
+      attachmentRows = [att('a1', 'c1', 'x.pdf')]
+      files = { a1: 'NOT_OK' }
+      await exportAllData('csv', undefined, ON)
+      expect(await readReadme()).toMatch(/may be on a hidden comment/)
+    })
+  })
+
+  describe('names safe on Windows and macOS', () => {
+    const only = async (name: string) => {
+      attachmentRows = [att('a1', 'c1', name)]
+      files = { a1: 'p' }
+      await exportAllData('csv', undefined, ON)
+      const n = (await readZip()).names.filter(x => x.startsWith('attachments/'))
+      expect(n).toHaveLength(1)
+      return n[0].split('/')[2]
+    }
+    it('strips trailing dots and spaces', async () => {
+      expect(await only('report.pdf. . ')).toBe('report.pdf')
+    })
+    it('prefixes Windows reserved names, with or without an extension', async () => {
+      expect(await only('CON')).toBe('_CON')
+      expect(await only('NUL.pdf')).toBe('_NUL.pdf')
+      expect(await only('com1.txt')).toBe('_com1.txt')
+      expect(await only('console.txt')).toBe('console.txt')
+    })
+    it('normalizes to NFC and dedupes names that differ only in normalization', async () => {
+      attachmentRows = [att('a1', 'c1', 'caf\u00e9.pdf'), att('a2', 'c1', 'cafe\u0301.pdf')]
+      files = { a1: '1', a2: '2' }
+      await exportAllData('csv', undefined, ON)
+      const n = (await readZip()).names.filter(x => x.startsWith('attachments/c1/'))
+      expect(n).toHaveLength(2)
+      expect(new Set(n.map(x => x.normalize('NFC').toLowerCase())).size).toBe(2)
+      expect(n.every(x => x === x.normalize('NFC'))).toBe(true)
+    })
+    it('caps very long names at 120 characters and keeps the extension', async () => {
+      const name = await only('a'.repeat(400) + '.pdf')
+      expect(name.length).toBeLessThanOrEqual(120)
+      expect(name.endsWith('.pdf')).toBe(true)
+    })
+    it('keeps capped names distinct', async () => {
+      attachmentRows = [att('a1', 'c1', 'a'.repeat(400) + '.pdf'), att('a2', 'c1', 'a'.repeat(400) + '.pdf')]
+      files = { a1: '1', a2: '2' }
+      await exportAllData('csv', undefined, ON)
+      const n = (await readZip()).names.filter(x => x.startsWith('attachments/c1/'))
+      expect(new Set(n).size).toBe(2)
+      expect(n.every(x => x.split('/')[2].length <= 120)).toBe(true)
+    })
+  })
+
+  it('reports a count while fetching files', async () => {
+    attachmentRows = [att('a1', 'c1', 'a.pdf'), att('a2', 'c1', 'b.pdf'), att('a3', 'c2', 'c.pdf')]
+    files = { a1: '1', a2: '2', a3: '3' }
+    const details: (string | undefined)[] = []
+    await exportAllData('csv', (t, _i, _n, d) => { if (t === 'attachments') details.push(d) }, ON)
+    expect(details).toContain('Attached files 1 of 3')
+    expect(details).toContain('Attached files 3 of 3')
   })
 
   it('reports an attachments step to the progress callback', async () => {
     const steps: string[] = []
-    await exportAllData('csv', (t) => steps.push(t))
+    await exportAllData('csv', (t) => steps.push(t), ON)
     expect(steps).toContain('attachments')
     expect(steps[steps.length - 1]).toBe('done')
   })

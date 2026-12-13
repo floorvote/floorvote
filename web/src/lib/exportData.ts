@@ -4,7 +4,7 @@ import { apiFetch } from './api'
 import { epochToLocalDay } from '../../../shared/time'
 import { EXPORT_TABLES, type ExportTable } from '../../../shared/exportTables'
 import {
-  ATTACHMENT_EXPORT_LIMIT_BYTES, missingReadme, safeSegment, tooLargeReadme, uniqueFileNames,
+  ATTACHMENT_EXPORT_LIMIT_BYTES, missingReadme, safeSegment, tooLargeReadme, uncheckedReadme, uniqueFileNames,
   type AttachmentExportOutcome,
 } from './exportAttachments'
 import { attachmentUrl } from './attachments'
@@ -65,13 +65,13 @@ async function fetchAllRich(): Promise<{
   return { amendments, supplements, votes }
 }
 
-/** The instance's attachment usage, or null when attachments are off or the read fails (nothing to fetch either way). */
-async function readAttachmentUsage(): Promise<{ usedBytes: number } | null> {
+/** The instance's attachment usage, 'off' when the server says attachments are off, or 'unreadable' when the read fails. */
+async function readAttachmentUsage(): Promise<{ usedBytes: number } | 'off' | 'unreadable'> {
   try {
     const usage = await apiFetch<{ enabled: boolean; usedBytes: number }>('/attachments/usage')
-    return usage?.enabled ? { usedBytes: usage.usedBytes } : null
+    return usage?.enabled ? { usedBytes: usage.usedBytes } : 'off'
   } catch {
-    return null
+    return 'unreadable'
   }
 }
 
@@ -151,7 +151,9 @@ export function rowsToCsv(rows: Record<string, unknown>[]): string {
 
 export async function exportAllData(
   format: 'json' | 'csv',
-  onProgress?: (tableName: string, tableIndex: number, totalTables: number) => void,
+  onProgress?: (tableName: string, tableIndex: number, totalTables: number, detail?: string) => void,
+  /** `attachmentsEnabled` is the instance's attachments flag (its config's limits); off or absent means no attachment request at all. */
+  options: { attachmentsEnabled?: boolean } = {},
 ): Promise<AttachmentExportOutcome> {
   const zip = new JSZip()
   // The real day even on a demo with a Demo date: the file is made now, whatever day the demo shows.
@@ -188,17 +190,23 @@ export async function exportAllData(
   // Attached files, filed under the comment they belong to. Above the size limit, or with attachments off, none are fetched.
   onProgress?.('attachments', EXPORT_TABLES.length + 1, totalSteps)
   const outcome: AttachmentExportOutcome = { attachments: 'off', missing: [] }
-  const usage = await readAttachmentUsage()
-  if (usage && usage.usedBytes > ATTACHMENT_EXPORT_LIMIT_BYTES) {
+  const usage = options.attachmentsEnabled ? await readAttachmentUsage() : 'off'
+  if (usage === 'unreadable') {
+    outcome.attachments = 'unchecked'
+    folder.file('attachments/README.txt', uncheckedReadme())
+  } else if (usage !== 'off' && usage.usedBytes > ATTACHMENT_EXPORT_LIMIT_BYTES) {
     outcome.attachments = 'too-large'
     folder.file('attachments/README.txt', tooLargeReadme())
-  } else if (usage) {
+  } else if (usage !== 'off') {
     outcome.attachments = 'included'
     const byComment = new Map<string, LiveAttachment[]>()
     for (const a of liveAttachments(attachmentRows)) {
       byComment.set(a.commentId, [...(byComment.get(a.commentId) ?? []), a])
     }
     const usedFolders = new Map<string, string>()
+    const total = [...byComment.values()].reduce((n, l) => n + l.length, 0)
+    let done = 0
+    if (total > 0) onProgress?.('attachments', EXPORT_TABLES.length + 1, totalSteps, `Attached files 0 of ${total}`)
     for (const [commentId, list] of byComment) {
       // Two ids that differ only in unsafe characters or case must not share a folder.
       let dir = safeSegment(commentId, 'comment')
@@ -207,6 +215,7 @@ export async function exportAllData(
       const names = uniqueFileNames(list.map(a => a.name))
       for (let i = 0; i < list.length; i++) {
         const bytes = await downloadAttachment(list[i].id)
+        onProgress?.('attachments', EXPORT_TABLES.length + 1, totalSteps, `Attached files ${++done} of ${total}`)
         if (bytes === null) outcome.missing.push({ commentId, name: list[i].name })
         else folder.file(`attachments/${dir}/${names[i]}`, bytes)
       }
