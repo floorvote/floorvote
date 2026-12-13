@@ -6,6 +6,7 @@ import {
   feedEvents, publicReports, associationConfig,
   customFieldDefinitions, billCustomFieldValues,
   calendarEvents, calendarEventBills,
+  roles, userRoles, savedViews, billGroupOverrides, companionSuggestionDismissals, teamEvents,
 } from '../db/schema'
 import { gt, and, inArray, sql, type SQL } from 'drizzle-orm'
 import { centralFetch } from '../lib/centralFetch'
@@ -31,6 +32,12 @@ const tableMap = {
   billCustomFieldValues,
   calendarEvents,
   calendarEventBills,
+  roles,
+  userRoles,
+  savedViews,
+  billGroupOverrides,
+  companionSuggestionDismissals,
+  teamEvents,
 } as const
 
 // Compile-time guarantee that the route's tableMap covers exactly the shared
@@ -64,15 +71,19 @@ const MEANINGFUL_BILLS = sql`(
 
 // association_config is a key/value grab-bag that also holds internal caches
 // (userSessions), operational counters (resend_*, last_digest_at), a secret feed
-// token (calendar_feed_slug), and dead keys. The export emits only meaningful,
-// user-facing config — a whitelist so any future internal key is excluded by
-// default rather than silently leaking.
-const EXPORT_CONFIG_KEYS = [
-  'association_name', 'ai_context', 'keywords',
-  'org_noun', 'position_label', 'position_vocabulary',
-  'relevance_question', 'tag_taxonomy',
-  'modules', 'sync_frequency',
-  'notification_emails_enabled', 'week_ahead_day', 'state_coverage',
+// token (calendar_feed_slug), `*_changed` audit flags, central-supplied data, and
+// dead keys. The export emits only the settings an admin can set: a whitelist,
+// so any future internal key is excluded by default rather than silently
+// leaking. A test asserts every key the admin config route accepts is here.
+export const EXPORT_CONFIG_KEYS = [
+  // The admin config route's keys (ALLOWED_CONFIG_KEYS in adminApi.ts).
+  'association_name', 'sync_frequency', 'keywords', 'org_noun', 'position_label',
+  'ai_context', 'relevance_question', 'tag_taxonomy', 'modules',
+  'notification_emails_enabled', 'week_ahead_day', 'new_match_min_relevance',
+  // Other settings an admin sets through their own routes or screens.
+  'position_vocabulary', 'state_coverage',
+  'event_rules', 'council_calendar_rules',
+  'account_deletion_enabled', 'claim_links_enabled',
 ] as const
 
 // Per-table base filter applied in addition to cursor pagination. Only the
@@ -97,6 +108,9 @@ const COMPOSITE_SEP = String.fromCharCode(0)
 const COMPOSITE_KEYS: Partial<Record<TableName, [any, any, (row: any) => string]>> = {
   calendarEventBills: [calendarEventBills.eventId, calendarEventBills.billId, (r) => `${r.eventId}${COMPOSITE_SEP}${r.billId}`],
   billCustomFieldValues: [billCustomFieldValues.billId, billCustomFieldValues.fieldId, (r) => `${r.billId}${COMPOSITE_SEP}${r.fieldId}`],
+  userRoles: [userRoles.userId, userRoles.roleId, (r) => `${r.userId}${COMPOSITE_SEP}${r.roleId}`],
+  billGroupOverrides: [billGroupOverrides.billId, billGroupOverrides.otherBillId, (r) => `${r.billId}${COMPOSITE_SEP}${r.otherBillId}`],
+  companionSuggestionDismissals: [companionSuggestionDismissals.billId, companionSuggestionDismissals.otherBillId, (r) => `${r.billId}${COMPOSITE_SEP}${r.otherBillId}`],
 }
 
 // Each export table is paginated with a cursor over a stable, ordered key.

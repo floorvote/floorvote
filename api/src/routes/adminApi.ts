@@ -775,7 +775,7 @@ adminApiRouter.delete('/roles/:id', async (c) => {
   return new Response(null, { status: 204 })
 })
 
-const ALLOWED_CONFIG_KEYS = ['association_name', 'sync_frequency', 'keywords', 'org_noun', 'position_label', 'ai_context', 'relevance_question', 'tag_taxonomy', 'modules', 'notification_emails_enabled', 'week_ahead_day', 'new_match_min_relevance'] as const
+export const ALLOWED_CONFIG_KEYS = ['association_name', 'sync_frequency', 'keywords', 'org_noun', 'position_label', 'ai_context', 'relevance_question', 'tag_taxonomy', 'modules', 'notification_emails_enabled', 'week_ahead_day', 'new_match_min_relevance'] as const
 
 // GET /admin/config
 adminApiRouter.get('/config', async (c) => {
