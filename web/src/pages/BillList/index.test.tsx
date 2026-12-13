@@ -789,13 +789,79 @@ describe('BillList bookmarked view slug', () => {
 })
 
 describe('BillList saved views — search interaction', () => {
-  it('does not offer "Save as view" when only a search term is active — search never reaches the URL', async () => {
+  it('offers "Save as view" once a typed search reaches the URL, and not before the pause', async () => {
     render(<BillList />, { wrapper: Wrapper })
     await screen.findByText('Early Voting Centers')
 
     fireEvent.change(screen.getByPlaceholderText('Search…'), { target: { value: 'voting' } })
-
     expect(screen.queryByRole('button', { name: /save as view/i })).toBeNull()
+
+    expect(await screen.findByRole('button', { name: /save as view/i })).toBeInTheDocument()
+  })
+
+  it('writes the search to the URL after the pause, as one replace and not a history entry', async () => {
+    render(<BillList />, { wrapper: Wrapper })
+    await screen.findByText('Early Voting Centers')
+    const search = screen.getByPlaceholderText('Search…')
+    const historyBefore = window.history.length
+
+    fireEvent.change(search, { target: { value: 'v' } })
+    fireEvent.change(search, { target: { value: 'vo' } })
+    fireEvent.change(search, { target: { value: 'vot' } })
+    expect(screen.getByTestId('loc').textContent).not.toContain('search=')
+
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toContain('?search=vot'))
+    expect(window.history.length).toBe(historyBefore)
+  })
+
+  it('removes search= from the URL when the box is cleared', async () => {
+    render(<MemoryRouter initialEntries={['/bills?search=voting']}><AuthProvider><SidebarRefreshProvider><BillList /></SidebarRefreshProvider><LocationProbe /></AuthProvider></MemoryRouter>)
+    await screen.findByText('Early Voting Centers')
+    fireEvent.change(screen.getByPlaceholderText('Search…'), { target: { value: '' } })
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).not.toContain('search='))
+  })
+
+  it('fills the box and asks for the matching bills when the URL has search=', async () => {
+    render(<MemoryRouter initialEntries={['/bills?search=early+voting']}><AuthProvider><SidebarRefreshProvider><BillList /></SidebarRefreshProvider><LocationProbe /></AuthProvider></MemoryRouter>)
+    await screen.findByText('Early Voting Centers')
+    expect((screen.getByPlaceholderText('Search…') as HTMLInputElement).value).toBe('early voting')
+    expect(apiCalls.some(c => c.startsWith('/bills?') && new URLSearchParams(c.split('?')[1]).get('search') === 'early voting')).toBe(true)
+  })
+
+  it('restores the search from a saved view that stores one', async () => {
+    viewsState.response = { views: [{ id: 'v1', name: 'Voting', query: 'status=4&search=voting+rights', slug: 'voting' }] }
+    render(<BillList />, { wrapper: Wrapper })
+    await screen.findByText('Early Voting Centers')
+
+    fireEvent.click(await screen.findByRole('button', { name: /views/i }))
+    fireEvent.click(await screen.findByText('Voting'))
+
+    await waitFor(() => expect((screen.getByPlaceholderText('Search…') as HTMLInputElement).value).toBe('voting rights'))
+  })
+
+  it('saves the search with a view', async () => {
+    render(<MemoryRouter initialEntries={['/bills?search=voting']}><AuthProvider><SidebarRefreshProvider><BillList /></SidebarRefreshProvider><LocationProbe /></AuthProvider></MemoryRouter>)
+    await screen.findByText('Early Voting Centers')
+    fireEvent.click(await screen.findByRole('button', { name: /save as view/i }))
+    fireEvent.change(screen.getByLabelText('View name'), { target: { value: 'My view' } })
+    fireEvent.click(screen.getByRole('button', { name: /^save view$/i }))
+    await waitFor(() => expect(saveViewCalls).toHaveLength(1))
+    expect(new URLSearchParams(saveViewCalls[0].query).get('search')).toBe('voting')
+  })
+
+  it('a saved view without a search clears the box and the URL of a search typed before', async () => {
+    viewsState.response = { views: [{ id: 'v1', name: 'Passed bills', query: 'status=4', slug: 'passed' }] }
+    render(<BillList />, { wrapper: Wrapper })
+    await screen.findByText('Early Voting Centers')
+    const search = screen.getByPlaceholderText('Search…') as HTMLInputElement
+    fireEvent.change(search, { target: { value: 'voting' } })
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toContain('search=voting'))
+
+    fireEvent.click(await screen.findByRole('button', { name: /views/i }))
+    fireEvent.click(await screen.findByText('Passed bills'))
+
+    await waitFor(() => expect(search.value).toBe(''))
+    expect(screen.getByTestId('loc').textContent).not.toContain('search=')
   })
 
   it('clears an active search term when a view is applied', async () => {
@@ -848,11 +914,8 @@ describe('BillList mobile filter sheet — reset', () => {
     )
     await screen.findByText('Voter Identification Requirements')
 
-    // `search` (the `q` param) is never hydrated from, or written to, the
-    // URL by useBillFilters — see the "search never reaches the URL" test
-    // above — so it can't be asserted on the URL. It's still part of the
-    // drift the old copy had (no setSearch call), so set it here and assert
-    // the input clears, which is the only observable surface for it.
+    // `search` is part of the drift the old copy had (no setSearch call), so set it
+    // here and assert the input clears.
     fireEvent.change(screen.getByPlaceholderText('Search…'), { target: { value: 'election' } })
 
     // Anchored so it matches only the mobile filter button ("Filters", plus
@@ -882,6 +945,7 @@ describe('BillList mobile filter sheet — reset', () => {
       expect(url.get('tag')).toBeNull()
       expect(url.get('match')).toBeNull()
       expect(url.get('status')).toBeNull()
+      expect(url.get('search')).toBeNull()
     })
     expect((screen.getByPlaceholderText('Search…') as HTMLInputElement).value).toBe('')
   })

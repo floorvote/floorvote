@@ -26,7 +26,7 @@ import { PAGE_SIZE, OUTER_GRID, CHIP_GRID, CHIP_GRID_MULTISTATE, CHIP_GAP, ROW_P
 import type { Bill, CustomFieldDef, FacetCounts, NormalizedSession } from './types'
 import type { CommitteeInfo } from '../../lib/committeeGroups'
 import { useBillSort } from '../../hooks/useBillSort'
-import { useBillFilters } from '../../hooks/useBillFilters'
+import { SEARCH_DEBOUNCE_MS, useBillFilters } from '../../hooks/useBillFilters'
 import { useBulkActions } from '../../hooks/useBulkActions'
 import { billsApiParams, billsApiParamsFromSearch, billsFacetParams, searchFromListUrl } from './billsQuery'
 import { serializeBillFilter } from '../../../../shared/billFilter'
@@ -625,7 +625,7 @@ export function BillList() {
         fetchBills(1, false)
         fetchFacets()
         refreshLazyFacetsRef.current()
-      }, 300)
+      }, SEARCH_DEBOUNCE_MS)
       return () => { if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current) }
     }
     fetchBills(1, false)
