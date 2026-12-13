@@ -4,6 +4,7 @@ import { DismissAnnouncement } from './DismissAnnouncement'
 import { HoverTooltip } from './HoverTooltip'
 import { NewMatchChip } from './NewMatchChip'
 import type { FeedListEntry } from './FeedBillList'
+import { endedSessionLabel } from '../lib/endedSession'
 
 /**
  * The right side of a feed list entry, where a Bills list row has its priority
@@ -40,6 +41,7 @@ export function FeedEntryPriority({ entry, isAdmin, onPrioritized, onDismissed }
       newMatch={newMatch}
       onDismiss={() => { setAnnouncement('Dismissed'); onDismissed() }}
       errorAlign="right"
+      endedSession={endedSessionLabel(lead)}
     />
   )
   return (

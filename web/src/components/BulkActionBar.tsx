@@ -69,6 +69,8 @@ interface BulkActionBarProps {
     newMatchAt?: string | null
     triagedAt?: string | null
     isDraft?: boolean
+    /** Whether the bill's session is current (#1209). Only false warns. */
+    sessionCurrent?: boolean | null
   }>
   onClearSelection: () => void
   /** Drafts that are gone after a bulk delete (deleted now, or already gone), for the page to drop
@@ -224,6 +226,8 @@ export function BulkActionBar({
   const [error, setError] = useState<string | null>(null)
   const [visible, setVisible] = useState(false)
   const [nullMatchCount, setNullMatchCount] = useState<number | null>(null)
+  // Select-all: how many of the matching bills are from sessions that have ended (#1209). Null until known.
+  const [endedSessionCount, setEndedSessionCount] = useState<number | null>(null)
   const [valuesStatus, setValuesStatus] = useState<ValuesStatus>('ready')
   const prevModeRef = useRef(selection.mode)
 
@@ -252,26 +256,28 @@ export function BulkActionBar({
   useEffect(() => {
     if (selection.mode !== 'filter') return
     if (total > 1000) {
-      setInitialValues(null); setNullMatchCount(null); setValuesStatus('over-limit')
+      setInitialValues(null); setNullMatchCount(null); setEndedSessionCount(null); setValuesStatus('over-limit')
       return
     }
     // Clear first: the values still held are the previous selection's, and
     // showing those would be a different wrong answer than showing "Not set".
     setInitialValues(null)
+    setEndedSessionCount(null)
     setValuesStatus('loading')
 
     const params = serializeBillFilter(currentFilters)
 
-    apiFetch<{ count: number; priorities: Record<string, number>; positions: Record<string, number>; customFields: Record<string, Record<string, number>>; multiCustomFields: Record<string, Record<string, number>>; nullMatchCount: number }>(
+    apiFetch<{ count: number; priorities: Record<string, number>; positions: Record<string, number>; customFields: Record<string, Record<string, number>>; multiCustomFields: Record<string, Record<string, number>>; nullMatchCount: number; endedSessionCount?: number }>(
       `/bills/bulk-values?${params}`
     ).then(data => {
       setInitialValues(computeInitialFromDistribution(data, data.count, customFieldDefs))
       setNullMatchCount(data.nullMatchCount)
+      setEndedSessionCount(data.endedSessionCount ?? null)
       setValuesStatus('ready')
     }).catch(() => {
       // Previously swallowed outright, which left every pill reading "Not set"
       // with nothing to indicate the values had failed to load.
-      setInitialValues(null); setNullMatchCount(null); setValuesStatus('error')
+      setInitialValues(null); setNullMatchCount(null); setEndedSessionCount(null); setValuesStatus('error')
     })
   }, [selection.mode, total, currentFilters, customFieldDefs])
 
@@ -400,7 +406,12 @@ export function BulkActionBar({
         }),
     ].filter(Boolean).join('\n')
 
-    const confirmed = window.confirm(bulkConfirmMessage({ count, lines, promotableCount: promoteCount, hasMultiChange: hasMultiPending }))
+    // Setting a priority (not clearing one) on bills from sessions that have ended adds a line to this one confirm
+    // (#1209). Rows know their own bills' flag, and a select-all reads the count from /bills/bulk-values. With no
+    // count (still loading, or over the limit), the line is left out.
+    const ended = typeof staged.priority !== 'string' ? 0
+      : selection.mode === 'ids' ? selectedBills.filter(b => b.sessionCurrent === false).length : endedSessionCount ?? 0
+    const confirmed = window.confirm(bulkConfirmMessage({ count, lines, promotableCount: promoteCount, hasMultiChange: hasMultiPending, endedSessionCount: ended }))
     if (!confirmed) return
 
     setApplying(true)

@@ -8,7 +8,7 @@ import { filterTagsToTaxonomy } from '../../lib/taxonomy'
 import type { AppDb } from '../../types'
 import { billsAs, buildBillNumberBoost, type BillsFilter } from './query'
 import { newMatchWhere } from '../../lib/newMatch'
-import { sessionYearTier } from '../../lib/legislativeSessions'
+import { billsSessionCurrent, sessionCurrentFlag, sessionYearTier } from '../../lib/legislativeSessions'
 import { billNum, billPrefix, compareLead, groupedNewestTextDate, leadOrder } from '../../lib/groupLead'
 
 /**
@@ -371,7 +371,7 @@ const memberColumns = {
   triagedAt: bills.triagedAt, triagedBy: bills.triagedBy, lastAiTextDocId: bills.lastAiTextDocId,
   createdAt: bills.createdAt, updatedAt: bills.updatedAt, groupKey: bills.groupKey,
 }
-type BillRow = Pick<typeof bills.$inferSelect, keyof typeof memberColumns> & { newestTextDate: string | null }
+type BillRow = Pick<typeof bills.$inferSelect, keyof typeof memberColumns> & { newestTextDate: string | null; sessionCurrent: number | null }
 
 /** A bill in a group, as the list row names it. */
 export type GroupMemberSummary = { id: string; billNumber: string; state: string; status: string; sessionSlug: string; matched?: boolean }
@@ -414,7 +414,7 @@ export async function loadGroupRows(db: AppDb, groupKeys: readonly string[], ctx
   // is why votes and comments each carry the viewer's own in a column. Whether each bill met the filter is one
   // more column of the first.
   const [memberRows, extras] = await Promise.all([
-    db.select({ ...memberColumns, newestTextDate: groupedNewestTextDate(bills), met: ctx.filter ? sql<number>`CASE WHEN ${ctx.filter(bills)!} THEN 1 ELSE 0 END` : sql<number>`0` })
+    db.select({ ...memberColumns, newestTextDate: groupedNewestTextDate(bills), sessionCurrent: billsSessionCurrent as SQL<number | null>, met: ctx.filter ? sql<number>`CASE WHEN ${ctx.filter(bills)!} THEN 1 ELSE 0 END` : sql<number>`0` })
       .from(bills).where(sql`${bills.id} IN ${pageBills}`).all(),
     db.all(sql`WITH pb AS MATERIALIZED (SELECT value AS id FROM json_each(${keys}) UNION SELECT g.id FROM bills g WHERE g.group_key IN (SELECT value FROM json_each(${keys})))
       SELECT 'position' AS kind, ${officialPositions.billId} AS a, ${officialPositions.position} AS b, ${officialPositions.setBy} AS c, ${officialPositions.updatedAt} AS d, NULL AS e, NULL AS f
@@ -486,6 +486,8 @@ export async function loadGroupRows(db: AppDb, groupKeys: readonly string[], ctx
       sessionId: lead.sessionId,
       yearStart: lead.yearStart ?? null,
       yearEnd: lead.yearEnd ?? null,
+      // Whether the lead's session is current (#1209): the priority warning's flag, null when not known.
+      sessionCurrent: sessionCurrentFlag(lead.sessionCurrent),
       abstract: lead.abstract,
       url: lead.url,
       stateUrl: lead.stateUrl,

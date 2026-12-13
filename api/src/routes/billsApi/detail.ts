@@ -13,6 +13,7 @@ import { isRelationshipKind, type RelationshipKind } from '../../../../shared/re
 import type { BillExtras } from '../../../../shared/providerExtras'
 import { dbTsToEpoch } from '../../../../shared/time'
 import { billSlug, filedSlug } from '../../lib/sessionSlug'
+import { sessionCurrentOf } from '../../lib/legislativeSessions'
 import { loadDemoBillCalendar } from '../../lib/demoCalendar'
 import { activeUser } from '../../lib/accountDeletion'
 import { loadCommentAttachments } from '../../lib/attachments'
@@ -461,6 +462,8 @@ export async function buildBillDetail(
     sessionId: bill.sessionId,
     yearStart: bill.yearStart ?? null,
     yearEnd: bill.yearEnd ?? null,
+    // Whether the bill's session is current (#1209): the priority warning's flag, null when not known.
+    sessionCurrent: (await sessionCurrentOf(db, sql`(${bill.id})`)).get(bill.id) ?? null,
     abstract: bill.abstract,
     url: bill.url,
     stateUrl: bill.stateUrl,

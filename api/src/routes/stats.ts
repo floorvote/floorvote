@@ -8,6 +8,7 @@ import type { AppEnv } from '../types'
 import { visibleCalendarEvent } from '../lib/calendarVisibility'
 import { loadDateFieldEvents } from '../lib/dateFieldEvents'
 import { filedSlug } from '../lib/sessionSlug'
+import { sessionCurrentOf } from '../lib/legislativeSessions'
 import { centralFetch } from '../lib/centralFetch'
 import { chunkedForms, normalizeHandle, parseHandle, toHandle } from '../../../shared/billHandle'
 import { loadUpcomingDemoHearings } from '../lib/demoCalendar'
@@ -105,6 +106,9 @@ statsRouter.get('/sidebar', async (c) => {
         summary: bills.tenantSummary,
         priority: bills.priority,
         isDraft: bills.isDraft,
+        // For the priority warning (#1209): the session's years, beside whether it is current (below).
+        yearStart: bills.yearStart,
+        yearEnd: bills.yearEnd,
         myVote: myGroupVote(bills.id, userId),
       })
       .from(bills)
@@ -113,6 +117,7 @@ statsRouter.get('/sidebar', async (c) => {
       .all(),
   ])
 
+  const sessionCurrent = await sessionCurrentOf(db, sql`(SELECT id FROM bills WHERE priority IS NOT NULL)`)
   const priorityBillCount = priorityBillRows?.count ?? 0
   const unvotedPriorityCount = unvotedRows?.count ?? 0
 
@@ -123,7 +128,7 @@ statsRouter.get('/sidebar', async (c) => {
     unvotedPriorityCount,
     upcomingHearings,
     upcomingHearingsDays,
-    priorityBills: priorityBillList.map(({ sessionSlug, ...b }) => ({ ...b, sessionSlug: filedSlug({ session: b.session, sessionSlug }) ?? '' })),
+    priorityBills: priorityBillList.map(({ sessionSlug, ...b }) => ({ ...b, sessionCurrent: sessionCurrent.get(b.id) ?? null, sessionSlug: filedSlug({ session: b.session, sessionSlug }) ?? '' })),
   })
 })
 

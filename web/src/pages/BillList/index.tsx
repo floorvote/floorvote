@@ -722,6 +722,7 @@ export function BillList() {
       newMatchAt: b.newMatchAt ?? null,
       triagedAt: b.triagedAt ?? null,
       isDraft: b.isDraft ?? false,
+      sessionCurrent: b.sessionCurrent ?? null,
     }))
   }, [selection, allBills])
 

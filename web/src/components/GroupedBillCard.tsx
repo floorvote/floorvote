@@ -8,6 +8,7 @@ import { BillBadge } from './BillBadge'
 import { DraftChip } from './DraftChip'
 import { PriorityBadge } from './PriorityBadge'
 import { CompactPrioritySelect } from './CompactPrioritySelect'
+import { endedSessionLabel } from '../lib/endedSession'
 import { NewMatchChip } from './NewMatchChip'
 import { DismissAnnouncement } from './DismissAnnouncement'
 import { HoverTooltip } from './HoverTooltip'
@@ -96,6 +97,7 @@ export function GroupedBillCard({ group, seenAt = null, currentUserId = null, is
         newMatch={isNewMatch}
         onDismiss={() => { setAnnouncement('Dismissed'); onTriageDismiss?.() }}
         errorAlign="right"
+        endedSession={endedSessionLabel({ sessionCurrent: group.billSessionCurrent, yearStart: group.billYearStart, yearEnd: group.billYearEnd })}
       />
     )
     return (

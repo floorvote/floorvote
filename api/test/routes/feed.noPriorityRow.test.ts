@@ -90,6 +90,8 @@ describe('the no-priority updates row', () => {
       expect(metaOf(await feed(), id).firstBills[0]).toEqual({
         id: b, billNumber: 'HB 7', title: 'Ballot Access Act', state: 'RI', sessionSlug: '2026', isDraft: false, groupKey: null,
         summary: 'Moves the filing deadline.',
+        // The priority warning's inputs (#1209): no copy of central's session order here, so not known.
+        yearStart: null, yearEnd: null, sessionCurrent: null,
       })
     })
 
@@ -1130,6 +1132,7 @@ describe('the no-priority updates row', () => {
         expect(card.groupLead).toEqual({
           id: sb100, billNumber: 'SB 100', title: 'Act on SB 100', state: lead.state, sessionSlug: '2026', isDraft: false,
           groupKey: [sb100, hb200].sort()[0], summary: 'What the tracked bill does.',
+          yearStart: null, yearEnd: null, sessionCurrent: null,
         })
       })
 

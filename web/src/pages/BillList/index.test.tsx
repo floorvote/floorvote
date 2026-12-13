@@ -1694,6 +1694,32 @@ describe('BillList new-match dismiss — counts and sidebar chip', () => {
 
 // The header's columns sit over the rows': one grid template, and the same
 // horizontal padding, so the Priority header is over the Priority control.
+// #1209: a selection of rows hands the bulk bar each bill's session flag, so setting a priority on rows from an
+// ended session asks once for the selection. (The bar's own cases are in BulkActionBar.test.tsx.)
+describe('BillList bulk priority warning', () => {
+  it('asks, naming the selected bills from sessions that have ended, before a bulk priority', async () => {
+    // Earlier tests leave their spy on window.confirm: count only this test's calls.
+    const confirmMock = vi.spyOn(window, 'confirm').mockReset().mockReturnValue(false)
+    facetsState.bills = [
+      makeBill({ id: 'bill-old', billNumber: 'HB 11', title: 'Old Session Bill', sessionCurrent: false }),
+      makeBill({ id: 'bill-cur', billNumber: 'HB 12', title: 'Current Session Bill', sessionCurrent: true }),
+    ]
+    render(<Wrapper><BillList /></Wrapper>)
+    await screen.findByText('Old Session Bill')
+    for (const row of Array.from(document.querySelectorAll('.bill-row')) as HTMLElement[]) {
+      fireEvent.mouseEnter(row)
+      fireEvent.click(await within(row).findByRole('checkbox'))
+    }
+    fireEvent.click(await screen.findByRole('button', { name: /Priority:/i }))
+    fireEvent.click(screen.getByText('High'))
+    fireEvent.click(screen.getByRole('button', { name: /Apply to 2 bills/i }))
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+    expect(confirmMock.mock.calls[0][0]).toContain('1 of these 2 bills is from a session that has ended. Set its priority anyway?')
+    expect(apiCalls).not.toContain('/bills/bulk')
+    confirmMock.mockRestore()
+  })
+})
+
 describe('BillList column header alignment', () => {
   it('uses the rows\' grid template and horizontal padding', async () => {
     render(<BillList />, { wrapper: Wrapper })

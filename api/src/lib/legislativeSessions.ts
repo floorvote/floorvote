@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm'
-import { legislativeSessions } from '../db/schema'
+import { alias } from 'drizzle-orm/sqlite-core'
+import { bills, legislativeSessions } from '../db/schema'
 import { centralFetch } from './centralFetch'
 import type { AppDb, Env } from '../types'
 import type { BillsTable } from './teamFields'
@@ -93,6 +94,29 @@ export async function syncLegislativeSessions(env: Env, db: AppDb): Promise<{ st
  */
 export function billSessionCurrent(b: BillsTable): SQL {
   return sql`CASE WHEN ${b.isDraft} THEN 1 ELSE (SELECT ls.current FROM legislative_sessions ls WHERE ls.state = ${b.state} AND ls.session_id = ${b.sessionId}) END`
+}
+
+/**
+ * `billSessionCurrent` for the bills named by `ids` (a SQL list of bill ids), by bill id, as the API sends it: true,
+ * false, or null when not known. One read through an alias, since the expression must name its columns by the
+ * bill table's alias, not bare, or its `state` would bind to the lookup's own.
+ */
+export async function sessionCurrentOf(db: AppDb, ids: SQL): Promise<Map<string, boolean | null>> {
+  const b = alias(bills, 'sc') as unknown as BillsTable
+  const rows = await db.all(sql`SELECT sc.id AS id, ${billSessionCurrent(b)} AS cur FROM bills sc WHERE sc.id IN ${ids}`) as { id: string; cur: number | null }[]
+  return new Map(rows.map(r => [r.id, sessionCurrentFlag(r.cur)]))
+}
+
+/**
+ * `billSessionCurrent` for a query that selects from `bills` itself, not an alias: the same lookup with the table's
+ * columns named in full (a bare `state` inside the subquery would bind to `legislative_sessions`' own). It lets a
+ * statement that already reads the bills carry the flag, for the list's two-statement budget. Keep the two in step.
+ */
+export const billsSessionCurrent: SQL = sql`CASE WHEN "bills"."is_draft" THEN 1 ELSE (SELECT ls.current FROM legislative_sessions ls WHERE ls.state = "bills"."state" AND ls.session_id = "bills"."session_id") END`
+
+/** `billSessionCurrent`'s value as the API sends it: true, false, or null for unknown. The web warns only on false. */
+export function sessionCurrentFlag(v: number | null | undefined): boolean | null {
+  return v === null || v === undefined ? null : Number(v) === 1
 }
 
 /** Sorts above every session's position, so current sessions tie at the top. */

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import { BulkActionBar, type Selection } from './BulkActionBar'
 import { EMPTY_BILL_FILTER, parseBillFilter, serializeBillFilter } from '../../../shared/billFilter'
@@ -21,7 +21,7 @@ function Harness({
   onApplied = vi.fn(),
   onDraftsDeleted = vi.fn(),
 }: {
-  selectedBills?: Array<{ id: string; priority: string | null; position: string | null; matchType?: string | null; newMatchAt?: string | null; triagedAt?: string | null; isDraft?: boolean }>
+  selectedBills?: Array<{ id: string; priority: string | null; position: string | null; matchType?: string | null; newMatchAt?: string | null; triagedAt?: string | null; isDraft?: boolean; sessionCurrent?: boolean | null }>
   onApplied?: (updatedIds: string[] | 'filter', updates: Record<string, unknown>) => void
   onDraftsDeleted?: (ids: string[]) => void
 }) {
@@ -1209,6 +1209,155 @@ describe('BulkActionBar — delete drafts', () => {
 
       await waitFor(() => expect(previewBodies()).toHaveLength(2))
       expect(deleteBodies()).toEqual([])
+    })
+  })
+})
+
+// The warning before setting a priority on bills from sessions that have ended (#1209): one confirm for the
+// selection, after the Apply confirm, naming how many of the bills it is about. Never for clearing a priority,
+// and never when no bill is from such a session. A filter selection reads the count from /bills/bulk-values.
+describe('BulkActionBar warning for sessions that have ended', () => {
+  type SB = { id: string; priority: string | null; position: string | null; sessionCurrent?: boolean | null }
+  const bills = (ended: number, others: number, other: boolean | null | undefined = true): SB[] => [
+    ...Array.from({ length: ended }, (_, i) => ({ id: `old${i}`, priority: null, position: null, sessionCurrent: false })),
+    ...Array.from({ length: others }, (_, i) => ({ id: `cur${i}`, priority: null, position: null, sessionCurrent: other })),
+  ]
+  const ENDED_3_OF_12 = '3 of these 12 bills are from sessions that have ended. Set their priority anyway?'
+  const stagePriority = (label: string) => { fireEvent.click(priorityPill()); fireEvent.click(screen.getByText(label)) }
+  const apply = (n: number) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`Apply to ${n} bills?`, 'i') }))
+  const bulkPosts = () => vi.mocked(apiFetch).mock.calls.filter(c => c[0] === '/bills/bulk')
+  let confirmMock: ReturnType<typeof vi.spyOn>
+  beforeEach(() => { vi.mocked(apiFetch).mockClear(); confirmMock = vi.spyOn(window, 'confirm').mockReturnValue(true) })
+  afterEach(() => confirmMock.mockRestore())
+
+  it('adds a line naming the count to the one Apply confirm when a priority is set on a selection holding ended-session bills', async () => {
+    render(<Harness selectedBills={bills(3, 9)} />)
+    stagePriority('High')
+    apply(12)
+    await waitFor(() => expect(bulkPosts()).toHaveLength(1))
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+    expect(confirmMock.mock.calls[0][0]).toMatch(/^Apply changes to 12 bills\?/)
+    expect(confirmMock.mock.calls[0][0]).toContain(ENDED_3_OF_12)
+  })
+
+  it('saves nothing when the confirm is cancelled', async () => {
+    confirmMock.mockReturnValue(false)
+    render(<Harness selectedBills={bills(3, 9)} />)
+    stagePriority('High')
+    apply(12)
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+    expect(bulkPosts()).toHaveLength(0)
+  })
+
+  it('does not ask when no selected bill is from an ended session, whether known current, unknown, or unreported', async () => {
+    for (const other of [true, null, undefined]) {
+      confirmMock.mockClear()
+      vi.mocked(apiFetch).mockClear()
+      const { unmount } = render(<Harness selectedBills={bills(0, 4, other)} />)
+      stagePriority('High')
+      apply(4)
+      await waitFor(() => expect(bulkPosts()).toHaveLength(1))
+      expect(confirmMock).toHaveBeenCalledTimes(1)
+      expect(confirmMock.mock.calls[0][0]).not.toContain('have ended')
+      unmount()
+    }
+  })
+
+  it('does not ask when the priority is cleared', async () => {
+    render(<Harness selectedBills={bills(3, 0).map(b => ({ ...b, priority: 'high' }))} />)
+    stagePriority('No priority')
+    apply(3)
+    await waitFor(() => expect(bulkPosts()).toHaveLength(1))
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+    expect(confirmMock.mock.calls[0][0]).not.toContain('have ended')
+  })
+
+  it('does not ask when only another field is staged', async () => {
+    render(<Harness selectedBills={bills(3, 0)} />)
+    fireEvent.click(screen.getByRole('button', { name: /Position:/i }))
+    fireEvent.click(screen.getByText('Support'))
+    apply(3)
+    await waitFor(() => expect(bulkPosts()).toHaveLength(1))
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('names a single ended bill in the singular', async () => {
+    render(<Harness selectedBills={bills(1, 2)} />)
+    stagePriority('Low')
+    apply(3)
+    await waitFor(() => expect(bulkPosts()).toHaveLength(1))
+    expect(confirmMock.mock.calls[0][0]).toContain('1 of these 3 bills is from a session that has ended. Set its priority anyway?')
+  })
+
+  describe('with every matching bill selected', () => {
+    function renderFilter(endedSessionCount: number | undefined, count = 12) {
+      vi.mocked(apiFetch).mockImplementation((path: string) => {
+        if (path.startsWith('/bills/bulk-values')) {
+          return Promise.resolve({ count, priorities: {}, positions: {}, customFields: {}, multiCustomFields: {}, nullMatchCount: 0, endedSessionCount })
+        }
+        return Promise.resolve({ updated: count })
+      })
+      return render(
+        <BulkActionBar
+          onDraftsDeleted={vi.fn()} selection={{ mode: 'filter' }} total={count} positionVocabulary={['Support']} customFieldDefs={[]}
+          currentFilters={noFilters} filterNewMatchCount={0} selectedBills={[]} onClearSelection={vi.fn()} onApplied={vi.fn()}
+        />,
+      )
+    }
+
+    it('names the count the server gave for the filter', async () => {
+      renderFilter(3)
+      await waitFor(() => expect(priorityPill()).toHaveTextContent(/Priority:\s*Not set/))
+      stagePriority('High')
+      apply(12)
+      await waitFor(() => expect(bulkPosts()).toHaveLength(1))
+      expect(confirmMock).toHaveBeenCalledTimes(1)
+      expect(confirmMock.mock.calls[0][0]).toContain(ENDED_3_OF_12)
+    })
+
+    // Fail open, on purpose: with no count to name, the confirm has no ended-session line rather than a guess.
+    it('has no ended-session line while the count is still loading', async () => {
+      vi.mocked(apiFetch).mockImplementation((path: string) => (
+        path.startsWith('/bills/bulk-values') ? new Promise(() => {}) : Promise.resolve({ updated: 12 })
+      ))
+      render(
+        <BulkActionBar
+          onDraftsDeleted={vi.fn()} selection={{ mode: 'filter' }} total={12} positionVocabulary={['Support']} customFieldDefs={[]}
+          currentFilters={noFilters} filterNewMatchCount={0} selectedBills={[]} onClearSelection={vi.fn()} onApplied={vi.fn()}
+        />,
+      )
+      stagePriority('High')
+      apply(12)
+      await waitFor(() => expect(bulkPosts()).toHaveLength(1))
+      expect(confirmMock).toHaveBeenCalledTimes(1)
+      expect(confirmMock.mock.calls[0][0]).not.toContain('have ended')
+    })
+
+    it('has no ended-session line over the 1,000-bill limit, where Apply is blocked and no count is read', () => {
+      render(
+        <BulkActionBar
+          onDraftsDeleted={vi.fn()} selection={{ mode: 'filter' }} total={1500} positionVocabulary={['Support']} customFieldDefs={[]}
+          currentFilters={noFilters} filterNewMatchCount={0} selectedBills={[]} onClearSelection={vi.fn()} onApplied={vi.fn()}
+        />,
+      )
+      stagePriority('High')
+      expect(vi.mocked(apiFetch).mock.calls.some(c => String(c[0]).startsWith('/bills/bulk-values'))).toBe(false)
+      expect(screen.getByRole('button', { name: /Too many/i })).toBeDisabled()
+      expect(confirmMock).not.toHaveBeenCalled()
+    })
+
+    it('does not ask when the server counts none, or does not say', async () => {
+      for (const n of [0, undefined]) {
+        confirmMock.mockClear()
+        vi.mocked(apiFetch).mockClear()
+        const { unmount } = renderFilter(n)
+        await waitFor(() => expect(priorityPill()).toHaveTextContent(/Priority:\s*Not set/))
+        stagePriority('High')
+        apply(12)
+        await waitFor(() => expect(bulkPosts()).toHaveLength(1))
+        expect(confirmMock).toHaveBeenCalledTimes(1)
+        unmount()
+      }
     })
   })
 })

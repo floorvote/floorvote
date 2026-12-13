@@ -24,6 +24,8 @@ export type Bill = {
   sessionId: string | null
   yearStart: number | null
   yearEnd: number | null
+  /** Whether the bill's session is current, for the priority warning (#1209). Null or absent: not known. */
+  sessionCurrent?: boolean | null
   abstract: string | null
   url: string | null
   stateUrl: string | null

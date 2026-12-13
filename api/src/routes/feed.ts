@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { eq, desc, count, ne, and, or, sql, isNotNull, notInArray, inArray, type SQL } from 'drizzle-orm'
 import { filedSlug } from '../lib/sessionSlug'
+import { sessionCurrentOf } from '../lib/legislativeSessions'
 import { requireAuth } from '../middleware/auth'
 import { getDb } from '../db/client'
 import { feedEvents, bills, users } from '../db/schema'
@@ -109,6 +110,8 @@ feedRouter.get('/', async (c) => {
         billNewMatchAt: bills.newMatchAt,
         billTriagedAt: bills.triagedAt,
         billIsDraft: bills.isDraft,
+        billYearStart: bills.yearStart,
+        billYearEnd: bills.yearEnd,
         userId: feedEvents.userId,
         userName: users.name,
         userEmail: users.email,
@@ -206,6 +209,8 @@ feedRouter.get('/', async (c) => {
     if (r.billId !== null && r.billGroupKey) groupCards.set(`group:${r.billGroupKey}`, { key: `group:${r.billGroupKey}`, relevance: 0, memberIds: [r.billId] })
   }
   const named = await entryLeads(db, [...pageRows.flatMap((r) => firstEntries(utcDay(r.createdAt))), ...groupCards.values()])
+  // Whether each event's bill has a session that is not current, for the priority warning (#1209).
+  const sessionCurrent = await sessionCurrentOf(db, sql`(SELECT value FROM json_each(${JSON.stringify(rows.flatMap((r) => (r.billId === null ? [] : [r.billId])))}))`)
   const groupLeadOf = (r: (typeof rows)[number]) => (r.billId !== null && r.billGroupKey ? named.get(`group:${r.billGroupKey}`) : undefined)
   for (const r of pageRows) {
     const day = days.get(utcDay(r.createdAt))
@@ -240,6 +245,9 @@ feedRouter.get('/', async (c) => {
       billSessionSlug: filedSlug({ session: r.billSession, sessionSlug: r.billSessionSlug }),
       billState: r.billState ?? null,
       billIsDraft: r.billIsDraft ?? false,
+      billYearStart: r.billYearStart ?? null,
+      billYearEnd: r.billYearEnd ?? null,
+      billSessionCurrent: r.billId === null ? null : sessionCurrent.get(r.billId) ?? null,
       userId: r.userId,
       userName: r.userName || r.userEmail,
       userTitle: r.userTitle,
@@ -336,6 +344,7 @@ feedRouter.get('/events/:id/bills', async (c) => {
     id: string; billNumber: string; title: string; abstract: string | null
     state: string; session: string | null; sessionSlug: string | null; isDraft: boolean; groupKey: string | null
     summary: string | null; priority: 'high' | 'medium' | 'low' | null
+    yearStart: number | null; yearEnd: number | null
   }> = []
   // D1 rejects more than 100 bound parameters per statement.
   for (let i = 0; i < ids.length; i += 90) {
@@ -343,7 +352,7 @@ feedRouter.get('/events/:id/bills', async (c) => {
       .select({
         id: bills.id, billNumber: bills.billNumber, title: bills.title, abstract: bills.abstract,
         state: bills.state, session: bills.session, sessionSlug: bills.sessionSlug, isDraft: bills.isDraft, groupKey: bills.groupKey,
-        summary: bills.tenantSummary, priority: bills.priority,
+        summary: bills.tenantSummary, priority: bills.priority, yearStart: bills.yearStart, yearEnd: bills.yearEnd,
       })
       .from(bills)
       .where(inArray(bills.id, ids.slice(i, i + 90)))
@@ -353,6 +362,8 @@ feedRouter.get('/events/:id/bills', async (c) => {
   // What a chip's hover card shows, as the sidebar's does: the bill's AI summary,
   // and the priority it wears (its group's, when it is in one).
   const groupPriorities = await loadGroupPriorities(db, found.map((b) => b.groupKey))
+  // For the priority warning (#1209): whether each bill's session is current.
+  const sessionCurrent = await sessionCurrentOf(db, sql`(SELECT value FROM json_each(${JSON.stringify(ids)}))`)
 
   return c.json({
     bills: ids.flatMap((id) => {
@@ -366,6 +377,9 @@ feedRouter.get('/events/:id/bills', async (c) => {
         isDraft: b.isDraft ?? false,
         groupKey: b.groupKey ?? null,
         summary: b.summary ?? null,
+        yearStart: b.yearStart ?? null,
+        yearEnd: b.yearEnd ?? null,
+        sessionCurrent: sessionCurrent.get(b.id) ?? null,
         priority: priorityWorn({ priority: b.priority ?? null, groupKey: b.groupKey ?? null }, groupPriorities),
       }] : []
     }),

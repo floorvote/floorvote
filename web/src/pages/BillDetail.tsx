@@ -13,6 +13,7 @@ import { DraftChip } from '../components/DraftChip'
 import { PositionBadge } from '../components/PositionBadge'
 import { PriorityBadge } from '../components/PriorityBadge'
 import { CompactPrioritySelect } from '../components/CompactPrioritySelect'
+import { endedSessionLabel } from '../lib/endedSession'
 import { DismissAnnouncement } from '../components/DismissAnnouncement'
 import { NewMatchChip } from '../components/NewMatchChip'
 import { isUntriagedNewMatch } from '../lib/newMatch'
@@ -468,6 +469,8 @@ type BillDetailData = {
   sessionId?: string | null
   yearStart?: number | null
   yearEnd?: number | null
+  /** Whether the bill's session is current, for the priority warning (#1209). Null or absent: not known. */
+  sessionCurrent?: boolean | null
   description?: string
   billType?: string | null
   body?: string | null
@@ -1783,6 +1786,7 @@ export function BillDetail() {
                         }}
                         newMatch={isNewMatch}
                         onDismiss={() => { setTriageDismissed(true); setDismissAnnouncement('Dismissed'); refreshSidebar() }}
+                        endedSession={endedSessionLabel(bill)}
                       />
                     )
                     // Only a new match's control needs a word: its label alone does not say what to do.
