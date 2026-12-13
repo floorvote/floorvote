@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { apiFetch } from '../lib/api'
 import { PRIORITY_COLORS } from '../lib/chipStyles'
+import { endedSessionConfirm } from '../lib/endedSession'
 import { color, radius as radiusTokens, fontWeight, fontSize } from '../styles/tokens'
 
 const NO_PRIORITY = { fill: color.white, text: color.textMuted, dot: color.borderDefault, label: '' }
@@ -47,9 +48,15 @@ interface CompactPrioritySelectProps {
    * "Priority", or the new-match variant while one.
    */
   ariaLabel?: string
+  /**
+   * How to name the bill's session when it has ended (lib/endedSession.ts: `endedSessionLabel`), or absent when
+   * it has not, or when that is not known. Setting a priority on such a bill asks first, with `window.confirm`
+   * (#1209); clearing one and Dismiss never do.
+   */
+  endedSession?: string | null
 }
 
-export function CompactPrioritySelect({ billId, current, onChange, isFiltered, mini, placeholder = 'Set priority', newMatch, onDismiss, errorAlign = 'left', ariaLabel }: CompactPrioritySelectProps) {
+export function CompactPrioritySelect({ billId, current, onChange, isFiltered, mini, placeholder = 'Set priority', newMatch, onDismiss, errorAlign = 'left', ariaLabel, endedSession }: CompactPrioritySelectProps) {
   // The message for the last failed request (a save or a Dismiss), shown until the next change.
   const [error, setError] = useState<string | null>(null)
   // The id of the latest priority save. Only the latest one may report: a slow earlier save that settles after a later one
@@ -100,6 +107,9 @@ export function CompactPrioritySelect({ billId, current, onChange, isFiltered, m
           const p = e.target.value === CLEAR ? null : e.target.value as 'high' | 'medium' | 'low'
           // "No priority" on a bill that has none changes nothing: no request, no refetch.
           if (p === null && empty) return
+          // A bill from a session that has ended asks first. Cancel saves nothing, and the select, which is
+          // controlled, goes on showing the saved priority.
+          if (p !== null && endedSession && !window.confirm(endedSessionConfirm(endedSession))) return
           const id = ++latestSave.current
           apiFetch<{ priority: 'high' | 'medium' | 'low' | null; promoted?: boolean }>(`/bills/${billId}/priority`, { method: 'PATCH', body: JSON.stringify({ priority: p }) })
             // A failed save leaves the control on the saved priority (the select is controlled) and says so.

@@ -3,6 +3,8 @@ import { bills, feedEvents } from '../db/schema'
 import { LEGISLATIVE_EVENT_TYPES, NO_PRIORITY_UPDATES, PASSIVE_EVENT_TYPES } from '../../../shared/feedUtils'
 import { dbTsToEpoch } from '../../../shared/time'
 import { filedSlug } from './sessionSlug'
+import { billSessionCurrent, sessionCurrentFlag } from './legislativeSessions'
+import { alias } from 'drizzle-orm/sqlite-core'
 import { loadUntriagedNewMatchGroups, untriagedNewMatch, type NewMatchFacts } from './newMatch'
 import { billValueColumns, resolveTeamValues } from './teamFields'
 import type { AppDb } from '../types'
@@ -231,6 +233,8 @@ export async function rowDays(db: AppDb, days: readonly string[], minRelevance: 
 export type RowBill = {
   id: string; billNumber: string; title: string; state: string | null; sessionSlug: string | null
   isDraft: boolean; groupKey: string | null; summary: string | null
+  /** For the priority warning (#1209): the session's years, and whether it is current (null when not known). */
+  yearStart: number | null; yearEnd: number | null; sessionCurrent: boolean | null
 }
 
 /** These bills as the row shows them, in one query, by id, each with the columns that say whether it reads as a new match. */
@@ -239,12 +243,14 @@ async function loadRowBills(db: AppDb, ids: readonly string[]): Promise<Map<stri
   if (ids.length === 0) return out
   const rows = await db.all(sql`
     SELECT b.id, b.bill_number, b.title, b.abstract, b.state, b.session, b.session_slug, b.is_draft, b.group_key, b.tenant_summary,
-           b.match_type, b.new_match_at, b.priority, b.triaged_at
+           b.match_type, b.new_match_at, b.priority, b.triaged_at, b.year_start, b.year_end,
+           ${billSessionCurrent(alias(bills, 'b') as unknown as Parameters<typeof billSessionCurrent>[0])} AS session_current
       FROM bills b WHERE b.id IN (SELECT value FROM json_each(${JSON.stringify([...new Set(ids)])}))
   `) as Array<{
     id: string; bill_number: string; title: string | null; abstract: string | null; state: string | null
     session: string | null; session_slug: string | null; is_draft: number | null; group_key: string | null; tenant_summary: string | null
     match_type: string | null; new_match_at: string | null; priority: string | null; triaged_at: string | null
+    year_start: number | null; year_end: number | null; session_current: number | null
   }>
   for (const b of rows) {
     out.set(b.id, {
@@ -252,6 +258,7 @@ async function loadRowBills(db: AppDb, ids: readonly string[]): Promise<Map<stri
         id: b.id, billNumber: b.bill_number, title: b.title || b.abstract || '', state: b.state ?? null,
         sessionSlug: filedSlug({ session: b.session, sessionSlug: b.session_slug }), isDraft: !!b.is_draft,
         groupKey: b.group_key, summary: b.tenant_summary ?? null,
+        yearStart: b.year_start ?? null, yearEnd: b.year_end ?? null, sessionCurrent: sessionCurrentFlag(b.session_current),
       },
       facts: { groupKey: b.group_key, matchType: b.match_type, newMatchAt: b.new_match_at, priority: b.priority, triagedAt: b.triaged_at },
     })

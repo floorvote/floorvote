@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CompactPrioritySelect } from './CompactPrioritySelect'
@@ -665,5 +665,85 @@ describe('CompactPrioritySelect: the keyboard focus ring', () => {
   it('leaves keyboard focus to the global ring, which a mouse click does not draw', () => {
     expect(mobileCss).toMatch(/\*:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--fv-focus-ring\)/)
     expect(mobileCss).toMatch(/\*:focus:not\(:focus-visible\)\s*\{\s*outline:\s*none/)
+  })
+})
+
+describe('the warning before prioritizing a bill from a session that has ended (#1209)', () => {
+  const ENDED = 'This bill is from the 2026 session, which has ended. Set its priority anyway?'
+  const pick = (value: string) => fireEvent.change(screen.getByRole('combobox'), { target: { value } })
+  let confirmMock: ReturnType<typeof vi.spyOn>
+  beforeEach(() => {
+    apiFetchMock.mockReset()
+    apiFetchMock.mockResolvedValue({ priority: 'high', promoted: false })
+    confirmMock = vi.spyOn(window, 'confirm')
+  })
+  afterEach(() => { confirmMock.mockRestore() })
+
+  it('asks before setting a priority, and saves it on OK', async () => {
+    confirmMock.mockReturnValue(true)
+    const onChange = vi.fn()
+    render(<CompactPrioritySelect billId="b1" current={null} onChange={onChange} endedSession="2026" />)
+    pick('high')
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+    expect(confirmMock).toHaveBeenCalledWith(ENDED)
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith('high', expect.anything()))
+    expect(apiFetchMock).toHaveBeenCalledWith('/bills/b1/priority', expect.objectContaining({ body: JSON.stringify({ priority: 'high' }) }))
+  })
+
+  it('saves nothing on Cancel, and the control keeps showing the old value', () => {
+    confirmMock.mockReturnValue(false)
+    const onChange = vi.fn()
+    render(<CompactPrioritySelect billId="b1" current={null} onChange={onChange} endedSession="2026" />)
+    pick('high')
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+    expect(apiFetchMock).not.toHaveBeenCalled()
+    expect(onChange).not.toHaveBeenCalled()
+    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('__none__')
+  })
+
+  it('keeps an existing priority showing when a change to another is cancelled', () => {
+    confirmMock.mockReturnValue(false)
+    render(<CompactPrioritySelect billId="b1" current="low" onChange={vi.fn()} endedSession="2026" />)
+    pick('high')
+    expect(apiFetchMock).not.toHaveBeenCalled()
+    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('low')
+  })
+
+  it('asks too when changing an existing priority', async () => {
+    confirmMock.mockReturnValue(true)
+    const onChange = vi.fn()
+    render(<CompactPrioritySelect billId="b1" current="low" onChange={onChange} endedSession="2026" />)
+    pick('high')
+    expect(confirmMock).toHaveBeenCalledWith(ENDED)
+    await waitFor(() => expect(onChange).toHaveBeenCalled())
+  })
+
+  it('never asks before clearing a priority', async () => {
+    apiFetchMock.mockResolvedValue({ priority: null })
+    const onChange = vi.fn()
+    render(<CompactPrioritySelect billId="b1" current="high" onChange={onChange} endedSession="2026" />)
+    pick('__none__')
+    expect(confirmMock).not.toHaveBeenCalled()
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(null, expect.anything()))
+  })
+
+  it('never asks before dismissing a new match', async () => {
+    apiFetchMock.mockResolvedValue({})
+    const onDismiss = vi.fn()
+    render(<CompactPrioritySelect billId="b1" current={null} onChange={vi.fn()} newMatch onDismiss={onDismiss} endedSession="2026" />)
+    pick('dismiss')
+    expect(confirmMock).not.toHaveBeenCalled()
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled())
+  })
+
+  it('never asks about a bill that is not from an ended session', async () => {
+    const onChange = vi.fn()
+    const { rerender } = render(<CompactPrioritySelect billId="b1" current={null} onChange={onChange} />)
+    pick('high')
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1))
+    rerender(<CompactPrioritySelect billId="b1" current={null} onChange={onChange} endedSession={null} />)
+    pick('medium')
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(2))
+    expect(confirmMock).not.toHaveBeenCalled()
   })
 })

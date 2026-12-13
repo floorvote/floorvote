@@ -18,6 +18,7 @@ import { parseStoredMulti } from '../../../../shared/customFieldValues'
 import { inGroupOf, inGroupsOf } from '../../lib/companionGroups'
 import { loadTeamValuesOf, recordFieldChanges, type FieldChange } from '../../lib/teamFields'
 import { chunk } from '../../lib/chunk'
+import { sessionCurrentOf } from '../../lib/legislativeSessions'
 import { DRAFT_DELETE_CHUNK, deleteDrafts, previewDraftDelete, type DraftSkipReason } from '../../lib/draftDelete'
 import { errorText } from '../../../../shared/errorText'
 
@@ -494,7 +495,7 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
     }
 
     if (billIds.length === 0) {
-      return c.json({ count: 0, priorities: {}, positions: {}, customFields: {}, multiCustomFields: {}, nullMatchCount: 0, newMatchCount: 0 })
+      return c.json({ count: 0, priorities: {}, positions: {}, customFields: {}, multiCustomFields: {}, nullMatchCount: 0, newMatchCount: 0, endedSessionCount: 0 })
     }
 
     // Each bill's team values are its group's, as the bulk-edit form edits them
@@ -522,6 +523,9 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
         .all()
       for (const row of rows) if (row.matchType === null && isHandle(row.externalId)) nullMatchCount++
     }
+    // Bills whose session is not current (the priority warning, #1209), by the lookup the bill payloads' flag uses.
+    const sessionCurrent = await sessionCurrentOf(db, sql`(SELECT value FROM json_each(${JSON.stringify(billIds)}))`)
+    const endedSessionCount = [...sessionCurrent.values()].filter(v => v === false).length
     // New matches among the groups: a group is one when any bill in it is, and no bill in it is triaged.
     const newMatchCount = (await newMatchGroupsAmong(db, billIds, await getNewMatchMinRelevance(db))).length
 
@@ -571,6 +575,7 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
       multiCustomFields: multiCfCounts,
       nullMatchCount,
       newMatchCount,
+      endedSessionCount,
     })
   })
 }

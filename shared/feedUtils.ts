@@ -25,6 +25,11 @@ export type FeedEvent = {
   // (api/src/lib/digestEmail.ts, api/src/lib/mentions.ts); absent is read as
   // "not a draft". The card model reads it to label an untitled draft.
   billIsDraft?: boolean
+  // For the priority warning (#1209): whether the bill's session is current (null when the instance does not
+  // know, and absent from other producers, which both mean no warning), and its years, which name the session.
+  billSessionCurrent?: boolean | null
+  billYearStart?: number | null
+  billYearEnd?: number | null
   // The key of the bill's companion group (see **Companion group** in CONTEXT.md),
   // or null for a bill in no group. Events on any member share it, so the feed rolls
   // them into one card. Optional because producers other than GET /feed build
@@ -60,6 +65,10 @@ export type GroupLead = {
   isDraft: boolean
   groupKey: string | null
   summary: string | null
+  /** For the priority warning (#1209), as on FeedEvent. */
+  sessionCurrent?: boolean | null
+  yearStart?: number | null
+  yearEnd?: number | null
 }
 
 /** A bill with events in a group's card, as the card's header and its rows name it. */
@@ -86,6 +95,10 @@ export type GroupedBillEvents = {
   /** The card's bill (or companion group) is an untriaged new match. Absent is read as no. */
   billNewMatch?: boolean
   billIsDraft?: boolean
+  /** For the priority warning (#1209), as on FeedEvent: the card's bill's session. */
+  billSessionCurrent?: boolean | null
+  billYearStart?: number | null
+  billYearEnd?: number | null
   /** The companion group the card stands for, or null for a bill in no group. Absent is read as null. */
   groupKey?: string | null
   /**
@@ -124,6 +137,7 @@ export function groupEventsByBillAndDay(events: FeedEvent[]): GroupedBillEvents[
         billSummary: e.billSummary, billPriority: e.billPriority, billMatchType: e.billMatchType,
         billNewMatch: e.billNewMatch ?? false,
         billIsDraft: e.billIsDraft ?? false,
+        billSessionCurrent: e.billSessionCurrent ?? null, billYearStart: e.billYearStart ?? null, billYearEnd: e.billYearEnd ?? null,
         groupKey,
         ...(groupKey !== null ? { bills: [] } : {}),
         date, events: [],
@@ -137,6 +151,7 @@ export function groupEventsByBillAndDay(events: FeedEvent[]): GroupedBillEvents[
       Object.assign(g, {
         billId: lead.id, billNumber: lead.billNumber, billTitle: lead.title, billSessionSlug: lead.sessionSlug,
         billState: lead.state, billSummary: lead.summary, billIsDraft: lead.isDraft,
+        billSessionCurrent: lead.sessionCurrent ?? null, billYearStart: lead.yearStart ?? null, billYearEnd: lead.yearEnd ?? null,
       })
       g.bills = [
         { billId: lead.id, billNumber: lead.billNumber, billState: lead.state, billSessionSlug: lead.sessionSlug, billIsDraft: lead.isDraft },

@@ -25,6 +25,10 @@ export interface PriorityBill {
    *  so making it optional would buy nothing and would let a dropped select
    *  column read as "filed" — a silent solid badge — instead of a type error. */
   isDraft: boolean
+  /** For the priority warning (#1209): whether the bill's session is current (null or absent: not known), and its years. */
+  sessionCurrent?: boolean | null
+  yearStart?: number | null
+  yearEnd?: number | null
 }
 
 export interface HearingBill {

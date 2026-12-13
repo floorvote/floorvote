@@ -14,6 +14,7 @@ import { OperatorBranding } from './OperatorBranding'
 import { useBillTooltip, type TooltipBill } from './BillHoverTooltip'
 import { useVerticalResize, ResizeHandle } from './ResizeHandle'
 import { CompactPrioritySelect } from './CompactPrioritySelect'
+import { endedSessionLabel } from '../lib/endedSession'
 import { HoverTooltip } from './HoverTooltip'
 import { countBadge } from '../lib/chipStyles'
 import { billUrl } from '../lib/sessionSlug'
@@ -775,7 +776,7 @@ export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
                                 nothing — unlike the marker in DraftChip.tsx.) */}
                             <div style={{ display: 'flex', marginLeft: 'auto', flexShrink: 0, position: 'relative', zIndex: 1 }}>
                               {isAdmin
-                                ? <CompactPrioritySelect billId={bill.id} current={bill.priority} onChange={(p) => handleSidebarPriorityChange(bill.id, p)} mini errorAlign="right" />
+                                ? <CompactPrioritySelect billId={bill.id} current={bill.priority} onChange={(p) => handleSidebarPriorityChange(bill.id, p)} mini errorAlign="right" endedSession={endedSessionLabel(bill)} />
                                 : <PriorityChip priority={bill.priority} mini />
                               }
                             </div>

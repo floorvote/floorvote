@@ -21,6 +21,10 @@ export type FeedListBill = {
   summary?: string | null
   /** The priority the bill wears (its group's, in a group), for the chip's hover card. Null or absent: none. */
   priority?: 'high' | 'medium' | 'low' | null
+  /** For the priority warning (#1209): whether the bill's session is current (null or absent: not known), and its years. */
+  sessionCurrent?: boolean | null
+  yearStart?: number | null
+  yearEnd?: number | null
 }
 
 /** One of an entry's events that day, which the entry draws as a card's row draws it. */
@@ -227,6 +231,7 @@ function asCard(entry: FeedListEntry): GroupedBillEvents {
   return {
     key: entry.key, billId: lead.id, billNumber: lead.billNumber, billTitle: lead.title, billSessionSlug: lead.sessionSlug,
     billState: lead.state, billSummary: lead.summary ?? null, billPriority: null, billMatchType: null, billIsDraft: lead.isDraft,
+    billSessionCurrent: lead.sessionCurrent ?? null, billYearStart: lead.yearStart ?? null, billYearEnd: lead.yearEnd ?? null,
     groupKey, date: '', events,
     ...(groupKey !== null ? { bills: entry.bills.map((b) => ({ billId: b.id, billNumber: b.billNumber, billState: b.state, billSessionSlug: b.sessionSlug, billIsDraft: b.isDraft })) } : {}),
   }

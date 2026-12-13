@@ -14,6 +14,7 @@ import { SessionChip } from '../../components/SessionChip'
 import { LastActionChip } from '../../components/LastActionChip'
 import { CompactPositionSelect } from '../../components/CompactPositionSelect'
 import { CompactPrioritySelect } from '../../components/CompactPrioritySelect'
+import { endedSessionLabel } from '../../lib/endedSession'
 import { DismissAnnouncement } from '../../components/DismissAnnouncement'
 import { isUntriagedNewMatch } from '../../lib/newMatch'
 import { NewMatchChip } from '../../components/NewMatchChip'
@@ -186,6 +187,7 @@ export const BillRow = memo(function BillRow({
       newMatch={isNewMatch}
       onDismiss={() => { setAnnouncement('Dismissed'); onTriageDismiss?.(bill.id) }}
       isFiltered={bill.priority != null && filter.priority.includes(bill.priority)}
+      endedSession={endedSessionLabel(bill)}
     />
   )
   const billPath = billUrl({ id: bill.id, state: bill.state, sessionSlug: bill.sessionSlug, billNumber: bill.billNumber })
