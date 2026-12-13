@@ -137,6 +137,7 @@ one that matches what the test is about:
 - `bodyHtml`: cards on the gray (each card carries its own white border + shadow).
 - Optional `ctaHtml` (use `emailButton`) → blue, no arrow glyph in the button.
 - Footer: `border-top` + centered links (use `emailFooterLink`).
+- `<head>` carries one small `<style>` with a `max-width:480px` media query: a bill card's header (`fv-card-badges`, `fv-card-chips`, `fv-card-chip-group` in `emailBillCard.ts`) stacks so the chips drop below the badge, left-aligned. Outlook desktop ignores it and keeps one row. A bill badge is `white-space:nowrap`, so it never breaks inside "RI HB1469".
 
 **Rules that prevent drift:**
 - `instanceName` is **required** — every email shows the association name. (Type error if omitted.)

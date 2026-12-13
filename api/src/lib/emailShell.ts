@@ -40,7 +40,14 @@ export function renderEmailShell(input: EmailShellInput): string {
   const cta = input.ctaHtml ? `<div style="margin-top:18px;">${input.ctaHtml}</div>` : ''
   return `<!DOCTYPE html>
 <html>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@media only screen and (max-width:480px) {
+  .fv-card-badges, .fv-card-chips { display:block !important; width:100% !important; box-sizing:border-box !important; text-align:left !important; }
+  .fv-card-chips { padding-top:8px !important; }
+  .fv-card-chip-group { float:none !important; }
+}
+</style></head>
 <body style="margin:0;padding:0;background:${color.surfaceSubtle};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${color.surfaceSubtle};padding:32px 0;">
     <tbody><tr><td align="center">

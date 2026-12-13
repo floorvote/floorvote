@@ -3,7 +3,14 @@
 exports[`renderDigestEmail > matches the sample digest snapshot, covering a cut list, a cut prose summary, and whole short ones 1`] = `
 "<!DOCTYPE html>
 <html>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@media only screen and (max-width:480px) {
+  .fv-card-badges, .fv-card-chips { display:block !important; width:100% !important; box-sizing:border-box !important; text-align:left !important; }
+  .fv-card-chips { padding-top:8px !important; }
+  .fv-card-chip-group { float:none !important; }
+}
+</style></head>
 <body style="margin:0;padding:0;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;padding:32px 0;">
     <tbody><tr><td align="center">
@@ -46,8 +53,8 @@ exports[`renderDigestEmail > matches the sample digest snapshot, covering a cut 
     <tr style="background:#f8fafc;">
       <td colspan="3" style="padding:12px 14px 8px 14px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tbody><tr>
-          <td align="left" style="vertical-align:middle;"><a href="https://x.test/XX/2026/HB 1234" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;">XX HB 1234</span></a></td>
-          <td align="right" style="vertical-align:middle;"><span style="display:inline-block;background:#850028;color:#fff;font-size:12px;font-weight:600;padding:3px 10px;border-radius:4px;white-space:nowrap;">High priority</span></td>
+          <td align="left" class="fv-card-badges" style="vertical-align:middle;"><a href="https://x.test/XX/2026/HB 1234" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;white-space:nowrap;">XX HB 1234</span></a></td>
+          <td align="right" class="fv-card-chips" style="vertical-align:middle;"><span style="display:inline-block;background:#850028;color:#fff;font-size:12px;font-weight:600;padding:3px 10px;border-radius:4px;white-space:nowrap;">High priority</span></td>
         </tr></tbody></table>
       </td>
     </tr>
@@ -83,8 +90,8 @@ exports[`renderDigestEmail > matches the sample digest snapshot, covering a cut 
     <tr style="background:#f8fafc;">
       <td colspan="3" style="padding:12px 14px 8px 14px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tbody><tr>
-          <td align="left" style="vertical-align:middle;"><a href="https://x.test/XX/2026/S 0456" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;">XX S 0456</span></a></td>
-          <td align="right" style="vertical-align:middle;"><span style="display:inline-block;background:#be2342;color:#fff;font-size:12px;font-weight:600;padding:3px 10px;border-radius:4px;white-space:nowrap;">Medium priority</span></td>
+          <td align="left" class="fv-card-badges" style="vertical-align:middle;"><a href="https://x.test/XX/2026/S 0456" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;white-space:nowrap;">XX S 0456</span></a></td>
+          <td align="right" class="fv-card-chips" style="vertical-align:middle;"><span style="display:inline-block;background:#be2342;color:#fff;font-size:12px;font-weight:600;padding:3px 10px;border-radius:4px;white-space:nowrap;">Medium priority</span></td>
         </tr></tbody></table>
       </td>
     </tr>
@@ -105,8 +112,8 @@ exports[`renderDigestEmail > matches the sample digest snapshot, covering a cut 
     <tr style="background:#f8fafc;">
       <td colspan="3" style="padding:12px 14px 8px 14px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tbody><tr>
-          <td align="left" style="vertical-align:middle;"><a href="https://x.test/XX/2026/S 0733" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;">XX S 0733</span></a><a href="https://x.test/XX/2026/HB 1240" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;margin-left:6px;">XX HB 1240</span></a></td>
-          <td align="right" style="vertical-align:middle;"><span style="display:inline-block;background:#850028;color:#fff;font-size:12px;font-weight:600;padding:3px 10px;border-radius:4px;white-space:nowrap;">High priority</span></td>
+          <td align="left" class="fv-card-badges" style="vertical-align:middle;"><a href="https://x.test/XX/2026/S 0733" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;white-space:nowrap;">XX S 0733</span></a><a href="https://x.test/XX/2026/HB 1240" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;white-space:nowrap;margin-left:6px;">XX HB 1240</span></a></td>
+          <td align="right" class="fv-card-chips" style="vertical-align:middle;"><span style="display:inline-block;background:#850028;color:#fff;font-size:12px;font-weight:600;padding:3px 10px;border-radius:4px;white-space:nowrap;">High priority</span></td>
         </tr></tbody></table>
       </td>
     </tr>
@@ -139,8 +146,8 @@ exports[`renderDigestEmail > matches the sample digest snapshot, covering a cut 
     <tr style="background:#f8fafc;">
       <td colspan="3" style="padding:12px 14px 8px 14px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tbody><tr>
-          <td align="left" style="vertical-align:middle;"><a href="https://x.test/XX/2026/HB 1602" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;">XX HB 1602</span></a></td>
-          <td align="right" style="vertical-align:middle;"><table role="presentation" cellpadding="0" cellspacing="0" align="right"><tbody><tr><td style="vertical-align:middle;"><table role="presentation" cellpadding="0" cellspacing="0" style="background:#ecf0f6;border-radius:4px;"><tbody><tr>
+          <td align="left" class="fv-card-badges" style="vertical-align:middle;"><a href="https://x.test/XX/2026/HB 1602" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;white-space:nowrap;">XX HB 1602</span></a></td>
+          <td align="right" class="fv-card-chips" style="vertical-align:middle;"><table role="presentation" class="fv-card-chip-group" cellpadding="0" cellspacing="0" align="right"><tbody><tr><td style="vertical-align:middle;"><table role="presentation" cellpadding="0" cellspacing="0" style="background:#ecf0f6;border-radius:4px;"><tbody><tr>
             <td style="padding:3px 0 3px 10px;vertical-align:middle;"><table role="presentation" aria-hidden="true" width="32" height="8" cellpadding="0" cellspacing="0" style="width:32px;height:8px;box-sizing:border-box;border-collapse:separate;background:#fff;border:1px solid #cbd5e1;border-radius:4px;overflow:hidden;"><tbody><tr><td width="90%" height="6" style="font-size:0;line-height:0;mso-line-height-rule:exactly;padding:0;height:6px;background:#e8a33d;">&nbsp;</td><td height="6" style="font-size:0;line-height:0;mso-line-height-rule:exactly;padding:0;height:6px;">&nbsp;</td></tr></tbody></table></td>
             <td style="padding:3px 10px 3px 6px;vertical-align:middle;font-size:12px;font-weight:600;color:#5e697d;white-space:nowrap;">9/10 relevance</td>
           </tr></tbody></table></td><td width="6" style="width:6px;font-size:0;line-height:0;">&nbsp;</td><td style="vertical-align:middle;"><a href="https://x.test/XX/2026/HB 1602" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:12px;font-weight:600;padding:3px 10px;border-radius:4px;white-space:nowrap;">New · Set priority</span></a></td></tr></tbody></table></td>
@@ -159,8 +166,8 @@ exports[`renderDigestEmail > matches the sample digest snapshot, covering a cut 
     <tr style="background:#f8fafc;">
       <td colspan="3" style="padding:12px 14px 8px 14px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tbody><tr>
-          <td align="left" style="vertical-align:middle;"><a href="https://x.test/XX/2026/S 0712" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;">XX S 0712</span></a></td>
-          <td align="right" style="vertical-align:middle;"><table role="presentation" cellpadding="0" cellspacing="0" align="right"><tbody><tr><td style="vertical-align:middle;"><table role="presentation" cellpadding="0" cellspacing="0" style="background:#ecf0f6;border-radius:4px;"><tbody><tr>
+          <td align="left" class="fv-card-badges" style="vertical-align:middle;"><a href="https://x.test/XX/2026/S 0712" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;white-space:nowrap;">XX S 0712</span></a></td>
+          <td align="right" class="fv-card-chips" style="vertical-align:middle;"><table role="presentation" class="fv-card-chip-group" cellpadding="0" cellspacing="0" align="right"><tbody><tr><td style="vertical-align:middle;"><table role="presentation" cellpadding="0" cellspacing="0" style="background:#ecf0f6;border-radius:4px;"><tbody><tr>
             <td style="padding:3px 0 3px 10px;vertical-align:middle;"><table role="presentation" aria-hidden="true" width="32" height="8" cellpadding="0" cellspacing="0" style="width:32px;height:8px;box-sizing:border-box;border-collapse:separate;background:#fff;border:1px solid #cbd5e1;border-radius:4px;overflow:hidden;"><tbody><tr><td width="70%" height="6" style="font-size:0;line-height:0;mso-line-height-rule:exactly;padding:0;height:6px;background:#e8a33d;">&nbsp;</td><td height="6" style="font-size:0;line-height:0;mso-line-height-rule:exactly;padding:0;height:6px;">&nbsp;</td></tr></tbody></table></td>
             <td style="padding:3px 10px 3px 6px;vertical-align:middle;font-size:12px;font-weight:600;color:#5e697d;white-space:nowrap;">7/10 relevance</td>
           </tr></tbody></table></td><td width="6" style="width:6px;font-size:0;line-height:0;">&nbsp;</td><td style="vertical-align:middle;"><a href="https://x.test/XX/2026/S 0712" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:12px;font-weight:600;padding:3px 10px;border-radius:4px;white-space:nowrap;">New · Set priority</span></a></td></tr></tbody></table></td>
@@ -179,8 +186,8 @@ exports[`renderDigestEmail > matches the sample digest snapshot, covering a cut 
     <tr style="background:#f8fafc;">
       <td colspan="3" style="padding:12px 14px 8px 14px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tbody><tr>
-          <td align="left" style="vertical-align:middle;"><a href="https://x.test/XX/2026/HB 1455" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;">XX HB 1455</span></a></td>
-          <td align="right" style="vertical-align:middle;"><table role="presentation" cellpadding="0" cellspacing="0" align="right"><tbody><tr><td style="vertical-align:middle;"><table role="presentation" cellpadding="0" cellspacing="0" style="background:#ecf0f6;border-radius:4px;"><tbody><tr>
+          <td align="left" class="fv-card-badges" style="vertical-align:middle;"><a href="https://x.test/XX/2026/HB 1455" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#1e3a5f;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:4px;letter-spacing:0.02em;white-space:nowrap;">XX HB 1455</span></a></td>
+          <td align="right" class="fv-card-chips" style="vertical-align:middle;"><table role="presentation" class="fv-card-chip-group" cellpadding="0" cellspacing="0" align="right"><tbody><tr><td style="vertical-align:middle;"><table role="presentation" cellpadding="0" cellspacing="0" style="background:#ecf0f6;border-radius:4px;"><tbody><tr>
             <td style="padding:3px 0 3px 10px;vertical-align:middle;"><table role="presentation" aria-hidden="true" width="32" height="8" cellpadding="0" cellspacing="0" style="width:32px;height:8px;box-sizing:border-box;border-collapse:separate;background:#fff;border:1px solid #cbd5e1;border-radius:4px;overflow:hidden;"><tbody><tr><td width="50%" height="6" style="font-size:0;line-height:0;mso-line-height-rule:exactly;padding:0;height:6px;background:#e8a33d;">&nbsp;</td><td height="6" style="font-size:0;line-height:0;mso-line-height-rule:exactly;padding:0;height:6px;">&nbsp;</td></tr></tbody></table></td>
             <td style="padding:3px 10px 3px 6px;vertical-align:middle;font-size:12px;font-weight:600;color:#5e697d;white-space:nowrap;">5/10 relevance</td>
           </tr></tbody></table></td><td width="6" style="width:6px;font-size:0;line-height:0;">&nbsp;</td><td style="vertical-align:middle;"><a href="https://x.test/XX/2026/HB 1455" style="color:inherit;text-decoration:none;"><span style="display:inline-block;background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-size:12px;font-weight:600;padding:3px 10px;border-radius:4px;white-space:nowrap;">New · Set priority</span></a></td></tr></tbody></table></td>

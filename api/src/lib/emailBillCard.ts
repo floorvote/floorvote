@@ -52,8 +52,9 @@ export type BillCardBadge = { text: string; href: string }
 export function renderBillCardOpen({ model, billHref, chip, otherBadges = [], relevanceScore }: { model: BillCardModel; billHref: string; appUrl: string; chip?: BillCardChip; otherBadges?: BillCardBadge[]; /** A new-bill card's relevance score, shown as a chip before the pill. */ relevanceScore?: number | null }): string {
   const pc = model.priority ? PRIORITY_COLORS[model.priority] : null
   const badgeText = model.state ? `${escHtml(model.state)} ${escHtml(model.billNumber)}` : escHtml(model.billNumber)
-  const badge = link(billHref, `<span style="display:inline-block;background:${CARD_STYLE.badgeBg};color:${CARD_STYLE.badgeColor};font-size:${fontSize.sm}px;font-weight:${fontWeight.bold};padding:3px 10px;border-radius:${radius.sm}px;letter-spacing:0.02em;">${badgeText}</span>`)
-  const badgeStyle = `display:inline-block;background:${CARD_STYLE.badgeBg};color:${CARD_STYLE.badgeColor};font-size:${fontSize.sm}px;font-weight:${fontWeight.bold};padding:3px 10px;border-radius:${radius.sm}px;letter-spacing:0.02em;`
+  // A badge never wraps inside itself ("RI HB1469" stays on one line); only whole badges wrap, between each other.
+  const badgeStyle = `display:inline-block;background:${CARD_STYLE.badgeBg};color:${CARD_STYLE.badgeColor};font-size:${fontSize.sm}px;font-weight:${fontWeight.bold};padding:3px 10px;border-radius:${radius.sm}px;letter-spacing:0.02em;white-space:nowrap;`
+  const badge = link(billHref, `<span style="${badgeStyle}">${badgeText}</span>`)
   const badges = [badge, ...otherBadges.map(b => link(b.href, `<span style="${badgeStyle}margin-left:6px;">${escHtml(b.text)}</span>`))].join('')
   const chipSpec = chip ?? (pc ? { label: pc.label, bg: pc.fill, text: pc.text } : null)
   const chipBorder = chipSpec && 'border' in chipSpec && chipSpec.border ? `border:1px solid ${chipSpec.border};` : ''
@@ -61,10 +62,12 @@ export function renderBillCardOpen({ model, billHref, chip, otherBadges = [], re
     ? `<span style="display:inline-block;background:${chipSpec.bg};color:${chipSpec.text};${chipBorder}font-size:${fontSize.sm}px;font-weight:${fontWeight.semibold};padding:3px 10px;border-radius:${radius.sm}px;white-space:nowrap;">${escHtml(chipSpec.label)}</span>`
     : ''
   const pill = chipSpec && 'href' in chipSpec && chipSpec.href ? link(chipSpec.href, chipSpan) : chipSpan
+  // The header cells carry classes the shell's narrow-screen query (emailShell.ts) uses to stack the chips below the badge;
+  // Outlook ignores the query and keeps one row.
   // The relevance chip sits before the pill in the same top-right cell, as table cells so it holds in Outlook.
   const relevance = renderRelevanceChip(relevanceScore)
   const priorityChip = relevance
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" align="right"><tbody><tr><td style="vertical-align:middle;">${relevance}</td>${pill ? `<td width="6" style="width:6px;font-size:0;line-height:0;">&nbsp;</td><td style="vertical-align:middle;">${pill}</td>` : ''}</tr></tbody></table>`
+    ? `<table role="presentation" class="fv-card-chip-group" cellpadding="0" cellspacing="0" align="right"><tbody><tr><td style="vertical-align:middle;">${relevance}</td>${pill ? `<td width="6" style="width:6px;font-size:0;line-height:0;">&nbsp;</td><td style="vertical-align:middle;">${pill}</td>` : ''}</tr></tbody></table>`
     : pill
   // The summary is abridged and rendered as a list (see emailSummary.ts); nothing to show means no row.
   const summaryHtml = renderEmailSummary(model.summary, billHref)
@@ -78,8 +81,8 @@ export function renderBillCardOpen({ model, billHref, chip, otherBadges = [], re
     <tr style="background:${CARD_STYLE.headerBg};">
       <td colspan="3" style="padding:12px 14px 8px 14px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tbody><tr>
-          <td align="left" style="vertical-align:middle;">${badges}</td>
-          <td align="right" style="vertical-align:middle;">${priorityChip}</td>
+          <td align="left" class="fv-card-badges" style="vertical-align:middle;">${badges}</td>
+          ${priorityChip ? `<td align="right" class="fv-card-chips" style="vertical-align:middle;">${priorityChip}</td>` : ''}
         </tr></tbody></table>
       </td>
     </tr>
