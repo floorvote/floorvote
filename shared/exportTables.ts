@@ -26,6 +26,14 @@ export const EXPORT_TABLES = [
   'billCustomFieldValues',
   'calendarEvents',
   'calendarEventBills',
+  // Team setup (#1204). Each member's personal choices (muted bills, saved-view
+  // subscriptions) and the auth and email-operations tables stay out.
+  'roles',
+  'userRoles',
+  'savedViews',
+  'billGroupOverrides',
+  'companionSuggestionDismissals',
+  'teamEvents',
 ] as const
 
 export type ExportTable = (typeof EXPORT_TABLES)[number]

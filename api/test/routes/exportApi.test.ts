@@ -298,6 +298,98 @@ describe('Export API', () => {
     })
   })
 
+  describe('billTexts pages by meaningful bill', () => {
+    async function pageAll(limit: number): Promise<{ pages: any[][]; cursors: (string | null)[] }> {
+      const pages: any[][] = []
+      const cursors: (string | null)[] = []
+      let cursor: string | null = null
+      for (let guard = 0; guard < 50; guard++) {
+        const qs: string = `limit=${limit}` + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '')
+        const res = await app.request(`/api/admin/export/billTexts?${qs}`, { headers: { Cookie: adminCookie } }, env)
+        expect(res.status).toBe(200)
+        const body = await res.json() as any
+        pages.push(body.rows)
+        cursors.push(body.nextCursor)
+        cursor = body.nextCursor
+        if (!cursor) break
+      }
+      return { pages, cursors }
+    }
+
+    it('returns every meaningful bill\'s texts exactly once across pages, with a many-text bill and a non-meaningful bill excluded', async () => {
+      const bills: string[] = []
+      for (let i = 0; i < 5; i++) bills.push(await seedBill({ billNumber: `HB ${i}`, title: `T${i}`, state: 'RI', matchType: 'keyword' }))
+      const stub = await seedBill({ billNumber: 'HB 99', title: 'Stub', state: 'RI', matchType: null })
+      const expected = new Set<string>()
+      // Bill 1 has many texts, more than a page's limit, so a page boundary must not split a bill's texts.
+      for (let i = 0; i < 7; i++) expected.add(await seedBillText(bills[1], { docId: `many-${i}` }))
+      for (const b of [bills[0], bills[2], bills[4]]) expected.add(await seedBillText(b, { docId: `doc-${b}` }))
+      // bills[3] is meaningful but has no texts.
+      await seedBillText(stub, { docId: 'stub-doc' })
+      await seedBillText(stub, { docId: 'stub-doc-2' })
+
+      const { pages } = await pageAll(2)
+      const ids = pages.flat().map((r: any) => r.id)
+      expect(ids.length).toBe(expected.size)
+      expect(new Set(ids)).toEqual(expected)
+      expect(pages.flat().some((r: any) => r.billId === stub)).toBe(false)
+      // The many-text bill's rows all land on one page.
+      const withMany = pages.filter(p => p.some((r: any) => r.billId === bills[1]))
+      expect(withMany.length).toBe(1)
+      expect(withMany[0].filter((r: any) => r.billId === bills[1]).length).toBe(7)
+    })
+
+    it('orders each page by bill id then text id, so output is deterministic', async () => {
+      const a = await seedBill({ billNumber: 'HB 1', title: 'A', state: 'RI', matchType: 'keyword' })
+      const b = await seedBill({ billNumber: 'HB 2', title: 'B', state: 'RI', matchType: 'keyword' })
+      for (const bill of [b, a]) for (let i = 0; i < 3; i++) await seedBillText(bill, { docId: `${bill}-d${i}` })
+      const { pages } = await pageAll(10)
+      const rows = pages.flat() as any[]
+      const keys = rows.map(r => `${r.billId}|${r.id}`)
+      expect(keys).toEqual([...keys].sort())
+      expect(rows.length).toBe(6)
+    })
+
+    it('ends with a null cursor and no empty trailing page when the bills divide evenly', async () => {
+      for (let i = 0; i < 4; i++) {
+        const b = await seedBill({ billNumber: `HB ${i}`, title: `T${i}`, state: 'RI', matchType: 'keyword' })
+        await seedBillText(b, { docId: `d${i}` })
+      }
+      const { pages, cursors } = await pageAll(2)
+      expect(pages.length).toBe(2)
+      expect(cursors[cursors.length - 1]).toBeNull()
+      expect(pages.flat().length).toBe(4)
+    })
+
+    it('returns an empty page and a null cursor past the last bill', async () => {
+      const b = await seedBill({ billNumber: 'HB 1', title: 'T', state: 'RI', matchType: 'keyword' })
+      await seedBillText(b, { docId: 'd1' })
+      const res = await app.request('/api/admin/export/billTexts?limit=5&cursor=zzzzzzzz', { headers: { Cookie: adminCookie } }, env)
+      const body = await res.json() as any
+      expect(body.rows).toEqual([])
+      expect(body.nextCursor).toBeNull()
+    })
+
+    it('treats a page of meaningful bills without texts as an empty page that still advances the cursor', async () => {
+      const a = await seedBill({ billNumber: 'HB 1', title: 'A', state: 'RI', matchType: 'keyword' })
+      const b = await seedBill({ billNumber: 'HB 2', title: 'B', state: 'RI', matchType: 'keyword' })
+      const c = await seedBill({ billNumber: 'HB 3', title: 'C', state: 'RI', matchType: 'keyword' })
+      const last = [a, b, c].sort()[2]
+      await seedBillText(last, { docId: 'd1' })
+      const { pages, cursors } = await pageAll(1)
+      expect(pages.flat().map((r: any) => r.billId)).toEqual([last])
+      expect(cursors[cursors.length - 1]).toBeNull()
+    })
+
+    it('includes the texts of a bill that is meaningful only through engagement', async () => {
+      const engaged = await seedBill({ billNumber: 'HB 5', title: 'Engaged', state: 'RI', matchType: null })
+      await env.DB.prepare("INSERT INTO notes (id, user_id, bill_id, content) VALUES ('n1', ?, ?, 'x')").bind(adminId, engaged).run()
+      await seedBillText(engaged, { docId: 'd-engaged' })
+      const { pages } = await pageAll(5)
+      expect(pages.flat().map((r: any) => r.billId)).toEqual([engaged])
+    })
+  })
+
   describe('bills export honors subjects_suppressed_states', () => {
     it('redacts subjects for a suppressed state while leaving other states populated', async () => {
       const njBill = await seedBill({

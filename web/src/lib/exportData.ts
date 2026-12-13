@@ -25,7 +25,62 @@ type RichResponse = {
   nextCursor: string | null
 }
 
-async function fetchAllRows(table: ExportTable): Promise<Record<string, unknown>[]> {
+/**
+ * Called as the export moves through its steps. `waitingSeconds` is set while it waits to retry an overloaded
+ * database; `detail` is a step's own sentence (the attached-files count) shown when it is not waiting.
+ */
+export type ExportProgress = (
+  tableName: string, tableIndex: number, totalTables: number, waitingSeconds?: number, detail?: string,
+) => void
+
+// Each page costs D1 real work, and D1 refuses every query on a database for a few seconds once it has spent about
+// 3.5 seconds in a ten-second window (error 7429). Asking back to back kept a large instance's export near a full
+// duty cycle, so the loop waits about as long as a page took before the next, and, when the server answers that
+// the database is overloaded, asks for the same page again after a growing wait. The pause alone would not keep a
+// table whose pages are expensive under the budget: the margin comes from each page being cheap (see billTextsPage
+// in api/src/routes/exportApi.ts); the pause and the retry cover the rest.
+const MAX_PACE_MS = 3_000
+const OVERLOAD_BACKOFF_MS = [2_000, 5_000, 10_000, 20_000]
+
+const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
+
+/** The API's 503 for a database D1 has reported overloaded (`database_overloaded`); other errors are not retried. */
+function isOverloaded(err: unknown): boolean {
+  const e = err as { status?: unknown; message?: unknown } | null
+  return !!e && e.status === 503 && e.message === 'database_overloaded'
+}
+
+/** Requests the export's pages one at a time, with the pacing and retry above. One per export. */
+function makePager(report: (waitingSeconds?: number) => void) {
+  let lastPageMs = 0
+  let first = true
+  return async function page<T>(path: string): Promise<T> {
+    if (!first) await sleep(Math.min(lastPageMs, MAX_PACE_MS))
+    first = false
+    for (let attempt = 0; ; attempt++) {
+      const startedAt = Date.now()
+      try {
+        const data = await apiFetch<T>(path)
+        lastPageMs = Date.now() - startedAt
+        return data
+      } catch (err) {
+        if (!isOverloaded(err) || attempt >= OVERLOAD_BACKOFF_MS.length) throw err
+        // The server's Retry-After (ApiError.retryAfterMs) is a floor: the overload clears within its ten-second window.
+        const hinted = (err as { retryAfterMs?: unknown }).retryAfterMs
+        const wait = Math.max(OVERLOAD_BACKOFF_MS[attempt], typeof hinted === 'number' ? hinted : 0)
+        report(wait / 1000)
+        await sleep(wait)
+        report()
+        // The wait was the pause; the retry is not also paced by the failed attempt's time.
+        lastPageMs = 0
+      }
+    }
+  }
+}
+
+type Pager = ReturnType<typeof makePager>
+
+async function fetchAllRows(table: ExportTable, page: Pager): Promise<Record<string, unknown>[]> {
   const allRows: Record<string, unknown>[] = []
   let cursor: string | null = null
 
@@ -33,7 +88,7 @@ async function fetchAllRows(table: ExportTable): Promise<Record<string, unknown>
     const params = new URLSearchParams({ limit: '500' })
     if (cursor) params.set('cursor', cursor)
 
-    const data = await apiFetch<PaginatedResponse>(`/admin/export/${table}?${params}`)
+    const data = await page<PaginatedResponse>(`/admin/export/${table}?${params}`)
     allRows.push(...data.rows)
     cursor = data.nextCursor
   } while (cursor)
@@ -41,7 +96,7 @@ async function fetchAllRows(table: ExportTable): Promise<Record<string, unknown>
   return allRows
 }
 
-async function fetchAllRich(): Promise<{
+async function fetchAllRich(page: Pager): Promise<{
   amendments: Record<string, unknown>[]
   supplements: Record<string, unknown>[]
   votes: Record<string, unknown>[]
@@ -55,7 +110,7 @@ async function fetchAllRich(): Promise<{
     const params = new URLSearchParams()
     if (cursor) params.set('cursor', cursor)
 
-    const data = await apiFetch<RichResponse>(`/admin/export/rich?${params}`)
+    const data = await page<RichResponse>(`/admin/export/rich?${params}`)
     amendments.push(...data.amendments)
     supplements.push(...data.supplements)
     votes.push(...data.votes)
@@ -151,7 +206,7 @@ export function rowsToCsv(rows: Record<string, unknown>[]): string {
 
 export async function exportAllData(
   format: 'json' | 'csv',
-  onProgress?: (tableName: string, tableIndex: number, totalTables: number, detail?: string) => void,
+  onProgress?: ExportProgress,
   /** `attachmentsEnabled` is the instance's attachments flag (its config's limits): false or absent means no attachment request at all, and 'unknown' (config not loaded) lets the usage read decide. */
   options: { attachmentsEnabled?: boolean | 'unknown' } = {},
 ): Promise<AttachmentExportOutcome> {
@@ -172,17 +227,23 @@ export async function exportAllData(
   const totalSteps = EXPORT_TABLES.length + 2
   let attachmentRows: Record<string, unknown>[] = []
 
+  // What the pager is working on, so its wait notices name the right table.
+  let current = { table: 'users', index: 0 }
+  const page = makePager(waitingSeconds => onProgress?.(current.table, current.index, totalSteps, waitingSeconds))
+
   for (let i = 0; i < EXPORT_TABLES.length; i++) {
     const table = EXPORT_TABLES[i]
+    current = { table, index: i }
     onProgress?.(table, i, totalSteps)
-    const rows = await fetchAllRows(table)
+    const rows = await fetchAllRows(table, page)
     if (table === 'commentAttachments') attachmentRows = rows
     writeFile(table, rows)
   }
 
   // Amendments, supplements, and roll-call votes — fetched from central.
+  current = { table: 'billAmendments', index: EXPORT_TABLES.length }
   onProgress?.('billAmendments', EXPORT_TABLES.length, totalSteps)
-  const rich = await fetchAllRich()
+  const rich = await fetchAllRich(page)
   writeFile('billAmendments', rich.amendments)
   writeFile('billSupplements', rich.supplements)
   writeFile('billRollCalls', rich.votes)
@@ -206,7 +267,7 @@ export async function exportAllData(
     const usedFolders = new Map<string, string>()
     const total = [...byComment.values()].reduce((n, l) => n + l.length, 0)
     let done = 0
-    if (total > 0) onProgress?.('attachments', EXPORT_TABLES.length + 1, totalSteps, `Attached files 0 of ${total}`)
+    if (total > 0) onProgress?.('attachments', EXPORT_TABLES.length + 1, totalSteps, undefined, `Attached files 0 of ${total}`)
     for (const [commentId, list] of byComment) {
       // Two ids that differ only in unsafe characters or case must not share a folder.
       let dir = safeSegment(commentId, 'comment')
@@ -215,7 +276,7 @@ export async function exportAllData(
       const names = uniqueFileNames(list.map(a => a.name))
       for (let i = 0; i < list.length; i++) {
         const bytes = await downloadAttachment(list[i].id)
-        onProgress?.('attachments', EXPORT_TABLES.length + 1, totalSteps, `Attached files ${++done} of ${total}`)
+        onProgress?.('attachments', EXPORT_TABLES.length + 1, totalSteps, undefined, `Attached files ${++done} of ${total}`)
         if (bytes === null) outcome.missing.push({ commentId, name: list[i].name })
         else folder.file(`attachments/${dir}/${names[i]}`, bytes)
       }

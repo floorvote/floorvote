@@ -650,9 +650,11 @@ export function Config() {
     setExportError(null)
     setExportNotice(null)
     try {
-      const outcome = await exportAllData(exportFormat, (table, index, total, detail) => {
+      const outcome = await exportAllData(exportFormat, (table, index, total, waitingSeconds, detail) => {
         if (table === 'done') {
           setExportProgress('Building zip…')
+        } else if (waitingSeconds) {
+          setExportProgress(`Database busy, retrying in ${waitingSeconds}s… (${index + 1}/${total})`)
         } else if (detail) {
           setExportProgress(detail)
         } else {
@@ -664,7 +666,10 @@ export function Config() {
       else if (outcome?.attachments === 'unchecked') setExportNotice(ATTACHMENTS_UNCHECKED_MESSAGE)
       else if (outcome && outcome.missing.length > 0) setExportNotice(missingFilesMessage(outcome.missing.length))
     } catch (err) {
-      setExportError(err instanceof Error ? err.message : 'Export failed.')
+      // The export gave up retrying an overloaded database: say so plainly, not with the API's code.
+      setExportError(err instanceof Error
+        ? (err.message === 'database_overloaded' ? 'The database is busy. Try the export again in a minute.' : err.message)
+        : 'Export failed.')
       setExportProgress(null)
     } finally {
       setExporting(false)

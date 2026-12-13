@@ -335,6 +335,42 @@ describe('Config — data export control accessibility', () => {
     act(() => { resolveExport() })
   })
 
+  it('says the export is waiting on a busy database, then goes back to naming the table', async () => {
+    const { exportAllData } = await import('../../lib/exportData')
+    let progress: ((table: string, index: number, total: number, waitingSeconds?: number) => void) | undefined
+    let resolveExport: () => void
+    vi.mocked(exportAllData).mockImplementation((_format, onProgress) => {
+      progress = onProgress
+      return new Promise((r) => { resolveExport = () => r(undefined) })
+    })
+
+    render(<Config />)
+    const exportBtn = await screen.findByRole('button', { name: /download all data/i })
+    act(() => { exportBtn.click() })
+    await waitFor(() => expect(progress).toBeDefined())
+
+    act(() => { progress!('bills', 1, 30) })
+    await waitFor(() => expect(exportBtn).toHaveTextContent('Exporting bills… (2/30)'))
+    act(() => { progress!('bills', 1, 30, 5) })
+    await waitFor(() => expect(exportBtn).toHaveTextContent('Database busy, retrying in 5s… (2/30)'))
+    act(() => { progress!('bills', 1, 30) })
+    await waitFor(() => expect(exportBtn).toHaveTextContent('Exporting bills… (2/30)'))
+
+    act(() => { resolveExport() })
+  })
+
+  it('shows a plain message, not the raw code, when the export gives up on an overloaded database', async () => {
+    const { exportAllData } = await import('../../lib/exportData')
+    vi.mocked(exportAllData).mockRejectedValue(Object.assign(new Error('database_overloaded'), { status: 503 }))
+
+    render(<Config />)
+    const exportBtn = await screen.findByRole('button', { name: /download all data/i })
+    act(() => { exportBtn.click() })
+
+    expect(await screen.findByText('The database is busy. Try the export again in a minute.')).toBeInTheDocument()
+    expect(screen.queryByText('database_overloaded')).not.toBeInTheDocument()
+  })
+
   it('announces aria-disabled="true" in demo mode (demoLocked)', async () => {
     demo.demoLocked = true
     render(<Config />)
