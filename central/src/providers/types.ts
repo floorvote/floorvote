@@ -747,6 +747,12 @@ export interface SyncSession {
   sine_die?: number  // 1 = adjourned
   prior?: number     // 1 = not the current session for this state
   special?: number
+  /**
+   * The session's number among the state's special sessions for its year
+   * ("Second Special Session" is 2), 0 for a regular session. Central orders
+   * a state's sessions by year_start, newest first, then by this, highest first.
+   */
+  sequence?: number
 }
 
 /** One measure in a session's list, as `listMeasures` returns it. */

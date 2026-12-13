@@ -205,6 +205,26 @@ When step 1 matches but another bill answers to the slug by step 2, as the 2026 
 
 **Before merging a slug change,** run `scripts/session-slug-dry-run.ts` against the production central (the header has the commands). It prints renames (each session the current rule slugs differently from the old one, as old → new, and which session will hold the old slug, if any) and collisions (each session that won't get the slug its name asks for). Between them, they're every session whose URLs change. If the rule changes again, leave `sessionToSlugBeforeProviders` as it is and have `legacySessionSlug` also return the slug under the rule being replaced.
 
+### Session order and current sessions
+
+Central keeps no session start date, so each session carries a **sequence** (`sessions.sequence`, migration 0053): its number among the state's special sessions for its year, and 0 for a regular session. Each provider fills it in `listSessions` (`SyncSession.sequence`), and every session refresh rewrites it:
+
+| Provider | A special's sequence |
+|---|---|
+| Virginia (LIS) | The session code's last digit (`20263` is 3) |
+| Maryland (MGA) | The number after `S` (`2026S2` is 2) |
+| LegiScan | The ordinal in the name ("1st Special Session", "Ninth Special Session", "Special Session II"), only right before "Special" or "Extraordinary" or right after "Special Session", so a legislature's own number is skipped. With none, the special's order by `session_id` among the state's specials for its year (`providers/legiscan/sessionSequence.ts`). The name comes first because LegiScan created some backfilled years' specials out of order. |
+| DC (LIMS), Congress (GovInfo) | Always 0: neither has special sessions |
+
+Migration 0053 backfilled Virginia and Maryland from the code and LegiScan specials by id. LegiScan's next 5 ET session refresh corrects any whose name says otherwise.
+
+`central/src/lib/sessionOrder.ts` defines the order and which sessions are current, the same for every provider:
+
+- **Order**, within a state: newest `year_start` first, then highest `sequence` first. A special that starts in a two-year regular session's first year sorts above it, since it met later. Two providers' rows for one session after a cutover sort the current one first.
+- **Current**: the state's newest regular session (of two providers' rows for one year, the one not marked sine die), or a special that has not adjourned (`sine_die = 0`). A regular session stays current after it adjourns until a later one is listed, as a pre-filed one is. Virginia and Maryland specials count as adjourned once the provider stops listing them, at the year's turn.
+
+`GET /tenants/current-session/:state` returns the current regular session. `GET /tenants/:tenantId/sessions` (on the tenant surface, guarded to the calling tenant) returns `{ states: { [state]: session[] } }`, each state the tenant covers with its sessions in order, each with `sessionId`, `name`, `yearStart`, `yearEnd`, `special`, `sequence`, `sineDie`, and `current`. Instances keep a copy to order a bill list that holds more than one session.
+
 ### Moving a state to another provider (cutover)
 
 **Operator checklist.** These steps live here, not on the published site.

@@ -54,6 +54,8 @@ export const mga: Provider = {
         year_start: sessionYear,
         year_end: sessionYear,
         special: /S\d+$/.test(code) ? 1 : 0,
+        // The number after S: 2026S2 is 2.
+        sequence: Number(/S(\d+)$/.exec(code)?.[1] ?? 0),
         session_tag: code,
         prior: 0,
         sine_die: 0,

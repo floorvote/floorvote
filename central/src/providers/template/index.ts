@@ -55,6 +55,8 @@ export const template: Provider = {
       year_start: Number(code),
       year_end: Number(code),
       session_tag: code,
+      // Number each special session within its year here; a regular session is 0.
+      sequence: 0,
       prior: 0,
       sine_die: 0,
     }))
