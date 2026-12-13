@@ -8,7 +8,7 @@ import {
   calendarEvents, calendarEventBills,
   roles, userRoles, savedViews, billGroupOverrides, companionSuggestionDismissals, teamEvents,
 } from '../db/schema'
-import { gt, and, inArray, sql, type SQL } from 'drizzle-orm'
+import { gt, eq, and, inArray, sql, type SQL } from 'drizzle-orm'
 import { centralFetch } from '../lib/centralFetch'
 import { HANDLE_PREFIXES, legacyHandle, parseHandle } from '../../../shared/billHandle'
 import { EXPORT_TABLES, type ExportTable } from '../../../shared/exportTables'
@@ -92,20 +92,18 @@ export const EXPORT_CONFIG_KEYS = [
 // field tables only ever reference meaningful bills, so they're dumped whole.
 function baseFilter(tableName: TableName): SQL | undefined {
   if (tableName === 'bills') return MEANINGFUL_BILLS
-  if (tableName === 'billTexts') return sql`${billTexts.billId} IN (SELECT id FROM bills WHERE ${MEANINGFUL_BILLS})`
   if (tableName === 'associationConfig') return inArray(associationConfig.key, [...EXPORT_CONFIG_KEYS])
   return undefined
 }
 
-// Separator for the composite-key cursor below. A null byte (char 0) sorts below
-// every other character, so lexicographic order of `event_id || SEP || bill_id`
-// matches (event_id, bill_id) tuple order. The ORDER BY expression (SQL char(0))
-// and the cursor value must use the identical separator so the next page's `gt`
-// comparison lines up.
+// Separator for the composite-key cursor below: the two key values joined by a null byte, which sorts below every
+// other character, so the cursor's order is the (a, b) tuple order.
 const COMPOSITE_SEP = String.fromCharCode(0)
 
-// Composite-PK tables have no single unique `id` column, so they order and
-// cursor on a null-byte-joined tuple of their two key columns.
+// Composite-PK tables have no single unique `id` column, so they order on their two key columns and cursor on the
+// null-byte-joined pair. The next page is `(a, b) > (?, ?)` with ORDER BY a, b, which SQLite answers from the
+// primary key index by a range seek. (Ordering by `a || char(0) || b` instead reads and sorts the whole table for
+// every page.)
 const COMPOSITE_KEYS: Partial<Record<TableName, [any, any, (row: any) => string]>> = {
   calendarEventBills: [calendarEventBills.eventId, calendarEventBills.billId, (r) => `${r.eventId}${COMPOSITE_SEP}${r.billId}`],
   billCustomFieldValues: [billCustomFieldValues.billId, billCustomFieldValues.fieldId, (r) => `${r.billId}${COMPOSITE_SEP}${r.fieldId}`],
@@ -116,17 +114,58 @@ const COMPOSITE_KEYS: Partial<Record<TableName, [any, any, (row: any) => string]
 
 // Each export table is paginated with a cursor over a stable, ordered key.
 // Most tables key on `id`; associationConfig keys on `key`; composite-PK tables
-// use the COMPOSITE_KEYS tuple expression above.
-function getCursorSpec(tableName: TableName): { orderBy: SQL | any; cursorOf: (row: any) => string } {
+// use the COMPOSITE_KEYS pair above.
+function getCursorSpec(tableName: TableName): { orderBy: any[]; after: (cursor: string) => SQL; cursorOf: (row: any) => string } {
   if (tableName === 'associationConfig') {
-    return { orderBy: associationConfig.key, cursorOf: (r) => r.key }
+    return { orderBy: [associationConfig.key], after: (cursor) => gt(associationConfig.key, cursor), cursorOf: (r) => r.key }
   }
   const composite = COMPOSITE_KEYS[tableName]
   if (composite) {
     const [colA, colB, cursorOf] = composite
-    return { orderBy: sql`${colA} || char(0) || ${colB}`, cursorOf }
+    return {
+      orderBy: [colA, colB],
+      after: (cursor) => {
+        const at = cursor.indexOf(COMPOSITE_SEP)
+        // A cursor that isn't a pair (a stale or hand-made one) compares as (cursor, ''), the first row at or after it.
+        const [x, y] = at < 0 ? [cursor, ''] : [cursor.slice(0, at), cursor.slice(at + 1)]
+        return sql`(${colA}, ${colB}) > (${x}, ${y})`
+      },
+      cursorOf,
+    }
   }
-  return { orderBy: (tableMap[tableName] as any).id, cursorOf: (r) => r.id }
+  const idCol = (tableMap[tableName] as any).id
+  return { orderBy: [idCol], after: (cursor) => gt(idCol, cursor), cursorOf: (r) => r.id }
+}
+
+// billTexts pages by meaningful bill, not by text id. A page is every text of the next `limit` meaningful bills, in
+// (bill_id, id) order, and its cursor is the last of those bills' ids. Paging by text id made every page recompute
+// the meaningful set (a scan of bills and a union over four engagement tables), probe the texts by bill, and sort
+// them all, which on a large instance kept D1 busy for a third of a second a page and tripped its overload guard
+// (error 7429) when the client asked back to back. Here the page's bills come from one range seek on the bills key
+// and their texts from the bill_id index, in one statement. It asks for `limit + 1` bills: the extra one says whether
+// another page follows, and its texts are dropped.
+async function billTextsPage(db: ReturnType<typeof getDb>, cursor: string | undefined, limit: number) {
+  const pageBills = db.$with('page_bills').as(
+    db.select({ id: bills.id }).from(bills)
+      .where(cursor ? and(MEANINGFUL_BILLS, gt(bills.id, cursor)) : MEANINGFUL_BILLS)
+      .orderBy(bills.id)
+      .limit(limit + 1),
+  )
+  const joined = await db.with(pageBills)
+    .select({ pageBill: pageBills.id, text: billTexts })
+    .from(pageBills)
+    .leftJoin(billTexts, eq(billTexts.billId, pageBills.id))
+    .orderBy(pageBills.id, billTexts.id)
+
+  const billIds: string[] = []
+  const rows: (typeof billTexts.$inferSelect)[] = []
+  for (const row of joined) {
+    if (billIds[billIds.length - 1] !== row.pageBill) billIds.push(row.pageBill)
+    // The extra bill's texts (and a bill with none) add no row.
+    if (billIds.length <= limit && row.text) rows.push(row.text)
+  }
+  const nextCursor = billIds.length > limit ? billIds[limit - 1] : null
+  return { rows, nextCursor }
 }
 
 export const exportApiRouter = new Hono<AppEnv>()
@@ -229,7 +268,7 @@ exportApiRouter.get('/:table', async (c) => {
 
   const name = tableName as TableName
   const table = tableMap[name]
-  const { orderBy, cursorOf } = getCursorSpec(name)
+  const { orderBy, after, cursorOf } = getCursorSpec(name)
 
   const cursor = c.req.query('cursor')
   const limitParam = c.req.query('limit')
@@ -239,15 +278,20 @@ exportApiRouter.get('/:table', async (c) => {
 
   const db = getDb(c.env.DB)
 
+  if (name === 'billTexts') {
+    const page = await billTextsPage(db, cursor, limit)
+    return c.json({ table: name, rows: page.rows, nextCursor: page.nextCursor })
+  }
+
   const conditions: SQL[] = []
   const base = baseFilter(name)
   if (base) conditions.push(base)
-  if (cursor) conditions.push(gt(orderBy, cursor))
+  if (cursor) conditions.push(after(cursor))
   const whereClause = conditions.length ? and(...conditions) : undefined
 
   let rows = await (whereClause
-    ? db.select().from(table).where(whereClause).orderBy(orderBy).limit(limit + 1)
-    : db.select().from(table).orderBy(orderBy).limit(limit + 1))
+    ? db.select().from(table).where(whereClause).orderBy(...orderBy).limit(limit + 1)
+    : db.select().from(table).orderBy(...orderBy).limit(limit + 1))
 
   let nextCursor: string | null = null
   if (rows.length > limit) {

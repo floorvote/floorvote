@@ -645,9 +645,11 @@ export function Config() {
     setExportProgress('Starting…')
     setExportError(null)
     try {
-      await exportAllData(exportFormat, (table, index, total) => {
+      await exportAllData(exportFormat, (table, index, total, waitingSeconds) => {
         if (table === 'done') {
           setExportProgress('Building zip…')
+        } else if (waitingSeconds) {
+          setExportProgress(`Database busy, retrying in ${waitingSeconds}s… (${index + 1}/${total})`)
         } else {
           setExportProgress(`Exporting ${table}… (${index + 1}/${total})`)
         }
