@@ -324,7 +324,7 @@ describe('Config — data export control accessibility', () => {
   it('announces aria-disabled="true" while an export is in flight', async () => {
     const { exportAllData } = await import('../../lib/exportData')
     let resolveExport: () => void
-    vi.mocked(exportAllData).mockImplementation(() => new Promise((r) => { resolveExport = () => r(undefined) }))
+    vi.mocked(exportAllData).mockImplementation(() => new Promise((r) => { resolveExport = () => r({ attachments: 'off', missing: [] }) }))
 
     render(<Config />)
     const exportBtn = await screen.findByRole('button', { name: /download all data/i })
@@ -341,7 +341,7 @@ describe('Config — data export control accessibility', () => {
     let resolveExport: () => void
     vi.mocked(exportAllData).mockImplementation((_format, onProgress) => {
       progress = onProgress
-      return new Promise((r) => { resolveExport = () => r(undefined) })
+      return new Promise((r) => { resolveExport = () => r({ attachments: 'off', missing: [] }) })
     })
 
     render(<Config />)
@@ -355,6 +355,30 @@ describe('Config — data export control accessibility', () => {
     await waitFor(() => expect(exportBtn).toHaveTextContent('Database busy, retrying in 5s… (2/30)'))
     act(() => { progress!('bills', 1, 30) })
     await waitFor(() => expect(exportBtn).toHaveTextContent('Exporting bills… (2/30)'))
+
+    act(() => { resolveExport() })
+  })
+
+  it('shows the waiting message over the attached-files count, then the count, then the table name', async () => {
+    const { exportAllData } = await import('../../lib/exportData')
+    let progress: ((table: string, index: number, total: number, waitingSeconds?: number, detail?: string) => void) | undefined
+    let resolveExport: () => void
+    vi.mocked(exportAllData).mockImplementation((_format, onProgress) => {
+      progress = onProgress
+      return new Promise((r) => { resolveExport = () => r({ attachments: 'off', missing: [] }) })
+    })
+
+    render(<Config />)
+    const exportBtn = await screen.findByRole('button', { name: /download all data/i })
+    act(() => { exportBtn.click() })
+    await waitFor(() => expect(progress).toBeDefined())
+
+    act(() => { progress!('attachments', 29, 30, undefined, 'Attached files 2 of 4') })
+    await waitFor(() => expect(exportBtn).toHaveTextContent('Attached files 2 of 4'))
+    act(() => { progress!('attachments', 29, 30, 5, 'Attached files 2 of 4') })
+    await waitFor(() => expect(exportBtn).toHaveTextContent('Database busy, retrying in 5s… (30/30)'))
+    act(() => { progress!('attachments', 29, 30) })
+    await waitFor(() => expect(exportBtn).toHaveTextContent('Exporting attachments… (30/30)'))
 
     act(() => { resolveExport() })
   })
