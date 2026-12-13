@@ -192,4 +192,65 @@ describe('a bill the instance has never stored, whose first analysis is shed', (
     expect(await row()).toMatchObject({ title: 'Old title', providerUpdatedAt: '2027-01-01T00:00:00Z', aiProcessedAt: null })
     expect((await row())!.aiError).toContain('attempt 1')
   })
+
+  it('stores the bill as manual and retries with no delay when an interactive promote sheds on both tiers', async () => {
+    const t = testEnv()
+    const outcome = await deliver(t, { tenantId: 'test-org', billId: BILL_ID, matchType: 'manual', interactive: true }, 1)
+
+    expect(outcome).toEqual({ acked: false, retried: [0] })
+    // Priority, then the standard fallback.
+    expect(processBill).toHaveBeenCalledTimes(2)
+    expect(await row()).toMatchObject({ billNumber: 'HB 43', matchType: 'manual', aiProcessedAt: null, newMatchAt: null, lastAiTextHash: null })
+    expect((await row())!.aiError).toContain('attempt 1')
+  })
+
+  describe('two deliveries of the bill racing each other', () => {
+    // Holds every analysis until the test lets the shed through, so each delivery reads the
+    // instance as holding no row before either one commits.
+    function gateAnalyses() {
+      let open!: () => void
+      const gate = new Promise<void>(resolve => { open = resolve })
+      vi.mocked(processBill).mockImplementation(async () => { await gate; throw SHED() })
+      return open
+    }
+    const untilAnalysisStarts = async (calls: number) => {
+      for (let i = 0; i < 200 && vi.mocked(processBill).mock.calls.length < calls; i++) await new Promise(r => setTimeout(r, 5))
+      expect(processBill).toHaveBeenCalledTimes(calls)
+    }
+
+    it('keeps one row and retries both with the shed backoff, the row stamped, when both shed', async () => {
+      const t = testEnv()
+      const open = gateAnalyses()
+      const first = deliver(t, NEW_MATCH, 1)
+      const second = deliver(t, NEW_MATCH, 1)
+      await untilAnalysisStarts(2)
+      open()
+
+      expect(await Promise.all([first, second])).toEqual([
+        { acked: false, retried: [shedRetryDelay(60, 1)] },
+        { acked: false, retried: [shedRetryDelay(60, 1)] },
+      ])
+      expect(await db().select().from(bills).all()).toHaveLength(1)
+      const stored = await row()
+      expect(stored!.matchType).toBe('keyword')
+      expect(stored!.aiAttemptedAt).not.toBeNull()
+      expect(stored!.aiError).toContain('attempt 1')
+    })
+
+    it('stamps the match on a stub another delivery stored first, so the bill counts as stalled', async () => {
+      const t = testEnv()
+      const open = gateAnalyses()
+      const matching = deliver(t, NEW_MATCH, 1)
+      await untilAnalysisStarts(1)
+      // The stub-only delivery of the same bill lands while the matching one waits on the model.
+      expect(await deliver(t, { tenantId: 'test-org', billId: BILL_ID, stubOnly: true }, 1)).toEqual({ acked: true, retried: [] })
+      expect(await row()).toMatchObject({ matchType: null })
+      open()
+
+      expect(await matching).toEqual({ acked: false, retried: [shedRetryDelay(60, 1)] })
+      expect(await row()).toMatchObject({ matchType: 'keyword', matchProvenance: 'routine', aiProcessedAt: null })
+      vi.setSystemTime(Date.now() + 2 * HOUR)
+      expect(await countStalledAiBills(db(), new Date())).toBe(1)
+    })
+  })
 })

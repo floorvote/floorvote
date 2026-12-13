@@ -769,8 +769,16 @@ async function applyCentralBill(
   // a row can carry the record of it (recordShedAttempt) that the hourly heal retries once the
   // queue gives up. So the bill is first stored below as a transient failure stores it: matched,
   // with its source, unanalyzed, and with no text hash to dedup on. The shed is thrown after that
-  // commit. The new-match flag and its feed event still wait for the analysis.
+  // commit. The new-match flag and its feed event still wait for the analysis. `existing` is
+  // non-null exactly when recordShedAttempt will find a row to stamp (both resolve the bill's
+  // stored handle), so a shed on a held bill throws at once and only a new bill is deferred.
   let shedAfterCommit: AiShedError | null = null
+  const shed = (base: number, err: unknown) => {
+    const { status, detail } = shedDetail(err)
+    shedAfterCommit = new AiShedError(base, status, detail)
+    if (existing) throw shedAfterCommit
+    aiError = `AI provider shed (status ${status ?? 'unknown'}); will retry`
+  }
   if (shouldRunAi && !aiDedup) {
     const { aiContext, relevanceQuestion, taxonomy } = await loadAnalysisInputs(db)
     const { billText, billPdfBase64, hasFullText, textDocId, textHash } = await loadBillTextForAi(env, msg.billId, centralBill)
@@ -801,10 +809,7 @@ async function applyCentralBill(
             )
           } catch (retryErr) {
             if (isGeminiShed(retryErr)) {
-              const shed = shedDetail(retryErr)
-              shedAfterCommit = new AiShedError(0, shed.status, shed.detail)
-              if (existing) throw shedAfterCommit
-              aiError = `AI provider shed (status ${shed.status ?? 'unknown'}); will retry`
+              shed(0, retryErr)
             } else {
               aiSkipReason = classifyAiError(retryErr)
               if (aiSkipReason) {
@@ -816,10 +821,7 @@ async function applyCentralBill(
             }
           }
         } else {
-          const shed = shedDetail(err)
-          shedAfterCommit = new AiShedError(60, shed.status, shed.detail)
-          if (existing) throw shedAfterCommit
-          aiError = `AI provider shed (status ${shed.status ?? 'unknown'}); will retry`
+          shed(60, err)
         }
       } else {
         aiSkipReason = classifyAiError(err)
@@ -1094,6 +1096,9 @@ async function applyCentralBill(
     // batch left nothing. Only a newer stored version makes it stale; any other failure is retried.
     const stored = await db.select({ id: bills.id, newer: storedIsNewer(centralBill.updatedAt) })
       .from(bills).where(eq(bills.externalId, await resolveStoredHandle(db, msg.billId))).get()
+    // Another delivery created the bill first: a shed still has to reach the queue as one, so
+    // recordShedAttempt stamps that row and the backoff applies.
+    if (stored && !stored.newer && shedAfterCommit) throw shedAfterCommit
     if (!stored?.newer) throw err
     console.log(`[processor] skipping ${msg.billId}: a version newer than ${centralBill.updatedAt} was stored during this delivery`)
     await recordStaleDelivery(db, env, msg, stored.id, !isNew, !existing?.newMatchAt, storedStatus(centralBill))
