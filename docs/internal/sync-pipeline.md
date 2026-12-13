@@ -27,8 +27,8 @@ LegiScan is the default **provider** (`central/src/providers/legiscan/`). Core (
 | `fetchMeasure` | `getBill` | Ingestor |
 | `fetchDocument` (optional) | `getBillText` | Ingestor, on both the normal and `skipFetch` paths, only when a text's `state_link` fails, selects its version with a URL fragment the server never sees, or returns a placeholder page instead of the document (Illinois's "too large to display" page) |
 | `fetchPreferredText` (optional) | none (GovInfo's package XML) | Ingestor, first, on the normal, `skipFetch`, and hash-refetch paths, before the text's `state_link` is tried. It returns a copy of the text and its type, or null to use `state_link`. The row takes the type of the copy stored, so a later sync keeps it (`mime` is not overwritten while an `r2_key` is stored). A copy of another type than the one stored (HTML for a PDF, or the reverse) lives under a key with the other extension, so core deletes the old object and moves the bill's `updated_at`, which is how instances hear that the type changed |
-| `listVoteDatasets` (optional) | `getDatasetList` | Cron, once a day at 3 ET, for states with a session due its weekly vote check ([legiscan-member-votes.md](legiscan-member-votes.md)) |
-| `fetchVoteDataset` (optional) | `getDatasetRaw` | Ingestor, for a `vote-dataset` message, when a session's dataset hash changed |
+| `listVoteDatasets` (optional) | `getDatasetList` | Cron, once a day at 3 ET, for states with a session due its weekly vote or subject check ([legiscan-member-votes.md](legiscan-member-votes.md)) |
+| `fetchVoteDataset` (optional) | `getDatasetRaw` | Ingestor, for a `vote-dataset` message, when a session's dataset hash changed: its member votes and its bills' subjects from one download |
 
 Two things hold the split. ESLint (`central/eslint-provider-boundary.mjs`) lets core reach the provider only through the registry (`central/src/providers/index.ts`), and lets provider code reach core only through `central/src/providers/sdk.ts`. And a provider's `ctx.env` holds only the env keys it declares (LegiScan's is `LEGISCAN_API_KEY`), so it never gets the database, buckets, or queues.
 
@@ -642,7 +642,7 @@ It hands the result to `ingestMeasure`, which unconditionally:
 1. Reads existing `bills` row (if any) and snapshots its child rows.
 2. Runs `detectChanges` to compute a list of `ChangeRecord`s, and `detectCompanionChanges` for identical companions gained or lost (see "Relationship kinds").
 3. Writes `bill_change_log` rows (one per detected change).
-4. Upserts the `bills` row (status, title, last_action, etc.).
+4. Upserts the `bills` row (status, title, last_action, etc.). `updated_at` moves for a detected change, a changed text hash, a cutover's or quiet first ingest, and a change to the bill's subjects alone, which LegiScan makes without moving `change_hash` (#1201). Instances store a bill again only when it moved.
 5. **Delete + reinsert** these child tables: `bill_history`, `bill_sponsors`, `bill_sasts`, `bill_subjects`, `bill_referrals`, `bill_extras`. Just before the referrals, it upserts the `committees` they name. `bill_calendar` is updated in place instead, and never deleted from (see "Bill calendar entries").
 6. **Upsert** these child tables: `bill_texts`, `bill_supplements`, `bill_amendments`, `roll_calls`. A provider that sets `replacesRollCalls` (MGA and LIS) also has the bill's other roll calls deleted, with their member votes (see the note below this list). Every other provider's roll calls are only upserted.
 7. Downloads any text without an R2 key to `bills/legiscan-{billId}/texts/{docId}.{ext}`.

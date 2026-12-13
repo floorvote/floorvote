@@ -2,7 +2,7 @@ import { eq, and, isNull, isNotNull, sql } from 'drizzle-orm'
 import { DEFAULT_PROVIDER_ID, findProvider, getProvider, type CentralMeasure, type MeasureRef, type Provider } from '../providers'
 import {
   bills, billHistory, billSponsors, billTexts, billSupplements, billAmendments,
-  billSasts, billSubjects, billReferrals, billTenants,
+  billSasts, billReferrals, billTenants,
   billChangeLog, rollCalls, people, tenants, sessions, providerRecords,
 } from '../db/schema'
 import { detectChanges, detectCompanionChanges, type BillSnapshot, type ChangeRecord, type CompanionChange } from '../lib/detect-changes'
@@ -27,6 +27,7 @@ import { safeFetch } from '../lib/safeFetch'
 import { toHandle } from '../lib/billHandle'
 import { replaceBillExtras } from '../lib/billExtras'
 import { upsertCommittees } from '../lib/committees'
+import { replaceBillSubjects, storedSubjects, subjectsDiffer } from '../lib/billSubjects'
 import { httpUrl } from '../../../shared/httpUrl'
 import { errorText } from '../../../shared/errorText'
 
@@ -54,7 +55,8 @@ export async function processIngestorQueue(
           await ingestQueueForId(body.providerId, env).send(body, { delaySeconds: VOTE_DATASET_DEFER_SECONDS })
         } else {
           datasetLoaded = true
-          await loadVoteDataset(body, env, db)
+          // A retry may follow an attempt that wrote subjects but failed to send their deliveries.
+          await loadVoteDataset(body, env, db, undefined, { retried: (message.attempts ?? 1) > 1 })
         }
         message.ack()
       } catch (err) {
@@ -318,10 +320,14 @@ export async function ingestMeasure(
   let holdBackChangeHash = false
   let calendarChanges: CalendarChange[] = []
   let priorCalendar: CalendarRow[] = []
+  // Subjects the provider changed without a change a member is told about (#1201): LegiScan adds them
+  // under the same change_hash. Instances store a bill again only when `updated_at` moved, so this moves it.
+  let subjectsChanged = false
+  const incomingSubjects = (bill.subjects ?? []).map(s => ({ subjectId: s.subject_id, subjectName: s.subject_name }))
 
   if (existingBillRow && !carriedFrom) {
     // Read before-snapshot from child tables
-    const [historyRows, textRows, supplementRows, amendmentRows, voteRows, sponsorRows, priorCalRows, priorSasts] = await Promise.all([
+    const [historyRows, textRows, supplementRows, amendmentRows, voteRows, sponsorRows, priorCalRows, priorSasts, priorSubjects] = await Promise.all([
       db.select({ seq: billHistory.seq }).from(billHistory).where(eq(billHistory.billId, bill.bill_id)).all(),
       db.select({ docId: billTexts.docId, textHash: billTexts.textHash, r2Key: billTexts.r2Key, fetchError: billTexts.fetchError }).from(billTexts).where(eq(billTexts.billId, bill.bill_id)).all(),
       db.select({ supplementId: billSupplements.supplementId }).from(billSupplements).where(eq(billSupplements.billId, bill.bill_id)).all(),
@@ -338,8 +344,10 @@ export async function ingestMeasure(
       readCalendarRows(db, bill.bill_id),
       db.select({ sastBillId: billSasts.sastBillId, sastBillNumber: billSasts.sastBillNumber, type: billSasts.type })
         .from(billSasts).where(eq(billSasts.billId, bill.bill_id)).all(),
+      storedSubjects(db, bill.bill_id),
     ])
     priorCalendar = priorCalRows
+    subjectsChanged = subjectsDiffer(priorSubjects, incomingSubjects)
 
     const sponsorKeys = new Set<string>()
     const sponsorDetailByKey = new Map<string, string>()
@@ -491,8 +499,8 @@ export async function ingestMeasure(
       currentBodyId:      bill.current_body_id,
       // A cutover's first ingest changes the bill's data without reporting a
       // change, so instances still see it moved and fetch it again.
-      // So is a quiet first full ingest.
-      updatedAt:          detectedChanges.length > 0 || textHashChanged || carriedFrom || quietFirst ? now : sql`updated_at`,
+      // So is a quiet first full ingest, and a change to the bill's subjects alone.
+      updatedAt:          detectedChanges.length > 0 || textHashChanged || subjectsChanged || carriedFrom || quietFirst ? now : sql`updated_at`,
       // A quiet first full ingest stamps both only once everything below is
       // written (after the roll calls), so one that fails partway is retried
       // as quiet as it began.
@@ -574,13 +582,8 @@ export async function ingestMeasure(
     })
   }
 
-  await db.delete(billSubjects).where(eq(billSubjects.billId, bill.bill_id))
-  for (const s of bill.subjects ?? []) {
-    await db.insert(billSubjects).values({
-      id: crypto.randomUUID(), billId: bill.bill_id,
-      subjectId: s.subject_id, subjectName: s.subject_name,
-    })
-  }
+  // Through the one writer of bill_subjects, so the stored list is what the next comparison reads.
+  await replaceBillSubjects(env.DB, [{ billId: bill.bill_id, subjects: incomingSubjects }], { touch: false })
 
   // The committees the bill names, before the referrals that point at them.
   await upsertCommittees(db, bill, provider)

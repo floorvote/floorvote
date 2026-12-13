@@ -582,7 +582,7 @@ describe('where every other producer queues a bill', () => {
       })
       const { env: e, q } = makeEnv(ALL)
       await checkVoteDatasets({ ...e, LEGISCAN_API_KEY: 'test-api-key' } as any, db())
-      expect(q.shared.send).toHaveBeenCalledWith({ kind: 'vote-dataset', providerId: 'legiscan', sessionId: 104, key: 'test-key', hash: 'new-hash' })
+      expect(q.shared.send).toHaveBeenCalledWith({ kind: 'vote-dataset', providerId: 'legiscan', sessionId: 104, key: 'test-key', hash: 'new-hash', votes: true, subjects: true })
       for (const own of [q.mga, q.lis, q.lims]) expect(bodies(own)).toEqual([])
     })
   })

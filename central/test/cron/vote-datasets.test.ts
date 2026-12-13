@@ -143,6 +143,11 @@ beforeEach(async () => {
     // No instance covers MA.
     { sessionId: 3, state: 'MA', stateId: 22, yearStart: 2026, yearEnd: 2026, sessionName: 'MA 2026', sessionTitle: 'Regular' },
   ])
+  // Every session's subjects are already current with its dataset and were just checked, so the
+  // subject refresh (#1201, vote-datasets-subjects.test.ts) stays out of these vote tests until a
+  // dataset hash moves.
+  await db.run(sql`UPDATE sessions SET subjects_checked_at = datetime('now'),
+    subjects_dataset_hash = CASE session_id WHEN 1 THEN 'hash-1' WHEN 2 THEN 'hash-old' END`)
   // Roll calls, so only the state filter keeps MA out.
   await addRollCall(3, 'MA', 22)
   await db.insert(schema.bills).values({ billId: 102, sessionId: 1, state: 'RI', stateId: 39, billNumber: 'H102', title: 'Bill 102', changeHash: 'h', status: 1 })
@@ -161,7 +166,7 @@ describe('weekly LegiScan member votes', () => {
 
     await checkVoteDatasets(mockEnv(), db)
     expect(ingestorSend).toHaveBeenCalledTimes(1)
-    expect(ingestorSend).toHaveBeenCalledWith({ kind: 'vote-dataset', providerId: 'legiscan', sessionId: 1, key: 'key-1', hash: 'hash-1' })
+    expect(ingestorSend).toHaveBeenCalledWith({ kind: 'vote-dataset', providerId: 'legiscan', sessionId: 1, key: 'key-1', hash: 'hash-1', votes: true, subjects: false })
 
     const [msg] = await deliverQueued()
     expect(msg.ack).toHaveBeenCalled()
@@ -249,7 +254,8 @@ describe('weekly LegiScan member votes', () => {
     zipBody = () => new Response(chunked(second), { headers: { 'content-type': 'application/zip' } })
     await weekPasses()
     await checkVoteDatasets(mockEnv(), db)
-    expect(ingestorSend).toHaveBeenCalledWith({ kind: 'vote-dataset', providerId: 'legiscan', sessionId: 1, key: 'key-1b', hash: 'hash-2' })
+    // The subjects came from hash-1, so the one download serves both.
+    expect(ingestorSend).toHaveBeenCalledWith({ kind: 'vote-dataset', providerId: 'legiscan', sessionId: 1, key: 'key-1b', hash: 'hash-2', votes: true, subjects: true })
     await deliverQueued()
 
     expect(await legislatorVotes(102, 32)).toEqual([
@@ -381,7 +387,7 @@ describe('adjourned sessions', () => {
 
   it('checks an adjourned session that was never loaded and queues its dataset', async () => {
     await checkVoteDatasets(mockEnv(), db)
-    expect(ingestorSend).toHaveBeenCalledWith({ kind: 'vote-dataset', providerId: 'legiscan', sessionId: 2, key: 'key-2', hash: 'hash-old' })
+    expect(ingestorSend).toHaveBeenCalledWith({ kind: 'vote-dataset', providerId: 'legiscan', sessionId: 2, key: 'key-2', hash: 'hash-old', votes: true, subjects: false })
     expect(await checkedAt(2)).not.toBeNull()
   })
 
@@ -498,8 +504,9 @@ describe('adjourned sessions', () => {
 
 describe('sessions with no roll calls in central', () => {
   // A seeded session row has no bills, so a load would write nothing and cost a
-  // quota call. Such a session is skipped, and left unchecked so it is due the
-  // moment it has a roll call.
+  // quota call. Such a session is skipped for votes, and its votes left
+  // unchecked so they are due the moment it has a roll call. (Its subjects are
+  // still checked weekly: vote-datasets-subjects.test.ts.)
 
   beforeEach(async () => {
     // Session 2 is adjourned and never loaded, as in the block above, but central has nothing of it.
