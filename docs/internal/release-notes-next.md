@@ -4,6 +4,10 @@ Releases are published as GitHub Releases (the first is `v2026.10.0`), and the r
 
 Keep each entry to what a deployer or an admin needs: what changed, what to do, and anything that moves. Name no instance or tenant.
 
+## A new bill is no longer lost when its analysis is shed
+
+A bill an instance had never stored, delivered while the AI provider was shedding (429 or 503) on every queue retry, used to be dead-lettered and lost (#1189). The instance now stores the bill, unanalyzed, before it retries, so the hourly AI heal analyzes it once the provider recovers, and the operator dashboard counts it as stalled while it waits. It is listed as a tracked bill with no analysis until then, and it is announced as a new match only once it is analyzed. Nothing to do on deploy. A bill lost this way before the upgrade stays missing until central sends it again; to find one, compare central's matched bills for the instance with the instance's own and re-send the missing ones with central's reprocess.
+
 ## Every Congress bill fully ingested
 
 If Congress syncs from GovInfo, every Congress bill now gets a full ingest whether or not it matches an instance's keywords, as Maryland, Virginia, and DC bills already do, so instances covering Congress receive every bill's history, sponsors, votes, and texts. Analysis is unchanged: AI still runs only on keyword and manual matches, and untracked bills send members no notifications. A central whose Congress is still on LegiScan sees no change.

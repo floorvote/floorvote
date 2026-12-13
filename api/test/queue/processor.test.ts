@@ -743,7 +743,8 @@ describe('processCentralNotification', () => {
       message: 'AI gateway shed — will redeliver',
       delaySeconds: 60,
     })
-    // No bill row is written — the upsert happens after AI, so the message will be re-delivered in full
+    // A bill the instance had no row for is stored, unanalyzed, before the shed is thrown, so
+    // the retry and the hourly heal find it (processor-new-bill-shed.test.ts).
   })
 
   it('carries the upstream status and body on the shed, so a dead-lettered bill is diagnosable', async () => {
