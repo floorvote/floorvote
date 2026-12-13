@@ -110,7 +110,7 @@ Hidden states' subjects disappear from bill pages, the Subject filter, and admin
 
 ## Choosing the analysis model
 
-The bill analysis model and thinking budget both have built-in defaults, so you do not need to set either. Two optional per-tenant vars override them:
+The bill analysis model and thinking budget both have built-in defaults, so you do not need to set either. The default is Gemini 3.5 Flash-Lite with thinking off. (Google retired Gemini 2.5 Flash, the earlier default, on December 1, 2026, and now answers its requests with 3.5 Flash-Lite, so a team that still names `gemini-2.5-flash` already gets the same model.) Two optional per-tenant vars override them:
 
 ```toml
 GEMINI_MODEL = "<model-name>"         # unset = built-in default
@@ -119,4 +119,4 @@ GEMINI_THINKING_BUDGET = "-1"         # "-1" lets Gemini size it, "0" disables t
 
 `GEMINI_MODEL` takes Google's own model name (not Cloudflare's `google/...` catalog prefix), since FloorVote calls Gemini through the gateway's pass-through endpoint. See Google's [Gemini model list](https://ai.google.dev/gemini-api/docs/models) and Cloudflare's [AI Gateway models](https://developers.cloudflare.com/ai/models/).
 
-**When to consider a different model.** For ordinary topical tags, the default is usually fine. For strict *mechanical* tags ("amends a section of chapter X"), a newer thinking-enabled model can be substantially more accurate, though at higher per-bill cost. Compare on a representative sample of your own bills before switching.
+**When to consider a different model.** For ordinary topical tags, the default is usually fine. For strict *mechanical* tags ("amends a section of chapter X"), turning thinking on can be substantially more accurate, though it costs roughly two to three and a half times as much per bill. Compare on a representative sample of your own bills before switching.

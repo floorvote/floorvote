@@ -184,9 +184,9 @@ describe('analysis model and thinking budget are per-environment', () => {
   )
   const lastCall = () => geminiGenerateMock.mock.calls[0][0]
 
-  it('defaults to the incumbent configuration, so a deploy changes no tenant', async () => {
+  it('defaults to the model Google already serves 2.5 Flash requests with, so a deploy changes no tenant', async () => {
     await call(makeEnv())
-    expect(lastCall().model).toBe('gemini-2.5-flash')
+    expect(lastCall().model).toBe('gemini-3.5-flash-lite')
     expect(lastCall().config.thinkingConfig.thinkingBudget).toBe(0)
   })
 
@@ -208,7 +208,7 @@ describe('analysis model and thinking budget are per-environment', () => {
 
   it('falls back to the defaults when overrides are blank or unparseable', async () => {
     await call(makeEnv({ GEMINI_MODEL: '   ', GEMINI_THINKING_BUDGET: 'lots' }))
-    expect(lastCall().model).toBe('gemini-2.5-flash')
+    expect(lastCall().model).toBe('gemini-3.5-flash-lite')
     expect(lastCall().config.thinkingConfig.thinkingBudget).toBe(0)
   })
 })
