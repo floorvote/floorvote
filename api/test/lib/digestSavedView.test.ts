@@ -216,6 +216,53 @@ describe('runDigest: saved views', () => {
     expect(sentEmails()[0].subject).toBe('Your daily digest: 1 bill in your saved views')
   })
 
+  describe('a view that picks a year (#1221)', () => {
+    // The year always narrows, as search does, so a view stored with match=any no longer lists other years' bills.
+    it('lists only the picked year\'s bills that meet any of the other groups, under match=any', async () => {
+      await makeView('v-yr', 'Year view', 'year=2026&state=RI&priority=high&match=any')
+      await seedBill({ billNumber: 'H 101', state: 'RI', session: '2026', yearStart: 2026, priority: 'low' })
+      await seedBill({ billNumber: 'H 202', state: 'UT', session: '2026', yearStart: 2026, priority: 'high' })
+      await seedBill({ billNumber: 'H 303', state: 'RI', session: '2025', yearStart: 2025, priority: 'low' })
+      await seedBill({ billNumber: 'H 404', state: 'UT', session: '2026', yearStart: 2026, priority: 'low' })
+      await seedBill({ billNumber: 'H 505', state: 'UT', session: '2025', yearStart: 2025, priority: 'high' })
+      await subscribe(ada.cookie, 'v-yr')
+      await subscribe(ada.cookie, 'v-ri', false)
+
+      await runDigest(env as never, db())
+
+      const body = text(sentEmails()[0].html)
+      expect(body).toContain('H 101')
+      expect(body).toContain('H 202')
+      for (const n of ['H 303', 'H 404', 'H 505']) expect(body).not.toContain(n)
+    })
+
+    it('lists nothing from another year for a view of a year alone, under either operator', async () => {
+      await makeView('v-y1', 'Only 2026', 'year=2026&match=any')
+      await seedBill({ billNumber: 'H 101', state: 'RI', session: '2026', yearStart: 2026 })
+      await seedBill({ billNumber: 'H 303', state: 'RI', session: '2025', yearStart: 2025 })
+      await subscribe(ada.cookie, 'v-y1')
+      await subscribe(ada.cookie, 'v-ri', false)
+
+      await runDigest(env as never, db())
+
+      const body = text(sentEmails()[0].html)
+      expect(body).toContain('H 101')
+      expect(body).not.toContain('H 303')
+    })
+
+    it('narrows by a session the same way', async () => {
+      await makeView('v-s1', 'Session view', 'sessionName=2026&state=RI&priority=high&match=any')
+      await seedBill({ billNumber: 'H 101', state: 'RI', session: '2026' })
+      await seedBill({ billNumber: 'H 303', state: 'RI', session: '2025' })
+      await subscribe(ada.cookie, 'v-s1')
+      await subscribe(ada.cookie, 'v-ri', false)
+      await runDigest(env as never, db())
+      const body = text(sentEmails()[0].html)
+      expect(body).toContain('H 101')
+      expect(body).not.toContain('H 303')
+    })
+  })
+
   it('sends a member who did not subscribe nothing, whatever the view holds', async () => {
     await seedBill({ billNumber: 'H 101', state: 'RI', session: '2026' })
     await subscribe(ada.cookie, 'v-ri')

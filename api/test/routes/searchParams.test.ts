@@ -124,9 +124,14 @@ describe('match=any', () => {
     expect(res.bills.map(b => b.billNumber).sort()).toEqual(['HB0001', 'HB0002'])
   })
 
-  it('ORs a session group like any other bill fact', async () => {
+  it('does not OR a session group: it always narrows, like search (#1221)', async () => {
     const res = await listBills({ subject: 'UT:Elections', sessionName: '2025', match: 'any' })
-    expect(res.bills.map(b => b.billNumber).sort()).toEqual(['HB0001', 'HB0002'])
+    expect(res.bills.map(b => b.billNumber)).toEqual([])
+  })
+
+  it('keeps the session narrowing while the other bill facts are ORed', async () => {
+    const res = await listBills({ subject: 'UT:Elections', tag: 'Clerk', sessionName: '2025', match: 'any' })
+    expect(res.bills.map(b => b.billNumber)).toEqual(['HB0002'])
   })
 
   it('keeps search narrowing under match=any', async () => {

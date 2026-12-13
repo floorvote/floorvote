@@ -440,13 +440,13 @@ describe('the session facet leaves out its own filter', () => {
   })
 
   it('leaves the session facet as it was under match=any, which counts the resulting total', async () => {
-    // Under OR a facet counts each value's resulting total, with no bill fact left in the filter, so which filter
-    // the facet leaves out cannot change it.
+    // The session always narrows (#1221), so under OR it counts as under AND: each value's count is the bills of that session
+    // that meet the facts the operator joins, the session picked left out of the filter.
     const f = await facets('sessionName=2025&status=Passed&match=any')
     for (const [session, n] of Object.entries(f.sessionName)) {
-      expect([session, n]).toEqual([session, await total(`sessionName=2025&sessionName=${session}&status=Passed&match=any`)])
+      expect([session, n]).toEqual([session, await total(`sessionName=${session}&status=Passed&match=any`)])
     }
-    expect(f.sessionName).toEqual({ '2025': 3, '2026': 4 })
+    expect(Object.keys(f.sessionName).sort()).toEqual(['2025', '2026'])
   })
 })
 
@@ -570,9 +570,10 @@ describe('the bill-column facets summed from the cube count what the list totals
     // The group (through its Passed bill) and the UT bill.
     expect(await total(qs)).toBe(2)
     const f = await facets(qs)
-    // The group's TX bill and its year are not fresh: picking them changes nothing. Only the VA bill adds a group.
+    // The group's TX bill is not fresh: picking it changes nothing. Only the VA bill adds a group.
     expect(f.state).toEqual({ NJ: 2, TX: 2, UT: 2, VA: 3 })
-    expect(f.year).toEqual({ 2022: 3, 2023: 2, 2024: 2, 2025: 2 })
+    // The year always narrows (#1221): a year's count is the groups of that year that meet the status or the state, not a union.
+    expect(f.year).toEqual({ 2022: 0, 2023: 1, 2024: 0, 2025: 1 })
     expect(f.status).toEqual({ Passed: 2, Introduced: 2, Failed: 3 })
     expect(f.stage).toEqual({ passed: 2, introduced: 2, failed: 3 })
     for (const [k, v] of Object.entries(f.year)) expect([k, v]).toEqual([k, await total(`${qs}&year=${k}`)])
@@ -596,7 +597,7 @@ describe('the bill-column facets summed from the cube count what the list totals
       Held: { stage: 'introduced', rank: 110 },
     })
     // Under match=any nothing is kept out, as the counts beside it.
-    expect((await facets('state=NJ&year=2020&match=any')).statusGroups).toEqual({
+    expect((await facets('state=NJ&priority=high&match=any')).statusGroups).toEqual({
       Pending: { stage: 'in_committee', rank: 401 },
       Held: { stage: 'passed', rank: 120 },
     })

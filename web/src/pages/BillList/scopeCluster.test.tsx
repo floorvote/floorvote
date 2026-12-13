@@ -9,7 +9,7 @@
 // needs to drive scope filters directly from the URL.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
 
@@ -48,7 +48,7 @@ vi.mock('../../lib/api', () => {
     if (path === '/config/custom-fields') return [] as T
     if (path.startsWith('/bills/facets')) {
       return {
-        status: { '2': 1 }, priority: {}, sessionName: {}, year: {}, state: { RI: 1 }, position: {},
+        status: { '2': 1 }, priority: {}, sessionName: {}, year: { '2026': 1, '2025': 1 }, state: { RI: 1 }, position: {},
         tag: { Clerk: 1 }, subject: {}, field: {}, myBillsCount: 2, newMatchesCount: 3,
         unvotedCount: 7,
       } as T
@@ -142,23 +142,65 @@ describe('scope cluster', () => {
     expect(screen.getByTestId('scope-separator')).toBeInTheDocument()
   })
 
-  it('does not render scope filters as chips', async () => {
+  it('shows each scope that is on as a chip in the bar, outside the bracket, with its own × (#1221)', async () => {
     await renderBillList({ initialUrl: '/bills?unvoted=1&newMatches=1&tag=Clerk' })
     const chipRow = screen.getByTestId('active-filter-chips')
-    expect(chipRow).not.toHaveTextContent('Not yet voted')
-    expect(chipRow).not.toHaveTextContent('New matches')
+    expect(chipRow).toHaveTextContent('Not yet voted')
+    expect(chipRow).toHaveTextContent('New matches')
     expect(chipRow).toHaveTextContent('Clerk')
+    const scope = within(chipRow).getByText('Not yet voted').closest('span') as HTMLElement
+    expect(within(scope).getByRole('button', { name: '×' })).toBeInTheDocument()
+  })
+
+  it('turns a scope off from its chip, and drops the chip', async () => {
+    await renderBillList({ initialUrl: '/bills?unvoted=1&tag=Clerk' })
+    const chipRow = screen.getByTestId('active-filter-chips')
+    fireEvent.click(within(within(chipRow).getByText('Not yet voted').closest('span') as HTMLElement).getByRole('button', { name: '×' }))
+    await waitFor(() => expect(within(screen.getByTestId('active-filter-chips')).queryByText('Not yet voted')).toBeNull())
+  })
+
+  it('turns a scope\'s chip on and off with its pill', async () => {
+    await renderBillList({ initialUrl: '/bills?tag=Clerk' })
+    expect(within(screen.getByTestId('active-filter-chips')).queryByText('My bills')).toBeNull()
+    fireEvent.click(screen.getAllByRole('button', { name: /my bills/i })[0])
+    await waitFor(() => expect(within(screen.getByTestId('active-filter-chips')).getByText('My bills')).toBeInTheDocument())
+    fireEvent.click(screen.getAllByRole('button', { name: /my bills/i })[0])
+    await waitFor(() => expect(within(screen.getByTestId('active-filter-chips')).queryByText('My bills')).toBeNull())
+  })
+
+  it('puts the session year left of the scope divider, after the scope pills', async () => {
+    await renderBillList({ initialUrl: '/bills' })
+    const order = [...document.querySelectorAll('.desktop-filter-dropdowns > *')]
+    const sep = order.findIndex(e => e.getAttribute('data-testid') === 'scope-separator')
+    const year = order.findIndex(e => /Session year/.test(e.textContent ?? ''))
+    const lastPill = Math.max(...['My bills', 'Not yet voted'].map(t => order.findIndex(e => (e.textContent ?? '').includes(t))))
+    expect(year).toBeGreaterThan(lastPill)
+    expect(year).toBeLessThan(sep)
   })
 
   it('keeps the operator out of a row with one group', async () => {
     await renderBillList({ initialUrl: '/bills?unvoted=1&tag=Clerk' })
-    // unvoted is scope, so this is a single group: no operator.
-    expect(screen.queryByRole('button', { name: /^and$/i })).not.toBeInTheDocument()
+    // unvoted is scope, so this is a single group: no bracket, no operator.
+    expect(screen.queryByTestId('filter-bracket')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /bracketed/i })).not.toBeInTheDocument()
   })
 
-  it('does not open the chip row at all when only scope filters are active', async () => {
+  it('opens the bar with only scope chips when only scope filters are active', async () => {
     await renderBillList({ initialUrl: '/bills?unvoted=1&newMatches=1' })
-    expect(screen.queryByTestId('active-filter-chips')).not.toBeInTheDocument()
+    const chipRow = screen.getByTestId('active-filter-chips')
+    expect(chipRow).toHaveTextContent('Not yet voted')
+    expect(chipRow).toHaveTextContent('New matches')
+    expect(screen.queryByTestId('filter-bracket')).not.toBeInTheDocument()
+  })
+
+  it('lists the years first, then the scopes, then the bracket, in one bar', async () => {
+    await renderBillList({ initialUrl: '/bills?year=2026&unvoted=1&tag=Clerk&status=2&match=any' })
+    const row = screen.getByTestId('active-filter-chips')
+    const order = [...row.querySelectorAll('[data-testid="capsule-year"], [data-chip-scope], [data-testid="filter-bracket"]')]
+      .map(e => e.getAttribute('data-testid') ?? e.getAttribute('data-chip-scope'))
+    expect(order).toEqual(['capsule-year', 'unvoted', 'filter-bracket'])
+    expect(within(row).getAllByTestId('fixed-and')).toHaveLength(2)
+    expect(within(screen.getByTestId('filter-bracket')).getByText('ANY OF')).toBeInTheDocument()
   })
 })
 

@@ -1455,8 +1455,10 @@ describe('BillList bulk selection — custom-field filters', () => {
 
   it('removing a field. filter clears the selection', async () => {
     await renderWithSelection('/bills?field.phase=Early')
-    fireEvent.click((await screen.findAllByRole('button', { name: /Phase/ }))[0])
-    fireEvent.click(await screen.findByText('Early'))
+    // The × on the value in the capsule the bar draws for the filter (#1221).
+    const capsule = await screen.findByTestId(/^capsule-field\./)
+    expect(capsule).toHaveTextContent('Phase')
+    fireEvent.click(within(capsule).getByRole('button', { name: '×' }))
     await selectionGone()
   })
 })
@@ -1506,13 +1508,12 @@ describe('BillList active filter chips — group operator interleaving', () => {
     await screen.findByText('Early Voting Centers')
     expect(screen.queryAllByText('AND')).toHaveLength(0)
     expect(screen.queryAllByText('OR')).toHaveLength(0)
+    expect(screen.queryByTestId('filter-bracket')).toBeNull()
   })
 
-  it('renders n-1 operators for n active filter groups, and keeps the viewer-scope toggle out of the chip row', async () => {
-    // state + status = 2 groups -> exactly 1 operator. unvoted=1 activates the
-    // Not yet voted scope toggle — Task 7 moved it into the cluster beside
-    // search, above the chip row, so it never renders as a chip and never
-    // interleaves with the operator or the groups it doesn't govern.
+  it('draws the operator once for two fact groups, and the not-yet-voted scope as a chip before the bracket (#1221)', async () => {
+    // state + status = 2 fact groups -> one bracket with a lead and one joiner. unvoted=1 is a scope: it always narrows, so it
+    // sits before the bracket, joined to it by a fixed AND.
     render(
       <MemoryRouter initialEntries={['/bills?status=2&state=RI&unvoted=1']}>
         <AuthProvider>
@@ -1523,17 +1524,49 @@ describe('BillList active filter chips — group operator interleaving', () => {
     )
     await screen.findByText('Early Voting Centers')
 
-    expect(screen.queryAllByText('AND')).toHaveLength(1)
-    expect(screen.queryAllByText('OR')).toHaveLength(0)
-
-    // The scope cluster sits above the chip row, so the toggle precedes the
-    // operator in DOM order.
-    const operator = screen.getByText('AND')
-    const unvotedToggle = screen.getByRole('button', { name: 'Not yet voted' })
-    expect(unvotedToggle.compareDocumentPosition(operator) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-
     const chipRow = screen.getByTestId('active-filter-chips')
-    expect(chipRow).not.toHaveTextContent('Not yet voted')
+    const bracket = within(chipRow).getByTestId('filter-bracket')
+    expect(within(bracket).getAllByText(/^(ALL OF|AND)$/)).toHaveLength(2)
+    expect(within(bracket).queryAllByText('OR')).toHaveLength(0)
+    // The scope chip is in the row, outside the bracket, and the one fixed AND joins it to the bracket.
+    const scope = within(chipRow).getByText('Not yet voted')
+    expect(bracket).not.toContainElement(scope)
+    expect(scope.compareDocumentPosition(bracket) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(chipRow).getAllByTestId('fixed-and')).toHaveLength(1)
+  })
+
+  it('writes match=any to the URL when the lead is clicked, and removes it when clicked again (#1221)', async () => {
+    render(
+      <MemoryRouter initialEntries={['/bills?status=2&state=RI']}>
+        <AuthProvider>
+          <SidebarRefreshProvider><BillList /></SidebarRefreshProvider>
+          <LocationProbe />
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+    await screen.findByText('Early Voting Centers')
+    expect(screen.getByTestId('loc').textContent).not.toContain('match=any')
+    fireEvent.click(within(screen.getByTestId('filter-bracket')).getByText('ALL OF'))
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).toContain('match=any'))
+    fireEvent.click(within(screen.getByTestId('filter-bracket')).getByText('ANY OF'))
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).not.toContain('match=any'))
+  })
+
+  it('removes a scope\'s param from the URL with its chip\'s ×', async () => {
+    render(
+      <MemoryRouter initialEntries={['/bills?status=2&unvoted=1']}>
+        <AuthProvider>
+          <SidebarRefreshProvider><BillList /></SidebarRefreshProvider>
+          <LocationProbe />
+        </AuthProvider>
+      </MemoryRouter>,
+    )
+    await screen.findByText('Early Voting Centers')
+    expect(screen.getByTestId('loc').textContent).toContain('unvoted=1')
+    const chip = within(screen.getByTestId('active-filter-chips')).getByText('Not yet voted').closest('span') as HTMLElement
+    fireEvent.click(within(chip).getByRole('button', { name: '×' }))
+    await waitFor(() => expect(screen.getByTestId('loc').textContent).not.toContain('unvoted'))
+    expect(screen.getByTestId('loc').textContent).toContain('status=2')
   })
 
   it('does not clear match=any when a filter dimension drops the group count to one', async () => {
@@ -1546,6 +1579,8 @@ describe('BillList active filter chips — group operator interleaving', () => {
       </MemoryRouter>,
     )
     await screen.findByText('Early Voting Centers')
+    // The lead and one joiner, in one bracket.
+    expect(within(screen.getByTestId('filter-bracket')).getByText('ANY OF')).toBeInTheDocument()
     expect(screen.queryAllByText('OR')).toHaveLength(1)
 
     // Remove the state chip so only the status group remains — the operator
@@ -1574,7 +1609,10 @@ describe('BillList active filter chips — relevance threshold alone', () => {
         </AuthProvider>
       </MemoryRouter>,
     )
-    await screen.findByText('Relevance 5+')
+    // A capsule named for the filter, holding the threshold alone (#1221).
+    const capsule = await screen.findByTestId('capsule-minRelevance')
+    expect(within(capsule).getByText('Relevance')).toBeInTheDocument()
+    expect(within(capsule).getByText('5+')).toBeInTheDocument()
   })
 })
 
