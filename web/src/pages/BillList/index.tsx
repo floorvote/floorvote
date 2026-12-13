@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import React from 'react'
-import { useLocation, useNavigate, useSearchParams, type LoaderFunctionArgs } from 'react-router-dom'
+import { useLocation, useNavigate, useNavigationType, useSearchParams, type LoaderFunctionArgs } from 'react-router-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { BulkActionBar } from '../../components/BulkActionBar'
 import { apiFetch, ApiError } from '../../lib/api'
@@ -307,6 +307,23 @@ export function BillList() {
   // The filters and sort of the list on screen, as the key of its first page (see the return-to-bill restore).
   const loadedKeyRef = useRef<string | null>(null)
 
+  // A list for other filters, a sort, or a search starts at the top, when its first page lands (so a search waits for
+  // its results, not its keystrokes). Not for the same list fetched again, a further page, or the first list shown.
+  // Back and forward keep the position the browser left, and the restore on return from a bill places the list itself.
+  const navType = useNavigationType()
+  const listKeyNow = billsApiParams({ filter: f.filter, sortCol, sortDir }, 1, PAGE_SIZE)
+  const keepScrollRef = useRef(false)
+  const lastListKeyRef = useRef(listKeyNow)
+  useEffect(() => {
+    if (lastListKeyRef.current === listKeyNow) return
+    lastListKeyRef.current = listKeyNow
+    keepScrollRef.current = navType === 'POP'
+  }, [listKeyNow, navType])
+  const scrollListToTop = useCallback(() => {
+    const main = scrollRef.current
+    if (main && main.scrollTop !== 0) main.scrollTop = 0
+  }, [])
+
   const fetchBills = useCallback(async (nextPage: number, append: boolean, isRetry = false): Promise<void> => {
     const seq = overloadRetry.start()
     const listKey = billsApiParams({ filter: f.filter, sortCol, sortDir }, 1, PAGE_SIZE)
@@ -333,11 +350,13 @@ export function BillList() {
       if (nextPage === 1 && !append) {
         billsListCache = { params: paramsStr, page: { bills: data.bills, total: data.pagination.total, totalPages: data.pagination.totalPages } }
       }
+      const shownKey = loadedKeyRef.current
       loadedKeyRef.current = listKey
       if (append) {
         setAllBills(prev => [...prev, ...data.bills])
       } else {
         setAllBills(data.bills)
+        if (shownKey !== null && shownKey !== listKey && !keepScrollRef.current && !returnRef.current) scrollListToTop()
       }
       hasFetchedOnce.current = true
       setError(null)
@@ -362,7 +381,7 @@ export function BillList() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [f.filter, sortCol, sortDir, overloadRetry])
+  }, [f.filter, sortCol, sortDir, overloadRetry, scrollListToTop])
 
   const facetSeqRef = useRef(0)
   const filtersKey = serializeBillFilter(f.filter)
@@ -569,6 +588,11 @@ export function BillList() {
   // follows later edits to the view instead of snapshotting it. "All bills" is
   // view=null, which resets every filter (search included).
   const applyView = f.applyView
+  const applyViewFromSwitcher = useCallback((view: Parameters<typeof applyView>[0]) => {
+    applyView(view)
+    // A view starts at the top even when its filters are the ones already showing.
+    scrollListToTop()
+  }, [applyView, scrollListToTop])
 
   // The switcher's label already falls back to "Views" via findActiveView, but
   // the URL must follow, so a bookmark taken after diverging captures the real
@@ -927,7 +951,7 @@ export function BillList() {
           views={savedViews}
           currentSearch={location.search}
           isAdmin={isAdmin}
-          onApply={applyView}
+          onApply={applyViewFromSwitcher}
           digest={config?.notificationEmailsEnabled !== false ? {
             // The person's own: every morning, or once a week on a weekday they picked.
             cadence: user?.emailDigestWeeklyDay != null ? 'weekly' : 'daily',
