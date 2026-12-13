@@ -56,6 +56,16 @@ describe('GET /tenants/:tenantId/sessions', () => {
     expect(res.status).toBe(403)
   })
 
+  it('returns every state\'s sessions to a tenant that covers all states ("*")', async () => {
+    await db().insert(schema.tenants).values({ tenantId: 'all', name: 'All', stateCoverage: '["*"]', active: true })
+    const res = await call({ tenantId: 'all' }, '/api/tenants/all/sessions')
+    expect(res.status).toBe(200)
+    const { states } = await res.json() as { states: Record<string, Array<{ sessionId: number; current: boolean }>> }
+    expect(Object.keys(states).sort()).toEqual(['AZ', 'NM', 'VA'])
+    expect(states.AZ.map(s => [s.sessionId, s.current])).toEqual([[2, true], [3, true], [1, false]])
+    expect(states.NM.map(s => s.sessionId)).toEqual([5])
+  })
+
   it('returns no states for an unknown tenant', async () => {
     const res = await call(undefined, '/api/tenants/nobody/sessions')
     expect(res.status).toBe(200)

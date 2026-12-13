@@ -59,6 +59,16 @@ describe('the session order within a state', () => {
     expect(out.VA.map(s => s.sessionId)).toEqual([31])
   })
 
+  it('reads "*" as every state with sessions, alone or beside named states', async () => {
+    await insert([{ id: 50, start: 2026 }, { id: 51, state: 'VA', start: 2026 }, { id: 52, state: 'NM', start: 2025 }])
+    expect(Object.keys(await orderedSessions(db(), ['*'])).sort()).toEqual(['AZ', 'NM', 'VA'])
+    expect(Object.keys(await orderedSessions(db(), ['*', 'AZ'])).sort()).toEqual(['AZ', 'NM', 'VA'])
+  })
+
+  it('returns no states for "*" when central holds no sessions', async () => {
+    expect(await orderedSessions(db(), ['*'])).toEqual({})
+  })
+
   it('carries every field', async () => {
     await insert([{ id: 40, start: 2025, end: 2026, special: 1, sequence: 3, sineDie: 1, name: '2025 Third Special Session' }])
     expect((await orderedSessions(db(), ['AZ'])).AZ).toEqual([{

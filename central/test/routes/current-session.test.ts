@@ -78,6 +78,14 @@ describe('GET /tenants/current-session/:state', () => {
     expect(await res.json()).toEqual({ error: 'no session for state' })
   })
 
+  it('refuses "*" as a state, rather than reading every state', async () => {
+    const res = await app.fetch(
+      new Request('http://central/api/tenants/current-session/*', { headers: AUTH }),
+      TEST_ENV,
+    )
+    expect(res.status).toBe(400)
+  })
+
   it('returns 401 without admin secret', async () => {
     const res = await app.fetch(
       new Request('http://central/api/tenants/current-session/UT'),
