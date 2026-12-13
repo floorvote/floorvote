@@ -2385,9 +2385,11 @@ describe('BillList scrolls to the top when the list changes', { timeout: 20000 }
   // A page whose scroll position and history can be driven: push/back/forward buttons beside the list.
   function NavButtons() {
     const nav = useNavigate()
+    const loc = useLocation()
     return (
       <>
         <button onClick={() => nav('/bills?status=4')}>go-status-4</button>
+        <button onClick={() => nav({ pathname: loc.pathname, search: loc.search, hash: '#x' })}>go-other-param</button>
         <button onClick={() => nav(-1)}>go-back</button>
         <button onClick={() => nav(1)}>go-forward</button>
       </>
@@ -2508,7 +2510,7 @@ describe('BillList scrolls to the top when the list changes', { timeout: 20000 }
     await waitFor(() => expect(mainEl().scrollTop).toBe(0), WAIT)
   })
 
-  it('leaves the position alone on back and forward between two filter states', async () => {
+  it('goes to the top on back and forward between two filter states', async () => {
     render(<BillList />, { wrapper: wrapperAt(uniqueUrl()) })
     await screen.findByText('Row title 0')
 
@@ -2516,18 +2518,32 @@ describe('BillList scrolls to the top when the list changes', { timeout: 20000 }
     await waitFor(() => expect(screen.queryByText('Row title 0')).toBeNull(), WAIT)
     await settle()
 
-    // Back to the unfiltered state at the place the member had in it.
     mainEl().scrollTop = 600
     fireEvent.click(screen.getByText('go-back'))
     await screen.findByText('Row title 0')
-    await settle()
-    expect(mainEl().scrollTop).toBe(600)
+    await waitFor(() => expect(mainEl().scrollTop).toBe(0), WAIT)
 
-    // And forward again.
+    mainEl().scrollTop = 600
     fireEvent.click(screen.getByText('go-forward'))
     await waitFor(() => expect(screen.queryByText('Row title 0')).toBeNull(), WAIT)
+    await waitFor(() => expect(mainEl().scrollTop).toBe(0), WAIT)
+  })
+
+  it('still scrolls on a filter click after a back navigation that changed no list', async () => {
+    render(<BillList />, { wrapper: wrapperAt(uniqueUrl()) })
+    await screen.findByText('Row title 0')
+    // A pushed entry that leaves the filters and sort as they were, then back to the first one.
+    fireEvent.click(screen.getByText('go-other-param'))
     await settle()
-    expect(mainEl().scrollTop).toBe(600)
+    fireEvent.click(screen.getByText('go-back'))
+    await settle()
+    mainEl().scrollTop = 600
+
+    fireEvent.click(screen.getByRole('button', { name: 'Status' }))
+    const option = (await screen.findAllByText('Passed')).find(el => el.closest('label') !== null)
+    fireEvent.click(option!)
+
+    await waitFor(() => expect(mainEl().scrollTop).toBe(0), WAIT)
   })
 
   it('goes to the top on a pushed navigation to other filters', async () => {
