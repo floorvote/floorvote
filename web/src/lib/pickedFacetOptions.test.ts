@@ -16,8 +16,8 @@ describe('subjectGroupsOf', () => {
     expect(groups.map(g => g.state)).toEqual(['CA', 'TX'])
     expect(groups[0].options).toEqual([{ value: 'CA:Water', label: 'Water', count: 0 }])
     expect(groups[1].options).toEqual([
-      { value: 'TX:Roads', label: 'Roads', count: 3 },
       { value: 'TX:Parks', label: 'Parks', count: 0 },
+      { value: 'TX:Roads', label: 'Roads', count: 3 },
     ])
   })
 
@@ -47,6 +47,41 @@ describe('subjectGroupsOf', () => {
 
   it('treats no counts as an empty list', () => {
     expect(subjectGroupsOf(undefined, [])).toEqual([])
+  })
+})
+
+describe('subjectGroupsOf — picked subjects first', () => {
+  const labels = (state: string, groups: ReturnType<typeof subjectGroupsOf>) => groups.find(g => g.state === state)!.options.map(o => o.label)
+
+  it('sorts a picked subject with no bills first in its state', () => {
+    const groups = subjectGroupsOf({ 'RI:Roads': 5, 'RI:Parks': 2 }, ['RI:Water'])
+    expect(labels('RI', groups)).toEqual(['Water', 'Roads', 'Parks'])
+  })
+
+  it('sorts several picked subjects among themselves by count and then by name', () => {
+    const groups = subjectGroupsOf({ 'RI:Roads': 9, 'RI:Bridges': 3, 'RI:Parks': 3, 'RI:Air': 50 }, ['RI:Roads', 'RI:Parks', 'RI:Bridges', 'RI:Water'])
+    expect(labels('RI', groups)).toEqual(['Roads', 'Bridges', 'Parks', 'Water', 'Air'])
+  })
+
+  it('sorts a picked subject with a high count first, ahead of larger unpicked ones', () => {
+    const groups = subjectGroupsOf({ 'RI:Roads': 100, 'RI:Parks': 1 }, ['RI:Parks'])
+    expect(labels('RI', groups)).toEqual(['Parks', 'Roads'])
+  })
+
+  it('keeps the unpicked subjects in count-then-name order after the picked ones', () => {
+    const groups = subjectGroupsOf({ 'RI:Roads': 2, 'RI:Air': 2, 'RI:Parks': 9, 'RI:Water': 1 }, ['RI:Water'])
+    expect(labels('RI', groups)).toEqual(['Water', 'Parks', 'Air', 'Roads'])
+  })
+
+  it('gives today\'s order when nothing is picked', () => {
+    const groups = subjectGroupsOf({ 'RI:Roads': 2, 'RI:Air': 2, 'RI:Parks': 9 }, [])
+    expect(labels('RI', groups)).toEqual(['Parks', 'Air', 'Roads'])
+  })
+
+  it('does not let a picked subject from another state change this state\'s order', () => {
+    const groups = subjectGroupsOf({ 'RI:Roads': 2, 'RI:Parks': 9, 'VT:Roads': 1 }, ['VT:Roads'])
+    expect(groups.map(g => g.state)).toEqual(['RI', 'VT'])
+    expect(labels('RI', groups)).toEqual(['Parks', 'Roads'])
   })
 })
 

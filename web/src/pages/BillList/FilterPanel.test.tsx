@@ -823,6 +823,15 @@ describe('SubjectFilterDropdown — viewport edge flip', () => {
 // the virtualized window (the first couple of dozen rows) holds both checked
 // and unchecked options.
 describe('SubjectFilterDropdown — stops at the subject limit', () => {
+  // The picked subjects list first, so the viewport is made tall enough here (every row renders) for the window to
+  // hold both checked and unchecked options.
+  let restoreHeight: (() => void) | undefined
+  beforeAll(() => {
+    const descriptors = (['clientHeight', 'offsetHeight'] as const).map(prop => [prop, Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop)] as const)
+    for (const [prop] of descriptors) Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, value: 6000 })
+    restoreHeight = () => { for (const [prop, d] of descriptors) if (d) Object.defineProperty(HTMLElement.prototype, prop, d) }
+  })
+  afterAll(() => { restoreHeight?.() })
   const HINT = `You can pick up to ${MAX_SUBJECT_FILTERS} subjects.`
   const everyOther = (state: string, n: number) => Array.from({ length: n }, (_, i) => `${state}:Subject ${i * 2}`)
   const rows = () => screen.getAllByRole('checkbox') as HTMLInputElement[]

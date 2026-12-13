@@ -67,10 +67,45 @@ describe('committeeGroups', () => {
 
   it('keeps a picked committee the counts leave out, at zero, so it can be unpicked', () => {
     const [nj] = committeeGroups({ 101: 2 }, INFO, ['102'])
-    expect(nj.options.map(o => [o.value, o.count])).toEqual([['101', 2], ['102', 0]])
+    expect(nj.options.map(o => [o.value, o.count])).toEqual([['102', 0], ['101', 2]])
   })
 
   it('leaves out a count with no name to show for it', () => {
     expect(committeeGroups({ 999: 3, 201: 1 }, INFO).flatMap(g => g.options.map(o => o.value))).toEqual(['201'])
+  })
+})
+
+describe('committeeGroups — picked committees first', () => {
+  const ids = (state: string, groups: ReturnType<typeof committeeGroups>) => groups.find(g => g.state === state)!.options.map(o => o.value)
+
+  it('sorts a picked committee with no bills first in its state', () => {
+    const groups = committeeGroups({ 101: 5, 103: 2 }, INFO, ['104'])
+    expect(ids('NJ', groups)).toEqual(['104', '101', '103'])
+  })
+
+  it('sorts several picked committees among themselves by count and then by name', () => {
+    const groups = committeeGroups({ 101: 9, 103: 3, 105: 3, 102: 50 }, INFO, ['101', '103', '105', '104'])
+    expect(ids('NJ', groups)).toEqual(['101', '103', '105', '104', '102'])
+  })
+
+  it('sorts a picked committee with a high count first, ahead of larger unpicked ones', () => {
+    const groups = committeeGroups({ 101: 1, 102: 100 }, INFO, ['101'])
+    expect(ids('NJ', groups)).toEqual(['101', '102'])
+  })
+
+  it('keeps the unpicked committees in count-then-name order after the picked ones', () => {
+    const groups = committeeGroups({ 101: 2, 103: 2, 104: 9, 105: 1 }, INFO, ['105'])
+    expect(ids('NJ', groups)).toEqual(['105', '104', '103', '101'])
+  })
+
+  it('gives today\'s order when nothing is picked', () => {
+    const groups = committeeGroups({ 101: 2, 103: 2, 104: 9 }, INFO, [])
+    expect(ids('NJ', groups)).toEqual(['104', '103', '101'])
+  })
+
+  it('does not let a picked committee from another state change this state\'s order', () => {
+    const groups = committeeGroups({ 101: 2, 104: 9, 201: 1 }, INFO, ['201'])
+    expect(groups.map(g => g.state)).toEqual(['NJ', 'TX'])
+    expect(ids('NJ', groups)).toEqual(['104', '101'])
   })
 })

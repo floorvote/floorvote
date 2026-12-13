@@ -1,11 +1,13 @@
+import { orderPickedFirst } from './pickedFirst'
+
 /** One subject in the Subject filter: its "STATE:label" value, the label shown, and its count. */
 export type SubjectOption = { value: string; label: string; count: number }
 /** A state's subjects. Grouped by state, since the vocabularies are not comparable across states. */
 export type SubjectGroup = { state: string; options: SubjectOption[] }
 
 /**
- * The Subject filter's options (#1206), from the facets' counts: grouped by state, each state's subjects by count and
- * then by name. A subject picked that the counts leave out (the other filters left it no bills) is kept at zero, under
+ * The Subject filter's options (#1206), from the facets' counts: grouped by state, each state's picked subjects first and
+ * then the rest, each by count and then by name (`orderPickedFirst`). A subject picked that the counts leave out (the other filters left it no bills) is kept at zero, under
  * its own state, so it can be unpicked, as `committeeGroups` keeps a picked committee. A value with no state is left out.
  */
 export function subjectGroupsOf(counts: Record<string, number> | undefined, picked: readonly string[] = []): SubjectGroup[] {
@@ -19,12 +21,7 @@ export function subjectGroupsOf(counts: Record<string, number> | undefined, pick
     if (!options) byState.set(state, options = [])
     options.push({ value, label: value.slice(idx + 1), count })
   }
-  return [...byState.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([state, options]) => ({
-      state,
-      options: options.sort((x, y) => y.count - x.count || x.label.localeCompare(y.label)),
-    }))
+  return orderPickedFirst([...byState.entries()].map(([state, options]) => ({ state, options })), new Set(picked))
 }
 
 /**
