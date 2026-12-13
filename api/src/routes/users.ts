@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { eq, ne, and, inArray, isNull, exists, desc, sql } from 'drizzle-orm'
 import { requireAuth } from '../middleware/auth'
 import { getDb } from '../db/client'
-import { users, bills, memberVotes, comments, notes, officialPositions, roles, userRoles, sessions, magicLinks, feedEvents, commentReactions, authEvents } from '../db/schema'
+import { users, bills, memberVotes, comments, notes, officialPositions, roles, userRoles, userSessions, magicLinks, feedEvents, commentReactions, authEvents } from '../db/schema'
 import type { AppEnv } from '../types'
 import { stripHtml } from '../../../shared/feedUtils'
 import { dbTsToEpoch } from '../../../shared/time'
@@ -142,7 +142,7 @@ usersRouter.delete('/me', async (c) => {
   await db.delete(commentReactions).where(eq(commentReactions.userId, currentUser.id))
 
   await db.batch([
-    db.delete(sessions).where(eq(sessions.userId, currentUser.id)),
+    db.delete(userSessions).where(eq(userSessions.userId, currentUser.id)),
     db.delete(magicLinks).where(eq(magicLinks.userId, currentUser.id)),
     db.delete(comments).where(eq(comments.userId, currentUser.id)),
     db.delete(memberVotes).where(eq(memberVotes.userId, currentUser.id)),
@@ -164,7 +164,7 @@ usersRouter.post('/me/deactivate', async (c) => {
   }
 
   await db.update(users).set({ deactivatedAt: nowDb() }).where(eq(users.id, currentUser.id))
-  await db.delete(sessions).where(eq(sessions.userId, currentUser.id))
+  await db.delete(userSessions).where(eq(userSessions.userId, currentUser.id))
   return c.json({ ok: true })
 })
 
@@ -191,8 +191,8 @@ usersRouter.post('/me/email-change', async (c) => {
   }
 
   // The session asking is the one the commit leaves signed in.
-  const session = await db.select({ id: sessions.id }).from(sessions)
-    .where(eq(sessions.tokenHash, await hashToken(getCookie(c, 'session') ?? ''))).get()
+  const session = await db.select({ id: userSessions.id }).from(userSessions)
+    .where(eq(userSessions.tokenHash, await hashToken(getCookie(c, 'session') ?? ''))).get()
 
   const result = await requestEmailChange(c.env, db, {
     member: { id: currentUser.id, email: currentUser.email },
@@ -345,7 +345,7 @@ rolesRouter.get('/', async (c) => {
     })
     .from(userRoles)
     .innerJoin(users, eq(userRoles.userId, users.id))
-    .where(and(inArray(userRoles.roleId, roleIds), exists(db.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, users.id)))))
+    .where(and(inArray(userRoles.roleId, roleIds), exists(db.select({ id: userSessions.id }).from(userSessions).where(eq(userSessions.userId, users.id)))))
     .all()
 
   const membersByRole = new Map<string, Array<{ id: string; name: string; email?: string; title: string | null }>>()

@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm'
 import { app } from '../../src/index'
 import { clearDb, applyMigrations, resetDb, seedUser, seedSession, seedMagicLink, seedAuthEvent } from '../helpers'
 import { getDb } from '../../src/db/client'
-import { users, sessions, authEvents, emailChanges, emailSendStats } from '../../src/db/schema'
+import { users, userSessions, authEvents, emailChanges, emailSendStats } from '../../src/db/schema'
 import { requestEmailChange, confirmEmailChange, EMAIL_CHANGE_ERRORS } from '../../src/lib/emailChange'
 import { _resetSuperadminAllowlistCache } from '../../src/lib/superadminCentral'
 import { hashToken } from '../../src/lib/crypto'
@@ -94,11 +94,11 @@ async function eventsFor(id: string) {
 }
 
 async function signedInAs(userId: string): Promise<boolean> {
-  return (await getDb(env.DB).select().from(sessions).where(eq(sessions.userId, userId)).all()).length > 0
+  return (await getDb(env.DB).select().from(userSessions).where(eq(userSessions.userId, userId)).all()).length > 0
 }
 
 async function sessionAlive(rawToken: string): Promise<boolean> {
-  const row = await getDb(env.DB).select().from(sessions).where(eq(sessions.tokenHash, await hashToken(rawToken))).get()
+  const row = await getDb(env.DB).select().from(userSessions).where(eq(userSessions.tokenHash, await hashToken(rawToken))).get()
   return !!row
 }
 

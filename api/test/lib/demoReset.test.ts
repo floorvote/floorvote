@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { env } from 'cloudflare:test'
 import { clearDb, seedBill } from '../helpers'
 import { getDb } from '../../src/db/client'
-import { calendarEvents, calendarEventBills, associationConfig, users, sessions, magicLinks, feedEvents, roles, customFieldDefinitions } from '../../src/db/schema'
+import { calendarEvents, calendarEventBills, associationConfig, users, userSessions, magicLinks, feedEvents, roles, customFieldDefinitions } from '../../src/db/schema'
 import { runDemoReset } from '../../src/lib/demoReset'
 import { demoResetAndSeed } from '../../src/lib/demoResetAndSeed'
 import { DEMO_SEEDS, DEFAULT_DEMO_SEED, resolveDemoSeed, type DemoSeed } from '../../src/lib/demoSeeds'
@@ -128,7 +128,7 @@ describe('runDemoReset — calendar seeding', () => {
     const withSession = await db
       .select({ count: count() })
       .from(users)
-      .where(exists(db.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, users.id))))
+      .where(exists(db.select({ id: userSessions.id }).from(userSessions).where(eq(userSessions.userId, users.id))))
       .get()
 
     expect(total?.count).toBeGreaterThan(1)
@@ -240,7 +240,7 @@ describe('runDemoReset with the default seed', () => {
     expect(await countRows('custom_field_definitions')).toBe(seed.customFields.length)
     // Every persona needs a session row and a used magic link or the sidebar
     // member count reads 0 despite a full Members page.
-    expect(await countRows('sessions')).toBe(seed.users.length)
+    expect(await countRows('user_sessions')).toBe(seed.users.length)
     expect(await countRows('magic_links')).toBe(seed.users.length)
   })
 

@@ -20,7 +20,7 @@ async function seedKnownActivity() {
   ])
   // Sessions: u1 active last 1d, u2 active last 10d, u3 last 60d
   const d = (ms: number) => new Date(Date.now() - ms).toISOString()
-  await db.insert(schema.sessions).values([
+  await db.insert(schema.userSessions).values([
     { id: 's1', userId: 'u1', tokenHash: 'h1', expiresAt: now, lastActive: d(1 * 24 * 3600 * 1000) },
     { id: 's2', userId: 'u2', tokenHash: 'h2', expiresAt: now, lastActive: d(10 * 24 * 3600 * 1000) },
     { id: 's3', userId: 'u3', tokenHash: 'h3', expiresAt: now, lastActive: d(60 * 24 * 3600 * 1000) },
@@ -106,7 +106,7 @@ async function seedForExclusion() {
     { id: 'int1', email: 'staff@bipartisanpolicy.org', name: 'Int1', role: 'admin' },
     { id: 'int2', email: 'x@mail.bipartisanpolicy.org', name: 'Int2', role: 'member' }, // subdomain
   ])
-  await db.insert(schema.sessions).values([
+  await db.insert(schema.userSessions).values([
     { id: 's1', userId: 'ext1', tokenHash: 'h1', expiresAt: now, lastActive: recent },
     { id: 's2', userId: 'int1', tokenHash: 'h2', expiresAt: now, lastActive: recent },
   ])

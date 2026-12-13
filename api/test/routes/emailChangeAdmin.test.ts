@@ -5,7 +5,7 @@ import { app } from '../../src/index'
 import { clearDb, seedUser, seedSession, seedMagicLink, seedAuthEvent } from '../helpers'
 import { fakeBinding, stubResend } from '../../../shared/emailTestKit'
 import { getDb } from '../../src/db/client'
-import { users, sessions, authEvents, emailChanges } from '../../src/db/schema'
+import { users, userSessions, authEvents, emailChanges } from '../../src/db/schema'
 import { _resetSuperadminAllowlistCache } from '../../src/lib/superadminCentral'
 
 // An admin changes an active member's email (#416). It goes through the same
@@ -80,7 +80,7 @@ async function eventsFor(id: string) {
   return getDb(env.DB).select().from(authEvents).where(eq(authEvents.userId, id)).all()
 }
 async function sessionCount(userId: string) {
-  return (await getDb(env.DB).select().from(sessions).where(eq(sessions.userId, userId)).all()).length
+  return (await getDb(env.DB).select().from(userSessions).where(eq(userSessions.userId, userId)).all()).length
 }
 const pending = () => getDb(env.DB).select().from(emailChanges).all()
 async function signIn(token: string) {
@@ -318,7 +318,7 @@ describe('confirming an admin-initiated change', () => {
 
   it("leaves the admin's own session alone", async () => {
     await confirm(token)
-    const adminSession = await getDb(env.DB).select().from(sessions).where(eq(sessions.userId, admin)).all()
+    const adminSession = await getDb(env.DB).select().from(userSessions).where(eq(userSessions.userId, admin)).all()
     expect(adminSession).toHaveLength(1)
   })
 

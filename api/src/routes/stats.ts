@@ -33,7 +33,7 @@ statsRouter.get('/', async (c) => {
     // Counted as the bills page counts its unfiltered total, a companion group once, so the two numbers agree.
     countGroups(db, undefined),
     // Members = users who are not deactivated and not a pending invite, the same split the Members
-    // admin page shows. Deliberately NOT keyed on a live `sessions` row: those are ephemeral (deleted
+    // admin page shows. Deliberately NOT keyed on a live `user_sessions` row: those are ephemeral (deleted
     // on logout, role/deactivation change, and expiry), which would undercount real members. Nor on a
     // used magic link alone: a superadmin who signs in through central never uses one.
     db.select({ count: count() }).from(users).where(and(

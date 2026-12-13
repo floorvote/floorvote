@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { env } from 'cloudflare:test'
-import { resetDb, applyMigrations, seedSession } from '../helpers'
+import { resetDb, applyMigrations } from '../helpers'
 
 // Migration 0120 is the first half of finishing the rename of users.subtitle to
 // users.title (#539, #564). 0105 added `title` and kept `subtitle`. 0120 copies
@@ -98,7 +98,8 @@ describe('migration 0120_users_title_backfill', () => {
   it('keeps every other column of a member, and the rows that point at them', async () => {
     await env.DB.prepare('INSERT INTO users (id, email, name, role, subtitle, can_vote) VALUES (?, ?, ?, ?, ?, ?)')
       .bind('u1', 'u1@example.com', 'Una', 'admin', 'Town Clerk', 0).run()
-    await seedSession('u1')
+    // Before 0130 the login table is still called sessions.
+    await env.DB.prepare("INSERT INTO sessions (id, user_id, token_hash, expires_at) VALUES ('s1', 'u1', 'hash-u1', '2999-01-01')").run()
     const before = await env.DB.prepare('SELECT id, email, name, role, can_vote, created_at, last_active FROM users WHERE id = ?').bind('u1').first()
 
     await applyMigrations(UP_TO_THE_DROP)

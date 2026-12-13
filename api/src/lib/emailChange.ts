@@ -1,6 +1,6 @@
 import { and, eq, isNull, ne, or, sql } from 'drizzle-orm'
 import type { AppDb, Env } from '../types'
-import { users, sessions, magicLinks, emailChanges } from '../db/schema'
+import { users, userSessions, magicLinks, emailChanges } from '../db/schema'
 import { generateToken, hashToken } from './crypto'
 import { checkMemberAddresses, normalizeMemberAddress } from './memberAddress'
 import { isPreviouslyBounced } from './bouncedAddresses'
@@ -440,7 +440,7 @@ export async function confirmEmailChange(
         sql`EXISTS (SELECT 1 FROM email_changes WHERE id = ${row.id} AND datetime(expires_at) > datetime('now'))`,
       )).returning({ id: users.id }),
       db.delete(magicLinks).where(and(eq(magicLinks.userId, row.userId), isNull(magicLinks.usedAt), moved)),
-      db.delete(sessions).where(and(eq(sessions.userId, row.userId), keep ? ne(sessions.id, keep) : undefined, moved)),
+      db.delete(userSessions).where(and(eq(userSessions.userId, row.userId), keep ? ne(userSessions.id, keep) : undefined, moved)),
       // This change (spending its token) and any other member's change to the
       // same address, which could never go through now. Gated on `changed`
       // alone: it deletes only pending changes, which a loser may harmlessly

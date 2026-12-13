@@ -162,6 +162,10 @@ describe('a fork\'s instance, moved onto upstream', () => {
     const kept = { ...counts }
     const mentions = kept.comment_mentions ?? 0
     delete kept.comment_mentions
+    // 0130 renames sessions to user_sessions, keeping every row.
+    const logins = kept.sessions ?? 0
+    delete kept.sessions
+    expect(after.user_sessions ?? -1).toBeGreaterThanOrEqual(logins)
     expect(Object.entries(kept).filter(([t, n]) => !((after[t] ?? -1) >= n))).toEqual([])
     expect(mentions).toBe(1)
     expect(await rows(`SELECT id, recipient_id, kind, comment_id, actor_id FROM notifications`)).toEqual([

@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { app } from '../../src/index'
 import { clearDb, appFetch, seedUser, seedSession, seedMagicLink } from '../helpers'
 import { getDb } from '../../src/db/client'
-import { users, authEvents, sessions } from '../../src/db/schema'
+import { users, authEvents, userSessions } from '../../src/db/schema'
 import { eq } from 'drizzle-orm'
 import { signSuperadminJwt } from '../../../shared/superadminJwt'
 import { _resetSuperadminAllowlistCache } from '../../src/lib/superadminCentral'
@@ -227,12 +227,12 @@ describe('GET /auth/me', () => {
     const userId = await seedUser({ email: 'expired-session@example.com' })
     const db = (await import('../../src/db/client')).getDb(env.DB)
     const { generateToken, hashToken } = await import('../../src/lib/crypto')
-    const { sessions } = await import('../../src/db/schema')
+    const { userSessions } = await import('../../src/db/schema')
 
     const rawToken = await generateToken()
     const tokenHash = await hashToken(rawToken)
     const expiresAt = new Date(Date.now() - 1000).toISOString()
-    await db.insert(sessions).values({
+    await db.insert(userSessions).values({
       id: crypto.randomUUID(),
       userId,
       tokenHash,
@@ -786,7 +786,7 @@ describe('POST /auth/demo-login', () => {
     expect(t1).toBeTruthy()
     expect(tokenFrom(second)).toBe(t1)
 
-    const rows = await getDb(env.DB).select().from(sessions).where(eq(sessions.userId, 'demo-user')).all()
+    const rows = await getDb(env.DB).select().from(userSessions).where(eq(userSessions.userId, 'demo-user')).all()
     expect(rows).toHaveLength(1)
   })
 

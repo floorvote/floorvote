@@ -3,7 +3,7 @@ import { env } from 'cloudflare:test'
 import { app } from '../../src/index'
 import { clearDb, seedUser, seedSession, seedBill, seedMagicLink, seedRole, seedUserRole, seedAuthEvent } from '../helpers'
 import { getDb } from '../../src/db/client'
-import { users, sessions, magicLinks, associationConfig, bills, comments, memberVotes, notes, feedEvents, roles, userRoles, authEvents, teamEvents } from '../../src/db/schema'
+import { users, userSessions, magicLinks, associationConfig, bills, comments, memberVotes, notes, feedEvents, roles, userRoles, authEvents, teamEvents } from '../../src/db/schema'
 import { eq } from 'drizzle-orm'
 import { rowidOf } from '../../src/db/rowid'
 import { centralFetch } from '../../src/lib/centralFetch'
@@ -653,7 +653,7 @@ describe('Admin Members API', () => {
       const user = await db.select().from(users).where(eq(users.id, memberId)).get()
       expect(user).toBeUndefined()
 
-      const remainingSessions = await db.select().from(sessions).where(eq(sessions.userId, memberId)).all()
+      const remainingSessions = await db.select().from(userSessions).where(eq(userSessions.userId, memberId)).all()
       expect(remainingSessions.length).toBe(0)
 
       const remainingLinks = await db.select().from(magicLinks).where(eq(magicLinks.userId, memberId)).all()
@@ -1538,7 +1538,7 @@ describe('PUT /admin/config — keyword-sync side effect', () => {
   beforeEach(async () => {
     await clearDb()
     const db = getDb(env.DB)
-    await db.delete(sessions)
+    await db.delete(userSessions)
     await db.delete(users)
     await db.delete(associationConfig)
     const adminId = await seedUser({ role: 'admin', email: 'admin@example.com', name: 'Admin User' })

@@ -89,7 +89,7 @@ app.use('*', async (c, next) => {
   if (path.startsWith('/api/') || path === '/login') return await next()
 
   // Finding D1: reuse ONE shared demo session instead of minting a fresh
-  // `sessions` row per request (bot traffic to no-store demo HTML previously
+  // `user_sessions` row per request (bot traffic to no-store demo HTML previously
   // accumulated one row per hit). Only fall back to the shared session when
   // there's no valid existing session, so a real admin/superadmin session on
   // the demo isn't clobbered.
@@ -101,7 +101,7 @@ app.use('*', async (c, next) => {
     // expires_at may be space format (UTC); compare via datetime() so the raw
     // string compare (" " < "T") can't mis-order a future expiry below now.
     valid = !!(await c.env.DB.prepare(
-      "SELECT 1 FROM sessions WHERE token_hash = ? AND datetime(expires_at) > datetime(?) LIMIT 1"
+      "SELECT 1 FROM user_sessions WHERE token_hash = ? AND datetime(expires_at) > datetime(?) LIMIT 1"
     ).bind(existingHash, nowDb()).first())
   }
   if (!valid) {
