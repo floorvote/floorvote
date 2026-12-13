@@ -51,10 +51,10 @@ describe('Admin export: team setup tables and settings', () => {
     adminCookie = `session=${await seedSession(adminId)}`
     memberId = await seedUser({ role: 'member', email: 'member@example.com', name: 'Member User' })
     memberCookie = `session=${await seedSession(memberId)}`
-    billA = await seedBill({ billNumber: 'HB 1', title: 'A', state: 'RI', matchType: 'keyword' })
-    billB = await seedBill({ billNumber: 'HB 2', title: 'B', state: 'RI', matchType: 'keyword' })
-    billC = await seedBill({ billNumber: 'HB 3', title: 'C', state: 'RI', matchType: 'keyword' })
-    billD = await seedBill({ billNumber: 'HB 4', title: 'D', state: 'RI', matchType: 'keyword' })
+    billA = await seedBill({ billNumber: 'HB 1', title: 'A', state: 'XX', matchType: 'keyword' })
+    billB = await seedBill({ billNumber: 'HB 2', title: 'B', state: 'XX', matchType: 'keyword' })
+    billC = await seedBill({ billNumber: 'HB 3', title: 'C', state: 'XX', matchType: 'keyword' })
+    billD = await seedBill({ billNumber: 'HB 4', title: 'D', state: 'XX', matchType: 'keyword' })
     // Pair tables keep the smaller bill id first, so the seeds need ids in order.
     ;[billA, billB, billC, billD] = [billA, billB, billC, billD].sort()
   })
@@ -155,6 +155,34 @@ describe('Admin export: team setup tables and settings', () => {
 
       const keys = [...page1.rows, ...page2.rows].map((r: any) => JSON.stringify(r))
       expect(new Set(keys).size).toBe(3)
+    })
+  })
+
+  describe('composite-key paging edge cases', () => {
+    it('pages user_roles correctly when one user id is a prefix of another', async () => {
+      for (const id of ['u1', 'u10', 'u2']) {
+        await run(`INSERT INTO users (id, email, name, role) VALUES (?, ?, ?, 'member')`, id, `${id}@example.com`, id)
+      }
+      for (const id of ['r1', 'r10']) await run(`INSERT INTO roles (id, name) VALUES (?, ?)`, id, id)
+      await run(`INSERT INTO user_roles (user_id, role_id) VALUES ('u1','r1'),('u1','r10'),('u10','r1'),('u2','r1')`)
+      const seen: string[] = []
+      let cursor: string | null = null
+      do {
+        const q: string = `userRoles?limit=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
+        const body = await (await get(q)).json() as any
+        seen.push(...body.rows.map((r: any) => `${r.userId}/${r.roleId}`))
+        cursor = body.nextCursor
+      } while (cursor)
+      expect(seen).toHaveLength(4)
+      expect(new Set(seen)).toEqual(new Set(['u1/r1', 'u1/r10', 'u10/r1', 'u2/r1']))
+    })
+
+    it('returns a null cursor when the page limit ends exactly on the last row', async () => {
+      await run(`INSERT INTO bill_group_overrides (bill_id, other_bill_id, kind) VALUES (?, ?, 'link'), (?, ?, 'split')`,
+        billA, billB, billA, billC)
+      const body = await (await get('billGroupOverrides?limit=2')).json() as any
+      expect(body.rows).toHaveLength(2)
+      expect(body.nextCursor).toBeNull()
     })
   })
 

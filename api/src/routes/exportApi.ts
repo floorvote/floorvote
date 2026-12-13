@@ -80,8 +80,9 @@ export const EXPORT_CONFIG_KEYS = [
   'association_name', 'sync_frequency', 'keywords', 'org_noun', 'position_label',
   'ai_context', 'relevance_question', 'tag_taxonomy', 'modules',
   'notification_emails_enabled', 'week_ahead_day', 'new_match_min_relevance',
-  // Other settings an admin sets through their own routes or screens.
+  // Team configuration set at provisioning, not through an admin route.
   'position_vocabulary', 'state_coverage',
+  // Other settings an admin sets through their own routes or screens.
   'event_rules', 'council_calendar_rules',
   'account_deletion_enabled', 'claim_links_enabled',
 ] as const
