@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import React from 'react'
 import { useLocation, useNavigate, useSearchParams, type LoaderFunctionArgs } from 'react-router-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -316,9 +316,16 @@ export function BillList() {
   // A list for other filters, a sort, or a search starts at the top, when its first page lands (so a search waits for
   // its results, not its keystrokes). Not for the same list fetched again, a further page, or the first list shown.
   // The restore on return from a bill places the list itself (returnRef), so it is not scrolled here.
+  // The virtualizer keeps its own copy of the scroll offset, which a write to scrollTop does not update until the
+  // browser's scroll event. Left alone it measures the new rows against the old offset and scrolls the list back
+  // down, so the reset is flagged here and also made through the virtualizer once the new rows have committed.
+  const pendingTopRef = useRef(false)
   const scrollListToTop = useCallback(() => {
     const main = scrollRef.current
-    if (main && main.scrollTop !== 0) main.scrollTop = 0
+    if (main && main.scrollTop !== 0) {
+      main.scrollTop = 0
+      pendingTopRef.current = true
+    }
   }, [])
 
   const fetchBills = useCallback(async (nextPage: number, append: boolean, isRetry = false): Promise<void> => {
@@ -846,6 +853,14 @@ export function BillList() {
     // scrollToIndex must reset returnTarget first, or its scroll is offset by this padding.
     scrollPaddingStart: returnTarget?.pad ?? 0,
   })
+
+  useLayoutEffect(() => {
+    if (!pendingTopRef.current) return
+    pendingTopRef.current = false
+    virtualizer.scrollToOffset(0)
+    // The virtualizer is a new object each render; it's the new list that asks for the reset.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sorted])
 
   // The restore is for the list the user left. A different filter or sort (seen after the config has settled the
   // filter) is another list, so it is dropped, and so is one whose list failed for good.

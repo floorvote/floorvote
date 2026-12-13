@@ -287,6 +287,10 @@ vi.mock('@tanstack/react-virtual', () => ({
           index, key: index, start: startOf(index), size: sizeOf(index),
         })),
       measureElement: () => {},
+      scrollToOffset: (offset: number) => {
+        const el = opts.getScrollElement()
+        if (el) el.scrollTop = offset
+      },
       scrollToIndex: (index: number, o?: { align?: string }) => {
         virtState.scrollToIndexCalls.push({ index, align: o?.align })
         const el = opts.getScrollElement()
