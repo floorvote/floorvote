@@ -5,10 +5,14 @@ import { PRIORITY_COLORS, POSITION_COLORS, POSITION_FALLBACK } from '../../lib/c
 import { fontSize, radius } from '../../styles/tokens'
 import { ActiveChip } from './FilterPanel'
 import { FILTER_ANY, type ActiveFilter } from '../../../../shared/billFilter'
-import { chipFilters } from '../../lib/filterDimensions'
+import { chipFilters, filterAlwaysNarrows, filterDimensionLabel, type FilterDimensionKey } from '../../lib/filterDimensions'
 import type { CustomFieldDef } from './types'
 
-export type ActiveFilterGroup = { key: string; chips: ReactNode[] }
+/**
+ * One active dimension: the capsule's name, its value chips, and whether it always narrows (the session year), which
+ * puts it before the bracket in the filter bar rather than in it (#1221).
+ */
+export type ActiveFilterGroup = { key: string; name: string; chips: ReactNode[]; narrows?: boolean }
 
 export type ActiveFilterGroupArgs = {
   state: string[]
@@ -139,6 +143,22 @@ export function activeFilterLabelGroups(a: ActiveFilterLabelArgs): { key: string
   return groups
 }
 
+/** The group keys that are dimensions of the registry. A capsule's name is read from it as it renders, so a renamed dimension is renamed everywhere. */
+const REGISTRY_KEYS: ReadonlySet<string> = new Set(['state', 'status', 'position', 'priority', 'year', 'tag', 'subject', 'committee'])
+const dimensionName = (key: string): string =>
+  REGISTRY_KEYS.has(key) ? filterDimensionLabel(key as FilterDimensionKey) : key === 'minRelevance' ? 'Relevance' : key
+
+/** The scope filters that are on, as the chips the bar draws for them, each with the control that turns it off. */
+export type ScopeChip = { key: string; label: string; onRemove: () => void }
+export function buildScopeChips(
+  on: { myBills: boolean; newMatches: boolean; unvoted: boolean; drafts: boolean },
+  remove: { myBills: () => void; newMatches: () => void; unvoted: () => void; drafts: () => void },
+): ScopeChip[] {
+  return (['myBills', 'newMatches', 'unvoted', 'drafts'] as const)
+    .filter(key => on[key])
+    .map(key => ({ key, label: filterDimensionLabel(key), onRemove: remove[key] }))
+}
+
 // One group per active dimension, in filterDimensions registry order. Groups
 // are what the AND/OR operator sits between, so a dimension with three
 // selected values is ONE group of three chips, not three groups.
@@ -147,7 +167,9 @@ export function activeFilterLabelGroups(a: ActiveFilterLabelArgs): { key: string
 export function buildActiveFilterGroups(a: ActiveFilterGroupArgs): ActiveFilterGroup[] {
   const groups: ActiveFilterGroup[] = []
   const drawn = chipGate(a.active)
-  const push = (key: string, chips: ReactNode[]) => { if (chips.length > 0 && drawn(key)) groups.push({ key, chips }) }
+  const push = (key: string, chips: ReactNode[], name?: string) => {
+    if (chips.length > 0 && drawn(key)) groups.push({ key, name: name ?? dimensionName(key), chips, ...(filterAlwaysNarrows(key) ? { narrows: true } : {}) })
+  }
 
   push('state', a.state.map(s => (
     <ActiveChip key={`state-${s}`} label={s} color="gray" onRemove={() => a.onRemoveState(s)} />
@@ -197,23 +219,24 @@ export function buildActiveFilterGroups(a: ActiveFilterGroupArgs): ActiveFilterG
       </span>
     )
   }))
+  // A capsule's chips carry the values alone: the capsule is named (`DIMENSION_NAME`).
   push('year', a.year.map(y => (
-    <ActiveChip key={`year-${y}`} label={`Year: ${y}`} color="gray" onRemove={() => a.onRemoveYear(y)} />
+    <ActiveChip key={`year-${y}`} label={String(y)} color="gray" onRemove={() => a.onRemoveYear(y)} />
   )))
   if (a.minRelevance > 0) {
     push('minRelevance', [
-      <ActiveChip key="minRelevance" label={relevanceChipLabel(a.minRelevance)} color="gray" onRemove={a.onRemoveMinRelevance} />,
+      <ActiveChip key="minRelevance" label={a.minRelevance >= 10 ? '10' : `${a.minRelevance}+`} color="gray" onRemove={a.onRemoveMinRelevance} />,
     ])
   }
   push('tag', a.tag.map(tag => (
-    <ActiveChip key={`tag-${tag}`} label={tag === FILTER_ANY ? 'Any tag' : tag} color="blue" onRemove={() => a.onRemoveTag(tag)} />
+    <ActiveChip key={`tag-${tag}`} label={tag === FILTER_ANY ? 'Any tag' : tag} color="gray" onRemove={() => a.onRemoveTag(tag)} />
   )))
   push('subject', a.subject.map(subject => {
     return (
       <ActiveChip
         key={`subject-${subject}`}
         label={subjectChipLabel(subject, a.isMultiState)}
-        color="purple"
+        color="gray"
         onRemove={() => a.onRemoveSubject(subject)}
       />
     )
@@ -227,16 +250,17 @@ export function buildActiveFilterGroups(a: ActiveFilterGroupArgs): ActiveFilterG
     />
   )))
   for (const [fieldId, values] of Object.entries(a.field)) {
+    const def = a.customFieldDefs.find(fld => fld.id === fieldId || fld.slug === fieldId)
     push(`field.${fieldId}`, values.map(v => {
       return (
         <ActiveChip
           key={`cf-${fieldId}-${v}`}
-          label={customFieldChipLabel(fieldId, v, a.customFieldDefs)}
-          color="blue"
+          label={v === FILTER_ANY ? 'Any' : def?.type === 'binary' ? 'Yes' : v}
+          color="gray"
           onRemove={() => a.onRemoveField(fieldId, v)}
         />
       )
-    }))
+    }), def?.name ?? fieldId)
   }
   return groups
 }

@@ -278,13 +278,13 @@ export async function countHolders(db: AppDb, c: Counting, source: { values: SQL
 export const CUBE_COLUMNS: SQL[] = [sql`${m.status}`, sql`${m.statusStage}`, sql`${m.state}`, sql`${m.session}`, sql`${m.yearStart}`]
 
 /** One row of a cube: the five values, the bills, the fresh bills (under match=any), the highest status rank, whether the values meet each fact, and the group of a grouped row. */
-export type CubeRow = { values: unknown[]; bills: number; fresh: number; rank: number; meets: boolean[]; group?: string }
+export type CubeRow = { values: unknown[]; bills: number; fresh: number; hit: number; rank: number; meets: boolean[]; group?: string }
 
 /** The two statements' rows, with the keys of the facts each row says it meets, in the order of `CubeRow.meets`. */
-export type Cube = { facts: string[]; fresh: boolean; whole: CubeRow[]; grouped: CubeRow[] }
+export type Cube = { facts: string[]; fresh: boolean; hits: boolean; whole: CubeRow[]; grouped: CubeRow[] }
 
 /** Counts the cube under `c`, `c.where` holding every condition but the facts on the five columns, which are `facts`. */
-export async function countCube(db: AppDb, c: Counting, facts: Array<{ key: string; condition: SQL }>): Promise<Cube> {
+export async function countCube(db: AppDb, c: Counting, facts: Array<{ key: string; condition: SQL }>, hit?: SQL): Promise<Cube> {
   const w = c.where(m)
   const keyed = await c.freshKeys?.()
   const fresh = (keyed ?? c.fresh)?.test(m)
@@ -293,6 +293,7 @@ export async function countCube(db: AppDb, c: Counting, facts: Array<{ key: stri
     ...valueColumns(CUBE_COLUMNS),
     sql`COUNT(*) AS n`,
     ...(fresh ? [sql`${countOf(fresh)} AS f`] : []),
+    ...(hit ? [sql`${countOf(hit)} AS h`] : []),
     ...facts.map((f, i) => sql`COALESCE((${f.condition}), 0) AS ${sql.raw(`c${i}`)}`),
   ]
   const [whole, grouped] = await Promise.all([
@@ -303,11 +304,12 @@ export async function countCube(db: AppDb, c: Counting, facts: Array<{ key: stri
     values: valuesOf(r, CUBE_COLUMNS.length),
     bills: Number(r.n),
     fresh: fresh ? Number(r.f) : Number(r.n),
+    hit: hit ? Number(r.h) : Number(r.n),
     rank: Number(r.rank ?? 0),
     meets: facts.map((_, i) => Number(r[`c${i}`]) !== 0),
     group: r.gk === undefined ? undefined : String(r.gk),
   })
-  return { facts: facts.map(f => f.key), fresh: fresh !== undefined, whole: whole.map(row), grouped: grouped.map(row) }
+  return { facts: facts.map(f => f.key), fresh: fresh !== undefined, hits: hit !== undefined, whole: whole.map(row), grouped: grouped.map(row) }
 }
 
 /** The whole cube's rows whose values meet every fact but `omit` (a facet's own, which it leaves out). */
@@ -318,23 +320,26 @@ export const cubeRows = (cube: Cube, omit?: string) => cube.whole.filter(r => r.
  * it, from the rows whose values meet every fact but `omit`: the bills (under match=any the fresh ones), less the
  * grouped bills, plus their groups, each group once however many of its rows have the value.
  */
-export function cubeCounts(cube: Cube, column: number | undefined, omit?: string): CountRow[] {
+export function cubeCounts(cube: Cube, column: number | undefined, omit?: string, by: 'fresh' | 'hit' = 'fresh'): CountRow[] {
+  // `hit` counts the bills that meet the facts the group operator joins (`countCube`'s `hit`), for a dimension that always narrows.
+  const tally = (r: CubeRow) => (by === 'hit' ? r.hit : r.fresh)
+  const counted = by === 'hit' ? cube.hits : cube.fresh
   const valueOf = (r: CubeRow) => (column === undefined ? undefined : r.values[column])
   const kept = (r: CubeRow) => r.meets.every((ok, i) => ok || cube.facts[i] === omit)
   const counts = new Map<unknown, number>()
   if (column === undefined) counts.set(undefined, 0)
-  for (const r of cube.whole) if (kept(r)) counts.set(valueOf(r), (counts.get(valueOf(r)) ?? 0) + r.fresh)
+  for (const r of cube.whole) if (kept(r)) counts.set(valueOf(r), (counts.get(valueOf(r)) ?? 0) + tally(r))
   // Each value's grouped bills, by group: a group counts once under a value, if some of its bills there count.
   const groups = new Map<unknown, Map<string, number>>()
   for (const r of cube.grouped) {
     if (!kept(r)) continue
     const byGroup = groups.get(valueOf(r)) ?? new Map<string, number>()
-    byGroup.set(r.group!, (byGroup.get(r.group!) ?? 0) + r.fresh)
+    byGroup.set(r.group!, (byGroup.get(r.group!) ?? 0) + tally(r))
     groups.set(valueOf(r), byGroup)
   }
   for (const [value, byGroup] of groups) {
     let n = counts.get(value) ?? 0
-    for (const bills of byGroup.values()) n += (bills > 0 || !cube.fresh ? 1 : 0) - bills
+    for (const bills of byGroup.values()) n += (bills > 0 || !counted ? 1 : 0) - bills
     counts.set(value, n)
   }
   return [...counts].map(([value, n]) => ({ values: column === undefined ? [] : [value], n }))
@@ -346,9 +351,13 @@ export function cubeCounts(cube: Cube, column: number | undefined, omit?: string
  * are all fresh or none are. It is the list's total, `countGroups` of the current filter.
  */
 export function currentOfCube(cube: Cube): number {
+  // The rows that meet every fact the cube holds (under match=any, the ones that narrow).
+  const meets = (r: CubeRow) => r.meets.every(Boolean)
+  const whole = cube.whole.filter(meets)
+  const grouped = cube.grouped.filter(meets)
   const sum = (rows: CubeRow[], of: (r: CubeRow) => number) => rows.reduce((a, r) => a + of(r), 0)
-  const alone = (sum(cube.whole, r => r.bills) - sum(cube.grouped, r => r.bills)) - (sum(cube.whole, r => r.fresh) - sum(cube.grouped, r => r.fresh))
+  const alone = (sum(whole, r => r.bills) - sum(grouped, r => r.bills)) - (sum(whole, r => r.fresh) - sum(grouped, r => r.fresh))
   const freshByGroup = new Map<string, number>()
-  for (const r of cube.grouped) freshByGroup.set(r.group!, (freshByGroup.get(r.group!) ?? 0) + r.fresh)
+  for (const r of grouped) freshByGroup.set(r.group!, (freshByGroup.get(r.group!) ?? 0) + r.fresh)
   return alone + [...freshByGroup.values()].filter(f => f === 0).length
 }

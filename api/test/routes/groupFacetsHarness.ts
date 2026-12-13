@@ -173,7 +173,10 @@ export function randomFixtureSuite(seed: number, modes: Array<'AND' | 'OR'> = ['
       it(`AND: ${qs || 'no filter'}`, async () => { await expectCountsMatch(qs, skip) })
     }
     for (const qs of modes.includes('OR') ? orAnchors : []) {
-      it(`OR: ${qs}`, async () => { await expectCountsMatch(`${qs}&match=any`, []) })
+      // The year and the session always narrow (#1221), so under OR they act as under AND: a picked one's own counts are the
+      // facet with its dimension left out, which does not promise the union that picking another value of it makes.
+      const narrowing = ['year', 'sessionName'].filter(k => qs.split('&').some(p => p.startsWith(`${k}=`)))
+      it(`OR: ${qs}`, async () => { await expectCountsMatch(`${qs}&match=any`, narrowing) })
     }
   })
 }

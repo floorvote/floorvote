@@ -8,7 +8,7 @@ import {
   billSubjects, officialPositions, associationConfig, bills, customFieldDefinitions, billCustomFieldValues, memberVotes, notes,
 } from '../../src/db/schema'
 
-// Every filter that is a bill fact, the ones the group operator joins: status, stage, year, session, state, position,
+// Every filter that is a bill fact: status, stage, year, session, state, position,
 // priority, tag, subject, a custom field, and a minimum relevance. Search, my bills, unvoted, new matches, and drafts are
 // scopes (see composeFilter in query.ts): they ALWAYS narrow, so the OR/AND laws would be false for them on purpose.
 // Their facet counts, the four counts beside the facets, are checked against the list below ("the toggles").
@@ -45,6 +45,8 @@ const ids = (r: { bills: Array<{ id: string }> }) => new Set(r.bills.map(b => b.
 // not two facts the group operator joins: picked together they are the union under AND as well as OR, and neither
 // one's facet count promises the total after picking the other. Each is checked against every other dimension as usual.
 const SAME_FACT = new Set(['status', 'stage'])
+// The facts that always narrow: the group operator never joins them (#1221).
+const NARROWING = new Set(['year', 'session'])
 const oneFact = (a: { key: string }, b: { key: string }) => SAME_FACT.has(a.key) && SAME_FACT.has(b.key)
 
 // Run once on single bills, then again with every bill given an identical companion (#380): the two share
@@ -187,12 +189,24 @@ for (const grouped of [false, true]) describe(`filter algebra${grouped ? ' on co
     for (const b of DIMENSIONS) {
       if (a.key >= b.key) continue
 
-      it(`${a.key} OR ${b.key} is the union`, async () => {
-        const A = ids(await listBills({ [a.param]: a.value }))
-        const B = ids(await listBills({ [b.param]: b.value }))
-        const both = ids(await listBills({ [a.param]: a.value, [b.param]: b.value, match: 'any' }))
-        expect([...both].sort()).toEqual([...new Set([...A, ...B])].sort())
-      })
+      // The year and the session always narrow (#1221), so beside any other filter the operator leaves them alone: OR is the intersection too.
+      if (NARROWING.has(a.key) || NARROWING.has(b.key)) {
+        it(`${a.key} OR ${b.key} is the intersection, since the operator does not join ${NARROWING.has(a.key) ? a.key : b.key}`, async () => {
+          const A = ids(await listBills({ [a.param]: a.value }))
+          const B = ids(await listBills({ [b.param]: b.value }))
+          const both = ids(await listBills({ [a.param]: a.value, [b.param]: b.value, match: 'any' }))
+          expect([...both].sort()).toEqual([...A].filter(x => B.has(x)).sort())
+          // The intersection is narrower than either, or the fixture proves nothing about it.
+          expect(both.size).toBeLessThan(Math.max(A.size, B.size))
+        })
+      } else {
+        it(`${a.key} OR ${b.key} is the union`, async () => {
+          const A = ids(await listBills({ [a.param]: a.value }))
+          const B = ids(await listBills({ [b.param]: b.value }))
+          const both = ids(await listBills({ [a.param]: a.value, [b.param]: b.value, match: 'any' }))
+          expect([...both].sort()).toEqual([...new Set([...A, ...B])].sort())
+        })
+      }
 
       if (oneFact(a, b)) {
         it(`${a.key} AND ${b.key} is the union, since they are one fact`, async () => {

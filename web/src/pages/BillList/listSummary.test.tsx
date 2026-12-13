@@ -180,12 +180,16 @@ describe('buildListSummary: the filter list reads like the chips', () => {
         onRemoveState: noop, onRemoveStatus: noop, onRemoveStage: noop, onRemovePosition: noop, onRemovePriority: noop,
         onRemoveYear: noop, onRemoveTag: noop, onRemoveSubject: noop, onRemoveField: noop, onRemoveMinRelevance: noop,
       }
-      const chipTexts = buildActiveFilterGroups(args).flatMap(g => g.chips).map(chip => {
+      // A chip in a capsule carries its value alone (#1221): the summary's label is the capsule's name and the value.
+      const labelOf = (key: string, name: string, value: string) =>
+        key === 'year' ? `Year: ${value}` : key === 'minRelevance' ? (value === '10' ? 'Relevance 10' : `Relevance ${value}`)
+        : key.startsWith('field.') ? (value === 'Yes' ? name : `${name}: ${value}`) : value
+      const chipTexts = buildActiveFilterGroups(args).flatMap(g => g.chips.map(chip => {
         const { container, unmount } = render(<div>{chip}</div>)
         const text = (container.textContent ?? '').replace(/×$/, '')
         unmount()
-        return text
-      })
+        return labelOf(g.key, g.name, text)
+      }))
       const s = buildListSummary({ values: v, customFieldDefs: defs, isMultiState })
       expect(s.filters).toEqual(chipTexts)
       expect(s.filterCount).toBe(chipTexts.length)

@@ -46,7 +46,8 @@ type Built = BillsCondition | undefined
 
 /**
  * How an entry's condition joins the others:
- * - `fact`: a fact about the bill, which the group operator joins. A fact that names `joins` is not a fact of
+ * - `fact`: a fact about the bill, which the group operator joins. A fact marked `narrows` (the session year and session)
+ *   is one the operator never joins: it always ANDs, as a scope does, and a facet still leaves out its own key (#1221). A fact that names `joins` is not a fact of
  *   its own: its condition is ORed into the named filter's, so the two are one fact (the stage joins the status,
  *   #677) with one key, which every facet leaves out whole. A fact marked `cube` reads only the five columns the
  *   cube groups by (`CUBE_COLUMNS`), so the cube applies it to its rows rather than in its WHERE (`countCube`);
@@ -57,7 +58,7 @@ type Built = BillsCondition | undefined
  * - `modifier`: no condition of its own: it says how another filter reads (the committee scope), and sets that part
  */
 type Condition<V> =
-  | { kind: 'fact'; joins?: keyof BillFilter; cube?: true; condition: (value: V, ctx: ConditionContext) => Built | Promise<Built> }
+  | { kind: 'fact'; joins?: keyof BillFilter; cube?: true; narrows?: true; condition: (value: V, ctx: ConditionContext) => Built | Promise<Built> }
   | { kind: 'custom-field'; condition: (value: V, ctx: ConditionContext) => Promise<Record<string, BillsCondition>> }
   | { kind: 'scope'; condition: (value: V, ctx: ConditionContext) => Built | typeof NO_MATCH | Promise<Built | typeof NO_MATCH> }
   | { kind: 'operator'; condition: (value: V) => 'all' | 'any' }
@@ -145,11 +146,15 @@ const sum = (rows: CountRow[]) => rows.reduce((a, r) => a + r.n, 0)
  * A facet of the groups with each value of a column of the bill, counted by the bills' own values (status, stage, year,
  * session, state): the cube's column of that index (`CUBE_COLUMNS`), summed over the rows that meet every fact but its own.
  */
-const billColumn = (column: number, keep?: (value: unknown) => boolean): Facet<Counts> => ({
+const billColumn = (column: number, keep?: (value: unknown) => boolean, narrows?: true): Facet<Counts> => ({
   kind: 'values',
   cube: true,
   empty: () => ({}),
-  count: async (fc, own) => fc.shift(countsOf(cubeCounts(await fc.cube(), column, own), keep)),
+  // A narrowing dimension's count is the groups that meet the OR of the other facts with that value picked, not a union
+  // with the current result: the cube's `hit` count of the bills that meet those facts, and not shifted.
+  count: async (fc, own) => narrows
+    ? countsOf(cubeCounts(await fc.cube(), column, own, 'hit'), keep)
+    : fc.shift(countsOf(cubeCounts(await fc.cube(), column, own), keep)),
 })
 
 /**
@@ -307,18 +312,20 @@ export const FILTER_TABLE: FilterTable = {
   sessionName: {
     kind: 'fact',
     cube: true,
+    narrows: true,
     condition: values => values.length > 0 ? t => multiFilter(t.session, values)! : undefined,
-    facet: billColumn(3),
+    facet: billColumn(3, undefined, true),
   },
   year: {
     kind: 'fact',
     cube: true,
+    narrows: true,
     // For the facets, written non-indexable (`+`) for the reason the stage is: the year most bills share, read through
     // idx_bills_year_start and the table, cost twice the facets index read whole (#1023). The list keeps the seek.
     condition: (values, ctx) => values.length > 0
       ? t => ctx.facets ? unindexedIn(t.yearStart, values.map(Number)) : values.length === 1 ? eq(t.yearStart, Number(values[0])) : inArray(t.yearStart, values.map(Number))
       : undefined,
-    facet: billColumn(4, v => v !== null && v !== undefined),
+    facet: billColumn(4, v => v !== null && v !== undefined, true),
   },
   state: {
     kind: 'fact',
@@ -567,8 +574,8 @@ async function customFieldCounts(fc: FacetContext): Promise<Record<string, Count
  * that dimension's own part left out, so they take the parts by name.
  */
 export type FilterParts = {
-  /** The bill facts, which the group operator joins: each filter's name (`field.<field id>` for a custom field) and its condition. */
-  facts: Array<{ key: string; condition: BillsCondition }>
+  /** The bill facts, which the group operator joins but for those that `narrows`, which always AND: each filter's name (`field.<field id>` for a custom field) and its condition. */
+  facts: Array<{ key: string; condition: BillsCondition; narrows?: boolean }>
   /** The viewer-relative predicates and search, which always narrow. */
   scopes: BillsCondition[]
   /** "My bills" was asked for by a member with none, so nothing matches whatever else is set. */
@@ -644,9 +651,9 @@ export function checkCubeFacts(): string[] {
 checkCubeFacts()
 
 /** A fact's condition, ORed into the fact of the same key when a filter that joins it has already added one. */
-function addFact(parts: FilterParts, key: string, condition: BillsCondition) {
+function addFact(parts: FilterParts, key: string, condition: BillsCondition, narrows?: boolean) {
   const existing = parts.facts.find(f => f.key === key)
-  if (!existing) { parts.facts.push({ key, condition }); return }
+  if (!existing) { parts.facts.push({ key, condition, ...(narrows ? { narrows: true } : {}) }); return }
   const joined = existing.condition
   existing.condition = (t, use) => or(joined(t, use), condition(t, use))!
 }
@@ -658,7 +665,8 @@ function addFact(parts: FilterParts, key: string, condition: BillsCondition) {
  * groupList.ts), and the team's own fields are read through the group's
  * current value (query.ts).
  *
- * Bill facts render as chip-row groups and are joined by the group operator.
+ * Bill facts render as chip-row groups and are joined by the group operator, but for the session year and session,
+ * which always AND like the scopes.
  * Scope conditions (the viewer-relative predicates and search) always
  * AND on top: `(fact1 OP fact2 OP … ) AND search AND myBills AND unvoted …`.
  * See docs/superpowers/specs/2026-09-07-filter-group-operator-design.md.
@@ -673,7 +681,7 @@ export async function buildFilterParts(db: AppDb, f: BillFilter, ctx: BillFilter
     switch (entry.kind) {
       case 'fact': {
         const condition = await entry.condition(value, context)
-        if (condition) addFact(parts, entry.joins ?? name, condition)
+        if (condition) addFact(parts, entry.joins ?? name, condition, entry.narrows)
         break
       }
       case 'custom-field':
@@ -708,7 +716,10 @@ export async function buildFilterParts(db: AppDb, f: BillFilter, ctx: BillFilter
  */
 export function composeFilter(parts: FilterParts, opts: { omit?: ReadonlySet<string>; facts?: boolean } = {}): BillsFilter {
   if (parts.noMatch) return () => sql`1 = 0`
-  const kept = opts.facts === false ? [] : parts.facts.filter(f => !opts.omit?.has(f.key))
+  const left = parts.facts.filter(f => !opts.omit?.has(f.key))
+  // The facts that narrow stay when `facts` is false (the scopes alone): they always narrow as the scopes do.
+  const kept = opts.facts === false ? [] : left.filter(f => !f.narrows)
+  const narrowing = left.filter(f => f.narrows)
   return (t, use) => {
     const facts = kept.map(f => f.condition(t, use))
     const factCond = facts.length === 0
@@ -717,7 +728,7 @@ export function composeFilter(parts: FilterParts, opts: { omit?: ReadonlySet<str
         ? facts[0]
         : (parts.match === 'any' ? or(...facts)! : and(...facts)!)
 
-    const all = [...(factCond ? [factCond] : []), ...parts.scopes.map(f => f(t, use))]
+    const all = [...(factCond ? [factCond] : []), ...narrowing.map(f => f.condition(t, use)), ...parts.scopes.map(f => f(t, use))]
     if (all.length === 0) return undefined
     return all.length === 1 ? all[0] : and(...all)!
   }
@@ -774,7 +785,7 @@ export function makeFacetContext(req: FacetRequest): FacetContext {
   // Whether any bill-fact filter is actually set. The OR identity only holds when there is an existing OR to add
   // a value to: with nothing selected, picking a value NARROWS the list rather than widening it, so counts stay
   // absolute (which is also exactly what AND mode does).
-  const shiftFacets = any && parts.facts.length > 0
+  const shiftFacets = any && parts.facts.some(f => !f.narrows)
   const fresh = shiftFacets ? freshOf(current) : undefined
   const scopesOnly = composeFilter(parts, { facts: false })
   // Under OR the current result, read once as its keys when it is small: every count's freshness test is then a lookup of
@@ -799,12 +810,13 @@ export function makeFacetContext(req: FacetRequest): FacetContext {
     return broadByOmit.get(key)!
   }
   const counting = (...omit: string[]): Counting => {
-    const where = any ? scopesOnly : composeFilter(parts, { omit: new Set(omit) })
+    // Under OR the facts the operator joins are left out whole, but the ones that narrow stay, less the facet's own.
+    const where = any ? composeFilter(parts, { facts: false, omit: new Set(omit) }) : composeFilter(parts, { omit: new Set(omit) })
     // Naming only the facts the request filters by, since leaving out another changes nothing.
-    const key = any ? '' : omit.filter(o => parts.facts.some(f => f.key === o)).sort().join(',')
+    const key = omit.filter(o => parts.facts.some(f => f.key === o && (!any || f.narrows))).sort().join(',')
     // The correction is read from the shared subjects only when no group can be split: no scope on a bill's columns, and no fact
     // of them but a group's own (under OR no fact is in the statement, and a bill-column fact is left to the old statement all the same).
-    const splits = parts.billScopes > 0 || parts.facts.some(f => (any || !omit.includes(f.key)) && !isGroupLevelFact(f.key))
+    const splits = parts.billScopes > 0 || parts.facts.some(f => (f.narrows ? !omit.includes(f.key) : any || !omit.includes(f.key)) && !isGroupLevelFact(f.key))
     return { where, fresh, freshKeys, broad: broadOf(key, where(m)), groupsShareSubjects, groupsWhole: splits ? undefined : true }
   }
 
@@ -813,11 +825,12 @@ export function makeFacetContext(req: FacetRequest): FacetContext {
   const usesCube = FACETS.some(f => f.facet.cube === true && (req.selected ?? everyFacet)(f.filter))
   let cubeOnce: Promise<Cube> | undefined
   const cube = () => cubeOnce ??= countCube(db, {
-    where: any ? scopesOnly : composeFilter(parts, { omit: CUBE_FACT_KEYS }),
+    where: any ? composeFilter(parts, { facts: false, omit: CUBE_FACT_KEYS }) : composeFilter(parts, { omit: CUBE_FACT_KEYS }),
     fresh,
     freshKeys,
-  }, any ? [] : parts.facts.filter(f => CUBE_FACT_KEYS.has(f.key)).map(f => ({ key: f.key, condition: f.condition(m) })))
-
+  }, parts.facts.filter(f => CUBE_FACT_KEYS.has(f.key) && (!any || f.narrows)).map(f => ({ key: f.key, condition: f.condition(m) })),
+  // Under OR with facts the operator joins, a narrowing dimension counts the bills that meet them with its value picked.
+  shiftFacets ? or(...parts.facts.filter(f => !f.narrows).map(f => f.condition(m)))! : undefined)
   // The list's total is only queried at all when shiftFacets is active: under AND mode (or with no bill-fact
   // filter active) the shift is the identity and the value would be thrown away.
   const currentTotal = !shiftFacets ? Promise.resolve(0) : usesCube ? cube().then(currentOfCube)
@@ -828,7 +841,7 @@ export function makeFacetContext(req: FacetRequest): FacetContext {
   // That shared one, the groups meeting every fact (under OR, the fresh ones over the scopes), is the cube's whole sum.
   const totals = new Map<string, Promise<number>>()
   const groupsMeeting = (own: string) => {
-    const key = !any && parts.facts.some(f => f.key === own) ? own : ''
+    const key = parts.facts.some(f => f.key === own && (!any || f.narrows)) ? own : ''
     if (!totals.has(key)) {
       totals.set(key, key === '' && usesCube
         ? cube().then(c => cubeCounts(c, undefined)[0].n)

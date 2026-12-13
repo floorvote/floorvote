@@ -46,6 +46,9 @@ const IN_EVERYTHING = SINGLES.filter(s => s.name !== 'custom binary field' && s.
 const EVERYTHING = IN_EVERYTHING.map(s => s.qs).join('&')
 const EVERYTHING_BADGE = IN_EVERYTHING.reduce((n, s) => n + s.badge, 0)
 const EVERYTHING_CHIPS = IN_EVERYTHING.reduce((n, s) => n + s.chips, 0)
+// The scope filters have a pill of their own and draw no value chips in a capsule, but the bar shows each one that is on as a chip of its own (#1221).
+const SCOPES = new Set(['myBills', 'unvoted', 'newMatches', 'drafts'])
+const scopeChips = (names: string[]) => names.filter(n => SCOPES.has(n)).length
 
 function useHarness() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -100,7 +103,7 @@ const summaryOf = (qs: string, search = '') => {
 }
 
 describe('one list of active filters: every surface agrees, filter by filter', () => {
-  it.each(SINGLES)('$name: the badge, Reset, the chips, the sheet, and the summary agree', ({ qs, badge, chips }) => {
+  it.each(SINGLES)('$name: the badge, Reset, the chips, the sheet, and the summary agree', ({ name, qs, badge, chips }) => {
     const { result } = hookAt(qs)
     const f = result.current
     // The hook's list is the shared list for its own value.
@@ -116,7 +119,7 @@ describe('one list of active filters: every surface agrees, filter by filter', (
     expect(pageChipCount(f)).toBe(chips)
     expect(chipFilters(f.activeFilters).reduce((n, a) => n + a.count, 0)).toBe(chips)
     sheetFor(f)
-    expect(sheetChipCount()).toBe(chips)
+    expect(sheetChipCount()).toBe(chips + scopeChips([name]))
     expect(hasReset()).toBe(true)
     cleanup()
   })
@@ -156,7 +159,7 @@ describe('one list of active filters: every surface agrees, filter by filter', (
     expect(summary.filters[0]).toBe('Search: “storm”')
     expect(pageChipCount(f)).toBe(EVERYTHING_CHIPS)
     sheetFor(f)
-    expect(sheetChipCount()).toBe(EVERYTHING_CHIPS)
+    expect(sheetChipCount()).toBe(EVERYTHING_CHIPS + scopeChips(IN_EVERYTHING.map(s => s.name)))
     expect(hasReset()).toBe(true)
     cleanup()
   })

@@ -579,9 +579,55 @@ describe('FilterSheet scope and operator parity', () => {
     expect(firstBillFact).toBeGreaterThan(lastScope)
   })
 
-  it('offers the operator when two groups are active', () => {
+  it('offers the operator when two groups are active: a lead and one joiner, in one bracket', () => {
     renderSheet({ tag: ['Education'], status: ['active'] })
-    expect(screen.getByRole('button', { name: /and/i })).toBeInTheDocument()
+    const bracket = screen.getByTestId('filter-bracket')
+    expect(within(bracket).getAllByRole('button', { name: /bracketed/i }).map(b => b.textContent)).toEqual(['ALL OF', 'AND'])
+  })
+
+  describe('the same algebra as desktop (#1221)', () => {
+    it('says in its operator control that it applies to the bracketed groups only', () => {
+      renderSheet({ tag: ['Education'], status: ['active'], match: 'any' })
+      const lead = within(screen.getByTestId('filter-bracket')).getAllByRole('button', { name: /bracketed/i })[0]
+      expect(lead).toHaveTextContent('ANY OF')
+      expect(lead.getAttribute('aria-label')).toMatch(/applies to the bracketed groups only/i)
+    })
+
+    it('draws the session year as a capsule before the bracket, joined by a fixed AND, outside the operator', () => {
+      renderSheet({ year: ['2026'], tag: ['Education'], status: ['active'], match: 'any' })
+      const row = screen.getByTestId('sheet-active-filter-chips')
+      const capsule = within(row).getByTestId('capsule-year')
+      expect(capsule).toHaveTextContent('Session year')
+      expect(capsule).toHaveTextContent('2026')
+      expect(within(screen.getByTestId('filter-bracket')).queryByTestId('capsule-year')).toBeNull()
+      expect(within(row).getAllByTestId('fixed-and')).toHaveLength(1)
+    })
+
+    it('draws no bracket and no operator with a year and one other group', () => {
+      renderSheet({ year: ['2026'], tag: ['Education'], match: 'any' })
+      expect(screen.queryByTestId('filter-bracket')).toBeNull()
+      expect(screen.queryByRole('button', { name: /bracketed/i })).toBeNull()
+      expect(within(screen.getByTestId('sheet-active-filter-chips')).getAllByTestId('fixed-and')).toHaveLength(1)
+    })
+
+    it('draws each scope that is on as a chip after the year, each with its own ×', () => {
+      const onMyBillsChange = vi.fn()
+      const onUnvotedChange = vi.fn()
+      renderSheet({ year: ['2026'], myBills: true, unvoted: true, onMyBillsChange, onUnvotedChange })
+      const row = screen.getByTestId('sheet-active-filter-chips')
+      expect(within(row).getAllByTestId('fixed-and')).toHaveLength(2)
+      fireEvent.click(within(within(row).getByText('My bills').closest('span') as HTMLElement).getByRole('button', { name: '×' }))
+      expect(onMyBillsChange).toHaveBeenCalledWith(false)
+      fireEvent.click(within(within(row).getByText('Not yet voted').closest('span') as HTMLElement).getByRole('button', { name: '×' }))
+      expect(onUnvotedChange).toHaveBeenCalledWith(false)
+    })
+
+    it('removes a year through the year callback', () => {
+      const onYearChange = vi.fn()
+      renderSheet({ year: ['2025', '2026'], onYearChange })
+      fireEvent.click(within(screen.getByTestId('capsule-year')).getAllByRole('button', { name: '×' })[1])
+      expect(onYearChange).toHaveBeenCalledWith(['2025'])
+    })
   })
 
   it('reflects match from props', () => {
@@ -757,10 +803,13 @@ describe('FilterSheet: Reset reads the one list of active filters', () => {
     expect(screen.getByRole('button', { name: 'Reset filters' })).toBeInTheDocument()
   })
 
-  it('draws no chip for a toggle that has its own pill, but keeps Reset', () => {
-    renderSheet({ newMatches: true, isAdmin: true })
+  it('draws a toggle that has its own pill as a chip of its own, and keeps Reset', () => {
+    const onNewMatchesChange = vi.fn()
+    renderSheet({ newMatches: true, isAdmin: true, onNewMatchesChange })
     expect(screen.getByRole('button', { name: 'Reset filters' })).toBeInTheDocument()
-    expect(screen.queryByTestId('sheet-active-filter-chips')).not.toBeInTheDocument()
+    const row = screen.getByTestId('sheet-active-filter-chips')
+    fireEvent.click(within(row).getByRole('button', { name: '×' }))
+    expect(onNewMatchesChange).toHaveBeenCalledWith(false)
   })
 
   it('does not count Drafts for an instance that has no drafts and a filter that is off', () => {

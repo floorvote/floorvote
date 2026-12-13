@@ -75,4 +75,42 @@ describe('GroupOperator', () => {
     rerender(<GroupOperator match="any" onToggle={vi.fn()} />)
     expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'true')
   })
+
+  describe('the bracket lead and joiners (#1221)', () => {
+    it('reads ANY OF / ALL OF as the bracket\'s lead, and OR / AND as a joiner', () => {
+      const { rerender } = render(<GroupOperator match="any" lead onToggle={vi.fn()} />)
+      expect(screen.getByRole('button')).toHaveTextContent('ANY OF')
+      rerender(<GroupOperator match="all" lead onToggle={vi.fn()} />)
+      expect(screen.getByRole('button')).toHaveTextContent('ALL OF')
+      rerender(<GroupOperator match="any" onToggle={vi.fn()} />)
+      expect(screen.getByRole('button')).toHaveTextContent(/^OR$/)
+    })
+
+    it('is link-blue text in a dotted link-blue box on white, not the gray dashed look', () => {
+      render(<GroupOperator match="all" onToggle={vi.fn()} />)
+      const style = screen.getByRole('button').style
+      expect(style.border).toContain('dotted')
+      expect(style.border).toContain('--fv-link-blue')
+      expect(style.color).toContain('--fv-link-blue')
+      expect(style.border).not.toContain('dashed')
+    })
+
+    it('says in its accessible name that it applies to the bracketed groups only, and that the year narrows', () => {
+      for (const match of ['all', 'any'] as const) {
+        const { unmount } = render(<GroupOperator match={match} lead onToggle={vi.fn()} />)
+        const name = screen.getByRole('button').getAttribute('aria-label')!
+        expect(name).toMatch(/bracketed groups only/i)
+        expect(name).toMatch(/session year/i)
+        expect(name).toMatch(/search/i)
+        unmount()
+      }
+    })
+
+    it('says the same in its tooltip', async () => {
+      render(<GroupOperator match="any" lead onToggle={vi.fn()} />)
+      fireEvent.focus(screen.getByRole('button'))
+      expect(await screen.findByText(/applies to the bracketed groups only/i)).toBeInTheDocument()
+      expect(screen.getByText(/Session year/)).toBeInTheDocument()
+    })
+  })
 })

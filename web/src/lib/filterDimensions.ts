@@ -116,6 +116,8 @@ export interface FilterDimensionDef {
    *  > 0`) — that data-availability check was never part of the drift this
    *  module fixes, so it stays local to each surface. */
   isVisible: (ctx: FilterDimensionContext) => boolean
+  /** The filter always narrows, whatever the group operator says (#1221): the scope filters and the session year. It sits outside the bracket in the filter bar. */
+  alwaysNarrows?: boolean
   /** The filter is a pill beside the search box and never a chip, so the chip row leaves it out while the badge,
    *  Reset, and the summary still count it. */
   hasOwnPill?: boolean
@@ -137,7 +139,7 @@ export const FILTER_DIMENSIONS: readonly FilterDimensionDef[] = [
   // back off) visible while the Drafts filter is on, regardless of hasDrafts.
   { key: 'drafts',     label: 'Drafts',        kind: 'toggle',  scope: 'workflow', isVisible: ctx => ctx.hasDrafts || ctx.draftsActive, hasOwnPill: true },
   { key: 'status',     label: 'Status',        kind: 'options', scope: 'bill',   isVisible: () => true },
-  { key: 'year',       label: 'Session year',  kind: 'options', scope: 'bill',   isVisible: () => true },
+  { key: 'year',       label: 'Session year',  kind: 'options', scope: 'bill',   isVisible: () => true, alwaysNarrows: true },
   { key: 'position',   label: 'Position',      kind: 'options', scope: 'bill',   isVisible: () => true },
   { key: 'priority',   label: 'Priority',      kind: 'options', scope: 'bill',   isVisible: () => true },
   { key: 'tag',        label: 'Tags',          kind: 'options', scope: 'bill',   isVisible: () => true },
@@ -188,6 +190,12 @@ export function isFilterDimensionVisible(key: FilterDimensionKey, ctx: FilterDim
 /** All dimensions visible under `ctx`, in registry order. */
 export function visibleFilterDimensions(ctx: FilterDimensionContext): FilterDimensionDef[] {
   return FILTER_DIMENSIONS.filter(d => d.isVisible(ctx))
+}
+
+/** Whether a filter always narrows (the workflow scopes and the session year), so the group operator never joins it. */
+export function filterAlwaysNarrows(key: string): boolean {
+  const d = BY_KEY.get(key as FilterDimensionKey)
+  return d !== undefined && (d.scope === 'workflow' || d.alwaysNarrows === true)
 }
 
 /** The filters with their own pill, as a set of names. */

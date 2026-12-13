@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { buildActiveFilterGroups, relevanceChipLabel, type ActiveFilterGroupArgs } from './activeFilterGroups'
+import { buildActiveFilterGroups, buildScopeChips, relevanceChipLabel, type ActiveFilterGroupArgs } from './activeFilterGroups'
 import { PRIORITY_COLORS, POSITION_COLORS } from '../../lib/chipStyles'
 import { FILTER_ANY, activeFilters, withBillFilter } from '../../../../shared/billFilter'
 
@@ -213,5 +213,52 @@ describe('buildActiveFilterGroups: drawn from the one list of active filters', (
     const f = withBillFilter({ field: { 'cf-1': ['a'], 'cf-2': ['b'] } })
     const groups = buildActiveFilterGroups({ ...base, field: { 'cf-1': ['a'], 'cf-2': ['b'] }, active: activeFilters(f, { hidden: [] }) })
     expect(groups.map(g => g.key)).toEqual(['field.cf-1', 'field.cf-2'])
+  })
+
+  describe('capsules (#1221)', () => {
+    it('names each group by its dimension\'s label', () => {
+      const groups = buildActiveFilterGroups({ ...base, year: [2026], tag: ['a'], subject: ['UT:x'], status: ['Introduced'], position: ['support'], priority: ['high'], state: ['UT'], minRelevance: 4 })
+      expect(Object.fromEntries(groups.map(g => [g.key, g.name]))).toEqual({
+        state: 'State', status: 'Status', position: 'Position', priority: 'Priority', year: 'Session year', minRelevance: 'Relevance', tag: 'Tags', subject: 'Subject',
+      })
+    })
+
+    it('marks only the session year as always narrowing', () => {
+      const groups = buildActiveFilterGroups({ ...base, year: [2026], tag: ['a'], subject: ['UT:x'], status: ['Introduced'], minRelevance: 2 })
+      expect(groups.filter(g => g.narrows).map(g => g.key)).toEqual(['year'])
+    })
+
+    it('words year chips by the bare year, the capsule\'s name carrying the rest', () => {
+      const groups = buildActiveFilterGroups({ ...base, year: [2025, 2026] })
+      render(<>{groups[0].chips}</>)
+      expect(screen.getByText('2025')).toBeInTheDocument()
+      expect(screen.queryByText('Year: 2025')).not.toBeInTheDocument()
+    })
+
+    it('words a relevance chip by its threshold alone', () => {
+      render(<>{buildActiveFilterGroups({ ...base, minRelevance: 5 })[0].chips}</>)
+      expect(screen.getByText('5+')).toBeInTheDocument()
+    })
+
+    it('names a custom field\'s capsule by the field and words its chips by the values', () => {
+      const defs = [{ id: 'f1', slug: 'team', name: 'Team', type: 'dropdown', options: ['Alpha'] }] as never
+      const groups = buildActiveFilterGroups({ ...base, field: { f1: ['Alpha'] }, customFieldDefs: defs })
+      expect(groups[0].name).toBe('Team')
+      render(<>{groups[0].chips}</>)
+      expect(screen.getByText('Alpha')).toBeInTheDocument()
+    })
+
+    it('builds a chip for each scope that is on, in the bar\'s order, and none for one that is off', () => {
+      const chips = buildScopeChips({ myBills: true, newMatches: false, unvoted: true, drafts: true }, { myBills: noop, newMatches: noop, unvoted: noop, drafts: noop })
+      expect(chips.map(c => c.label)).toEqual(['My bills', 'Not yet voted', 'Drafts'])
+      expect(buildScopeChips({ myBills: false, newMatches: false, unvoted: false, drafts: false }, { myBills: noop, newMatches: noop, unvoted: noop, drafts: noop })).toEqual([])
+    })
+
+    it('calls a scope\'s own remover', () => {
+      const newMatches = vi.fn()
+      const chips = buildScopeChips({ myBills: false, newMatches: true, unvoted: false, drafts: false }, { myBills: noop, newMatches, unvoted: noop, drafts: noop })
+      chips[0].onRemove()
+      expect(newMatches).toHaveBeenCalledTimes(1)
+    })
   })
 })
