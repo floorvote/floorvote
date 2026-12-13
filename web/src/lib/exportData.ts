@@ -3,6 +3,11 @@ import JSZip from 'jszip'
 import { apiFetch } from './api'
 import { epochToLocalDay } from '../../../shared/time'
 import { EXPORT_TABLES, type ExportTable } from '../../../shared/exportTables'
+import {
+  ATTACHMENT_EXPORT_LIMIT_BYTES, missingReadme, safeSegment, tooLargeReadme, uniqueFileNames,
+  type AttachmentExportOutcome,
+} from './exportAttachments'
+import { attachmentUrl } from './attachments'
 
 // Rich data (amendments, supplements, roll-call votes) lives on central, not in
 // the tenant DB, so it's pulled separately from the per-table dump and written
@@ -60,6 +65,38 @@ async function fetchAllRich(): Promise<{
   return { amendments, supplements, votes }
 }
 
+/** The instance's attachment usage, or null when attachments are off or the read fails (nothing to fetch either way). */
+async function readAttachmentUsage(): Promise<{ usedBytes: number } | null> {
+  try {
+    const usage = await apiFetch<{ enabled: boolean; usedBytes: number }>('/attachments/usage')
+    return usage?.enabled ? { usedBytes: usage.usedBytes } : null
+  } catch {
+    return null
+  }
+}
+
+type LiveAttachment = { id: string; commentId: string; name: string }
+
+/** Confirmed, undeleted files on a comment: the ones the download route will serve. */
+function liveAttachments(rows: Record<string, unknown>[]): LiveAttachment[] {
+  return rows.flatMap(r =>
+    typeof r.id === 'string' && typeof r.commentId === 'string' && r.commentId !== ''
+      && r.confirmedAt && !r.deletedAt
+      ? [{ id: r.id, commentId: r.commentId, name: typeof r.name === 'string' ? r.name : '' }]
+      : [],
+  )
+}
+
+async function downloadAttachment(id: string): Promise<ArrayBuffer | null> {
+  try {
+    const res = await fetch(attachmentUrl(id), { credentials: 'include' })
+    if (!res.ok) return null
+    return await res.arrayBuffer()
+  } catch {
+    return null
+  }
+}
+
 /**
  * Neutralizes CSV/spreadsheet formula injection.
  *
@@ -115,7 +152,7 @@ export function rowsToCsv(rows: Record<string, unknown>[]): string {
 export async function exportAllData(
   format: 'json' | 'csv',
   onProgress?: (tableName: string, tableIndex: number, totalTables: number) => void,
-): Promise<void> {
+): Promise<AttachmentExportOutcome> {
   const zip = new JSZip()
   // The real day even on a demo with a Demo date: the file is made now, whatever day the demo shows.
   const dateStr = epochToLocalDay(Date.now())
@@ -129,13 +166,16 @@ export async function exportAllData(
     }
   }
 
-  // One progress step per tenant table, plus one for the central rich-data pull.
-  const totalSteps = EXPORT_TABLES.length + 1
+  // One progress step per tenant table, plus one for the central rich-data pull and one for attached files.
+  const totalSteps = EXPORT_TABLES.length + 2
+  let attachmentRows: Record<string, unknown>[] = []
 
   for (let i = 0; i < EXPORT_TABLES.length; i++) {
     const table = EXPORT_TABLES[i]
     onProgress?.(table, i, totalSteps)
-    writeFile(table, await fetchAllRows(table))
+    const rows = await fetchAllRows(table)
+    if (table === 'commentAttachments') attachmentRows = rows
+    writeFile(table, rows)
   }
 
   // Amendments, supplements, and roll-call votes — fetched from central.
@@ -144,6 +184,35 @@ export async function exportAllData(
   writeFile('billAmendments', rich.amendments)
   writeFile('billSupplements', rich.supplements)
   writeFile('billRollCalls', rich.votes)
+
+  // Attached files, filed under the comment they belong to. Above the size limit, or with attachments off, none are fetched.
+  onProgress?.('attachments', EXPORT_TABLES.length + 1, totalSteps)
+  const outcome: AttachmentExportOutcome = { attachments: 'off', missing: [] }
+  const usage = await readAttachmentUsage()
+  if (usage && usage.usedBytes > ATTACHMENT_EXPORT_LIMIT_BYTES) {
+    outcome.attachments = 'too-large'
+    folder.file('attachments/README.txt', tooLargeReadme())
+  } else if (usage) {
+    outcome.attachments = 'included'
+    const byComment = new Map<string, LiveAttachment[]>()
+    for (const a of liveAttachments(attachmentRows)) {
+      byComment.set(a.commentId, [...(byComment.get(a.commentId) ?? []), a])
+    }
+    const usedFolders = new Map<string, string>()
+    for (const [commentId, list] of byComment) {
+      // Two ids that differ only in unsafe characters or case must not share a folder.
+      let dir = safeSegment(commentId, 'comment')
+      while (usedFolders.has(dir.toLowerCase()) && usedFolders.get(dir.toLowerCase()) !== commentId) dir += '_'
+      usedFolders.set(dir.toLowerCase(), commentId)
+      const names = uniqueFileNames(list.map(a => a.name))
+      for (let i = 0; i < list.length; i++) {
+        const bytes = await downloadAttachment(list[i].id)
+        if (bytes === null) outcome.missing.push({ commentId, name: list[i].name })
+        else folder.file(`attachments/${dir}/${names[i]}`, bytes)
+      }
+    }
+    if (outcome.missing.length > 0) folder.file('attachments/README.txt', missingReadme(outcome.missing))
+  }
 
   onProgress?.('done', totalSteps, totalSteps)
 
@@ -156,4 +225,5 @@ export async function exportAllData(
   a.click()
   document.body.removeChild(a)
   URL.revokeObjectURL(url)
+  return outcome
 }

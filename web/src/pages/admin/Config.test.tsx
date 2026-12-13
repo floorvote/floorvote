@@ -324,7 +324,7 @@ describe('Config — data export control accessibility', () => {
   it('announces aria-disabled="true" while an export is in flight', async () => {
     const { exportAllData } = await import('../../lib/exportData')
     let resolveExport: () => void
-    vi.mocked(exportAllData).mockImplementation(() => new Promise((r) => { resolveExport = () => r(undefined) }))
+    vi.mocked(exportAllData).mockImplementation(() => new Promise((r) => { resolveExport = () => r({ attachments: 'off', missing: [] }) }))
 
     render(<Config />)
     const exportBtn = await screen.findByRole('button', { name: /download all data/i })

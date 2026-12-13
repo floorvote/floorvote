@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, act, waitFor } from '@testing-library/react'
 import React from 'react'
 
 // The summary citations switch in Settings (#570, internally "claim links"), in the AI instructions card, right under the bill summary instructions, in a box like the notification switches.
@@ -78,5 +78,73 @@ describe('Config: attachment storage', () => {
     renderConfig()
     await screen.findByRole('heading', { name: 'Labels' })
     expect(screen.queryByRole('heading', { name: 'File attachments' })).toBeNull()
+  })
+})
+
+// The export's attached files (#1205): the zip builder says what it did with them, and the page tells the admin.
+describe('Config: export attachment notices', () => {
+  async function clickExport() {
+    const btn = await screen.findByRole('button', { name: /download all data/i })
+    await act(async () => { btn.click() })
+  }
+  const exportMock = async () => vi.mocked((await import('../../lib/exportData')).exportAllData)
+
+  it('shows the over-limit message after an export above the limit', async () => {
+    mockConfig({ enabled: true, usedBytes: 600 * 1024 ** 2, quotaBytes: 5 * GB })
+    ;(await exportMock()).mockResolvedValue({ attachments: 'too-large', missing: [] })
+    renderConfig()
+    await clickExport()
+    const { ATTACHMENTS_TOO_LARGE_MESSAGE } = await import('../../lib/exportAttachments')
+    expect(await screen.findByText(ATTACHMENTS_TOO_LARGE_MESSAGE)).toBeInTheDocument()
+    expect(ATTACHMENTS_TOO_LARGE_MESSAGE).toMatch(/500 MB/)
+    expect(ATTACHMENTS_TOO_LARGE_MESSAGE).toMatch(/operator/i)
+  })
+
+  it('tells the admin how many files could not be downloaded', async () => {
+    mockConfig({ enabled: true, usedBytes: 1, quotaBytes: 5 * GB })
+    ;(await exportMock()).mockResolvedValue({ attachments: 'included', missing: [{ commentId: 'c1', name: 'a.pdf' }, { commentId: 'c2', name: 'b.pdf' }] })
+    renderConfig()
+    await clickExport()
+    expect(await screen.findByText(/2 attached files could not be downloaded/i)).toBeInTheDocument()
+    expect(screen.getByText(/attachments\/README\.txt/)).toBeInTheDocument()
+  })
+
+  it('uses the singular for one missing file', async () => {
+    mockConfig({ enabled: true, usedBytes: 1, quotaBytes: 5 * GB })
+    ;(await exportMock()).mockResolvedValue({ attachments: 'included', missing: [{ commentId: 'c1', name: 'a.pdf' }] })
+    renderConfig()
+    await clickExport()
+    expect(await screen.findByText(/1 attached file could not be downloaded/i)).toBeInTheDocument()
+  })
+
+  it('shows no notice after a clean export, with attachments off, or when the builder returns nothing', async () => {
+    mockConfig({ enabled: true, usedBytes: 1, quotaBytes: 5 * GB })
+    const ex = await exportMock()
+    for (const result of [{ attachments: 'included', missing: [] }, { attachments: 'off', missing: [] }, undefined]) {
+      ex.mockReset()
+      ex.mockResolvedValue(result as never)
+      const { unmount } = render(<UnsavedTextContext.Provider value={createUnsavedRegistry()}><Config /></UnsavedTextContext.Provider>)
+      const btn = await screen.findByRole('button', { name: /download all data/i })
+      await act(async () => { btn.click() })
+      await waitFor(() => expect(ex).toHaveBeenCalled())
+      expect(screen.queryByText(/could not be downloaded/i)).toBeNull()
+      expect(screen.queryByText(/500 MB/)).toBeNull()
+      unmount()
+    }
+  })
+
+  it('clears the notice when the next export starts', async () => {
+    mockConfig({ enabled: true, usedBytes: 1, quotaBytes: 5 * GB })
+    const ex = await exportMock()
+    ex.mockResolvedValueOnce({ attachments: 'too-large', missing: [] })
+    let release!: () => void
+    ex.mockImplementationOnce(() => new Promise(r => { release = () => r({ attachments: 'included', missing: [] }) }))
+    renderConfig()
+    await clickExport()
+    const { ATTACHMENTS_TOO_LARGE_MESSAGE } = await import('../../lib/exportAttachments')
+    await screen.findByText(ATTACHMENTS_TOO_LARGE_MESSAGE)
+    await clickExport()
+    expect(screen.queryByText(ATTACHMENTS_TOO_LARGE_MESSAGE)).toBeNull()
+    await act(async () => { release() })
   })
 })
