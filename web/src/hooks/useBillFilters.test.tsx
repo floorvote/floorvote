@@ -1,8 +1,8 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import type { ReactNode } from 'react'
-import { useBillFilters } from './useBillFilters'
+import { useBillFilters, SEARCH_DEBOUNCE_MS } from './useBillFilters'
 import type { CustomFieldDef, FacetCounts } from '../pages/BillList/types'
 import { updateKnownStates } from '../pages/BillList'
 import { EMPTY_BILL_FILTER, parseBillFilter, serializeBillFilter } from '../../../shared/billFilter'
@@ -466,22 +466,13 @@ describe('useBillFilters holds one bill filter value', () => {
       expect(result.current.urlSearch).toBe('?field.team=Alpha&field.team=Beta')
     })
 
-    it('never carries the search box', () => {
-      const { result } = renderHook(useHarness, { wrapper })
-      act(() => result.current.setSearch('water'))
-      expect(result.current.filter.search).toBe('water')
-      expect(result.current.urlSearch).not.toContain('water')
-      expect(result.current.urlSearch).not.toContain('search=')
-    })
-
-    it('an edit to it replaces the filters, through the same parse, and leaves the search box alone', () => {
+    it('an edit to it replaces the filters, through the same parse, the search box included', () => {
       const { result } = renderHook(() => useHarness(emptyFacets, [], [CF]), { wrapper: at('/bills?status=Introduced') })
       act(() => result.current.setSearch('water'))
       act(() => result.current.navigate('/bills?stage=enacted&priority=high&field.team=Beta&match=any'))
       expect(result.current.filter).toEqual({
         ...parseBillFilter('stage=enacted&priority=high&match=any'),
         field: { 'cf-team': ['Beta'] },
-        search: 'water',
       })
       expect(result.current.status).toEqual([])
     })
@@ -504,7 +495,7 @@ describe('useBillFilters holds one bill filter value', () => {
   })
 
   describe('a saved view', () => {
-    it('is applied by parsing its query into the value, the search box cleared', () => {
+    it('is applied by parsing its query into the value, a search the view lacks cleared', () => {
       const { result } = renderHook(() => useHarness(emptyFacets, [], [CF]), { wrapper })
       act(() => result.current.setSearch('water'))
       act(() => result.current.applyView({ id: 'v1', slug: 'inbox', query: 'status=Introduced&priority=high&field.team=Alpha&match=any' }))
@@ -536,6 +527,209 @@ describe('useBillFilters holds one bill filter value', () => {
       const { result } = renderHook(useHarness, { wrapper: at('/bills?stage=enacted&myBills=1') })
       act(() => result.current.applyView(null))
       expect(result.current.filter).toEqual(EMPTY_BILL_FILTER)
+    })
+  })
+
+  describe('the search box in the URL (#1219)', () => {
+    beforeEach(() => { vi.useFakeTimers() })
+    afterEach(() => { vi.useRealTimers() })
+
+    const type = (r: { current: ReturnType<typeof useHarness> }, text: string) => act(() => r.current.setSearch(text))
+    const pause = () => act(() => { vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS) })
+
+    it('writes search= once the typing pauses, not before', () => {
+      const { result } = renderHook(useHarness, { wrapper })
+      type(result, 'water')
+      act(() => { vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 1) })
+      expect(result.current.urlSearch).toBe('')
+      pause()
+      expect(result.current.urlSearch).toBe('?search=water')
+    })
+
+    it('writes the URL once for a burst of keystrokes, with the last text', () => {
+      const { result } = renderHook(useHarness, { wrapper })
+      type(result, 'w'); act(() => { vi.advanceTimersByTime(100) })
+      type(result, 'wa'); act(() => { vi.advanceTimersByTime(100) })
+      type(result, 'wat'); act(() => { vi.advanceTimersByTime(100) })
+      expect(result.current.urlSearch).toBe('')
+      pause()
+      expect(result.current.urlSearch).toBe('?search=wat')
+    })
+
+    it('replaces the history entry rather than adding one per edit', () => {
+      const { result } = renderHook(() => {
+        const h = useHarness()
+        const nav = useNavigate()
+        return { ...h, back: () => nav(-1) }
+      }, { wrapper: at('/bills?status=Introduced') })
+      type(result, 'water'); pause()
+      type(result, 'water rights'); pause()
+      expect(result.current.urlSearch).toBe('?status=Introduced&search=water+rights')
+      // One entry only: going back leaves the router with nothing earlier, so the location is unchanged.
+      act(() => result.current.back())
+      expect(result.current.urlSearch).toBe('?status=Introduced&search=water+rights')
+    })
+
+    it('calls setSearchParams once for the burst, not per keystroke', () => {
+      const writes: string[] = []
+      const { result } = renderHook(() => {
+        const h = useHarness()
+        writes.push(h.urlSearch)
+        return h
+      }, { wrapper })
+      writes.length = 0
+      type(result, 'a'); type(result, 'ab'); type(result, 'abc'); pause()
+      expect(new Set(writes.filter(w => w !== ''))).toEqual(new Set(['?search=abc']))
+    })
+
+    it('removes search= when the box is cleared', () => {
+      const { result } = renderHook(useHarness, { wrapper: at('/bills?search=water&status=Introduced') })
+      type(result, ''); pause()
+      expect(result.current.urlSearch).toBe('?status=Introduced')
+    })
+
+    it('fills the box from search= on load', () => {
+      const { result } = renderHook(useHarness, { wrapper: at('/bills?search=water+rights') })
+      expect(result.current.search).toBe('water rights')
+      expect(result.current.filter.search).toBe('water rights')
+      expect(result.current.urlSearch).toBe('?search=water+rights')
+    })
+
+    it('keeps the search in the URL beside the other filters, in the shared key order', () => {
+      const { result } = renderHook(useHarness, { wrapper })
+      act(() => result.current.setStatus(['Introduced']))
+      type(result, 'water'); pause()
+      expect(result.current.urlSearch).toBe(`?${serializeBillFilter(result.current.filter)}`)
+    })
+
+    it('round-trips special characters and encoding', () => {
+      const text = 'a&b=c #1 100% ü "q" +x'
+      const { result } = renderHook(useHarness, { wrapper })
+      type(result, text); pause()
+      expect(new URLSearchParams(result.current.urlSearch).get('search')).toBe(text)
+      const reload = renderHook(useHarness, { wrapper: at('/bills' + result.current.urlSearch) })
+      expect(reload.result.current.search).toBe(text)
+    })
+
+    it('does not write a whitespace-only search', () => {
+      const { result } = renderHook(useHarness, { wrapper })
+      type(result, '   '); pause()
+      expect(result.current.urlSearch).toBe('')
+      expect(result.current.search).toBe('   ')
+    })
+
+    it('does not write search= for a whitespace-only search read from the URL', () => {
+      const { result } = renderHook(useHarness, { wrapper: at('/bills?search=%20%20&status=Introduced') })
+      expect(result.current.urlSearch).toBe('?status=Introduced')
+    })
+
+    it('a change to another filter inside the pause writes the URL with the search the URL had, then the search follows', () => {
+      const { result } = renderHook(useHarness, { wrapper })
+      type(result, 'water')
+      act(() => result.current.setStatus(['Introduced']))
+      expect(result.current.urlSearch).toBe('?status=Introduced')
+      pause()
+      expect(result.current.urlSearch).toBe('?status=Introduced&search=water')
+    })
+
+    it('back and forward restore the search with the other filters', () => {
+      const { result } = renderHook(() => {
+        const h = useHarness()
+        const nav = useNavigate()
+        return { ...h, nav }
+      }, { wrapper: at('/bills?search=water&status=Introduced') })
+      act(() => result.current.navigate('/bills?search=roads&priority=high'))
+      expect(result.current.search).toBe('roads')
+      expect(result.current.filter.priority).toEqual(['high'])
+      act(() => result.current.nav(-1))
+      expect(result.current.search).toBe('water')
+      expect(result.current.status).toEqual(['Introduced'])
+      expect(result.current.urlSearch).toBe('?status=Introduced&search=water')
+      act(() => result.current.nav(1))
+      expect(result.current.search).toBe('roads')
+      // The restored search does not write the URL again after the pause.
+      pause()
+      expect(result.current.urlSearch).toBe('?priority=high&search=roads')
+    })
+
+    it('a pending keystroke does not overwrite an edit to the URL that arrives in the pause', () => {
+      const { result } = renderHook(useHarness, { wrapper })
+      type(result, 'water')
+      act(() => result.current.navigate('/bills?search=roads'))
+      pause()
+      expect(result.current.search).toBe('roads')
+      expect(result.current.urlSearch).toBe('?search=roads')
+    })
+
+    it('applying a saved view with a search fills the box and writes it at once', () => {
+      const { result } = renderHook(useHarness, { wrapper })
+      act(() => result.current.applyView({ id: 'v1', slug: 'inbox', query: 'status=Introduced&search=water+rights' }))
+      expect(result.current.search).toBe('water rights')
+      expect(result.current.filter.status).toEqual(['Introduced'])
+      expect(result.current.urlSearch).toBe('?view=inbox')
+    })
+
+    it('applying a saved view without a search clears the previous search from the box and the URL', () => {
+      const { result } = renderHook(useHarness, { wrapper: at('/bills?search=water') })
+      act(() => result.current.applyView({ id: 'v1', slug: 'inbox', query: 'status=Introduced' }))
+      expect(result.current.search).toBe('')
+      expect(result.current.urlSearch).toBe('?view=inbox')
+      pause()
+      expect(result.current.urlSearch).toBe('?view=inbox')
+    })
+
+    it('applying a view cancels a search still pending from typing', () => {
+      const { result } = renderHook(useHarness, { wrapper })
+      type(result, 'water')
+      act(() => result.current.applyView({ id: 'v1', slug: 'inbox', query: 'status=Introduced' }))
+      pause()
+      expect(result.current.search).toBe('')
+      expect(result.current.urlSearch).toBe('?view=inbox')
+    })
+
+    it('keeps the short ?view= form while a typed search matches the view, and drops it once the search differs', () => {
+      const { result } = renderHook(useHarness, { wrapper })
+      act(() => result.current.applyView({ id: 'v1', slug: 'inbox', query: 'status=Introduced&search=water' }))
+      expect(result.current.urlSearch).toBe('?view=inbox')
+      type(result, 'roads'); pause()
+      expect(result.current.urlSearch).toBe('?status=Introduced&search=roads')
+    })
+
+    it('Reset clears the box and the URL at once', () => {
+      const { result } = renderHook(useHarness, { wrapper: at('/bills?search=water&status=Introduced') })
+      act(() => result.current.handleResetFilters())
+      expect(result.current.search).toBe('')
+      expect(result.current.urlSearch).toBe('')
+    })
+
+    it('Reset cancels a search still pending from typing', () => {
+      const { result } = renderHook(useHarness, { wrapper })
+      type(result, 'water')
+      act(() => result.current.handleResetFilters())
+      pause()
+      expect(result.current.urlSearch).toBe('')
+    })
+
+    it('writes nothing after the pause when the hook unmounts with a keystroke pending', () => {
+      const writes: string[] = []
+      const { result, unmount } = renderHook(() => {
+        const h = useHarness()
+        writes.push(h.urlSearch)
+        return h
+      }, { wrapper })
+      type(result, 'water')
+      const before = writes.length
+      unmount()
+      expect(() => pause()).not.toThrow()
+      expect(vi.getTimerCount()).toBe(0)
+      expect(writes.length).toBe(before)
+      expect(writes.some(w => w.includes('search='))).toBe(false)
+    })
+
+    it('a search counts as an active filter once typed, before it reaches the URL', () => {
+      const { result } = renderHook(useHarness, { wrapper })
+      type(result, 'water')
+      expect(result.current.hasActiveFilters).toBe(true)
     })
   })
 
