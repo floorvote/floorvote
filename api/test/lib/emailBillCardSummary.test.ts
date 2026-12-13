@@ -5,8 +5,8 @@
  */
 import { describe, it, expect } from 'vitest'
 import { renderBillCardOpen } from '../../src/lib/emailBillCard'
-import { renderMentionEmail, type MentionEmailInput } from '../../src/lib/mentions'
-import { renderReplyEmail } from '../../src/lib/replies'
+import { renderMentionEmail, type MentionEmailInput } from '../../src/discussion/mentions'
+import { renderReplyEmail } from '../../src/discussion/replies'
 import { renderDigestEmail } from '../../src/lib/digestEmail'
 import { buildBillCardModel, type BillCardModel } from '../../../shared/billCardModel'
 

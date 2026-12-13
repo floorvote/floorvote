@@ -2,27 +2,27 @@ import { Hono } from 'hono'
 import { getDb } from '../db/client'
 import {
   users, bills, billTexts,
-  memberVotes, officialPositions, comments, commentReactions, commentAttachments, notes,
+  officialPositions, notes,
   feedEvents, publicReports, associationConfig,
   customFieldDefinitions, billCustomFieldValues,
   calendarEvents, calendarEventBills,
 } from '../db/schema'
-import { gt, and, inArray, sql, type SQL } from 'drizzle-orm'
+import { gt, and, inArray, notInArray, sql, type SQL } from 'drizzle-orm'
 import { centralFetch } from '../lib/centralFetch'
 import { HANDLE_PREFIXES, legacyHandle, parseHandle } from '../../../shared/billHandle'
 import { EXPORT_TABLES, type ExportTable } from '../../../shared/exportTables'
 import { loadSuppressedSubjectStates, isSubjectsSuppressedForState } from '../lib/billSubjects'
 import type { AppEnv } from '../types'
+import {
+  discussedBillIdsForExport, exportDiscussionPage, hiddenFeedTypes, isDiscussionExportTable, type DiscussionEnv, type DiscussionExportTable,
+} from '../discussion'
 
+// The discussion tables are exported by the discussion module (exportDiscussionPage), which owns them.
 const tableMap = {
   users,
   bills,
   billTexts,
-  memberVotes,
   officialPositions,
-  comments,
-  commentReactions,
-  commentAttachments,
   notes,
   feedEvents,
   publicReports,
@@ -36,7 +36,7 @@ const tableMap = {
 // Compile-time guarantee that the route's tableMap covers exactly the shared
 // export list — keeps frontend and backend from drifting (the cause of the
 // "Unknown table name" bug). A backend test also asserts this at runtime.
-const _exhaustive: Record<ExportTable, unknown> = tableMap
+const _exhaustive: Record<ExportTable, unknown> = { ...tableMap, ...({} as Record<DiscussionExportTable, unknown>) }
 void _exhaustive
 
 type TableName = keyof typeof tableMap
@@ -50,16 +50,15 @@ const SAFE_USER_COLUMNS = ['id', 'email', 'name', 'role', 'title', 'invitedBy', 
 // or has engaged with. (match_type alone is insufficient — a bill can be
 // demoted to a null match_type by a keyword resync yet keep its AI summary or
 // engagement.) Applied to the `bills` and `billTexts` dumps and the /rich path.
-const MEANINGFUL_BILLS = sql`(
+const meaningfulBills = (env: DiscussionEnv) => sql`(
   ${bills.matchType} IS NOT NULL
   OR ${bills.aiProcessedAt} IS NOT NULL
   OR ${bills.priority} IS NOT NULL
   OR ${bills.id} IN (
-    SELECT bill_id FROM member_votes
-    UNION SELECT bill_id FROM official_positions
-    UNION SELECT bill_id FROM comments
+    SELECT bill_id FROM official_positions
     UNION SELECT bill_id FROM notes
   )
+  OR ${bills.id} IN ${discussedBillIdsForExport(env)}
 )`
 
 // association_config is a key/value grab-bag that also holds internal caches
@@ -78,10 +77,15 @@ const EXPORT_CONFIG_KEYS = [
 // Per-table base filter applied in addition to cursor pagination. Only the
 // bill-bearing tables and association_config are scoped; engagement/feed/custom-
 // field tables only ever reference meaningful bills, so they're dumped whole.
-function baseFilter(tableName: TableName): SQL | undefined {
-  if (tableName === 'bills') return MEANINGFUL_BILLS
-  if (tableName === 'billTexts') return sql`${billTexts.billId} IN (SELECT id FROM bills WHERE ${MEANINGFUL_BILLS})`
+function baseFilter(env: DiscussionEnv, tableName: TableName): SQL | undefined {
+  if (tableName === 'bills') return meaningfulBills(env)
+  if (tableName === 'billTexts') return sql`${billTexts.billId} IN (SELECT id FROM bills WHERE ${meaningfulBills(env)})`
   if (tableName === 'associationConfig') return inArray(associationConfig.key, [...EXPORT_CONFIG_KEYS])
+  // With discussion off, a comment's event (which holds its preview) is left out like the comment (#1172).
+  if (tableName === 'feedEvents') {
+    const hidden = hiddenFeedTypes(env)
+    return hidden.length > 0 ? notInArray(feedEvents.type, hidden) : undefined
+  }
   return undefined
 }
 
@@ -137,8 +141,8 @@ exportApiRouter.get('/rich', async (c) => {
   // restricting here avoids pulling rich data for monitored bills.
   const isCentralBill = sql`(${sql.join(HANDLE_PREFIXES.map(prefix => sql`${bills.externalId} LIKE ${`${prefix}%`}`), sql` OR `)})`
   const where = cursor
-    ? sql`${isCentralBill} AND ${MEANINGFUL_BILLS} AND ${bills.id} > ${cursor}`
-    : sql`${isCentralBill} AND ${MEANINGFUL_BILLS}`
+    ? sql`${isCentralBill} AND ${meaningfulBills(c.env)} AND ${bills.id} > ${cursor}`
+    : sql`${isCentralBill} AND ${meaningfulBills(c.env)}`
 
   let billRows = await db
     .select({ id: bills.id, externalId: bills.externalId, billNumber: bills.billNumber })
@@ -208,14 +212,6 @@ exportApiRouter.get('/rich', async (c) => {
 exportApiRouter.get('/:table', async (c) => {
   const tableName = c.req.param('table') as string
 
-  if (!(tableName in tableMap)) {
-    return c.json({ error: 'Unknown table name' }, 400)
-  }
-
-  const name = tableName as TableName
-  const table = tableMap[name]
-  const { orderBy, cursorOf } = getCursorSpec(name)
-
   const cursor = c.req.query('cursor')
   const limitParam = c.req.query('limit')
   let limit = limitParam ? parseInt(limitParam, 10) : 500
@@ -224,8 +220,19 @@ exportApiRouter.get('/:table', async (c) => {
 
   const db = getDb(c.env.DB)
 
+  if (isDiscussionExportTable(tableName)) {
+    return c.json({ table: tableName, ...await exportDiscussionPage(c.env, db, tableName, cursor, limit) })
+  }
+  if (!(tableName in tableMap)) {
+    return c.json({ error: 'Unknown table name' }, 400)
+  }
+
+  const name = tableName as TableName
+  const table = tableMap[name]
+  const { orderBy, cursorOf } = getCursorSpec(name)
+
   const conditions: SQL[] = []
-  const base = baseFilter(name)
+  const base = baseFilter(c.env, name)
   if (base) conditions.push(base)
   if (cursor) conditions.push(gt(orderBy, cursor))
   const whereClause = conditions.length ? and(...conditions) : undefined

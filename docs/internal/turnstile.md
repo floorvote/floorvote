@@ -51,7 +51,7 @@ in a rolling day, counted from `email_change_requested` rows. The confirmation
 page's status and confirm calls have their own per-IP keys
 (`email-change-status:<ip>`, `email-change-confirm:<ip>`).
 
-The unauthenticated one-click mute (`POST /api/mute-link`, `api/src/routes/muteLink.ts`)
+The unauthenticated one-click mute (`POST /api/mute-link`, `api/src/discussion/routes/muteLink.ts`)
 has its own binding, `MUTE_LINK_RATE_LIMITER` (**120 requests / 60s per client IP**),
 under `mute-link:<ip>`. Gmail and Yahoo send RFC 8058 one-click POSTs from their own
 servers, so many members' mutes arrive from a few IPs and would trip login's 10 a

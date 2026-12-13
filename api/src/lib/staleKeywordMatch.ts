@@ -5,7 +5,8 @@
 // central's `matchType: null`), so the two can't drift.
 
 import { and, eq, isNotNull, sql, type SQL } from 'drizzle-orm'
-import { bills, memberVotes, officialPositions, comments, notes } from '../db/schema'
+import { bills, officialPositions, notes } from '../db/schema'
+import { billHasDiscussion } from '../discussion'
 import { centralFetch } from './centralFetch'
 import { errorText } from '../../../shared/errorText'
 import type { AppDb, Env } from '../types'
@@ -17,9 +18,8 @@ import type { AppDb, Env } from '../types'
  */
 function engagementCondition(): SQL {
   return sql`(
-    EXISTS (SELECT 1 FROM ${memberVotes} WHERE ${memberVotes.billId} = ${bills.id})
+    ${billHasDiscussion(bills.id)}
     OR EXISTS (SELECT 1 FROM ${officialPositions} WHERE ${officialPositions.billId} = ${bills.id})
-    OR EXISTS (SELECT 1 FROM ${comments} WHERE ${comments.billId} = ${bills.id} AND ${comments.deletedAt} IS NULL)
     OR EXISTS (SELECT 1 FROM ${notes} WHERE ${notes.billId} = ${bills.id} AND ${notes.content} <> '')
   )`
 }

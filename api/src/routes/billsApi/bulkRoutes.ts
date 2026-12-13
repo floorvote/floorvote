@@ -82,7 +82,7 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
       // Same cap and message as GET /bills, checked before any write.
       const capError = subjectCapError(f!)
       if (capError) return c.json(capError, 400)
-      const filter = await buildBillsFilter(db, f!, {
+      const filter = await buildBillsFilter(db, f!, { env: c.env,
         userId: currentUser.id,
         newMatchMinRelevance: f!.newMatches ? await getNewMatchMinRelevance(db) : 0,
       })
@@ -366,7 +366,7 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
       // Same cap and message as GET /bills, checked before any write.
       const capError = subjectCapError(f!)
       if (capError) return c.json(capError, 400)
-      const filter = await buildBillsFilter(db, f!, { userId: currentUser.id, newMatchMinRelevance: f!.newMatches ? min : 0 })
+      const filter = await buildBillsFilter(db, f!, { env: c.env, userId: currentUser.id, newMatchMinRelevance: f!.newMatches ? min : 0 })
       // One bill per group, named by its key bill: a group is dismissed as one. One statement, so the
       // groups the filter names (every group on a broad filter) never travel as a parameter.
       toDismiss = await newMatchGroupKeys(db, filter(billsAs('m')), min)
@@ -424,13 +424,13 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
       if (!f.drafts) return c.json({ error: 'A filter must have the Drafts filter on to delete drafts.' }, 400)
       const capError = subjectCapError(f)
       if (capError) return c.json(capError, 400)
-      const filter = await buildBillsFilter(db, f, {
+      const filter = await buildBillsFilter(db, f, { env: c.env,
         userId: c.get('user').id,
         newMatchMinRelevance: f.newMatches ? await getNewMatchMinRelevance(db) : 0,
       })
       // The Drafts filter is on, so every bill it matches is a draft; the condition says so again here.
       const filterSql = and(filter(billsAs('m')), sql`m.is_draft = 1`)!
-      const result = await previewDraftDelete(db, filterSql)
+      const result = await previewDraftDelete(c.env, db, filterSql)
       if (result.drafts > 1000) {
         // The preview reads one past the cap, so the count for the message is read only when refusing.
         const rows = await db.all(sql`SELECT COUNT(*) AS n FROM bills m WHERE ${filterSql}`) as { n: number }[]
@@ -449,7 +449,7 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
       return c.json({ error: `Too many bills (${raw.length}). Select 1,000 or fewer.` }, 400)
     }
     const ids = [...new Set(raw)]
-    if (preview) return c.json(await previewDraftDelete(db, sql`m.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`))
+    if (preview) return c.json(await previewDraftDelete(c.env, db, sql`m.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`))
 
     const deleted: string[] = []
     const skipped: Array<{ id: string; reason: DraftSkipReason }> = []
@@ -485,7 +485,7 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
       if (capError) return c.json(capError, 400)
       // This is the read that pre-populates the bulk-edit form's initial values, and it must agree with
       // the write that follows it.
-      const filter = await buildBillsFilter(db, f, {
+      const filter = await buildBillsFilter(db, f, { env: c.env,
         userId: currentUser.id,
         newMatchMinRelevance: f.newMatches ? await getNewMatchMinRelevance(db) : 0,
       })

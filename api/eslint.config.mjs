@@ -1,5 +1,6 @@
 import tsPlugin from '@typescript-eslint/eslint-plugin'
 import tsParser from '@typescript-eslint/parser'
+import { discussionBoundary } from './eslint-discussion-boundary.mjs'
 
 // Type-aware lint for the tenant Worker. Focused on the Workers-specific
 // hazards that tsc does not catch — chiefly floating promises (dropped errors
@@ -18,5 +19,11 @@ export default [
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
     },
+  },
+  // The discussion boundary: comments and member votes are reached only through src/discussion/index.ts (#1172).
+  {
+    files: ['src/**/*.ts'],
+    plugins: { local: { rules: { 'discussion-boundary': discussionBoundary } } },
+    rules: { 'local/discussion-boundary': 'error' },
   },
 ]

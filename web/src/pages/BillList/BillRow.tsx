@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useDiscussionOn } from '../../hooks/useDiscussionOn'
 import { decodeStatus } from '../../lib/legislativeStatus'
 import { Fold } from '../../components/Fold'
 import { SummaryFold } from '../../components/SummaryFold'
@@ -172,6 +173,8 @@ export const BillRow = memo(function BillRow({
   const [chipTooltipPos, setChipTooltipPos] = useState<{ x: number; y: number } | null>(null)
   const { support, oppose, neutral } = bill.voteCounts
   const totalVotes = support + oppose + neutral
+  // No vote bars while the operator has comments and member votes off (#1172).
+  const discussionOn = useDiscussionOn()
 
   // An un-triaged keyword match is an amber state of the priority dropdown: an
   // admin picks a priority or Dismiss from it, a member sees the same state
@@ -477,12 +480,12 @@ export const BillRow = memo(function BillRow({
               : <span style={{ fontSize: fontSize.sm, color: color.borderStrong }}>— Not set</span>
           }
         </div>
-        <div>
+        {discussionOn && <div>
           <span style={{ ...SECTION_LABEL, display: 'block', marginBottom: 4 }}>Member votes</span>
           <MiniBar count={support} total={totalVotes} barColor={color.voteSupport} label="Support" isActive={bill.myVote === 'support'} onVote={onVote ? () => onVote(bill.id, 'support') : undefined} />
           <MiniBar count={neutral} total={totalVotes} barColor={color.textMuted} label="Neutral" isActive={bill.myVote === 'neutral'} onVote={onVote ? () => onVote(bill.id, 'neutral') : undefined} />
           <MiniBar count={oppose} total={totalVotes} barColor={color.textErrorRed} label="Oppose" isActive={bill.myVote === 'oppose'} onVote={onVote ? () => onVote(bill.id, 'oppose') : undefined} />
-        </div>
+        </div>}
         {(bill.commentCount > 0 || bill.hasNote) && (
           <div style={{ display: 'flex', alignItems: 'center', marginTop: 6 }}>
             {bill.commentCount > 0 && (

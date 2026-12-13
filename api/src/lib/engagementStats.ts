@@ -1,6 +1,7 @@
 import { sql, isNotNull, isNull, and, gt, ne, or, like, notInArray } from 'drizzle-orm'
 import type { getDb } from '../db/client'
 import * as schema from '../db/schema'
+import { discussedBillIdTerms, discussionTotals, type DiscussionEnv } from '../discussion'
 import { countStalledAiBills, oldestStalledAiAttemptedAt } from './healStalledAi'
 
 type DB = ReturnType<typeof getDb>
@@ -44,7 +45,7 @@ function hoursSince(oldest: string | null, now: Date): number {
   return Math.max(0, Math.floor((now.getTime() - oldestMs) / HOUR_MS))
 }
 
-export async function computeEngagementStats(db: DB): Promise<EngagementStats> {
+export async function computeEngagementStats(env: DiscussionEnv, db: DB): Promise<EngagementStats> {
   const sevenDaysAgo = new Date(Date.now() - 7 * DAY_MS).toISOString()
   const thirtyDaysAgo = new Date(Date.now() - 30 * DAY_MS).toISOString()
 
@@ -52,9 +53,7 @@ export async function computeEngagementStats(db: DB): Promise<EngagementStats> {
     totalMembersRow,
     active7Row,
     active30Row,
-    votesRow,
-    commentsRow,
-    reactionsRow,
+    discussion,
     positionsRow,
     notesRow,
     customValuesRow,
@@ -74,12 +73,7 @@ export async function computeEngagementStats(db: DB): Promise<EngagementStats> {
       .from(schema.userSessions)
       .where(gt(schema.userSessions.lastActive, thirtyDaysAgo))
       .get(),
-    db.select({ n: sql<number>`COUNT(*)` }).from(schema.memberVotes).get(),
-    db.select({ n: sql<number>`COUNT(*)` })
-      .from(schema.comments)
-      .where(isNull(schema.comments.deletedAt))
-      .get(),
-    db.select({ n: sql<number>`COUNT(*)` }).from(schema.commentReactions).get(),
+    discussionTotals(env, db),
     db.select({ n: sql<number>`COUNT(*)` }).from(schema.officialPositions).get(),
     db.select({ n: sql<number>`COUNT(*)` })
       .from(schema.notes)
@@ -90,10 +84,7 @@ export async function computeEngagementStats(db: DB): Promise<EngagementStats> {
       .where(and(isNotNull(schema.billCustomFieldValues.value), ne(schema.billCustomFieldValues.value, '')))
       .get(),
     db.get<{ n: number }>(sql`SELECT COUNT(*) AS n FROM (
-      SELECT bill_id FROM member_votes
-      UNION
-      SELECT bill_id FROM comments WHERE deleted_at IS NULL
-      UNION
+      ${discussedBillIdTerms(env)}
       SELECT bill_id FROM official_positions
     )`),
     db.select({ n: sql<number>`COUNT(*)` })
@@ -113,9 +104,9 @@ export async function computeEngagementStats(db: DB): Promise<EngagementStats> {
     total_members: Number(totalMembersRow?.n ?? 0),
     active_members_7d: Number(active7Row?.n ?? 0),
     active_members_30d: Number(active30Row?.n ?? 0),
-    votes_cast: Number(votesRow?.n ?? 0),
-    comments_written: Number(commentsRow?.n ?? 0),
-    comment_reactions: Number(reactionsRow?.n ?? 0),
+    votes_cast: discussion.votes,
+    comments_written: discussion.comments,
+    comment_reactions: discussion.reactions,
     positions_set: Number(positionsRow?.n ?? 0),
     notes_created: Number(notesRow?.n ?? 0),
     custom_field_values: Number(customValuesRow?.n ?? 0),
@@ -160,6 +151,7 @@ export function normalizeExcludeDomains(domains: string[] | undefined | null): s
  * so a large exclusion set can't blow D1's bound-parameter limit.
  */
 export async function computeExcludedEngagementStats(
+  env: DiscussionEnv,
   db: DB,
   rawDomains: string[] | undefined | null,
 ): Promise<ExcludedEngagementStats | null> {
@@ -178,27 +170,22 @@ export async function computeExcludedEngagementStats(
   )
   const excludedUserIds = db.select({ id: schema.users.id }).from(schema.users).where(emailMatchesExcluded)
 
-  const [members, active7, active30, votes, comments, reactions] = await Promise.all([
+  const [members, active7, active30, discussion] = await Promise.all([
     db.select({ n: sql<number>`COUNT(*)` }).from(schema.users)
       .where(notInArray(schema.users.id, excludedUserIds)).get(),
     db.select({ n: sql<number>`COUNT(DISTINCT ${schema.userSessions.userId})` }).from(schema.userSessions)
       .where(and(gt(schema.userSessions.lastActive, sevenDaysAgo), notInArray(schema.userSessions.userId, excludedUserIds))).get(),
     db.select({ n: sql<number>`COUNT(DISTINCT ${schema.userSessions.userId})` }).from(schema.userSessions)
       .where(and(gt(schema.userSessions.lastActive, thirtyDaysAgo), notInArray(schema.userSessions.userId, excludedUserIds))).get(),
-    db.select({ n: sql<number>`COUNT(*)` }).from(schema.memberVotes)
-      .where(notInArray(schema.memberVotes.userId, excludedUserIds)).get(),
-    db.select({ n: sql<number>`COUNT(*)` }).from(schema.comments)
-      .where(and(isNull(schema.comments.deletedAt), notInArray(schema.comments.userId, excludedUserIds))).get(),
-    db.select({ n: sql<number>`COUNT(*)` }).from(schema.commentReactions)
-      .where(notInArray(schema.commentReactions.userId, excludedUserIds)).get(),
+    discussionTotals(env, db, excludedUserIds),
   ])
 
   return {
     total_members: Number(members?.n ?? 0),
     active_members_7d: Number(active7?.n ?? 0),
     active_members_30d: Number(active30?.n ?? 0),
-    votes_cast: Number(votes?.n ?? 0),
-    comments_written: Number(comments?.n ?? 0),
-    comment_reactions: Number(reactions?.n ?? 0),
+    votes_cast: discussion.votes,
+    comments_written: discussion.comments,
+    comment_reactions: discussion.reactions,
   }
 }

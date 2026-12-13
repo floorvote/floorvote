@@ -15,7 +15,7 @@ import { loadSuppressedSubjectStates, isSubjectsSuppressedForState, encodeSubjec
 import { loadTaxonomyTagNameSet } from '../../lib/taxonomy'
 import { newMatchWhere } from '../../lib/newMatch'
 import { holdsGroupPriority, holdsGroupValue } from '../../lib/teamFields'
-import { loadVotedInGroups } from '../../lib/companionGroups'
+import { discussionOn, loadVotedInGroups, type DiscussionEnv } from '../../discussion'
 
 /**
  * The API's table of filters: one entry for each filter the shared bill filter names (`shared/billFilter.ts`),
@@ -75,6 +75,8 @@ type Counts = Record<string, number>
  */
 export type FacetContext = {
   db: AppDb
+  /** The instance's env, for the discussion setting the vote and comment scopes honor (#1172). */
+  env: DiscussionEnv
   userId: string
   isAdmin: boolean
   /** How the bill facts combine, the filter's `match`. */
@@ -429,11 +431,12 @@ export const FILTER_TABLE: FilterTable = {
     },
   },
   // A member's votes are the group's: unvoted means no vote on any bill in it. One JSON parameter of the bills to leave out.
+  // With member votes off (#1172) the scope narrows nothing and counts no bills.
   unvoted: {
     kind: 'scope',
-    condition: async (on, ctx) => on ? unvotedCondition(await loadVotedInGroups(ctx.db, ctx.userId)) : undefined,
-    facet: currentCount('unvotedCount', async fc =>
-      countGroups(fc.db, both(fc.currentOnM, unvotedCondition(await loadVotedInGroups(fc.db, fc.userId))(m)))),
+    condition: async (on, ctx) => on && discussionOn(ctx.env) ? unvotedCondition(await loadVotedInGroups(ctx.env, ctx.db, ctx.userId)) : undefined,
+    facet: currentCount('unvotedCount', async fc => !discussionOn(fc.env) ? 0 :
+      countGroups(fc.db, both(fc.currentOnM, unvotedCondition(await loadVotedInGroups(fc.env, fc.db, fc.userId))(m)))),
   },
   newMatches: {
     kind: 'scope',
@@ -452,7 +455,7 @@ export const FILTER_TABLE: FilterTable = {
     condition: async (on, ctx) => {
       if (!on) return undefined
       // A member's engagement is with the group, as unvoted's votes are: a group is mine when any bill of it is.
-      const myIds = ctx.myBillIds ?? await loadMyBillsInGroups(ctx.db, ctx.userId)
+      const myIds = ctx.myBillIds ?? await loadMyBillsInGroups(ctx.env, ctx.db, ctx.userId)
       // Scope, not a bill fact: an empty set means no rows regardless of the group operator.
       return myIds.length === 0 ? NO_MATCH : myBillsCondition(myIds)
     },
@@ -731,7 +734,7 @@ export async function buildBillsFilter(db: AppDb, f: BillFilter, ctx: BillFilter
 // ── The facets, built from the table ───────────────────────────────────
 
 /** What a facets request needs to build its counts. */
-export type FacetRequest = Pick<FacetContext, 'db' | 'userId' | 'isAdmin' | 'hasDrafts' | 'newMatchMinRelevance' | 'mine' | 'suppressedSubjectStates'> & {
+export type FacetRequest = Pick<FacetContext, 'db' | 'env' | 'userId' | 'isAdmin' | 'hasDrafts' | 'newMatchMinRelevance' | 'mine' | 'suppressedSubjectStates'> & {
   parts: FilterParts
   /** The facets the request counts (`countFacets`): when one is summed from the cube, the totals are summed from it too. */
   selected?: FacetSelection
@@ -838,7 +841,7 @@ export function makeFacetContext(req: FacetRequest): FacetContext {
   }
 
   return {
-    db, userId: req.userId, isAdmin: req.isAdmin, match: parts.match, committeeScope: parts.committeeScope, committeesPicked: parts.committeesPicked, hasDrafts: req.hasDrafts, newMatchMinRelevance: req.newMatchMinRelevance,
+    db, env: req.env, userId: req.userId, isAdmin: req.isAdmin, match: parts.match, committeeScope: parts.committeeScope, committeesPicked: parts.committeesPicked, hasDrafts: req.hasDrafts, newMatchMinRelevance: req.newMatchMinRelevance,
     mine: req.mine, suppressedSubjectStates: req.suppressedSubjectStates,
     factKeys: parts.facts.map(f => f.key), currentOnM, counting, groupsMeeting, cube,
     shift: async counts => {

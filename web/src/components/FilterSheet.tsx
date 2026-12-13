@@ -39,6 +39,8 @@ interface FilterSheetProps {
   newMatchesCount?: number
   unvoted: boolean
   unvotedCount?: number
+  /** Whether Not yet voted is offered: false while the instance's comments and member votes are off (#1172). */
+  showUnvoted?: boolean
   drafts: boolean
   draftCount?: number
   /** Whether the tenant has any draft bill at all, unfiltered — same value
@@ -283,7 +285,7 @@ function useDrilldownFocus(dimension: DimensionKey | null, isOpen: boolean) {
 export function FilterSheet({
   isOpen, onClose,
   status, stage, priority, position, tag, subject, year, state, minRelevance, myBills, search = '',
-  isAdmin, newMatches, newMatchesCount, unvoted, unvotedCount, drafts, draftCount, hasDrafts, uniqueStates, isMultiState,
+  isAdmin, newMatches, newMatchesCount, unvoted, unvotedCount, showUnvoted = true, drafts, draftCount, hasDrafts, uniqueStates, isMultiState,
   match, onMatchChange,
   statusOptions, stageOptions, statusGroups, priorityOptions, positionOptions, tagOptions, subjectGroups, yearOptions, totalYearCount, stateOptions,
   committee = [], committeeScope = 'any', committeeGroups = [], onCommitteeChange = () => {}, onCommitteeScopeChange = () => {},
@@ -525,20 +527,22 @@ export function FilterSheet({
                 </div>
               )}
 
-              {/* Not yet voted — always visible, same as My bills (see
+              {/* Not yet voted — visible unless the instance's member votes are off (see
                   lib/filterDimensions.ts). This is the mobile drill-down
                   sheet's only affordance for the state: it's reachable here
                   even though it has no dedicated mobile control anywhere
                   else, unlike the desktop toolbar's FilterToggle cluster. */}
-              <div style={{ marginBottom: 20 }}>
-                <SectionLabel title={filterDimensionLabel('unvoted')} />
-                <SheetChip
-                  label={filterDimensionLabel('unvoted')}
-                  active={unvoted}
-                  count={unvotedCount ?? 0}
-                  onClick={() => onUnvotedChange(!unvoted)}
-                />
-              </div>
+              {showUnvoted && (
+                <div style={{ marginBottom: 20 }}>
+                  <SectionLabel title={filterDimensionLabel('unvoted')} />
+                  <SheetChip
+                    label={filterDimensionLabel('unvoted')}
+                    active={unvoted}
+                    count={unvotedCount ?? 0}
+                    onClick={() => onUnvotedChange(!unvoted)}
+                  />
+                </div>
+              )}
 
               {/* Drafts — hidden only when the tenant has no drafts at all,
                   never because the active filters exclude them (see

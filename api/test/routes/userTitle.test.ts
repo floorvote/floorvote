@@ -4,7 +4,7 @@ import { getTableColumns } from 'drizzle-orm'
 import { clearDb, stubFetch, seedUser, seedSession, seedBill, seedComment, seedRole, seedUserRole } from '../helpers'
 import { getDb } from '../../src/db/client'
 import { commentReactions, feedEvents, users } from '../../src/db/schema'
-import { writeNotifications } from '../../src/lib/notifications'
+import { writeNotifications } from '../../src/discussion/notifications'
 
 // A member's line under their name is `users.title` and nothing else (#539,
 // #564). Migration 0105 renamed it in two steps and kept `subtitle` for one

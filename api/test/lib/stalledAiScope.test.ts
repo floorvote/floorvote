@@ -33,7 +33,7 @@ describe('stalled AI count is scoped to bills the instance tracks or pulls in', 
     const db = getDb(env.DB)
     expect(await countStalledAiBills(db, NOW)).toBe(0)
     expect(await oldestStalledAiAttemptedAt(db, NOW)).toBeNull()
-    const stats = await computeEngagementStats(db)
+    const stats = await computeEngagementStats(env, db)
     expect(stats.bills_ai_stalled).toBe(0)
     expect(stats.bills_ai_stalled_oldest_hours).toBe(0)
   })
@@ -41,7 +41,7 @@ describe('stalled AI count is scoped to bills the instance tracks or pulls in', 
   it('counts a tracked bill and a pulled companion, both stalled', async () => {
     await seedBill('t1', { matchType: 'keyword', groupKey: 't1' })
     await seedBill('t2', { matchType: null, groupKey: 't1' })
-    const stats = await computeEngagementStats(getDb(env.DB))
+    const stats = await computeEngagementStats(env, getDb(env.DB))
     expect(stats.bills_ai_stalled).toBe(2)
   })
 

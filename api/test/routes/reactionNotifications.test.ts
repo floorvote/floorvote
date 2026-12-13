@@ -5,7 +5,7 @@ import { app } from '../../src/index'
 import { clearDb, seedUser, seedSession, seedBill, seedComment } from '../helpers'
 import { getDb } from '../../src/db/client'
 import { comments, notifications } from '../../src/db/schema'
-import { writeNotifications } from '../../src/lib/notifications'
+import { writeNotifications } from '../../src/discussion/notifications'
 
 // Reacting to a comment notifies its author, in the app only. One stored row per
 // (comment, reactor, emoji), and the panel gets one collapsed row per comment.

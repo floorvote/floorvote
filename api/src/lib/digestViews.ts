@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { hiddenFeedTypes, type DiscussionEnv } from '../discussion'
 import { bills, feedEvents, savedViews, savedViewSubscriptions, users } from '../db/schema'
 import { billsAs } from '../routes/billsApi/query'
 import { buildBillsFilter } from '../routes/billsApi/filterTable'
@@ -14,6 +15,12 @@ import { errorText } from '../../../shared/errorText'
 
 /** The feed events the digest reports: what happened on a bill. Shared with the priority section. */
 export const DIGEST_CATEGORIES = ['bill_updated', 'hearing_added', 'hearing_changed', 'hearing_cancelled', 'position_set', 'comment_added', 'priority_set']
+
+/** The digest's categories on this instance: with discussion off, no comment events (#1172). */
+export function digestCategories(env: DiscussionEnv): string[] {
+  const hidden: readonly string[] = hiddenFeedTypes(env)
+  return DIGEST_CATEGORIES.filter(t => !hidden.includes(t))
+}
 
 type SubscribedView = { id: string; name: string; slug: string | null; query: string }
 
@@ -47,10 +54,10 @@ export async function loadViewSubscriptions(db: AppDb, userIds: readonly string[
  * and "unvoted" it means.
  */
 async function loadViewNews(
-  db: AppDb, bf: BillFilter, userId: string, since: string, now: string,
+  env: DiscussionEnv, db: AppDb, bf: BillFilter, userId: string, since: string, now: string,
 ): Promise<{ events: DigestEvent[]; newBills: NewMatchDigestItem[] }> {
   const newMatchMinRelevance = bf.newMatches ? await getNewMatchMinRelevance(db) : 0
-  const built = await buildBillsFilter(db, bf, { userId, newMatchMinRelevance })
+  const built = await buildBillsFilter(db, bf, { env, userId, newMatchMinRelevance })
   const filter = built(bills)
   // The list shows a companion group when any bill in it meets the filter, so activity on any member is
   // activity in the view. The filter is held once, in the subquery, to stay clear of D1's bound on parameters.
@@ -70,7 +77,7 @@ async function loadViewNews(
     .leftJoin(users, eq(feedEvents.userId, users.id))
     .where(and(
       groupInView,
-      inArray(feedEvents.type, DIGEST_CATEGORIES as any),
+      inArray(feedEvents.type, digestCategories(env) as any),
       sql`datetime(${feedEvents.createdAt}) > datetime(${since})`,
       sql`datetime(${feedEvents.createdAt}) <= datetime(${now})`,
       eq(feedEvents.suppressed, false),
@@ -103,7 +110,7 @@ async function loadViewNews(
  * same for every member (most are) is read once. One that depends on the member (my bills, unvoted) is read per member.
  */
 export async function buildViewSections(
-  db: AppDb,
+  env: DiscussionEnv, db: AppDb,
   opts: { userIds: readonly string[]; since: string; now: string; shownKeys: (userId: string) => ReadonlySet<string> },
 ): Promise<Map<string, ViewDigestSection[]>> {
   const { views, byUser } = await loadViewSubscriptions(db, opts.userIds)
@@ -122,7 +129,7 @@ export async function buildViewSections(
     // A filter that depends on the member (my bills, unvoted) is read for each, any other once.
     const key = isPerUserListRequest(bf) ? `${view.id}:${userId}` : view.id
     if (!news.has(key)) {
-      news.set(key, loadViewNews(db, bf, userId, opts.since, opts.now).catch(err => {
+      news.set(key, loadViewNews(env, db, bf, userId, opts.since, opts.now).catch(err => {
         console.error(`digest: skipped saved view ${view.id}`, errorText(err), err)
         return null
       }))

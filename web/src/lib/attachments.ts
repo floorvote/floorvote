@@ -1,4 +1,4 @@
-// Comment attachments (#465): the web side of api/src/routes/attachmentsApi.ts.
+// Comment attachments (#465): the web side of api/src/discussion/routes/attachments.ts.
 // An upload streams through the Worker: the file is the request body, so the
 // browser sets Content-Length and the server can refuse before reading a byte.
 import { color } from '../styles/tokens'

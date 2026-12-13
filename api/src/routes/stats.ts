@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { requireAuth } from '../middleware/auth'
 import { getDb } from '../db/client'
-import { users, bills, memberVotes, associationConfig, calendarEvents } from '../db/schema'
+import { users, bills, associationConfig, calendarEvents } from '../db/schema'
 import { count, eq, isNotNull, isNull, and, inArray, sql, gte, lte, or, not } from 'drizzle-orm'
 import type { AppEnv } from '../types'
 import { visibleCalendarEvent } from '../lib/calendarVisibility'
@@ -13,7 +13,7 @@ import { centralFetch } from '../lib/centralFetch'
 import { chunkedForms, normalizeHandle, parseHandle, toHandle } from '../../../shared/billHandle'
 import { loadUpcomingDemoHearings } from '../lib/demoCalendar'
 import { demoToday } from '../lib/demoClock'
-import { myGroupVote } from '../lib/companionGroups'
+import { discussionOn, myGroupVote } from '../discussion'
 import { billsAs } from './billsApi/query'
 import { countGroups } from './billsApi/groupList'
 import { getNewMatchMinRelevance, newMatchWhere } from '../lib/newMatch'
@@ -88,12 +88,15 @@ statsRouter.get('/sidebar', async (c) => {
     // 1. Count priority bills
     db.select({ count: count() }).from(bills).where(isNotNull(bills.priority)).get(),
     // 2. Priority bills user hasn't voted on. A vote on a bill's companion
-    // counts, since a member has one vote on a companion group.
-    db
-      .select({ count: count() })
-      .from(bills)
-      .where(and(isNotNull(bills.priority), sql`${myGroupVote(bills.id, userId)} IS NULL`))
-      .get(),
+    // counts, since a member has one vote on a companion group. None while
+    // member votes are off (#1172).
+    discussionOn(c.env)
+      ? db
+          .select({ count: count() })
+          .from(bills)
+          .where(and(isNotNull(bills.priority), sql`${myGroupVote(c.env, bills.id, userId)} IS NULL`))
+          .get()
+      : Promise.resolve({ count: 0 }),
     // 3. Priority bills with user's vote, ordered high→medium→low
     db
       .select({
@@ -109,7 +112,7 @@ statsRouter.get('/sidebar', async (c) => {
         // For the priority warning (#1209): the session's years, beside whether it is current (below).
         yearStart: bills.yearStart,
         yearEnd: bills.yearEnd,
-        myVote: myGroupVote(bills.id, userId),
+        myVote: myGroupVote(c.env, bills.id, userId),
       })
       .from(bills)
       .where(isNotNull(bills.priority))
@@ -279,7 +282,7 @@ async function fetchUpcomingHearings(
         sessionSlug: bills.sessionSlug,
         isDraft: bills.isDraft,
         // The member's vote on the bill's companion group.
-        myVote: myGroupVote(bills.id, userId),
+        myVote: myGroupVote(c.env, bills.id, userId),
       })
       .from(bills)
       .where(and(inArray(bills.externalId, part), isNotNull(bills.priority)))

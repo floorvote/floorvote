@@ -1,12 +1,20 @@
 import { Hono } from 'hono'
-import { requireAuth } from '../middleware/auth'
-import { getDb } from '../db/client'
-import { listNotifications, markAllRead, markCommentRead, markBillRead } from '../lib/notifications'
-import type { AppEnv } from '../types'
-import { demoNowDb } from '../lib/demoClock'
+import { requireAuth } from '../../middleware/auth'
+import { getDb } from '../../db/client'
+import { listNotifications, markAllRead, markCommentRead, markBillRead } from '../notifications'
+import type { AppEnv } from '../../types'
+import { discussionOn } from '../setting'
+import { requireDiscussion } from './guard'
+import { demoNowDb } from '../../lib/demoClock'
 
 export const notificationsRouter = new Hono<AppEnv>()
 notificationsRouter.use('*', requireAuth)
+// With discussion off there are no notifications to list: an empty list keeps an open tab's poll quiet.
+notificationsRouter.get('/', async (c, next) => {
+  if (!discussionOn(c.env)) return c.json({ unreadCount: 0, notifications: [], mentions: [] })
+  await next()
+})
+notificationsRouter.use('*', requireDiscussion)
 
 notificationsRouter.get('/', async (c) => {
   const result = await listNotifications(getDb(c.env.DB), c.get('user').id)

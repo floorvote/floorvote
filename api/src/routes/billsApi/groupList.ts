@@ -1,7 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm'
-import { bills, billCustomFieldValues, comments, memberVotes, notes, officialPositions, users } from '../../db/schema'
-import { activeUser } from '../../lib/accountDeletion'
-import { rowidOf } from '../../db/rowid'
+import { bills, billCustomFieldValues, notes, officialPositions } from '../../db/schema'
+import { listCommentRows, listVoteRows, type DiscussionEnv } from '../../discussion'
 import { resolveTeamValues, type BillsTable, type GroupTeamValues } from '../../lib/teamFields'
 import { billSlug } from '../../lib/sessionSlug'
 import { filterTagsToTaxonomy } from '../../lib/taxonomy'
@@ -387,6 +386,8 @@ export const compareMembers = compareLead
 type Extra = { kind: string; a: string; b: unknown; c: unknown; d: unknown; e: unknown; f: unknown }
 
 type ViewerContext = {
+  /** The instance's env, for the discussion setting the vote and comment rows honor (#1172). */
+  env: DiscussionEnv
   userId: string
   /** The list's filter, to mark which bills of a group meet it. Undefined when nothing is filtered. */
   filter: BillsFilter | undefined
@@ -421,13 +422,8 @@ export async function loadGroupRows(db: AppDb, groupKeys: readonly string[], ctx
         FROM official_positions WHERE ${officialPositions.billId} IN (SELECT id FROM pb)
       UNION ALL SELECT 'field', ${billCustomFieldValues.billId}, ${billCustomFieldValues.fieldId}, ${billCustomFieldValues.value}, ${billCustomFieldValues.setBy}, ${billCustomFieldValues.updatedAt}, NULL
         FROM bill_custom_field_values WHERE ${billCustomFieldValues.billId} IN (SELECT id FROM pb)
-      UNION ALL SELECT 'vote', ${memberVotes.billId}, ${memberVotes.userId}, ${memberVotes.position}, ${memberVotes.updatedAt}, ${rowidOf(memberVotes)},
-          CASE WHEN users.can_vote = 1 AND ${activeUser} THEN 1 ELSE 0 END
-        FROM member_votes JOIN users ON users.id = ${memberVotes.userId}
-        WHERE ${memberVotes.billId} IN (SELECT id FROM pb) AND ((users.can_vote = 1 AND ${activeUser}) OR ${memberVotes.userId} = ${ctx.userId})
-      UNION ALL SELECT 'comments', ${comments.billId}, COUNT(*), SUM(CASE WHEN ${comments.userId} = ${ctx.userId} THEN 1 ELSE 0 END), NULL, NULL, NULL
-        FROM comments JOIN users ON users.id = ${comments.userId}
-        WHERE ${comments.billId} IN (SELECT id FROM pb) AND ${comments.deletedAt} IS NULL AND ${activeUser} GROUP BY ${comments.billId}
+      ${listVoteRows(ctx.env, ctx.userId)}
+      ${listCommentRows(ctx.env, ctx.userId)}
       UNION ALL SELECT 'note', ${notes.billId}, NULL, NULL, NULL, NULL, NULL
         FROM notes WHERE ${notes.userId} = ${ctx.userId} AND ${notes.content} <> '' AND ${notes.billId} IN (SELECT id FROM pb)`) as Promise<Extra[]>,
   ])

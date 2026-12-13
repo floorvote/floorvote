@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { extractMentions } from '../../src/lib/mentions'
+import { extractMentions } from '../../src/discussion/mentions'
 
 describe('extractMentions', () => {
   it('extracts user mentions', () => {

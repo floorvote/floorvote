@@ -1,8 +1,8 @@
-import { eq, and, or, like, inArray, sql, ne, isNull, isNotNull, SQL } from 'drizzle-orm'
+import { eq, and, or, like, inArray, sql, ne, isNotNull, SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { getDb } from '../../db/client'
 import {
-  bills, memberVotes, comments, notes,
+  bills, notes,
   customFieldDefinitions,
 } from '../../db/schema'
 import {
@@ -16,7 +16,8 @@ import {
   groupHasNoPosition, groupHasNoPriority, heldCustomFieldOf, heldPositionOf,
   holdsGroupPriority, inGroupOfHeld, type BillsTable,
 } from '../../lib/teamFields'
-import { inGroupsOf, loadVotedInGroups } from '../../lib/companionGroups'
+import { inGroupsOf } from '../../lib/companionGroups'
+import { myDiscussedBillIds, type DiscussionEnv } from '../../discussion'
 import { FILTER_ANY, FILTER_NONE, type BillFilter, type SubjectValue } from '../../../../shared/billFilter'
 
 /** A second reference to `bills` in one query, with the table's own columns: `billsAs('m').status` renders `"m"."status"`. */
@@ -263,6 +264,8 @@ export function canOptimize(sort: string, dir: 'asc' | 'desc'): boolean {
  * scopes read, and the values a route reads for the filter.
  */
 export type BillFilterContext = {
+  /** The instance's env, for the discussion setting the vote and comment scopes honor (#1172). */
+  env: DiscussionEnv
   userId: string
   /** The new matches' minimum relevance (`getNewMatchMinRelevance`). Read only when the filter asks for new matches. */
   newMatchMinRelevance: number
@@ -421,13 +424,12 @@ export async function buildCustomFieldFilters(
  * The ids of the bills a member has voted on, noted, or commented on: the "my
  * bills" scope. Shared by the list filter and the facets' own count of it.
  */
-export async function loadMyBillIds(db: ReturnType<typeof getDb>, userId: string): Promise<string[]> {
-  const [voteRows, noteRows, commentRows] = await Promise.all([
-    db.select({ billId: memberVotes.billId }).from(memberVotes).where(eq(memberVotes.userId, userId)).all(),
+export async function loadMyBillIds(env: DiscussionEnv, db: ReturnType<typeof getDb>, userId: string): Promise<string[]> {
+  const [discussed, noteRows] = await Promise.all([
+    myDiscussedBillIds(env, db, userId),
     db.select({ billId: notes.billId }).from(notes).where(and(eq(notes.userId, userId), ne(notes.content, ''))).all(),
-    db.select({ billId: comments.billId }).from(comments).where(and(eq(comments.userId, userId), isNull(comments.deletedAt))).all(),
   ])
-  return [...new Set([...voteRows, ...noteRows, ...commentRows].map(r => r.billId))]
+  return [...new Set([...discussed, ...noteRows.map(r => r.billId)])]
 }
 
 /**
@@ -439,8 +441,8 @@ export async function loadMyBillIds(db: ReturnType<typeof getDb>, userId: string
  * one `IN` over it on a bill's id, with no probe of the bill's group. A bill in
  * no group is just its own.
  */
-export async function loadMyBillsInGroups(db: ReturnType<typeof getDb>, userId: string): Promise<string[]> {
-  const mine = await loadMyBillIds(db, userId)
+export async function loadMyBillsInGroups(env: DiscussionEnv, db: ReturnType<typeof getDb>, userId: string): Promise<string[]> {
+  const mine = await loadMyBillIds(env, db, userId)
   if (mine.length === 0) return mine
   const rows = await db.select({ id: bills.id }).from(bills).where(inGroupsOf(bills.id, mine)).all()
   return rows.map(r => r.id)

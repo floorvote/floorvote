@@ -488,7 +488,7 @@ describe('lake-michigan mention fan-out', () => {
   const spansIn = (html: string) =>
     [...html.matchAll(/data-id="(user|role):([^"]+)"/g)].map(m => ({ sourceType: m[1], sourceId: m[2] }))
   /** Who a mention on `comment` should reach: role membership (or the named user)
-   *  minus the comment's own author, exactly as api/src/lib/mentions.ts resolves it. */
+   *  minus the comment's own author, exactly as api/src/discussion/mentions.ts resolves it. */
   const audience = (span: { sourceType: string; sourceId: string }, authorUserId: string) => {
     const set = span.sourceType === 'role' ? roleMembers(span.sourceId) : new Set([span.sourceId])
     set.delete(authorUserId)
@@ -498,7 +498,7 @@ describe('lake-michigan mention fan-out', () => {
   it('never notifies a comment author of their own comment', () => {
     for (const m of s.mentions) {
       const author = commentsById.get(m.commentId)!.userId
-      // api/src/lib/mentions.ts filters the author out (`rm.userId !== authorUserId`),
+      // api/src/discussion/mentions.ts filters the author out (`rm.userId !== authorUserId`),
       // so the app can never write such a row. A seeded one would show the demo
       // visitor an unread "you were mentioned" pointing at their own comment,
       // because GET /notifications returns every stored notification for them.

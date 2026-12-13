@@ -5,11 +5,11 @@
 // The unique index (migration 0089) is what makes a repeat write a no-op, so a
 // removed reaction that is added back does not notify the author twice. Removing
 // a reaction leaves its notification in place. The panel collapses a comment's
-// rows into one (lib/notifications.ts).
+// rows into one (discussion/notifications.ts).
 import type { getDb } from '../db/client'
 import { writeNotifications } from './notifications'
-import type { DemoEnv } from './demoClock'
-import { demoCreatedAt } from './demoClock'
+import type { DemoEnv } from '../lib/demoClock'
+import { demoCreatedAt } from '../lib/demoClock'
 
 type Db = ReturnType<typeof getDb>
 

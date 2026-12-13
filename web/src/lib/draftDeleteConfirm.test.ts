@@ -7,6 +7,7 @@ const preview = (p: Partial<Omit<DraftDeletePreview, 'engagement'>> & { engageme
   filed: p.filed ?? 0,
   engagedDrafts: p.engagedDrafts ?? 0,
   engagement: { votes: 0, comments: 0, notes: 0, positions: 0, ...p.engagement },
+  ...(p.hiddenDiscussion ? { hiddenDiscussion: true } : {}),
 })
 
 describe('singleDraftDeleteConfirm', () => {
@@ -76,5 +77,16 @@ describe('bulkDraftDeleteConfirm', () => {
     expect(bulkDraftDeleteConfirm(preview({ drafts: 1000, engagedDrafts: 1000, engagement: { votes: 12345 } }))).toBe(
       "Delete 1,000 draft bills? 1,000 of them have your team's work on them: 12,345 votes, which will be deleted too. To keep it, link those drafts to their filed bills instead. This can't be undone.",
     )
+  })
+})
+
+// While the instance's comments and member votes are off (#1172) the preview gives no counts for them, only that
+// some are stored, and the confirm still says the delete takes them.
+describe('a draft whose comments and votes are hidden', () => {
+  it('names stored comments and votes, with no count', () => {
+    expect(singleDraftDeleteConfirm(preview({ engagedDrafts: 1, hiddenDiscussion: true, engagement: { notes: 1 } })))
+      .toBe("Delete this draft bill? Your team's 1 note and stored comments and votes on it will be deleted too. To keep them, link the draft to its filed bill instead. This can't be undone.")
+    expect(singleDraftDeleteConfirm(preview({ engagedDrafts: 1, hiddenDiscussion: true })))
+      .toContain("Your team's stored comments and votes on it will be deleted too. To keep them,")
   })
 })

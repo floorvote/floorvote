@@ -24,6 +24,7 @@ import { useNotifications } from '../context/NotificationsContext'
 import { useFeedUnread } from '../context/FeedUnreadContext'
 import { useDemo } from '../context/DemoContext'
 import { useMultiState } from '../context/ConfigContext'
+import { useDiscussionOn } from '../hooks/useDiscussionOn'
 import { NotificationsSlideOver } from './NotificationsSlideOver'
 import type { PopPanelHandle } from './ui/PopPanel'
 import { PinnedShadow } from './ui/PinnedShadow'
@@ -70,6 +71,9 @@ export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
   const [liveMessage, setLiveMessage] = useState('')
   const [members, setMembers] = useState<Member[] | null>(null)
   const { unreadCount } = useNotifications()
+  // Comments and member votes, unless the operator turned them off (#1172). Off, no bell and no vote buttons.
+  const discussionOn = useDiscussionOn()
+  const canVoteHere = user?.canVote === true && discussionOn
   const [showNotifications, setShowNotifications] = useState(false)
   const bellRef = useRef<HTMLButtonElement>(null)
   const notifPanelRef = useRef<PopPanelHandle>(null)
@@ -384,7 +388,8 @@ export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
             </Link>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <button
+            {/* Every notification is about a comment, so no bell while discussion is off (#1172). */}
+            {discussionOn && <button
               ref={bellRef}
               onClick={() => { if (showNotifications) notifPanelRef.current?.close(); else setShowNotifications(true) }}
               aria-label={unreadCount > 0 ? `${unreadCount} unread mention${unreadCount !== 1 ? 's' : ''}` : 'Notifications'}
@@ -414,7 +419,7 @@ export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
-            </button>
+            </button>}
             <button
               className="sidebar-close-btn"
               onClick={onClose}
@@ -684,7 +689,7 @@ export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
                       {sidebarData.priorityBillCount}
                     </button>
                   </HoverTooltip>
-                  {user?.canVote && sidebarData.unvotedPriorityCount > 0 && (
+                  {canVoteHere && sidebarData.unvotedPriorityCount > 0 && (
                     // Same overflow-clipping concern as the chip above — this
                     // one was the reported regression (bubble clipped by the
                     // sidebar's right edge, being the rightmost chip).
@@ -730,7 +735,7 @@ export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
                   {sorted.map(bill => {
                     const voted = bill.myVote !== null
                     return (
-                      <div key={bill.id} style={{ padding: '6px 10px 8px', borderTop: `1px solid ${color.surfaceMuted}`, opacity: user?.canVote && voted ? 0.45 : 1 }}>
+                      <div key={bill.id} style={{ padding: '6px 10px 8px', borderTop: `1px solid ${color.surfaceMuted}`, opacity: canVoteHere && voted ? 0.45 : 1 }}>
                         {/* Badge line + title. The priority control must not be
                             a descendant of the bill Link — a click on it would
                             navigate — and until now it bought that by sitting
@@ -808,7 +813,7 @@ export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
                             </span>
                           </Link>
                         </div>
-                        {user?.canVote && <div style={{ display: 'flex', gap: 4, marginTop: 5 }}>
+                        {canVoteHere && <div style={{ display: 'flex', gap: 4, marginTop: 5 }}>
                           <VoteButton label="Support" pos="support" current={bill.myVote} onClick={() => handleSidebarVote(bill.id, 'support')} />
                           <VoteButton label="Neutral" pos="neutral" current={bill.myVote} onClick={() => handleSidebarVote(bill.id, 'neutral')} />
                           <VoteButton label="Oppose" pos="oppose" current={bill.myVote} onClick={() => handleSidebarVote(bill.id, 'oppose')} />
