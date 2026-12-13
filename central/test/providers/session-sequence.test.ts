@@ -105,6 +105,23 @@ describe('LegiScan session sequence', () => {
     expect(await listedFrom([session(3000, name, 2026)])).toEqual({ [name]: sequence })
   })
 
+  it.each([
+    ['Special Session XII', 12],
+    ['87th Legislature 2nd Called Session', 2],
+    ['2023 Called Session 3', 3],
+  ])('reads "%s" as sequence %i', async (name, sequence) => {
+    expect(await listedFrom([session(3000, name, 2026)])).toEqual({ [name]: sequence })
+  })
+
+  it.each([
+    'Special Session 2021',
+    '2022 Special Session C',
+    '2024 Special Session Civil',
+    '2024 Special Session XXI',
+  ])('reads no ordinal in "%s", so falls to id order', async name => {
+    expect(await listedFrom([session(3001, name, 2026), session(3000, '2026 Special Session', 2026)])).toEqual({ [name]: 2, '2026 Special Session': 1 })
+  })
+
   it('with no ordinal in the name, orders the year\'s specials by session id', async () => {
     expect(await listedFrom([
       session(3002, '2026 Special Session', 2026),

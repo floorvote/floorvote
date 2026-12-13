@@ -11,9 +11,10 @@ const TENS: Record<string, number> = {
 const TENTHS: Record<string, number> = {
   twentieth: 20, thirtieth: 30, fortieth: 40, fiftieth: 50, sixtieth: 60, seventieth: 70, eightieth: 80, ninetieth: 90,
 }
-const ROMAN: Record<string, number> = { I: 1, V: 5, X: 10, L: 50, C: 100 }
+const ROMAN: Record<string, number> = { I: 1, V: 5, X: 10 }
 
-const KIND = '(?:special|extraordinary)'
+// Texas calls its specials "Called Sessions".
+const KIND = '(?:special|extraordinary|called)'
 const WORD = '[a-z]+(?:-[a-z]+)?'
 
 /** "Ninth" is 9, "Twenty-First" is 21; anything else is null. */
@@ -26,6 +27,7 @@ function ordinalWord(word: string): number | null {
   return null
 }
 
+/** I through XX; anything else is null. */
 function roman(numeral: string): number | null {
   let total = 0
   const chars = numeral.toUpperCase()
@@ -35,15 +37,16 @@ function roman(numeral: string): number | null {
     const next = ROMAN[chars[i + 1]] ?? 0
     total += v < next ? -v : v
   }
-  return total > 0 ? total : null
+  return total > 0 && total <= 20 ? total : null
 }
 
 /**
  * The special session's number as its name gives it, or null when the name
- * has none. Only the ordinal right before "Special" or "Extraordinary", or the
- * numeral right after "Special Session", counts, so a legislature's own number
- * ("Fifty-seventh Legislature - Second Special Session") is not read as the
- * special's.
+ * has none. Only the ordinal right before "Special", "Extraordinary", or
+ * "Called", or a numeral right after "Special Session" (one or two digits, or
+ * I through XX), counts, so a legislature's own number ("Fifty-seventh
+ * Legislature - Second Special Session") or a year ("Special Session 2021") is
+ * not read as the special's.
  */
 export function specialOrdinal(name: string): number | null {
   const digits = new RegExp(`\\b(\\d+)(?:st|nd|rd|th)\\s+${KIND}\\b`, 'i').exec(name)
@@ -51,7 +54,7 @@ export function specialOrdinal(name: string): number | null {
   const word = new RegExp(`\\b(${WORD})\\s+${KIND}\\b`, 'i').exec(name)
   const fromWord = word ? ordinalWord(word[1]) : null
   if (fromWord !== null) return fromWord
-  const after = new RegExp(`\\b${KIND}\\s+session\\s+(\\d+|[ivxlc]+)\\b`, 'i').exec(name)
+  const after = new RegExp(`\\b${KIND}\\s+session\\s+(\\d{1,2}|[ivx]+)\\b`, 'i').exec(name)
   if (after) return /^\d+$/.test(after[1]) ? Number(after[1]) : roman(after[1])
   return null
 }

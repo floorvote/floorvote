@@ -213,10 +213,12 @@ Central keeps no session start date, so each session carries a **sequence** (`se
 |---|---|
 | Virginia (LIS) | The session code's last digit (`20263` is 3) |
 | Maryland (MGA) | The number after `S` (`2026S2` is 2) |
-| LegiScan | The ordinal in the name ("1st Special Session", "Ninth Special Session", "Special Session II"), only right before "Special" or "Extraordinary" or right after "Special Session", so a legislature's own number is skipped. With none, the special's order by `session_id` among the state's specials for its year (`providers/legiscan/sessionSequence.ts`). The name comes first because LegiScan created some backfilled years' specials out of order. |
+| LegiScan | The ordinal in the name ("1st Special Session", "Ninth Special Session", "Special Session II"), only right before "Special", "Extraordinary", or "Called" (Texas's term), or right after "Special Session" as one or two digits or I through XX, so a legislature's own number or a year is skipped. With none, the special's order by `session_id` among the state's specials for its year (`providers/legiscan/sessionSequence.ts`). The name comes first because LegiScan created some backfilled years' specials out of order. |
 | DC (LIMS), Congress (GovInfo) | Always 0: neither has special sessions |
 
 Migration 0053 backfilled Virginia and Maryland from the code and LegiScan specials by id. LegiScan's next 5 ET session refresh corrects any whose name says otherwise.
+
+Virginia's LIS numbers specials from 2 (its regular session is 1), while LegiScan names them from I, so after a cutover the old LegiScan copy and the new LIS copy of one special differ by one in sequence. That changes only the order among non-current sessions.
 
 `central/src/lib/sessionOrder.ts` defines the order and which sessions are current, the same for every provider:
 
