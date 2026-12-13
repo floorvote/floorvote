@@ -164,10 +164,20 @@ describe('withCustomFieldKeys', () => {
 })
 
 describe('billFilterForUrl', () => {
-  it('names a custom field by its slug and leaves the search box out, which never reaches the URL', () => {
+  it('names a custom field by its slug and keeps the search, which reaches the URL', () => {
     const defs = [{ id: 'cf-uuid-1', slug: 'tracked_by_team' }]
     const f = query('status=2&field.cf-uuid-1=yes&search=water', defs).filter
-    expect(serializeBillFilter(billFilterForUrl(f, defs))).toBe('status=2&field.tracked_by_team=yes')
+    expect(serializeBillFilter(billFilterForUrl(f, defs))).toBe('status=2&search=water&field.tracked_by_team=yes')
+  })
+
+  it('leaves out a search of only whitespace, which narrows nothing', () => {
+    const f = query('status=2&search=%20%20').filter
+    expect(serializeBillFilter(billFilterForUrl(f))).toBe('status=2')
+  })
+
+  it('keeps a search whose text has spaces at its ends', () => {
+    const f = query('search=%20water%20').filter
+    expect(billFilterForUrl(f).search).toBe(' water ')
   })
 })
 

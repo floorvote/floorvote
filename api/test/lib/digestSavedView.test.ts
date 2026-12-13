@@ -401,6 +401,88 @@ describe('runDigest: saved views', () => {
     expect(text(sentEmails()[0].html)).not.toContain('H 101')
   })
 
+  // #1219: a view's stored query may carry the search box, and a search always narrows, as it does on the list.
+  describe('a view whose stored query has a search', () => {
+    it('lists only the new bills that match the search', async () => {
+      await makeView('v-water', 'Water', 'state=RI&search=reservoir')
+      await seedBill({ billNumber: 'H 101', title: 'An Act Relating to Reservoir Safety', state: 'RI', session: '2026' })
+      await seedBill({ billNumber: 'H 202', title: 'An Act Relating to Roads', state: 'RI', session: '2026' })
+      await subscribe(ada.cookie, 'v-water')
+
+      await runDigest(env as never, db())
+
+      const html = text(sentEmails()[0].html)
+      expect(html).toContain('In your Water view')
+      expect(html).toContain('H 101')
+      expect(html).not.toContain('H 202')
+      expect(sentEmails()[0].subject).toBe('Your daily digest: 1 bill in your saved views')
+    })
+
+    it('lists only the activity on bills that match the search', async () => {
+      await makeView('v-water', 'Water', 'search=reservoir')
+      const wet = await settled({ billNumber: 'H 101', title: 'An Act Relating to Reservoir Safety', state: 'RI', session: '2026' })
+      const dry = await settled({ billNumber: 'H 202', title: 'An Act Relating to Roads', state: 'RI', session: '2026' })
+      await event(wet, { changes: [{ changeType: 'action_added', newValue: 'Passed House committee' }] })
+      await event(dry, { changes: [{ changeType: 'action_added', newValue: 'Held for study' }] })
+      await subscribe(ada.cookie, 'v-water')
+
+      await runDigest(env as never, db())
+
+      const html = text(sentEmails()[0].html)
+      expect(html).toContain('Action: Passed House committee')
+      expect(html).not.toContain('Held for study')
+    })
+
+    it('adds nothing, and sends no digest, when no bill matches the search', async () => {
+      await makeView('v-water', 'Water', 'search=reservoir')
+      await seedBill({ billNumber: 'H 202', title: 'An Act Relating to Roads', state: 'RI', session: '2026' })
+      await subscribe(ada.cookie, 'v-water')
+
+      await runDigest(env as never, db())
+
+      expect(sentEmails()).toHaveLength(0)
+    })
+
+    it('reads a search with encoded characters the way the list does', async () => {
+      await makeView('v-water', 'Water', 'search=' + encodeURIComponent('water & sewer'))
+      await seedBill({ billNumber: 'H 101', title: 'Water & Sewer Rates', state: 'RI', session: '2026' })
+      await seedBill({ billNumber: 'H 202', title: 'An Act Relating to Roads', state: 'RI', session: '2026' })
+      await subscribe(ada.cookie, 'v-water')
+
+      await runDigest(env as never, db())
+
+      const html = text(sentEmails()[0].html)
+      expect(html).toContain('H 101')
+      expect(html).not.toContain('H 202')
+    })
+
+    it('narrows alongside the view\'s other filters', async () => {
+      await makeView('v-water', 'Water', 'state=RI&search=reservoir')
+      await seedBill({ billNumber: 'H 101', title: 'Reservoir Safety', state: 'RI', session: '2026' })
+      await seedBill({ billNumber: 'H 303', title: 'Reservoir Funding', state: 'UT', session: '2026' })
+      await subscribe(ada.cookie, 'v-water')
+
+      await runDigest(env as never, db())
+
+      const html = text(sentEmails()[0].html)
+      expect(html).toContain('H 101')
+      expect(html).not.toContain('H 303')
+    })
+
+    it('does not narrow by a whitespace-only search', async () => {
+      await makeView('v-blank', 'Blank', 'state=RI&search=%20%20')
+      await seedBill({ billNumber: 'H 101', title: 'Reservoir Safety', state: 'RI', session: '2026' })
+      await seedBill({ billNumber: 'H 202', title: 'An Act Relating to Roads', state: 'RI', session: '2026' })
+      await subscribe(ada.cookie, 'v-blank')
+
+      await runDigest(env as never, db())
+
+      const html = text(sentEmails()[0].html)
+      expect(html).toContain('H 101')
+      expect(html).toContain('H 202')
+    })
+  })
+
   it('drops a deleted view out of the member\'s digest, with its subscription gone', async () => {
     await seedBill({ billNumber: 'H 101', state: 'RI', session: '2026' })
     await subscribe(ada.cookie, 'v-ri')

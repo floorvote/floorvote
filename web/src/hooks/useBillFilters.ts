@@ -17,6 +17,9 @@ import { committeeGroups as groupCommittees, committeeLabelsOf } from '../lib/co
 type SearchParams = ReturnType<typeof useSearchParams>[0]
 type SetSearchParams = ReturnType<typeof useSearchParams>[1]
 
+/** How long the search box waits after the last keystroke before the list fetches and the URL takes the text. */
+export const SEARCH_DEBOUNCE_MS = 300
+
 export type ViewLike = { id: string; slug?: string; query: string }
 
 export function useBillFilters(opts: {
@@ -36,9 +39,16 @@ export function useBillFilters(opts: {
 
   // The one bill filter value. Every control, the URL, a saved view, and Reset write it through `commit`, which
   // keeps the value it has when the new one is the same filter, so nothing that depends on it runs for no change.
-  const [filter, setFilterState] = useState<BillFilter>(() =>
-    withBillFilter({ search: '' }, billFilterFromSearch(searchParams, customFieldDefs)),
-  )
+  const [filter, setFilterState] = useState<BillFilter>(() => billFilterFromSearch(searchParams, customFieldDefs))
+  // The search text the URL carries. It follows the box after a pause (SEARCH_DEBOUNCE_MS), so a burst of typing writes
+  // the URL once, and takes the text at once whenever the search is set by something other than typing: an edit to the
+  // URL, a saved view, or Reset.
+  const [urlSearch, setUrlSearch] = useState(filter.search)
+  useEffect(() => {
+    if (filter.search === urlSearch) return
+    const timer = setTimeout(() => setUrlSearch(filter.search), SEARCH_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [filter.search, urlSearch])
   const commit = useCallback((next: BillFilter | ((prev: BillFilter) => BillFilter)) => {
     setFilterState(prev => {
       const value = typeof next === 'function' ? next(prev) : next
@@ -62,10 +72,10 @@ export function useBillFilters(opts: {
   const lastWrittenSearch = useRef(location.search)
   useEffect(() => {
     if (location.search === lastWrittenSearch.current) return
-    // An edit to the URL replaces the filters, through the same parse as a saved view. The search box is state, not
-    // part of the URL, so it keeps what it holds.
+    // An edit to the URL replaces the filters, through the same parse as a saved view, the search box included.
     const query = billsQueryFromSearch(new URLSearchParams(location.search), customFieldDefs)
-    commit(prev => withBillFilter({ search: prev.search }, query.filter))
+    commit(query.filter)
+    setUrlSearch(query.filter.search)
     setSortCol(query.sortCol)
     setSortDir(query.sortDir)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -145,9 +155,10 @@ export function useBillFilters(opts: {
   const pendingViewId = useRef<string | null | undefined>(undefined)
   const pendingViewQuery = useRef<string | null>(null)
 
-  // The URL's filter part: the value written with the shared serialize, a custom field by its slug and the search
-  // box left out. As a string, so typing in the search box (which changes the value, not this) writes nothing.
-  const urlQuery = serializeBillFilter(billFilterForUrl(filter, customFieldDefs))
+  // The URL's filter part: the value written with the shared serialize, a custom field by its slug and the search as
+  // the URL has it (`urlSearch`, which lags the box while typing). As a string, so a keystroke that has not reached
+  // the URL yet writes nothing.
+  const urlQuery = serializeBillFilter(billFilterForUrl(withBillFilter({ search: urlSearch }, filter), customFieldDefs))
 
   useEffect(() => {
     const next = new URLSearchParams(urlQuery)
@@ -222,6 +233,7 @@ export function useBillFilters(opts: {
     pendingViewId.current = null
     pendingViewQuery.current = null
     commit(EMPTY_BILL_FILTER)
+    setUrlSearch('')
   }, [commit])
 
   // Applies a saved view's stored query to the filter value — used both when the
@@ -242,7 +254,8 @@ export function useBillFilters(opts: {
     pendingViewId.current = view.slug ?? view.id
     pendingViewQuery.current = normalizeViewQuery(view.query)
     const query = billsQueryFromSearch(new URLSearchParams(view.query), customFieldDefs)
-    commit(withBillFilter({ search: '' }, query.filter))
+    commit(query.filter)
+    setUrlSearch(query.filter.search)
     setSortCol(query.sortCol)
     setSortDir(query.sortDir)
   }, [customFieldDefs, handleResetFilters, commit, setSortCol, setSortDir])
