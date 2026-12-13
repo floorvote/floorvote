@@ -18,6 +18,7 @@ const listState = vi.hoisted(() => ({
   pageSize: 50,
   // Held open to observe the window between a request and its answer.
   gate: null as Promise<void> | null,
+  viewQuery: 'status=4',
 }))
 
 vi.mock('../../context/DemoContext', () => ({
@@ -54,7 +55,7 @@ vi.mock('../../lib/api', () => {
     if (path === '/config') return { associationName: 'Test Assoc', states: ['RI'], positionVocabulary: ['Support', 'Oppose'], orgNoun: 'association' } as T
     if (path === '/users/me/bills') return [] as T
     if (path === '/config/custom-fields') return [] as T
-    if (path === '/views') return { views: [{ id: 'v1', name: 'Passed bills', query: 'status=4' }] } as T
+    if (path === '/views') return { views: [{ id: 'v1', name: 'Passed bills', query: listState.viewQuery }] } as T
     if (path.startsWith('/bills/facets')) {
       const { facetsReply } = await import('../../test/facetsContract')
       return facetsReply(path, {
@@ -152,6 +153,7 @@ beforeEach(() => {
   listState.total = 50
   listState.pageSize = 50
   listState.gate = null
+  listState.viewQuery = 'status=4'
   history.replaceState(null, '')
   vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} })
   // The layout jsdom lacks: the scroll box is a viewport tall, a row is ROW_HEIGHT, everything else has no size.
@@ -231,6 +233,35 @@ describe('BillList scroll reset against the real virtualizer', { timeout: 30000 
 
     await expectAtTop(before)
     expect(bills().some(c => c.includes('search=row'))).toBe(true)
+  })
+
+  it('does not jump a list scrolled since, after opening the view whose filters already show', async () => {
+    listState.total = 100
+    listState.pageSize = 50
+    const observers: Array<() => void> = []
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(cb: (e: Array<{ isIntersecting: boolean }>) => void) { observers.push(() => cb([{ isIntersecting: true }])) }
+      observe() {} unobserve() {} disconnect() {}
+    })
+    const url = uniqueUrl('&status=4')
+    await openScrolledDown(url)
+
+    // The filters already match the view, so the same list comes back and the page goes to the top at once.
+    fireEvent.click(await screen.findByRole('button', { name: /passed bills/i }))
+    const items = await screen.findAllByText('Passed bills')
+    fireEvent.click(items[items.length - 1])
+    await settle()
+    expect(mainEl().scrollTop).toBe(0)
+    const before = bills().length
+
+    // Scrolled since, then the next page loads: nothing drags the list back to the top.
+    await userScrollsTo(1800)
+    scrollWrites.length = 0
+    await act(async () => { observers[observers.length - 1]() })
+    await waitFor(() => expect(bills().length).toBeGreaterThan(before), WAIT)
+    await settle(400)
+    expect(mainEl().scrollTop).toBe(1800)
+    expect(scrollWrites).not.toContain(0)
   })
 
   it('goes back to the top when a saved view is opened', async () => {

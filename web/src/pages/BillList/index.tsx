@@ -320,6 +320,7 @@ export function BillList() {
   // browser's scroll event. Left alone it measures the new rows against the old offset and scrolls the list back
   // down, so the reset is flagged here and also made through the virtualizer once the new rows have committed.
   const pendingTopRef = useRef(false)
+  const virtualizerRef = useRef<{ scrollToOffset: (offset: number) => void } | null>(null)
   const scrollListToTop = useCallback(() => {
     const main = scrollRef.current
     if (main && main.scrollTop !== 0) {
@@ -589,9 +590,15 @@ export function BillList() {
   const applyView = f.applyView
   const applyViewFromSwitcher = useCallback((view: Parameters<typeof applyView>[0]) => {
     applyView(view)
-    // A view starts at the top even when its filters are the ones already showing.
-    scrollListToTop()
-  }, [applyView, scrollListToTop])
+    // A view starts at the top even when its filters are the ones already showing. No fetch need follow, so this
+    // scrolls now, through the DOM and the virtualizer, and leaves no pending reset behind. A new list that does
+    // land finds the page already at the top.
+    const main = scrollRef.current
+    if (main && main.scrollTop !== 0) {
+      main.scrollTop = 0
+      virtualizerRef.current?.scrollToOffset(0)
+    }
+  }, [applyView])
 
   // The switcher's label already falls back to "Views" via findActiveView, but
   // the URL must follow, so a bookmark taken after diverging captures the real
@@ -854,6 +861,7 @@ export function BillList() {
     scrollPaddingStart: returnTarget?.pad ?? 0,
   })
 
+  virtualizerRef.current = virtualizer
   useLayoutEffect(() => {
     if (!pendingTopRef.current) return
     pendingTopRef.current = false
