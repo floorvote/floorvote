@@ -1,3 +1,5 @@
+import { bulkEndedSessionConfirm } from '../lib/endedSession'
+
 export function promotableCount(args: {
   mode: 'ids' | 'filter' | 'none'
   selectedBills: Array<{ matchType?: string | null }>
@@ -33,11 +35,16 @@ export function bulkConfirmMessage(args: {
   promotableCount: number
   /** A multi-select field change is staged; adds the "other values stay" note under the list. */
   hasMultiChange?: boolean
+  /** How many of the bills are from sessions that have ended (#1209), when a priority is being set. Adds a line naming them. */
+  endedSessionCount?: number
 }): string {
-  const { count, lines, promotableCount, hasMultiChange } = args
+  const { count, lines, promotableCount, hasMultiChange, endedSessionCount } = args
   let msg = `Apply changes to ${count.toLocaleString()} bill${count !== 1 ? 's' : ''}?\n\n${lines}`
   if (hasMultiChange) msg += `\n\n${MULTI_UNCHANGED_NOTE}`
-  if (promotableCount <= 0) return msg
-  const n = promotableCount.toLocaleString()
-  return `${msg}\n\n${n} of these bill${promotableCount !== 1 ? 's' : ''} will be promoted to full tracking and queued for AI analysis.`
+  if (promotableCount > 0) {
+    const n = promotableCount.toLocaleString()
+    msg += `\n\n${n} of these bill${promotableCount !== 1 ? 's' : ''} will be promoted to full tracking and queued for AI analysis.`
+  }
+  if (endedSessionCount && endedSessionCount > 0) msg += `\n\n${bulkEndedSessionConfirm(endedSessionCount, count)}`
+  return msg
 }

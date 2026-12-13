@@ -4,7 +4,6 @@ import { SECTION_LABEL } from '../lib/textStyles'
 import { Picker } from './Picker'
 import { color, radius, fontSize, fontWeight, shadow } from '../styles/tokens'
 import { promotableCount, bulkConfirmMessage, describeMultiDelta } from './bulkConfirm'
-import { bulkEndedSessionConfirm } from '../lib/endedSession'
 import { useDemo } from '../context/DemoContext'
 import { parseStoredMulti } from '../../../shared/customFieldValues'
 import { serializeBillFilter, type BillFilter } from '../../../shared/billFilter'
@@ -407,15 +406,13 @@ export function BulkActionBar({
         }),
     ].filter(Boolean).join('\n')
 
-    const confirmed = window.confirm(bulkConfirmMessage({ count, lines, promotableCount: promoteCount, hasMultiChange: hasMultiPending }))
+    // Setting a priority (not clearing one) on bills from sessions that have ended adds a line to this one confirm
+    // (#1209). Rows know their own bills' flag, and a select-all reads the count from /bills/bulk-values. With no
+    // count (still loading, or over the limit), the line is left out.
+    const ended = typeof staged.priority !== 'string' ? 0
+      : selection.mode === 'ids' ? selectedBills.filter(b => b.sessionCurrent === false).length : endedSessionCount ?? 0
+    const confirmed = window.confirm(bulkConfirmMessage({ count, lines, promotableCount: promoteCount, hasMultiChange: hasMultiPending, endedSessionCount: ended }))
     if (!confirmed) return
-
-    // Setting a priority (not clearing one) on bills from sessions that have ended asks once more for the whole
-    // selection (#1209). Rows know their own bills' flag, and a select-all reads the count from /bills/bulk-values.
-    if (typeof staged.priority === 'string') {
-      const ended = selection.mode === 'ids' ? selectedBills.filter(b => b.sessionCurrent === false).length : endedSessionCount ?? 0
-      if (ended > 0 && !window.confirm(bulkEndedSessionConfirm(ended, count))) return
-    }
 
     setApplying(true)
     setError(null)

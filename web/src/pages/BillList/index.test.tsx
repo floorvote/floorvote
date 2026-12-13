@@ -1712,10 +1712,9 @@ describe('BillList bulk priority warning', () => {
     }
     fireEvent.click(await screen.findByRole('button', { name: /Priority:/i }))
     fireEvent.click(screen.getByText('High'))
-    confirmMock.mockReturnValueOnce(true)
     fireEvent.click(screen.getByRole('button', { name: /Apply to 2 bills/i }))
-    expect(confirmMock).toHaveBeenCalledTimes(2)
-    expect(confirmMock.mock.calls[1][0]).toBe('1 of these 2 bills is from a session that has ended. Set its priority anyway?')
+    expect(confirmMock).toHaveBeenCalledTimes(1)
+    expect(confirmMock.mock.calls[0][0]).toContain('1 of these 2 bills is from a session that has ended. Set its priority anyway?')
     expect(apiCalls).not.toContain('/bills/bulk')
     confirmMock.mockRestore()
   })
