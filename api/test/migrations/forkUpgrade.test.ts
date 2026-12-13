@@ -106,6 +106,8 @@ async function buildForkInstance() {
   // What the team itself holds, which upstream's code must leave alone.
   // The fork's members carry the line under their name as `subtitle`. Migration 0105 copies it into a new `title`, 0120 backfills any `title` still null, and 0128 drops `subtitle`.
   insert(`INSERT INTO users (id, email, name, role, subtitle) VALUES ('u-1', 'member@example.org', 'A Member', 'admin', 'Policy Lead'), ('u-2', 'other@example.org', 'Another Member', 'member', NULL)`)
+  // A signed-in member, held in the table 0130 renames.
+  insert(`INSERT INTO sessions (id, user_id, token_hash, expires_at) VALUES ('s-1', 'u-1', 'hash-u-1', '2999-01-01 00:00:00')`)
   insert(`INSERT INTO member_votes (id, user_id, bill_id, position) VALUES ('mv-1', 'u-1', ?, 'support'), ('mv-2', 'u-2', ?, 'oppose')`, B0769, B0769)
   insert(`INSERT INTO official_positions (id, bill_id, position, notes, set_by) VALUES ('op-1', ?, 'Support', 'Testified in favor.', 'u-1')`, B0769)
   insert(`INSERT INTO comments (id, bill_id, user_id, content) VALUES ('c-1', ?, 'u-2', 'The hearing moved.')`, B0400)
@@ -165,7 +167,9 @@ describe('a fork\'s instance, moved onto upstream', () => {
     // 0130 renames sessions to user_sessions, keeping every row.
     const logins = kept.sessions ?? 0
     delete kept.sessions
-    expect(after.user_sessions ?? -1).toBeGreaterThanOrEqual(logins)
+    expect(logins).toBe(1)
+    expect(after.user_sessions).toBe(logins)
+    expect(await rows(`SELECT user_id FROM user_sessions`)).toEqual([{ user_id: 'u-1' }])
     expect(Object.entries(kept).filter(([t, n]) => !((after[t] ?? -1) >= n))).toEqual([])
     expect(mentions).toBe(1)
     expect(await rows(`SELECT id, recipient_id, kind, comment_id, actor_id FROM notifications`)).toEqual([

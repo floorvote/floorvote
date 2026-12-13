@@ -16,6 +16,7 @@ If Congress syncs from GovInfo, every Congress bill now gets a full ingest wheth
 
 ## The tenant login table is now `user_sessions`
 
-Migration 0130 renames each tenant's login table from `sessions` to `user_sessions`, so it can't be misread beside `legislative_sessions`. Every row and index is kept, and nobody is signed out. `deploy.sh` applies the migration before the new Worker is live, so signed-in requests may fail for about a minute during a deploy.
+Migration 0130 renames each tenant's login table from `sessions` to `user_sessions`, so a bare `sessions` can only mean legislative sessions. Every row and index is kept, and nobody is signed out. `deploy.sh` applies the migration before the new Worker is live, so signed-in requests may fail for about a minute during a deploy.
 
+- **Rolling the Worker back past this release breaks sign-in.** The older Worker reads `sessions`, so every signed-in request fails until you roll forward again or run `ALTER TABLE user_sessions RENAME TO sessions`.
 - **Forks that query the table themselves** must change `sessions` to `user_sessions` in their own queries and migrations. Central's `sessions` table (legislative sessions) keeps its name.

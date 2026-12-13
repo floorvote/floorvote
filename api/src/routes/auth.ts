@@ -490,7 +490,7 @@ authRoutes.get('/me', async (c) => {
     .where(eq(userSessions.id, sessionWithUser.sessionId))
 
   // Debounce: only write users.last_active when it's missing or stale (>5 min).
-  // The sessions update above (expiresAt + its own last_active) always runs.
+  // The user_sessions update above (expiresAt + its own last_active) always runs.
   if (
     !sessionWithUser.lastActive ||
     dbTsToEpoch(sessionWithUser.lastActive) < Date.now() - LASTACTIVE_DEBOUNCE_MS
