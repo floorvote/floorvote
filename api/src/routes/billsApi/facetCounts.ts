@@ -111,14 +111,46 @@ function keyLists(keys: string[]): string[] {
   return lists.map(l => JSON.stringify(l))
 }
 
+/**
+ * The most statements that bind the keys of the whole current result (`Counting.freshKeysAll`) a request runs at once. Each
+ * binds them, up to a few MB, so a Worker holds a copy a statement in flight; D1 runs a database's statements one after
+ * another, so holding the rest back costs no database time. A test reads it.
+ */
+export const keyedInFlight = { max: 2 }
+
+/** A gate that lets `max` of the runs given it through at a time, in order, each handing its place to the next on finishing. */
+export function inTurn(max: number): Gate {
+  let running = 0
+  const waiting: Array<() => void> = []
+  return async run => {
+    if (running < max) running++
+    else await new Promise<void>(go => waiting.push(go))
+    try {
+      return await run()
+    } finally {
+      const next = waiting.shift()
+      if (next) next()
+      else running--
+    }
+  }
+}
+
+/** Runs a statement, or waits its turn (`inTurn`). */
+export type Gate = <T>(run: () => Promise<T>) => Promise<T>
+
+/** Runs a statement that tests freshness with `fresh`: through its gate, when it has one (the keys of the whole result). */
+const allOf = (db: AppDb, statement: SQL, fresh: Fresh | undefined) =>
+  (fresh?.gate ? fresh.gate(() => db.all(statement)) : db.all(statement)) as Promise<Record<string, unknown>[]>
+
 const inKeyLists = (lists: string[]) => sql.join(lists.map(l => sql`SELECT value FROM json_each(${l})`), sql` UNION ALL `)
 
 /** True of a bill in no group of the result keys (`CurrentKeys`), as `freshOf`'s is of the filter, built from them. */
-export function freshOfKeys(keys: CurrentKeys): Fresh {
+export function freshOfKeys(keys: CurrentKeys, gate?: Gate): Fresh {
   const ids = keyLists(keys.ids)
   const groups = keyLists(keys.groups)
   return {
     keyed: true,
+    ...(gate ? { gate } : {}),
     test: t => sql`CASE WHEN ${t.groupKey} IS NULL THEN ${t.id} NOT IN (${inKeyLists(ids)})
       ELSE ${t.groupKey} NOT IN (${inKeyLists(groups)}) END`,
   }
@@ -145,7 +177,14 @@ async function freshTestOf(c: Counting, statement: (f: Fresh | undefined) => SQL
  * What a statement that counts only groups none of whose bills is in the current result needs: `test` is true
  * of a bill of such a group, and `cte`, when there is one, starts the statement.
  */
-export type Fresh = { cte?: SQL; test: (t: BillsTable) => SQL; /** It tests the keys of the current result, read once (`freshOfKeys`). */ keyed?: true }
+export type Fresh = {
+  cte?: SQL
+  test: (t: BillsTable) => SQL
+  /** It tests the keys of the current result, read once (`freshOfKeys`). */
+  keyed?: true
+  /** The statements that test it run through this gate (`allOf`): the keys of the whole result, a few at a time. */
+  gate?: Gate
+}
 
 /** A group's bills' values of the columns counted, and the number of groups. */
 export type CountRow = { values: unknown[]; n: number; /** The `extras` of the read, when the whole count read them (`countBy`). */ extra?: unknown[] }
@@ -209,14 +248,15 @@ const valuesOf = (row: Record<string, unknown>, n: number) => Array.from({ lengt
  * meets it, so the table's count is the count of the bills that qualify. A filter on a bill's own columns can leave out one
  * bill of a group, and that is counted by the statement over the bills' own rows (`everyRow`) instead.
  */
-function sharedSubjectCorrection(db: AppDb, freshCte: SQL | undefined, w: SQL | undefined, fresh: SQL | undefined): Promise<Record<string, unknown>[]> {
+function sharedSubjectCorrection(db: AppDb, freshTest: Fresh | undefined, w: SQL | undefined, fresh: SQL | undefined): Promise<Record<string, unknown>[]> {
+  const freshCte = freshTest?.cte
   const conditions = [sql`${m.groupKey} IS NOT NULL`, w, fresh ? sql`(${fresh})` : undefined].filter((c): c is SQL => c !== undefined)
   const ctes = withCtes([
     freshCte,
     sql`kept AS MATERIALIZED (SELECT ${m.groupKey} AS gk FROM bills m WHERE ${sql.join(conditions, sql` AND `)} GROUP BY ${m.groupKey})`,
   ])
-  return db.all(sql`${ctes}SELECT gs.state AS v0, gs.subject_name AS v1, COALESCE(SUM(gs.n - 1), 0) AS bills, 0 AS groups
-    FROM kept k CROSS JOIN group_subjects gs ON gs.group_key = k.gk GROUP BY gs.state, gs.subject_name`) as Promise<Record<string, unknown>[]>
+  return allOf(db, sql`${ctes}SELECT gs.state AS v0, gs.subject_name AS v1, COALESCE(SUM(gs.n - 1), 0) AS bills, 0 AS groups
+    FROM kept k CROSS JOIN group_subjects gs ON gs.group_key = k.gk GROUP BY gs.state, gs.subject_name`, fresh ? freshTest : undefined)
 }
 
 /**
@@ -262,22 +302,22 @@ export async function countBy(db: AppDb, c: Counting, source: { values: SQL[]; f
   const wholeRows = complement
     ? Promise.all([
       db.all(sql`SELECT ${select(sql`COUNT(*) AS n`)} FROM ${source.alone!}${source.where ? sql` WHERE ${source.where}` : sql``}${groupBy(values)}`) as Promise<Record<string, unknown>[]>,
-      db.all(sql`SELECT ${select(sql`COUNT(*) AS n`)} FROM ${from} WHERE ${source.where ? sql`${source.where} AND ` : sql``}COALESCE((${fresh ?? filter!}), 0) = 0${groupBy(values)}`) as Promise<Record<string, unknown>[]>,
+      allOf(db, sql`SELECT ${select(sql`COUNT(*) AS n`)} FROM ${from} WHERE ${source.where ? sql`${source.where} AND ` : sql``}COALESCE((${fresh ?? filter!}), 0) = 0${groupBy(values)}`, fresh ? freshTest : undefined),
     ]).then(([all, left]) => {
       const out = new Map(left.map(r => [keyOf(r, values.length), Number(r.n)]))
       // A value no kept row has is no value of the filter's bills: dropped, as the count over the kept rows never has it.
       return all.map(r => ({ ...r, n: Number(r.n) - (out.get(keyOf(r, values.length)) ?? 0) })).filter(r => fresh !== undefined || r.n > 0)
     })
-    : db.all(sql`${cte}SELECT ${select(sql.join([sql`${countOf(fresh)} AS n`, ...extraCols], sql`, `))} FROM ${wholeFrom}${w ? sql` WHERE ${w}` : sql``}${groupBy(values)}`) as Promise<Record<string, unknown>[]>
-  const everyRow = () => db.all(sql`${cte}SELECT ${sql.join([...valueNames(values), sql`COALESCE(SUM(n), 0) AS bills`, sql`${fresh ? sql`COALESCE(SUM(CASE WHEN n > 0 THEN 1 ELSE 0 END), 0)` : sql`COUNT(*)`} AS groups`], sql`, `)}
+    : allOf(db, sql`${cte}SELECT ${select(sql.join([sql`${countOf(fresh)} AS n`, ...extraCols], sql`, `))} FROM ${wholeFrom}${w ? sql` WHERE ${w}` : sql``}${groupBy(values)}`, freshTest)
+  const everyRow = () => allOf(db, sql`${cte}SELECT ${sql.join([...valueNames(values), sql`COALESCE(SUM(n), 0) AS bills`, sql`${fresh ? sql`COALESCE(SUM(CASE WHEN n > 0 THEN 1 ELSE 0 END), 0)` : sql`COUNT(*)`} AS groups`], sql`, `)}
       FROM (SELECT ${select(sql`${countOf(fresh)} AS n`)} FROM ${from} WHERE ${m.groupKey} IS NOT NULL${w ? sql` AND ${w}` : sql``}
-        GROUP BY ${sql.join([sql`${m.groupKey}`, ...values], sql`, `)})${groupBy(valueNames(values))}`) as Promise<Record<string, unknown>[]>
+        GROUP BY ${sql.join([sql`${m.groupKey}`, ...values], sql`, `)})${groupBy(valueNames(values))}`, freshTest)
   // The subject count reads no correction at all when no group shares a subject, since every group then counts once under each
   // subject by the whole count's own rows, and reads it from the subjects the groups share (`sharedSubjectCorrection`) when the
   // filter cannot split a group.
   const sharing = source.groupSubjects && !source.where && c.groupsShareSubjects
   const groupedRows = sharing
-    ? c.groupsShareSubjects!().then(shared => (!shared ? [] : c.groupsWhole ? sharedSubjectCorrection(db, freshTest?.cte, w, fresh) : everyRow()))
+    ? c.groupsShareSubjects!().then(shared => (!shared ? [] : c.groupsWhole ? sharedSubjectCorrection(db, freshTest, w, fresh) : everyRow()))
     : everyRow()
   const [whole, grouped] = await Promise.all([wholeRows, groupedRows])
   const byValue = new Map(grouped.map(r => [keyOf(r, values.length), r]))
@@ -305,7 +345,8 @@ export async function countHolders(db: AppDb, c: Counting, source: { values: SQL
     ? sql` AND EXISTS (SELECT 1 FROM bills m WHERE (${m.id} = ${me.id} OR ${m.groupKey} = ${me.groupKey}) AND ${w})`
     : sql``
   const statement = (f: Fresh | undefined) => sql`${withCtes([f?.cte])}SELECT ${sql.join([...valueColumns(values), sql`${countOf(f?.test(me))} AS n`], sql`, `)} FROM ${from} WHERE ${holds}${qualifies}${groupBy(values)}`
-  const rows = await db.all(statement(await freshTestOf(c, statement))) as Record<string, unknown>[]
+  const freshTest = await freshTestOf(c, statement)
+  const rows = await allOf(db, statement(freshTest), freshTest)
   return rows.map(r => ({ values: valuesOf(r, values.length), n: Number(r.n) }))
 }
 
@@ -362,7 +403,7 @@ export async function countCube(db: AppDb, c: Counting, facts: Array<{ key: stri
     freshTest = await freshTestOf(c, f => statements(f, undefined))
   }
   const fresh = freshTest?.test(m)
-  const [whole, grouped] = await Promise.all(statements(freshTest, hit).map(s => db.all(s) as Promise<Record<string, unknown>[]>))
+  const [whole, grouped] = await Promise.all(statements(freshTest, hit).map(s => allOf(db, s, freshTest)))
   const row = (r: Record<string, unknown>): CubeRow => ({
     values: valuesOf(r, CUBE_COLUMNS.length),
     bills: Number(r.n),

@@ -7,7 +7,7 @@ import {
   committeeMembership, multiFilter, myBillsCondition, positionCondition, priorityCondition, statusFilterValues, subjectMembership, tagCondition,
   unindexedIn, unvotedCondition, type BillFilterContext, type BillsCondition, type BillsFilter,
 } from './query'
-import { CUBE_COLUMNS, countBy, countCube, countHolders, cubeCounts, cubeRows, currentOfCube, freshOf, freshOfKeys, loadCurrentKeys, type Counting, type CountRow, type Cube, type Fresh } from './facetCounts'
+import { CUBE_COLUMNS, inTurn, keyedInFlight, countBy, countCube, countHolders, cubeCounts, cubeRows, currentOfCube, freshOf, freshOfKeys, loadCurrentKeys, type Counting, type CountRow, type Cube, type Fresh } from './facetCounts'
 import { countGroups } from './groupList'
 import { FILTER_ANY, FILTER_NONE, type BillFilter } from '../../../../shared/billFilter'
 import { stagePosition, type StatusStage } from '../../../../shared/statusStages'
@@ -813,7 +813,10 @@ export function makeFacetContext(req: FacetRequest): FacetContext {
   const freshKeys = fresh ? () => currentKeys().then(k => (k ? freshOfKeys(k) : undefined)) : undefined
   // The keys whatever their number, for a statement the list form would put past D1's limit (`freshTestOf`): read once, by such a statement only.
   let allKeysOnce: Promise<Fresh> | undefined
-  const freshKeysAll = fresh ? () => allKeysOnce ??= loadCurrentKeys(db, currentOnM, Infinity).then(k => freshOfKeys(k ?? { ids: [], groups: [] })) : undefined
+  // Its statements each bind every key, so they run a few at a time (`keyedInFlight`).
+  const freshKeysAll = fresh
+    ? () => allKeysOnce ??= loadCurrentKeys(db, currentOnM, Infinity).then(k => freshOfKeys(k ?? { ids: [], groups: [] }, inTurn(keyedInFlight.max)))
+    : undefined
   // Whether most bills meet a facet's filter, asked once for each filter: the count of the bills it meets against the count of
   // all, which the smallest index of bills answers. A count of the rows of the bills a broad filter leaves out reads fewer.
   let totalBills: Promise<number> | undefined

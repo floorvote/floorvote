@@ -4,7 +4,7 @@ import { clearDb, seedUser, seedSession, seedBill } from '../helpers'
 import { getDb } from '../../src/db/client'
 import { app } from '../../src/index'
 import { billSubjects } from '../../src/db/schema'
-import { countStrategy, freshForm, keyListBytes } from '../../src/routes/billsApi/facetCounts'
+import { countStrategy, freshForm, keyedInFlight, keyListBytes } from '../../src/routes/billsApi/facetCounts'
 import { searchForm } from '../../src/routes/billsApi/query'
 
 // D1 allows 100 bound values in a statement. Under match=any the cube's `hit` column tests the OR of the joined facts in the
@@ -139,6 +139,47 @@ describe('the facets cube under match=any stays within the bound-value limit', (
       })
     }
 
+    // Each statement that tests the keys of the whole current result binds them, up to a few MB, and a request ran about 11
+    // at once, so a Worker held that many copies. They are let through a few at a time (`keyedInFlight`), costing no
+    // database time, since D1 runs one database's statements one after another.
+    it('runs at most keyedInFlight.max of the statements that bind every key at a time, with counts unchanged', async () => {
+      const q: Array<[string, string]> = [...years(50), ['status', 'Passed'], ['match', 'any']]
+      let now = 0
+      let most = 0
+      let keyedRuns = 0
+      const realPrepare = env.DB.prepare.bind(env.DB)
+      const spy = vi.spyOn(env.DB, 'prepare').mockImplementation((sql: string) => {
+        const stmt = realPrepare(sql)
+        if (!/group_key" NOT IN \(SELECT value FROM json_each/.test(sql)) return stmt
+        const realBind = stmt.bind.bind(stmt)
+        stmt.bind = ((...args: unknown[]) => {
+          const bound = realBind(...args)
+          for (const method of ['all', 'raw', 'first', 'run'] as const) {
+            const real = (bound[method] as (...a: unknown[]) => Promise<unknown>).bind(bound)
+            ;(bound as unknown as Record<string, unknown>)[method] = async (...a: unknown[]) => {
+              keyedRuns++
+              most = Math.max(most, ++now)
+              try { return await real(...a) } finally { now-- }
+            }
+          }
+          return bound
+        }) as typeof stmt.bind
+        return stmt
+      })
+      let facets
+      try { facets = await get('/facets', q) } finally { spy.mockRestore() }
+      expect(facets.status).toBe(200)
+      expect(keyedRuns, 'the keys form was taken').toBeGreaterThan(keyedInFlight.max)
+      expect(most).toBeLessThanOrEqual(keyedInFlight.max)
+      for (const year of ['2024', '2025', '2026']) {
+        expect(facets.body.year[year] ?? 0, `year ${year}`).toBe(await listTotal([...without(q, 'year'), ['year', year]]))
+      }
+      for (const status of ['Passed', 'Introduced']) {
+        const picked: Array<[string, string]> = [...new Set(['Passed', status])].map(s => ['status', s])
+        expect(facets.body.status[status] ?? 0, `status ${status}`).toBe(await listTotal([...without(q, 'status'), ...picked]))
+      }
+    })
+
     it('counts the same with the keys bound as several values', async () => {
       const q: Array<[string, string]> = [...years(50), ['status', 'Passed'], ['match', 'any']]
       const whole = await facetsOf(q)
@@ -235,6 +276,27 @@ describe('the facets cube under match=any stays within the bound-value limit', (
         expect(facets.body.year[year], `year ${year}`).toBe(total)
       }
       // 2025: the group (its Passed bill). 2026: the group (its subject bill) and the solo Passed bill.
+      expect(facets.body.year['2025']).toBe(1)
+      expect(facets.body.year['2026']).toBe(2)
+    })
+
+    // The same group with the long pick in the list form: the cube keeps its `hit` column by reading the keys of the current
+    // result, and counts the group once under each year from it, with no statement of the year's own.
+    it('counts the group once under each year from the cube on the keys of the current result, as the list totals', async () => {
+      freshForm.perBillMax = 25; countStrategy.keysMax = 0
+      const q = pick(30)
+      const sqls: string[] = []
+      const realPrepare = env.DB.prepare.bind(env.DB)
+      const spy = vi.spyOn(env.DB, 'prepare').mockImplementation((s: string) => { sqls.push(s.replace(/\s+/g, ' ')); return realPrepare(s) })
+      let facets
+      try { facets = await get('/facets', [...q, ['year', '2026']]) } finally { spy.mockRestore() }
+      expect(facets.status).toBe(200)
+      expect(sqls.some(s => /group_key" NOT IN \(SELECT value FROM json_each/.test(s) && / AS h\b/.test(s)), 'the cube counts hit on the keys').toBe(true)
+      expect(sqls.filter(s => /^SELECT "m"\."(session|year_start)" AS v0, COUNT\(\*\)/.test(s.trim())), 'no count of the year of its own').toEqual([])
+      for (const year of ['2025', '2026']) {
+        const total = (await get('', [...q, ['year', year]])).body.pagination.total
+        expect(facets.body.year[year], `year ${year}`).toBe(total)
+      }
       expect(facets.body.year['2025']).toBe(1)
       expect(facets.body.year['2026']).toBe(2)
     })
