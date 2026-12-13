@@ -144,7 +144,11 @@ describe('bill list: one row per companion group', () => {
       // S1713 is Passed but in Y, A190 is in X but Introduced. No bill is both.
       expect((await list('status=Passed&sessionName=Session%20X')).pagination.total).toBe(0)
       expect((await list('status=Passed&sessionName=Session%20Y')).pagination.total).toBe(1)
-      expect((await list('status=Passed&sessionName=Session%20X&match=any')).pagination.total).toBe(1)
+      // The session always narrows (#1221), so match=any does not make it an alternative to the status: still no bill is both.
+      expect((await list('status=Passed&sessionName=Session%20X&match=any')).pagination.total).toBe(0)
+      // The status and the state are both facts the operator joins: the group is listed through either bill.
+      expect((await list('status=Passed&state=TX&sessionName=Session%20X&match=any')).pagination.total).toBe(0)
+      expect((await list('status=Passed&state=NJ&sessionName=Session%20X&match=any')).pagination.total).toBe(1)
     })
 
     it('lists the same groups however many status values the filter names', async () => {

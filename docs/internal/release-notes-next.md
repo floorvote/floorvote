@@ -24,3 +24,9 @@ Migration 0130 renames each tenant's login table from `sessions` to `user_sessio
 
 - **Rolling the Worker back past this release breaks sign-in.** The older Worker reads `sessions`, so every signed-in request fails until you roll forward again or run `ALTER TABLE user_sessions RENAME TO sessions`.
 - **Forks that query the table themselves** must change `sessions` to `user_sessions` in their own queries and migrations. Central's `sessions` table (legislative sessions) keeps its name.
+
+## Saved views that combine a year with OR now list fewer bills
+
+The Session year and Session filters now always narrow, as search, My bills, New matches, Not yet voted, and Drafts already did (#1221). The Any of and All of toggle governs only the other filter groups. A saved view that picks a year and other filters with the toggle on OR used to list that year's bills plus every bill that met the other filters from any year. It now lists only that year's bills that meet any of the other filters, so such a view, and its digest news, shows fewer bills. Nothing is rewritten: a view keeps its stored query. To restore the old result, remove the year from the view, or save a view for each year.
+
+The Bills page's filter bar changes with it. It shows the picked years and sessions, then the scope filters that are on, as chips joined by a fixed AND, then the other groups in one bracket opened by an ANY OF or ALL OF toggle. With fewer than two other groups there is no bracket and no toggle. The mobile filter sheet shows the same bar.

@@ -45,7 +45,9 @@ describe('migration 0121_feed_events_no_priority_updates', () => {
       // member who predates this migration is inserted with the columns it had.
       userId = crypto.randomUUID()
       await env.DB.prepare('INSERT INTO users (id, email, name) VALUES (?, ?, ?)').bind(userId, `${userId}@example.com`, 'Test User').run()
-      bill = await seedBill({ billNumber: 'HB 1' })
+      // seedBill writes every bills column too, view_new_at (0132) included, so the bill is inserted the same way.
+      bill = crypto.randomUUID()
+      await env.DB.prepare(`INSERT INTO bills (id, bill_number, title, state, status, session) VALUES (?, 'HB 1', 'Test Bill', 'RI', '', '2026')`).bind(bill).run()
       for (const [i, type] of EXISTING_TYPES.entries()) {
         const billless = type === 'new_matches'
         await insert(`e${String(i).padStart(2, '0')}`, type, billless ? null : bill, `2026-02-0${1 + (i % 9)} 0${i % 10}:04:05`, billless ? '{"billIds":["a"]}' : `{"n":${i}}`, i % 2)

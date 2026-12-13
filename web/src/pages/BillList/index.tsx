@@ -40,8 +40,8 @@ import { AddDraftButton } from './AddDraftButton'
 import { SearchClearButton } from './SearchClearButton'
 import { findActiveView, normalizeViewQuery, matchesUrlIdentifier } from '../../lib/savedViews'
 import { readListReturn, lastPageToSearch, type BillListReturn } from './billListReturn'
-import { buildActiveFilterGroups } from './activeFilterGroups'
-import { GroupOperator } from './GroupOperator'
+import { buildActiveFilterGroups, buildScopeChips } from './activeFilterGroups'
+import { ActiveFilterBar } from './ActiveFilterBar'
 import { FilterToggle } from '../../components/ui/FilterToggle'
 
 // Module-level cache for instant render when returning from BillDetail
@@ -954,6 +954,11 @@ export function BillList() {
     onRemoveField: (fieldId, v) => f.setField(fieldId, (f.field[fieldId] ?? []).filter(x => x !== v)),
     onRemoveMinRelevance: () => f.setMinRelevance(0),
   })
+  // The scope filters that are on, drawn in the bar after the years (#1221). Each has its own ×, and its pill above turns it off too.
+  const scopeChips = buildScopeChips(
+    { myBills: f.myBills, newMatches: f.newMatches, unvoted: f.unvoted, drafts: f.drafts },
+    { myBills: () => f.setMyBills(false), newMatches: () => f.setNewMatches(false), unvoted: () => f.setUnvoted(false), drafts: () => f.setDrafts(false) },
+  )
 
   return (
     <>
@@ -1159,6 +1164,17 @@ export function BillList() {
               />
             </HoverTooltip>
           )}
+          {/* The session year narrows whatever the group operator says, so it sits with the filters that always do: left of the divider (#1221). */}
+          {f.yearFacetKeys.length > 0 && (
+            <FilterDropdown
+              placeholder={filterDimensionLabel('year')}
+              options={f.yearFacetKeys.map(y => ({ value: y }))}
+              selected={f.year.map(String)}
+              onChange={v => f.setYear(v.map(Number).filter(n => !isNaN(n)))}
+              multi
+              counts={facetCounts.year}
+            />
+          )}
           <div
             data-testid="scope-separator"
             aria-hidden="true"
@@ -1216,16 +1232,6 @@ export function BillList() {
                 </HoverTooltip>
               )}
             </>
-          )}
-          {f.yearFacetKeys.length > 0 && (
-            <FilterDropdown
-              placeholder={filterDimensionLabel('year')}
-              options={f.yearFacetKeys.map(y => ({ value: y }))}
-              selected={f.year.map(String)}
-              onChange={v => f.setYear(v.map(Number).filter(n => !isNaN(n)))}
-              multi
-              counts={facetCounts.year}
-            />
           )}
           <HoverTooltip text={`Filter by AI-scored relevance to your ${orgNoun}`}>
             <>
@@ -1371,18 +1377,14 @@ export function BillList() {
         </div>
       </div>
 
-      {/* Active filter chips — only rendered when chips are present. Gated on
-          activeFilterGroups itself (not a hand-rolled OR chain) so a scope-only
-          filter state (My bills / New matches / Not yet voted with nothing
-          else active) never opens an empty chip row — those are viewer scope,
-          rendered as pills in the cluster above, and never chips here. */}
-      {activeFilterGroups.length > 0 && (
-      <div data-testid="active-filter-chips" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 4, alignItems: 'center' }}>
-        {activeFilterGroups.flatMap((g, i) => i === 0
-          ? g.chips
-          : [<GroupOperator key={`op-${g.key}`} match={f.match} onToggle={() => f.setMatch(f.match === 'any' ? 'all' : 'any')} />, ...g.chips])}
-      </div>
-      )}
+      {/* The bar of active filters (#1221): the session year and the scope filters that are on, joined by fixed ANDs, then the other
+          groups, in one bracket with the group operator when there are two or more. It draws nothing with nothing active. */}
+      <ActiveFilterBar
+        groups={activeFilterGroups}
+        scopes={scopeChips}
+        match={f.match}
+        onToggleMatch={() => f.setMatch(f.match === 'any' ? 'all' : 'any')}
+      />
 
       {/* Bill count + sort info + resets — paddingLeft 10 + spinner(12) + gap(6) = 28px, aligning "X bills" with STATE column header (header has 8px inner padding + 12px checkbox col + 8px gap = 28px) */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4, fontSize: fontSize.sm, color: color.textMuted, flexWrap: 'wrap', paddingLeft: 10 }}>

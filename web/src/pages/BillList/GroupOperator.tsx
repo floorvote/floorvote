@@ -16,14 +16,20 @@ import { color, radius, fontSize, fontWeight } from '../../styles/tokens'
 // a screen-reader user. The `aria-label` below is what actually carries the
 // state-and-effect semantics to assistive tech; the tooltip is a visual
 // enhancement layered on top of it, not the accessibility mechanism.
-export function GroupOperator({ match, onToggle }: { match: 'all' | 'any'; onToggle: () => void }) {
+const ALWAYS_NARROW = 'Session year, search, My bills, New matches, Not yet voted, and Drafts always narrow.'
+
+/**
+ * The bracket's control (#1221). As the bracket's `lead` it reads ANY OF / ALL OF, and between two groups inside it
+ * OR / AND: the same control, so each flips them all together. It governs the bracketed groups only.
+ */
+export function GroupOperator({ match, onToggle, lead }: { match: 'all' | 'any'; onToggle: () => void; lead?: boolean }) {
   const any = match === 'any'
   const tooltipText = any
-    ? 'Bills must match any of these groups. Click to require all of them instead. Search, My bills, New matches, Not yet voted, and Drafts always narrow.'
-    : 'Bills must match all of these groups. Click to match any of them instead. Search, My bills, New matches, Not yet voted, and Drafts always narrow.'
+    ? `Bills must match any of the bracketed groups. Click to require all of them instead. This applies to the bracketed groups only. ${ALWAYS_NARROW}`
+    : `Bills must match all of the bracketed groups. Click to match any of them instead. This applies to the bracketed groups only. ${ALWAYS_NARROW}`
   const ariaLabel = any
-    ? 'Currently matching any of these filter groups (OR). Activate to switch to matching all of them (AND) instead. This does not affect search, my bills, new matches, not yet voted, or drafts, which always narrow the results.'
-    : 'Currently matching all of these filter groups (AND). Activate to switch to matching any of them (OR) instead. This does not affect search, my bills, new matches, not yet voted, or drafts, which always narrow the results.'
+    ? 'Currently matching any of the bracketed filter groups (OR). Activate to switch to matching all of them (AND) instead. This applies to the bracketed groups only, not to session year, search, my bills, new matches, not yet voted, or drafts, which always narrow the results.'
+    : 'Currently matching all of the bracketed filter groups (AND). Activate to switch to matching any of them (OR) instead. This applies to the bracketed groups only, not to session year, search, my bills, new matches, not yet voted, or drafts, which always narrow the results.'
   return (
     <HoverTooltip maxWidth={300} text={tooltipText}>
       <button
@@ -31,14 +37,17 @@ export function GroupOperator({ match, onToggle }: { match: 'all' | 'any'; onTog
         onClick={onToggle}
         aria-label={ariaLabel}
         aria-pressed={any}
+        // The bracket's lead is the one control a keyboard or a screen reader meets: a joiner flips the same setting, so it
+        // is left out of the tab order and the accessibility tree, and a mouse click on it still toggles.
+        {...(lead ? {} : { tabIndex: -1, 'aria-hidden': true as const })}
         style={{
           fontSize: fontSize.xs, fontWeight: fontWeight.semibold, letterSpacing: '0.05em',
           padding: '1px 6px', margin: '0 2px', cursor: 'pointer',
-          borderRadius: radius.sm, border: `1px dashed ${color.borderDefault}`,
-          background: color.white, color: color.textMuted,
+          borderRadius: radius.sm, border: `1px dotted ${color.linkBlue}`,
+          background: color.white, color: color.linkBlue,
         }}
       >
-        {any ? 'OR' : 'AND'}
+        {lead ? (any ? 'ANY OF' : 'ALL OF') : (any ? 'OR' : 'AND')}
       </button>
     </HoverTooltip>
   )

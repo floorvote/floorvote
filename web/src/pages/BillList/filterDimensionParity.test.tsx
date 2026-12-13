@@ -323,7 +323,9 @@ describe('filter dimension parity — registry-driven visibility and labels', ()
 
     it('shows the chip on desktop, pressed and with no count, and clears the filter when clicked', async () => {
       await renderDesktop({ isAdmin: false, states: ['RI'], initialUrl: '/bills?newMatches=1' })
-      const chip = screen.getByText(filterDimensionLabel('newMatches')).closest('button')!
+      // The pill, and the chip the bar draws for the filter while it is on (#1221).
+      expect(screen.getAllByText(filterDimensionLabel('newMatches'))).toHaveLength(2)
+      const chip = screen.getByRole('button', { name: filterDimensionLabel('newMatches') })
       expect(chip).toHaveAttribute('aria-pressed', 'true')
       expect(within(chip).queryByText('3')).not.toBeInTheDocument()
       fireEvent.click(chip)

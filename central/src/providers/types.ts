@@ -225,8 +225,10 @@ export interface Provider<K extends ProviderEnvKey = ProviderEnvKey> {
    * core can read it as it downloads. Core reads `vote/*.json` entries, each
    * `{ roll_call: { roll_call_id, votes: [{ people_id, vote_id, vote_text }] } }`
    * (LegiScan's getRollCall shape), and `people/*.json` entries, each
-   * `{ person: MeasurePerson }`, at any depth. It also expects `bill/*.json`
-   * entries and fails a load that has none of the three.
+   * `{ person: MeasurePerson }`, at any depth, and `bill/*.json` entries,
+   * each `{ bill: { bill_id, change_hash, subjects: [{ subject_id,
+   * subject_name }] } }` (getBill's shape), whose subjects refresh central's.
+   * It fails a load that has none of the three.
    */
   fetchVoteDataset?(dataset: VoteDataset, ctx: ProviderContext<K>): Promise<ReadableStream<Uint8Array>>
 
@@ -516,6 +518,12 @@ export interface VoteDataset {
   hash: string
   /** The provider's handle for fetching it, such as an access key. Opaque to core. */
   key: string
+  /**
+   * The day the dataset was built, `YYYY-MM-DD`, when the provider says. Core
+   * takes a bill's subjects from the dataset only when it was built after the
+   * bill's last full ingest, so an older dataset never undoes a newer read.
+   */
+  date?: string
 }
 
 /** A key of central's env a provider may declare in `envKeys`. */

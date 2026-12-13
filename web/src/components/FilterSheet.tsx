@@ -12,8 +12,8 @@ import { TriStateCheckbox } from './TriStateCheckbox'
 import { STAGE_HEADING_HINT } from '../pages/BillList/FilterPanel'
 import { activeFilters, decodeSubjectFilter, withBillFilter } from '../../../shared/billFilter'
 import { filterableCustomFields } from '../lib/customFieldFilters'
-import { buildActiveFilterGroups } from '../pages/BillList/activeFilterGroups'
-import { GroupOperator } from '../pages/BillList/GroupOperator'
+import { buildActiveFilterGroups, buildScopeChips } from '../pages/BillList/activeFilterGroups'
+import { ActiveFilterBar } from '../pages/BillList/ActiveFilterBar'
 import { CommitteeScopeSwitch } from '../pages/BillList/CommitteeFilter'
 import { committeeLabelsOf, type CommitteeGroup } from '../lib/committeeGroups'
 import { useLoadingOnOpen } from '../hooks/useLoadingOnOpen'
@@ -436,6 +436,10 @@ export function FilterSheet({
     onRemoveField: (fieldId, v) => onFieldChange(fieldId, (field[fieldId] ?? []).filter(x => x !== v)),
     onRemoveMinRelevance: () => onMinRelevanceChange(0),
   })
+  const scopeChips = buildScopeChips(
+    { myBills, newMatches, unvoted, drafts },
+    { myBills: () => onMyBillsChange(false), newMatches: () => onNewMatchesChange(false), unvoted: () => onUnvotedChange(false), drafts: () => onDraftsChange(false) },
+  )
 
   return (
     <>
@@ -632,22 +636,12 @@ export function FilterSheet({
                 </div>
               </div>
 
-              {/* Active bill-fact filter chips, with the AND/OR operator
-                  between groups — mirrors desktop's chip row (index.tsx)
-                  exactly, including the interleaving rule: one operator
-                  between each adjacent pair of groups, none before the first
-                  or after the last, none at all with a single group. Workflow-
-                  scope state (My bills / New matches / Not yet voted / Drafts)
-                  is never in these groups by construction
-                  (buildActiveFilterGroups), so it never sits between
-                  operators — it's rendered as the pills above instead. */}
-              {activeFilterGroups.length > 0 && (
-                <div data-testid="sheet-active-filter-chips" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 20, alignItems: 'center' }}>
-                  {activeFilterGroups.flatMap((g, i) => i === 0
-                    ? g.chips
-                    : [<GroupOperator key={`op-${g.key}`} match={match} onToggle={() => onMatchChange(match === 'any' ? 'all' : 'any')} />, ...g.chips])}
-                </div>
-              )}
+              {/* The same bar desktop draws (#1221): the session year and the scope filters that are on, joined by fixed ANDs,
+                  then the other groups in one bracket, whose operator applies to the bracketed groups only. */}
+              <ActiveFilterBar
+                groups={activeFilterGroups} scopes={scopeChips} match={match} testId="sheet-active-filter-chips" marginBottom={20}
+                onToggleMatch={() => onMatchChange(match === 'any' ? 'all' : 'any')}
+              />
 
               <div style={{ marginBottom: 20 }}>
                 <SectionLabel title="Filters" />

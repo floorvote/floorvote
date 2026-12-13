@@ -912,6 +912,12 @@ async function applyCentralBill(
   const declaredProvenance = !existing?.newMatchAt && !msg.groupAnalysis && msg.matchProvenance ? msg.matchProvenance : undefined
   const matchProvenance = declaredProvenance ?? existing?.matchProvenance ?? null
 
+  // The commit's time, read after the model ran, not at the message's start (`now`, before the AI call): the bill's
+  // new-match and view stamps, and the day's no-priority updates row with this update, all wear it. A digest or a
+  // seen mark between the two would otherwise sit after a stamp dated before it, and miss it. A digest that read
+  // its window while the analysis ran then finds the bill in the next one.
+  const writtenAt = nowDb()
+
   const upsertData = {
     ...billData,
     matchType: derivedMatchType,
@@ -1000,7 +1006,11 @@ async function applyCentralBill(
       // have simply never been analyzed look stalled.
       aiAttemptedAt: now,
     } : {}),
-    ...(isFirstKeywordMatch ? { newMatchAt: now } : {}),
+    ...(isFirstKeywordMatch ? { newMatchAt: writtenAt } : {}),
+    // When the bill becomes new in a saved view (#1222): a keyword match's first analysis, or its first permanent
+    // skip, which will never bring one. The write keeps a stamp already there (billUpsert), so a bill stored
+    // untracked or manual, stamped then, is not announced again when it later matches, nor one analyzed again.
+    ...(aiResult || aiSkipReason || isFirstKeywordMatch ? { viewNewAt: writtenAt } : {}),
     ...(queueChanges.length > 0 ? { updatedAt: now } : {}),
   }
 
@@ -1048,9 +1058,7 @@ async function applyCentralBill(
     .get())
 
   // With the day's no-priority updates row, which stands for this update while the bill has no priority: at one
-  // time, so the two share a day. The time is read now, not at the message's start (`now`, before the AI call):
-  // a digest or a seen mark between the two would otherwise sit after an update dated before it, and miss it.
-  const writtenAt = nowDb()
+  // time (`writtenAt`, above), so the two share a day.
   const statements: BatchItem<'sqlite'>[] = [
     // The version check again, inside the commit, for a version another delivery stored while this one ran
     // (the model takes seconds). It fails the whole batch, so nothing of this older copy lands: not the
@@ -1495,7 +1503,16 @@ async function billWrite(
   const now = nowDb()
   if (existingId !== undefined) return { id: existingId, statement: billUpsert(db, existingId, data, now) }
   const id = crypto.randomUUID()
-  return { id, statement: db.insert(bills).values({ id, ...data as any, createdAt: now, updatedAt: now }) }
+  return { id, statement: db.insert(bills).values({ id, ...data as any, ...insertedViewNewAt(data, now), createdAt: now, updatedAt: now }) }
+}
+
+/**
+ * A new row's view stamp (#1222): the one the delivery brings (a keyword match's first analysis or skip), else the
+ * time it is stored for a bill with no keyword match. An unanalyzed keyword match has none: it is not new yet.
+ */
+function insertedViewNewAt(data: Record<string, unknown>, now: string): { viewNewAt: string | null } {
+  const brought = data.viewNewAt as string | undefined
+  return { viewNewAt: brought ?? (data.matchType === 'keyword' ? null : now) }
 }
 
 /**
@@ -1516,13 +1533,15 @@ async function storedSpelling(
 function billUpsert(db: AppDb, id: string, data: Record<string, unknown>, now: string) {
   // Exclude externalId from the update set (it's the conflict target) and handle matchType separately
   // to preserve matchType='manual' for manually-added bills.
-  const { externalId: _ext, matchType: _mt, ...updateFields } = data as any
+  // The view stamp is set once (#1222): an update writes one only when the delivery brings one, and keeps any already there.
+  const { externalId: _ext, matchType: _mt, viewNewAt: _vna, ...updateFields } = data as any
   return db.insert(bills)
-    .values({ id, ...data as any, createdAt: now, updatedAt: now })
+    .values({ id, ...data as any, ...insertedViewNewAt(data, now), createdAt: now, updatedAt: now })
     .onConflictDoUpdate({
       target: bills.externalId,
       set: {
         ...updateFields,
+        ...(data.viewNewAt !== undefined ? { viewNewAt: sql`COALESCE(${bills.viewNewAt}, excluded.view_new_at)` } : {}),
         matchType: sql`CASE WHEN ${bills.matchType} = 'manual' THEN 'manual' WHEN excluded.match_type IS NOT NULL THEN excluded.match_type ELSE ${bills.matchType} END`,
         // A null (an older central, or a session it hasn't slugged yet) keeps the stored slug.
         // A cutover can swap two sessions' slugs, but a moved bill is sent the slug it already holds.

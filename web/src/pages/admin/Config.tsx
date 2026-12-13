@@ -5,7 +5,9 @@ import { actionRowStyle, actionRowStyleFirst, actionBtnBlue, actionBtnRed } from
 import { primaryButtonColors } from '../../styles/primaryButton'
 import { apiFetch, ApiError } from '../../lib/api'
 import { normalizeOrgNoun, MAX_ORG_NOUN_LENGTH } from '../../lib/orgNoun'
+import { useConfig } from '../../context/ConfigContext'
 import { exportAllData } from '../../lib/exportData'
+import { ATTACHMENTS_TOO_LARGE_MESSAGE, ATTACHMENTS_UNCHECKED_MESSAGE, missingFilesMessage } from '../../lib/exportAttachments'
 import { SettingsNav } from '../../components/SettingsNav'
 import { CARD } from '../../lib/cardStyle'
 import { CARD_TITLE, FORM_LABEL, HELPER_TEXT, SR_ONLY } from '../../lib/textStyles'
@@ -203,6 +205,8 @@ export function Config() {
   const [exporting, setExporting] = useState(false)
   const [exportProgress, setExportProgress] = useState<string | null>(null)
   const [exportError, setExportError] = useState<string | null>(null)
+  const appConfig = useConfig().config
+  const [exportNotice, setExportNotice] = useState<string | null>(null)
 
   const [customFields, setCustomFields] = useState<CustomFieldDef[]>([])
   const [cfName, setCfName] = useState('')
@@ -644,17 +648,28 @@ export function Config() {
     setExporting(true)
     setExportProgress('Starting…')
     setExportError(null)
+    setExportNotice(null)
     try {
-      await exportAllData(exportFormat, (table, index, total) => {
+      const outcome = await exportAllData(exportFormat, (table, index, total, waitingSeconds, detail) => {
         if (table === 'done') {
           setExportProgress('Building zip…')
+        } else if (waitingSeconds) {
+          setExportProgress(`Database busy, retrying in ${waitingSeconds}s… (${index + 1}/${total})`)
+        } else if (detail) {
+          setExportProgress(detail)
         } else {
           setExportProgress(`Exporting ${table}… (${index + 1}/${total})`)
         }
-      })
+      }, { attachmentsEnabled: appConfig ? !!appConfig.attachments : 'unknown' })
       setExportProgress(null)
+      if (outcome?.attachments === 'too-large') setExportNotice(ATTACHMENTS_TOO_LARGE_MESSAGE)
+      else if (outcome?.attachments === 'unchecked') setExportNotice(ATTACHMENTS_UNCHECKED_MESSAGE)
+      else if (outcome && outcome.missing.length > 0) setExportNotice(missingFilesMessage(outcome.missing.length))
     } catch (err) {
-      setExportError(err instanceof Error ? err.message : 'Export failed.')
+      // The export gave up retrying an overloaded database: say so plainly, not with the API's code.
+      setExportError(err instanceof Error
+        ? (err.message === 'database_overloaded' ? 'The database is busy. Try the export again in a minute.' : err.message)
+        : 'Export failed.')
       setExportProgress(null)
     } finally {
       setExporting(false)
@@ -1530,6 +1545,7 @@ export function Config() {
             Downloads a zip of every bill you track, have analyzed with AI, have prioritized, or that has any engagement — votes, positions, comments, or notes. The zip also contains data on members, votes, positions, comments, personal notes, custom fields, calendar events, and bill amendments, supplements, and roll-call votes. Bills that have not been analyzed and have no priority or engagement are excluded. Full bill text is also excluded; access that text via the legislature links in the export.
           </span>
           {exportError && <span style={{ fontSize: fontSize.sm, color: color.textErrorRed, flexShrink: 0 }}>{exportError}</span>}
+          <span role="status" data-testid="export-notice" style={{ fontSize: fontSize.sm, color: color.textSecondary, flexShrink: 0 }}>{exportNotice}</span>
         </div>
 
         <div style={actionRowStyle}>

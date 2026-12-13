@@ -152,6 +152,8 @@ export async function seedBill(overrides?: {
   isDraft?: boolean
   draftText?: string | null
   newMatchAt?: string | null
+  /** When the bill became new in a saved view (#1222). */
+  viewNewAt?: string | null
   /** Where the keyword match came from; null (the default) counts as bulk. */
   matchProvenance?: 'routine' | 'bulk' | null
   triagedAt?: string | null
@@ -199,6 +201,7 @@ export async function seedBill(overrides?: {
     isDraft: overrides?.isDraft ?? false,
     draftText: overrides?.draftText ?? null,
     newMatchAt: overrides?.newMatchAt ?? null,
+    viewNewAt: overrides?.viewNewAt ?? null,
     matchProvenance: overrides?.matchProvenance ?? null,
     triagedAt: overrides?.triagedAt ?? null,
     textR2Key: overrides?.textR2Key ?? null,
