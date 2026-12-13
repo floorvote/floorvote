@@ -1,15 +1,16 @@
-import { describe, it, expect, beforeEach, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeEach, beforeAll, afterAll, vi } from 'vitest'
 import { env } from 'cloudflare:test'
 import { clearDb, seedUser, seedSession, seedBill } from '../helpers'
 import { getDb } from '../../src/db/client'
 import { app } from '../../src/index'
 import { billSubjects } from '../../src/db/schema'
-import { countStrategy, freshForm } from '../../src/routes/billsApi/facetCounts'
+import { countStrategy, freshForm, keyListBytes } from '../../src/routes/billsApi/facetCounts'
+import { searchForm } from '../../src/routes/billsApi/query'
 
 // D1 allows 100 bound values in a statement. Under match=any the cube's `hit` column tests the OR of the joined facts in the
 // statement beside the fresh test, so a long subject pick must not push a cube statement over it (#1221).
 describe('the facets cube under match=any stays within the bound-value limit', () => {
-  const saved = { ...countStrategy, perBill: freshForm.perBillMax }
+  const saved = { ...countStrategy, perBill: freshForm.perBillMax, idsMax: searchForm.idsMax }
   let token: string
   const SUBJECTS = Array.from({ length: 30 }, (_, i) => `Subject ${i}`)
 
@@ -28,7 +29,7 @@ describe('the facets cube under match=any stays within the bound-value limit', (
       if (i % 3 === 0) await db.insert(billSubjects).values({ billId: id, subjectName: SUBJECTS[i], state: 'UT' })
     }
   })
-  afterAll(() => { Object.assign(countStrategy, saved); freshForm.perBillMax = saved.perBill })
+  afterAll(() => { countStrategy.complement = saved.complement; countStrategy.keysMax = saved.keysMax; freshForm.perBillMax = saved.perBill; searchForm.idsMax = saved.idsMax })
 
   for (const [name, subjects, setup] of [
     ['the list form of the fresh test (CTE), with a long subject pick', 30, () => { freshForm.perBillMax = 25; countStrategy.keysMax = 0 }],
@@ -69,13 +70,97 @@ describe('the facets cube under match=any stays within the bound-value limit', (
     const years = Array.from({ length: 30 }, (_, i) => String(2000 + i))
     const query: Array<[string, string]> = [...pick(11), ...years.map(y => ['year', y] as [string, string])]
 
-    it('answers 200, and each unpicked year\'s count is the list total for picking it', async () => {
+    it('answers 200, and each year\'s count is the list total for picking that year alone', async () => {
       const facets = await get('/facets', query)
       expect(facets.status).toBe(200)
       for (const year of ['2024', '2025', '2026']) {
         const total = (await get('', [...query.filter(([k]) => k !== 'year'), ['year', year]])).body.pagination.total
         expect(facets.body.year[year] ?? 0, `year ${year}`).toBe(total)
       }
+    })
+  })
+
+  // The list form's statements bind the whole filter in the `cur` table and the facet's own filter again (the scopes, the
+  // years and sessions) beside it: V + S + N. A filter past half the limit through its years, or through a search that binds
+  // its words (past the ids cap), overflows that unless the statement measures itself and reads the current result's keys.
+  describe('a filter past half the bound-value limit', () => {
+    const years = (n: number) => Array.from({ length: n }, (_, i) => ['year', String(2026 - i)] as [string, string])
+    // One segment that matches every seeded bill, and one of six words that matches none: about 30 bound values in all.
+    const search: [string, string] = ['search', 'HB, alpha beta gamma delta epsilon zeta']
+    const sqls: string[] = []
+    let spy: ReturnType<typeof vi.spyOn> | undefined
+    const facetsOf = async (query: Array<[string, string]>) => {
+      sqls.length = 0
+      const realPrepare = env.DB.prepare.bind(env.DB)
+      spy = vi.spyOn(env.DB, 'prepare').mockImplementation((s: string) => { sqls.push(s); return realPrepare(s) })
+      try { return await get('/facets', query) } finally { spy.mockRestore() }
+    }
+    const without = (query: Array<[string, string]>, key: string) => query.filter(([k]) => k !== key)
+    const listTotal = async (query: Array<[string, string]>) => (await get('', query)).body.pagination.total as number
+    // A statement that tests freshness by the keys of the current result, read once, rather than the `cur` table.
+    const keyed = () => sqls.some(s => /group_key" NOT IN \(SELECT value FROM json_each/.test(s))
+    const listForm = () => sqls.some(s => s.includes('cur AS MATERIALIZED'))
+
+    beforeEach(() => { freshForm.perBillMax = 25; countStrategy.keysMax = 0; searchForm.idsMax = saved.idsMax })
+
+    for (const [name, query, setup] of [
+      ['50 years and a status', [...years(50), ['status', 'Passed']], () => undefined],
+      ['20 years, a status, and a search past the ids cap', [...years(20), ['status', 'Passed'], search], () => { searchForm.idsMax = 0 }],
+    ] as Array<[string, Array<[string, string]>, () => void]>) {
+      describe(name, () => {
+        beforeEach(() => setup())
+
+        it('answers 200 under match=any, each year\'s and status\'s count the list total for picking it', async () => {
+          const q: Array<[string, string]> = [...query, ['match', 'any']]
+          const facets = await facetsOf(q)
+          expect(facets.status, JSON.stringify(facets.body).slice(0, 300)).toBe(200)
+          expect(keyed(), 'the overflowing statements read the keys of the current result').toBe(true)
+          for (const year of ['2024', '2025', '2026']) {
+            expect(facets.body.year[year] ?? 0, `year ${year}`).toBe(await listTotal([...without(q, 'year'), ['year', year]]))
+          }
+          // Under OR a status's count is the total of the list with it added to the picked one.
+          for (const status of ['Passed', 'Introduced']) {
+            const picked: Array<[string, string]> = [...new Set(['Passed', status])].map(s => ['status', s])
+            expect(facets.body.status[status] ?? 0, `status ${status}`).toBe(await listTotal([...without(q, 'status'), ...picked]))
+          }
+          expect(facets.body.year['2026'] ?? 0).toBeGreaterThan(0)
+        })
+
+        it('answers 200 under match=all, each year\'s and status\'s count the list total for picking it alone', async () => {
+          const facets = await facetsOf(query)
+          expect(facets.status, JSON.stringify(facets.body).slice(0, 300)).toBe(200)
+          for (const year of ['2024', '2025', '2026']) {
+            expect(facets.body.year[year] ?? 0, `year ${year}`).toBe(await listTotal([...without(query, 'year'), ['year', year]]))
+          }
+          for (const status of ['Passed', 'Introduced']) {
+            expect(facets.body.status[status] ?? 0, `status ${status}`).toBe(await listTotal([...without(query, 'status'), ['status', status]]))
+          }
+        })
+      })
+    }
+
+    it('counts the same with the keys bound as several values', async () => {
+      const q: Array<[string, string]> = [...years(50), ['status', 'Passed'], ['match', 'any']]
+      const whole = await facetsOf(q)
+      const saved = keyListBytes.valueBytes
+      keyListBytes.valueBytes = 20 // a key or two a value
+      try {
+        const split = await facetsOf(q)
+        expect(split.status).toBe(200)
+        expect(sqls.some(s => /json_each\(\?\) UNION ALL SELECT value FROM json_each/.test(s)), 'the keys are bound as several values').toBe(true)
+        expect(split.body.year).toEqual(whole.body.year)
+        expect(split.body.status).toEqual(whole.body.status)
+        expect(split.body.subject).toEqual(whole.body.subject)
+      } finally { keyListBytes.valueBytes = saved }
+    })
+
+    it('keeps a filter that fits on the list form, with no keys read', async () => {
+      const q: Array<[string, string]> = [...years(30), ['status', 'Passed'], ['match', 'any']]
+      const facets = await facetsOf(q)
+      expect(facets.status).toBe(200)
+      expect(listForm(), 'the statements test freshness with the cur table').toBe(true)
+      expect(keyed(), 'no statement reads the keys of the current result').toBe(false)
+      expect(facets.body.year['2026']).toBe(await listTotal([...without(q, 'year'), ['year', '2026']]))
     })
   })
 

@@ -7,7 +7,7 @@ import {
   committeeMembership, multiFilter, myBillsCondition, positionCondition, priorityCondition, statusFilterValues, subjectMembership, tagCondition,
   unindexedIn, unvotedCondition, type BillFilterContext, type BillsCondition, type BillsFilter,
 } from './query'
-import { CUBE_COLUMNS, freshForm, countBy, countCube, countHolders, cubeCounts, cubeRows, currentOfCube, freshOf, freshOfKeys, loadCurrentKeys, type Counting, type CountRow, type Cube } from './facetCounts'
+import { CUBE_COLUMNS, freshForm, countBy, countCube, countHolders, cubeCounts, cubeRows, currentOfCube, freshOf, freshOfKeys, loadCurrentKeys, type Counting, type CountRow, type Cube, type Fresh } from './facetCounts'
 import { countGroups } from './groupList'
 import { FILTER_ANY, FILTER_NONE, type BillFilter } from '../../../../shared/billFilter'
 import { stagePosition, type StatusStage } from '../../../../shared/statusStages'
@@ -801,6 +801,9 @@ export function makeFacetContext(req: FacetRequest): FacetContext {
   let keysOnce: ReturnType<typeof loadCurrentKeys> | undefined
   const currentKeys = () => keysOnce ??= loadCurrentKeys(db, currentOnM)
   const freshKeys = fresh ? () => currentKeys().then(k => (k ? freshOfKeys(k) : undefined)) : undefined
+  // The keys whatever their number, for a statement the list form would put past D1's limit (`freshTestOf`): read once, by such a statement only.
+  let allKeysOnce: Promise<Fresh> | undefined
+  const freshKeysAll = fresh ? () => allKeysOnce ??= loadCurrentKeys(db, currentOnM, Infinity).then(k => freshOfKeys(k ?? { ids: [], groups: [] })) : undefined
   // Whether most bills meet a facet's filter, asked once for each filter: the count of the bills it meets against the count of
   // all, which the smallest index of bills answers. A count of the rows of the bills a broad filter leaves out reads fewer.
   let totalBills: Promise<number> | undefined
@@ -825,7 +828,7 @@ export function makeFacetContext(req: FacetRequest): FacetContext {
     // The correction is read from the shared subjects only when no group can be split: no scope on a bill's columns, and no fact
     // of them but a group's own (under OR no fact is in the statement, and a bill-column fact is left to the old statement all the same).
     const splits = parts.billScopes > 0 || parts.facts.some(f => (f.narrows ? !omit.includes(f.key) : any || !omit.includes(f.key)) && !isGroupLevelFact(f.key))
-    return { where, fresh, freshKeys, broad: broadOf(key, where(m)), groupsShareSubjects, groupsWhole: splits ? undefined : true }
+    return { where, fresh, freshKeys, freshKeysAll, broad: broadOf(key, where(m)), groupsShareSubjects, groupsWhole: splits ? undefined : true }
   }
 
   // The cube, counted once when a facet asks for it. Under AND its WHERE leaves out the facts on its columns, which
@@ -844,13 +847,14 @@ export function makeFacetContext(req: FacetRequest): FacetContext {
     where: any ? composeFilter(parts, { facts: false, omit: CUBE_FACT_KEYS }) : composeFilter(parts, { omit: CUBE_FACT_KEYS }),
     fresh,
     freshKeys,
+    freshKeysAll,
   }, parts.facts.filter(f => CUBE_FACT_KEYS.has(f.key) && (!any || f.narrows)).map(f => ({ key: f.key, condition: f.condition(m) })),
   hit)
   const narrowCount = async (column: number, own: string): Promise<CountRow[]> => {
     if (joined && !hit) {
       // The groups meeting the scopes, the other narrowing facts, and the joined facts, by the column's value.
       const where = composeFilter(parts, { omit: new Set([own]) })
-      return countBy(db, { ...counting(own), where, fresh: undefined, freshKeys: undefined }, { values: [CUBE_COLUMNS[column]], from: sql`bills m` })
+      return countBy(db, { ...counting(own), where, fresh: undefined, freshKeys: undefined, freshKeysAll: undefined }, { values: [CUBE_COLUMNS[column]], from: sql`bills m` })
     }
     return cubeCounts(await cube(), column, own, 'hit')
   }

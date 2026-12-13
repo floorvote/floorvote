@@ -1,6 +1,7 @@
 import { and, sql, type SQL } from 'drizzle-orm'
 import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core'
 import type { AppDb } from '../../types'
+import { D1_MAX_PARAMS } from '../../lib/chunk'
 import type { BillsTable } from '../../lib/teamFields'
 import { billsAs, type BillsFilter } from './query'
 
@@ -47,6 +48,11 @@ export type Counting = {
    * filter again. Undefined once the result is too big to hold, and then `fresh` is the test.
    */
   freshKeys?: () => Promise<Fresh | undefined>
+  /**
+   * Under OR: the keys' freshness test whatever the size of the result, for a statement that would bind more values than
+   * D1 allows with `fresh`'s list form (`freshTestOf`). Read once a request, and only by such a statement.
+   */
+  freshKeysAll?: () => Promise<Fresh>
   /** Whether the bills `where` meets are most of the table, so that counting the ones it leaves out reads fewer rows. */
   broad?: () => Promise<boolean>
   /**
@@ -78,29 +84,68 @@ export type CurrentKeys = { ids: string[]; groups: string[] }
  * The bills of the current result as keys, read once a request: its ungrouped bills' ids and its groups' keys. Undefined
  * when there are more than `countStrategy.keysMax`, and the counts test each bill against the filter instead.
  */
-export async function loadCurrentKeys(db: AppDb, current: SQL | undefined): Promise<CurrentKeys | undefined> {
-  const max = countStrategy.keysMax
+export async function loadCurrentKeys(db: AppDb, current: SQL | undefined, max = countStrategy.keysMax): Promise<CurrentKeys | undefined> {
   if (max <= 0 || !current) return undefined
-  const rows = await db.all(sql`SELECT m.id AS id, m.group_key AS gk FROM bills m WHERE ${current} LIMIT ${max + 1}`) as Array<{ id: string; gk: string | null }>
+  const limit = Number.isFinite(max) ? sql` LIMIT ${max + 1}` : sql``
+  const rows = await db.all(sql`SELECT m.id AS id, m.group_key AS gk FROM bills m WHERE ${current}${limit}`) as Array<{ id: string; gk: string | null }>
   if (rows.length > max) return undefined
   return { ids: rows.filter(r => r.gk === null).map(r => r.id), groups: [...new Set(rows.filter(r => r.gk !== null).map(r => r.gk as string))] }
 }
 
+/**
+ * The most bytes of keys bound as one JSON value: D1 allows 2 MB a value, and a result of every bill of the largest instance
+ * is about 4 MB. A test sets it small to bind several.
+ */
+export const keyListBytes = { valueBytes: 1_000_000 }
+
+/** `keys` as JSON lists of at most `keyListBytes.valueBytes` each, at least one, each bound as a value of its own. */
+function keyLists(keys: string[]): string[] {
+  const lists: string[][] = [[]]
+  let bytes = 2
+  for (const key of keys) {
+    const size = key.length + 3
+    if (bytes + size > keyListBytes.valueBytes && lists[lists.length - 1].length > 0) { lists.push([]); bytes = 2 }
+    lists[lists.length - 1].push(key)
+    bytes += size
+  }
+  return lists.map(l => JSON.stringify(l))
+}
+
+const inKeyLists = (lists: string[]) => sql.join(lists.map(l => sql`SELECT value FROM json_each(${l})`), sql` UNION ALL `)
+
 /** True of a bill in no group of the result keys (`CurrentKeys`), as `freshOf`'s is of the filter, built from them. */
 export function freshOfKeys(keys: CurrentKeys): Fresh {
-  const ids = JSON.stringify(keys.ids)
-  const groups = JSON.stringify(keys.groups)
+  const ids = keyLists(keys.ids)
+  const groups = keyLists(keys.groups)
   return {
-    test: t => sql`CASE WHEN ${t.groupKey} IS NULL THEN ${t.id} NOT IN (SELECT value FROM json_each(${ids}))
-      ELSE ${t.groupKey} NOT IN (SELECT value FROM json_each(${groups})) END`,
+    keyed: true,
+    test: t => sql`CASE WHEN ${t.groupKey} IS NULL THEN ${t.id} NOT IN (${inKeyLists(ids)})
+      ELSE ${t.groupKey} NOT IN (${inKeyLists(groups)}) END`,
   }
+}
+
+const boundValues = (statement: SQL) => new SQLiteSyncDialect().sqlToQuery(statement).params.length
+
+/**
+ * The freshness test a statement uses, given how it is built from one (`statement`): the keys of the current result when they
+ * were read (`Counting.freshKeys`), else `fresh`. `fresh`'s list form binds the whole filter in its table and the statement
+ * binds the facet's filter beside it, which under OR holds the scopes, the years, and the sessions again: past D1's limit,
+ * the statement tests the keys of the current result instead, read whatever their number (`Counting.freshKeysAll`). A
+ * statement that fits keeps the form it had.
+ */
+async function freshTestOf(c: Counting, statement: (f: Fresh | undefined) => SQL | SQL[]): Promise<Fresh | undefined> {
+  const keyed = await c.freshKeys?.()
+  if (keyed) return keyed
+  if (!c.fresh?.cte || !c.freshKeysAll) return c.fresh
+  const built = statement(c.fresh)
+  return (Array.isArray(built) ? built : [built]).some(s => boundValues(s) > D1_MAX_PARAMS) ? c.freshKeysAll() : c.fresh
 }
 
 /**
  * What a statement that counts only groups none of whose bills is in the current result needs: `test` is true
  * of a bill of such a group, and `cte`, when there is one, starts the statement.
  */
-export type Fresh = { cte?: SQL; test: (t: BillsTable) => SQL }
+export type Fresh = { cte?: SQL; test: (t: BillsTable) => SQL; /** It tests the keys of the current result, read once (`freshOfKeys`). */ keyed?: true }
 
 /** A group's bills' values of the columns counted, and the number of groups. */
 export type CountRow = { values: unknown[]; n: number; /** The `extras` of the read, when the whole count read them (`countBy`). */ extra?: unknown[] }
@@ -200,16 +245,17 @@ export async function countBy(db: AppDb, c: Counting, source: { values: SQL[]; f
   const { values, from } = source
   const filter = c.where(m)
   const w = filter && source.where ? and(source.where, filter) : (source.where ?? filter)
-  const keyed = await c.freshKeys?.()
-  const freshTest = keyed ?? c.fresh
-  const fresh = freshTest?.test(m)
-  const cte = withCtes([keyed ? undefined : c.fresh?.cte])
   const select = (n: SQL) => sql.join([...valueColumns(values), n], sql`, `)
+  // The statement over the bills' own rows, which binds what every statement of the count does.
+  const freshTest = await freshTestOf(c, f => sql`${withCtes([f?.cte])}SELECT ${select(sql`${countOf(f?.test(m))} AS n`)} FROM ${from}${w ? sql` WHERE ${w}` : sql``}${groupBy(values)}`)
+  const keyed = freshTest?.keyed
+  const fresh = freshTest?.test(m)
+  const cte = withCtes([freshTest?.cte])
   // Counting what the filter leaves out and taking it from every row reads fewer rows than joining every bill to its rows
   // when most bills meet the filter, or, under OR, when most are fresh (the current result is held as keys, a small part).
   // It needs the rows alone (`alone`) and, under OR, no filter of the facet's own, so that every value has its rows counted.
   const complement = source.alone !== undefined && !source.noComplement && countStrategy.complement !== 'never' && (
-    fresh ? !filter && keyed !== undefined : filter ? (countStrategy.complement === 'always' || await c.broad?.() === true) : false)
+    fresh ? !filter && keyed === true : filter ? (countStrategy.complement === 'always' || await c.broad?.() === true) : false)
   // Further columns of the rows the whole count reads (the committee names), only when it reads them from the bills' rows.
   const extraCols = (source.extras ?? []).map((e, i) => sql`${e} AS ${sql.raw(`x${i}`)}`)
   const wholeFrom = !filter && !fresh && source.alone ? source.alone : from
@@ -231,7 +277,7 @@ export async function countBy(db: AppDb, c: Counting, source: { values: SQL[]; f
   // filter cannot split a group.
   const sharing = source.groupSubjects && !source.where && c.groupsShareSubjects
   const groupedRows = sharing
-    ? c.groupsShareSubjects!().then(shared => (!shared ? [] : c.groupsWhole ? sharedSubjectCorrection(db, keyed ? undefined : c.fresh?.cte, w, fresh) : everyRow()))
+    ? c.groupsShareSubjects!().then(shared => (!shared ? [] : c.groupsWhole ? sharedSubjectCorrection(db, freshTest?.cte, w, fresh) : everyRow()))
     : everyRow()
   const [whole, grouped] = await Promise.all([wholeRows, groupedRows])
   const byValue = new Map(grouped.map(r => [keyOf(r, values.length), r]))
@@ -254,14 +300,12 @@ export async function countBy(db: AppDb, c: Counting, source: { values: SQL[]; f
  */
 export async function countHolders(db: AppDb, c: Counting, source: { values: SQL[]; from: SQL; holds: SQL }): Promise<CountRow[]> {
   const { values, from, holds } = source
-  const keyed = await c.freshKeys?.()
-  const freshTest = keyed ?? c.fresh
-  const select = sql`SELECT ${sql.join([...valueColumns(values), sql`${countOf(freshTest?.test(me))} AS n`], sql`, `)} FROM ${from}`
   const w = c.where(m)
   const qualifies = w
     ? sql` AND EXISTS (SELECT 1 FROM bills m WHERE (${m.id} = ${me.id} OR ${m.groupKey} = ${me.groupKey}) AND ${w})`
     : sql``
-  const rows = await db.all(sql`${withCtes([keyed ? undefined : c.fresh?.cte])}${select} WHERE ${holds}${qualifies}${groupBy(values)}`) as Record<string, unknown>[]
+  const statement = (f: Fresh | undefined) => sql`${withCtes([f?.cte])}SELECT ${sql.join([...valueColumns(values), sql`${countOf(f?.test(me))} AS n`], sql`, `)} FROM ${from} WHERE ${holds}${qualifies}${groupBy(values)}`
+  const rows = await db.all(statement(await freshTestOf(c, statement))) as Record<string, unknown>[]
   return rows.map(r => ({ values: valuesOf(r, values.length), n: Number(r.n) }))
 }
 
@@ -290,20 +334,23 @@ export type Cube = { facts: string[]; fresh: boolean; hits: boolean; whole: Cube
 /** Counts the cube under `c`, `c.where` holding every condition but the facts on the five columns, which are `facts`. */
 export async function countCube(db: AppDb, c: Counting, facts: Array<{ key: string; condition: SQL }>, hit?: SQL): Promise<Cube> {
   const w = c.where(m)
-  const keyed = await c.freshKeys?.()
-  const fresh = (keyed ?? c.fresh)?.test(m)
-  const cte = withCtes([keyed ? undefined : c.fresh?.cte])
-  const columns = [
-    ...valueColumns(CUBE_COLUMNS),
-    sql`COUNT(*) AS n`,
-    ...(fresh ? [sql`${countOf(fresh)} AS f`] : []),
-    ...(hit ? [sql`${countOf(hit)} AS h`] : []),
-    ...facts.map((f, i) => sql`COALESCE((${f.condition}), 0) AS ${sql.raw(`c${i}`)}`),
-  ]
-  const [whole, grouped] = await Promise.all([
-    db.all(sql`${cte}SELECT ${sql.join([...columns, sql`MAX(${m.statusRank}) AS rank`], sql`, `)} FROM bills m${w ? sql` WHERE ${w}` : sql``} GROUP BY ${sql.join(CUBE_COLUMNS, sql`, `)}`) as Promise<Record<string, unknown>[]>,
-    db.all(sql`${cte}SELECT ${sql.join([sql`${m.groupKey} AS gk`, ...columns], sql`, `)} FROM bills m WHERE ${m.groupKey} IS NOT NULL${w ? sql` AND ${w}` : sql``} GROUP BY ${sql.join([sql`${m.groupKey}`, ...CUBE_COLUMNS], sql`, `)}`) as Promise<Record<string, unknown>[]>,
-  ])
+  const statements = (f: Fresh | undefined) => {
+    const cte = withCtes([f?.cte])
+    const columns = [
+      ...valueColumns(CUBE_COLUMNS),
+      sql`COUNT(*) AS n`,
+      ...(f ? [sql`${countOf(f.test(m))} AS f`] : []),
+      ...(hit ? [sql`${countOf(hit)} AS h`] : []),
+      ...facts.map((fact, i) => sql`COALESCE((${fact.condition}), 0) AS ${sql.raw(`c${i}`)}`),
+    ]
+    return [
+      sql`${cte}SELECT ${sql.join([...columns, sql`MAX(${m.statusRank}) AS rank`], sql`, `)} FROM bills m${w ? sql` WHERE ${w}` : sql``} GROUP BY ${sql.join(CUBE_COLUMNS, sql`, `)}`,
+      sql`${cte}SELECT ${sql.join([sql`${m.groupKey} AS gk`, ...columns], sql`, `)} FROM bills m WHERE ${m.groupKey} IS NOT NULL${w ? sql` AND ${w}` : sql``} GROUP BY ${sql.join([sql`${m.groupKey}`, ...CUBE_COLUMNS], sql`, `)}`,
+    ]
+  }
+  const freshTest = await freshTestOf(c, statements)
+  const fresh = freshTest?.test(m)
+  const [whole, grouped] = await Promise.all(statements(freshTest).map(s => db.all(s) as Promise<Record<string, unknown>[]>))
   const row = (r: Record<string, unknown>): CubeRow => ({
     values: valuesOf(r, CUBE_COLUMNS.length),
     bills: Number(r.n),
