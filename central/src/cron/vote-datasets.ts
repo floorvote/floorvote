@@ -222,6 +222,7 @@ export async function loadVoteDataset(
   env: Env,
   db: Db,
   limits: { flushRollCalls: number; statementBudget: number; flushBills?: number } = { flushRollCalls: FLUSH_ROLL_CALLS, statementBudget: STATEMENT_BUDGET },
+  { retried = false }: { retried?: boolean } = {},
 ): Promise<void> {
   const provider = getProvider(msg.providerId)
   if (!provider.fetchVoteDataset) throw new Error(`provider ${provider.id} has no vote datasets`)
@@ -240,6 +241,8 @@ export async function loadVoteDataset(
 
   const pending: RollCallMemberVotes[] = []
   const pendingBills: { billId: number; subjects: Subject[] }[] = []
+  // On a retry, bills an earlier attempt rewrote whose delivery may not have been sent.
+  const pendingRedeliveries: number[] = []
   const persons = new Map<number, MeasurePerson>()
   let recognized = 0
   let malformedVotes = 0
@@ -259,9 +262,9 @@ export async function loadVoteDataset(
         const b = parseBill(json)
         if (!b) { malformedBills++; return }
         const held = billsHeld.get(b.billId)
-        if (held && held.changeHash === b.changeHash && subjectsDiffer(held.subjects, b.subjects)) {
-          pendingBills.push({ billId: b.billId, subjects: b.subjects })
-        }
+        if (!held || held.changeHash !== b.changeHash) return
+        if (subjectsDiffer(held.subjects, b.subjects)) pendingBills.push({ billId: b.billId, subjects: b.subjects })
+        else if (retried && held.tracked && held.movedSinceCheck) pendingRedeliveries.push(b.billId)
         return
       }
       if (kind === 'person') {
@@ -292,20 +295,35 @@ export async function loadVoteDataset(
       for (const rc of batch) stored.set(rc.rollCallId, rc.votes.length)
       written += batch.length
     }
-    const changed = pendingBills.splice(0)
+    let changed = pendingBills.splice(0)
+    if (changed.length > 0) {
+      // An ingest that ran since the bills were read wrote newer subjects: leave those bills to it.
+      const now = await currentGuards(env.DB, changed.map(b => b.billId))
+      statements++
+      changed = changed.filter(b => {
+        const held = billsHeld.get(b.billId)!
+        const cur = now.get(b.billId)
+        return !!cur && cur.changeHash === held.changeHash && cur.textsFetchedAt === held.textsFetchedAt && cur.carriedFrom === null
+      })
+    }
     if (changed.length > 0) {
       statements += await replaceBillSubjects(env.DB, changed)
       for (const b of changed) billsHeld.get(b.billId)!.subjects = b.subjects
       written += changed.length
       billsWritten += changed.length
-      // Instances store a bill again when its updated_at moved: tell the ones that have it.
-      const tracked = changed.filter(b => billsHeld.get(b.billId)!.tracked)
-      for (let i = 0; i < tracked.length; i += SEND_BATCH) {
-        const deliveries: BillMessage[] = tracked.slice(i, i + SEND_BATCH).map(b => ({ billId: b.billId, skipFetch: true, docIds: [] }))
-        await ingestQueueFor(provider, env).sendBatch(deliveries.map(body => ({ body })))
-      }
-      delivered += tracked.length
     }
+    // Instances store a bill again when its updated_at moved: tell the ones that have it. Sent after the
+    // write, so an instance never reads the old version for it. A send that fails fails the load, whose
+    // retry finds these bills already equal and sends them again (pendingRedeliveries).
+    const toDeliver = [
+      ...changed.filter(b => billsHeld.get(b.billId)!.tracked).map(b => b.billId),
+      ...pendingRedeliveries.splice(0),
+    ]
+    for (let i = 0; i < toDeliver.length; i += SEND_BATCH) {
+      const deliveries: BillMessage[] = toDeliver.slice(i, i + SEND_BATCH).map(billId => ({ billId, skipFetch: true, docIds: [] }))
+      await ingestQueueFor(provider, env).sendBatch(deliveries.map(body => ({ body })))
+    }
+    delivered += toDeliver.length
   }
 
   const reader = stream.getReader()
@@ -333,7 +351,7 @@ export async function loadVoteDataset(
       await reader.cancel()
       throw unzipError
     }
-    if (done || pending.length >= limits.flushRollCalls || pendingBills.length >= flushBills) await flush()
+    if (done || pending.length >= limits.flushRollCalls || pendingBills.length >= flushBills || pendingRedeliveries.length >= flushBills) await flush()
     if (done) { complete = true; break }
     // Over budget: stop here and let a fresh invocation finish. Only when this
     // pass wrote something, so a continuation always makes progress.
@@ -384,33 +402,57 @@ export async function loadVoteDataset(
 }
 
 /** A bill of the session the subject refresh may rewrite. */
-type HeldBill = { changeHash: string; subjects: Subject[]; tracked: boolean }
+type HeldBill = {
+  changeHash: string
+  textsFetchedAt: string | null
+  subjects: Subject[]
+  tracked: boolean
+  /** Its updated_at moved since the session's subjects were last checked: maybe by an earlier attempt of this load. */
+  movedSinceCheck: boolean
+}
 
 /**
- * The bills of a session central has fully ingested from this provider, each
- * with its change_hash, its stored subjects, and whether an instance has it.
- * A bill a cutover moved, or one fetched on or after the dataset's date, is
- * left out (see loadVoteDataset). One statement, whatever the session's size.
+ * The bills of a session whose subjects the dataset may refresh, each with
+ * its change_hash, its stored subjects, and whether an instance has it: bills
+ * central has fully ingested from this provider before the dataset's date,
+ * and bulk-seeded bills (a detail hash that is still the bill's hash, and no
+ * ingest since), whose detail came from a dataset no newer than this one.
+ * Masterlist stubs and bills a cutover moved are left out (see
+ * loadVoteDataset). One statement, whatever the session's size.
  */
 async function subjectsOfSession(db: Db, sessionId: number, providerId: string, datasetDate: string | undefined): Promise<Map<number, HeldBill>> {
-  const rows = await db.all<{ bill_id: number; change_hash: string; tracked: number; subjects: string }>(sql`
-    SELECT b.bill_id, b.change_hash,
+  const rows = await db.all<{ bill_id: number; change_hash: string; texts_fetched_at: string | null; tracked: number; moved: number; subjects: string }>(sql`
+    SELECT b.bill_id, b.change_hash, b.texts_fetched_at,
            EXISTS (SELECT 1 FROM bill_tenants t WHERE t.bill_id = b.bill_id) AS tracked,
+           COALESCE(b.updated_at >= (SELECT subjects_checked_at FROM sessions WHERE session_id = ${sessionId}), 1) AS moved,
            (SELECT json_group_array(json_array(s.subject_id, s.subject_name)) FROM bill_subjects s WHERE s.bill_id = b.bill_id) AS subjects
     FROM bills b
-    WHERE b.session_id = ${sessionId} AND b.provider = ${providerId}
-      AND b.carried_from IS NULL AND b.texts_fetched_at IS NOT NULL
-      AND (${datasetDate ?? null} IS NULL OR date(b.texts_fetched_at) < ${datasetDate ?? null})`)
+    WHERE b.session_id = ${sessionId} AND b.provider = ${providerId} AND b.carried_from IS NULL
+      AND (
+        (b.texts_fetched_at IS NOT NULL AND (${datasetDate ?? null} IS NULL OR date(b.texts_fetched_at) < ${datasetDate ?? null}))
+        OR (b.texts_fetched_at IS NULL AND b.detail_hash IS NOT NULL AND b.detail_hash = b.change_hash)
+      )`)
   const held = new Map<number, HeldBill>()
   for (const r of rows) {
     const pairs = JSON.parse(r.subjects) as [number, string][]
     held.set(r.bill_id, {
       changeHash: r.change_hash,
+      textsFetchedAt: r.texts_fetched_at,
       tracked: r.tracked === 1,
+      movedSinceCheck: r.moved === 1,
       subjects: pairs.map(([subjectId, subjectName]) => ({ subjectId, subjectName })),
     })
   }
   return held
+}
+
+/** What `subjectsOfSession` guarded on, as it stands now, for the given bills. One statement. */
+async function currentGuards(d1: D1Database, billIds: number[]): Promise<Map<number, { changeHash: string; textsFetchedAt: string | null; carriedFrom: string | null }>> {
+  const { results } = await d1.prepare(`
+    SELECT bill_id, change_hash, texts_fetched_at, carried_from FROM bills
+    WHERE bill_id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(billIds))
+    .all<{ bill_id: number; change_hash: string; texts_fetched_at: string | null; carried_from: string | null }>()
+  return new Map(results.map(r => [r.bill_id, { changeHash: r.change_hash, textsFetchedAt: r.texts_fetched_at, carriedFrom: r.carried_from }]))
 }
 
 /**

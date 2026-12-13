@@ -112,12 +112,12 @@ const updatedAt = async (billId: number) =>
 const session = async (sessionId: number) => (await db.select().from(schema.sessions).where(sql`session_id = ${sessionId}`).get())!
 
 /** A bill central has fully ingested, with these subjects, as of INGESTED. */
-async function addBill(billId: number, subjects: Subject[], opts: { sessionId?: number; changeHash?: string; textsFetchedAt?: string | null; provider?: string; carriedFrom?: string | null } = {}) {
+async function addBill(billId: number, subjects: Subject[], opts: { sessionId?: number; changeHash?: string; textsFetchedAt?: string | null; detailHash?: string | null; provider?: string; carriedFrom?: string | null } = {}) {
   await db.insert(schema.bills).values({
     billId, sessionId: opts.sessionId ?? 1, state: 'ZZ', stateId: 60, billNumber: `HB${billId}`, title: `Bill ${billId}`,
     changeHash: opts.changeHash ?? `ch-${billId}`, status: 1, provider: opts.provider ?? 'legiscan',
     textsFetchedAt: opts.textsFetchedAt === undefined ? INGESTED : opts.textsFetchedAt,
-    detailHash: opts.changeHash ?? `ch-${billId}`, carriedFrom: opts.carriedFrom ?? null,
+    detailHash: opts.detailHash === undefined ? opts.changeHash ?? `ch-${billId}` : opts.detailHash, carriedFrom: opts.carriedFrom ?? null,
     updatedAt: INGESTED, createdAt: INGESTED,
   })
   for (const s of subjects) {
@@ -263,8 +263,29 @@ describe('weekly subject refresh from the dataset', () => {
     expect(tenantSend).not.toHaveBeenCalled()
   })
 
-  it('leaves alone bills central has not fully ingested, has not got, or holds from another provider', async () => {
-    await addBill(503, [], { textsFetchedAt: null })
+  it('refreshes and delivers a bulk-seeded bill, which has its detail hash but no ingest stamp', async () => {
+    // As the seed writes it: detail_hash = change_hash, texts_fetched_at never stamped, and linked to an instance.
+    await addBill(503, [SCHOOLS], { textsFetchedAt: null })
+    await db.insert(schema.billTenants).values({ billId: 503, tenantId: 'acme', matchType: 'keyword' })
+    zip = datasetZip([{ bill_id: 503, change_hash: 'ch-503', subjects: [SCHOOLS, TAXES] }])
+    await checkVoteDatasets(mockEnv(), db)
+    await drain()
+    expect(await subjectsOf(503)).toEqual(['Schools', 'Taxes'])
+    expect(await updatedAt(503)).not.toBe(INGESTED)
+    expect(tenantSend.mock.calls.map(c => c[0].billId)).toEqual([expect.stringMatching(/:503$/)])
+  })
+
+  it('leaves alone a seeded bill whose hash moved since its seed: the sync fetches that one', async () => {
+    await addBill(503, [SCHOOLS], { textsFetchedAt: null, changeHash: 'ch-503', detailHash: 'ch-503-seeded' })
+    zip = datasetZip([{ bill_id: 503, change_hash: 'ch-503', subjects: [SCHOOLS, TAXES] }])
+    await checkVoteDatasets(mockEnv(), db)
+    await drain()
+    expect(await subjectsOf(503)).toEqual(['Schools'])
+  })
+
+  it('leaves alone a masterlist stub, a bill central has not got, and a bill another provider carried', async () => {
+    await addBill(503, [], { textsFetchedAt: null, detailHash: null })
+    await db.insert(schema.billTenants).values({ billId: 503, tenantId: 'acme', matchType: 'keyword' })
     await addBill(504, [SCHOOLS], { carriedFrom: 'lims' })
     zip = datasetZip([
       { bill_id: 503, change_hash: 'ch-503', subjects: [TAXES] },
@@ -277,6 +298,53 @@ describe('weekly subject refresh from the dataset', () => {
     expect(await subjectsOf(504)).toEqual(['Schools'])
     expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM bills WHERE bill_id = 599').first<{ n: number }>()).toEqual({ n: 0 })
     expect(tenantSend).not.toHaveBeenCalled()
+  })
+
+  it('still delivers a rewritten bill when the delivery send fails once and the load is retried', async () => {
+    await checkVoteDatasets(mockEnv(), db)
+    const [load] = queued.splice(0)
+    const failing = mockEnv()
+    failing.INGESTOR_QUEUE.sendBatch = vi.fn(async () => { throw new Error('queue unavailable') })
+    const first = { body: load.body, ack: vi.fn(), retry: vi.fn(), attempts: 1 }
+    await processIngestorQueue({ messages: [first] } as unknown as MessageBatch<IngestorMessage>, failing, db)
+    expect(first.retry).toHaveBeenCalled()
+    expect((await session(1)).subjectsDatasetHash).toBeNull()
+
+    // The queue redelivers the same message.
+    const second = { body: load.body, ack: vi.fn(), retry: vi.fn(), attempts: 2 }
+    await processIngestorQueue({ messages: [second] } as unknown as MessageBatch<IngestorMessage>, mockEnv(), db)
+    expect(second.ack).toHaveBeenCalled()
+    expect(billMessages()).toEqual([{ billId: 501, skipFetch: true, docIds: [] }])
+    await drain()
+    expect(tenantSend.mock.calls.map(c => c[0].billId)).toEqual([expect.stringMatching(/:501$/)])
+    expect((await session(1)).subjectsDatasetHash).toBe('d1')
+  })
+
+  it("doesn't overwrite subjects an ingest wrote while the dataset was downloading", async () => {
+    await checkVoteDatasets(mockEnv(), db)
+    const [load] = queued.splice(0)
+    // Mid-download, an ingest fetches bill 501 with newer subjects.
+    const bytes = zip
+    fetchMock.mockImplementation(async (url: string) => {
+      const op = new URL(url).searchParams.get('op')
+      if (op !== 'getDatasetRaw') throw new Error(`unexpected LegiScan op ${op}`)
+      let offset = 0
+      return new Response(new ReadableStream({
+        async pull(controller) {
+          if (offset === 0) {
+            await db.run(sql`UPDATE bills SET texts_fetched_at = datetime('now'), updated_at = datetime('now') WHERE bill_id = 501`)
+            await db.run(sql`DELETE FROM bill_subjects WHERE bill_id = 501`)
+            await db.insert(schema.billSubjects).values({ id: 'fresh-1', billId: 501, subjectId: 900, subjectName: 'Newer' })
+          }
+          if (offset >= bytes.length) return controller.close()
+          controller.enqueue(bytes.slice(offset, offset + 4096))
+          offset += 4096
+        },
+      }), { headers: { 'content-type': 'application/zip' } })
+    })
+    await loadVoteDataset(load.body as VoteDatasetMessage, mockEnv(), db)
+    expect(await subjectsOf(501)).toEqual(['Newer'])
+    expect(billMessages()).toEqual([])
   })
 
   it('rewrites the subjects of a bill no instance tracks, with no delivery', async () => {

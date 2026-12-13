@@ -121,6 +121,15 @@ describe('ingest: a change only to the bill\'s subjects', () => {
     expect(await updatedAt()).toBe(STALE)
   })
 
+  it('leaves updated_at alone on a second identical ingest of a bill that lists a subject twice', async () => {
+    await ingest([SCHOOLS, TAXES, TAXES])
+    await env.DB.prepare('UPDATE bills SET updated_at = ? WHERE bill_id = 9101').bind(STALE).run()
+    await ingest([SCHOOLS, TAXES, TAXES])
+    expect(await updatedAt()).toBe(STALE)
+    const rows = await env.DB.prepare('SELECT COUNT(*) AS n FROM bill_subjects WHERE bill_id = 9101').first<{ n: number }>()
+    expect(rows!.n).toBe(2)
+  })
+
   it('writes no change record and sends no changes, but still delivers the bill to its instance', async () => {
     const before = await changeLog()
     await ingest([SCHOOLS, TAXES])

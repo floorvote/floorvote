@@ -25,7 +25,7 @@ export function subjectsDiffer(a: Subject[], b: Subject[]): boolean {
 }
 
 /** The subjects central stores for one bill. */
-export async function storedSubjects(db: Db, billId: number): Promise<Subject[]> {
+export function storedSubjects(db: Db, billId: number): Promise<Subject[]> {
   return db.all<Subject>(sql`SELECT subject_id AS subjectId, subject_name AS subjectName FROM bill_subjects WHERE bill_id = ${billId}`)
 }
 
@@ -38,12 +38,19 @@ const MAX_JSON_CHARS = 60_000
 /**
  * Replace the subjects of each given bill and move its `updated_at`, in one
  * batch (a transaction), so no bill is left with half its subjects or with
- * new subjects instances would never be sent. Each statement carries many
+ * new subjects instances would never be sent. The one writer of
+ * `bill_subjects`: a subject a bill lists twice is stored once, so a re-read
+ * of the same list always compares equal. The ingest passes `touch: false`,
+ * since it moves `updated_at` itself. Each statement carries many
  * bills as one JSON parameter, so thousands of bills take a few statements.
  *
  * Returns how many statements ran.
  */
-export async function replaceBillSubjects(d1: D1Database, changed: { billId: number; subjects: Subject[] }[]): Promise<number> {
+export async function replaceBillSubjects(
+  d1: D1Database,
+  changed: { billId: number; subjects: Subject[] }[],
+  { touch = true }: { touch?: boolean } = {},
+): Promise<number> {
   const groups: { ids: number[]; rows: unknown[][]; chars: number }[] = []
   for (const b of changed) {
     const unique = [...new Map(b.subjects.map(s => [`${s.subjectId}\u0000${s.subjectName}`, s])).values()]
@@ -65,11 +72,11 @@ export async function replaceBillSubjects(d1: D1Database, changed: { billId: num
     INSERT INTO bill_subjects (id, bill_id, subject_id, subject_name)
     SELECT lower(hex(randomblob(16))), json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]')
     FROM json_each(?)`)
-  const touch = d1.prepare(`UPDATE bills SET updated_at = datetime('now') WHERE bill_id IN (SELECT value FROM json_each(?))`)
+  const moveUpdatedAt = d1.prepare(`UPDATE bills SET updated_at = datetime('now') WHERE bill_id IN (SELECT value FROM json_each(?))`)
   const stmts = groups.flatMap(g => [
     remove.bind(JSON.stringify(g.ids)),
     ...(g.rows.length > 0 ? [insert.bind(JSON.stringify(g.rows))] : []),
-    touch.bind(JSON.stringify(g.ids)),
+    ...(touch ? [moveUpdatedAt.bind(JSON.stringify(g.ids))] : []),
   ])
   await d1.batch(stmts)
   return stmts.length
