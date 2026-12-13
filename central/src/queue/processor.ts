@@ -27,6 +27,7 @@ import { safeFetch } from '../lib/safeFetch'
 import { toHandle } from '../lib/billHandle'
 import { replaceBillExtras } from '../lib/billExtras'
 import { upsertCommittees } from '../lib/committees'
+import { storedSubjects, subjectsDiffer } from '../lib/billSubjects'
 import { httpUrl } from '../../../shared/httpUrl'
 import { errorText } from '../../../shared/errorText'
 
@@ -318,6 +319,12 @@ export async function ingestMeasure(
   let holdBackChangeHash = false
   let calendarChanges: CalendarChange[] = []
   let priorCalendar: CalendarRow[] = []
+  // Subjects the provider changed without a change a member is told about (#1201): LegiScan adds them
+  // under the same change_hash. Instances store a bill again only when `updated_at` moved, so this moves it.
+  const subjectsChanged = !!existingBillRow && !carriedFrom && subjectsDiffer(
+    await storedSubjects(db, bill.bill_id),
+    (bill.subjects ?? []).map(s => ({ subjectId: s.subject_id, subjectName: s.subject_name })),
+  )
 
   if (existingBillRow && !carriedFrom) {
     // Read before-snapshot from child tables
@@ -491,8 +498,8 @@ export async function ingestMeasure(
       currentBodyId:      bill.current_body_id,
       // A cutover's first ingest changes the bill's data without reporting a
       // change, so instances still see it moved and fetch it again.
-      // So is a quiet first full ingest.
-      updatedAt:          detectedChanges.length > 0 || textHashChanged || carriedFrom || quietFirst ? now : sql`updated_at`,
+      // So is a quiet first full ingest, and a change to the bill's subjects alone.
+      updatedAt:          detectedChanges.length > 0 || textHashChanged || subjectsChanged || carriedFrom || quietFirst ? now : sql`updated_at`,
       // A quiet first full ingest stamps both only once everything below is
       // written (after the roll calls), so one that fails partway is retried
       // as quiet as it began.

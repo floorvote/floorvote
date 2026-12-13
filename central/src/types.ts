@@ -120,6 +120,12 @@ export type VoteDatasetMessage = {
   /** The provider's handle for the dataset (`VoteDataset.key`). */
   key: string
   hash: string
+  /** The dataset's date (`VoteDataset.date`), when the provider gives one. */
+  date?: string
+  /** Load member votes. Absent (a message queued before #1201) means true. */
+  votes?: boolean
+  /** Refresh bill subjects (#1201). Absent means false. */
+  subjects?: boolean
 }
 
 export type BillMessage = {

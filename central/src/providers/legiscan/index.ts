@@ -69,11 +69,15 @@ export const legiscan: Provider<'LEGISCAN_API_KEY'> = {
 
   // getBill carries only roll call totals, and getRollCall costs a call per
   // roll call. The weekly bulk dataset holds every getRollCall record for a
-  // session, so a session's member votes cost one download.
+  // session, so a session's member votes cost one download. Its getBill
+  // records also refresh subjects LegiScan adds without moving a change_hash.
   listVoteDatasets: async (state, ctx) =>
     (await getDatasetList(state, ctx.env.LEGISCAN_API_KEY, () =>
       ctx.logCall('getDatasetList', { state })))
-      .map(d => ({ sessionId: d.session_id, hash: d.dataset_hash, key: d.access_key })),
+      .map(d => ({
+        sessionId: d.session_id, hash: d.dataset_hash, key: d.access_key,
+        ...(d.dataset_date ? { date: d.dataset_date } : {}),
+      })),
 
   fetchVoteDataset: ({ sessionId, key }, ctx) =>
     getDatasetRaw(sessionId, key, ctx.env.LEGISCAN_API_KEY, () =>

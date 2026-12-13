@@ -27,11 +27,24 @@ The two provider members are optional parts of the Provider interface (`central/
 
 Roll call totals stay with the bill ingest. If the load wrote `roll_calls` rows, the ingest's change detection would see a new vote as already known, and tracked bills would never get their "vote recorded" notification. The load sends nothing to instances: bill pages read votes from central when they open.
 
+## Subjects from the same dataset (#1201)
+
+LegiScan adds subjects to a bill after first publishing it, pre-filed bills especially, without moving the bill's `change_hash`. The sync fetches a bill again only when that hash moves, so those subjects would never arrive. The dataset's `bill/*.json` files are `getBill` records, subjects included, so the same weekly check refreshes them. State: `sessions.subjects_dataset_hash` and `sessions.subjects_checked_at` (migration 0054), kept apart from the vote load's.
+
+- **Every synced session.** Subjects are checked for every covered session, roll calls or not: a pre-filed session has none. That is one list call per state a week, shared with the vote check, and one download per session whose `dataset_hash` moved.
+- **One download for both.** The check sends one message per changed session, `{ ..., votes, subjects }`, with each flag set when that kind's stored hash is behind, so a session due for both is downloaded once. A message without the flags (queued before this existed) is a vote load. The provider's dataset `date`, when it gives one (LegiScan's `dataset_date`), rides along.
+- **Which bills.** One query reads the session's bills central has fully ingested from this provider (`texts_fetched_at` set, no cutover carry), with their change hash, stored subjects, and whether an instance has them. A bill/ file is compared only when its `change_hash` is the one central stores and, with a dataset date, when central last fetched the bill on an earlier day, so an older dataset never undoes a newer `getBill`. Anything else is the sync's to fetch.
+- **What changes.** A bill whose subjects differ by more than order (a renamed subject counts) gets the dataset's subjects and its `updated_at` moved, in one batch with many bills per statement (`replaceBillSubjects` in `central/src/lib/billSubjects.ts`). A bill an instance has is delivered with a `skipFetch` message naming no documents: no `getBill`, no download, no change record, so nothing on a Feed. Instances store a bill again when its `updated_at` moved, and keep its analysis unless its text changed. An unchanged bill is not written or sent.
+- **Large sessions.** Bill entries are inflated and parsed one at a time as the archive streams, and changed bills are written 500 at a time. A load past the statement budget re-queues itself; whatever it wrote now compares equal, so the continuation picks up where it stopped. A session of 10,000 bills with a third changed finishes in one load (`central/test/cron/vote-datasets-subjects.test.ts`).
+- **Failures.** A malformed bill file keeps `subjects_dataset_hash` unrecorded, and a malformed vote or people file keeps `votes_dataset_hash` unrecorded; each kind is retried weekly on its own.
+
+The ingest catches the same change on any `getBill`: a re-ingest whose only difference is the bill's subjects moves `updated_at` too, with no change record.
+
 ## Worker limits
 
 - **Memory (128 MB).** The archive is streamed, and skipped entries' bytes are dropped as they arrive. At any time the load holds one download chunk, the entry being inflated, up to 300 roll calls waiting to be written, the session's people, and the list of the session's roll call ids with their stored counts.
 - **D1 queries (about 1,000 per invocation).** A load counts every statement it runs, including the roll call list, the people lookup, and the people inserts, and spends at most about 400. That leaves room for bill messages in the same consumer batch, and only one load runs per invocation. Past the budget, it stops, queues the same message again, and the next invocation re-downloads the archive (one more call) and skips what's already written. Because only roll calls of fetched bills are written, a load rarely gets near the budget.
-- **CPU.** Only vote and people entries are inflated and parsed.
+- **CPU.** Only the entries a load reads are inflated and parsed: vote and people entries for votes, bill entries for subjects.
 
 ## Failure behavior
 
@@ -40,7 +53,7 @@ Roll call totals stay with the bill ingest. If the load wrote `roll_calls` rows,
 
 ## Call budget
 
-Every call goes through the provider context's `logCall` into `api_call_log`, which the dashboard counts against `legiscan_monthly_limit`, under the call types `getDatasetList` and `getDatasetRaw`. A typical month is one `getDatasetList` per covered state per week, plus one `getDatasetRaw` per covered session per week while its dataset is changing. An adjourned session costs one `getDatasetRaw` for its catch-up load and nothing after, apart from the shared list call, and a session with no roll calls in central costs nothing at all. A state with no due session that has a roll call makes no list call. A state whose sessions have all adjourned still costs one list call a week.
+Every call goes through the provider context's `logCall` into `api_call_log`, which the dashboard counts against `legiscan_monthly_limit`, under the call types `getDatasetList` and `getDatasetRaw`. A typical month is one `getDatasetList` per covered state per week, plus one `getDatasetRaw` per covered session per week while its dataset is changing. An adjourned session costs one `getDatasetRaw` for its catch-up load and nothing after, apart from the shared list call. Since the subject refresh, every synced session of a covered state is checked weekly, roll calls or not, so each covered state costs one list call a week, and a session with no roll calls costs a `getDatasetRaw` only in a week its dataset changed. A state whose sessions have all adjourned still costs one list call a week.
 
 ## Backfilling older sessions
 

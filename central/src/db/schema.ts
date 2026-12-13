@@ -27,6 +27,9 @@ export const sessions = sqliteTable('sessions', {
   // Weekly per-member vote load from the provider's vote datasets (cron/vote-datasets.ts).
   votesDatasetHash: text('votes_dataset_hash'),
   votesCheckedAt:   text('votes_checked_at'),
+  // Weekly subject refresh from the same datasets, for every synced session (0054).
+  subjectsDatasetHash: text('subjects_dataset_hash'),
+  subjectsCheckedAt:   text('subjects_checked_at'),
   /** A snapshot provider's ETag for the session's file, as of its last completed pass (cron/sync-snapshots.ts). */
   snapshotEtag:     text('snapshot_etag'),
 })
