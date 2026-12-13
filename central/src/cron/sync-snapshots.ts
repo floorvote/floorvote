@@ -206,6 +206,7 @@ export function sessionValues(providerId: string, state: string, s: SyncSession)
     sineDie:      s.sine_die ?? 0,
     prior:        s.prior ?? 0,
     special:      s.special ?? 0,
+    sequence:     s.sequence ?? 0,
     sessionTag:   s.session_tag ?? '',
     sessionTitle: s.session_name,
     sessionName:  s.session_name,
@@ -228,7 +229,7 @@ export async function refreshProviderSessions(provider: Provider, state: string,
     const values = sessionValues(provider.id, state, s)
     await db.insert(sessions).values(values).onConflictDoUpdate({
       target: sessions.sessionId,
-      set: { sessionTitle: values.sessionTitle, sessionName: values.sessionName, prior: values.prior, sineDie: values.sineDie },
+      set: { sessionTitle: values.sessionTitle, sessionName: values.sessionName, prior: values.prior, sineDie: values.sineDie, sequence: values.sequence },
     })
   }
   const listedIds = listed.map(s => s.session_id)

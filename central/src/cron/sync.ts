@@ -285,6 +285,7 @@ async function refreshSessions(state: string, provider: Provider, env: Env, db: 
       sineDie:      s.sine_die ?? 0,
       prior:        s.prior ?? 0,
       special:      s.special ?? 0,
+      sequence:     s.sequence ?? 0,
       sessionTag:   s.session_tag ?? '',
       sessionTitle: s.session_name,
       sessionName:  s.session_name,
@@ -296,6 +297,7 @@ async function refreshSessions(state: string, provider: Provider, env: Env, db: 
         sessionName:  s.session_name,
         sineDie:      s.sine_die ?? 0,
         prior:        s.prior ?? 0,
+        sequence:     s.sequence ?? 0,
       },
     })
   }

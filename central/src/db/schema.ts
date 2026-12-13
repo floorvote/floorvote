@@ -11,6 +11,8 @@ export const sessions = sqliteTable('sessions', {
   sineDie:      integer('sine_die').notNull().default(0),
   prior:        integer('prior').notNull().default(0),
   special:      integer('special').notNull().default(0),
+  /** The session's number among its state's specials for its year, 0 for a regular session (lib/sessionOrder.ts). */
+  sequence:     integer('sequence').notNull().default(0),
   sessionTag:   text('session_tag').notNull().default(''),
   sessionTitle: text('session_title').notNull(),
   sessionName:  text('session_name').notNull(),

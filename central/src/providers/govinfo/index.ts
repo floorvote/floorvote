@@ -85,6 +85,7 @@ export const govinfo: Provider<'CONGRESS_API_KEY'> = {
       prior: 0,
       sine_die: 0,
       special: 0,
+      sequence: 0,
     } satisfies SyncSession]
   },
 

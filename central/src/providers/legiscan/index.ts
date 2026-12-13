@@ -1,5 +1,6 @@
 import { getBill, getBillText, getDatasetList, getDatasetRaw, getMasterListBySession, getMasterListRaw, getSessionList } from './client'
 import { vocabulary } from './vocabulary'
+import { withSequence } from './sessionSequence'
 import { LEGISCAN_ATTRIBUTION, httpUrl, type Provider } from '../sdk'
 
 /**
@@ -18,9 +19,10 @@ export const legiscan: Provider<'LEGISCAN_API_KEY'> = {
   },
   envKeys: ['LEGISCAN_API_KEY'],
 
-  listSessions: (state, ctx) =>
-    getSessionList(state, ctx.env.LEGISCAN_API_KEY, () =>
-      ctx.logCall('getSessionList', { state })),
+  // Each special's sequence comes from its name, else its id order in its year (sessionSequence.ts).
+  listSessions: async (state, ctx) =>
+    withSequence(await getSessionList(state, ctx.env.LEGISCAN_API_KEY, () =>
+      ctx.logCall('getSessionList', { state }))),
 
   listMeasures: ({ sessionId }, ctx) =>
     getMasterListBySession(sessionId, ctx.env.LEGISCAN_API_KEY, () =>

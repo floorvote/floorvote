@@ -25,6 +25,7 @@ import { guardCallerTenantParam, guardCallerTenantBody, CALLER_TENANT_HEADER } f
 import { HANDLE_FORM_HEADER, readsNeutralHandles, toHandle, toTenantHandle } from '../lib/billHandle'
 import { sendsNeutralHandles } from '../lib/tenantHandles'
 import { refreshRequestedBills } from '../lib/fetchRequests'
+import { orderedSessions } from '../lib/sessionOrder'
 import { errorText } from '../../../shared/errorText'
 
 const REPROCESS_LIMIT = 1000
@@ -42,27 +43,26 @@ tenantsRoutes.use('*', async (c, next) => {
 
 // GET /tenants/current-session/:state — the state's newest regular session.
 // Used by a tenant's GET /bills/draft-defaults to pick a default year for a new
-// draft bill. The central schema has no is_current column, so "current" is the
-// highest-yearStart non-special session; sineDie tells the caller whether that
-// session has already adjourned, which is when a draft belongs to the NEXT one.
+// draft bill. It is the state's current regular session (lib/sessionOrder.ts);
+// sineDie tells the caller whether that session has already adjourned, which is
+// when a draft belongs to the NEXT one.
 tenantsRoutes.get('/current-session/:state', async (c) => {
   const db = drizzle(c.env.DB, { schema })
   const state = c.req.param('state').toUpperCase()
-  const row = await db
-    .select({
-      yearStart: schema.sessions.yearStart,
-      yearEnd: schema.sessions.yearEnd,
-      sineDie: schema.sessions.sineDie,
-    })
-    .from(schema.sessions)
-    .where(and(eq(schema.sessions.state, state), eq(schema.sessions.special, 0)))
-    // Of two providers' sessions for one year (a cutover leaves the old one
-    // marked ended), the one still in progress.
-    .orderBy(desc(schema.sessions.yearStart), asc(schema.sessions.sineDie))
-    .limit(1)
-    .get()
+  // "*" is coverage of every state, never one state: refuse it rather than read them all.
+  if (state === '*') return c.json({ error: 'not a state' }, 400)
+  const row = ((await orderedSessions(db, [state]))[state] ?? []).find(s => s.current && !s.special)
   if (!row) return c.json({ error: 'no session for state' }, 404)
-  return c.json({ yearStart: row.yearStart, yearEnd: row.yearEnd, sineDie: row.sineDie === 1 })
+  return c.json({ yearStart: row.yearStart, yearEnd: row.yearEnd, sineDie: row.sineDie })
+})
+
+// GET /tenants/:tenantId/sessions — each state the tenant covers, with its
+// sessions in the state's order and which are current (lib/sessionOrder.ts).
+// Instances keep a copy to order a bill list across sessions.
+tenantsRoutes.get('/:tenantId/sessions', guardCallerTenantParam(), async (c) => {
+  const db = drizzle(c.env.DB, { schema })
+  const { coverage } = await tenantCapabilities(db, c.req.param('tenantId'))
+  return c.json({ states: await orderedSessions(db, coverage) })
 })
 
 tenantsRoutes.post('/register', guardCallerTenantBody(), async (c) => {

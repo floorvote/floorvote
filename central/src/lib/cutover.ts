@@ -737,12 +737,13 @@ export async function applyCutover(
     ...plan.sessions.map(s => {
       const v = sessionValues(to.id, state, { ...s.listed, session_id: realId(s.listed.session_id) })
       return d1.prepare(`
-        INSERT INTO sessions (session_id, state, state_id, year_start, year_end, prefile, sine_die, prior, special, session_tag, session_title, session_name, provider, sync_enabled)
-        SELECT ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15 WHERE EXISTS (SELECT 1 FROM cutovers WHERE id = ?1)
+        INSERT INTO sessions (session_id, state, state_id, year_start, year_end, prefile, sine_die, prior, special, session_tag, session_title, session_name, provider, sync_enabled, sequence)
+        SELECT ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16 WHERE EXISTS (SELECT 1 FROM cutovers WHERE id = ?1)
         ON CONFLICT (session_id) DO UPDATE SET session_title = excluded.session_title, session_name = excluded.session_name,
-          prior = excluded.prior, sine_die = excluded.sine_die, sync_enabled = sessions.sync_enabled AND excluded.sync_enabled`)
+          prior = excluded.prior, sine_die = excluded.sine_die, sequence = excluded.sequence,
+          sync_enabled = sessions.sync_enabled AND excluded.sync_enabled`)
         .bind(id, v.sessionId, v.state, v.stateId, v.yearStart, v.yearEnd, v.prefile, v.sineDie, v.prior, v.special,
-          v.sessionTag, v.sessionTitle, v.sessionName, v.provider, opts.syncOff ? 0 : 1)
+          v.sessionTag, v.sessionTitle, v.sessionName, v.provider, opts.syncOff ? 0 : 1, v.sequence)
     }),
     // Where the old session will hold no bills, it gives up the plain slug and the new session takes it, in the
     // same batch. Each statement refuses if another session of the state holds the slug it would take, and the

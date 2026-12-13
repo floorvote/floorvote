@@ -48,6 +48,7 @@ const ALLOW: SurfacePattern[] = [
   { method: 'GET', segments: ['api', 'tenants', ':id', 'body-events'] },
   { method: 'GET', segments: ['api', 'tenants', ':id', 'body-event-options'] },
   { method: 'GET', segments: ['api', 'tenants', 'current-session', ':state'] },
+  { method: 'GET', segments: ['api', 'tenants', ':id', 'sessions'] },
   { method: 'POST', segments: ['api', 'admin', 'sync-keywords', ':id'] },
   { method: 'POST', segments: ['api', 'admin', 'update-bill-match-types', ':id'] },
   { method: 'GET', segments: ['api', 'admin', 'superadmin', 'check'] },

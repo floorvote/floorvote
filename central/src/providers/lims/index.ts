@@ -263,6 +263,8 @@ function limsSession(cp: LimsCouncilPeriod, prior: 0 | 1, sineDie: 0 | 1 = 0): S
     year_start: Number(cp.startDate.slice(0, 4)),
     year_end: Number(cp.endDate.slice(0, 4)),
     session_tag: `CP${cp.councilPeriodId}`,
+    // The Council has no special sessions.
+    sequence: 0,
     prior,
     sine_die: sineDie,
   }

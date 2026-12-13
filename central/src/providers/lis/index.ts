@@ -67,6 +67,8 @@ export const lis: Provider<'LIS_API_KEY'> = {
         year_start: sessionYear,
         year_end: sessionYear,
         special: code.endsWith('1') ? 0 : 1,
+        // A special's code ends in its number: 20263 is 3.
+        sequence: code.endsWith('1') ? 0 : Number(code.slice(4)),
         session_tag: code,
         prior: 0,
         sine_die: 0,
