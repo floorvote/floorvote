@@ -182,7 +182,7 @@ describe('Config: export attachment notices', () => {
     const ex = await exportMock()
     let release!: () => void
     ex.mockImplementation(async (_f, onProgress) => {
-      onProgress?.('attachments', 17, 18, 'Attached files 3 of 12')
+      onProgress?.('attachments', 17, 18, undefined, 'Attached files 3 of 12')
       await new Promise<void>(r => { release = r })
       return { attachments: 'included', missing: [] }
     })

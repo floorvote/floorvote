@@ -122,7 +122,7 @@ describe('exportAllData: attached-file downloads are paced', () => {
 
   it('waits before the first download, after the last table page', async () => {
     await runExport()
-    const lastCall = calls.filter(c => c.kind !== 'file').at(-1)!
+    const lastCall = calls.filter(c => c.kind !== 'file').slice(-1)[0]
     expect(files()[0].at - lastCall.at).toBeGreaterThanOrEqual(2 * PAGE_MS)
   })
 

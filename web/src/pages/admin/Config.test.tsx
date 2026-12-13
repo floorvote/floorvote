@@ -341,7 +341,7 @@ describe('Config — data export control accessibility', () => {
     let resolveExport: () => void
     vi.mocked(exportAllData).mockImplementation((_format, onProgress) => {
       progress = onProgress
-      return new Promise((r) => { resolveExport = () => r(undefined) })
+      return new Promise((r) => { resolveExport = () => r({ attachments: 'off', missing: [] }) })
     })
 
     render(<Config />)
