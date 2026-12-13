@@ -21,6 +21,10 @@ function subjectWrapper({ children }: { children: ReactNode }) {
   return <MemoryRouter initialEntries={['/bills?subject=UT%3AElection+Law']}>{children}</MemoryRouter>
 }
 
+function savedViewWrapper({ children }: { children: ReactNode }) {
+  return <MemoryRouter initialEntries={['/bills?subject=RI%3ARoads&year=2025']}>{children}</MemoryRouter>
+}
+
 function useHarness(facetCounts: FacetCounts = emptyFacets, tagTaxonomy: string[] = [], customFieldDefs: CustomFieldDef[] = []) {
   const [searchParams, setSearchParams] = useSearchParams()
   const location = useLocation()
@@ -34,6 +38,12 @@ function useHarness(facetCounts: FacetCounts = emptyFacets, tagTaxonomy: string[
 }
 
 describe('useBillFilters', () => {
+  it('keeps a picked subject and year in their lists at zero when no bill has them (#1206)', () => {
+    const { result } = renderHook(useHarness, { wrapper: savedViewWrapper })
+    expect(result.current.subjectGroups).toEqual([{ state: 'RI', options: [{ value: 'RI:Roads', label: 'Roads', count: 0 }] }])
+    expect(result.current.yearFacetKeys).toEqual(['2025'])
+  })
+
   it('handleStatusClick toggles a status on then off', () => {
     const { result } = renderHook(useHarness, { wrapper })
     act(() => result.current.handleStatusClick('Introduced'))

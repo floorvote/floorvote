@@ -494,6 +494,19 @@ describe('SubjectFilterDropdown', () => {
     expect(within(menu).queryAllByRole('checkbox')).toEqual([])
   })
 
+  // A picked subject stays in the list at 0 (#1206), so rows can be present when the counts did not arrive: the
+  // failure shows above them, as the 0s are then unknown rather than zero.
+  it('says the counts could not load above the picked subjects it still lists', () => {
+    const groups = [{ state: 'UT', options: [{ value: 'UT:Roads', label: 'Roads', count: 0 }] }]
+    renderPanel({ subjectGroups: groups, selectedSubjects: ['UT:Roads'], loadFailed: true })
+    fireEvent.click(screen.getByRole('button', { name: /^Subject/ }))
+    const menu = screen.getByRole('group', { name: /^Subject/ })
+    const message = within(menu).getByText('Couldn’t load subjects.')
+    const box = within(menu).getByRole('checkbox', { name: /Roads/ })
+    expect(box).toBeChecked()
+    expect(message.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('shows Loading, not the failure, when the counts are asked for again while it is open', () => {
     const props = { subjectGroups: [], selectedSubjects: [], onSubjectChange: () => {} }
     const { rerender } = render(<SubjectFilterDropdown {...props} loadFailed />)
@@ -810,6 +823,15 @@ describe('SubjectFilterDropdown — viewport edge flip', () => {
 // the virtualized window (the first couple of dozen rows) holds both checked
 // and unchecked options.
 describe('SubjectFilterDropdown — stops at the subject limit', () => {
+  // The picked subjects list first, so the viewport is made tall enough here (every row renders) for the window to
+  // hold both checked and unchecked options.
+  let restoreHeight: (() => void) | undefined
+  beforeAll(() => {
+    const descriptors = (['clientHeight', 'offsetHeight'] as const).map(prop => [prop, Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop)] as const)
+    for (const [prop] of descriptors) Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, value: 6000 })
+    restoreHeight = () => { for (const [prop, d] of descriptors) if (d) Object.defineProperty(HTMLElement.prototype, prop, d) }
+  })
+  afterAll(() => { restoreHeight?.() })
   const HINT = `You can pick up to ${MAX_SUBJECT_FILTERS} subjects.`
   const everyOther = (state: string, n: number) => Array.from({ length: n }, (_, i) => `${state}:Subject ${i * 2}`)
   const rows = () => screen.getAllByRole('checkbox') as HTMLInputElement[]

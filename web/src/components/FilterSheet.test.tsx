@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
+import { useState } from 'react'
 import { render, screen, within, fireEvent, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
@@ -9,6 +10,7 @@ import { MAX_SUBJECT_FILTERS } from '../../../shared/limits'
 import { ConfigContext, type AppConfig } from '../context/ConfigContext'
 import type { StatusStageGroup } from '../lib/statusGroups'
 import { committeeGroups } from '../lib/committeeGroups'
+import { subjectGroupsOf } from '../lib/pickedFacetOptions'
 import { color } from '../styles/tokens'
 
 function makeDefaults(): ComponentProps<typeof FilterSheet> {
@@ -634,9 +636,16 @@ describe('FilterSheet — SheetChip accessibility (aria-pressed)', () => {
 
 // The mobile sheet offers the same Subjects list as the desktop picker, and the
 // API answers 400 past MAX_SUBJECT_FILTERS (#692), so the sheet stops at the
-// same number. 80 options per state, every other one selected, so the virtualized
-// window (the first couple of dozen rows) holds both checked and unchecked options.
+// same number. 80 options per state, every other one selected. The picked ones list first, so the viewport is made
+// tall enough here (every row renders) for the window to hold both checked and unchecked options.
 describe('FilterSheet — Subjects stop at the subject limit', () => {
+  let restoreHeight: (() => void) | undefined
+  beforeAll(() => {
+    const descriptors = (['clientHeight', 'offsetHeight'] as const).map(prop => [prop, Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop)] as const)
+    for (const [prop] of descriptors) Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, value: 6000 })
+    restoreHeight = () => { for (const [prop, d] of descriptors) if (d) Object.defineProperty(HTMLElement.prototype, prop, d) }
+  })
+  afterAll(() => { restoreHeight?.() })
   const HINT = `You can pick up to ${MAX_SUBJECT_FILTERS} subjects.`
   const everyOther = (state: string, n: number) => Array.from({ length: n }, (_, i) => `${state}:Subject ${i * 2}`)
   const rows = () => screen.getAllByRole('checkbox') as HTMLInputElement[]
@@ -1046,5 +1055,80 @@ describe('FilterSheet — Subject and Committee before their counts load', () =>
     expect(screen.getByText('Loading…')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Current committee' })).toBeInTheDocument()
     expect(screen.queryByText('Judiciary (Senate)')).toBeNull()
+  })
+})
+
+// Picked options first, the order fixed while a list is open (the sheet's list is open while drilled into it): the
+// order is set from the selection when it opens, and a pick made in it takes effect the next time it opens. The
+// harness holds the selection and rebuilds the groups from it on every pick, as the page does.
+describe('FilterSheet — picked options first, with the order fixed while the list is open', () => {
+  const SUBJECT_COUNTS = { 'RI:Air': 6, 'RI:Bridges': 5, 'RI:Courts': 4, 'RI:Dams': 3, 'RI:Energy': 2, 'RI:Fire': 1 }
+  const INFO = Object.fromEntries(['Air', 'Bridges', 'Courts', 'Dams', 'Energy', 'Fire'].map((name, i) => [String(i + 1), { name, state: 'RI', chamber: null }]))
+  const COMMITTEE_COUNTS = { 1: 6, 2: 5, 3: 4, 4: 3, 5: 2, 6: 1 }
+
+  function Harness({ initialSubject, initialCommittee }: { initialSubject: string[]; initialCommittee: string[] }) {
+    const [subject, setSubject] = useState(initialSubject)
+    const [committee, setCommittee] = useState(initialCommittee)
+    return (
+      <FilterSheet
+        {...makeDefaults()}
+        subject={subject}
+        onSubjectChange={setSubject}
+        subjectGroups={subjectGroupsOf(SUBJECT_COUNTS, subject)}
+        committee={committee}
+        onCommitteeChange={setCommittee}
+        committeeGroups={committeeGroups(COMMITTEE_COUNTS, INFO, committee)}
+      />
+    )
+  }
+
+  const NAMES = ['Air', 'Bridges', 'Courts', 'Dams', 'Energy', 'Fire']
+  const subjectOrder = () => within(screen.getByRole('group', { name: /subject/i })).getAllByRole('checkbox').map(c => c.closest('label')!.textContent!.replace(/\d+$/, ''))
+  const committeeOrder = () => screen.getAllByRole('button', { pressed: undefined }).map(b => b.textContent!.replace(/\d+$/, '')).filter(t => NAMES.includes(t))
+  const reopen = (name: RegExp) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Back to filters' }))
+    fireEvent.click(screen.getByRole('button', { name }))
+  }
+
+  it('Subject: checking a row low in the list leaves it in place, checked, and it is first the next time the list opens', () => {
+    render(<Harness initialSubject={[]} initialCommittee={[]} />)
+    fireEvent.click(screen.getByRole('button', { name: /^subject/i }))
+    expect(subjectOrder()).toEqual(NAMES)
+    fireEvent.click(within(screen.getByRole('group', { name: /subject/i })).getByRole('checkbox', { name: /Fire/ }))
+    expect(subjectOrder()).toEqual(NAMES)
+    expect((within(screen.getByRole('group', { name: /subject/i })).getByRole('checkbox', { name: /Fire/ }) as HTMLInputElement).checked).toBe(true)
+    reopen(/^subject/i)
+    expect(subjectOrder()).toEqual(['Fire', 'Air', 'Bridges', 'Courts', 'Dams', 'Energy'])
+  })
+
+  it('Subject: unchecking a picked row while the list is open leaves it in place', () => {
+    render(<Harness initialSubject={['RI:Fire']} initialCommittee={[]} />)
+    fireEvent.click(screen.getByRole('button', { name: /^subject/i }))
+    expect(subjectOrder()).toEqual(['Fire', 'Air', 'Bridges', 'Courts', 'Dams', 'Energy'])
+    fireEvent.click(within(screen.getByRole('group', { name: /subject/i })).getByRole('checkbox', { name: /Fire/ }))
+    expect(subjectOrder()).toEqual(['Fire', 'Air', 'Bridges', 'Courts', 'Dams', 'Energy'])
+    reopen(/^subject/i)
+    expect(subjectOrder()).toEqual(NAMES)
+  })
+
+  it('Committee: picking a chip low in the list leaves it in place, pressed, and it is first the next time the list opens', () => {
+    render(<Harness initialSubject={[]} initialCommittee={[]} />)
+    fireEvent.click(screen.getByRole('button', { name: /^committee/i }))
+    expect(committeeOrder()).toEqual(NAMES)
+    fireEvent.click(screen.getByRole('button', { name: /^Fire/ }))
+    expect(committeeOrder()).toEqual(NAMES)
+    expect(screen.getByRole('button', { name: /^Fire/ })).toHaveAttribute('aria-pressed', 'true')
+    reopen(/^committee/i)
+    expect(committeeOrder()).toEqual(['Fire', 'Air', 'Bridges', 'Courts', 'Dams', 'Energy'])
+  })
+
+  it('Committee: unpicking a picked chip while the list is open leaves it in place', () => {
+    render(<Harness initialSubject={[]} initialCommittee={['6']} />)
+    fireEvent.click(screen.getByRole('button', { name: /^committee/i }))
+    expect(committeeOrder()).toEqual(['Fire', 'Air', 'Bridges', 'Courts', 'Dams', 'Energy'])
+    fireEvent.click(screen.getByRole('button', { name: /^Fire/ }))
+    expect(committeeOrder()).toEqual(['Fire', 'Air', 'Bridges', 'Courts', 'Dams', 'Energy'])
+    reopen(/^committee/i)
+    expect(committeeOrder()).toEqual(NAMES)
   })
 })

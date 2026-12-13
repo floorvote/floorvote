@@ -4,6 +4,7 @@ import { color, radius, fontSize, fontWeight, shadow } from '../../styles/tokens
 import { filterDimensionLabel } from '../../lib/filterDimensions'
 import { useMenuAlign } from '../../hooks/useMenuAlign'
 import { useLoadingOnOpen } from '../../hooks/useLoadingOnOpen'
+import { useGroupsOrderedAtOpen } from '../../hooks/useGroupsOrderedAtOpen'
 import type { CommitteeGroup } from '../../lib/committeeGroups'
 import { CountBadge } from './FilterPanel'
 import { StickyGroupHeader } from '../../components/ui/StickyGroupHeader'
@@ -93,11 +94,13 @@ export function CommitteeFilterDropdown({ groups, selected, onChange, scope, onS
   const label = filterDimensionLabel('committee')
 
   // Without state headings (a single-state instance), the committees are one group, and the list shows no heading.
+  // Picked committees first, in the order they had when the menu opened (see useGroupsOrderedAtOpen).
+  const orderedGroups = useGroupsOrderedAtOpen(open, groups, selected)
   const listGroups = useMemo(
     () => showStates
-      ? groups.map(g => ({ key: g.state, heading: g.state, options: g.options }))
-      : [{ key: 'all', heading: '', options: groups.flatMap(g => g.options) }],
-    [groups, showStates],
+      ? orderedGroups.map(g => ({ key: g.state, heading: g.state, options: g.options }))
+      : [{ key: 'all', heading: '', options: orderedGroups.flatMap(g => g.options) }],
+    [orderedGroups, showStates],
   )
   const { search, setSearch, rows, virtualizer, activeStickyIndex, pushOffset, stuck } = useStickyGroupedVirtualList({
     groups: listGroups,

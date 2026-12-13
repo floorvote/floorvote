@@ -8,6 +8,7 @@ import { filterDimensionLabel } from '../../lib/filterDimensions'
 import { useMenuAlign } from '../../hooks/useMenuAlign'
 import { isSubjectCapReached, subjectCapHint } from '../../lib/subjectCap'
 import { useLoadingOnOpen } from '../../hooks/useLoadingOnOpen'
+import { useGroupsOrderedAtOpen } from '../../hooks/useGroupsOrderedAtOpen'
 import type { SortColumn, SortDir } from './types'
 import { FILTER_ANY } from '../../../../shared/billFilter'
 import { stageCheckState, toggleStageSelection, type StatusStageGroup } from '../../lib/statusGroups'
@@ -511,9 +512,11 @@ export function SubjectFilterDropdown({
     }
   }
 
+  // Picked subjects first, in the order they had when the menu opened (see useGroupsOrderedAtOpen).
+  const orderedSubjectGroups = useGroupsOrderedAtOpen(open, subjectGroups, selectedSubjects)
   const groups = useMemo(
-    () => subjectGroups.map(g => ({ key: g.state, heading: g.state, options: g.options })),
-    [subjectGroups],
+    () => orderedSubjectGroups.map(g => ({ key: g.state, heading: g.state, options: g.options })),
+    [orderedSubjectGroups],
   )
 
   const { search, setSearch, rows, virtualizer, activeStickyIndex, pushOffset, stuck } = useStickyGroupedVirtualList({
@@ -653,6 +656,11 @@ export function SubjectFilterDropdown({
                 </div>
               )}
             </div>
+            {loadFailed && !showLoading && rows.length > 0 && (
+              <div style={{ padding: '8px 12px', fontSize: fontSize.sm, color: color.textMuted, flex: '0 0 auto' }}>
+                Couldn’t load subjects.
+              </div>
+            )}
             {showLoading ? (
               <div style={{ padding: '16px 12px', fontSize: fontSize.sm, color: color.textMuted }}>
                 Loading…

@@ -1,4 +1,5 @@
 import { chamberLabel } from './chamberLabel'
+import { orderPickedFirst } from './pickedFirst'
 
 /** One committee in the Committee filter: central's id, its name with its chamber, and its count. */
 export type CommitteeOption = { value: string; label: string; count: number }
@@ -8,8 +9,8 @@ export type CommitteeGroup = { state: string; options: CommitteeOption[] }
 export type CommitteeInfo = Record<string, { name: string; state: string; chamber: string | null }>
 
 /**
- * The Committee filter's options (#471), from the facets' counts and names: grouped by state, each state's committees
- * by count and then by name. A chamber is part of the label, as each chamber of a state has its own Judiciary. A
+ * The Committee filter's options (#471), from the facets' counts and names: grouped by state, each state's picked committees
+ * first and then the rest, each by count and then by name (`orderPickedFirst`). A chamber is part of the label, as each chamber of a state has its own Judiciary. A
  * committee picked that the counts leave out (the scope or another filter left it no bills) is kept at zero, so it can
  * be unpicked, and the facets name every picked committee. A count the facets name no committee for is left out.
  */
@@ -27,12 +28,7 @@ export function committeeGroups(counts: Record<string, number>, info: CommitteeI
     }
     byState.set(committee.state, [...(byState.get(committee.state) ?? []), option])
   }
-  return [...byState.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([state, options]) => ({
-      state,
-      options: options.sort((x, y) => y.count - x.count || x.label.localeCompare(y.label)),
-    }))
+  return orderPickedFirst([...byState.entries()].map(([state, options]) => ({ state, options })), new Set(picked))
 }
 
 /** Each committee's label by id, as the chips and the split pane's summary name them. */

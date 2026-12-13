@@ -11,6 +11,7 @@ import { knownStates, knownStatuses, knownStatusGroups, knownTagsCache } from '.
 import { normalizeViewQuery } from '../lib/savedViews'
 import { STATUS_STAGES } from '../../../shared/statusStages'
 import { groupStatusOptions, type StatusGroupInfo } from '../lib/statusGroups'
+import { subjectGroupsOf, yearKeysOf } from '../lib/pickedFacetOptions'
 import { committeeGroups as groupCommittees, committeeLabelsOf } from '../lib/committeeGroups'
 
 type SearchParams = ReturnType<typeof useSearchParams>[0]
@@ -252,13 +253,8 @@ export function useBillFilters(opts: {
   const hasActiveFilters = activeFilters.length > 0
   const totalActiveFilters = activeFilterCount(activeFilters)
 
-  const yearFacetKeys = useMemo(() => {
-    return Object.keys(facetCounts.year)
-      .map(Number)
-      .filter(n => !isNaN(n) && n > 0)
-      .sort((a, b) => b - a) // most recent first
-      .map(String)
-  }, [facetCounts.year])
+  // The Session year list: the facets' years, with a picked year kept at zero (lib/pickedFacetOptions.ts).
+  const yearFacetKeys = useMemo(() => yearKeysOf(facetCounts.year, year), [facetCounts.year, year])
 
   const statuses = useMemo(() => {
     const all = [...new Set([...knownStatuses, ...Object.keys(facetCounts.status)])]
@@ -304,23 +300,7 @@ export function useBillFilters(opts: {
    * a flat list would put New Jersey's 44 coarse terms beside Arizona's 6,449
    * fine-grained ones under headings that mean different things.
    */
-  const subjectGroups = useMemo(() => {
-    const byState = new Map<string, Array<{ value: string; label: string; count: number }>>()
-    for (const [value, count] of Object.entries(facetCounts.subject ?? {})) {
-      const idx = value.indexOf(':')
-      if (idx <= 0) continue
-      const state = value.slice(0, idx)
-      const label = value.slice(idx + 1)
-      if (!byState.has(state)) byState.set(state, [])
-      byState.get(state)!.push({ value, label, count })
-    }
-    return [...byState.entries()]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([state, options]) => ({
-        state,
-        options: options.sort((x, y) => y.count - x.count || x.label.localeCompare(y.label)),
-      }))
-  }, [facetCounts.subject])
+  const subjectGroups = useMemo(() => subjectGroupsOf(facetCounts.subject, subject), [facetCounts.subject, subject])
 
   // The Committee filter's options (#471): by state and then by count, the picked ones kept (lib/committeeGroups.ts).
   const committeeGroups = useMemo(

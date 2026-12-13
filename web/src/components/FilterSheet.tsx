@@ -3,6 +3,7 @@ import { color, radius, fontSize, fontWeight } from '../styles/tokens'
 import { COUNT_BADGE } from '../lib/chipStyles'
 import type { SubjectGroup } from '../pages/BillList/FilterPanel'
 import type { CustomFieldDef } from '../pages/BillList/types'
+import { useGroupsOrderedAtOpen } from '../hooks/useGroupsOrderedAtOpen'
 import { FilterSheetVirtualList } from './FilterSheetVirtualList'
 import { useStageFilterUseful } from '../lib/capabilities'
 import { STAGE_FILTER_LABEL, filterDimensionLabel, hiddenFilterDimensions, isFilterDimensionVisible, isStatusGroupedByStage, type FilterDimensionContext } from '../lib/filterDimensions'
@@ -328,6 +329,10 @@ export function FilterSheet({
   // Drilled into Subject or Committee is that list open, for its Loading row (see useLoadingOnOpen).
   const showSubjectLoading = useLoadingOnOpen(isOpen && dimension === 'subject', subjectLoading, subjectLoadFailed)
   const showCommitteeLoading = useLoadingOnOpen(isOpen && dimension === 'committee', committeeLoading, committeeLoadFailed)
+
+  // Picked options first, in the order they had when the list opened (see useGroupsOrderedAtOpen).
+  const orderedSubjectGroups = useGroupsOrderedAtOpen(isOpen && dimension === 'subject', subjectGroups, subject)
+  const orderedCommitteeGroups = useGroupsOrderedAtOpen(isOpen && dimension === 'committee', committeeGroups, committee)
 
   if (!isOpen) return null
 
@@ -839,7 +844,7 @@ export function FilterSheet({
             <FilterSheetVirtualList
               ariaLabel={STATIC_DIMENSION_LABELS.subject}
               searchPlaceholder="Search subjects…"
-              groups={subjectGroups.map(group => ({ key: group.state, heading: group.state, options: group.options }))}
+              groups={orderedSubjectGroups.map(group => ({ key: group.state, heading: group.state, options: group.options }))}
               selected={subject}
               onToggle={(value) => toggleItem(subject, value, onSubjectChange)}
               limitSubjects
@@ -859,7 +864,7 @@ export function FilterSheet({
               {!showCommitteeLoading && committeeLoadFailed && (
                 <div style={{ padding: '16px 0', fontSize: fontSize.sm, color: color.textMuted }}>Couldn’t load committees.</div>
               )}
-              {!showCommitteeLoading && committeeGroups.map(group => (
+              {!showCommitteeLoading && orderedCommitteeGroups.map(group => (
                 <div key={group.state} style={{ marginTop: 8 }}>
                   {isMultiState && <SectionLabel title={group.state} />}
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>

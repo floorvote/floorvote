@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
+import { useState } from 'react'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { CommitteeFilterDropdown } from './CommitteeFilter'
 import { SubjectFilterDropdown } from './FilterPanel'
 import { committeeGroups, type CommitteeGroup } from '../../lib/committeeGroups'
+import { subjectGroupsOf } from '../../lib/pickedFacetOptions'
 import { color } from '../../styles/tokens'
 
 // The Committee menu (#471): each committee with its count, under its state, in the order `committeeGroups` gives,
@@ -278,9 +280,9 @@ describe('the Committee menu keyboard', () => {
   it('walks down from the scope radios through the committees, then wraps to the radios', () => {
     const { menu } = renderMenu()
     fireEvent.keyDown(focused(), { key: 'ArrowDown' })
-    expect(focused()).toBe(within(menu).getByRole('checkbox', { name: /Judiciary/ }))
-    fireEvent.keyDown(focused(), { key: 'ArrowDown' })
     expect(focused()).toBe(within(menu).getByRole('checkbox', { name: /Rules/ }))
+    fireEvent.keyDown(focused(), { key: 'ArrowDown' })
+    expect(focused()).toBe(within(menu).getByRole('checkbox', { name: /Judiciary/ }))
     fireEvent.keyDown(focused(), { key: 'ArrowDown' })
     expect(focused()).toBe(within(menu).getByRole('checkbox', { name: /State Affairs/ }))
     fireEvent.keyDown(focused(), { key: 'ArrowDown' })
@@ -293,7 +295,7 @@ describe('the Committee menu keyboard', () => {
     fireEvent.keyDown(focused(), { key: 'ArrowUp' })
     expect(focused()).toBe(within(menu).getByRole('checkbox', { name: /State Affairs/ }))
     fireEvent.keyDown(focused(), { key: 'ArrowUp' })
-    expect(focused()).toBe(within(menu).getByRole('checkbox', { name: /Rules/ }))
+    expect(focused()).toBe(within(menu).getByRole('checkbox', { name: /Judiciary/ }))
   })
 
   it('goes from the search box to the first radio on ArrowDown, and to the last committee on ArrowUp', () => {
@@ -450,4 +452,72 @@ describe('the Committee menu while its counts load', () => {
     fireEvent.click(button)
     expect(onIntent).toHaveBeenCalled()
   })
+})
+
+// Picked options first, the order fixed while a list is open: the order is set from the selection when the list opens,
+// and a pick made in it takes effect the next time it opens. These wrappers hold the selection and rebuild the groups
+// from it on every pick, as the page does, so a row that moved under the cursor would show.
+describe('picked options first, with the order fixed while the list is open', () => {
+  const SUBJECT_COUNTS = { 'RI:Air': 6, 'RI:Bridges': 5, 'RI:Courts': 4, 'RI:Dams': 3, 'RI:Energy': 2, 'RI:Fire': 1 }
+  const COMMITTEE_INFO = Object.fromEntries(['Air', 'Bridges', 'Courts', 'Dams', 'Energy', 'Fire'].map((name, i) => [String(i + 1), { name, state: 'RI', chamber: null }]))
+  const COMMITTEE_COUNTS = { 1: 6, 2: 5, 3: 4, 4: 3, 5: 2, 6: 1 }
+
+  function SubjectHarness({ initial }: { initial: string[] }) {
+    const [picked, setPicked] = useState(initial)
+    return <SubjectFilterDropdown subjectGroups={subjectGroupsOf(SUBJECT_COUNTS, picked)} selectedSubjects={picked} onSubjectChange={setPicked} />
+  }
+  function CommitteeHarness({ initial }: { initial: string[] }) {
+    const [picked, setPicked] = useState(initial)
+    return <CommitteeFilterDropdown groups={committeeGroups(COMMITTEE_COUNTS, COMMITTEE_INFO, picked)} selected={picked} onChange={setPicked} scope="any" onScopeChange={() => {}} showStates={false} />
+  }
+
+  const cases = [
+    { name: 'Subject', Harness: SubjectHarness, trigger: /^Subject/, menu: 'Subject', low: 'Fire', lowValue: 'RI:Fire' },
+    { name: 'Committee', Harness: CommitteeHarness, trigger: /^Committee/, menu: 'Committee', low: 'Fire', lowValue: '6' },
+  ] as const
+
+  it('Committee: unchecking a picked row that no bill carries leaves it in place, at zero, while the list is open', () => {
+    const info = { ...COMMITTEE_INFO, 7: { name: 'Zoning', state: 'RI', chamber: null } }
+    function ZeroHarness() {
+      const [picked, setPicked] = useState(['7'])
+      return <CommitteeFilterDropdown groups={committeeGroups(COMMITTEE_COUNTS, info, picked)} selected={picked} onChange={setPicked} scope="any" onScopeChange={() => {}} showStates={false} />
+    }
+    render(<ZeroHarness />)
+    fireEvent.click(screen.getByRole('button', { name: /^Committee/ }))
+    const labels = () => within(screen.getByRole('group', { name: 'Committee' })).getAllByRole('checkbox').map(c => c.closest('label')!.textContent)
+    expect(labels()).toEqual(['Zoning0', 'Air6', 'Bridges5', 'Courts4', 'Dams3', 'Energy2', 'Fire1'])
+    fireEvent.click(within(screen.getByRole('group', { name: 'Committee' })).getByRole('checkbox', { name: /Zoning/ }))
+    expect(labels()).toEqual(['Zoning0', 'Air6', 'Bridges5', 'Courts4', 'Dams3', 'Energy2', 'Fire1'])
+    fireEvent.click(screen.getByRole('button', { name: /^Committee/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Committee/ }))
+    expect(labels()).toEqual(['Air6', 'Bridges5', 'Courts4', 'Dams3', 'Energy2', 'Fire1'])
+  })
+
+  for (const { name, Harness, trigger, menu, low, lowValue } of cases) {
+    const order = () => within(screen.getByRole('group', { name: menu })).getAllByRole('checkbox').map(c => c.closest('label')!.textContent!.replace(/\d+$/, ''))
+    const toggleTrigger = () => fireEvent.click(screen.getByRole('button', { name: trigger }))
+
+    it(`${name}: checking a row low in the list leaves it in place, checked, and it is first the next time the list opens`, () => {
+      render(<Harness initial={[]} />)
+      toggleTrigger()
+      expect(order()).toEqual(['Air', 'Bridges', 'Courts', 'Dams', 'Energy', 'Fire'])
+      fireEvent.click(within(screen.getByRole('group', { name: menu })).getByRole('checkbox', { name: new RegExp(low) }))
+      expect(order()).toEqual(['Air', 'Bridges', 'Courts', 'Dams', 'Energy', 'Fire'])
+      expect((within(screen.getByRole('group', { name: menu })).getByRole('checkbox', { name: new RegExp(low) }) as HTMLInputElement).checked).toBe(true)
+      toggleTrigger()
+      toggleTrigger()
+      expect(order()).toEqual(['Fire', 'Air', 'Bridges', 'Courts', 'Dams', 'Energy'])
+    })
+
+    it(`${name}: unchecking a picked row while the list is open leaves it in place`, () => {
+      render(<Harness initial={[lowValue]} />)
+      toggleTrigger()
+      expect(order()).toEqual(['Fire', 'Air', 'Bridges', 'Courts', 'Dams', 'Energy'])
+      fireEvent.click(within(screen.getByRole('group', { name: menu })).getByRole('checkbox', { name: new RegExp(low) }))
+      expect(order()).toEqual(['Fire', 'Air', 'Bridges', 'Courts', 'Dams', 'Energy'])
+      toggleTrigger()
+      toggleTrigger()
+      expect(order()).toEqual(['Air', 'Bridges', 'Courts', 'Dams', 'Energy', 'Fire'])
+    })
+  }
 })
