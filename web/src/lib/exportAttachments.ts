@@ -20,8 +20,23 @@ export const ATTACHMENTS_UNCHECKED_MESSAGE =
 export const missingFilesMessage = (count: number): string =>
   `${count} attached ${count === 1 ? 'file' : 'files'} could not be downloaded (${count === 1 ? 'it' : 'they'} may be on a hidden comment) and ${count === 1 ? 'is' : 'are'} listed in attachments/README.txt.`
 
-/** The longest file name kept in the zip, extension included. */
-export const MAX_NAME_LENGTH = 120
+/** The longest file name kept in the zip, in UTF-8 bytes (extension included): most file systems cap a name at 255 bytes. */
+export const MAX_NAME_BYTES = 200
+
+const byteLength = (t: string): number => new TextEncoder().encode(t).length
+
+/** The longest start of `t` within `max` UTF-8 bytes, cut on whole code points so no surrogate pair splits. */
+function truncateBytes(t: string, max: number): string {
+  let out = ''
+  let used = 0
+  for (const ch of t) {
+    const n = byteLength(ch)
+    if (used + n > max) break
+    out += ch
+    used += n
+  }
+  return out
+}
 
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/i
@@ -33,7 +48,7 @@ export const oneLine = (raw: string): string => raw.replace(CONTROL, ' ').trim()
  * One path segment that cannot leave its folder and opens on Windows and macOS:
  * NFC, no separators or control characters, no trailing dots or spaces, a
  * Windows device name (CON, NUL.pdf) prefixed, never empty, `.`, or `..`, and at
- * most MAX_NAME_LENGTH characters with the extension kept.
+ * most MAX_NAME_BYTES UTF-8 bytes with the extension kept.
  */
 export function safeSegment(raw: string, fallback: string): string {
   let s = raw.normalize('NFC').replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, '_').trim().replace(/[. ]+$/, '')
@@ -42,11 +57,11 @@ export function safeSegment(raw: string, fallback: string): string {
   return capLength(s)
 }
 
-function capLength(name: string, max = MAX_NAME_LENGTH): string {
-  if (name.length <= max) return name
+function capLength(name: string, max = MAX_NAME_BYTES): string {
+  if (byteLength(name) <= max) return name
   const dot = name.lastIndexOf('.')
-  const ext = dot > 0 && name.length - dot <= 16 ? name.slice(dot) : ''
-  return name.slice(0, max - ext.length).replace(/[. ]+$/, '') + ext
+  const ext = dot > 0 && byteLength(name.slice(dot)) <= 16 ? name.slice(dot) : ''
+  return truncateBytes(name.slice(0, ext ? dot : undefined), max - byteLength(ext)).replace(/[. ]+$/, '') + ext
 }
 
 /**
@@ -62,6 +77,7 @@ export function uniqueFileNames(names: string[]): string[] {
   const out: string[] = []
   const reserved = new Set(safe.map(n => n.toLowerCase()))
   const firstSeen = new Set<string>()
+  const nextSuffix = new Map<string, number>()
   for (const name of safe) {
     const lower = name.toLowerCase()
     if (!firstSeen.has(lower)) {
@@ -76,15 +92,17 @@ export function uniqueFileNames(names: string[]): string[] {
     // The suffix goes on after the cap, so a long name stays distinct and within the limit.
     const make = (n: number) => {
       const suffix = ` (${n})`
-      const room = Math.max(1, MAX_NAME_LENGTH - suffix.length - ext.length)
-      return stem.slice(0, room).replace(/[. ]+$/, '') + suffix + ext
+      const room = Math.max(1, MAX_NAME_BYTES - byteLength(suffix) - byteLength(ext))
+      return truncateBytes(stem, room).replace(/[. ]+$/, '') + suffix + ext
     }
-    let n = 2
+    // Resume where the last clash on this name left off, so a thousand copies stay linear.
+    let n = nextSuffix.get(lower) ?? 2
     let candidate = make(n)
     while (taken.has(candidate.toLowerCase()) || reserved.has(candidate.toLowerCase())) {
       n++
       candidate = make(n)
     }
+    nextSuffix.set(lower, n + 1)
     taken.add(candidate.toLowerCase())
     out.push(candidate)
   }

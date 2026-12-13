@@ -140,13 +140,13 @@ describe('Config: export attachment notices', () => {
     expect(region.textContent).toMatch(/500 MB/)
   })
 
-  it('passes the instance attachments flag to the export: off without config, on with it', async () => {
+  it('passes the flag as unknown while the config has not loaded, so files are not silently dropped', async () => {
     mockConfig({ enabled: true, usedBytes: 1, quotaBytes: 5 * GB })
     const ex = await exportMock()
     ex.mockResolvedValue({ attachments: 'off', missing: [] })
     renderConfig()
     await clickExport()
-    expect(ex.mock.calls[0][2]).toEqual({ attachmentsEnabled: false })
+    expect(ex.mock.calls[0][2]).toEqual({ attachmentsEnabled: 'unknown' })
   })
 
   it('passes attachmentsEnabled true when the instance config has attachment limits', async () => {
@@ -161,6 +161,20 @@ describe('Config: export attachment notices', () => {
     )
     await clickExport()
     expect(ex.mock.calls[0][2]).toEqual({ attachmentsEnabled: true })
+  })
+
+  it('passes attachmentsEnabled false when the loaded config has attachments off', async () => {
+    mockConfig({ enabled: false, usedBytes: 0, quotaBytes: 5 * GB })
+    const ex = await exportMock()
+    ex.mockResolvedValue({ attachments: 'off', missing: [] })
+    const { ConfigContext } = await import('../../context/ConfigContext')
+    render(
+      <ConfigContext.Provider value={{ config: { attachments: null } as never, multiState: false, loading: false }}>
+        <UnsavedTextContext.Provider value={createUnsavedRegistry()}><Config /></UnsavedTextContext.Provider>
+      </ConfigContext.Provider>,
+    )
+    await clickExport()
+    expect(ex.mock.calls[0][2]).toEqual({ attachmentsEnabled: false })
   })
 
   it('shows the file count while fetching files', async () => {

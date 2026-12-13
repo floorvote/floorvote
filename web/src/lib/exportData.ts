@@ -152,8 +152,8 @@ export function rowsToCsv(rows: Record<string, unknown>[]): string {
 export async function exportAllData(
   format: 'json' | 'csv',
   onProgress?: (tableName: string, tableIndex: number, totalTables: number, detail?: string) => void,
-  /** `attachmentsEnabled` is the instance's attachments flag (its config's limits); off or absent means no attachment request at all. */
-  options: { attachmentsEnabled?: boolean } = {},
+  /** `attachmentsEnabled` is the instance's attachments flag (its config's limits): false or absent means no attachment request at all, and 'unknown' (config not loaded) lets the usage read decide. */
+  options: { attachmentsEnabled?: boolean | 'unknown' } = {},
 ): Promise<AttachmentExportOutcome> {
   const zip = new JSZip()
   // The real day even on a demo with a Demo date: the file is made now, whatever day the demo shows.
@@ -190,7 +190,7 @@ export async function exportAllData(
   // Attached files, filed under the comment they belong to. Above the size limit, or with attachments off, none are fetched.
   onProgress?.('attachments', EXPORT_TABLES.length + 1, totalSteps)
   const outcome: AttachmentExportOutcome = { attachments: 'off', missing: [] }
-  const usage = options.attachmentsEnabled ? await readAttachmentUsage() : 'off'
+  const usage = options.attachmentsEnabled === true || options.attachmentsEnabled === 'unknown' ? await readAttachmentUsage() : 'off'
   if (usage === 'unreadable') {
     outcome.attachments = 'unchecked'
     folder.file('attachments/README.txt', uncheckedReadme())

@@ -205,7 +205,7 @@ export function Config() {
   const [exporting, setExporting] = useState(false)
   const [exportProgress, setExportProgress] = useState<string | null>(null)
   const [exportError, setExportError] = useState<string | null>(null)
-  const attachmentConfig = useConfig().config?.attachments
+  const appConfig = useConfig().config
   const [exportNotice, setExportNotice] = useState<string | null>(null)
 
   const [customFields, setCustomFields] = useState<CustomFieldDef[]>([])
@@ -658,7 +658,7 @@ export function Config() {
         } else {
           setExportProgress(`Exporting ${table}… (${index + 1}/${total})`)
         }
-      }, { attachmentsEnabled: !!attachmentConfig })
+      }, { attachmentsEnabled: appConfig ? !!appConfig.attachments : 'unknown' })
       setExportProgress(null)
       if (outcome?.attachments === 'too-large') setExportNotice(ATTACHMENTS_TOO_LARGE_MESSAGE)
       else if (outcome?.attachments === 'unchecked') setExportNotice(ATTACHMENTS_UNCHECKED_MESSAGE)

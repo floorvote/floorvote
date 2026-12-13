@@ -341,6 +341,21 @@ describe('exportAllData: attached files', () => {
       expect(outcome).toEqual({ attachments: 'off', missing: [] })
     })
 
+    it('reads the usage total when the flag is unknown (config not loaded), then includes files', async () => {
+      attachmentRows = [att('a1', 'c1', 'x.pdf')]
+      files = { a1: 'b' }
+      const outcome = await exportAllData('csv', undefined, { attachmentsEnabled: 'unknown' })
+      expect(requested).toContain('/api/attachments/usage')
+      expect(outcome.attachments).toBe('included')
+      expect((await readZip()).names).toContain('attachments/c1/x.pdf')
+    })
+
+    it('treats an unknown flag with attachments off on the server as off', async () => {
+      usage = { enabled: false, usedBytes: 0, quotaBytes: 1 }
+      const outcome = await exportAllData('csv', undefined, { attachmentsEnabled: 'unknown' })
+      expect(outcome.attachments).toBe('off')
+    })
+
     it('makes zero attachment requests when no option is given', async () => {
       await exportAllData('csv')
       expect(requested.filter(u => u.startsWith('/api/attachments'))).toEqual([])
@@ -416,10 +431,37 @@ describe('exportAllData: attached files', () => {
       expect(new Set(n.map(x => x.normalize('NFC').toLowerCase())).size).toBe(2)
       expect(n.every(x => x === x.normalize('NFC'))).toBe(true)
     })
-    it('caps very long names at 120 characters and keeps the extension', async () => {
+    it('caps very long names at 200 bytes and keeps the extension', async () => {
       const name = await only('a'.repeat(400) + '.pdf')
-      expect(name.length).toBeLessThanOrEqual(120)
+      expect(name.length).toBeLessThanOrEqual(200)
       expect(name.endsWith('.pdf')).toBe(true)
+    })
+    const bytes = (x: string) => new TextEncoder().encode(x).length
+    const wellFormed = (x: string) => { try { encodeURIComponent(x); return true } catch { return false } }
+    it('caps a CJK name on UTF-8 bytes, keeping the extension', async () => {
+      const name = await only('\u6587'.repeat(100) + '.pdf')
+      expect(bytes(name)).toBeLessThanOrEqual(200)
+      expect(name.endsWith('.pdf')).toBe(true)
+      expect(wellFormed(name)).toBe(true)
+    })
+    it('caps an emoji-heavy name on bytes without splitting a surrogate pair', async () => {
+      for (const n of [1, 2]) {
+        const name = await only((n === 1 ? '\u{1F600}' : 'a\u{1F600}').repeat(100) + '.pdf')
+        expect(bytes(name)).toBeLessThanOrEqual(200)
+        expect(name.endsWith('.pdf')).toBe(true)
+        expect(wellFormed(name)).toBe(true)
+        expect(name).toContain('\u{1F600}')
+      }
+    })
+    it('keeps 1,000 files sharing one 200-char name unique and within the cap', async () => {
+      const long = 'n'.repeat(196) + '.pdf'
+      attachmentRows = Array.from({ length: 1000 }, (_, i) => att('a' + i, 'c1', long))
+      files = Object.fromEntries(attachmentRows.map(r => [r.id as string, 'x']))
+      await exportAllData('csv', undefined, ON)
+      const n = (await readZip()).names.filter(x => x.startsWith('attachments/c1/'))
+      expect(n).toHaveLength(1000)
+      expect(new Set(n.map(x => x.toLowerCase())).size).toBe(1000)
+      expect(n.every(x => bytes(x.split('/')[2]) <= 200 && x.endsWith('.pdf'))).toBe(true)
     })
     it('keeps capped names distinct', async () => {
       attachmentRows = [att('a1', 'c1', 'a'.repeat(400) + '.pdf'), att('a2', 'c1', 'a'.repeat(400) + '.pdf')]
@@ -427,7 +469,7 @@ describe('exportAllData: attached files', () => {
       await exportAllData('csv', undefined, ON)
       const n = (await readZip()).names.filter(x => x.startsWith('attachments/c1/'))
       expect(new Set(n).size).toBe(2)
-      expect(n.every(x => x.split('/')[2].length <= 120)).toBe(true)
+      expect(n.every(x => bytes(x.split('/')[2]) <= 200)).toBe(true)
     })
   })
 
