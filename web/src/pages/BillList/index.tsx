@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import React from 'react'
 import { useLocation, useNavigate, useSearchParams, type LoaderFunctionArgs } from 'react-router-dom'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -307,6 +307,28 @@ export function BillList() {
   // The filters and sort of the list on screen, as the key of its first page (see the return-to-bill restore).
   const loadedKeyRef = useRef<string | null>(null)
 
+  // Where to put the list back when the user returns from a bill (see BillRow's goTo). Read once, from the history
+  // entry the bill page left behind. The pixel offset alone comes from an entry written before the bill was saved
+  // with it, such as a tab opened before a deploy.
+  const returnRef = useRef<BillListReturn | null | undefined>(undefined)
+  if (returnRef.current === undefined) returnRef.current = readListReturn(history.state)
+
+  // A list for other filters, a sort, or a search starts at the top, when its first page lands (so a search waits for
+  // its results, not its keystrokes). Not for the same list fetched again, a further page, or the first list shown.
+  // The restore on return from a bill places the list itself (returnRef), so it is not scrolled here.
+  // The virtualizer keeps its own copy of the scroll offset, which a write to scrollTop does not update until the
+  // browser's scroll event. Left alone it measures the new rows against the old offset and scrolls the list back
+  // down, so the reset is flagged here and also made through the virtualizer once the new rows have committed.
+  const pendingTopRef = useRef(false)
+  const virtualizerRef = useRef<{ scrollToOffset: (offset: number) => void } | null>(null)
+  const scrollListToTop = useCallback(() => {
+    const main = scrollRef.current
+    if (main && main.scrollTop !== 0) {
+      main.scrollTop = 0
+      pendingTopRef.current = true
+    }
+  }, [])
+
   const fetchBills = useCallback(async (nextPage: number, append: boolean, isRetry = false): Promise<void> => {
     const seq = overloadRetry.start()
     const listKey = billsApiParams({ filter: f.filter, sortCol, sortDir }, 1, PAGE_SIZE)
@@ -333,11 +355,13 @@ export function BillList() {
       if (nextPage === 1 && !append) {
         billsListCache = { params: paramsStr, page: { bills: data.bills, total: data.pagination.total, totalPages: data.pagination.totalPages } }
       }
+      const shownKey = loadedKeyRef.current
       loadedKeyRef.current = listKey
       if (append) {
         setAllBills(prev => [...prev, ...data.bills])
       } else {
         setAllBills(data.bills)
+        if (shownKey !== null && shownKey !== listKey && !returnRef.current) scrollListToTop()
       }
       hasFetchedOnce.current = true
       setError(null)
@@ -362,7 +386,7 @@ export function BillList() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [f.filter, sortCol, sortDir, overloadRetry])
+  }, [f.filter, sortCol, sortDir, overloadRetry, scrollListToTop])
 
   const facetSeqRef = useRef(0)
   const filtersKey = serializeBillFilter(f.filter)
@@ -493,11 +517,6 @@ export function BillList() {
     return () => observer.disconnect()
   }, [hasMore, refreshing, loading, page, fetchBills])
 
-  // Where to put the list back when the user returns from a bill (see BillRow's goTo). Read once, from the history
-  // entry the bill page left behind. The pixel offset alone comes from an entry written before the bill was saved
-  // with it, such as a tab opened before a deploy.
-  const returnRef = useRef<BillListReturn | null | undefined>(undefined)
-  if (returnRef.current === undefined) returnRef.current = readListReturn(history.state)
   const [configLoaded, setConfigLoaded] = useState(false)
   // The row to bring back and the padding that keeps it where it sat. Set once that bill is in the list.
   const [returnTarget, setReturnTarget] = useState<{ index: number; pad: number } | null>(null)
@@ -569,6 +588,17 @@ export function BillList() {
   // follows later edits to the view instead of snapshotting it. "All bills" is
   // view=null, which resets every filter (search included).
   const applyView = f.applyView
+  const applyViewFromSwitcher = useCallback((view: Parameters<typeof applyView>[0]) => {
+    applyView(view)
+    // A view starts at the top even when its filters are the ones already showing. No fetch need follow, so this
+    // scrolls now, through the DOM and the virtualizer, and leaves no pending reset behind. A new list that does
+    // land finds the page already at the top.
+    const main = scrollRef.current
+    if (main && main.scrollTop !== 0) {
+      main.scrollTop = 0
+      virtualizerRef.current?.scrollToOffset(0)
+    }
+  }, [applyView])
 
   // The switcher's label already falls back to "Views" via findActiveView, but
   // the URL must follow, so a bookmark taken after diverging captures the real
@@ -831,6 +861,15 @@ export function BillList() {
     scrollPaddingStart: returnTarget?.pad ?? 0,
   })
 
+  virtualizerRef.current = virtualizer
+  useLayoutEffect(() => {
+    if (!pendingTopRef.current) return
+    pendingTopRef.current = false
+    virtualizer.scrollToOffset(0)
+    // The virtualizer is a new object each render; it's the new list that asks for the reset.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sorted])
+
   // The restore is for the list the user left. A different filter or sort (seen after the config has settled the
   // filter) is another list, so it is dropped, and so is one whose list failed for good.
   const returnListKey = billsApiParams({ filter: f.filter, sortCol, sortDir }, 1, PAGE_SIZE)
@@ -932,7 +971,7 @@ export function BillList() {
           views={savedViews}
           currentSearch={location.search}
           isAdmin={isAdmin}
-          onApply={applyView}
+          onApply={applyViewFromSwitcher}
           digest={config?.notificationEmailsEnabled !== false ? {
             // The person's own: every morning, or once a week on a weekday they picked.
             cadence: user?.emailDigestWeeklyDay != null ? 'weekly' : 'daily',

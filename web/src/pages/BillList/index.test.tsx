@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import type { ReactNode } from 'react'
 
 // Renders the current pathname + hash so navigation tests can assert where a
@@ -287,6 +287,10 @@ vi.mock('@tanstack/react-virtual', () => ({
           index, key: index, start: startOf(index), size: sizeOf(index),
         })),
       measureElement: () => {},
+      scrollToOffset: (offset: number) => {
+        const el = opts.getScrollElement()
+        if (el) el.scrollTop = offset
+      },
       scrollToIndex: (index: number, o?: { align?: string }) => {
         virtState.scrollToIndexCalls.push({ index, align: o?.align })
         const el = opts.getScrollElement()
@@ -2409,5 +2413,265 @@ describe('BillList returns to the opened bill', { timeout: 20000 }, () => {
     fireEvent.click(title, { ctrlKey: true })
 
     expect(history.state?.billsAnchor).toBeUndefined()
+  })
+})
+
+// #1220: a new list (other filters, sort, or search results) starts at the top of the page.
+describe('BillList scrolls to the top when the list changes', { timeout: 20000 }, () => {
+  const WAIT = { timeout: 4000 }
+  const settle = () => act(async () => { await new Promise(r => setTimeout(r, 120)) })
+  const mainEl = () => document.querySelector('main') as HTMLElement
+  const makeRows = (n: number) =>
+    Array.from({ length: n }, (_, i) => makeBill({ id: `row-${i}`, billNumber: `HB ${i}`, title: `Row title ${i}`, status: i % 2 ? '4' : '2' }))
+
+  // A page whose scroll position and history can be driven: push/back/forward buttons beside the list.
+  function NavButtons() {
+    const nav = useNavigate()
+    const loc = useLocation()
+    return (
+      <>
+        <button onClick={() => nav('/bills?status=4')}>go-status-4</button>
+        <button onClick={() => nav({ pathname: loc.pathname, search: loc.search, hash: '#x' })}>go-other-param</button>
+        <button onClick={() => nav(-1)}>go-back</button>
+        <button onClick={() => nav(1)}>go-forward</button>
+      </>
+    )
+  }
+  const wrapperAt = (search: string) => function ScrollWrapper({ children }: { children: ReactNode }) {
+    return (
+      <main>
+        <MemoryRouter initialEntries={[`/bills${search}`]}>
+          <ConfigContext value={{ config: configState.value as never, multiState: false, loading: false }}>
+            <AuthProvider>
+              <SidebarRefreshProvider>{children}</SidebarRefreshProvider>
+              <NavButtons />
+              <LocationProbe />
+            </AuthProvider>
+          </ConfigContext>
+        </MemoryRouter>
+      </main>
+    )
+  }
+  // The list keeps the last page it fetched for a URL, so each test uses a URL no other test loads.
+  let n = 0
+  const uniqueUrl = (extra = '') => `?lastAction=none${++n}${extra}`
+
+  // Counts every write to the page's scrollTop, so a test can tell "already at the top" from "scrolled to the top".
+  function watchScrollWrites() {
+    const el = mainEl()
+    let top = el.scrollTop
+    const writes: number[] = []
+    Object.defineProperty(el, 'scrollTop', { configurable: true, get: () => top, set: (v: number) => { writes.push(v); top = v } })
+    return writes
+  }
+
+  beforeEach(() => { facetsState.bills = makeRows(8) })
+
+  it('goes back to the top when a filter changes', async () => {
+    render(<BillList />, { wrapper: wrapperAt('?sort=year&dir=desc') })
+    await screen.findByText('Row title 0')
+    mainEl().scrollTop = 600
+
+    fireEvent.click(screen.getByRole('button', { name: 'Status' }))
+    const option = (await screen.findAllByText('Passed')).find(el => el.closest('label') !== null)
+    fireEvent.click(option!)
+
+    await waitFor(() => expect(mainEl().scrollTop).toBe(0), WAIT)
+    expect(apiCalls.some(c => c.startsWith('/bills?') && c.includes('status=4'))).toBe(true)
+  })
+
+  it('goes back to the top when the sort column changes', async () => {
+    render(<BillList />, { wrapper: wrapperAt('?sort=year&dir=desc') })
+    await screen.findByText('Row title 0')
+    mainEl().scrollTop = 600
+
+    fireEvent.click(screen.getAllByRole('button', { name: /^Relevance/ })[0])
+
+    await waitFor(() => expect(mainEl().scrollTop).toBe(0), WAIT)
+  })
+
+  it('goes back to the top when the sort direction flips', async () => {
+    render(<BillList />, { wrapper: wrapperAt('?sort=relevance&dir=desc') })
+    await screen.findByText('Row title 0')
+    mainEl().scrollTop = 600
+
+    fireEvent.click(screen.getAllByRole('button', { name: /^Relevance/ })[0])
+
+    await waitFor(() => expect(apiCalls.some(c => c.startsWith('/bills?') && c.includes('dir=asc'))).toBe(true), WAIT)
+    await waitFor(() => expect(mainEl().scrollTop).toBe(0), WAIT)
+  })
+
+  it('scrolls to the top when the search results load, not on each keystroke', async () => {
+    render(<BillList />, { wrapper: wrapperAt(uniqueUrl()) })
+    await screen.findByText('Row title 0')
+    mainEl().scrollTop = 600
+    const box = screen.getByPlaceholderText('Search…')
+
+    fireEvent.change(box, { target: { value: 'r' } })
+    fireEvent.change(box, { target: { value: 'ro' } })
+    fireEvent.change(box, { target: { value: 'row' } })
+    // Typing alone leaves the list where it is: the results have not loaded.
+    expect(mainEl().scrollTop).toBe(600)
+
+    await waitFor(() => expect(mainEl().scrollTop).toBe(0), WAIT)
+    expect(apiCalls.some(c => c.startsWith('/bills?') && c.includes('search=row'))).toBe(true)
+  })
+
+  it('does not touch the scroll position when a filter changes while the list is at the top', async () => {
+    render(<BillList />, { wrapper: wrapperAt(uniqueUrl()) })
+    await screen.findByText('Row title 0')
+    const writes = watchScrollWrites()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Status' }))
+    const option = (await screen.findAllByText('Passed')).find(el => el.closest('label') !== null)
+    fireEvent.click(option!)
+    await waitFor(() => expect(apiCalls.some(c => c.startsWith('/bills?') && c.includes('status=4'))).toBe(true), WAIT)
+    await settle()
+
+    expect(writes).toEqual([])
+    expect(mainEl().scrollTop).toBe(0)
+  })
+
+  it('goes back to the top on Reset filters', async () => {
+    render(<BillList />, { wrapper: wrapperAt(uniqueUrl('&status=4')) })
+    await screen.findByText('Row title 1')
+    mainEl().scrollTop = 600
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }))
+
+    await waitFor(() => expect(mainEl().scrollTop).toBe(0), WAIT)
+  })
+
+  it('goes back to the top when the sort is reset', async () => {
+    render(<BillList />, { wrapper: wrapperAt('?sort=year&dir=desc') })
+    await screen.findByText('Row title 0')
+    mainEl().scrollTop = 600
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset sort' }))
+
+    await waitFor(() => expect(mainEl().scrollTop).toBe(0), WAIT)
+  })
+
+  it('goes to the top on back and forward between two filter states', async () => {
+    render(<BillList />, { wrapper: wrapperAt(uniqueUrl()) })
+    await screen.findByText('Row title 0')
+
+    fireEvent.click(screen.getByText('go-status-4'))
+    await waitFor(() => expect(screen.queryByText('Row title 0')).toBeNull(), WAIT)
+    await settle()
+
+    mainEl().scrollTop = 600
+    fireEvent.click(screen.getByText('go-back'))
+    await screen.findByText('Row title 0')
+    await waitFor(() => expect(mainEl().scrollTop).toBe(0), WAIT)
+
+    mainEl().scrollTop = 600
+    fireEvent.click(screen.getByText('go-forward'))
+    await waitFor(() => expect(screen.queryByText('Row title 0')).toBeNull(), WAIT)
+    await waitFor(() => expect(mainEl().scrollTop).toBe(0), WAIT)
+  })
+
+  it('still scrolls on a filter click after a back navigation that changed no list', async () => {
+    render(<BillList />, { wrapper: wrapperAt(uniqueUrl()) })
+    await screen.findByText('Row title 0')
+    // A pushed entry that leaves the filters and sort as they were, then back to the first one.
+    fireEvent.click(screen.getByText('go-other-param'))
+    await settle()
+    fireEvent.click(screen.getByText('go-back'))
+    await settle()
+    mainEl().scrollTop = 600
+
+    fireEvent.click(screen.getByRole('button', { name: 'Status' }))
+    const option = (await screen.findAllByText('Passed')).find(el => el.closest('label') !== null)
+    fireEvent.click(option!)
+
+    await waitFor(() => expect(mainEl().scrollTop).toBe(0), WAIT)
+  })
+
+  it('goes to the top on a pushed navigation to other filters', async () => {
+    render(<BillList />, { wrapper: wrapperAt(uniqueUrl()) })
+    await screen.findByText('Row title 0')
+    mainEl().scrollTop = 600
+
+    fireEvent.click(screen.getByText('go-status-4'))
+
+    await waitFor(() => expect(mainEl().scrollTop).toBe(0), WAIT)
+  })
+
+  it('does not scroll when the same list is fetched again', async () => {
+    const url = uniqueUrl()
+    const first = render(<BillList />, { wrapper: wrapperAt(url) })
+    await screen.findByText('Row title 0')
+    first.unmount()
+    const before = apiCalls.filter(c => c.startsWith('/bills?')).length
+
+    // Shown at once from the last page for this URL, then asked for again with the same filters.
+    render(<BillList />, { wrapper: wrapperAt(url) })
+    mainEl().scrollTop = 600
+    await waitFor(() => expect(apiCalls.filter(c => c.startsWith('/bills?')).length).toBeGreaterThan(before), WAIT)
+    await settle()
+
+    expect(mainEl().scrollTop).toBe(600)
+  })
+
+  it('does not scroll when the next page loads at the bottom', async () => {
+    pagedState.all = makeRows(60)
+    const observers: Array<() => void> = []
+    class TriggerObserver {
+      constructor(cb: (e: Array<{ isIntersecting: boolean }>) => void) { observers.push(() => cb([{ isIntersecting: true }])) }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('IntersectionObserver', TriggerObserver)
+    render(<BillList />, { wrapper: wrapperAt(uniqueUrl()) })
+    await screen.findByText('Row title 0')
+    await settle()
+    mainEl().scrollTop = 1800
+
+    await act(async () => { observers[observers.length - 1]() })
+    await screen.findByText('Row title 25', undefined, WAIT)
+    await settle()
+
+    expect(mainEl().scrollTop).toBe(1800)
+  })
+
+  it('starts at the top when a saved view is opened', async () => {
+    viewsState.response = { views: [{ id: 'v1', name: 'Passed bills', query: 'status=4' }] }
+    render(<BillList />, { wrapper: wrapperAt(uniqueUrl()) })
+    await screen.findByText('Row title 0')
+    mainEl().scrollTop = 600
+
+    fireEvent.click(await screen.findByRole('button', { name: /^views$/i }))
+    fireEvent.click(await screen.findByText('Passed bills'))
+
+    await waitFor(() => expect(mainEl().scrollTop).toBe(0), WAIT)
+  })
+
+  it('starts at the top when a saved view that matches the filters already showing is opened', async () => {
+    viewsState.response = { views: [{ id: 'v1', name: 'Passed bills', query: 'status=4' }] }
+    render(<BillList />, { wrapper: wrapperAt(uniqueUrl('&status=4')) })
+    await screen.findByText('Row title 1')
+    mainEl().scrollTop = 600
+
+    // The filters already match the view, so the switcher is labeled with it.
+    fireEvent.click(await screen.findByRole('button', { name: /passed bills/i }))
+    const items = await screen.findAllByText('Passed bills')
+    fireEvent.click(items[items.length - 1])
+
+    await waitFor(() => expect(mainEl().scrollTop).toBe(0), WAIT)
+  })
+
+  it('still returns to the opened bill, and does not scroll that list to the top', async () => {
+    const ROW = 150
+    virtState.heights = Array.from({ length: 12 }, () => ROW)
+    facetsState.bills = makeRows(12)
+    history.replaceState({ billsScroll: ROW * 7 - 30, billsAnchor: { id: 'row-7', offset: 30, page: 1 } }, '')
+    render(<BillList />, { wrapper: wrapperAt(uniqueUrl()) })
+    await screen.findByText('Row title 7')
+
+    await waitFor(() => expect(virtState.scrollToIndexCalls.map(c => c.index)).toContain(7), WAIT)
+    await settle()
+    expect(mainEl().scrollTop).toBe(ROW * 7 - 30)
   })
 })
