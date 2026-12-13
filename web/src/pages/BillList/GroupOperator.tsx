@@ -19,11 +19,11 @@ import { color, radius, fontSize, fontWeight } from '../../styles/tokens'
 export function GroupOperator({ match, onToggle }: { match: 'all' | 'any'; onToggle: () => void }) {
   const any = match === 'any'
   const tooltipText = any
-    ? 'Bills must match any of these groups. Click to require all of them instead. Search, My bills, New matches, and Not yet voted always narrow.'
-    : 'Bills must match all of these groups. Click to match any of them instead. Search, My bills, New matches, and Not yet voted always narrow.'
+    ? 'Bills must match any of these groups. Click to require all of them instead. Search, My bills, New matches, Not yet voted, and Drafts always narrow.'
+    : 'Bills must match all of these groups. Click to match any of them instead. Search, My bills, New matches, Not yet voted, and Drafts always narrow.'
   const ariaLabel = any
-    ? 'Currently matching any of these filter groups (OR). Activate to switch to matching all of them (AND) instead. This does not affect search, my bills, new matches, or not yet voted, which always narrow the results.'
-    : 'Currently matching all of these filter groups (AND). Activate to switch to matching any of them (OR) instead. This does not affect search, my bills, new matches, or not yet voted, which always narrow the results.'
+    ? 'Currently matching any of these filter groups (OR). Activate to switch to matching all of them (AND) instead. This does not affect search, my bills, new matches, not yet voted, or drafts, which always narrow the results.'
+    : 'Currently matching all of these filter groups (AND). Activate to switch to matching any of them (OR) instead. This does not affect search, my bills, new matches, not yet voted, or drafts, which always narrow the results.'
   return (
     <HoverTooltip maxWidth={300} text={tooltipText}>
       <button

@@ -9,7 +9,7 @@
 // needs to drive scope filters directly from the URL.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
 
@@ -163,7 +163,7 @@ describe('scope cluster', () => {
 })
 
 describe('scope control copy', () => {
-  it('every scope tooltip leads with "Show only" (Not yet voted has none, which only restated its label)', async () => {
+  it('every scope tooltip leads with "Show only"', async () => {
     await renderBillList({ isAdmin: true })
     // My bills
     fireEvent.focus(screen.getByRole('button', { name: /my bills/i }))
@@ -175,7 +175,16 @@ describe('scope control copy', () => {
 
     // Not yet voted
     fireEvent.focus(screen.getByRole('button', { name: /not yet voted/i }))
-    expect(screen.queryByText(/^Show only bills you haven't voted/)).not.toBeInTheDocument()
+    expect(await screen.findByText("Show only bills you haven't voted on")).toBeInTheDocument()
+  })
+
+  it('opens the Not yet voted tooltip on focus and closes it on blur, like its neighbours', async () => {
+    await renderBillList({})
+    const button = screen.getByRole('button', { name: /not yet voted/i })
+    fireEvent.focus(button)
+    expect(await screen.findByText("Show only bills you haven't voted on")).toBeInTheDocument()
+    fireEvent.blur(button)
+    await waitFor(() => expect(screen.queryByText("Show only bills you haven't voted on")).not.toBeInTheDocument())
   })
 
   it('the search tooltip leads with "Show only" and keeps its syntax help', async () => {
