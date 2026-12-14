@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Ref } from 'react'
 import { apiFetch } from '../../lib/api'
 import { color, radius, fontSize, fontWeight, shadow } from '../../styles/tokens'
@@ -36,6 +36,11 @@ const buttonStyle = {
   fontSize: fontSize.sm, padding: '4px 10px', borderRadius: radius.sm, cursor: 'pointer',
   border: `1px solid ${color.borderDefault}`, background: 'none', color: color.textSecondary,
 }
+// The saved views' Delete confirmation (BillList/ViewSwitcher): red border, bold red text.
+const dangerButtonStyle = {
+  ...buttonStyle, border: `1px solid ${color.borderRedChip}`, background: color.white,
+  color: color.textDanger, fontWeight: fontWeight.semibold,
+}
 
 function Panel({ links, index, onSaved, close, onRemoved }: {
   links: SidebarLink[]
@@ -51,6 +56,15 @@ function Panel({ links, index, onSaved, close, onRemoved }: {
   const [errors, setErrors] = useState<{ label?: string; url?: string }>({})
   const [serverError, setServerError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Remove asks first, as deleting a saved view does: the link goes for every member.
+  const [confirmingRemove, setConfirmingRemove] = useState(false)
+  const removeRef = useRef<HTMLButtonElement>(null)
+  const confirmCancelRef = useRef<HTMLButtonElement>(null)
+  const focusRemoveRef = useRef(false)
+  useEffect(() => {
+    if (confirmingRemove) confirmCancelRef.current?.focus()
+    else if (focusRemoveRef.current) { focusRemoveRef.current = false; removeRef.current?.focus() }
+  }, [confirmingRemove])
   const atLimit = index === null && links.length >= MAX_LINKS
 
   async function write(next: SidebarLink[], removed = false) {
@@ -110,16 +124,33 @@ function Panel({ links, index, onSaved, close, onRemoved }: {
             {errors.url && <div role="alert" style={errorStyle}>{errors.url}</div>}
           </div>
           {serverError && <div role="alert" style={{ ...errorStyle, marginBottom: 8 }}>{serverError}</div>}
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <button type="submit" disabled={busy} style={{ ...buttonStyle, border: 'none', ...primaryButtonColors(busy) }}>Save</button>
-            <button type="button" style={buttonStyle} onClick={close}>Cancel</button>
-            {index !== null && (
+          {confirmingRemove ? (
+            <div style={{
+              display: 'flex', gap: 8, alignItems: 'center', padding: '6px 8px', borderRadius: radius.sm,
+              background: color.bgDangerSoft, color: color.textDanger,
+            }}>
+              <span style={{ flex: 1, minWidth: 0, fontSize: fontSize.sm, fontWeight: fontWeight.medium }}>Remove this link for everyone?</span>
               <button
-                type="button" disabled={busy} onClick={() => write(links.filter((_, i) => i !== index), true)}
-                style={{ ...buttonStyle, marginLeft: 'auto', color: color.textDanger }}
+                ref={confirmCancelRef} type="button" style={{ ...buttonStyle, background: color.white }}
+                onClick={() => { focusRemoveRef.current = true; setConfirmingRemove(false) }}
+              >Cancel</button>
+              <button
+                type="button" disabled={busy} style={dangerButtonStyle}
+                onClick={() => write(links.filter((_, i) => i !== index), true)}
               >Remove</button>
-            )}
-          </div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <button type="submit" disabled={busy} style={{ ...buttonStyle, border: 'none', ...primaryButtonColors(busy) }}>Save</button>
+              <button type="button" style={buttonStyle} onClick={close}>Cancel</button>
+              {index !== null && (
+                <button
+                  ref={removeRef} type="button" disabled={busy} onClick={() => setConfirmingRemove(true)}
+                  style={{ ...buttonStyle, marginLeft: 'auto', color: color.textDanger }}
+                >Remove</button>
+              )}
+            </div>
+          )}
         </form>
       )}
     </div>
