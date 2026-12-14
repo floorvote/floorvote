@@ -244,31 +244,16 @@ describe('Config: export description', () => {
     return (await screen.findByText(/Downloads a zip of every bill/)).textContent ?? ''
   }
 
-  it("names the team's setup: roles, saved views, settings, and companion groups", async () => {
-    mockConfig({ enabled: false, usedBytes: 0, quotaBytes: 5 * GB })
-    const text = await renderWithAttachments(null)
-    for (const part of ['roles', 'saved views', 'settings', 'companion']) expect(text).toContain(part)
-  })
+  const EXPECTED = "Downloads a zip of every bill you track, have analyzed with AI, have prioritized, or that has any engagement (votes, positions, comments, or notes). The zip also contains data on members, votes, positions, comments, personal notes, custom fields, calendar events, and bill amendments, supplements, and roll-call votes, plus your team's setup: roles, saved views, settings, and companion groups with their history. Full bill text is not included; access that text via the legislature links in the export."
 
-  it('says personal choices and full bill text stay out', async () => {
-    mockConfig({ enabled: false, usedBytes: 0, quotaBytes: 5 * GB })
-    const text = await renderWithAttachments(null)
-    expect(text).toMatch(/personal choices/)
-    expect(text).toMatch(/Full bill text/)
-  })
-
-  it('mentions attached files and the 500 MB limit when attachments are on', async () => {
+  // Too-large attachments are reported when the export runs (exportAttachments.ts), so the description never mentions them.
+  it('reads the same whether attachments are on or off', async () => {
     mockConfig({ enabled: true, usedBytes: 1, quotaBytes: 5 * GB })
-    const text = await renderWithAttachments({ maxBytes: 1, maxPerComment: 10 })
-    expect(text).toMatch(/attached files/i)
-    expect(text).toMatch(/500 MB/)
-    expect(text).toContain('history. Attached files come too when they total 500 MB or less; above that, the zip lists them and your operator can provide a copy. Bills')
+    expect(await renderWithAttachments({ maxBytes: 1, maxPerComment: 10 })).toBe(EXPECTED)
   })
 
-  it('says nothing about attached files when attachments are off', async () => {
+  it('reads in full with attachments off', async () => {
     mockConfig({ enabled: false, usedBytes: 0, quotaBytes: 5 * GB })
-    const text = await renderWithAttachments(null)
-    expect(text).not.toMatch(/attached files/i)
-    expect(text).toContain('history. Bills')
+    expect(await renderWithAttachments(null)).toBe(EXPECTED)
   })
 })

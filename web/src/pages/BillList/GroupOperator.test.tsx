@@ -44,7 +44,7 @@ describe('GroupOperator', () => {
   })
 
   it('names the filters that also apply in its accessible name, and none when none are on', () => {
-    const { unmount } = render(<GroupOperator lead groups={G} also={['Drafts']} match="any" onToggle={vi.fn()} />)
+    const { unmount } = render(<GroupOperator lead groups={G} also={[{ name: 'Drafts' }]} match="any" onToggle={vi.fn()} />)
     expect(screen.getByRole('button')).toHaveAccessibleName(/Also applied: Drafts\.$/)
     unmount()
     render(<GroupOperator lead groups={G} match="any" onToggle={vi.fn()} />)
@@ -113,7 +113,7 @@ describe('GroupOperator', () => {
   // The hover names the groups in the box, says whether one value from any or from each is needed, and lists the filters
   // outside the box only when some are on.
   describe('the hover', () => {
-    const hover = async (props: { match: 'all' | 'any'; groups: string[]; also?: string[] }) => {
+    const hover = async (props: { match: 'all' | 'any'; groups: string[]; also?: { name: string; lead?: string }[] }) => {
       render(<GroupOperator lead {...props} onToggle={vi.fn()} />)
       fireEvent.focus(screen.getByRole('button'))
       return (await screen.findByText(/^Bills need to match/)).closest('[aria-hidden="true"]')!.textContent
@@ -138,18 +138,42 @@ describe('GroupOperator', () => {
       expect(await hover({ match: 'any', groups: G })).not.toMatch(/also applied|always apply|outside/i)
     })
 
+    const SEARCH = { lead: 'your search for ', name: '"water"' }
+    const line = async () => (await screen.findByText(/^Also applied:/)).closest('div')!
+    const bold = (el: Element) => [...el.querySelectorAll('strong')].map(b => b.textContent)
+
     it('lists the filters that are on outside the box, on a muted line of its own', async () => {
-      render(<GroupOperator lead groups={G} also={['Session year', 'New matches', 'your search for "water"']} match="all" onToggle={vi.fn()} />)
+      render(<GroupOperator lead groups={G} also={[{ name: 'Session year' }, { name: 'New matches' }, SEARCH]} match="all" onToggle={vi.fn()} />)
       fireEvent.focus(screen.getByRole('button'))
-      const line = await screen.findByText('Also applied: Session year, New matches, and your search for "water"')
-      expect(line.style.color).toContain('--fv-text-muted')
-      expect(line.tagName).toBe('DIV')
+      const el = await line()
+      expect(el.textContent).toBe('Also applied: Session year, New matches, and your search for "water"')
+      expect(el.style.color).toContain('--fv-text-muted')
+      expect(el.tagName).toBe('DIV')
+    })
+
+    it('bolds each also-applied filter name and the search query, and nothing else on that line', async () => {
+      render(<GroupOperator lead groups={G} also={[{ name: 'Session year' }, { name: 'New matches' }, SEARCH]} match="all" onToggle={vi.fn()} />)
+      fireEvent.focus(screen.getByRole('button'))
+      expect(bold(await line())).toEqual(['Session year', 'New matches', '"water"'])
     })
 
     it('joins two also-applied filters with "and" and no comma', async () => {
-      render(<GroupOperator lead groups={G} also={['My bills', 'Drafts']} match="any" onToggle={vi.fn()} />)
+      render(<GroupOperator lead groups={G} also={[{ name: 'My bills' }, { name: 'Drafts' }]} match="any" onToggle={vi.fn()} />)
       fireEvent.focus(screen.getByRole('button'))
-      expect(await screen.findByText('Also applied: My bills and Drafts')).toBeInTheDocument()
+      expect((await line()).textContent).toBe('Also applied: My bills and Drafts')
+    })
+
+    it('bolds each group name in the first sentence, not the words joining them', async () => {
+      render(<GroupOperator lead groups={['Tags', 'Subject', 'Priority']} match="all" onToggle={vi.fn()} />)
+      fireEvent.focus(screen.getByRole('button'))
+      const first = (await screen.findByText(/^Bills need to match/)).closest('div')!
+      expect(bold(first)).toEqual(['Tags', 'Subject', 'Priority'])
+      expect(first.textContent).toMatch(/each of the Tags, Subject, and Priority filters\./)
+    })
+
+    it('puts the search text in the accessible name in full, lead and query', () => {
+      render(<GroupOperator lead groups={G} also={[{ name: 'My bills' }, SEARCH]} match="any" onToggle={vi.fn()} />)
+      expect(screen.getByRole('button')).toHaveAccessibleName(/Also applied: My bills and your search for "water"\.$/)
     })
 
     it('says "bracketed" nowhere', async () => {
