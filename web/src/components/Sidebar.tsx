@@ -31,6 +31,7 @@ import { useScrolledUnder } from '../hooks/useScrolledUnder'
 import { color, radius, fontSize, fontWeight, shadow, BRAND_FONT } from '../styles/tokens'
 import { SR_ONLY } from '../lib/textStyles'
 import { CustomizeSidebar } from './sidebar/CustomizeSidebar'
+import { SidebarLinks } from './sidebar/SidebarLinks'
 import { BillBadge } from './BillBadge'
 import { PriorityChip } from './sidebar/PriorityChip'
 import { VoteButton } from './sidebar/VoteButton'
@@ -924,6 +925,8 @@ export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
           Customize widgets
         </button>
       )}
+      <SidebarLinks links={config?.sidebarLinks ?? []} />
+
       {showCustomize && (
         <CustomizeSidebar
           ref={customizePanelRef}

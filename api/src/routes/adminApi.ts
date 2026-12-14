@@ -775,7 +775,7 @@ adminApiRouter.delete('/roles/:id', async (c) => {
   return new Response(null, { status: 204 })
 })
 
-export const ALLOWED_CONFIG_KEYS = ['association_name', 'sync_frequency', 'keywords', 'org_noun', 'position_label', 'ai_context', 'relevance_question', 'tag_taxonomy', 'modules', 'notification_emails_enabled', 'week_ahead_day', 'new_match_min_relevance'] as const
+export const ALLOWED_CONFIG_KEYS = ['association_name', 'sync_frequency', 'keywords', 'org_noun', 'position_label', 'ai_context', 'relevance_question', 'tag_taxonomy', 'modules', 'notification_emails_enabled', 'week_ahead_day', 'new_match_min_relevance', 'sidebar_links'] as const
 
 // GET /admin/config
 adminApiRouter.get('/config', async (c) => {
@@ -843,6 +843,25 @@ adminApiRouter.put('/claim-links', async (c) => {
   return c.json(setting)
 })
 
+const MAX_SIDEBAR_LINKS = 5
+const MAX_SIDEBAR_LABEL = 40
+
+// A sidebar_links value, trimmed and checked, or the message that says what is wrong.
+function cleanSidebarLinks(v: unknown): { label: string; url: string }[] | string {
+  if (!Array.isArray(v)) return 'sidebar_links must be an array'
+  if (v.length > MAX_SIDEBAR_LINKS) return `sidebar_links holds at most ${MAX_SIDEBAR_LINKS} links`
+  const out: { label: string; url: string }[] = []
+  for (const item of v) {
+    const e = item as { label?: unknown; url?: unknown } | null
+    const label = typeof e?.label === 'string' ? e.label.trim() : ''
+    if (label.length < 1 || label.length > MAX_SIDEBAR_LABEL) return `Each link label must be 1 to ${MAX_SIDEBAR_LABEL} characters`
+    const url = e?.url
+    if (typeof url !== 'string' || !url.startsWith('https://') || !URL.canParse(url)) return 'Each link URL must be a valid address starting with https://'
+    out.push({ label, url })
+  }
+  return out
+}
+
 // PUT /admin/config
 adminApiRouter.put('/config', async (c) => {
   const body = await c
@@ -875,6 +894,12 @@ adminApiRouter.put('/config', async (c) => {
     if (typeof d !== 'number' || !Number.isInteger(d) || d < 0 || d > 6) {
       return c.json({ error: 'week_ahead_day must be a whole number from 0 (Sunday) to 6 (Saturday)' }, 400)
     }
+  }
+
+  if ('sidebar_links' in body) {
+    const cleaned = cleanSidebarLinks(body.sidebar_links)
+    if (typeof cleaned === 'string') return c.json({ error: cleaned }, 400)
+    body.sidebar_links = cleaned
   }
 
   if ('modules' in body) {

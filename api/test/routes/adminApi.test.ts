@@ -866,6 +866,55 @@ describe('Admin Config API', () => {
       expect(await savedConfig('week_ahead_day')).toBeUndefined()
     })
 
+    describe('sidebar_links', () => {
+      const two = [{ label: 'Team guide', url: 'https://example.org/guide' }, { label: 'Shared folder', url: 'https://example.org/folder' }]
+
+      it('saves two valid links in order and serves them to a member', async () => {
+        expect((await putConfig({ sidebar_links: two })).status).toBe(200)
+        const res = await app.request('/api/config', { headers: { Cookie: memberCookie } }, env)
+        expect((await res.json() as { sidebarLinks: unknown }).sidebarLinks).toEqual(two)
+      })
+
+      it('stores each label trimmed', async () => {
+        await putConfig({ sidebar_links: [{ label: '  Guide  ', url: 'https://example.org' }] })
+        expect(JSON.parse((await savedConfig('sidebar_links'))!)).toEqual([{ label: 'Guide', url: 'https://example.org' }])
+      })
+
+      it.each([
+        ['a non-array', { label: 'A', url: 'https://example.org' }],
+        ['six links', Array.from({ length: 6 }, (_, i) => ({ label: `L${i}`, url: 'https://example.org' }))],
+        ['an empty label', [{ label: '', url: 'https://example.org' }]],
+        ['a whitespace label', [{ label: '   ', url: 'https://example.org' }]],
+        ['a 41-character label', [{ label: 'x'.repeat(41), url: 'https://example.org' }]],
+        ['an http URL', [{ label: 'A', url: 'http://example.org' }]],
+        ['a javascript URL', [{ label: 'A', url: 'javascript:alert(1)' }]],
+        ['an unparseable URL', [{ label: 'A', url: 'https://' }]],
+      ])('refuses %s and stores nothing', async (_name, value) => {
+        expect((await putConfig({ sidebar_links: value })).status).toBe(400)
+        expect(await savedConfig('sidebar_links')).toBeUndefined()
+      })
+
+      it('is locked in demo mode', async () => {
+        const res = await app.request(
+          '/api/admin/config',
+          { method: 'PUT', headers: { 'Content-Type': 'application/json', Cookie: adminCookie }, body: JSON.stringify({ sidebar_links: two }) },
+          { ...env, DEMO_MODE: 'true' },
+        )
+        expect(res.status).toBe(403)
+        expect(await savedConfig('sidebar_links')).toBeUndefined()
+      })
+
+      it('is refused for a non-admin', async () => {
+        const res = await app.request(
+          '/api/admin/config',
+          { method: 'PUT', headers: { 'Content-Type': 'application/json', Cookie: memberCookie }, body: JSON.stringify({ sidebar_links: two }) },
+          env,
+        )
+        expect(res.status).toBe(403)
+        expect(await savedConfig('sidebar_links')).toBeUndefined()
+      })
+    })
+
     it('no longer takes mention_emails_enabled', async () => {
       const res = await putConfig({ mention_emails_enabled: false })
       expect(res.status).toBe(400)

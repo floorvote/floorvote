@@ -64,6 +64,24 @@ describe('GET /config', () => {
     expect(body.weekAheadDay).toBe(0)
   })
 
+  it('returns sidebarLinks: [] when none were saved or the saved value is unparseable', async () => {
+    let res = await SELF.fetch('http://localhost/api/config', { headers: { Cookie: cookie } })
+    expect((await res.json() as { sidebarLinks: unknown }).sidebarLinks).toEqual([])
+    await getDb(env.DB).insert(associationConfig).values({ key: 'sidebar_links', value: 'not-json' })
+    res = await SELF.fetch('http://localhost/api/config', { headers: { Cookie: cookie } })
+    expect((await res.json() as { sidebarLinks: unknown }).sidebarLinks).toEqual([])
+  })
+
+  it('serves only well-formed stored sidebar links, dropping anything else', async () => {
+    const good = { label: 'Guide', url: 'https://example.org/guide' }
+    await getDb(env.DB).insert(associationConfig).values({
+      key: 'sidebar_links',
+      value: JSON.stringify([null, { label: 'Bad', url: 'javascript:alert(1)' }, { label: 5, url: 'https://example.org' }, good]),
+    })
+    const res = await SELF.fetch('http://localhost/api/config', { headers: { Cookie: cookie } })
+    expect((await res.json() as { sidebarLinks: unknown }).sidebarLinks).toEqual([good])
+  })
+
   it('returns states: [] when no STATE env and no state_coverage row', async () => {
     const res = await SELF.fetch('http://localhost/api/config', {
       headers: { Cookie: cookie },

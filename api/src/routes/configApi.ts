@@ -49,7 +49,7 @@ configRouter.get('/', async (c) => {
   await ensureAssociationName(c.env, db)
   const accountDeletionEnabled = await getAccountDeletionEnabled(db)
 
-  const [nameRow, sessionsRow, posLabelRow, coverageRow, posVocabRow, modulesRow, orgNounRow, demoBannerRow, demoResetAtRow, taxonomyItems, knownCapabilities, knownAttribution, centralDashboardUrl, emailsOn, weekAheadDay] = await Promise.all([
+  const [nameRow, sessionsRow, posLabelRow, coverageRow, posVocabRow, modulesRow, orgNounRow, demoBannerRow, demoResetAtRow, taxonomyItems, knownCapabilities, knownAttribution, centralDashboardUrl, emailsOn, weekAheadDay, sidebarLinksRow] = await Promise.all([
     db.select().from(associationConfig).where(eq(associationConfig.key, 'association_name')).get(),
     db.select().from(associationConfig).where(eq(associationConfig.key, 'sessions')).get(),
     db.select().from(associationConfig).where(eq(associationConfig.key, 'position_label')).get(),
@@ -66,6 +66,7 @@ configRouter.get('/', async (c) => {
     // Every signed-in person's Notifications page shows the admin's switch and the week ahead day.
     notificationEmailsEnabled(db),
     readWeekAheadDay(db),
+    db.select().from(associationConfig).where(eq(associationConfig.key, 'sidebar_links')).get(),
   ])
 
   const associationName = associationNameFrom(nameRow, c.env)
@@ -201,6 +202,19 @@ configRouter.get('/', async (c) => {
   // lapses, and the Stage filter stays offered (web/src/lib/capabilities.ts).
   const attribution = knownAttribution && knownAttribution.providers.length > 0 ? knownAttribution : undefined
 
+  let sidebarLinks: { label: string; url: string }[] = []
+  if (sidebarLinksRow) {
+    try {
+      const parsed = JSON.parse(sidebarLinksRow.value) as unknown
+      if (Array.isArray(parsed)) {
+        sidebarLinks = parsed.filter((l): l is { label: string; url: string } =>
+          !!l && typeof l.label === 'string' && typeof l.url === 'string' && l.url.startsWith('https://'))
+      }
+    } catch {
+      // malformed JSON: fall through with no links
+    }
+  }
+
   const tagTaxonomy = taxonomyItems.map(t => t.name)
 
   let demoBanner: string | undefined
@@ -224,7 +238,7 @@ configRouter.get('/', async (c) => {
   // instance leaves both out and reads the real clock.
   const dated = datedDemo(c.env)
 
-  return c.json({ associationName, positionVocabulary, state: c.env.STATE ?? '', states, multiState, sessions, orgNoun, instanceDomains, demoMode, demoLocked, demoResetAt, ...(dated ? { demoDate: dated.date, demoOffsetDays: dated.offsetDays } : {}), modules, operator, attribution, centralDashboardUrl: centralDashboardUrl ?? undefined, accountDeletionEnabled, notificationEmailsEnabled: emailsOn, weekAheadDay, tagTaxonomy, demoBanner, capabilities,
+  return c.json({ associationName, positionVocabulary, state: c.env.STATE ?? '', states, multiState, sessions, orgNoun, instanceDomains, demoMode, demoLocked, demoResetAt, ...(dated ? { demoDate: dated.date, demoOffsetDays: dated.offsetDays } : {}), modules, operator, attribution, centralDashboardUrl: centralDashboardUrl ?? undefined, accountDeletionEnabled, notificationEmailsEnabled: emailsOn, weekAheadDay, sidebarLinks, tagTaxonomy, demoBanner, capabilities,
     // Comment attachments (#465): their limits, or null while they are off.
     attachments: attachmentsEnabled(c.env) ? { maxBytes: MAX_ATTACHMENT_BYTES, maxPerComment: MAX_ATTACHMENTS_PER_COMMENT } : null,
   })
