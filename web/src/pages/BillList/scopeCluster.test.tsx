@@ -182,7 +182,7 @@ describe('scope cluster', () => {
     await renderBillList({ initialUrl: '/bills?unvoted=1&tag=Clerk' })
     // unvoted is scope, so this is a single group: no bracket, no operator.
     expect(screen.queryByTestId('filter-bracket')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /bracketed/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /bills need to match/i })).not.toBeInTheDocument()
   })
 
   it('opens the bar with only scope chips when only scope filters are active', async () => {
