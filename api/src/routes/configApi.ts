@@ -206,9 +206,12 @@ configRouter.get('/', async (c) => {
   if (sidebarLinksRow) {
     try {
       const parsed = JSON.parse(sidebarLinksRow.value) as unknown
-      if (Array.isArray(parsed)) sidebarLinks = parsed as { label: string; url: string }[]
+      if (Array.isArray(parsed)) {
+        sidebarLinks = parsed.filter((l): l is { label: string; url: string } =>
+          !!l && typeof l.label === 'string' && typeof l.url === 'string' && l.url.startsWith('https://'))
+      }
     } catch {
-      // malformed JSON — fall through with no links
+      // malformed JSON: fall through with no links
     }
   }
 
