@@ -107,7 +107,7 @@ describe('Sidebar links', () => {
     expect(list.compareDocumentPosition(logout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('puts a full-width rule above each link, in the profile border color', async () => {
+  it('puts an inset rule above each link, in the profile border color', async () => {
     hoisted.links = two
     renderSidebar()
     const list = await screen.findByRole('list', { name: 'Team links' })
@@ -116,8 +116,8 @@ describe('Sidebar links', () => {
     for (const [i, rule] of rules.entries()) {
       expect(list.children[i]).toContainElement(rule)
       expect(rule.style.borderTop).toContain('var(--fv-border-default)')
-      expect(rule.style.margin || '0').not.toMatch(/[1-9]/)
-      expect(list.parentElement!.style.margin).not.toMatch(/[1-9]/)
+      expect(rule.style.marginLeft).toBe('10px')
+      expect(rule.style.marginRight).toBe('10px')
     }
   })
 
