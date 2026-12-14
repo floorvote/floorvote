@@ -196,7 +196,7 @@ describe('Sidebar link editing', () => {
     expect(screen.getByText('6 of 40 characters')).toBeInTheDocument()
   })
 
-  it('orders an admin\'s sidebar: Customize widgets, rule, links, Add link with no rule between', async () => {
+  it('orders an admin\'s sidebar: Customize widgets, rule, links, rule, Add link', async () => {
     hoisted.links = two
     renderSidebar()
     const customize = await screen.findByRole('button', { name: /customize widgets/i })
@@ -205,9 +205,13 @@ describe('Sidebar link editing', () => {
     const follows = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
     expect(follows(customize, list)).toBe(true)
     expect(follows(list, add)).toBe(true)
-    // One rule per link and no extra one around Add link.
-    expect(screen.getAllByTestId('sidebar-link-rule')).toHaveLength(2)
-    expect(add.previousElementSibling).toBe(list)
+    // One rule per link, plus one inset rule between the last link and Add link.
+    const rules = screen.getAllByTestId('sidebar-link-rule')
+    expect(rules).toHaveLength(3)
+    expect(list.contains(rules[2])).toBe(false)
+    expect(rules[2].nextElementSibling).toBe(add)
+    expect(rules[2].previousElementSibling).toBe(list)
+    for (const r of rules) { expect(r.style.marginLeft).toBe('10px'); expect(r.style.marginRight).toBe('10px') }
   })
 
   it('puts a rule between Customize widgets and Add link when there are no links', async () => {
@@ -218,6 +222,7 @@ describe('Sidebar link editing', () => {
     expect(rules).toHaveLength(1)
     expect(customize.compareDocumentPosition(rules[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(rules[0].compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(rules[0].style.marginLeft).toBe('10px')
   })
 
   it('keeps the pencil inside the link row, in the open-in-new icon\'s spot', async () => {

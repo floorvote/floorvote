@@ -39,7 +39,7 @@ export function SidebarLinks({ links, editable = false, onSaved }: {
     setEditing({ index })
   }
 
-  const rule = <div data-testid="sidebar-link-rule" style={{ borderTop: `1px solid ${color.borderDefault}`, marginBottom: 8 }} />
+  const rule = <div data-testid="sidebar-link-rule" style={{ borderTop: `1px solid ${color.borderDefault}`, margin: '0 10px 8px' }} />
 
   return (
     <div style={{ flexShrink: 0 }}>
@@ -52,7 +52,7 @@ export function SidebarLinks({ links, editable = false, onSaved }: {
               onMouseLeave={() => setActive(null)}
               onFocus={() => setActive(i)}
               onBlur={() => setActive(null)}
-              style={{ paddingBottom: i === links.length - 1 && editable ? 2 : 8 }}
+              style={{ paddingBottom: 8 }}
             >
               {rule}
               {/* The pencil is positioned against this box, below the rule, so its top matches the anchor's. */}
@@ -96,7 +96,7 @@ export function SidebarLinks({ links, editable = false, onSaved }: {
       )}
       {editable && (
         <>
-          {links.length === 0 && rule}
+          {rule}
           <button
             ref={addRef}
             type="button"
