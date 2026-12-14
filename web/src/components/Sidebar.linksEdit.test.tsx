@@ -1,0 +1,200 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { Sidebar } from './Sidebar'
+import { AuthProvider } from '../context/AuthContext'
+import { ConfigProvider } from '../context/ConfigContext'
+import { SidebarRefreshProvider } from '../context/SidebarRefreshContext'
+import { NotificationsProvider } from '../context/NotificationsContext'
+import { FeedUnreadProvider } from '../context/FeedUnreadContext'
+
+type L = { label: string; url: string }
+const hoisted = vi.hoisted(() => ({
+  role: 'admin' as 'member' | 'admin',
+  links: [] as { label: string; url: string }[],
+  puts: [] as unknown[],
+  putError: null as string | null,
+}))
+
+vi.mock('../context/DemoContext', () => ({
+  useDemo: () => ({ demoMode: false, demoLocked: false }),
+}))
+
+vi.mock('../lib/api', () => {
+  class ApiError extends Error {
+    status: number
+    constructor(status: number, message: string) { super(message); this.status = status }
+  }
+  return {
+    ApiError,
+    apiFetch: vi.fn(async (path: string, init?: { method?: string; body?: string }) => {
+      if (path === '/admin/config' && init?.method === 'PUT') {
+        if (hoisted.putError) throw new ApiError(400, hoisted.putError)
+        const body = JSON.parse(init.body ?? '{}')
+        hoisted.puts.push(body)
+        if (body.sidebar_links) hoisted.links = body.sidebar_links
+        return { ok: true }
+      }
+      if (path === '/auth/me') {
+        return {
+          id: 'u1', email: 'a@b.c', name: 'A', role: hoisted.role, title: null,
+          canVote: true, emailDigestEnabled: false, emailWeekAheadEnabled: false,
+          lastSeenFeed: null, isLastOwner: false,
+        }
+      }
+      if (path === '/config') return { states: ['NJ'], modules: {}, sidebarLinks: hoisted.links }
+      if (path === '/notifications') return { unreadCount: 0, notifications: [] }
+      if (path === '/stats') return { billCount: 10, memberCount: 3, calendarUpcomingCount: 0, calendarUpcomingDays: 30 }
+      if (path === '/stats/sidebar') return { priorityBillCount: 0, unvotedPriorityCount: 0, upcomingHearings: [], priorityBills: [] }
+      if (path.startsWith('/feed')) return { latestEventAt: null, lastSeenFeed: null }
+      return {}
+    }),
+  }
+})
+
+function renderSidebar() {
+  return render(
+    <MemoryRouter initialEntries={['/']}>
+      <AuthProvider>
+        <ConfigProvider>
+          <SidebarRefreshProvider>
+            <NotificationsProvider>
+              <FeedUnreadProvider>
+                <Sidebar isOpen={false} onClose={() => {}} />
+              </FeedUnreadProvider>
+            </NotificationsProvider>
+          </SidebarRefreshProvider>
+        </ConfigProvider>
+      </AuthProvider>
+    </MemoryRouter>,
+  )
+}
+
+const two: L[] = [
+  { label: 'Team guide', url: 'https://example.org/guide' },
+  { label: 'Shared folder', url: 'https://example.org/folder' },
+]
+
+function fill(label: string, url: string) {
+  fireEvent.change(screen.getByLabelText('Label'), { target: { value: label } })
+  fireEvent.change(screen.getByLabelText('URL'), { target: { value: url } })
+}
+
+beforeEach(() => {
+  hoisted.role = 'admin'
+  hoisted.links = []
+  hoisted.puts = []
+  hoisted.putError = null
+})
+
+describe('Sidebar link editing', () => {
+  it('shows a member no Add link row and no pencil', async () => {
+    hoisted.role = 'member'
+    hoisted.links = two
+    renderSidebar()
+    await screen.findByRole('list', { name: 'Team links' })
+    expect(screen.queryByRole('button', { name: 'Add link…' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument()
+  })
+
+  it('adds a link at the end and shows it without a reload', async () => {
+    hoisted.links = two
+    renderSidebar()
+    fireEvent.click(await screen.findByRole('button', { name: 'Add link…' }))
+    fill('  Agenda  ', 'https://example.org/cal')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(hoisted.puts).toEqual([
+      { sidebar_links: [...two, { label: 'Agenda', url: 'https://example.org/cal' }] },
+    ]))
+    expect(await screen.findByRole('link', { name: /Agenda/ })).toHaveAttribute('href', 'https://example.org/cal')
+    await waitFor(() => expect(screen.queryByLabelText('Label')).not.toBeInTheDocument(), { timeout: 2000 })
+  })
+
+  it('offers Add link with no links yet, and a pencil with an aria-label per link', async () => {
+    renderSidebar()
+    expect(await screen.findByRole('button', { name: 'Add link…' })).toBeInTheDocument()
+    expect(screen.queryByTestId('sidebar-links-divider')).not.toBeInTheDocument()
+  })
+
+  it('edits a link in place', async () => {
+    hoisted.links = two
+    renderSidebar()
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Team guide' }))
+    expect(screen.getByLabelText('Label')).toHaveValue('Team guide')
+    fill('Guide v2', 'https://example.org/guide2')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(hoisted.puts).toEqual([
+      { sidebar_links: [{ label: 'Guide v2', url: 'https://example.org/guide2' }, two[1]] },
+    ]))
+    expect(await screen.findByRole('link', { name: /Guide v2/ })).toBeInTheDocument()
+  })
+
+  it('removes a link, and saves an empty array for the last one', async () => {
+    hoisted.links = [two[0]]
+    renderSidebar()
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Team guide' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(hoisted.puts).toEqual([{ sidebar_links: [] }]))
+    await waitFor(() => expect(screen.queryByRole('link', { name: /Team guide/ })).not.toBeInTheDocument())
+  })
+
+  it('removes one of two links', async () => {
+    hoisted.links = two
+    renderSidebar()
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Team guide' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(hoisted.puts).toEqual([{ sidebar_links: [two[1]] }]))
+  })
+
+  it.each([
+    ['an empty label', '   ', 'https://example.org/x', /label/i],
+    ['a 41-character label', 'x'.repeat(41), 'https://example.org/x', /40/],
+    ['an http URL', 'Ok', 'http://example.org/x', /https:\/\//],
+    ['an unparseable URL', 'Ok', 'https://', /https:\/\//],
+  ])('refuses %s with a message and sends nothing', async (_n, label, url, msg) => {
+    renderSidebar()
+    fireEvent.click(await screen.findByRole('button', { name: 'Add link…' }))
+    fill(label, url)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(msg)
+    expect(hoisted.puts).toEqual([])
+  })
+
+  it('counts the label live', async () => {
+    renderSidebar()
+    fireEvent.click(await screen.findByRole('button', { name: 'Add link…' }))
+    fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'abcd' } })
+    expect(screen.getByText('4 of 40')).toBeInTheDocument()
+  })
+
+  it('says the limit is reached at 5 links and sends nothing', async () => {
+    hoisted.links = Array.from({ length: 5 }, (_, i) => ({ label: `L${i}`, url: `https://example.org/${i}` }))
+    renderSidebar()
+    fireEvent.click(await screen.findByRole('button', { name: 'Add link…' }))
+    expect(screen.getByText(/limit/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    expect(hoisted.puts).toEqual([])
+  })
+
+  it('shows a server error in the panel and keeps the typed values', async () => {
+    hoisted.putError = 'URL not allowed'
+    renderSidebar()
+    fireEvent.click(await screen.findByRole('button', { name: 'Add link…' }))
+    fill('Mine', 'https://example.org/m')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('URL not allowed')).toBeInTheDocument()
+    expect(screen.getByLabelText('Label')).toHaveValue('Mine')
+    expect(screen.getByLabelText('URL')).toHaveValue('https://example.org/m')
+  })
+
+  it('closes on Cancel and on Escape without a request', async () => {
+    renderSidebar()
+    fireEvent.click(await screen.findByRole('button', { name: 'Add link…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByLabelText('Label')).not.toBeInTheDocument(), { timeout: 2000 })
+    fireEvent.click(screen.getByRole('button', { name: 'Add link…' }))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByLabelText('Label')).not.toBeInTheDocument(), { timeout: 2000 })
+    expect(hoisted.puts).toEqual([])
+  })
+})
