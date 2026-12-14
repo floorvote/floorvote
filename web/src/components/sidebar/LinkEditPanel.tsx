@@ -98,7 +98,7 @@ function Panel({ links, index, onSaved, close, onRemoved }: {
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
               <label htmlFor="sidebar-link-label">Label</label>
               {/* Red once typing has stopped: maxLength caps the raw value, so key on its length. */}
-              <span style={label.length >= MAX_LABEL ? { color: color.textDanger } : undefined}>{label.trim().length} of {MAX_LABEL} characters</span>
+              <span style={label.length >= MAX_LABEL ? { color: color.textDanger } : undefined}>{label.length} of {MAX_LABEL} characters</span>
             </div>
             <input id="sidebar-link-label" type="text" value={label} maxLength={MAX_LABEL} onChange={(e) => setLabel(e.target.value)} style={fieldStyle} />
             {errors.label && <div role="alert" style={errorStyle}>{errors.label}</div>}

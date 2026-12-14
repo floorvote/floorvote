@@ -193,7 +193,7 @@ describe('Sidebar link editing', () => {
     fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'abcd' } })
     expect(screen.getByText('4 of 40 characters')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Label'), { target: { value: '  ab  ' } })
-    expect(screen.getByText('2 of 40 characters')).toBeInTheDocument()
+    expect(screen.getByText('6 of 40 characters')).toBeInTheDocument()
   })
 
   it('orders an admin\'s sidebar: Customize widgets, rule, links, Add link with no rule between', async () => {
@@ -224,12 +224,14 @@ describe('Sidebar link editing', () => {
     hoisted.links = two
     renderSidebar()
     const pencil = await screen.findByRole('button', { name: 'Edit Team guide…' })
-    const row = screen.getByRole('link', { name: /Team guide/ }).closest('li')!
-    expect(row).toContainElement(pencil)
-    // Overlaid on the row (not a second column), vertically on the label's line.
-    expect(row.style.position).toBe('relative')
+    const anchor = screen.getByRole('link', { name: /Team guide/ })
+    // Pencil and anchor share one relative box, and the rule above sits outside it.
+    const box = anchor.parentElement!
+    expect(box.style.position).toBe('relative')
+    expect(pencil.parentElement).toBe(box)
     expect(pencil.style.position).toBe('absolute')
-    expect(pencil.style.top).toBe('2px')
+    expect(box.querySelector('[data-testid="sidebar-link-rule"]')).toBeNull()
+    expect(box.parentElement!.querySelector('[data-testid="sidebar-link-rule"]')).not.toBeNull()
   })
 
   it('stops the label at 40 characters and turns the counter red there', async () => {

@@ -52,9 +52,11 @@ export function SidebarLinks({ links, editable = false, onSaved }: {
               onMouseLeave={() => setActive(null)}
               onFocus={() => setActive(i)}
               onBlur={() => setActive(null)}
-              style={{ position: 'relative', paddingBottom: i === links.length - 1 && editable ? 2 : 8 }}
+              style={{ paddingBottom: i === links.length - 1 && editable ? 2 : 8 }}
             >
               {rule}
+              {/* The pencil is positioned against this box, below the rule, so its top matches the anchor's. */}
+              <div style={{ position: 'relative' }}>
               <a
                 href={l.url}
                 target="_blank"
@@ -87,6 +89,7 @@ export function SidebarLinks({ links, editable = false, onSaved }: {
                   <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: fontSize.base }}>edit</span>
                 </button>
               )}
+              </div>
             </li>
           ))}
         </ul>
