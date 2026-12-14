@@ -14,6 +14,10 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    # Wait three days after a release before proposing it, since these PRs
+    # merge on their own once CI passes (dependabot-auto-merge.yml).
+    cooldown:
+      default-days: 3
     labels:
       - "dependencies"
 
@@ -31,6 +35,10 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    # Wait three days after a release before proposing it, since these PRs
+    # merge on their own once CI passes (dependabot-auto-merge.yml).
+    cooldown:
+      default-days: 3
     labels:
       - "dependencies"
 
@@ -48,6 +56,10 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    # Wait three days after a release before proposing it, since these PRs
+    # merge on their own once CI passes (dependabot-auto-merge.yml).
+    cooldown:
+      default-days: 3
     labels:
       - "dependencies"
 
@@ -55,5 +67,9 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Wait three days after a release before proposing it, since these PRs
+    # merge on their own once CI passes (dependabot-auto-merge.yml).
+    cooldown:
+      default-days: 3
     labels:
       - "dependencies"
