@@ -12,13 +12,15 @@ const rowText = { fontSize: fontSize.sm, fontWeight: fontWeight.normal, color: c
 export function SidebarLinks({ links, editable = false, onSaved }: {
   links: SidebarLink[]
   editable?: boolean
-  onSaved?: () => void
+  onSaved?: () => void | Promise<void>
 }) {
   const [editing, setEditing] = useState<{ index: number | null } | null>(null)
   const [anchor, setAnchor] = useState<DOMRect | null>(null)
   const [active, setActive] = useState<number | null>(null)
   const triggerRef = useRef<HTMLElement | null>(null)
   const panelRef = useRef<PopPanelHandle>(null)
+  const addRef = useRef<HTMLButtonElement>(null)
+  const focusAddOnClose = useRef(false)
 
   if (links.length === 0 && !editable) return null
 
@@ -59,7 +61,7 @@ export function SidebarLinks({ links, editable = false, onSaved }: {
                 {editable && (
                   <button
                     type="button"
-                    aria-label={`Edit ${l.label}`}
+                    aria-label={`Edit ${l.label}…`}
                     onClick={(e) => open(i, e.currentTarget)}
                     style={{
                       flexShrink: 0, background: 'none', border: 'none', padding: '2px 4px', cursor: 'pointer',
@@ -76,6 +78,7 @@ export function SidebarLinks({ links, editable = false, onSaved }: {
       )}
       {editable && (
         <button
+          ref={addRef}
           type="button"
           onClick={(e) => open(null, e.currentTarget)}
           style={{
@@ -94,7 +97,11 @@ export function SidebarLinks({ links, editable = false, onSaved }: {
           anchor={anchor}
           triggerRef={triggerRef}
           onSaved={() => onSaved?.()}
-          onClose={() => setEditing(null)}
+          onRemoved={() => { focusAddOnClose.current = true }}
+          onClose={() => {
+            setEditing(null)
+            if (focusAddOnClose.current) { focusAddOnClose.current = false; addRef.current?.focus() }
+          }}
         />
       )}
     </div>

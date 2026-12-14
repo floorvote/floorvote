@@ -14,10 +14,11 @@ const hoisted = vi.hoisted(() => ({
   links: [] as { label: string; url: string }[],
   puts: [] as unknown[],
   putError: null as string | null,
+  demoMode: false,
 }))
 
 vi.mock('../context/DemoContext', () => ({
-  useDemo: () => ({ demoMode: false, demoLocked: false }),
+  useDemo: () => ({ demoMode: hoisted.demoMode, demoLocked: false }),
 }))
 
 vi.mock('../lib/api', () => {
@@ -85,11 +86,21 @@ beforeEach(() => {
   hoisted.links = []
   hoisted.puts = []
   hoisted.putError = null
+  hoisted.demoMode = false
 })
 
 describe('Sidebar link editing', () => {
   it('shows a member no Add link row and no pencil', async () => {
     hoisted.role = 'member'
+    hoisted.links = two
+    renderSidebar()
+    await screen.findByRole('list', { name: 'Team links' })
+    expect(screen.queryByRole('button', { name: 'Add link…' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Edit /})).not.toBeInTheDocument()
+  })
+
+  it('shows a demo-mode admin no Add link row and no pencil', async () => {
+    hoisted.demoMode = true
     hoisted.links = two
     renderSidebar()
     await screen.findByRole('list', { name: 'Team links' })
@@ -119,7 +130,7 @@ describe('Sidebar link editing', () => {
   it('edits a link in place', async () => {
     hoisted.links = two
     renderSidebar()
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Team guide' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Team guide…' }))
     expect(screen.getByLabelText('Label')).toHaveValue('Team guide')
     fill('Guide v2', 'https://example.org/guide2')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -132,16 +143,17 @@ describe('Sidebar link editing', () => {
   it('removes a link, and saves an empty array for the last one', async () => {
     hoisted.links = [two[0]]
     renderSidebar()
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Team guide' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Team guide…' }))
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(hoisted.puts).toEqual([{ sidebar_links: [] }]))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add link…' })).toHaveFocus())
     await waitFor(() => expect(screen.queryByRole('link', { name: /Team guide/ })).not.toBeInTheDocument())
   })
 
   it('removes one of two links', async () => {
     hoisted.links = two
     renderSidebar()
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Team guide' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Team guide…' }))
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(hoisted.puts).toEqual([{ sidebar_links: [two[1]] }]))
   })
@@ -165,6 +177,8 @@ describe('Sidebar link editing', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add link…' }))
     fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'abcd' } })
     expect(screen.getByText('4 of 40')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Label'), { target: { value: '  ab  ' } })
+    expect(screen.getByText('2 of 40')).toBeInTheDocument()
   })
 
   it('says the limit is reached at 5 links and sends nothing', async () => {

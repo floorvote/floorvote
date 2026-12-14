@@ -906,8 +906,8 @@ export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
 
       <SidebarLinks
         links={config?.sidebarLinks ?? []}
-        editable={showCustomizeControl(user?.role)}
-        onSaved={() => { void fetchConfig().catch(() => {}) }}
+        editable={showCustomizeControl(user?.role) && !demoMode}
+        onSaved={() => fetchConfig().catch(() => {})}
       />
 
       {/* Pinned: Customize widgets link (admin only, above user section, does not scroll).

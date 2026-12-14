@@ -34,12 +34,13 @@ const buttonStyle = {
   border: `1px solid ${color.borderDefault}`, background: 'none', color: color.textSecondary,
 }
 
-function Panel({ links, index, onSaved, close }: {
+function Panel({ links, index, onSaved, close, onRemoved }: {
   links: SidebarLink[]
   /** Index being edited, or null when adding. */
   index: number | null
-  onSaved: () => void
+  onSaved: () => void | Promise<void>
   close: () => void
+  onRemoved: () => void
 }) {
   const editing = index !== null ? links[index] : null
   const [label, setLabel] = useState(editing?.label ?? '')
@@ -49,12 +50,13 @@ function Panel({ links, index, onSaved, close }: {
   const [busy, setBusy] = useState(false)
   const atLimit = index === null && links.length >= MAX_LINKS
 
-  async function write(next: SidebarLink[]) {
+  async function write(next: SidebarLink[], removed = false) {
     setBusy(true)
     setServerError(null)
     try {
       await apiFetch('/admin/config', { method: 'PUT', body: JSON.stringify({ sidebar_links: next }) })
-      onSaved()
+      await onSaved()
+      if (removed) onRemoved()
       close()
     } catch (e) {
       setServerError(e instanceof Error ? e.message : 'Could not save.')
@@ -92,7 +94,7 @@ function Panel({ links, index, onSaved, close }: {
           <div style={{ fontSize: fontSize.xs, color: color.textSlate500, marginBottom: 8 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <label htmlFor="sidebar-link-label">Label</label>
-              <span>{label.length} of {MAX_LABEL}</span>
+              <span>{label.trim().length} of {MAX_LABEL}</span>
             </div>
             <input id="sidebar-link-label" type="text" value={label} onChange={(e) => setLabel(e.target.value)} style={fieldStyle} />
             {errors.label && <div role="alert" style={errorStyle}>{errors.label}</div>}
@@ -109,7 +111,7 @@ function Panel({ links, index, onSaved, close }: {
             <button type="button" style={buttonStyle} onClick={close}>Cancel</button>
             {index !== null && (
               <button
-                type="button" disabled={busy} onClick={() => write(links.filter((_, i) => i !== index))}
+                type="button" disabled={busy} onClick={() => write(links.filter((_, i) => i !== index), true)}
                 style={{ ...buttonStyle, marginLeft: 'auto', color: color.textDanger }}
               >Remove</button>
             )}
@@ -120,11 +122,12 @@ function Panel({ links, index, onSaved, close }: {
   )
 }
 
-export function LinkEditPanel({ links, index, onSaved, onClose, anchor, triggerRef, ref }: {
+export function LinkEditPanel({ links, index, onSaved, onClose, onRemoved, anchor, triggerRef, ref }: {
   links: SidebarLink[]
   index: number | null
-  onSaved: () => void
+  onSaved: () => void | Promise<void>
   onClose: () => void
+  onRemoved: () => void
   anchor: DOMRect | null
   triggerRef: React.RefObject<HTMLElement | null>
   ref: Ref<PopPanelHandle>
@@ -146,7 +149,7 @@ export function LinkEditPanel({ links, index, onSaved, onClose, anchor, triggerR
         width: 280, maxHeight: 'min(70vh, 480px)', display: 'flex', flexDirection: 'column',
       }}
     >
-      <Panel links={links} index={index} onSaved={onSaved} close={() => handle.current?.close()} />
+      <Panel links={links} index={index} onSaved={onSaved} onRemoved={onRemoved} close={() => handle.current?.close()} />
     </PopPanel>
   )
 }
