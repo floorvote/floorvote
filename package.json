@@ -23,17 +23,17 @@
     "web"
   ],
   "devDependencies": {
-    "@material-symbols/svg-400": "^0.50.0",
+    "@material-symbols/svg-400": "^0.51.0",
     "@resvg/resvg-js": "^2.6.2",
     "concurrently": "^10.1.0",
-    "fflate": "^0.8.3",
+    "fflate": "^0.8.4",
     "mermaid": "^11.17.2",
-    "playwright": "^1.65.2",
+    "playwright": "^1.66.0",
     "tsx": "^4.23.15",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vitepress": "^1.6.4",
     "vitepress-plugin-mermaid": "^2.0.17",
-    "wrangler": "^4.171.0"
+    "wrangler": "^4.173.1"
   },
   "overrides": {
     "undici": "^7.30.2",
