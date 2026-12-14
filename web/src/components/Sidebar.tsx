@@ -925,7 +925,11 @@ export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
           Customize widgets
         </button>
       )}
-      <SidebarLinks links={config?.sidebarLinks ?? []} />
+      <SidebarLinks
+        links={config?.sidebarLinks ?? []}
+        editable={showCustomizeControl(user?.role) && !demoMode}
+        onSaved={() => fetchConfig().catch(() => {})}
+      />
 
       {showCustomize && (
         <CustomizeSidebar
