@@ -55,7 +55,7 @@ describe('ActiveFilterBar', () => {
     bar({ year: [2026], subject: ['UT:Elections'], tag: ['Clerk'], status: ['Introduced'] }, { match: 'any' })
     const b = bracket()!
     expect(b).toBeInTheDocument()
-    expect(within(b).getAllByRole('button', { name: /bracketed/i, pressed: true })[0]).toHaveTextContent('ANY OF')
+    expect(within(b).getAllByRole('button', { name: /bills need to match/i, pressed: true })[0]).toHaveTextContent('ANY OF')
     expect(within(b).getAllByText('OR')).toHaveLength(2)
     expect(within(b).queryByTestId('capsule-year')).toBeNull()
     expect(within(b).getByTestId('capsule-status')).toBeInTheDocument()
@@ -66,7 +66,7 @@ describe('ActiveFilterBar', () => {
   it('reads ALL OF and AND between the groups under AND', () => {
     bar({ subject: ['UT:Elections'], tag: ['Clerk'] }, { match: 'all' })
     const b = bracket()!
-    expect(within(b).getAllByRole('button', { name: /bracketed/i })[0]).toHaveTextContent('ALL OF')
+    expect(within(b).getAllByRole('button', { name: /bills need to match/i })[0]).toHaveTextContent('ALL OF')
     expect(within(b).getAllByText('AND')).toHaveLength(1)
     expect(within(b).queryByText('OR')).toBeNull()
   })
@@ -85,7 +85,7 @@ describe('ActiveFilterBar', () => {
   it('draws no bracket and no toggle with zero fact groups', () => {
     bar({ year: [2026] }, { scopes: [myBills()] })
     expect(bracket()).toBeNull()
-    expect(screen.queryByRole('button', { name: /bracketed/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /bills need to match/i })).toBeNull()
     expect(joiners()).toHaveLength(1)
   })
 
@@ -138,7 +138,7 @@ describe('ActiveFilterBar', () => {
     expect(bracket()).toBeInTheDocument()
     rerender(<ActiveFilterBar groups={buildActiveFilterGroups({ ...base, subject: ['UT:Elections'] })} scopes={[]} match="any" onToggleMatch={noop} />)
     expect(bracket()).toBeNull()
-    expect(screen.queryByRole('button', { name: /bracketed/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /bills need to match/i })).toBeNull()
   })
 
   it('adds and removes a scope chip as the scope turns on and off', () => {
@@ -199,5 +199,13 @@ describe('ActiveFilterBar', () => {
       expect(within(capsule).getByText('Late')).toBeInTheDocument()
       expect(within(capsule).getAllByText('or')).toHaveLength(1)
     })
+  })
+
+  // The operator's hover names the groups in the bracket, in the bar's order, and only those: the year and scopes stay out.
+  it("names the bracket's groups, in order, in the operator's accessible name", () => {
+    bar({ year: [2027], tag: ['Water'], subject: ['UT:Elections'] }, { scopes: [myBills()], match: 'any' })
+    const lead = within(bracket()!).getByRole('button', { name: /bills need to match/i })
+    expect(lead).toHaveAccessibleName(/Tags or Subject\./)
+    expect(lead.getAttribute('aria-label')).not.toMatch(/Session year or|My bills or/)
   })
 })

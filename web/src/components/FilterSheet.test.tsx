@@ -584,15 +584,15 @@ describe('FilterSheet scope and operator parity', () => {
     const bracket = screen.getByTestId('filter-bracket')
     expect(within(bracket).getAllByRole('button', { hidden: true }).map(b => b.textContent).filter(t => /^(ALL OF|AND)$/.test(t ?? ''))).toEqual(['ALL OF', 'AND'])
     // The lead is the only one a screen reader or the keyboard meets.
-    expect(within(bracket).getAllByRole('button', { name: /bracketed/i }).map(b => b.textContent)).toEqual(['ALL OF'])
+    expect(within(bracket).getAllByRole('button', { name: /bills need to match/i }).map(b => b.textContent)).toEqual(['ALL OF'])
   })
 
   describe('the same algebra as desktop (#1221)', () => {
-    it('says in its operator control that it applies to the bracketed groups only', () => {
+    it('says in its operator control which groups it joins, and that the other filters always apply', () => {
       renderSheet({ tag: ['Education'], status: ['active'], match: 'any' })
-      const lead = within(screen.getByTestId('filter-bracket')).getAllByRole('button', { name: /bracketed/i })[0]
+      const lead = within(screen.getByTestId('filter-bracket')).getAllByRole('button', { name: /bills need to match/i })[0]
       expect(lead).toHaveTextContent('ANY OF')
-      expect(lead.getAttribute('aria-label')).toMatch(/applies to the bracketed groups only/i)
+      expect(lead.getAttribute('aria-label')).toMatch(/Other filters always apply/)
     })
 
     it('draws the session year as a capsule before the bracket, joined by a fixed AND, outside the operator', () => {
@@ -608,7 +608,7 @@ describe('FilterSheet scope and operator parity', () => {
     it('draws no bracket and no operator with a year and one other group', () => {
       renderSheet({ year: ['2026'], tag: ['Education'], match: 'any' })
       expect(screen.queryByTestId('filter-bracket')).toBeNull()
-      expect(screen.queryByRole('button', { name: /bracketed/i })).toBeNull()
+      expect(screen.queryByRole('button', { name: /bills need to match/i })).toBeNull()
       expect(within(screen.getByTestId('sheet-active-filter-chips')).getAllByTestId('fixed-and')).toHaveLength(1)
     })
 
