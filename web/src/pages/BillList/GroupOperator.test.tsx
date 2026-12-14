@@ -150,5 +150,12 @@ describe('GroupOperator', () => {
       expect(line.style.color).toContain('--fv-text-muted')
       expect(line.tagName).toBe('DIV')
     })
+ 
+    it('leaves out "within each" under ALL OF when no group has two or more picks', async () => {
+      render(<GroupOperator lead groups={G} multiPick={false} match="all" onToggle={vi.fn()} />)
+      fireEvent.focus(screen.getByRole('button'))
+      const text = (await screen.findByText(/^Bills need to match/)).closest('[aria-hidden="true"]')!.textContent
+      expect(text).toBe('Bills need to match Tags and Subject. Click to need just one.Filters outside the box always apply.')
+    })
   })
 })

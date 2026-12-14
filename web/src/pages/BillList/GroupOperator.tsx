@@ -29,22 +29,26 @@ export function joinNames(names: readonly string[], word: 'or' | 'and'): string 
  * OR / AND: the same control, so each flips them all together. It governs the bracketed groups only, which `groups`
  * names (each group's own values always join with OR, so the hover says so under ALL OF).
  */
-export function GroupOperator({ match, onToggle, lead, groups }: { match: 'all' | 'any'; onToggle: () => void; lead?: boolean; groups: readonly string[] }) {
+export function GroupOperator({ match, onToggle, lead, groups, multiPick = true }: {
+  match: 'all' | 'any'; onToggle: () => void; lead?: boolean; groups: readonly string[]
+  /** Some group in the box has two or more picks, so ALL OF says one within each is enough. */
+  multiPick?: boolean
+}) {
   const any = match === 'any'
   const joined = joinNames(groups, any ? 'or' : 'and')
   const other = any ? (groups.length === 2 ? 'Click to require both.' : 'Click to require all of them.') : 'Click to need just one.'
   const tooltipText = (
-    <div style={{ whiteSpace: 'normal' }}>
+    <div>
       <div>
         Bills need to match <strong style={{ fontWeight: fontWeight.semibold, color: color.textPrimary }}>{joined}</strong>.
-        {any ? '' : ' Within each, one of its picks is enough.'} {other}
+        {any || !multiPick ? '' : ' Within each, one of its picks is enough.'} {other}
       </div>
       <div style={{ marginTop: 4, color: color.textMuted }}>Filters outside the box always apply.</div>
     </div>
   )
   const ariaLabel = any
     ? `Matching any: bills need to match ${joined}. Activate to require ${groups.length === 2 ? 'both' : 'all of them'}. Other filters always apply: ${ALWAYS_APPLY}.`
-    : `Matching all: bills need to match ${joined}, and one pick within each is enough. Activate to need just one. Other filters always apply: ${ALWAYS_APPLY}.`
+    : `Matching all: bills need to match ${joined}${multiPick ? ', and one pick within each is enough' : ''}. Activate to need just one. Other filters always apply: ${ALWAYS_APPLY}.`
   return (
     <HoverTooltip maxWidth={300} text={tooltipText}>
       <button

@@ -203,9 +203,19 @@ describe('ActiveFilterBar', () => {
 
   // The operator's hover names the groups in the bracket, in the bar's order, and only those: the year and scopes stay out.
   it("names the bracket's groups, in order, in the operator's accessible name", () => {
-    bar({ year: [2027], tag: ['Water'], subject: ['UT:Elections'] }, { scopes: [myBills()], match: 'any' })
+    bar({ year: [2027], tag: ['Water'], subject: ['XX:Elections'] }, { scopes: [myBills()], match: 'any' })
     const lead = within(bracket()!).getByRole('button', { name: /bills need to match/i })
     expect(lead).toHaveAccessibleName(/Tags or Subject\./)
     expect(lead.getAttribute('aria-label')).not.toMatch(/Session year or|My bills or/)
+  })
+
+  // "One pick within each is enough" is only true to say when some group has more than one pick.
+  it('says one pick within each is enough under ALL OF only when some group in the box has two or more picks', () => {
+    const name = () => within(bracket()!).getByRole('button', { name: /bills need to match/i }).getAttribute('aria-label')
+    const { unmount } = bar({ tag: ['Water', 'Roads'], subject: ['XX:Elections'] }, { match: 'all' })
+    expect(name()).toMatch(/one pick within each is enough/)
+    unmount()
+    bar({ tag: ['Water'], subject: ['XX:Elections'] }, { match: 'all' })
+    expect(name()).not.toMatch(/within each/)
   })
 })

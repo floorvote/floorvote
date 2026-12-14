@@ -56,6 +56,7 @@ export function ActiveFilterBar({ groups, scopes, match, onToggleMatch, testId =
   // Fewer than two groups: nothing for the operator to join, so no bracket.
   const bracketed = facts.length >= 2
   const names = facts.map(g => g.name)
+  const multiPick = facts.some(g => g.chips.length > 1)
   const units: ReactNode[] = [...narrowing, ...(bracketed ? [] : facts.map(g => <Capsule key={g.key} group={g} />))]
   if (units.length === 0 && !bracketed) return null
 
@@ -74,10 +75,10 @@ export function ActiveFilterBar({ groups, scopes, match, onToggleMatch, testId =
             display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, padding: '3px 6px',
             border: `1px solid ${color.borderDefault}`, borderRadius: radius.md, background: color.white,
           }}>
-            <GroupOperator lead groups={names} match={match} onToggle={onToggleMatch} />
+            <GroupOperator lead groups={names} multiPick={multiPick} match={match} onToggle={onToggleMatch} />
             {facts.map((g, i) => (
               <Fragment key={g.key}>
-                {i > 0 && <GroupOperator groups={names} match={match} onToggle={onToggleMatch} />}
+                {i > 0 && <GroupOperator groups={names} multiPick={multiPick} match={match} onToggle={onToggleMatch} />}
                 <Capsule group={g} />
               </Fragment>
             ))}
