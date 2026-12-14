@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 import { ActiveChip } from './FilterPanel'
-import { GroupOperator } from './GroupOperator'
+import { GroupOperator, type AlsoApplied } from './GroupOperator'
 import type { ActiveFilterGroup, ScopeChip } from './activeFilterGroups'
 import { color, fontSize, fontWeight, radius } from '../../styles/tokens'
 
@@ -63,10 +63,10 @@ export function ActiveFilterBar({ groups, scopes, match, onToggleMatch, search =
   const names = facts.map(g => g.name)
   // The filters outside the box that are on, which the operator's hover names: the year, the scopes, then the search.
   const q = search.trim()
-  const also = [
-    ...groups.filter(g => g.narrows).map(g => g.name),
-    ...scopes.map(s => s.label),
-    ...(q ? [`your search for "${q.length > SEARCH_SHOWN ? `${q.slice(0, SEARCH_SHOWN)}…` : q}"`] : []),
+  const also: AlsoApplied[] = [
+    ...groups.filter(g => g.narrows).map(g => ({ name: g.name })),
+    ...scopes.map(s => ({ name: s.label })),
+    ...(q ? [{ lead: 'your search for ', name: `"${q.length > SEARCH_SHOWN ? `${q.slice(0, SEARCH_SHOWN)}…` : q}"` }] : []),
   ]
   const units: ReactNode[] = [...narrowing, ...(bracketed ? [] : facts.map(g => <Capsule key={g.key} group={g} />))]
   if (units.length === 0 && !bracketed) return null
