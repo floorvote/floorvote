@@ -1542,7 +1542,9 @@ export function Config() {
             )}
           </div>
           <span style={{ fontSize: fontSize.sm, color: color.textMuted, flexShrink: 1 }}>
-            Downloads a zip of every bill you track, have analyzed with AI, have prioritized, or that has any engagement — votes, positions, comments, or notes. The zip also contains data on members, votes, positions, comments, personal notes, custom fields, calendar events, and bill amendments, supplements, and roll-call votes. Bills that have not been analyzed and have no priority or engagement are excluded. Full bill text is also excluded; access that text via the legislature links in the export.
+            Downloads a zip of every bill you track, have analyzed with AI, have prioritized, or that has any engagement — votes, positions, comments, or notes. The zip also contains data on members, votes, positions, comments, personal notes, custom fields, calendar events, and bill amendments, supplements, and roll-call votes, plus your team's setup: roles, saved views, settings, and companion groups with their history.
+            {appConfig?.attachments ? ' Attached files come too when they total 500 MB or less; above that, the zip lists them and your operator can provide a copy.' : ''}
+            {' '}Bills that have not been analyzed and have no priority or engagement are excluded, as are each member's personal choices, such as muted bills. Full bill text is also excluded; access that text via the legislature links in the export.
           </span>
           {exportError && <span style={{ fontSize: fontSize.sm, color: color.textErrorRed, flexShrink: 0 }}>{exportError}</span>}
           <span role="status" data-testid="export-notice" style={{ fontSize: fontSize.sm, color: color.textSecondary, flexShrink: 0 }}>{exportNotice}</span>
