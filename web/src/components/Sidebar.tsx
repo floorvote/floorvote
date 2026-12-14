@@ -904,8 +904,6 @@ export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
 
       </div>{/* end scrollable widget region */}
 
-      <SidebarLinks links={config?.sidebarLinks ?? []} />
-
       {/* Pinned: Customize widgets link (admin only, above user section, does not scroll).
           Quiet gray text link, matching the "N members" / Feedback / Log out utility links. */}
       {showCustomizeControl(user?.role) && (
@@ -927,6 +925,8 @@ export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
           Customize widgets
         </button>
       )}
+      <SidebarLinks links={config?.sidebarLinks ?? []} />
+
       {showCustomize && (
         <CustomizeSidebar
           ref={customizePanelRef}
