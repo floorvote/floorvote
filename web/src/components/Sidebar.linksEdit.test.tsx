@@ -1,4 +1,4 @@
-import { color } from '../styles/tokens'
+import { color, fontWeight } from '../styles/tokens'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -159,6 +159,7 @@ describe('Sidebar link editing', () => {
     renderSidebar()
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Team guide…' }))
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(hoisted.puts).toEqual([{ sidebar_links: [] }]))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add link…' })).toHaveFocus())
     spy.mockRestore()
@@ -170,7 +171,38 @@ describe('Sidebar link editing', () => {
     renderSidebar()
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Team guide…' }))
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(hoisted.puts).toEqual([{ sidebar_links: [two[1]] }]))
+  })
+
+  it('asks before removing, like deleting a saved view, and sends nothing until confirmed', async () => {
+    hoisted.links = two
+    renderSidebar()
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Team guide…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(screen.getByText('Remove this link for everyone?')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    const confirm = screen.getByRole('button', { name: 'Remove' })
+    // jsdom drops a var() inside the border shorthand from computed style, so read the inline style.
+    expect(confirm.style.color).toBe(color.textDanger)
+    expect(confirm.style.border).toBe(`1px solid ${color.borderRedChip}`)
+    expect(confirm.style.fontWeight).toBe(String(fontWeight.semibold))
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    await new Promise(r => setTimeout(r, 50))
+    expect(hoisted.puts).toEqual([])
+  })
+
+  it('backs out of the remove confirmation with Cancel, keeping the panel open', async () => {
+    hoisted.links = two
+    renderSidebar()
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Team guide…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByText('Remove this link for everyone?')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Label')).toHaveValue('Team guide')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove' })).toHaveFocus()
+    expect(hoisted.puts).toEqual([])
   })
 
   it.each([
