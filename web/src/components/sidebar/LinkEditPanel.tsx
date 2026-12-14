@@ -27,6 +27,9 @@ const fieldStyle = {
   width: '100%', boxSizing: 'border-box' as const, fontSize: fontSize.sm, padding: '5px 8px',
   borderRadius: radius.sm, border: `1px solid ${color.borderDefault}`, fontFamily: 'inherit',
   background: color.white, color: color.textPrimary,
+  // The global focus ring is offset 2px: that would paint over the caption above and the
+  // counter or hint below, so hug the border and leave the gap to the captions' margins.
+  outlineOffset: 0,
 }
 const errorStyle = { fontSize: fontSize.xs, color: color.textDanger, marginTop: 2 }
 const buttonStyle = {
@@ -91,18 +94,19 @@ function Panel({ links, index, onSaved, close, onRemoved }: {
         </>
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); if (!busy) save() }}>
-          <div style={{ fontSize: fontSize.xs, color: color.textSlate500, marginBottom: 8 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+          <div style={{ fontSize: fontSize.xs, color: color.textSlate500, marginBottom: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
               <label htmlFor="sidebar-link-label">Label</label>
-              <span>{label.trim().length} of {MAX_LABEL}</span>
+              {/* Red once typing has stopped: maxLength caps the raw value, so key on its length. */}
+              <span style={label.length >= MAX_LABEL ? { color: color.textDanger } : undefined}>{label.trim().length} of {MAX_LABEL} characters</span>
             </div>
-            <input id="sidebar-link-label" type="text" value={label} onChange={(e) => setLabel(e.target.value)} style={fieldStyle} />
+            <input id="sidebar-link-label" type="text" value={label} maxLength={MAX_LABEL} onChange={(e) => setLabel(e.target.value)} style={fieldStyle} />
             {errors.label && <div role="alert" style={errorStyle}>{errors.label}</div>}
           </div>
           <div style={{ fontSize: fontSize.xs, color: color.textSlate500, marginBottom: 10 }}>
-            <label htmlFor="sidebar-link-url">URL</label>
+            <label htmlFor="sidebar-link-url" style={{ display: 'block', marginBottom: 4 }}>URL</label>
             <input id="sidebar-link-url" type="text" value={url} onChange={(e) => setUrl(e.target.value)} style={fieldStyle} />
-            <div style={{ fontSize: fontSize.xs, color: color.textMuted, marginTop: 2 }}>Must start with https://</div>
+            <div style={{ fontSize: fontSize.xs, color: color.textMuted, marginTop: 4 }}>Must start with https://</div>
             {errors.url && <div role="alert" style={errorStyle}>{errors.url}</div>}
           </div>
           {serverError && <div role="alert" style={{ ...errorStyle, marginBottom: 8 }}>{serverError}</div>}

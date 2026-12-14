@@ -86,13 +86,13 @@ describe('Sidebar links', () => {
     }
   })
 
-  it('sits after the widget region and before "Customize widgets"', async () => {
+  it('sits after the widget region and "Customize widgets"', async () => {
     hoisted.links = two
     hoisted.role = 'admin'
     renderSidebar()
     const list = await screen.findByRole('list', { name: 'Team links' })
     const customize = await screen.findByRole('button', { name: /customize widgets/i })
-    expect(list.compareDocumentPosition(customize) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(customize.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const guide = within(list).getAllByRole('link')[0]
     const stats = await screen.findByText(/members?$/)
     expect(guide.compareDocumentPosition(stats) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -107,10 +107,24 @@ describe('Sidebar links', () => {
     expect(list.compareDocumentPosition(logout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('renders no list and no divider with no links', async () => {
+  it('puts a full-width rule above each link, in the profile border color', async () => {
+    hoisted.links = two
+    renderSidebar()
+    const list = await screen.findByRole('list', { name: 'Team links' })
+    const rules = screen.getAllByTestId('sidebar-link-rule')
+    expect(rules).toHaveLength(2)
+    for (const [i, rule] of rules.entries()) {
+      expect(list.children[i]).toContainElement(rule)
+      expect(rule.style.borderTop).toContain('var(--fv-border-default)')
+      expect(rule.style.margin || '0').not.toMatch(/[1-9]/)
+      expect(list.parentElement!.style.margin).not.toMatch(/[1-9]/)
+    }
+  })
+
+  it('renders no list and no rule with no links', async () => {
     renderSidebar()
     await screen.findByRole('button', { name: /log out/i })
     expect(screen.queryByRole('list', { name: 'Team links' })).not.toBeInTheDocument()
-    expect(screen.queryByTestId('sidebar-links-divider')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('sidebar-link-rule')).not.toBeInTheDocument()
   })
 })

@@ -1,3 +1,4 @@
+import { color } from '../styles/tokens'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -131,7 +132,7 @@ describe('Sidebar link editing', () => {
   it('offers Add link with no links yet, and a pencil with an aria-label per link', async () => {
     renderSidebar()
     expect(await screen.findByRole('button', { name: 'Add link…' })).toBeInTheDocument()
-    expect(screen.queryByTestId('sidebar-links-divider')).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Team links' })).not.toBeInTheDocument()
   })
 
   it('edits a link in place', async () => {
@@ -190,9 +191,63 @@ describe('Sidebar link editing', () => {
     renderSidebar()
     fireEvent.click(await screen.findByRole('button', { name: 'Add link…' }))
     fireEvent.change(screen.getByLabelText('Label'), { target: { value: 'abcd' } })
-    expect(screen.getByText('4 of 40')).toBeInTheDocument()
+    expect(screen.getByText('4 of 40 characters')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Label'), { target: { value: '  ab  ' } })
-    expect(screen.getByText('2 of 40')).toBeInTheDocument()
+    expect(screen.getByText('2 of 40 characters')).toBeInTheDocument()
+  })
+
+  it('orders an admin\'s sidebar: Customize widgets, rule, links, Add link with no rule between', async () => {
+    hoisted.links = two
+    renderSidebar()
+    const customize = await screen.findByRole('button', { name: /customize widgets/i })
+    const list = await screen.findByRole('list', { name: 'Team links' })
+    const add = await screen.findByRole('button', { name: 'Add link…' })
+    const follows = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(follows(customize, list)).toBe(true)
+    expect(follows(list, add)).toBe(true)
+    // One rule per link and no extra one around Add link.
+    expect(screen.getAllByTestId('sidebar-link-rule')).toHaveLength(2)
+    expect(add.previousElementSibling).toBe(list)
+  })
+
+  it('puts a rule between Customize widgets and Add link when there are no links', async () => {
+    renderSidebar()
+    const customize = await screen.findByRole('button', { name: /customize widgets/i })
+    const add = await screen.findByRole('button', { name: 'Add link…' })
+    const rules = screen.getAllByTestId('sidebar-link-rule')
+    expect(rules).toHaveLength(1)
+    expect(customize.compareDocumentPosition(rules[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(rules[0].compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('keeps the pencil inside the link row, in the open-in-new icon\'s spot', async () => {
+    hoisted.links = two
+    renderSidebar()
+    const pencil = await screen.findByRole('button', { name: 'Edit Team guide…' })
+    const row = screen.getByRole('link', { name: /Team guide/ }).closest('li')!
+    expect(row).toContainElement(pencil)
+    // Overlaid on the row (not a second column), vertically on the label's line.
+    expect(row.style.position).toBe('relative')
+    expect(pencil.style.position).toBe('absolute')
+    expect(pencil.style.top).toBe('2px')
+  })
+
+  it('stops the label at 40 characters and turns the counter red there', async () => {
+    renderSidebar()
+    fireEvent.click(await screen.findByRole('button', { name: 'Add link…' }))
+    const input = screen.getByLabelText('Label')
+    expect(input).toHaveAttribute('maxlength', '40')
+    fireEvent.change(input, { target: { value: 'a'.repeat(39) } })
+    expect(screen.getByText('39 of 40 characters').style.color).not.toBe(color.textDanger)
+    fireEvent.change(input, { target: { value: 'a'.repeat(40) } })
+    expect(screen.getByText('40 of 40 characters').style.color).toBe(color.textDanger)
+  })
+
+  it('keeps the focus ring off the caption and counter', async () => {
+    renderSidebar()
+    fireEvent.click(await screen.findByRole('button', { name: 'Add link…' }))
+    expect(screen.getByLabelText('Label').style.outlineOffset).toBe('0px')
+    expect(screen.getByLabelText('URL').style.outlineOffset).toBe('0px')
   })
 
   it('says the limit is reached at 5 links and sends nothing', async () => {
