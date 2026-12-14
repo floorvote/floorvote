@@ -19,7 +19,8 @@ function freeze(groups: readonly Group[], picked: readonly string[]): Frozen {
  * list is `open`: every row keeps the place it had when the list opened, so neither a pick or unpick nor the new counts
  * it brings (under "match any" a pick changes the other rows' counts) move a row. The counts shown stay live, and a
  * pick joins the picked rows the next time the list opens. An option that first appears while the list is open goes
- * after the rows it opened with, in picked-first order. A row picked when the list opened that a later change leaves out of `groups`
+ * after the rows it opened with, in picked-first order. A list that opens before its options load is fixed when they
+ * first arrive. A row picked when the list opened that a later change leaves out of `groups`
  * (an unpicked option no bill carries) stays, at zero, so it does not vanish from under the cursor. Closed, the order
  * follows `picked` as it is.
  */
@@ -29,6 +30,10 @@ export function useGroupsOrderedAtOpen<G extends Group>(open: boolean, groups: G
   let current = frozen
   if (!open && frozen) { current = null; setFrozen(null) }
   if (open && !frozen) { current = freeze(groups, picked); setFrozen(current) }
+  // A list that opened before its options loaded (Subjects load on open) is fixed when they first arrive, with the picks it opened with.
+  else if (open && frozen && frozen.rank.size === 0 && groups.some(g => g.options.length > 0)) {
+    current = freeze(groups, [...frozen.picked]); setFrozen(current)
+  }
   return useMemo(() => {
     if (!current) return orderPickedFirst(groups, new Set(picked))
     const have = new Set(groups.flatMap(g => g.options.map(o => o.value)))

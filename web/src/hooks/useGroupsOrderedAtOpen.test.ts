@@ -75,4 +75,20 @@ describe('useGroupsOrderedAtOpen', () => {
     rerender({ open: true, groups: flipped, picked: [] })
     expect(labels(result.current)).toEqual(['Water', 'Roads', 'B', 'A'])
   })
+
+  it('fixes the order when the options first load after the list opened empty', () => {
+    const { result, rerender } = setup({ open: true, groups: [], picked: ['XX:Budget'] })
+    expect(result.current).toEqual([])
+    rerender({ open: true, groups: before, picked: ['XX:Budget'] })
+    expect(labels(result.current)).toEqual(['Budget', 'Energy', 'Roads', 'Water'])
+    const after: G[] = [{ state: 'XX', options: [opt('Budget', 3), opt('Energy', 2), opt('Roads', 25), opt('Water', 30)] }]
+    rerender({ open: true, groups: after, picked: ['XX:Budget', 'XX:Energy'] })
+    expect(labels(result.current)).toEqual(['Budget', 'Energy', 'Roads', 'Water'])
+  })
+
+  it('keeps a pick made before the options loaded out of the picked rows until the next open', () => {
+    const { result, rerender } = setup({ open: true, groups: [], picked: [] })
+    rerender({ open: true, groups: before, picked: ['XX:Water'] })
+    expect(labels(result.current)).toEqual(['Energy', 'Roads', 'Water', 'Budget'])
+  })
 })
