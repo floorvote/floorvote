@@ -262,7 +262,7 @@ describe('Config: export description', () => {
     const text = await renderWithAttachments({ maxBytes: 1, maxPerComment: 10 })
     expect(text).toMatch(/attached files/i)
     expect(text).toMatch(/500 MB/)
-    expect(text).toContain('history. Attached files are included when they total 500 MB or less. Bills')
+    expect(text).toContain('history. Attached files come too when they total 500 MB or less; above that, the zip lists them and your operator can provide a copy. Bills')
   })
 
   it('says nothing about attached files when attachments are off', async () => {
