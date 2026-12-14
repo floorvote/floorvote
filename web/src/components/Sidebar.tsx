@@ -31,6 +31,7 @@ import { useScrolledUnder } from '../hooks/useScrolledUnder'
 import { color, radius, fontSize, fontWeight, shadow, BRAND_FONT } from '../styles/tokens'
 import { SR_ONLY } from '../lib/textStyles'
 import { CustomizeSidebar } from './sidebar/CustomizeSidebar'
+import { SidebarLinks } from './sidebar/SidebarLinks'
 import { BillBadge } from './BillBadge'
 import { PriorityChip } from './sidebar/PriorityChip'
 import { VoteButton } from './sidebar/VoteButton'
@@ -902,6 +903,8 @@ export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
       })()}
 
       </div>{/* end scrollable widget region */}
+
+      <SidebarLinks links={config?.sidebarLinks ?? []} />
 
       {/* Pinned: Customize widgets link (admin only, above user section, does not scroll).
           Quiet gray text link, matching the "N members" / Feedback / Log out utility links. */}

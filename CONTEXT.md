@@ -24,6 +24,8 @@
 
 **@admins**: a built-in mention, open to every member, that notifies everyone who is an Admin or Owner when the comment is posted, in the app and by email, skipping the author and deactivated members. A person also mentioned directly or through a role is notified once, attributed to the direct mention, then the role, then @admins. Unlike a role, nobody creates or maintains it. Avoid: "admin role" (a role is a named group).
 
+**Sidebar link**: a labeled link an admin pins to the bottom of the sidebar for every member of an instance, stored as `sidebar_links` in `association_config` (up to 5, each a label of 1 to 40 characters and an `https://` URL). It can go anywhere (a guide, the team's home page, a shared folder), not only to a guide, and FloorVote treats none specially. Avoid: "guide link," "bookmark," "shortcut."
+
 **Invite**: the email that brings a new member into an instance. Avoid: "invitation link" as the name of the email.
 
 **Pending invite**: a member who was invited and hasn't signed in yet. Member counts (the sidebar's "N members" and the Members page's count line) leave pending invites and deactivated members out, so a superadmin who signs in through central, with no inviter, counts.

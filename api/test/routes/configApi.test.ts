@@ -64,6 +64,14 @@ describe('GET /config', () => {
     expect(body.weekAheadDay).toBe(0)
   })
 
+  it('returns sidebarLinks: [] when none were saved or the saved value is unparseable', async () => {
+    let res = await SELF.fetch('http://localhost/api/config', { headers: { Cookie: cookie } })
+    expect((await res.json() as { sidebarLinks: unknown }).sidebarLinks).toEqual([])
+    await getDb(env.DB).insert(associationConfig).values({ key: 'sidebar_links', value: 'not-json' })
+    res = await SELF.fetch('http://localhost/api/config', { headers: { Cookie: cookie } })
+    expect((await res.json() as { sidebarLinks: unknown }).sidebarLinks).toEqual([])
+  })
+
   it('returns states: [] when no STATE env and no state_coverage row', async () => {
     const res = await SELF.fetch('http://localhost/api/config', {
       headers: { Cookie: cookie },

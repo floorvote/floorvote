@@ -76,6 +76,11 @@ export interface Stats {
   newMatchesCount?: number
 }
 
+export interface SidebarLink {
+  label: string
+  url: string
+}
+
 export interface Config {
   associationName: string
   states: string[]
@@ -84,6 +89,8 @@ export interface Config {
    *  the members popup's roles-column header via orgRolesLabel. */
   orgNoun?: string
   demoLocked?: boolean
+  /** Admin-set links pinned to the sidebar's bottom, in display order. */
+  sidebarLinks?: SidebarLink[]
 }
 
 export interface Member {
