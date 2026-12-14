@@ -588,11 +588,11 @@ describe('FilterSheet scope and operator parity', () => {
   })
 
   describe('the same algebra as desktop (#1221)', () => {
-    it('says in its operator control which groups it joins, and that the other filters always apply', () => {
-      renderSheet({ tag: ['Education'], status: ['active'], match: 'any' })
+    it('says in its operator control which groups it joins, and the filters that also apply', () => {
+      renderSheet({ year: ['2026'], tag: ['Education'], status: ['active'], match: 'any', search: 'water' })
       const lead = within(screen.getByTestId('filter-bracket')).getAllByRole('button', { name: /bills need to match/i })[0]
       expect(lead).toHaveTextContent('ANY OF')
-      expect(lead.getAttribute('aria-label')).toMatch(/Other filters always apply/)
+      expect(lead.getAttribute('aria-label')).toMatch(/Also applied: Session year and your search for "water"\.$/)
     })
 
     it('draws the session year as a capsule before the bracket, joined by a fixed AND, outside the operator', () => {

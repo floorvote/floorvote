@@ -639,7 +639,7 @@ export function FilterSheet({
               {/* The same bar desktop draws (#1221): the session year and the scope filters that are on, joined by fixed ANDs,
                   then the other groups in one bracket, whose operator applies to the bracketed groups only. */}
               <ActiveFilterBar
-                groups={activeFilterGroups} scopes={scopeChips} match={match} testId="sheet-active-filter-chips" marginBottom={20}
+                groups={activeFilterGroups} scopes={scopeChips} search={search} match={match} testId="sheet-active-filter-chips" marginBottom={20}
                 onToggleMatch={() => onMatchChange(match === 'any' ? 'all' : 'any')}
               />
 

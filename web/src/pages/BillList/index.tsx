@@ -1382,6 +1382,7 @@ export function BillList() {
       <ActiveFilterBar
         groups={activeFilterGroups}
         scopes={scopeChips}
+        search={f.search}
         match={f.match}
         onToggleMatch={() => f.setMatch(f.match === 'any' ? 'all' : 'any')}
       />

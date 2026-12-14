@@ -40,17 +40,15 @@ describe('GroupOperator', () => {
   // the state, the groups it joins, and the filters it leaves alone.
   it('carries the current state and the groups it joins in its accessible name', () => {
     render(<GroupOperator lead groups={G} match="all" onToggle={vi.fn()} />)
-    const button = screen.getByRole('button')
-    expect(button).toHaveAccessibleName(/Tags and Subject/)
-    expect(button).toHaveAccessibleName(/not yet voted/i)
+    expect(screen.getByRole('button')).toHaveAccessibleName(/^Matching all: .*each of the Tags and Subject filters/)
   })
 
-  it('names Drafts among the filters that always apply, in its accessible name', () => {
-    for (const match of ['all', 'any'] as const) {
-      const { unmount } = render(<GroupOperator lead groups={G} match={match} onToggle={vi.fn()} />)
-      expect(screen.getByRole('button')).toHaveAccessibleName(/drafts/i)
-      unmount()
-    }
+  it('names the filters that also apply in its accessible name, and none when none are on', () => {
+    const { unmount } = render(<GroupOperator lead groups={G} also={['Drafts']} match="any" onToggle={vi.fn()} />)
+    expect(screen.getByRole('button')).toHaveAccessibleName(/Also applied: Drafts\.$/)
+    unmount()
+    render(<GroupOperator lead groups={G} match="any" onToggle={vi.fn()} />)
+    expect(screen.getByRole('button').getAttribute('aria-label')).not.toMatch(/also applied|always apply/i)
   })
 
   it('is a native submit-less button and reports its pressed state', () => {
@@ -103,59 +101,59 @@ describe('GroupOperator', () => {
       expect(style.border).not.toContain('dashed')
     })
 
-    it('says in its accessible name which filters always apply, without the word "bracketed"', () => {
+    it('says "bracketed" nowhere in its accessible name', () => {
       for (const match of ['all', 'any'] as const) {
         const { unmount } = render(<GroupOperator lead groups={G} match={match} onToggle={vi.fn()} />)
-        const name = screen.getByRole('button').getAttribute('aria-label')!
-        expect(name).not.toMatch(/bracket/i)
-        expect(name).toMatch(/session year/i)
-        expect(name).toMatch(/search/i)
+        expect(screen.getByRole('button').getAttribute('aria-label')).not.toMatch(/bracket/i)
         unmount()
       }
     })
   })
 
-  // The hover names the groups in the box (#1233 follow-up): "filters" read as every value, when a group's own values
-  // always join with OR, and "bracketed" named a design term nobody sees.
-  describe('the hover names the groups it joins', () => {
-    const hover = async (props: { match: 'all' | 'any'; groups: string[] }) => {
+  // The hover names the groups in the box, says whether one value from any or from each is needed, and lists the filters
+  // outside the box only when some are on.
+  describe('the hover', () => {
+    const hover = async (props: { match: 'all' | 'any'; groups: string[]; also?: string[] }) => {
       render(<GroupOperator lead {...props} onToggle={vi.fn()} />)
       fireEvent.focus(screen.getByRole('button'))
       return (await screen.findByText(/^Bills need to match/)).closest('[aria-hidden="true"]')!.textContent
     }
 
-    it('matching any: names the groups joined by "or", and offers to require both', async () => {
+    it('matching any: one selected value from any of the groups, and offers to need one from each', async () => {
       expect(await hover({ match: 'any', groups: G })).toBe(
-        'Bills need to match Tags or Subject. Click to require both.Filters outside the box always apply.')
+        'Bills need to match at least one selected value from any of the Tags and Subject filters. Click to require a match from each filter instead.')
     })
 
-    it('matching all: names the groups joined by "and", says one pick in each is enough, and offers to need just one', async () => {
+    it('matching all: one selected value from each of the groups, and offers to need one from any', async () => {
       expect(await hover({ match: 'all', groups: G })).toBe(
-        'Bills need to match Tags and Subject. Within each, one of its picks is enough. Click to need just one.Filters outside the box always apply.')
+        'Bills need to match at least one selected value from each of the Tags and Subject filters. Click to show bills matching any of these filters instead.')
     })
 
-    it('lists three or more groups with a serial comma, and says "all of them"', async () => {
-      expect(await hover({ match: 'any', groups: ['Tags', 'Subject', 'Priority'] })).toBe(
-        'Bills need to match Tags, Subject, or Priority. Click to require all of them.Filters outside the box always apply.')
+    it('lists three or more groups with a serial comma', async () => {
+      expect(await hover({ match: 'all', groups: ['Tags', 'Subject', 'Priority'] })).toMatch(
+        /from each of the Tags, Subject, and Priority filters\./)
+    })
+
+    it('says nothing about other filters when none are on', async () => {
+      expect(await hover({ match: 'any', groups: G })).not.toMatch(/also applied|always apply|outside/i)
+    })
+
+    it('lists the filters that are on outside the box, on a muted line of its own', async () => {
+      render(<GroupOperator lead groups={G} also={['Session year', 'New matches', 'your search for "water"']} match="all" onToggle={vi.fn()} />)
+      fireEvent.focus(screen.getByRole('button'))
+      const line = await screen.findByText('Also applied: Session year, New matches, and your search for "water"')
+      expect(line.style.color).toContain('--fv-text-muted')
+      expect(line.tagName).toBe('DIV')
+    })
+
+    it('joins two also-applied filters with "and" and no comma', async () => {
+      render(<GroupOperator lead groups={G} also={['My bills', 'Drafts']} match="any" onToggle={vi.fn()} />)
+      fireEvent.focus(screen.getByRole('button'))
+      expect(await screen.findByText('Also applied: My bills and Drafts')).toBeInTheDocument()
     })
 
     it('says "bracketed" nowhere', async () => {
       expect(await hover({ match: 'all', groups: G })).not.toMatch(/bracket/i)
-    })
-
-    it('sets the outside-the-box line apart from the rest', async () => {
-      render(<GroupOperator lead groups={G} match="any" onToggle={vi.fn()} />)
-      fireEvent.focus(screen.getByRole('button'))
-      const line = await screen.findByText('Filters outside the box always apply.')
-      expect(line.style.color).toContain('--fv-text-muted')
-      expect(line.tagName).toBe('DIV')
-    })
- 
-    it('leaves out "within each" under ALL OF when no group has two or more picks', async () => {
-      render(<GroupOperator lead groups={G} multiPick={false} match="all" onToggle={vi.fn()} />)
-      fireEvent.focus(screen.getByRole('button'))
-      const text = (await screen.findByText(/^Bills need to match/)).closest('[aria-hidden="true"]')!.textContent
-      expect(text).toBe('Bills need to match Tags and Subject. Click to need just one.Filters outside the box always apply.')
     })
   })
 })

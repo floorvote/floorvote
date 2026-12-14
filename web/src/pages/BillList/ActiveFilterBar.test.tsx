@@ -12,9 +12,9 @@ const base: ActiveFilterGroupArgs = {
   onRemoveYear: noop, onRemoveTag: noop, onRemoveSubject: noop, onRemoveField: noop, onRemoveMinRelevance: noop,
 }
 
-function bar(args: Partial<ActiveFilterGroupArgs>, extra: { scopes?: { key: string; label: string; onRemove: () => void }[]; match?: 'all' | 'any'; onToggleMatch?: () => void } = {}) {
+function bar(args: Partial<ActiveFilterGroupArgs>, extra: { scopes?: { key: string; label: string; onRemove: () => void }[]; match?: 'all' | 'any'; onToggleMatch?: () => void; search?: string } = {}) {
   const groups = buildActiveFilterGroups({ ...base, ...args })
-  return render(<ActiveFilterBar groups={groups} scopes={extra.scopes ?? []} match={extra.match ?? 'all'} onToggleMatch={extra.onToggleMatch ?? noop} />)
+  return render(<ActiveFilterBar groups={groups} scopes={extra.scopes ?? []} match={extra.match ?? 'all'} onToggleMatch={extra.onToggleMatch ?? noop} search={extra.search} />)
 }
 const myBills = (onRemove: () => void = noop) => ({ key: 'myBills', label: 'My bills', onRemove })
 const bracket = () => screen.queryByTestId('filter-bracket')
@@ -205,17 +205,36 @@ describe('ActiveFilterBar', () => {
   it("names the bracket's groups, in order, in the operator's accessible name", () => {
     bar({ year: [2027], tag: ['Water'], subject: ['XX:Elections'] }, { scopes: [myBills()], match: 'any' })
     const lead = within(bracket()!).getByRole('button', { name: /bills need to match/i })
-    expect(lead).toHaveAccessibleName(/Tags or Subject\./)
-    expect(lead.getAttribute('aria-label')).not.toMatch(/Session year or|My bills or/)
+    expect(lead).toHaveAccessibleName(/any of the Tags and Subject filters\./)
+    expect(lead.getAttribute('aria-label')).not.toMatch(/the Session year|My bills and Tags/)
   })
 
-  // "One pick within each is enough" is only true to say when some group has more than one pick.
-  it('says one pick within each is enough under ALL OF only when some group in the box has two or more picks', () => {
+  describe('the filters that also apply', () => {
     const name = () => within(bracket()!).getByRole('button', { name: /bills need to match/i }).getAttribute('aria-label')
-    const { unmount } = bar({ tag: ['Water', 'Roads'], subject: ['XX:Elections'] }, { match: 'all' })
-    expect(name()).toMatch(/one pick within each is enough/)
-    unmount()
-    bar({ tag: ['Water'], subject: ['XX:Elections'] }, { match: 'all' })
-    expect(name()).not.toMatch(/within each/)
+
+    it('names none when only bracketed groups are on', () => {
+      bar({ tag: ['Water'], subject: ['XX:Elections'] })
+      expect(name()).not.toMatch(/also applied/i)
+    })
+
+    it('names the session year, the scopes that are on, and the search, in that order', () => {
+      bar({ year: [2027], tag: ['Water'], subject: ['XX:Elections'] }, { scopes: [myBills(), { key: 'newMatches', label: 'New matches', onRemove: noop }], search: 'water' })
+      expect(name()).toMatch(/Also applied: Session year, My bills, New matches, and your search for "water"\.$/)
+    })
+
+    it('names a search alone', () => {
+      bar({ tag: ['Water'], subject: ['XX:Elections'] }, { search: 'roads' })
+      expect(name()).toMatch(/Also applied: your search for "roads"\.$/)
+    })
+
+    it('ignores a blank search', () => {
+      bar({ tag: ['Water'], subject: ['XX:Elections'] }, { search: '   ' })
+      expect(name()).not.toMatch(/also applied/i)
+    })
+
+    it('cuts a long search to 30 characters with an ellipsis', () => {
+      bar({ tag: ['Water'], subject: ['XX:Elections'] }, { search: 'a'.repeat(29) + 'bcdefgh' })
+      expect(name()).toMatch(new RegExp(`your search for "${'a'.repeat(29)}b…"\\.$`))
+    })
   })
 })
