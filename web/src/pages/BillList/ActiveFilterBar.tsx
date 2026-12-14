@@ -36,8 +36,13 @@ function Capsule({ group }: { group: ActiveFilterGroup }) {
   )
 }
 
-export function ActiveFilterBar({ groups, scopes, match, onToggleMatch, testId = 'active-filter-chips', marginBottom = 4 }: {
+/** A search longer than this is cut, with an ellipsis, where the operator's hover names it. */
+const SEARCH_SHOWN = 30
+
+export function ActiveFilterBar({ groups, scopes, match, onToggleMatch, search = '', testId = 'active-filter-chips', marginBottom = 4 }: {
   groups: ActiveFilterGroup[]
+  /** The search box's text: a search always applies, so the operator's hover names it. */
+  search?: string
   scopes: ScopeChip[]
   match: 'all' | 'any'
   onToggleMatch: () => void
@@ -56,7 +61,13 @@ export function ActiveFilterBar({ groups, scopes, match, onToggleMatch, testId =
   // Fewer than two groups: nothing for the operator to join, so no bracket.
   const bracketed = facts.length >= 2
   const names = facts.map(g => g.name)
-  const multiPick = facts.some(g => g.chips.length > 1)
+  // The filters outside the box that are on, which the operator's hover names: the year, the scopes, then the search.
+  const q = search.trim()
+  const also = [
+    ...groups.filter(g => g.narrows).map(g => g.name),
+    ...scopes.map(s => s.label),
+    ...(q ? [`your search for "${q.length > SEARCH_SHOWN ? `${q.slice(0, SEARCH_SHOWN)}…` : q}"`] : []),
+  ]
   const units: ReactNode[] = [...narrowing, ...(bracketed ? [] : facts.map(g => <Capsule key={g.key} group={g} />))]
   if (units.length === 0 && !bracketed) return null
 
@@ -75,10 +86,10 @@ export function ActiveFilterBar({ groups, scopes, match, onToggleMatch, testId =
             display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, padding: '3px 6px',
             border: `1px solid ${color.borderDefault}`, borderRadius: radius.md, background: color.white,
           }}>
-            <GroupOperator lead groups={names} multiPick={multiPick} match={match} onToggle={onToggleMatch} />
+            <GroupOperator lead groups={names} also={also} match={match} onToggle={onToggleMatch} />
             {facts.map((g, i) => (
               <Fragment key={g.key}>
-                {i > 0 && <GroupOperator groups={names} multiPick={multiPick} match={match} onToggle={onToggleMatch} />}
+                {i > 0 && <GroupOperator groups={names} also={also} match={match} onToggle={onToggleMatch} />}
                 <Capsule group={g} />
               </Fragment>
             ))}

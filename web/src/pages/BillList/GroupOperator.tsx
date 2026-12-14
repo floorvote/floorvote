@@ -16,8 +16,6 @@ import { color, radius, fontSize, fontWeight } from '../../styles/tokens'
 // a screen-reader user. The `aria-label` below is what actually carries the
 // state-and-effect semantics to assistive tech; the tooltip is a visual
 // enhancement layered on top of it, not the accessibility mechanism.
-const ALWAYS_APPLY = 'session year, search, My bills, New matches, Not yet voted, and Drafts'
-
 /** `names` joined for a sentence: "A or B", "A, B, or C" (serial comma). */
 export function joinNames(names: readonly string[], word: 'or' | 'and'): string {
   if (names.length <= 2) return names.join(` ${word} `)
@@ -27,28 +25,28 @@ export function joinNames(names: readonly string[], word: 'or' | 'and'): string 
 /**
  * The bracket's control (#1221). As the bracket's `lead` it reads ANY OF / ALL OF, and between two groups inside it
  * OR / AND: the same control, so each flips them all together. It governs the bracketed groups only, which `groups`
- * names (each group's own values always join with OR, so the hover says so under ALL OF).
+ * names; `also` names the filters outside the box that are on, which always apply, and is empty when none are.
  */
-export function GroupOperator({ match, onToggle, lead, groups, multiPick = true }: {
-  match: 'all' | 'any'; onToggle: () => void; lead?: boolean; groups: readonly string[]
-  /** Some group in the box has two or more picks, so ALL OF says one within each is enough. */
-  multiPick?: boolean
+export function GroupOperator({ match, onToggle, lead, groups, also = [] }: {
+  match: 'all' | 'any'; onToggle: () => void; lead?: boolean; groups: readonly string[]; also?: readonly string[]
 }) {
   const any = match === 'any'
-  const joined = joinNames(groups, any ? 'or' : 'and')
-  const other = any ? (groups.length === 2 ? 'Click to require both.' : 'Click to require all of them.') : 'Click to need just one.'
+  const named = joinNames(groups, 'and')
+  const scope = any ? 'any of' : 'each of'
+  const other = any ? 'Click to require a match from each filter instead.' : 'Click to show bills matching any of these filters instead.'
+  const alsoLine = also.length > 0 ? `Also applied: ${joinNames(also, 'and')}` : null
   const tooltipText = (
     <div>
       <div>
-        Bills need to match <strong style={{ fontWeight: fontWeight.semibold, color: color.textPrimary }}>{joined}</strong>.
-        {any || !multiPick ? '' : ' Within each, one of its picks is enough.'} {other}
+        Bills need to match at least one selected value from {scope} the{' '}
+        <strong style={{ fontWeight: fontWeight.semibold, color: color.textPrimary }}>{named}</strong> filters. {other}
       </div>
-      <div style={{ marginTop: 4, color: color.textMuted }}>Filters outside the box always apply.</div>
+      {alsoLine && <div style={{ marginTop: 4, color: color.textMuted }}>{alsoLine}</div>}
     </div>
   )
-  const ariaLabel = any
-    ? `Matching any: bills need to match ${joined}. Activate to require ${groups.length === 2 ? 'both' : 'all of them'}. Other filters always apply: ${ALWAYS_APPLY}.`
-    : `Matching all: bills need to match ${joined}${multiPick ? ', and one pick within each is enough' : ''}. Activate to need just one. Other filters always apply: ${ALWAYS_APPLY}.`
+  const ariaLabel = `Matching ${any ? 'any' : 'all'}: bills need to match at least one selected value from ${scope} the ${named} filters. `
+    + `Activate to ${any ? 'require a match from each filter' : 'show bills matching any of these filters'} instead.`
+    + (alsoLine ? ` ${alsoLine}.` : '')
   return (
     <HoverTooltip maxWidth={300} text={tooltipText}>
       <button
