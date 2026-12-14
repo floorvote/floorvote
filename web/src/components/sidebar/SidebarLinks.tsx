@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { color, fontSize, fontWeight } from '../../styles/tokens'
 import type { PopPanelHandle } from '../ui/PopPanel'
 import { LinkEditPanel } from './LinkEditPanel'
@@ -21,6 +21,12 @@ export function SidebarLinks({ links, editable = false, onSaved }: {
   const panelRef = useRef<PopPanelHandle>(null)
   const addRef = useRef<HTMLButtonElement>(null)
   const focusAddOnClose = useRef(false)
+
+  // After the panel's focus trap has unmounted: while it is active the app root is
+  // inert, and its cleanup then restores focus to the (removed) pencil.
+  useEffect(() => {
+    if (editing === null && focusAddOnClose.current) { focusAddOnClose.current = false; addRef.current?.focus() }
+  }, [editing])
 
   if (links.length === 0 && !editable) return null
 
@@ -98,10 +104,7 @@ export function SidebarLinks({ links, editable = false, onSaved }: {
           triggerRef={triggerRef}
           onSaved={() => onSaved?.()}
           onRemoved={() => { focusAddOnClose.current = true }}
-          onClose={() => {
-            setEditing(null)
-            if (focusAddOnClose.current) { focusAddOnClose.current = false; addRef.current?.focus() }
-          }}
+          onClose={() => setEditing(null)}
         />
       )}
     </div>

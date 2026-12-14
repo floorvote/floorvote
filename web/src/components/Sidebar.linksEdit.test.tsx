@@ -54,6 +54,10 @@ vi.mock('../lib/api', () => {
 })
 
 function renderSidebar() {
+  // The real app renders into #root, which the panel's focus trap makes inert.
+  const root = document.createElement('div')
+  root.id = 'root'
+  document.body.appendChild(root)
   return render(
     <MemoryRouter initialEntries={['/']}>
       <AuthProvider>
@@ -68,6 +72,7 @@ function renderSidebar() {
         </ConfigProvider>
       </AuthProvider>
     </MemoryRouter>,
+    { container: root },
   )
 }
 
@@ -82,11 +87,13 @@ function fill(label: string, url: string) {
 }
 
 beforeEach(() => {
+  vi.restoreAllMocks()
   hoisted.role = 'admin'
   hoisted.links = []
   hoisted.puts = []
   hoisted.putError = null
   hoisted.demoMode = false
+  document.getElementById('root')?.remove()
 })
 
 describe('Sidebar link editing', () => {
@@ -141,12 +148,19 @@ describe('Sidebar link editing', () => {
   })
 
   it('removes a link, and saves an empty array for the last one', async () => {
+    // Browsers refuse focus() inside an inert subtree, which jsdom does not enforce.
+    const realFocus = HTMLElement.prototype.focus
+    const spy = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement, o) {
+      if (this.closest('[inert]')) return
+      realFocus.call(this, o)
+    })
     hoisted.links = [two[0]]
     renderSidebar()
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Team guide…' }))
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(hoisted.puts).toEqual([{ sidebar_links: [] }]))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add link…' })).toHaveFocus())
+    spy.mockRestore()
     await waitFor(() => expect(screen.queryByRole('link', { name: /Team guide/ })).not.toBeInTheDocument())
   })
 
