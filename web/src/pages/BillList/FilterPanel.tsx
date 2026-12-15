@@ -69,9 +69,9 @@ export function sortDescription(col: SortColumn, posLabel: string, relLabel: str
   )
 }
 
-export function SortHeader({
+export function SortHeader<C extends string = SortColumn>({
   col, label, current, dir, onSort, naturalDir = 'desc',
-}: { col: SortColumn; label: string; current: SortColumn; dir: SortDir; onSort: (col: SortColumn) => void; naturalDir?: SortDir }) {
+}: { col: C; label: string; current: C; dir: SortDir; onSort: (col: C) => void; naturalDir?: SortDir }) {
   const active = current === col
   return (
     <button

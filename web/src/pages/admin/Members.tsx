@@ -11,6 +11,8 @@ import { CARD } from '../../lib/cardStyle'
 import { CARD_TITLE, FORM_LABEL, HELPER_TEXT } from '../../lib/textStyles'
 import { relativeTime, absoluteTime } from '../../lib/time'
 import { displayName, accountRoleChip, accountRoleLabel, ROLE_CHIP, ROLE_CHIP_X, sortRoles } from '../../lib/chipStyles'
+import { SortHeader } from '../BillList/FilterPanel'
+import { sortMembers, isPendingInvite, DEFAULT_MEMBER_SORT, type MemberSortColumn, type MemberSortDir } from './membersSort'
 import { MemberNameCell } from '../../components/MemberNameCell'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useDelayedReset } from '../../hooks/useDelayedReset'
@@ -44,14 +46,6 @@ type Member = {
   loginTrouble?: boolean
   /** Set when this pending invite's latest invite or sign-in email bounced. */
   emailBounce?: { reason: string | null } | null
-}
-
-// A pending invite, as the server defines it: someone invited them, and they
-// have never signed in and aren't deactivated. A member with no inviter
-// joined another way. Gates the "Invite pending" and "Email bounced" labels
-// and the invite actions alike.
-function isPendingInvite(m: Pick<Member, 'invitedBy' | 'hasLoggedIn' | 'deactivatedAt'>): boolean {
-  return m.invitedBy !== null && !m.hasLoggedIn && !m.deactivatedAt
 }
 
 // The count line: members and pending invites, counted apart the way the
@@ -215,6 +209,8 @@ export function Members() {
   // ?search= pre-fills the box: the bounced-invite email links here with the
   // address when exactly one bounced, so the admin lands on that row.
   const [searchParams] = useSearchParams()
+  // Held in state, not the URL or settings: it resets when the admin leaves the page.
+  const [sort, setSort] = useState<{ col: MemberSortColumn; dir: MemberSortDir }>(DEFAULT_MEMBER_SORT)
   const [memberSearch, setMemberSearch] = useState(() => searchParams.get('search') ?? '')
   const [troubleFilter, setTroubleFilter] = useState(false)
   // Feedback for the count line's "Copy N emails" button.
@@ -752,19 +748,27 @@ export function Members() {
   // The members currently shown in the table, in table order: filtered by
   // search and the login-trouble toggle, then sorted.
   const filtering = memberSearch.trim() !== '' || troubleFilter
-  const shownMembers = [...members]
-    .filter(memberMatchesFilters)
-    .sort((a, b) => {
-      // Pin the signed-in user to the top, but only in the unfiltered
-      // list — a search for someone else must not staple self on top.
-      if (!filtering) {
-        if (a.id === user?.id) return -1
-        if (b.id === user?.id) return 1
-      }
-      const rolePriority = { owner: 0, admin: 1, member: 2 } as const
-      if (a.role !== b.role) return rolePriority[a.role] - rolePriority[b.role]
-      return displayName(a).localeCompare(displayName(b))
-    })
+  // A click on the sorted column reverses it. A click on another column sorts by
+  // it in its own first-click direction.
+  function handleSort(col: MemberSortColumn) {
+    setSort(prev => prev.col === col
+      ? { col, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+      : { col, dir: 'asc' })
+  }
+  function ariaSort(col: MemberSortColumn): 'ascending' | 'descending' | undefined {
+    return sort.col === col ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined
+  }
+  function sortHeader(col: MemberSortColumn, label: string) {
+    return <SortHeader col={col} label={label} current={sort.col} dir={sort.dir} onSort={handleSort} naturalDir="asc" />
+  }
+  // The signed-in user is pinned to the top only in the default sort and only
+  // in the unfiltered list: a search for someone else must not staple self on top.
+  const shownMembers = sortMembers(
+    members.filter(memberMatchesFilters),
+    sort.col,
+    sort.dir,
+    filtering ? null : user?.id ?? null,
+  )
   const copyableEmails = uniqueActiveRecipients(shownMembers)
 
   async function handleCopyEmails() {
@@ -1066,10 +1070,10 @@ export function Members() {
           <table className="members-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: fontSize.sm }}>
             <thead>
               <tr style={{ borderBottom: `2px solid ${color.borderDefault}`, textAlign: 'left' }}>
-                <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold, width: '30%' }}>Name</th>
-                <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>
+                <th aria-sort={ariaSort('name')} style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold, width: '30%' }}>{sortHeader('name', 'Name')}</th>
+                <th aria-sort={ariaSort('role')} style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    Role
+                    {sortHeader('role', 'Role')}
                     <InfoTooltip
                       align="center"
                       maxWidth={320}
@@ -1078,10 +1082,10 @@ export function Members() {
                   </span>
                 </th>
                 <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>{rolesLabel}</th>
-                <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Invited by</th>
-                <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Last active</th>
-                <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Status</th>
-                <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Can vote</th>
+                <th aria-sort={ariaSort('invitedBy')} style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>{sortHeader('invitedBy', 'Invited by')}</th>
+                <th aria-sort={ariaSort('lastActive')} style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>{sortHeader('lastActive', 'Last active')}</th>
+                <th aria-sort={ariaSort('status')} style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>{sortHeader('status', 'Status')}</th>
+                <th aria-sort={ariaSort('canVote')} style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>{sortHeader('canVote', 'Can vote')}</th>
                 <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Actions</th>
               </tr>
             </thead>
