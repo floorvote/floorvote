@@ -1,26 +1,17 @@
-// ES256 (ECDSA P-256) superadmin SSO token. Central signs with the private JWK;
-// every env verifies with the public JWK. Header alg is pinned to ES256.
+// ES256 (ECDSA P-256) operator handoff token. Central signs with the private JWK and an
+// instance verifies with the public JWK. Header alg is pinned to ES256.
 //
-// Hardened: short TTL, `jti` for optional central-side revocation,
-// and `iss`/`aud` so a token can only be used in the superadmin SSO context.
-// NOTE: this file is the SINGLE source of truth — central imports it directly
-// (like shared/brand.ts) rather than keeping a copy, so the sign/verify claim
-// rules can never drift between the issuer (central) and the verifiers (tenants).
+// A token signs one superadmin in to ONE instance, in ONE browser:
+//   - `aud` is that instance's origin, so no other instance and not central accepts it.
+//   - `state` is a nonce the instance put in a cookie when it started the handoff, so the
+//     token is useless in any browser that did not start it.
+//   - it lives for a minute, long enough for a redirect.
+// It is never stored in a cookie. Central imports this file directly, so the sign and
+// verify rules cannot drift between the issuer and the verifiers.
 
-// 8 hours. The token's only job is to bootstrap a long-lived LOCAL session on
-// each surface (central admin_session + per-tenant session) the first time it's
-// presented there; once bootstrapped those persist independently. A short TTL
-// therefore costs almost nothing functionally while shrinking the stolen-token
-// window and the residual tenant-access window for routine de-authorization
-// (tenants verify signature/exp only — they cannot re-check the allowlist or the
-// revocation list, so their residual access is bounded by this TTL).
-export const SUPERADMIN_TOKEN_TTL_SEC = 8 * 60 * 60
+export const SUPERADMIN_TOKEN_TTL_SEC = 60
 
-// Issuer + audience claims. There is exactly one issuer (central) and one
-// audience class (superadmin SSO consumers), so these are fixed constants rather
-// than configuration — every signer sets them and every verifier requires them.
 export const SUPERADMIN_JWT_ISS = 'floorvote-central'
-export const SUPERADMIN_JWT_AUD = 'floorvote-superadmin'
 
 function b64uStr(s: string): string {
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -42,26 +33,37 @@ function unb64uStr(s: string): string {
   return atob(p + '==='.slice((p.length + 3) % 4))
 }
 
+export interface SignSuperadminOpts {
+  /** The origin of the one instance the token is for, as `https://host`. */
+  aud: string
+  /** The nonce the instance issued when it started the handoff. */
+  state: string
+  /**
+   * The superadmin's profile title. Pass it (even blank) when the token carries
+   * the central profile, so the instance overwrites its copy of name and title.
+   * Leave it out and the claim is absent, which the instance reads as "no profile
+   * to apply" and leaves its existing values alone.
+   */
+  title?: string
+  /** Current time in epoch seconds (defaults to now). */
+  nowSec?: number
+}
+
 export async function signSuperadminJwt(
   email: string,
   name: string,
   privateJwk: string,
-  nowSec: number = Math.floor(Date.now() / 1000),
-  /**
-   * The superadmin's profile title. Pass it (even blank) when the token carries
-   * the central profile, so instances overwrite their copy of name and title.
-   * Leave it out and the claim is absent, which instances read as "no profile
-   * to apply" and leave their existing values alone.
-   */
-  title?: string,
+  opts: SignSuperadminOpts,
 ): Promise<string> {
+  const nowSec = opts.nowSec ?? Math.floor(Date.now() / 1000)
   const header = b64uStr(JSON.stringify({ alg: 'ES256', typ: 'JWT' }))
   const payload = b64uStr(JSON.stringify({
     email,
     name,
-    ...(title === undefined ? {} : { title }),
+    ...(opts.title === undefined ? {} : { title: opts.title }),
     iss: SUPERADMIN_JWT_ISS,
-    aud: SUPERADMIN_JWT_AUD,
+    aud: opts.aud,
+    state: opts.state,
     jti: crypto.randomUUID(),
     iat: nowSec,
     exp: nowSec + SUPERADMIN_TOKEN_TTL_SEC,
@@ -77,21 +79,29 @@ export async function signSuperadminJwt(
 }
 
 export interface VerifySuperadminOpts {
+  /** The verifying instance's own origin. A token for any other audience is rejected. */
+  aud: string
+  /** The nonce from this browser's handoff cookie. A token carrying any other is rejected. */
+  state: string
   /** Current time in epoch seconds (defaults to now). */
   nowSec?: number
-  /**
-   * Optional revocation predicate keyed on the token's `jti`. Central passes a
-   * check against its revocation store; tenants omit it (they have no store and
-   * rely on the short TTL). If it returns true the token is rejected.
-   */
-  isRevoked?: (jti: string) => boolean | Promise<boolean>
+}
+
+/** Compare without leaking where two strings first differ. */
+function sameString(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
 }
 
 export async function verifySuperadminJwt(
   token: string,
   publicJwk: string,
-  opts: VerifySuperadminOpts = {},
+  opts: VerifySuperadminOpts,
 ): Promise<{ email: string; name: string; title: string | null; jti: string } | null> {
+  // An empty expected audience or state must never match a token.
+  if (!opts.aud || !opts.state) return null
   const nowSec = opts.nowSec ?? Math.floor(Date.now() / 1000)
   const parts = token.split('.')
   if (parts.length !== 3) return null
@@ -114,18 +124,19 @@ export async function verifySuperadminJwt(
   } catch { return null }
   if (!ok) return null
 
-  let payload: { email?: unknown; name?: unknown; title?: unknown; exp?: unknown; iss?: unknown; aud?: unknown; jti?: unknown }
+  let payload: { email?: unknown; name?: unknown; title?: unknown; exp?: unknown; iat?: unknown; iss?: unknown; aud?: unknown; state?: unknown; jti?: unknown }
   try { payload = JSON.parse(unb64uStr(body)) } catch { return null }
   if (typeof payload.exp !== 'number' || payload.exp < nowSec) return null
-  // Required claims — reject anything not minted by the current hardened signer
-  // (this also rejects legacy 30-day tokens that lack iss/aud/jti).
+  // A token whose lifetime is longer than a handoff's was not minted for one (this
+  // rejects the 8-hour cookie tokens from before handoffs).
+  if (typeof payload.iat !== 'number' || payload.exp - payload.iat > SUPERADMIN_TOKEN_TTL_SEC) return null
   if (payload.iss !== SUPERADMIN_JWT_ISS) return null
-  if (payload.aud !== SUPERADMIN_JWT_AUD) return null
+  if (typeof payload.aud !== 'string' || !sameString(payload.aud, opts.aud)) return null
+  if (typeof payload.state !== 'string' || !sameString(payload.state, opts.state)) return null
   if (typeof payload.jti !== 'string' || payload.jti.length === 0) return null
   if (typeof payload.email !== 'string') return null
-  if (opts.isRevoked && await opts.isRevoked(payload.jti)) return null
-  // `title` is null when the claim is absent (a token from before profiles).
-  // Present, even blank, it means the token carries the central profile.
+  // `title` is null when the claim is absent. Present, even blank, it means the
+  // token carries the central profile.
   return {
     email: payload.email,
     name: typeof payload.name === 'string' ? payload.name : '',
