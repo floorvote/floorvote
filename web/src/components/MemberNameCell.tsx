@@ -5,6 +5,13 @@ export interface MemberNameCellProps {
   email: string
   title?: string | null
   isSelf?: boolean
+  /**
+   * Hands the email's wrapping to a stylesheet: the link gets this class, loses
+   * its inline `word-break`, and shows the full address in its tooltip. The
+   * admin table uses it to cut a long address to one line at table width and
+   * wrap it again in card mode, which an inline rule could not undo.
+   */
+  emailClassName?: string
 }
 
 // The shared name-cell body for both member surfaces: the admin Members table
@@ -21,9 +28,14 @@ export interface MemberNameCellProps {
 //
 // A member with no name (never set, or cleared) shows by email: the email link
 // takes the name's place on the first line, and isn't repeated below.
-export function MemberNameCell({ name, email, title, isSelf = false }: MemberNameCellProps) {
+export function MemberNameCell({ name, email, title, isSelf = false, emailClassName }: MemberNameCellProps) {
   const emailLink = (style: React.CSSProperties) => (
-    <a href={`mailto:${email}`} className="blue-link" style={{ wordBreak: 'break-all', ...style }}>
+    <a
+      href={`mailto:${email}`}
+      className={emailClassName ? `blue-link ${emailClassName}` : 'blue-link'}
+      title={emailClassName ? email : undefined}
+      style={emailClassName ? style : { wordBreak: 'break-all', ...style }}
+    >
       {email}
     </a>
   )

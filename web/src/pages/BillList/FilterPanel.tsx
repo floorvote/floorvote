@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { color, radius, fontSize, fontWeight, shadow } from '../../styles/tokens'
 import { COUNT_BADGE } from '../../lib/chipStyles'
+import { SR_ONLY } from '../../lib/textStyles'
 import { useStickyGroupedVirtualList, getRowWrapperStyle } from '../../components/stickyGroupedVirtualList'
 import { StickyGroupHeader } from '../../components/ui/StickyGroupHeader'
 import { filterDimensionLabel } from '../../lib/filterDimensions'
@@ -69,23 +70,65 @@ export function sortDescription(col: SortColumn, posLabel: string, relLabel: str
   )
 }
 
-export function SortHeader({
-  col, label, current, dir, onSort, naturalDir = 'desc',
-}: { col: SortColumn; label: string; current: SortColumn; dir: SortDir; onSort: (col: SortColumn) => void; naturalDir?: SortDir }) {
+/** Small muted capitals: the label style of every sortable table header. */
+export const SORT_HEADER_TEXT: React.CSSProperties = {
+  fontSize: fontSize.sm, fontWeight: fontWeight.semibold,
+  letterSpacing: '0.05em', textTransform: 'uppercase',
+}
+
+/** Hover and focus handlers for a sort button, and whether either is on it now. */
+export function useSortReveal() {
+  // Tracked apart, so a blur while the pointer is still over the header doesn't hide the arrow.
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  return {
+    revealed: hovered || focused,
+    handlers: {
+      onMouseEnter: () => setHovered(true), onMouseLeave: () => setHovered(false),
+      onFocus: () => setFocused(true), onBlur: () => setFocused(false),
+    },
+  }
+}
+
+/**
+ * A sort header's one arrow. It hangs off the right of its label and takes no
+ * width, so it sits in the cell's padding. Full strength on the sorted column,
+ * half strength on hover or focus of another, otherwise hidden. Its parent
+ * must be `position: relative` and wrap only the label: a grid cell stretches
+ * the button, which would carry the arrow to the cell's far edge.
+ */
+export function SortArrow({ glyph, active, revealed }: { glyph: '▼' | '▲'; active: boolean; revealed: boolean }) {
+  return (
+    <span aria-hidden="true" style={{
+      position: 'absolute', left: '100%', top: '50%', transform: 'translateY(-50%)', marginLeft: 3,
+      fontSize: fontSize.xs, opacity: active ? 1 : revealed ? 0.5 : 0,
+    }}>{glyph}</span>
+  )
+}
+
+export function SortHeader<C extends string = SortColumn>({
+  col, label, current, dir, onSort, naturalDir = 'desc', srState = true,
+}: {
+  col: C; label: string; current: C; dir: SortDir; onSort: (col: C) => void; naturalDir?: SortDir
+  /** Say ", sorted ascending" or ", sorted descending" in hidden text on the active column. Off where the header's cell carries aria-sort. */
+  srState?: boolean
+}) {
   const active = current === col
+  const { revealed, handlers } = useSortReveal()
   return (
     <button
       onClick={() => onSort(col)}
+      {...handlers}
       style={{
         background: 'none', border: 'none', cursor: 'pointer', padding: 0,
-        fontSize: fontSize.sm, fontWeight: fontWeight.semibold, color: active ? color.linkBlue : color.textMuted,
-        letterSpacing: '0.05em', textTransform: 'uppercase', display: 'flex',
-        alignItems: 'center', gap: 3, textAlign: 'left', whiteSpace: 'nowrap',
+        ...SORT_HEADER_TEXT, color: active ? color.linkBlue : color.textMuted,
+        display: 'flex', alignItems: 'center', textAlign: 'left', whiteSpace: 'nowrap',
       }}
     >
-      {label}
-      <span style={{ fontSize: fontSize.xs, opacity: active ? 1 : 0.4 }}>
-        {active ? (dir === naturalDir ? '▼' : '▲') : '▲▼'}
+      <span style={{ position: 'relative' }}>
+        {label}
+        {active && srState && <span style={SR_ONLY}>{dir === 'asc' ? ', sorted ascending' : ', sorted descending'}</span>}
+        <SortArrow glyph={active && dir !== naturalDir ? '▲' : '▼'} active={active} revealed={revealed} />
       </span>
     </button>
   )

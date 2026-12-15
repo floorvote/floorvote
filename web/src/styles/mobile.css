@@ -675,26 +675,21 @@ body.nav-pending * { cursor: wait !important; }
     white-space: normal !important;
   }
 
-  /* Admin members table -> stacked cards on mobile. The 8-column table only
-     fits via horizontal scroll otherwise. Each row becomes a card with the
-     name as the title and the remaining cells labeled (via data-label).
+  /* Sidebar members popup -> stacked cards on mobile. Each row becomes a card
+     with the name as the title and the remaining cells labeled (via
+     data-label).
 
-     Two surfaces opt into this, not one: the admin Members page and the
-     sidebar members popup (components/sidebar/MembersPopup.tsx), which renders
-     the same first three columns under the same class names precisely so the
-     card treatment is shared rather than forked. Keep these rules keyed off
-     `.members-table` alone — scoping them to the admin page would silently
-     drop the popup back to a table too wide for a phone. The popup also drops
+     The popup (components/sidebar/MembersPopup.tsx) is the only surface keyed
+     to the viewport here. It renders the first three member columns under the
+     `.members-table` class and the `.members-name-cell` / `data-label` hooks,
+     and these rules turn them into cards at phone width. The popup also drops
      its roles column entirely when no member has a role, so the matching
      labeled card row disappears with it (the <td> is never rendered).
 
-     `.members-table-wrap` below is admin-only; the popup supplies its own
-     scroll container. */
-  .members-table-wrap {
-    overflow-x: visible !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
+     The admin Members page used to share these rules. It now has its own
+     `.members-admin-table` block below the media query, which turns the table
+     into cards by the width of the table's own space (a container query), not
+     the viewport. Leave these rules alone for the popup's sake. */
   .members-table,
   .members-table tbody,
   .members-table tr,
@@ -733,6 +728,84 @@ body.nav-pending * { cursor: wait !important; }
     padding: 0 0 8px !important;
     margin-bottom: 6px;
     border-bottom: 1px solid var(--fv-surface-muted) !important;
+  }
+}
+
+/* Admin members table. Wide, it is a framed table. Where its own space (the
+   `.members-table-cq` wrapper, not the viewport) is under 760px, each row
+   becomes a card and a "Sort by" bar appears above the cards, because the
+   column headers that sort the table are hidden with the table's head. This is
+   a container query on purpose: the page's width says nothing about how much
+   room the card beside the sidebar leaves the table.
+
+   The frame's border and radius arrive as custom properties set from the
+   shared table chrome (styles/tableChrome.ts), so they come from tokens and
+   card mode can drop them without !important. Colors are the --fv-* variables
+   alone, which carry both color modes. Rules that override a cell's inline
+   padding or display need !important, as the popup's rules above do. */
+.members-table-cq { container-type: inline-size; }
+.members-sort-bar { display: none; }
+.members-table-wrap {
+  border: var(--members-frame-border);
+  border-radius: var(--members-frame-radius);
+  overflow-x: auto;
+}
+.members-admin-table .members-name-cell { min-width: 200px; }
+/* One line at table width, the full address in its tooltip. */
+.members-admin-table .members-email {
+  display: block;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@container (max-width: 759.98px) {
+  .members-sort-bar { display: flex; }
+  .members-table-wrap { border: none; border-radius: 0; overflow-x: visible; }
+  .members-admin-table,
+  .members-admin-table tbody,
+  .members-admin-table tr,
+  .members-admin-table td {
+    display: block !important;
+    width: 100% !important;
+  }
+  .members-admin-table thead { display: none; }
+  .members-admin-table tr {
+    border: 1px solid var(--fv-border-default) !important;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .members-admin-table td {
+    display: flex !important;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 0 !important;
+    border: none !important;
+    text-align: left !important;
+  }
+  .members-admin-table td[data-label]::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--fv-text-secondary);
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  /* Name cell is the card title: full-width block, no label. */
+  .members-admin-table td.members-name-cell {
+    display: block !important;
+    min-width: 0;
+    padding: 0 0 8px !important;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--fv-surface-muted) !important;
+  }
+  .members-admin-table .members-email {
+    max-width: none;
+    overflow: visible;
+    white-space: normal;
+    word-break: break-all;
   }
 }
 

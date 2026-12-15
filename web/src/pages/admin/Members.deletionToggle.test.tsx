@@ -124,7 +124,7 @@ describe('Members owner-only deletion-policy switch', () => {
     )
 
     const toggleLabel = await screen.findByText('Allow accounts to be permanently deleted.')
-    const tableWrap = container.querySelector('.members-table-wrap')
+    const tableWrap = container.querySelector('.members-table-cq')
     expect(tableWrap).not.toBeNull()
 
     // Same card: the "All members" card is the table wrap's parent, and the

@@ -2,6 +2,8 @@ import { Fragment, useLayoutEffect, useRef } from 'react'
 import { color, radius, fontSize, fontWeight } from '../../styles/tokens'
 import { DropIndicator, REORDER_KEY_HINT, ReorderLiveRegion, useDragReorder } from '../../components/dragReorder'
 import { SR_ONLY } from '../../lib/textStyles'
+import { TABLE_FRAME, TABLE_HEADER_ROW } from '../../styles/tableChrome'
+import { SORT_HEADER_TEXT, SortArrow, useSortReveal } from '../BillList/FilterPanel'
 import {
   deriveSortDirection, moveRow, parsePastedRows, rowProblems, sortRows, withTrailingBlank,
   type SortDirection, type TaxonomyRow,
@@ -54,6 +56,7 @@ export default function TagTaxonomyTable({ rows, onChange, onSort, idPrefix }: P
   // always sorts to the opposite of whatever this reports, defaulting to
   // ascending from 'none'.
   const sortDirection = deriveSortDirection(displayed)
+  const sortReveal = useSortReveal()
   // True unless every real row is equal under the name comparator — i.e.
   // unless NEITHER an ascending nor a descending sort would reorder
   // `displayed` at all (a table of only ties, like "Elections"/"elections",
@@ -227,8 +230,8 @@ export default function TagTaxonomyTable({ rows, onChange, onSort, idPrefix }: P
           constant so it cannot drift from the grip's accessible name. */}
       <span id={hintId} style={SR_ONLY}>{`To reorder this tag: ${REORDER_KEY_HINT}`}</span>
 
-      <div className="tag-table" style={{ border: `1px solid ${color.borderDefault}`, borderRadius: radius.lg, overflow: 'hidden' }}>
-        <div className="tag-table-row" style={{ display: 'grid', gridTemplateColumns: GRID_TEMPLATE_COLUMNS, background: color.surfaceSubtle, borderBottom: `1px solid ${color.borderDefault}` }}>
+      <div className="tag-table" style={{ ...TABLE_FRAME, overflow: 'hidden' }}>
+        <div className="tag-table-row" style={{ display: 'grid', gridTemplateColumns: GRID_TEMPLATE_COLUMNS, ...TABLE_HEADER_ROW }}>
           {/* Shares the grip cell's class hook so the narrow-width rule removes
               this placeholder from grid placement too — otherwise it would keep
               claiming column 1 of row 1 and push the header into a broken
@@ -254,9 +257,14 @@ export default function TagTaxonomyTable({ rows, onChange, onSort, idPrefix }: P
               // the callback regardless). aria-disabled reports the state to
               // assistive tech without changing focusability or behaviour.
               aria-disabled={canReorder ? undefined : true}
+              {...sortReveal.handlers}
               style={{ ...sortHeaderBtnStyle, cursor: canReorder ? 'pointer' : 'default' }}
             >
-              Tag
+              {/* The arrow hangs off the label (see SortArrow), so it sits in the cell's padding. */}
+              <span style={{ position: 'relative' }}>
+                Tag
+                <SortArrow glyph={sortDirection === 'desc' ? '▲' : '▼'} active={sortDirection !== 'none'} revealed={sortReveal.revealed} />
+              </span>
               {/* Kept as real content inside the button (not an aria-label,
                   which would replace "Tag" and drop it from the accessible
                   name entirely — a WCAG 2.5.3 Label in Name failure for
@@ -271,9 +279,6 @@ export default function TagTaxonomyTable({ rows, onChange, onSort, idPrefix }: P
                     : sortDirection === 'asc'
                       ? ', sorted A to Z. Click to sort Z to A.'
                       : ', sorted Z to A. Click to sort A to Z.'}
-              </span>
-              <span aria-hidden="true" style={{ marginLeft: 3, fontSize: fontSize.xs, opacity: sortDirection === 'none' ? 0.4 : 1 }}>
-                {sortDirection === 'none' ? '▲▼' : sortDirection === 'asc' ? '▼' : '▲'}
               </span>
             </button>
           </span>
@@ -432,8 +437,7 @@ const sortHeaderBtnStyle: React.CSSProperties = {
 }
 
 const headStyle: React.CSSProperties = {
-  padding: '7px 10px', fontSize: fontSize.xs, fontWeight: fontWeight.semibold,
-  letterSpacing: '0.05em', textTransform: 'uppercase', color: color.textMuted,
+  padding: '7px 10px', ...SORT_HEADER_TEXT, color: color.textMuted,
 }
 
 // The fields fill their cells edge to edge inside the table's overflow:hidden

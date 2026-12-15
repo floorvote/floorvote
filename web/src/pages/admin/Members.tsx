@@ -11,6 +11,9 @@ import { CARD } from '../../lib/cardStyle'
 import { CARD_TITLE, FORM_LABEL, HELPER_TEXT } from '../../lib/textStyles'
 import { relativeTime, absoluteTime } from '../../lib/time'
 import { displayName, accountRoleChip, accountRoleLabel, ROLE_CHIP, ROLE_CHIP_X, sortRoles } from '../../lib/chipStyles'
+import { SortHeader } from '../BillList/FilterPanel'
+import { TABLE_FRAME, TABLE_HEADER_ROW } from '../../styles/tableChrome'
+import { sortMembers, isPendingInvite, DEFAULT_MEMBER_SORT, type MemberSortColumn, type MemberSortDir } from './membersSort'
 import { MemberNameCell } from '../../components/MemberNameCell'
 import { usePageTitle } from '../../hooks/usePageTitle'
 import { useDelayedReset } from '../../hooks/useDelayedReset'
@@ -46,16 +49,51 @@ type Member = {
   emailBounce?: { reason: string | null } | null
 }
 
-// A pending invite, as the server defines it: someone invited them, and they
-// have never signed in and aren't deactivated. A member with no inviter
-// joined another way. Gates the "Invite pending" and "Email bounced" labels
-// and the invite actions alike.
-function isPendingInvite(m: Pick<Member, 'invitedBy' | 'hasLoggedIn' | 'deactivatedAt'>): boolean {
-  return m.invitedBy !== null && !m.hasLoggedIn && !m.deactivatedAt
-}
-
 // The count line: members and pending invites, counted apart the way the
 // sidebar's member count does; deactivated members are in neither.
+// Every header cell of the members table, sortable or not, matching SortHeader's button text.
+const HEADER_CELL: React.CSSProperties = {
+  padding: '8px 12px',
+  color: color.textMuted,
+  textTransform: 'uppercase',
+  letterSpacing: '0.05em',
+  fontSize: fontSize.sm,
+  fontWeight: fontWeight.semibold,
+}
+
+// The pill under a member's name when their status isn't Active: nothing says
+// "Active", since that is the usual case. Status is not a column of its own.
+const STATUS_PILL: React.CSSProperties = {
+  fontSize: fontSize.sm,
+  padding: '2px 8px',
+  borderRadius: radius.sm,
+  fontWeight: fontWeight.semibold,
+}
+function MemberStatusPill({ member }: { member: Member }) {
+  const pill = (label: string, background: string, text: string) => (
+    <span style={{ ...STATUS_PILL, background, color: text }}>{label}</span>
+  )
+  let content: React.ReactNode = null
+  if (member.deactivatedAt) {
+    content = pill('Deactivated', color.bgDangerSoft, color.textDanger)
+  } else if (isPendingInvite(member) && member.emailBounce) {
+    // A toggletip, not a `title`, so the reason opens on tap (touch screens)
+    // and keyboard focus as well as hover.
+    content = (
+      <HoverTooltip toggletip maxWidth={280} text={member.emailBounce.reason ?? "The email couldn't be delivered"}>
+        {pill('Email bounced', color.bgDangerSoft, color.textDanger)}
+      </HoverTooltip>
+    )
+  } else if (isPendingInvite(member)) {
+    content = pill('Invite pending', color.bgWarnSoft, color.textAmberDark)
+  }
+  return content && <div style={{ marginTop: 4 }}>{content}</div>
+}
+
+const SORT_BY_OPTIONS: ReadonlyArray<readonly [MemberSortColumn, string]> = [
+  ['name', 'Name'], ['role', 'Role'], ['lastActive', 'Last active'], ['canVote', 'Can vote'],
+]
+
 function memberCountLine(all: Member[]): string {
   const active = all.filter(m => !m.deactivatedAt)
   const pending = active.filter(isPendingInvite).length
@@ -215,6 +253,8 @@ export function Members() {
   // ?search= pre-fills the box: the bounced-invite email links here with the
   // address when exactly one bounced, so the admin lands on that row.
   const [searchParams] = useSearchParams()
+  // Held in state, not the URL or settings: it resets when the admin leaves the page.
+  const [sort, setSort] = useState<{ col: MemberSortColumn; dir: MemberSortDir }>(DEFAULT_MEMBER_SORT)
   const [memberSearch, setMemberSearch] = useState(() => searchParams.get('search') ?? '')
   const [troubleFilter, setTroubleFilter] = useState(false)
   // Feedback for the count line's "Copy N emails" button.
@@ -752,19 +792,31 @@ export function Members() {
   // The members currently shown in the table, in table order: filtered by
   // search and the login-trouble toggle, then sorted.
   const filtering = memberSearch.trim() !== '' || troubleFilter
-  const shownMembers = [...members]
-    .filter(memberMatchesFilters)
-    .sort((a, b) => {
-      // Pin the signed-in user to the top, but only in the unfiltered
-      // list — a search for someone else must not staple self on top.
-      if (!filtering) {
-        if (a.id === user?.id) return -1
-        if (b.id === user?.id) return 1
-      }
-      const rolePriority = { owner: 0, admin: 1, member: 2 } as const
-      if (a.role !== b.role) return rolePriority[a.role] - rolePriority[b.role]
-      return displayName(a).localeCompare(displayName(b))
-    })
+  // A click on the sorted column reverses it. A click on another column sorts by
+  // it in its own first-click direction.
+  function handleSort(col: MemberSortColumn) {
+    setSort(prev => prev.col === col
+      ? { col, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+      : { col, dir: 'asc' })
+  }
+  // The card-mode "Sort by" menu: picking a column starts it in its first-click direction, as a header click does.
+  function handleSortBy(col: MemberSortColumn) {
+    setSort(prev => (prev.col === col ? prev : { col, dir: 'asc' }))
+  }
+  function ariaSort(col: MemberSortColumn): 'ascending' | 'descending' | undefined {
+    return sort.col === col ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined
+  }
+  function sortHeader(col: MemberSortColumn, label: string) {
+    return <SortHeader col={col} label={label} current={sort.col} dir={sort.dir} onSort={handleSort} naturalDir="asc" srState={false} />
+  }
+  // The signed-in user is pinned to the top only in the default sort and only
+  // in the unfiltered list: a search for someone else must not staple self on top.
+  const shownMembers = sortMembers(
+    members.filter(memberMatchesFilters),
+    sort.col,
+    sort.dir,
+    filtering ? null : user?.id ?? null,
+  )
   const copyableEmails = uniqueActiveRecipients(shownMembers)
 
   async function handleCopyEmails() {
@@ -1062,44 +1114,70 @@ export function Members() {
         {listLoading && <div style={{ color: color.textMuted, fontSize: fontSize.sm }}>Loading…</div>}
         {listError && <div style={{ color: color.textErrorRed, fontSize: fontSize.sm }}>{listError}</div>}
         {!listLoading && !listError && (
-          <div className="members-table-wrap" style={{ overflowX: 'auto', margin: '0 -24px', padding: '0 24px' }}>
-          <table className="members-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: fontSize.sm }}>
+          <div className="members-table-cq">
+          <div className="members-sort-bar" style={{ alignItems: 'center', gap: 8, marginBottom: 12, fontSize: fontSize.sm, color: color.textSecondary }}>
+            <label htmlFor="members-sort-by">Sort by</label>
+            <select
+              id="members-sort-by"
+              value={sort.col}
+              onChange={e => handleSortBy(e.target.value as MemberSortColumn)}
+              style={{ fontSize: fontSize.sm, height: 30, padding: '0 8px', borderRadius: radius.md, border: `1px solid ${color.borderDefault}`, background: color.white, color: color.textPrimary }}
+            >
+              {SORT_BY_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <button
+              type="button"
+              onClick={() => setSort(prev => ({ col: prev.col, dir: prev.dir === 'asc' ? 'desc' : 'asc' }))}
+              aria-label="Reverse order"
+              title="Reverse order"
+              style={{ background: 'none', border: `1px solid ${color.borderDefault}`, borderRadius: radius.md, height: 30, width: 30, padding: 0, cursor: 'pointer', color: color.textSecondary, fontSize: fontSize.sm }}
+            >{sort.dir === 'asc' ? '▼' : '▲'}</button>
+          </div>
+          <div
+            className="members-table-wrap"
+            style={{ ['--members-frame-border' as string]: TABLE_FRAME.border, ['--members-frame-radius' as string]: `${TABLE_FRAME.borderRadius}px` } as React.CSSProperties}
+          >
+          <table className="members-admin-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: fontSize.sm }}>
             <thead>
-              <tr style={{ borderBottom: `2px solid ${color.borderDefault}`, textAlign: 'left' }}>
-                <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold, width: '30%' }}>Name</th>
-                <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    Role
+              <tr style={{ ...TABLE_HEADER_ROW, textAlign: 'left' }}>
+                <th aria-sort={ariaSort('name')} style={HEADER_CELL}>{sortHeader('name', 'Name')}</th>
+                <th aria-sort={ariaSort('role')} style={HEADER_CELL}>
+                  {/* The gap keeps the sort arrow, which hangs off the label, clear of the ⓘ. */}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 14 }}>
+                    {sortHeader('role', 'Role')}
+                    {/* The tooltip text is not a header: keep it out of the uppercase header style. */}
+                    <span style={{ display: 'inline-flex', textTransform: 'none', letterSpacing: 'normal' }}>
                     <InfoTooltip
                       align="center"
                       maxWidth={320}
                       text={<>All members can comment, leave personal notes, view and subscribe to the shared calendar, and vote (unless “Can vote” is unchecked below). <strong>Admins</strong> can also set bill positions, add bills manually, set priorities, see how each member voted, manage custom fields, manage members, manage the calendar, and download all data. <strong>Owners</strong> can also promote and demote other owners and delete all member interactions.</>}
                     />
+                    </span>
                   </span>
                 </th>
-                <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>{rolesLabel}</th>
-                <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Invited by</th>
-                <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Last active</th>
-                <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Status</th>
-                <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Can vote</th>
-                <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Actions</th>
+                <th style={HEADER_CELL}>{rolesLabel}</th>
+                <th aria-sort={ariaSort('lastActive')} style={HEADER_CELL}>{sortHeader('lastActive', 'Last active')}</th>
+                <th aria-sort={ariaSort('canVote')} style={HEADER_CELL}>{sortHeader('canVote', 'Can vote')}</th>
+                <th aria-label="Actions" style={HEADER_CELL} />
               </tr>
             </thead>
             <tbody>
               {shownMembers
-                .map((member) => {
+                .map((member, index) => {
                 const isSelf = member.id === user?.id
                 const isDeactivated = !!member.deactivatedAt
                 const hasAnyAction = buildMenuItems(member).some(i => i.kind === 'action')
                 return (
-                  <tr key={member.id} style={{ borderBottom: `1px solid ${color.surfaceMuted}`, opacity: isDeactivated ? 0.6 : 1 }}>
+                  <tr key={member.id} style={{ borderBottom: index === shownMembers.length - 1 ? 'none' : `1px solid ${color.surfaceMuted}`, opacity: isDeactivated ? 0.6 : 1 }}>
                     <td className="members-name-cell" style={{ padding: '10px 12px' }}>
                       <MemberNameCell
                         name={member.name}
                         email={member.email}
                         title={member.title}
                         isSelf={isSelf}
+                        emailClassName="members-email"
                       />
+                      <MemberStatusPill member={member} />
                       {emailChanges[member.id]?.kind === 'editing' && (
                         <MemberEmailEditor
                           member={member}
@@ -1182,71 +1260,13 @@ export function Members() {
                         </button>
                       </div>
                     </td>
-                    <td data-label="Invited by" style={{ padding: '10px 12px', color: color.textSecondary }}>
-                      {member.invitedBy
-                        ? <span title={member.invitedBy.email} style={{ fontSize: fontSize.sm }}>{displayName(member.invitedBy)}</span>
-                        : <span style={{ color: color.borderStrong }}>—</span>
-                      }
-                    </td>
                     <td data-label="Last active" style={{ padding: '10px 12px', color: color.textMuted }}>
                       {member.hasLoggedIn ? <span title={absoluteTime(member.lastActive)}>{relativeTime(member.lastActive)}</span> : '—'}
-                    </td>
-                    <td data-label="Status" style={{ padding: '10px 12px' }}>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
-                        {isDeactivated ? (
-                          <span style={{
-                            fontSize: fontSize.sm,
-                            padding: '2px 8px',
-                            borderRadius: radius.sm,
-                            fontWeight: fontWeight.semibold,
-                            background: color.bgDangerSoft,
-                            color: color.textDanger,
-                          }}>
-                            Deactivated
-                          </span>
-                        ) : isPendingInvite(member) && member.emailBounce ? (
-                          // A toggletip, not a `title`, so the reason opens on tap
-                          // (touch screens) and keyboard focus as well as hover.
-                          <HoverTooltip
-                            toggletip
-                            maxWidth={280}
-                            text={member.emailBounce.reason ?? "The email couldn't be delivered"}
-                          >
-                            <span style={{
-                              fontSize: fontSize.sm,
-                              padding: '2px 8px',
-                              borderRadius: radius.sm,
-                              fontWeight: fontWeight.semibold,
-                              background: color.bgDangerSoft,
-                              color: color.textDanger,
-                            }}>
-                              Email bounced
-                            </span>
-                          </HoverTooltip>
-                        ) : isPendingInvite(member) ? (
-                          <span style={{
-                            fontSize: fontSize.sm,
-                            padding: '2px 8px',
-                            borderRadius: radius.sm,
-                            fontWeight: fontWeight.semibold,
-                            background: color.bgWarnSoft,
-                            color: color.textAmberDark,
-                          }}>
-                            Invite pending
-                          </span>
-                        ) : (
-                          <span style={{
-                            fontSize: fontSize.sm,
-                            padding: '2px 8px',
-                            borderRadius: radius.sm,
-                            fontWeight: fontWeight.semibold,
-                            background: color.bgSuccess,
-                            color: color.textSuccess,
-                          }}>
-                            Active
-                          </span>
-                        )}
-                      </div>
+                      {member.invitedBy && (
+                        <div title={member.invitedBy.email} style={{ fontSize: fontSize.xs, color: color.textMuted, marginTop: 2, whiteSpace: 'nowrap' }}>
+                          Invited by {displayName(member.invitedBy)}
+                        </div>
+                      )}
                     </td>
                     <td data-label="Can vote" style={{ padding: '10px 12px', textAlign: 'center' }}>
                       <input
@@ -1308,6 +1328,7 @@ export function Members() {
               })}
             </tbody>
           </table>
+          </div>
           </div>
         )}
         {/* Account-deletion policy switch — visible to admins, editable only by owners */}
