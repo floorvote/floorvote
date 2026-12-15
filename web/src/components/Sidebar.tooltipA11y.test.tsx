@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
@@ -13,6 +13,8 @@ import { FeedUnreadProvider } from '../context/FeedUnreadContext'
 // link/chip itself must carry the same meaning as its own accessible name, so
 // screen-reader and touch users (who never trigger hover) aren't left with a
 // bare number. See HoverTooltip.tsx's default-mode contract.
+const stats = vi.hoisted(() => ({ newMatchesCount: 5 }))
+
 vi.mock('../lib/api', () => ({
   apiFetch: vi.fn(async (path: string) => {
     if (path === '/auth/me') {
@@ -27,7 +29,7 @@ vi.mock('../lib/api', () => ({
     }
     if (path === '/notifications') return { unreadCount: 0 }
     if (path === '/stats') {
-      return { billCount: 127, memberCount: 3, calendarUpcomingCount: 0, calendarUpcomingDays: 30, newMatchesCount: 5 }
+      return { billCount: 127, memberCount: 3, calendarUpcomingCount: 0, calendarUpcomingDays: 30, newMatchesCount: stats.newMatchesCount }
     }
     if (path === '/stats/sidebar') {
       return {
@@ -73,6 +75,8 @@ function renderSidebar() {
   )
 }
 
+beforeEach(() => { stats.newMatchesCount = 5 })
+
 describe('Sidebar tooltip chips carry meaning as accessible names', () => {
   it('the "N bills" chip link is named with its meaning', async () => {
     renderSidebar()
@@ -85,7 +89,13 @@ describe('Sidebar tooltip chips carry meaning as accessible names', () => {
 
   it('the "N new" chip link is named with its meaning', async () => {
     renderSidebar()
-    expect(await screen.findByRole('link', { name: /^5 new bills awaiting a priority decision$/i })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: /^5 keyword matches awaiting a priority decision$/i })).toBeTruthy()
+  })
+
+  it('the "N new" chip names a single match in the singular', async () => {
+    stats.newMatchesCount = 1
+    renderSidebar()
+    expect(await screen.findByRole('link', { name: /^1 keyword match awaiting a priority decision$/i })).toBeTruthy()
   })
 
   it('the prioritized-bills widget header is named with its count', async () => {
