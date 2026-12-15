@@ -64,6 +64,8 @@ const PROTO_CSS = `
 button:hover > .proto-sort-arrow, button:focus-visible > .proto-sort-arrow { opacity: 0.4; }
 button:hover > .proto-sort-arrow[data-active="true"] { opacity: 1; }
 .proto-sort-bar { display: none; }
+.proto-compact .members-table-cq, .proto-f .members-table-cq { container-type: inline-size; }
+.proto-f .members-table-wrap { container-type: normal !important; }
 .proto-c .proto-sort-bar { display: flex; }
 .proto-f .members-table-wrap { border: 1px solid var(--fv-border-default); border-radius: 10px; overflow: hidden !important; margin: 0 !important; padding: 0 !important; }
 .proto-f .members-table thead tr { background: var(--fv-surface-subtle); border-bottom: 1px solid var(--fv-border-default) !important; }
@@ -92,7 +94,7 @@ button:hover > .proto-sort-arrow[data-active="true"] { opacity: 1; }
   .proto-c .members-name-cell a[href^="mailto"] { max-width: none; }
 }
 @container (max-width: 759px) {
-  .proto-f .members-table-wrap { border: none; border-radius: 0; }
+  .proto-f .members-table-wrap { border: none; border-radius: 0; overflow: visible !important; }
   .proto-f .proto-sort-bar { display: flex; }
   .proto-f .members-table, .proto-f .members-table tbody, .proto-f .members-table tr, .proto-f .members-table td { display: block !important; width: 100% !important; }
   .proto-f .members-table thead { display: none !important; }
@@ -1162,14 +1164,15 @@ export function Members() {
         {listLoading && <div style={{ color: color.textMuted, fontSize: fontSize.sm }}>Loading…</div>}
         {listError && <div style={{ color: color.textErrorRed, fontSize: fontSize.sm }}>{listError}</div>}
         {!listLoading && !listError && (
-          <div className="members-table-wrap" style={{ overflowX: 'auto', margin: '0 -24px', padding: '0 24px' }}>
-          <div className="proto-sort-bar" style={{ alignItems: 'center', gap: 8, margin: '4px 0 10px', fontSize: fontSize.sm, color: color.textSecondary }}>
+          <div className="members-table-cq">
+          <div className="proto-sort-bar" style={{ alignItems: 'center', gap: 8, marginBottom: 12, fontSize: fontSize.sm, color: color.textSecondary }}>
             <label htmlFor="proto-sort">Sort by</label>
-            <select id="proto-sort" value={sort.col} onChange={e => handleSort(e.target.value as MemberSortColumn)} style={{ fontSize: fontSize.sm, padding: '4px 8px', borderRadius: radius.md, border: `1px solid ${color.borderDefault}`, background: color.white, color: color.textPrimary }}>
+            <select id="proto-sort" value={sort.col} onChange={e => handleSort(e.target.value as MemberSortColumn)} style={{ fontSize: fontSize.sm, height: 30, padding: '0 8px', borderRadius: radius.md, border: `1px solid ${color.borderDefault}`, background: color.white, color: color.textPrimary }}>
               {(protoVariant === 'F' ? [['name', 'Name'], ['role', 'Role'], ['lastActive', 'Last active'], ['canVote', 'Can vote']] as const : [['name', 'Name'], ['role', 'Role'], ['invitedBy', 'Invited by'], ['lastActive', 'Last active'], ['status', 'Status'], ['canVote', 'Can vote']] as const).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
-            <button type="button" onClick={() => handleSort(sort.col)} aria-label="Reverse order" style={{ background: 'none', border: `1px solid ${color.borderDefault}`, borderRadius: radius.md, padding: '3px 8px', cursor: 'pointer', color: color.textSecondary, fontSize: fontSize.sm }}>{sort.dir === 'asc' ? '▼' : '▲'}</button>
+            <button type="button" onClick={() => handleSort(sort.col)} aria-label="Reverse order" style={{ background: 'none', border: `1px solid ${color.borderDefault}`, borderRadius: radius.md, height: 30, width: 30, padding: 0, cursor: 'pointer', color: color.textSecondary, fontSize: fontSize.sm }}>{sort.dir === 'asc' ? '▼' : '▲'}</button>
           </div>
+          <div className="members-table-wrap" style={{ overflowX: 'auto', margin: '0 -24px', padding: '0 24px' }}>
           <table className="members-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: fontSize.sm }}>
             <thead>
               <tr style={{ borderBottom: protoVariant === 'F' ? undefined : `2px solid ${color.borderDefault}`, textAlign: 'left' }}>
@@ -1426,6 +1429,7 @@ export function Members() {
               })}
             </tbody>
           </table>
+          </div>
           </div>
         )}
         {/* Account-deletion policy switch — visible to admins, editable only by owners */}

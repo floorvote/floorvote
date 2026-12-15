@@ -84,13 +84,17 @@ export function SortHeader<C extends string = SortColumn>({
         onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
         onFocus={() => setHover(true)} onBlur={() => setHover(false)}
         style={{
-          position: 'relative', background: 'none', border: 'none', cursor: 'pointer', padding: 0,
+          background: 'none', border: 'none', cursor: 'pointer', padding: 0,
           fontSize: fontSize.sm, fontWeight: fontWeight.semibold, color: active ? color.linkBlue : color.textMuted,
           letterSpacing: '0.05em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', textAlign: 'left', whiteSpace: 'nowrap',
         }}
       >
-        {label}
-        <span aria-hidden="true" style={{ position: 'absolute', left: '100%', marginLeft: 3, fontSize: fontSize.xs, opacity: active ? 1 : hover ? 0.5 : 0 }}>{glyph}</span>
+        {/* The arrow hangs off the label itself, not the button: a grid cell
+            stretches the button, which put the arrow at the cell's far edge. */}
+        <span style={{ position: 'relative' }}>
+          {label}
+          <span aria-hidden="true" style={{ position: 'absolute', left: '100%', top: '50%', transform: 'translateY(-50%)', marginLeft: 3, fontSize: fontSize.xs, opacity: active ? 1 : hover ? 0.5 : 0 }}>{glyph}</span>
+        </span>
       </button>
     )
   }
