@@ -807,7 +807,7 @@ export function Members() {
     return sort.col === col ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined
   }
   function sortHeader(col: MemberSortColumn, label: string) {
-    return <SortHeader col={col} label={label} current={sort.col} dir={sort.dir} onSort={handleSort} naturalDir="asc" />
+    return <SortHeader col={col} label={label} current={sort.col} dir={sort.dir} onSort={handleSort} naturalDir="asc" srState={false} />
   }
   // The signed-in user is pinned to the top only in the default sort and only
   // in the unfiltered list: a search for someone else must not staple self on top.

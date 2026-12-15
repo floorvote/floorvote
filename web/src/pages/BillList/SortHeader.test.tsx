@@ -57,4 +57,29 @@ describe('SortHeader', () => {
     fireEvent.click(headerButton())
     expect(onSort).toHaveBeenCalledWith('year')
   })
+
+  it('keeps the arrow lit when focus leaves while the pointer is still over the header', () => {
+    render(<SortHeader col="year" label="Year" current="bill" dir="desc" onSort={() => {}} />)
+    const button = headerButton()
+    fireEvent.mouseEnter(button)
+    fireEvent.focus(button)
+    fireEvent.blur(button)
+    expect(arrowOf(button).style.opacity).toBe('0.5')
+    fireEvent.mouseLeave(button)
+    expect(arrowOf(button).style.opacity).toBe('0')
+  })
+
+  it('says the sort state in hidden text on the active column only', () => {
+    const { rerender } = render(<SortHeader col="year" label="Year" current="year" dir="desc" onSort={() => {}} />)
+    expect(headerButton().textContent).toContain(', sorted descending')
+    rerender(<SortHeader col="year" label="Year" current="year" dir="asc" naturalDir="asc" onSort={() => {}} />)
+    expect(headerButton().textContent).toContain(', sorted ascending')
+    rerender(<SortHeader col="year" label="Year" current="bill" dir="desc" onSort={() => {}} />)
+    expect(headerButton().textContent).not.toContain('sorted')
+  })
+
+  it('skips the state text when srState is false', () => {
+    render(<SortHeader col="year" label="Year" current="year" dir="desc" srState={false} onSort={() => {}} />)
+    expect(headerButton().textContent).not.toContain('sorted')
+  })
 })

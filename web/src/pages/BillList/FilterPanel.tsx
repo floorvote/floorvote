@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { color, radius, fontSize, fontWeight, shadow } from '../../styles/tokens'
 import { COUNT_BADGE } from '../../lib/chipStyles'
+import { SR_ONLY } from '../../lib/textStyles'
 import { useStickyGroupedVirtualList, getRowWrapperStyle } from '../../components/stickyGroupedVirtualList'
 import { StickyGroupHeader } from '../../components/ui/StickyGroupHeader'
 import { filterDimensionLabel } from '../../lib/filterDimensions'
@@ -77,12 +78,14 @@ export const SORT_HEADER_TEXT: React.CSSProperties = {
 
 /** Hover and focus handlers for a sort button, and whether either is on it now. */
 export function useSortReveal() {
-  const [revealed, setRevealed] = useState(false)
+  // Tracked apart, so a blur while the pointer is still over the header doesn't hide the arrow.
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
   return {
-    revealed,
+    revealed: hovered || focused,
     handlers: {
-      onMouseEnter: () => setRevealed(true), onMouseLeave: () => setRevealed(false),
-      onFocus: () => setRevealed(true), onBlur: () => setRevealed(false),
+      onMouseEnter: () => setHovered(true), onMouseLeave: () => setHovered(false),
+      onFocus: () => setFocused(true), onBlur: () => setFocused(false),
     },
   }
 }
@@ -104,8 +107,12 @@ export function SortArrow({ glyph, active, revealed }: { glyph: '▼' | '▲'; a
 }
 
 export function SortHeader<C extends string = SortColumn>({
-  col, label, current, dir, onSort, naturalDir = 'desc',
-}: { col: C; label: string; current: C; dir: SortDir; onSort: (col: C) => void; naturalDir?: SortDir }) {
+  col, label, current, dir, onSort, naturalDir = 'desc', srState = true,
+}: {
+  col: C; label: string; current: C; dir: SortDir; onSort: (col: C) => void; naturalDir?: SortDir
+  /** Say ", sorted ascending" or ", sorted descending" in hidden text on the active column. Off where the header's cell carries aria-sort. */
+  srState?: boolean
+}) {
   const active = current === col
   const { revealed, handlers } = useSortReveal()
   return (
@@ -120,6 +127,7 @@ export function SortHeader<C extends string = SortColumn>({
     >
       <span style={{ position: 'relative' }}>
         {label}
+        {active && srState && <span style={SR_ONLY}>{dir === 'asc' ? ', sorted ascending' : ', sorted descending'}</span>}
         <SortArrow glyph={active && dir !== naturalDir ? '▲' : '▼'} active={active} revealed={revealed} />
       </span>
     </button>
