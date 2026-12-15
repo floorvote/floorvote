@@ -120,9 +120,9 @@ describe('Bills page filter bar hovers', () => {
   ]
   it.each(REMOVED)('shows no bubble over the %s dropdown, which only restated its label', async (_name, label) => {
     await renderBillList({ isAdmin: true })
-    // The column headers of the table are sort buttons (they carry a ▲▼), not filters.
+    // The column headers of the table are sort buttons (they sit in the header row), not filters.
     const btn = await waitFor(() => {
-      const found = screen.queryAllByRole('button', { name: label }).find(b => !b.textContent?.includes('▲'))
+      const found = screen.queryAllByRole('button', { name: label }).find(b => !b.closest('.bill-list-header-row'))
       if (!found) throw new Error(`no ${_name} filter button yet`)
       return found
     })

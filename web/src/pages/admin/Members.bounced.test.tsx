@@ -45,9 +45,10 @@ function mockApi(members: unknown[]) {
   })
 }
 
+// Status is no longer a column: a pill under the name says it, and only when the member isn't Active.
 async function statusCell(name: string) {
   const row = (await screen.findByText(name)).closest('tr')!
-  return row.querySelector('td[data-label="Status"]') as HTMLElement
+  return row.querySelector('td.members-name-cell') as HTMLElement
 }
 
 function renderMembers() {
@@ -124,7 +125,7 @@ describe('Members "Email bounced" status', () => {
     const cell = await statusCell('Uninvited Bounce')
     expect(within(cell).queryByText('Email bounced')).not.toBeInTheDocument()
     expect(within(cell).queryByText('Invite pending')).not.toBeInTheDocument()
-    expect(within(cell).getByText('Active')).toBeInTheDocument()
+    expect(within(cell).queryByText('Active')).not.toBeInTheDocument()
   })
 
   it('keeps the amber "Invite pending" label for a pending invite whose email did not bounce', async () => {
@@ -154,21 +155,22 @@ describe('Members "Email bounced" status', () => {
     expect(within(cell).queryByText('Email bounced')).not.toBeInTheDocument()
   })
 
-  it('shows "Active" for a signed-in member', async () => {
+  it('shows no status pill for an active member', async () => {
     mockApi([OWNER, ACTIVE, BOUNCED])
     renderMembers()
 
     const cell = await statusCell('Active Member')
-    expect(within(cell).getByText('Active')).toBeInTheDocument()
+    expect(within(cell).queryByText('Active')).not.toBeInTheDocument()
     expect(within(cell).queryByText('Email bounced')).not.toBeInTheDocument()
+    expect(within(cell).queryByText('Invite pending')).not.toBeInTheDocument()
   })
 
-  it('renders the label inside the labeled Status cell that the phone card layout shows', async () => {
+  it('renders the pill under the name, in the name cell the phone card shows as its title', async () => {
     mockApi([OWNER, BOUNCED])
     renderMembers()
 
     const cell = await statusCell('Bounced Invite')
-    expect(cell).toHaveAttribute('data-label', 'Status')
+    expect(cell).toHaveClass('members-name-cell')
     expect(within(cell).getByText('Email bounced')).toBeVisible()
   })
 })

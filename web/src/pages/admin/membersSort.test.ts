@@ -18,11 +18,6 @@ describe('sortMembers', () => {
     const list = [m('Zed', { role: 'member' }), m('Al', { role: 'member' }), m('Bo', { role: 'admin' }), m('Cy', { role: 'owner' })]
     expect(ids(sortMembers(list, 'role', 'asc', null))).toEqual(['Cy', 'Bo', 'Al', 'Zed'])
   })
-  it('sorts Invited by A to Z with no inviter last, ties by name', () => {
-    const inv = (name: string) => ({ id: name, name, email: `${name}@example.com` })
-    const list = [m('A', { invitedBy: null }), m('B', { invitedBy: inv('Zoe') }), m('C', { invitedBy: inv('Amy') }), m('D', { invitedBy: inv('Amy') })]
-    expect(ids(sortMembers(list, 'invitedBy', 'asc', null))).toEqual(['C', 'D', 'B', 'A'])
-  })
   it('sorts Last active newest first', () => {
     const list = [m('Old', { lastActive: '2024-01-01 00:00:00' }), m('New', { lastActive: '2025-01-01 00:00:00' }), m('Mid', { lastActive: '2024-06-01 00:00:00' })]
     expect(ids(sortMembers(list, 'lastActive', 'asc', null))).toEqual(['New', 'Mid', 'Old'])
@@ -32,15 +27,16 @@ describe('sortMembers', () => {
     expect(ids(sortMembers(list, 'lastActive', 'asc', null))).toEqual(['New', 'Old', 'Never'])
     expect(ids(sortMembers(list, 'lastActive', 'desc', null))).toEqual(['Old', 'New', 'Never'])
   })
-  it('sorts Status Active, Invite pending, Email bounced, Deactivated', () => {
+  it('sorts only by the four visible columns: a folded column falls back to name order', () => {
     const inviter = { id: 'x', name: 'X', email: 'x@example.com' }
     const list = [
-      m('D', { deactivatedAt: '2024-02-01 00:00:00' }),
-      m('B', { invitedBy: inviter, hasLoggedIn: false, emailBounce: { reason: null } }),
-      m('P', { invitedBy: inviter, hasLoggedIn: false }),
-      m('A'),
+      m('A', { deactivatedAt: '2024-02-01 00:00:00' }),
+      m('B', { invitedBy: inviter, hasLoggedIn: false }),
+      m('C'),
     ]
-    expect(ids(sortMembers(list, 'status', 'asc', null))).toEqual(['A', 'P', 'B', 'D'])
+    // Status and Invited by are no longer sort columns. Were 'status' still one, C (Active) would lead.
+    expect(ids(sortMembers(list, 'status' as never, 'asc', null))).toEqual(['A', 'B', 'C'])
+    expect(ids(sortMembers(list, 'invitedBy' as never, 'asc', null))).toEqual(['A', 'B', 'C'])
   })
   it('sorts Can vote yes first, ties by name', () => {
     const list = [m('B', { canVote: false }), m('Z', { canVote: true }), m('A', { canVote: true })]

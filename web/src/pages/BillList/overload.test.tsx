@@ -244,7 +244,7 @@ describe('the list when the database is overloaded', () => {
 })
 
 describe('the filter menus when the database is overloaded', () => {
-  const subjectButton = () => screen.getAllByRole('button', { name: /^Subject/ }).find(b => !b.textContent?.includes('▲'))!
+  const subjectButton = () => screen.getAllByRole('button', { name: /^Subject/ }).find(b => !b.closest('.bill-list-header-row'))!
 
   it('shows the failed state on a 503 and asks again the next time the menu is opened', async () => {
     net.menuOverloaded = true

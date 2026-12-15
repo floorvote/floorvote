@@ -69,23 +69,58 @@ export function sortDescription(col: SortColumn, posLabel: string, relLabel: str
   )
 }
 
+/** Small muted capitals: the label style of every sortable table header. */
+export const SORT_HEADER_TEXT: React.CSSProperties = {
+  fontSize: fontSize.sm, fontWeight: fontWeight.semibold,
+  letterSpacing: '0.05em', textTransform: 'uppercase',
+}
+
+/** Hover and focus handlers for a sort button, and whether either is on it now. */
+export function useSortReveal() {
+  const [revealed, setRevealed] = useState(false)
+  return {
+    revealed,
+    handlers: {
+      onMouseEnter: () => setRevealed(true), onMouseLeave: () => setRevealed(false),
+      onFocus: () => setRevealed(true), onBlur: () => setRevealed(false),
+    },
+  }
+}
+
+/**
+ * A sort header's one arrow. It hangs off the right of its label and takes no
+ * width, so it sits in the cell's padding. Full strength on the sorted column,
+ * half strength on hover or focus of another, otherwise hidden. Its parent
+ * must be `position: relative` and wrap only the label: a grid cell stretches
+ * the button, which would carry the arrow to the cell's far edge.
+ */
+export function SortArrow({ glyph, active, revealed }: { glyph: '▼' | '▲'; active: boolean; revealed: boolean }) {
+  return (
+    <span aria-hidden="true" style={{
+      position: 'absolute', left: '100%', top: '50%', transform: 'translateY(-50%)', marginLeft: 3,
+      fontSize: fontSize.xs, opacity: active ? 1 : revealed ? 0.5 : 0,
+    }}>{glyph}</span>
+  )
+}
+
 export function SortHeader<C extends string = SortColumn>({
   col, label, current, dir, onSort, naturalDir = 'desc',
 }: { col: C; label: string; current: C; dir: SortDir; onSort: (col: C) => void; naturalDir?: SortDir }) {
   const active = current === col
+  const { revealed, handlers } = useSortReveal()
   return (
     <button
       onClick={() => onSort(col)}
+      {...handlers}
       style={{
         background: 'none', border: 'none', cursor: 'pointer', padding: 0,
-        fontSize: fontSize.sm, fontWeight: fontWeight.semibold, color: active ? color.linkBlue : color.textMuted,
-        letterSpacing: '0.05em', textTransform: 'uppercase', display: 'flex',
-        alignItems: 'center', gap: 3, textAlign: 'left', whiteSpace: 'nowrap',
+        ...SORT_HEADER_TEXT, color: active ? color.linkBlue : color.textMuted,
+        display: 'flex', alignItems: 'center', textAlign: 'left', whiteSpace: 'nowrap',
       }}
     >
-      {label}
-      <span style={{ fontSize: fontSize.xs, opacity: active ? 1 : 0.4 }}>
-        {active ? (dir === naturalDir ? '▼' : '▲') : '▲▼'}
+      <span style={{ position: 'relative' }}>
+        {label}
+        <SortArrow glyph={active && dir !== naturalDir ? '▲' : '▼'} active={active} revealed={revealed} />
       </span>
     </button>
   )

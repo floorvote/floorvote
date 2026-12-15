@@ -15,7 +15,7 @@ export type SortableMember = {
   emailBounce?: { reason: string | null } | null
 }
 
-export type MemberSortColumn = 'name' | 'role' | 'invitedBy' | 'lastActive' | 'status' | 'canVote'
+export type MemberSortColumn = 'name' | 'role' | 'lastActive' | 'canVote'
 /** `asc` is a column's first-click direction, whatever that column's natural order; `desc` reverses it. */
 export type MemberSortDir = 'asc' | 'desc'
 
@@ -32,18 +32,11 @@ export function isPendingInvite(m: Pick<SortableMember, 'invitedBy' | 'hasLogged
 
 const ROLE_RANK = { owner: 0, admin: 1, member: 2 } as const
 
-// Active, Invite pending, Email bounced, Deactivated: the order the Status cell's labels are chosen in.
-function statusRank(m: SortableMember): number {
-  if (m.deactivatedAt) return 3
-  if (isPendingInvite(m)) return m.emailBounce ? 2 : 1
-  return 0
-}
-
 /**
  * The members in table order. `asc` is the column's first-click direction (see
  * the ticket for each), `desc` its reverse. Ties always fall back to display
- * name, A to Z, in either direction. A member with no value in Invited by or
- * Last active sorts last in both directions. `pinSelfId` puts that member on
+ * name, A to Z, in either direction. A member who has never signed in sorts last under
+ * Last active in both directions. `pinSelfId` puts that member on
  * top, but only in the default sort (Role, first-click direction): a caller
  * passes null while a search or filter is active.
  */
@@ -62,12 +55,7 @@ export function sortMembers<T extends SortableMember>(
     switch (col) {
       case 'name': return byName(a, b) * sign
       case 'role': return (ROLE_RANK[a.role] - ROLE_RANK[b.role]) * sign
-      case 'status': return (statusRank(a) - statusRank(b)) * sign
       case 'canVote': return (Number(b.canVote) - Number(a.canVote)) * sign
-      case 'invitedBy': {
-        if (!a.invitedBy || !b.invitedBy) return Number(!a.invitedBy) - Number(!b.invitedBy)
-        return displayName(a.invitedBy).localeCompare(displayName(b.invitedBy)) * sign
-      }
       case 'lastActive': {
         if (!a.hasLoggedIn || !b.hasLoggedIn) return Number(!a.hasLoggedIn) - Number(!b.hasLoggedIn)
         return (feedTsToEpoch(b.lastActive) - feedTsToEpoch(a.lastActive)) * sign

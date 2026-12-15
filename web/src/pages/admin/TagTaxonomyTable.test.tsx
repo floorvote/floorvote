@@ -629,6 +629,27 @@ describe('TagTaxonomyTable — header sort', () => {
     return screen.getByRole('button', { name: /^Tag,/i })
   }
 
+  it('shows one arrow after the label: hidden idle, half strength on hover, full when sorted', async () => {
+    const user = userEvent.setup()
+    render(<Harness initial={[
+      { name: 'Mango', description: '' },
+      { name: 'Apple', description: '' },
+      { name: 'Zoning', description: '' },
+    ]} />)
+    const arrow = () => sortButton().querySelector('[aria-hidden="true"]') as HTMLElement
+    expect(sortButton().textContent).not.toContain('▲▼')
+    expect(arrow().parentElement).toHaveStyle({ position: 'relative' })
+    expect(arrow().parentElement!.textContent).toContain('Tag')
+    expect(arrow()).toHaveStyle({ opacity: '0' })
+    fireEvent.mouseEnter(sortButton())
+    expect(arrow()).toHaveStyle({ opacity: '0.5' })
+    await user.click(sortButton())
+    expect(arrow()).toHaveStyle({ opacity: '1' })
+    expect(arrow().textContent).toBe('▼')
+    await user.click(sortButton())
+    expect(arrow().textContent).toBe('▲')
+  })
+
   it('clicking the Tag header sorts the rows and reports them through the callback', async () => {
     const user = userEvent.setup()
     const onRows = vi.fn()

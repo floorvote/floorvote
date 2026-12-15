@@ -195,12 +195,17 @@ async function expectAtTop(afterCalls: number) {
   expect(Math.min(...rowIndexes())).toBe(0)
 }
 
+// The filter control, not the sort header of the same name: a header's arrow is aria-hidden, so both read "Status".
+function filterButton(name: string | RegExp) {
+  return screen.getAllByRole('button', { name }).find(b => !b.closest('.bill-list-header-row'))!
+}
+
 describe('BillList scroll reset against the real virtualizer', { timeout: 30000 }, () => {
   it('goes back to the top when a filter changes, while the new rows are measured', async () => {
     await openScrolledDown()
     const before = bills().length
 
-    fireEvent.click(screen.getByRole('button', { name: 'Status' }))
+    fireEvent.click(filterButton('Status'))
     const option = (await screen.findAllByText('Passed')).find(el => el.closest('label') !== null)
     fireEvent.click(option!)
 

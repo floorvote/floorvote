@@ -140,9 +140,9 @@ const lazyPending = () => api.pending.filter(p => isLazyFacetsCall(p.path))
 const onlyOf = (path: string) => new URLSearchParams(path.split('?')[1]).get('only')
 const urlSearch = () => screen.getByTestId('loc').textContent ?? ''
 
-/** A filter bar control's trigger, not the table's sort header of the same name (that one carries ▲▼). */
+/** A filter bar control's trigger, not the table's sort header of the same name (that one sits in the header row). */
 function filterButton(label: RegExp): HTMLElement {
-  const found = screen.queryAllByRole('button', { name: label }).find(b => !b.textContent?.includes('▲'))
+  const found = screen.queryAllByRole('button', { name: label }).find(b => !b.closest('.bill-list-header-row'))
   if (!found) throw new Error(`no filter button ${label}`)
   return found
 }
@@ -167,7 +167,7 @@ function openSheet() {
 }
 /** The phone sheet's row for a dimension: the sheet renders after the desktop bar, so its row is the second match. */
 function sheetRow(label: RegExp): HTMLElement | null {
-  const matches = screen.queryAllByRole('button', { name: label }).filter(b => !b.textContent?.includes('▲'))
+  const matches = screen.queryAllByRole('button', { name: label }).filter(b => !b.closest('.bill-list-header-row'))
   return matches.length > 1 ? matches[matches.length - 1] : null
 }
 
@@ -431,7 +431,7 @@ describe('when the filter changes', () => {
     hover(subjectButton())
     await waitFor(() => expect(lazyCalls()).toHaveLength(1))
     await act(async () => {})
-    const sortHeader = screen.getAllByRole('button').find(b => b.textContent?.includes('▲') && /Status/.test(b.textContent))!
+    const sortHeader = screen.getAllByRole('button', { name: 'Status' }).find(b => b.closest('.bill-list-header-row'))!
     fireEvent.click(sortHeader)
     await waitFor(() => expect(urlSearch()).toContain('sort='))
     await act(async () => {})

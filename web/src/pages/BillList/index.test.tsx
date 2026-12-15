@@ -377,6 +377,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+// The filter control, not the sort header of the same name: a header's arrow is aria-hidden, so both read "Status".
+function filterButton(name: string | RegExp) {
+  return screen.getAllByRole('button', { name }).find(b => !b.closest('.bill-list-header-row'))!
+}
+
 describe('BillList vote failure rollback', () => {
   it('rolls back the optimistic vote when the vote request fails', async () => {
     voteReject.value = true
@@ -637,9 +642,8 @@ describe('BillList page', () => {
 
     // Open the Status filter dropdown and pick "Passed" (LegiScan code 4),
     // which only the training bill has.
-    // The filter dropdown button's accessible name is exactly "Status"
-    // (the sortable column header is "Status ▲▼", so an exact match disambiguates).
-    fireEvent.click(screen.getByRole('button', { name: 'Status' }))
+    // The filter dropdown button, not the sortable column header of the same name.
+    fireEvent.click(filterButton('Status'))
     // "Passed" also appears on a row's status chip, so pick the dropdown option
     // specifically: the one rendered inside a <label> (checkbox row).
     const passedOption = (await screen.findAllByText('Passed'))
@@ -705,7 +709,7 @@ describe('BillList list-fetch failure', () => {
     // The search box (part of the toolbar) is still present and usable.
     expect(screen.getByPlaceholderText('Search…')).toBeInTheDocument()
     // Filter dropdowns (part of the toolbar) are still present and clickable.
-    expect(screen.getByRole('button', { name: 'Status' })).toBeInTheDocument()
+    expect(filterButton('Status')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Subject' })).toBeInTheDocument()
   })
 })
@@ -2318,7 +2322,7 @@ describe('BillList returns to the opened bill', { timeout: 20000 }, () => {
     render(<BillList />, { wrapper: MainWrapper })
     await screen.findByText('Early Voting Centers') // the cached page; the restore waits for the fresh one
     await act(async () => { await new Promise(r => setTimeout(r, 30)) })
-    fireEvent.click(screen.getByRole('button', { name: 'Status' }))
+    fireEvent.click(filterButton('Status'))
     const passed = (await screen.findAllByText('Passed')).find(el => el.closest('label') !== null)
     fireEvent.click(passed!)
     await act(async () => { release() })
@@ -2338,7 +2342,7 @@ describe('BillList returns to the opened bill', { timeout: 20000 }, () => {
 
     // The next list to load, for other filters, is not the one the user left.
     billsListError.value = null
-    fireEvent.click(screen.getByRole('button', { name: 'Status' }))
+    fireEvent.click(filterButton('Status'))
     const passed = (await screen.findAllByText('Passed')).find(el => el.closest('label') !== null)
     fireEvent.click(passed!)
     await waitFor(() => expect(apiCalls.some(c => c.startsWith('/bills?') && c.includes('status=4'))).toBe(true), WAIT)
@@ -2472,7 +2476,7 @@ describe('BillList scrolls to the top when the list changes', { timeout: 20000 }
     await screen.findByText('Row title 0')
     mainEl().scrollTop = 600
 
-    fireEvent.click(screen.getByRole('button', { name: 'Status' }))
+    fireEvent.click(filterButton('Status'))
     const option = (await screen.findAllByText('Passed')).find(el => el.closest('label') !== null)
     fireEvent.click(option!)
 
@@ -2522,7 +2526,7 @@ describe('BillList scrolls to the top when the list changes', { timeout: 20000 }
     await screen.findByText('Row title 0')
     const writes = watchScrollWrites()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Status' }))
+    fireEvent.click(filterButton('Status'))
     const option = (await screen.findAllByText('Passed')).find(el => el.closest('label') !== null)
     fireEvent.click(option!)
     await waitFor(() => expect(apiCalls.some(c => c.startsWith('/bills?') && c.includes('status=4'))).toBe(true), WAIT)
@@ -2581,7 +2585,7 @@ describe('BillList scrolls to the top when the list changes', { timeout: 20000 }
     await settle()
     mainEl().scrollTop = 600
 
-    fireEvent.click(screen.getByRole('button', { name: 'Status' }))
+    fireEvent.click(filterButton('Status'))
     const option = (await screen.findAllByText('Passed')).find(el => el.closest('label') !== null)
     fireEvent.click(option!)
 

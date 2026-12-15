@@ -241,11 +241,16 @@ const ALWAYS_VISIBLE_OPTION_KEYS = FILTER_DIMENSIONS
   .filter(d => d.key !== 'state' && d.key !== 'newMatches' && d.key !== 'myBills' && d.key !== 'unvoted' && d.key !== 'drafts')
   .map(d => d.key)
 
+// The filter control, not the sort header of the same name: a header's arrow is aria-hidden, so both read "Status".
+function filterButton(name: string | RegExp) {
+  return screen.getAllByRole('button', { name }).find(b => !b.closest('.bill-list-header-row'))!
+}
+
 describe('filter dimension parity — registry-driven visibility and labels', () => {
   it('every always-visible dimension label rendered by BOTH surfaces comes from the registry', async () => {
     await renderDesktop({ isAdmin: false, states: ['RI'] })
     for (const key of ALWAYS_VISIBLE_OPTION_KEYS) {
-      expect(screen.getByRole('button', { name: filterDimensionLabel(key) })).toBeInTheDocument()
+      expect(filterButton(filterDimensionLabel(key))).toBeInTheDocument()
     }
     // My bills and Not yet voted (toggles) are always visible too, just not
     // via FilterDropdown.
@@ -655,38 +660,38 @@ describe('Status grouped by Stage — where Stage was offered', () => {
   it('has no Stage control on either surface when LegiScan owns every state, and the Status list stays flat', async () => {
     await renderConfiguredDesktop(['legiscan'])
     expect(screen.queryByRole('button', { name: stageName })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: statusName }))
+    fireEvent.click(filterButton(statusName))
     expect(screen.getByRole('checkbox', { name: /^2|Engrossed/ })).toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: /^Enacted/ })).toBeNull()
     cleanup()
     renderConfiguredMobile(['legiscan'])
     expect(screen.queryByRole('button', { name: stageName })).toBeNull()
-    expect(screen.getByRole('button', { name: statusName })).toBeInTheDocument()
+    expect(filterButton(statusName)).toBeInTheDocument()
   })
 
   it('shows one grouped Status control, and no separate Stage control, when any covered state is on another provider', async () => {
     await renderConfiguredDesktop(['legiscan', 'mga'])
     expect(screen.queryByRole('button', { name: stageName })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: statusName }))
+    fireEvent.click(filterButton(statusName))
     expect(screen.getByRole('checkbox', { name: /^Enacted/ })).toHaveAttribute('aria-checked', 'false')
     cleanup()
     renderConfiguredMobile(['legiscan', 'mga'])
     expect(screen.queryByRole('button', { name: stageName })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: statusName }))
+    fireEvent.click(filterButton(statusName))
     expect(screen.getByRole('checkbox', { name: /^Enacted/ })).toHaveAttribute('aria-checked', 'false')
   })
 
   it('groups Status on the demo-shaped credits, LegiScan plus GovInfo (#1100)', async () => {
     await renderConfiguredDesktop(['legiscan', 'govinfo'])
     expect(screen.queryByRole('button', { name: stageName })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: statusName }))
+    fireEvent.click(filterButton(statusName))
     expect(screen.getByRole('checkbox', { name: /^Enacted/ })).toBeInTheDocument()
   })
 
   it('groups Status until config names the providers, as Stage was shown before central had answered', async () => {
     await renderConfiguredDesktop(undefined)
     expect(screen.queryByRole('button', { name: stageName })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: statusName }))
+    fireEvent.click(filterButton(statusName))
     expect(screen.getByRole('checkbox', { name: /^Enacted/ })).toBeInTheDocument()
   })
 
@@ -698,34 +703,34 @@ describe('Status grouped by Stage — where Stage was offered', () => {
     fireEvent.click(within(chip.closest('span')!).getByRole('button', { name: '×' }))
     await waitFor(() => expect(screen.queryByText('Stage: Enacted')).toBeNull())
     // With the stage gone, LegiScan's Status list is flat again.
-    expect(screen.getByRole('button', { name: statusName })).toBeInTheDocument()
+    expect(filterButton(statusName)).toBeInTheDocument()
     cleanup()
     renderConfiguredMobile(['legiscan'], ['enacted'])
-    fireEvent.click(screen.getByRole('button', { name: statusName }))
+    fireEvent.click(filterButton(statusName))
     expect(screen.getByRole('checkbox', { name: /^Enacted/ })).toHaveAttribute('aria-checked', 'true')
   })
 
   it('says "Filter by current legislative status" on hover of the grouped Status control, and nothing longer', async () => {
     await renderConfiguredDesktop(['legiscan', 'mga'])
-    fireEvent.pointerEnter(screen.getByRole('button', { name: statusName }), { pointerType: 'mouse' })
+    fireEvent.pointerEnter(filterButton(statusName), { pointerType: 'mouse' })
     expect(await screen.findByText('Filter by current legislative status')).toBeInTheDocument()
     expect(screen.queryByText(/grouped by common stage/)).toBeNull()
   })
 
   it('says the same on hover of the flat Status control', async () => {
     await renderConfiguredDesktop(['legiscan'])
-    fireEvent.pointerEnter(screen.getByRole('button', { name: statusName }), { pointerType: 'mouse' })
+    fireEvent.pointerEnter(filterButton(statusName), { pointerType: 'mouse' })
     expect(await screen.findByText('Filter by current legislative status')).toBeInTheDocument()
   })
 
   it('stays on the two separate dropdowns, with no error, when the API sends no statusGroups', async () => {
     await renderConfiguredDesktop(['legiscan', 'mga'], undefined, null)
     expect(screen.getByRole('button', { name: stageName })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: statusName })).toBeInTheDocument()
+    expect(filterButton(statusName)).toBeInTheDocument()
     cleanup()
     renderConfiguredMobile(['legiscan', 'mga'], [], null)
     expect(screen.getByRole('button', { name: stageName })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: statusName })).toBeInTheDocument()
+    expect(filterButton(statusName)).toBeInTheDocument()
   })
 
   it('draws the Stage chip of an older API\'s two dropdowns in the one Status chip group', async () => {
