@@ -34,9 +34,17 @@ export function cookieFrom(res: Response, name: string): string | null {
   return null
 }
 
-/** Start a handoff. Returns the state the instance put in its cookie. */
-export async function startHandoff(bindings: object = env): Promise<{ res: Response; state: string | null }> {
-  const res = await app.request('/api/auth/operator/start', {}, bindings)
+/**
+ * Start a handoff, as a click on the instance's own sign-in page does (on the
+ * instance's host, `Sec-Fetch-Site: same-origin`) unless `headers` says
+ * otherwise. Returns the state the instance put in its cookie.
+ */
+export async function startHandoff(
+  bindings: object = env,
+  headers: Record<string, string> = { 'Sec-Fetch-Site': 'same-origin' },
+  url = `${instanceOrigin(bindings as { APP_URL?: string })}/api/auth/operator/start`,
+): Promise<{ res: Response; state: string | null }> {
+  const res = await app.request(url, { headers }, bindings)
   return { res, state: cookieFrom(res, 'operator_state') }
 }
 

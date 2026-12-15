@@ -308,9 +308,12 @@ describe('an operator session after the list stops naming the address', () => {
   })
 })
 
-describe('a member who is also listed, signed in by emailed link', () => {
+describe('an invited member who is also listed, signed in by emailed link', () => {
+  // An admin nobody invited is taken for an account the earlier operator
+  // sign-in created and flagged by the backfill, so it is not this case.
   it('keeps working after the list stops naming them', async () => {
-    const id = await seedUser({ email: SUPER, role: 'admin' })
+    const owner = await seedUser({ role: 'owner' })
+    const id = await seedUser({ email: SUPER, role: 'admin', invitedBy: owner })
     const cookie = `session=${await seedSession(id)}`
     expect((await app.request('/api/bills', { headers: { Cookie: cookie } }, asEnv([SUPER]))).status).toBe(200)
     delist()

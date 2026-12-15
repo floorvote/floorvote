@@ -101,7 +101,9 @@ export default function Overview() {
       cell: r => {
         const site = siteHref(r.tenant.url)
         if (!site) return '—'
-        return <a href={site.href} target="_blank" rel="noopener noreferrer" aria-label={`${r.tenant.name} site`}>{site.host}</a>
+        // The instance starts an operator sign-in from another site only when the
+        // Referer's origin is this dashboard's, so the link sends its origin.
+        return <a href={site.href} target="_blank" rel="noopener" referrerPolicy="strict-origin-when-cross-origin" aria-label={`${r.tenant.name} site`}>{site.host}</a>
       },
     },
     { key: 'members', header: 'Members', cell: r => r.members.toLocaleString() },

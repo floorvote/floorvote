@@ -73,21 +73,21 @@ exports[`demo reset golden snapshot > matches the recorded snapshot, identically
 {"key":"state_coverage","value":"[\\"MI\\",\\"WI\\",\\"IL\\",\\"IN\\",\\"US\\"]"}
 {"key":"tag_taxonomy","value":"[{\\"name\\":\\"Drinking Water\\",\\"description\\":\\"Tap water safety, testing, and treatment standards.\\"},{\\"name\\":\\"Lead Service Lines\\",\\"description\\":\\"Replacing lead pipes and funding the work.\\"},{\\"name\\":\\"PFAS & Contaminants\\",\\"description\\":\\"PFAS and other persistent chemical contamination.\\"},{\\"name\\":\\"Beaches & Shoreline\\",\\"description\\":\\"Beach water quality, closures, access, and erosion.\\"},{\\"name\\":\\"Septic & Wastewater\\",\\"description\\":\\"Septic systems, sewers, and wastewater treatment.\\"},{\\"name\\":\\"Invasive Species\\",\\"description\\":\\"Aquatic invasive species prevention and control.\\"},{\\"name\\":\\"Water Withdrawal\\",\\"description\\":\\"Withdrawals, diversions, and groundwater protection.\\"},{\\"name\\":\\"Great Lakes\\",\\"description\\":\\"Basin-wide restoration, funding, and shoreline programs.\\"}]"}
 ### user_sessions (15)
-{"id":"demo-sess-demo-user","user_id":"demo-user","token_hash":"demo-token-demo-user","expires_at":"<d+30>","last_active":"<d+0>","superadmin":0}
-{"id":"demo-sess-lm-user-comms","user_id":"lm-user-comms","token_hash":"demo-token-lm-user-comms","expires_at":"<d+30>","last_active":"<d-6>","superadmin":0}
-{"id":"demo-sess-lm-user-data","user_id":"lm-user-data","token_hash":"demo-token-lm-user-data","expires_at":"<d+30>","last_active":"<d-20>","superadmin":0}
-{"id":"demo-sess-lm-user-dep","user_id":"lm-user-dep","token_hash":"demo-token-lm-user-dep","expires_at":"<d+30>","last_active":"<d-1>","superadmin":0}
-{"id":"demo-sess-lm-user-ed","user_id":"lm-user-ed","token_hash":"demo-token-lm-user-ed","expires_at":"<d+30>","last_active":"<d+0>","superadmin":0}
-{"id":"demo-sess-lm-user-fed","user_id":"lm-user-fed","token_hash":"demo-token-lm-user-fed","expires_at":"<d+30>","last_active":"<d-4>","superadmin":0}
-{"id":"demo-sess-lm-user-gc","user_id":"lm-user-gc","token_hash":"demo-token-lm-user-gc","expires_at":"<d+30>","last_active":"<d-7>","superadmin":0}
-{"id":"demo-sess-lm-user-gov","user_id":"lm-user-gov","token_hash":"demo-token-lm-user-gov","expires_at":"<d+30>","last_active":"<d-3>","superadmin":0}
-{"id":"demo-sess-lm-user-grants","user_id":"lm-user-grants","token_hash":"demo-token-lm-user-grants","expires_at":"<d+30>","last_active":"<d-10>","superadmin":0}
-{"id":"demo-sess-lm-user-la1","user_id":"lm-user-la1","token_hash":"demo-token-lm-user-la1","expires_at":"<d+30>","last_active":"<d-1>","superadmin":0}
-{"id":"demo-sess-lm-user-la2","user_id":"lm-user-la2","token_hash":"demo-token-lm-user-la2","expires_at":"<d+30>","last_active":"<d-2>","superadmin":0}
-{"id":"demo-sess-lm-user-out","user_id":"lm-user-out","token_hash":"demo-token-lm-user-out","expires_at":"<d+30>","last_active":"<d-28>","superadmin":0}
-{"id":"demo-sess-lm-user-prog","user_id":"lm-user-prog","token_hash":"demo-token-lm-user-prog","expires_at":"<d+30>","last_active":"<d-14>","superadmin":0}
-{"id":"demo-sess-lm-user-res","user_id":"lm-user-res","token_hash":"demo-token-lm-user-res","expires_at":"<d+30>","last_active":"<d-5>","superadmin":0}
-{"id":"demo-sess-lm-user-wq","user_id":"lm-user-wq","token_hash":"demo-token-lm-user-wq","expires_at":"<d+30>","last_active":"<d-2>","superadmin":0}
+{"id":"demo-sess-demo-user","user_id":"demo-user","token_hash":"demo-token-demo-user","expires_at":"<d+30>","last_active":"<d+0>","superadmin":0,"created_at":null}
+{"id":"demo-sess-lm-user-comms","user_id":"lm-user-comms","token_hash":"demo-token-lm-user-comms","expires_at":"<d+30>","last_active":"<d-6>","superadmin":0,"created_at":null}
+{"id":"demo-sess-lm-user-data","user_id":"lm-user-data","token_hash":"demo-token-lm-user-data","expires_at":"<d+30>","last_active":"<d-20>","superadmin":0,"created_at":null}
+{"id":"demo-sess-lm-user-dep","user_id":"lm-user-dep","token_hash":"demo-token-lm-user-dep","expires_at":"<d+30>","last_active":"<d-1>","superadmin":0,"created_at":null}
+{"id":"demo-sess-lm-user-ed","user_id":"lm-user-ed","token_hash":"demo-token-lm-user-ed","expires_at":"<d+30>","last_active":"<d+0>","superadmin":0,"created_at":null}
+{"id":"demo-sess-lm-user-fed","user_id":"lm-user-fed","token_hash":"demo-token-lm-user-fed","expires_at":"<d+30>","last_active":"<d-4>","superadmin":0,"created_at":null}
+{"id":"demo-sess-lm-user-gc","user_id":"lm-user-gc","token_hash":"demo-token-lm-user-gc","expires_at":"<d+30>","last_active":"<d-7>","superadmin":0,"created_at":null}
+{"id":"demo-sess-lm-user-gov","user_id":"lm-user-gov","token_hash":"demo-token-lm-user-gov","expires_at":"<d+30>","last_active":"<d-3>","superadmin":0,"created_at":null}
+{"id":"demo-sess-lm-user-grants","user_id":"lm-user-grants","token_hash":"demo-token-lm-user-grants","expires_at":"<d+30>","last_active":"<d-10>","superadmin":0,"created_at":null}
+{"id":"demo-sess-lm-user-la1","user_id":"lm-user-la1","token_hash":"demo-token-lm-user-la1","expires_at":"<d+30>","last_active":"<d-1>","superadmin":0,"created_at":null}
+{"id":"demo-sess-lm-user-la2","user_id":"lm-user-la2","token_hash":"demo-token-lm-user-la2","expires_at":"<d+30>","last_active":"<d-2>","superadmin":0,"created_at":null}
+{"id":"demo-sess-lm-user-out","user_id":"lm-user-out","token_hash":"demo-token-lm-user-out","expires_at":"<d+30>","last_active":"<d-28>","superadmin":0,"created_at":null}
+{"id":"demo-sess-lm-user-prog","user_id":"lm-user-prog","token_hash":"demo-token-lm-user-prog","expires_at":"<d+30>","last_active":"<d-14>","superadmin":0,"created_at":null}
+{"id":"demo-sess-lm-user-res","user_id":"lm-user-res","token_hash":"demo-token-lm-user-res","expires_at":"<d+30>","last_active":"<d-5>","superadmin":0,"created_at":null}
+{"id":"demo-sess-lm-user-wq","user_id":"lm-user-wq","token_hash":"demo-token-lm-user-wq","expires_at":"<d+30>","last_active":"<d-2>","superadmin":0,"created_at":null}
 ### magic_links (15)
 {"id":"demo-ml-demo-user","user_id":"demo-user","token_hash":"demo-mltoken-demo-user","expires_at":"<d+30>","used_at":"<d+0>"}
 {"id":"demo-ml-lm-user-comms","user_id":"lm-user-comms","token_hash":"demo-mltoken-lm-user-comms","expires_at":"<d+30>","used_at":"<d-6>"}

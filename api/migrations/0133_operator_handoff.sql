@@ -14,6 +14,12 @@
 ALTER TABLE users ADD COLUMN superadmin_provisioned INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE user_sessions ADD COLUMN superadmin INTEGER NOT NULL DEFAULT 0;
 
+-- When the session began. A column added later cannot default to the current
+-- time, so sessions from before this are NULL and the Worker stamps each new one.
+-- A sign-out everywhere from central ends any re-checked session that began
+-- before its cutoff, a NULL one included.
+ALTER TABLE user_sessions ADD COLUMN created_at TEXT;
+
 -- The earlier operator sign-in made sessions only for admins nobody invited, and
 -- nothing re-checked them. Mark every existing session in that group as an
 -- operator session so the per-request check applies to it too. A listed

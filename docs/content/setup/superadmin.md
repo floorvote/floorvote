@@ -38,9 +38,20 @@ The dashboard session is for the dashboard only. A superadmin signs in to each i
 - From the dashboard, by following an instance's link in the **Site** column on the Overview page.
 - From the instance's own sign-in page, with its **Operator sign-in** link. The instance shows that link only when it has `SUPERADMIN_JWT_PUBLIC_KEY` and knows the dashboard's address.
 
-Either way, the browser goes from the instance to the dashboard and back. If the browser has no dashboard session, the dashboard asks the superadmin to sign in first. Otherwise central checks that the instance is one registered with it, and sends the browser back with a short-lived token, signed with central's private key, that only that instance accepts and only in that browser. The instance checks the token with the public key and starts an operator session, which lasts and renews like a member's. The instance checks `SUPERADMIN_EMAILS` (through central) on every request in that session, so taking an address off the list signs that person out of every instance within minutes, as well as out of the dashboard.
+Either way, the browser goes from the instance to the dashboard and back. If the browser has no dashboard session, the dashboard asks the superadmin to sign in first. Otherwise central checks that the instance is one registered with it, and sends the browser back with a short-lived token, signed with central's private key, that only that instance accepts and only in that browser. The instance checks the token with the public key and starts an operator session, which lasts and renews like a member's.
 
-To end someone's dashboard sessions without taking them off the list, for example after a lost laptop, call central with the admin secret:
+Following a **Site** link from the dashboard works only when the browser tells the instance which site the click came from (the `Referer` header). Browsers do this by default. If an operator sign-in from the dashboard lands on the instance's sign-in page instead, check for a browser setting or extension that strips it, or use the instance's own **Operator sign-in** link, which doesn't depend on it.
+
+#### How quickly a change reaches the instances
+
+Each instance keeps a copy of the superadmin list, which it fetches from central at most every 5 minutes, and checks it on every request in an operator session. So:
+
+- **Taking an address off `SUPERADMIN_EMAILS`** signs that person out of the dashboard at once, and out of every instance within 5 minutes.
+- **If an instance can't reach central,** it keeps using its last copy of the list for up to 6 hours. After that it refuses operator sessions until it reaches central again, rather than trusting a list it can't check. Members' ordinary sessions are not affected.
+
+#### Signing someone out everywhere
+
+If a superadmin loses a laptop or phone, sign them out everywhere by calling central with the admin secret:
 
 ```bash
 curl -X POST https://<your-central>/api/admin/superadmin/revoke \
@@ -48,7 +59,11 @@ curl -X POST https://<your-central>/api/admin/superadmin/revoke \
   -d '{"email": "person@example.org"}'
 ```
 
-This ends their dashboard sessions only. To sign them out of every instance too, take their address off `SUPERADMIN_EMAILS` (and add it back later if they should keep access). They can then sign in again only by a new emailed link.
+This ends their dashboard sessions at once, and, within 5 minutes, every operator session they have on any instance. They stay on the list and can sign in again the usual way, starting with a new emailed link to the dashboard.
+
+#### Accounts that come from the list
+
+The first time a superadmin signs in to an instance as an operator, the instance creates an admin account for them if it has none. Such an account exists only because the address is on the list, and stays tied to it: once the address is off the list, the account can't be used to sign in at all, neither through the dashboard nor with an emailed link from the instance's own sign-in page. If that person should keep using the instance, for example a staff member moving to a team, an owner or admin of the instance can take them on as an ordinary member from its **Members** page. From then on the account works like any other member's.
 
 ### Superadmin profile
 

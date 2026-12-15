@@ -464,7 +464,7 @@ adminApiRouter.patch('/members/:id', async (c) => {
 
   const db = getDb(c.env.DB)
   const target = await db
-    .select({ id: users.id, role: users.role, deactivatedAt: users.deactivatedAt })
+    .select({ id: users.id, role: users.role, deactivatedAt: users.deactivatedAt, superadminProvisioned: users.superadminProvisioned })
     .from(users)
     .where(eq(users.id, targetId))
     .get()
@@ -491,6 +491,15 @@ adminApiRouter.patch('/members/:id', async (c) => {
       }
     }
     updates.role = body.role
+    // A role change by one of this instance's own owners or admins takes a
+    // superadmin-provisioned account in as an ordinary member: it stops being
+    // re-checked against central's list, and the actor becomes its inviter. Not
+    // through an operator session, and not on one's own row, so an operator can't
+    // make an account the instance's own.
+    if (target.superadminProvisioned === 1 && !isSelf && !currentUser.operatorSession) {
+      updates.superadminProvisioned = 0
+      updates.invitedBy = currentUser.id
+    }
   }
   // Changing an owner's active status is owner-only, and the last active owner
   // cannot be deactivated (mirrors the demote guard above; the client already

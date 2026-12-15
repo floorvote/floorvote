@@ -9,6 +9,7 @@ import { secretsMatch } from '../lib/auth'
 import { isSuperadminEmail } from '../lib/superadminIssuer'
 import { getSuperadminProfile } from '../lib/superadminProfile'
 import { deleteAdminSessionsFor } from '../lib/adminAuth'
+import { setSetting } from '../lib/settings'
 import { runSync } from '../cron/sync'
 import { importProviderMeasures, isSnapshotProvider, runSnapshotSync } from '../cron/sync-snapshots'
 import { runBodyEventJob } from '../cron/body-events'
@@ -231,6 +232,10 @@ adminRoutes.get('/superadmin/check', (c) => {
   return c.json({ isSuperadmin: isSuperadminEmail(c.env, email) })
 })
 
+// settings key prefix for a sign-out cutoff; the rest of the key is the
+// address's SHA-256 hex, the value epoch seconds.
+const NOT_BEFORE_PREFIX = 'superadmin_not_before:'
+
 // SHA-256 hashes of the superadmin allowlist so a tenant can cache them and test
 // membership LOCALLY (finding D3) instead of an RPC to `check` per magic-link
 // request — a flood of random unknown emails otherwise amplifies into one
@@ -243,7 +248,22 @@ adminRoutes.get('/superadmin/emails', async (c) => {
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean)
   const hashes = await Promise.all(emails.map(sha256Hex))
-  return c.json({ hashes })
+  // Sign-out cutoffs (see /superadmin/revoke), keyed by the same hash, for
+  // addresses still on the list. An instance ends any operator session for that
+  // address started before the cutoff. Older instances read only `hashes`.
+  const listed = new Set(hashes)
+  const rows = await drizzle(c.env.DB, { schema })
+    .select({ key: schema.settings.key, value: schema.settings.value })
+    .from(schema.settings)
+    .where(like(schema.settings.key, `${NOT_BEFORE_PREFIX}%`))
+    .all()
+  const notBefore: Record<string, number> = {}
+  for (const r of rows) {
+    const hash = r.key.slice(NOT_BEFORE_PREFIX.length)
+    const at = Number(r.value)
+    if (listed.has(hash) && Number.isFinite(at)) notBefore[hash] = at
+  }
+  return c.json({ hashes, notBefore })
 })
 
 // One superadmin's profile, for an instance refreshing its copy when that person
@@ -268,9 +288,12 @@ async function sha256Hex(s: string): Promise<string> {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-// Operator-only (NOT on the tenant surface allowlist): end every dashboard
-// session for `{ email }`, signing that person out of the dashboard at once.
-// Taking the address off SUPERADMIN_EMAILS does the same for good.
+// Operator-only (NOT on the tenant surface allowlist): sign `{ email }` out
+// everywhere. Ends every dashboard session for the address at once, and records
+// a cutoff (now) that /superadmin/emails hands to instances, which end that
+// person's operator sessions started before it at their next list refresh.
+// They can sign in again normally afterwards. Taking the address off
+// SUPERADMIN_EMAILS ends their access for good.
 //
 // Central accepts no token as proof of anything, and an operator sign-in token
 // lives a minute and works once, at one instance, so there is nothing to revoke
@@ -281,8 +304,11 @@ adminRoutes.post('/superadmin/revoke', async (c) => {
     .catch(() => ({} as { email?: unknown; jti?: unknown; token?: unknown }))
   const email = typeof body.email === 'string' ? body.email.toLowerCase().trim() : ''
   if (email) {
-    const sessionsEnded = await deleteAdminSessionsFor(drizzle(c.env.DB, { schema }), email)
-    return c.json({ ok: true, email, sessionsEnded })
+    const db = drizzle(c.env.DB, { schema })
+    const sessionsEnded = await deleteAdminSessionsFor(db, email)
+    const notBefore = Math.floor(Date.now() / 1000)
+    await setSetting(db, NOT_BEFORE_PREFIX + (await sha256Hex(email)), String(notBefore))
+    return c.json({ ok: true, email, sessionsEnded, notBefore })
   }
   if (typeof body.jti === 'string' || typeof body.token === 'string') return c.json({ ok: true })
   return c.json({ error: 'email required' }, 400)

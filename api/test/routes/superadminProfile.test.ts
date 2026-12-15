@@ -182,8 +182,9 @@ describe('the Profile page data for a superadmin', () => {
 })
 
 describe('PATCH /users/me for a superadmin', () => {
+  // An invited member who is also listed (see termsGate.test.ts for why invited).
   async function superCookie() {
-    const id = await seedUser({ email: SUPER, role: 'admin', name: 'Ada', title: 'Operator support' })
+    const id = await seedUser({ email: SUPER, role: 'admin', name: 'Ada', title: 'Operator support', invitedBy: await seedUser({ role: 'owner' }) })
     return `session=${await seedSession(id)}`
   }
 

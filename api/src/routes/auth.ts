@@ -15,7 +15,7 @@ import { rememberInstance, forgetInstance } from '../lib/instanceHint'
 import { verifySuperadminJwt } from '../../../shared/superadminJwt'
 import { isSuperadminEmailViaCentral, superadminEmailStatus } from '../lib/superadminCentral'
 import { applyTokenProfile, refreshProfileFromCentral } from '../lib/superadminProfile'
-import { operatorSessionCheck } from '../lib/superadminRequest'
+import { sessionListCheck } from '../lib/superadminRequest'
 import { readCentralDashboardUrl } from '../lib/bodyEvents'
 import { checkRateLimit } from '../../../shared/rateLimit'
 import { verifyTurnstile } from '../../../shared/turnstile'
@@ -53,6 +53,7 @@ async function startSession(c: Context<AppEnv>, db: ReturnType<typeof getDb>, us
     tokenHash: await hashToken(sessionToken),
     expiresAt: expiryDb(SESSION_DURATION_MS),
     superadmin: opts.superadmin ? 1 : 0,
+    createdAt: sql`datetime('now')`,
   })
   setCookie(c, 'session', sessionToken, {
     httpOnly: true,
@@ -79,6 +80,24 @@ async function provisionedAccountMaySignIn(env: AppEnv['Bindings'], user: { emai
 async function operatorHandoffBase(env: AppEnv['Bindings'], db: ReturnType<typeof getDb>): Promise<string | null> {
   if (!env.SUPERADMIN_JWT_PUBLIC_KEY) return null
   return readCentralDashboardUrl(db)
+}
+
+/**
+ * Whether a request to start a handoff came from this instance, the dashboard,
+ * or the browser itself (typed, bookmarked), never from another site: another
+ * site could otherwise start a handoff in a superadmin's browser and send it
+ * through the dashboard. `Sec-Fetch-Site` of same-origin or none passes. Any
+ * other value, or none (an older browser), passes only on a Referer whose origin
+ * is one of `allowedOrigins`.
+ */
+function startedHere(secFetchSite: string | undefined, referer: string | undefined, allowedOrigins: string[]): boolean {
+  if (secFetchSite === 'same-origin' || secFetchSite === 'none') return true
+  if (!referer) return false
+  try {
+    return allowedOrigins.includes(new URL(referer).origin)
+  } catch {
+    return false
+  }
 }
 
 // The handoff's nonce lives in this cookie between /operator/start and the
@@ -423,12 +442,23 @@ authRoutes.post('/email-change/not-me', async (c) => {
 // carries operator authority and is re-checked against the list on every
 // request (requireAuth, GET /auth/me). Every refusal goes to the sign-in page.
 authRoutes.get('/operator/start', async (c) => {
+  // The handoff cookie is host-only, so it must be set on APP_URL's host, the one
+  // central sends the browser back to. Anything else goes there first. The
+  // browser keeps the Referer across the redirect, so a dashboard click still
+  // passes the check below on arrival.
+  const appOrigin = new URL(c.env.APP_URL).origin
+  const here = new URL(c.req.url)
+  if (here.host !== new URL(c.env.APP_URL).host) return c.redirect(`${appOrigin}${here.pathname}`, 302)
+
   const ip = c.req.header('CF-Connecting-IP') || 'unknown'
   if (!(await checkRateLimit(c.env.LOGIN_RATE_LIMITER, `operator-start:${ip}`))) {
     return c.json({ error: 'Too many requests. Please wait a moment and try again.' }, 429)
   }
   const base = await operatorHandoffBase(c.env, getDb(c.env.DB))
   if (!base) return c.redirect(`${c.env.APP_URL}/login`, 302)
+  if (!startedHere(c.req.header('Sec-Fetch-Site'), c.req.header('Referer'), [appOrigin, new URL(base).origin])) {
+    return c.redirect(`${c.env.APP_URL}/login`, 302)
+  }
 
   const state = await generateToken()
   setCookie(c, OPERATOR_STATE_COOKIE, state, {
@@ -466,6 +496,8 @@ authRoutes.get('/operator/callback', async (c) => {
   let user = await findMemberByAddress(db, payload.email)
   if (!user) {
     const id = crypto.randomUUID()
+    // A double navigation can run two first callbacks at once: the second insert
+    // does nothing and both read back the one row.
     await db.insert(users).values({
       id,
       email: normalizeMemberAddress(payload.email),
@@ -473,8 +505,8 @@ authRoutes.get('/operator/callback', async (c) => {
       role: 'admin',
       superadminProvisioned: 1,
       emailDigestWeeklyDay: await digestDayForNewPeople(db),
-    })
-    user = await db.select().from(users).where(eq(users.id, id)).get()
+    }).onConflictDoNothing()
+    user = await findMemberByAddress(db, payload.email)
     if (!user) return refuse()
   } else if (user.role === 'admin' && user.invitedBy === null && user.superadminProvisioned === 0) {
     // An account the earlier operator sign-in created: an admin nobody invited.
@@ -504,7 +536,9 @@ authRoutes.get('/me', async (c) => {
       sessionId: userSessions.id,
       sessionExpiry: userSessions.expiresAt,
       superadmin: userSessions.superadmin,
+      createdAt: userSessions.createdAt,
       userId: users.id,
+      superadminProvisioned: users.superadminProvisioned,
       email: users.email,
       name: users.name,
       role: users.role,
@@ -531,11 +565,10 @@ authRoutes.get('/me', async (c) => {
     return c.json({ error: 'Session expired' }, 401)
   }
 
-  // The same re-check requireAuth makes: an operator session lasts only while
-  // central lists its address.
-  const operatorCheck = await operatorSessionCheck(c.env, sessionWithUser, sessionWithUser.email)
-  if (operatorCheck === 'end') await db.delete(userSessions).where(eq(userSessions.id, sessionWithUser.sessionId))
-  if (operatorCheck !== 'ok') return c.json({ error: 'Not authenticated' }, 401)
+  // The same re-check requireAuth makes (sessionListCheck).
+  const listCheck = await sessionListCheck(c.env, sessionWithUser, sessionWithUser)
+  if (listCheck === 'end') await db.delete(userSessions).where(eq(userSessions.id, sessionWithUser.sessionId))
+  if (listCheck !== 'ok') return c.json({ error: 'Not authenticated' }, 401)
 
   const newExpiryInstant = new Date(Date.now() + SESSION_DURATION_MS)
   await db

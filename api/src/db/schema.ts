@@ -34,6 +34,8 @@ export const userSessions = sqliteTable('user_sessions', {
   lastActive: text('last_active').notNull().default(sql`(datetime('now'))`),
   // 1 for a session an operator handoff started: operator authority, re-checked against the list on each request.
   superadmin: integer('superadmin').notNull().default(0),
+  // When the session began (migration 0133). NULL for sessions from before it.
+  createdAt: text('created_at'),
 })
 
 // One row per acceptance of the Legal Terms (migration 0069). Append-only:

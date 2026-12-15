@@ -32,6 +32,20 @@ cd ../api && npm run deploy:tenant -- org-nj
 > **Deploy central before the tenants.** Superadmins sign in to an instance through central's dashboard, and an upgraded instance's **Operator sign-in** needs an upgraded central to answer it. Until both are upgraded, superadmins can still sign in to any instance with an emailed link, as members do.
 
 > [!NOTE]
+> **Superadmin accounts after this upgrade.** This only matters if you run the [superadmin dashboard](/setup/superadmin); if you don't, there is nothing to do.
+>
+> When an instance upgrades, it looks once at its admin accounts that nobody invited. Those whose address is on the superadmin list are marked as [accounts that come from the list](/setup/superadmin#accounts-that-come-from-the-list). Everyone in that group (admins with no inviter) is signed out once, and signs in again with an emailed link or, for superadmins, from the dashboard.
+>
+> An account made for someone who was already off the list before you upgraded can't be told apart from an admin who set the instance up, so it isn't marked. To check, list the candidates on each instance, from `api/`:
+>
+> ```bash
+> npx wrangler d1 execute floorvote-[slug] --remote --env [slug] \
+>   --command "SELECT email, name, last_active FROM users WHERE role = 'admin' AND invited_by IS NULL AND superadmin_provisioned = 0 AND deactivated_at IS NULL"
+> ```
+>
+> Deactivate, from the instance's **Members** page, any account in that list that shouldn't be there.
+
+> [!NOTE]
 > **Check where your central settings live.** Older versions of `central/wrangler.example.toml` put a few optional settings only in the top-level block, outside `[env.legiscan]`: `DEAD_LETTER_QUEUE`, `EMAIL_FROM`, `ALERT_EMAILS`, and the dead-letter `[[queues.consumers]]` entry. Wrangler doesn't carry top-level vars or queue consumers into an environment, so if you filled any of these in at the top level, your central never used them. Job-failure alerts went nowhere and email used the default sender. Move them into `[env.legiscan.vars]` and `[[env.legiscan.queues.consumers]]`, then redeploy. Keep the top-level `name` and compatibility settings, which the `legiscan` environment inherits. The rest of the old top-level block (its `main`, D1, R2, queue, cron, and `[vars]` entries) is unused and can be deleted.
 
 ## Monitoring

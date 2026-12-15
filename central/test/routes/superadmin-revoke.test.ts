@@ -42,6 +42,26 @@ describe('POST /api/admin/superadmin/revoke', () => {
     expect(await db.select().from(schema.adminSessions).all()).toHaveLength(0)
   })
 
+  it('stores a sign-out cutoff for the address, keyed by its hash', async () => {
+    const db = drizzle(env.DB, { schema })
+    const before = Math.floor(Date.now() / 1000)
+    await post({ email: 'A@b.org' }, 'admin-secret')
+    const rows = await db.select().from(schema.settings).all()
+    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('a@b.org')))]
+      .map((b) => b.toString(16).padStart(2, '0')).join('')
+    const row = rows.find((r) => r.key.endsWith(hash))
+    expect(row).toBeTruthy()
+    expect(Number(row!.value)).toBeGreaterThanOrEqual(before)
+    expect(Number(row!.value)).toBeLessThanOrEqual(Math.floor(Date.now() / 1000))
+  })
+
+  it('stores no cutoff for the older { jti } body', async () => {
+    const db = drizzle(env.DB, { schema })
+    const count = (await db.select().from(schema.settings).all()).length
+    await post({ jti: 'x' }, 'admin-secret')
+    expect(await db.select().from(schema.settings).all()).toHaveLength(count)
+  })
+
   it('accepts the older { jti } and { token } bodies and changes nothing', async () => {
     const db = drizzle(env.DB, { schema })
     await createAdminSession(db, 'a@b.org')

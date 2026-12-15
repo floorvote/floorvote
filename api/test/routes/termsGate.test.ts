@@ -282,8 +282,10 @@ describe('superadmins skip the terms gate', () => {
     _resetSuperadminAllowlistCache()
   })
 
+  // An invited member who is also listed. (A listed admin nobody invited is
+  // taken for an operator-created account and re-checked against the list.)
   async function signedIn(role: 'admin' | 'member' = 'admin') {
-    const id = await seedUser({ email: SUPER, role })
+    const id = await seedUser({ email: SUPER, role, invitedBy: await seedUser({ role: 'owner' }) })
     await seedMagicLink(id, { used: true })
     return `session=${await seedSession(id)}`
   }

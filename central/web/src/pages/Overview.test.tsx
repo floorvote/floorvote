@@ -198,6 +198,15 @@ describe('Overview: tenant table', () => {
     expect(link).toHaveTextContent('alpha.example.org')
   })
 
+  it("sends the dashboard's origin as the Referer, which the instance requires to start a sign-in", async () => {
+    await show()
+    const link = within(row(/Alpha Coalition/)).getByRole('link', { name: 'Alpha Coalition site' })
+    const rel = (link.getAttribute('rel') ?? '').split(/\s+/)
+    expect(rel).toContain('noopener')
+    expect(rel).not.toContain('noreferrer')
+    expect(link).toHaveAttribute('referrerpolicy', 'strict-origin-when-cross-origin')
+  })
+
   it.each(['JAVASCRIPT:alert(1)', '//evil.example', 'not a url', 'data:text/html,hi'])('renders no site link for %s', async (bad) => {
     overviewTenants = overviewTenants.map(t => t.id === 'alpha' ? { ...t, url: bad } : t)
     await show()
