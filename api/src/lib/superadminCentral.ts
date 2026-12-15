@@ -157,6 +157,9 @@ async function backfillProvisioned(env: Env, hashes: Set<string>): Promise<void>
         await db.update(users).set({ superadminProvisioned: 1 }).where(eq(users.id, u.id))
       }
     }
+    // An empty list (a misconfigured or still-empty central) does not use up the
+    // one run: the next non-empty list does the work.
+    if (hashes.size === 0) return
     await db.insert(associationConfig).values({ key: PROVISIONED_BACKFILL_KEY, value: 'done' }).onConflictDoNothing()
     backfillSeenDone = true
   } catch (err) {

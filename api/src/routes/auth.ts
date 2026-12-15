@@ -102,8 +102,10 @@ function startedHere(secFetchSite: string | undefined, referer: string | undefin
 
 // The handoff's nonce lives in this cookie between /operator/start and the
 // callback, scoped to those two routes, for as long as a handoff should take.
-const OPERATOR_STATE_COOKIE = 'operator_state'
-const OPERATOR_STATE_PATH = '/api/auth/operator'
+// `__Host-`: the browser takes it only Secure, with Path=/ and no Domain, so a
+// sibling host under the same parent domain can't plant a state of its own.
+const OPERATOR_STATE_COOKIE = '__Host-operator_state'
+const OPERATOR_STATE_PATH = '/'
 const OPERATOR_STATE_MAX_AGE_SEC = 5 * 60
 
 // GET /auth/demo-mode — unauthenticated login bootstrap; used by the Login page to
@@ -443,12 +445,11 @@ authRoutes.post('/email-change/not-me', async (c) => {
 // request (requireAuth, GET /auth/me). Every refusal goes to the sign-in page.
 authRoutes.get('/operator/start', async (c) => {
   // The handoff cookie is host-only, so it must be set on APP_URL's host, the one
-  // central sends the browser back to. Anything else goes there first. The
-  // browser keeps the Referer across the redirect, so a dashboard click still
-  // passes the check below on arrival.
+  // central sends the browser back to. A request on any other host goes to the
+  // sign-in page there, setting nothing; Operator sign-in on that page is then a
+  // same-origin click. It cannot loop.
   const appOrigin = new URL(c.env.APP_URL).origin
-  const here = new URL(c.req.url)
-  if (here.host !== new URL(c.env.APP_URL).host) return c.redirect(`${appOrigin}${here.pathname}`, 302)
+  if (new URL(c.req.url).host !== new URL(c.env.APP_URL).host) return c.redirect(`${c.env.APP_URL}/login`, 302)
 
   const ip = c.req.header('CF-Connecting-IP') || 'unknown'
   if (!(await checkRateLimit(c.env.LOGIN_RATE_LIMITER, `operator-start:${ip}`))) {

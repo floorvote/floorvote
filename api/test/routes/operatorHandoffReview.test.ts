@@ -206,12 +206,12 @@ describe('GET /auth/operator/start refuses requests driven from another site', (
   const started = (res: Response) => {
     expect(res.status).toBe(302)
     expect(res.headers.get('location')).toMatch(new RegExp(`^${TEST_DASHBOARD_URL}/admin/dash/handoff`))
-    expect(cookieFrom(res, 'operator_state')).toBeTruthy()
+    expect(cookieFrom(res, '__Host-operator_state')).toBeTruthy()
   }
   const refused = (res: Response) => {
     expect(res.status).toBe(302)
     expect(res.headers.get('location')).toMatch(/\/login$/)
-    expect(cookieFrom(res, 'operator_state')).toBeNull()
+    expect(cookieFrom(res, '__Host-operator_state')).toBeNull()
   }
 
   it('accepts Sec-Fetch-Site same-origin', async () => started((await startHandoff(env, { 'Sec-Fetch-Site': 'same-origin' })).res))
@@ -233,17 +233,18 @@ describe('GET /auth/operator/start refuses requests driven from another site', (
     refused((await startHandoff(env, { Referer: 'https://evil.example.org/' })).res))
   it('without Sec-Fetch-Site, refuses no Referer', async () => refused((await startHandoff(env, {})).res))
 
-  it('sends a request on another host to the same path on APP_URL first, setting nothing', async () => {
+  it('sends a request on another host to the sign-in page on APP_URL, setting nothing', async () => {
     const { res } = await startHandoff(env, { 'Sec-Fetch-Site': 'same-origin' }, 'https://instance.workers.example/api/auth/operator/start')
     expect(res.status).toBe(302)
-    expect(res.headers.get('location')).toBe(`${instanceOrigin()}/api/auth/operator/start`)
-    expect(cookieFrom(res, 'operator_state')).toBeNull()
+    expect(res.headers.get('location')).toBe(`${env.APP_URL}/login`)
+    expect(cookieFrom(res, '__Host-operator_state')).toBeNull()
   })
 
-  it('accepts a dashboard click after it bounces through that redirect (the browser keeps the Referer)', async () => {
-    const first = await startHandoff(env, { 'Sec-Fetch-Site': 'cross-site', Referer: `${TEST_DASHBOARD_URL}/` }, 'https://instance.workers.example/api/auth/operator/start')
-    expect(first.res.headers.get('location')).toBe(`${instanceOrigin()}/api/auth/operator/start`)
-    started((await startHandoff(env, { 'Sec-Fetch-Site': 'cross-site', Referer: `${TEST_DASHBOARD_URL}/` }, first.res.headers.get('location')!)).res)
+  it('lands a dashboard click on another host on the sign-in page, where Operator sign-in is same-origin', async () => {
+    const { res } = await startHandoff(env, { 'Sec-Fetch-Site': 'cross-site', Referer: `${TEST_DASHBOARD_URL}/` }, 'https://instance.workers.example/api/auth/operator/start')
+    expect(res.headers.get('location')).toBe(`${env.APP_URL}/login`)
+    expect(cookieFrom(res, '__Host-operator_state')).toBeNull()
+    started((await startHandoff(env, { 'Sec-Fetch-Site': 'same-origin', Referer: `${env.APP_URL}/login` })).res)
   })
 })
 
@@ -259,5 +260,53 @@ describe('two first callbacks at once', () => {
     expect(a.headers.get('location')).toMatch(/\/$/)
     expect(b.headers.get('location')).toMatch(/\/$/)
     expect((await getDb(env.DB).select().from(users).all()).filter((u) => u.email === SUPER)).toHaveLength(1)
+  })
+})
+
+describe('re-review: a list-created actor cannot take a list-created account back', () => {
+  it('leaves B flagged with its inviter when list-created A, on an emailed-link session, changes B\'s role', async () => {
+    const a = await seedUser({ email: 'a-super@example.com', role: 'admin' })
+    const b = await seedUser({ email: SUPER, role: 'admin' })
+    await flag(a)
+    await flag(b)
+    const e = asEnv(['a-super@example.com', SUPER])
+    const res = await app.request(`/api/admin/members/${b}`, {
+      method: 'PATCH', headers: { Cookie: `session=${await seedSession(a)}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'member' }),
+    }, e)
+    expect(res.status).toBe(200)
+    const row = (await userRow(SUPER))!
+    expect(row.role).toBe('member') // the role change itself still happens
+    expect(row.superadminProvisioned).toBe(1)
+    expect(row.invitedBy).toBeNull()
+    delist()
+    await appFetch('/api/auth/magic-link', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: SUPER }),
+    }, asEnv(['a-super@example.com']))
+    expect(await getDb(env.DB).select().from(magicLinks).where(eq(magicLinks.userId, b)).all()).toHaveLength(0)
+  })
+})
+
+describe('re-review: the cutoff second', () => {
+  it('ends a session that began in the same second as the cutoff', async () => {
+    const id = await seedUser({ email: SUPER, role: 'admin' })
+    await flag(id)
+    const cookie = `session=${await seedSession(id)}`
+    const cutoff = nowSec() - 30
+    const stamp = new Date(cutoff * 1000).toISOString().slice(0, 19).replace('T', ' ') // ts-write-ok: test fixture in the stored SQLite shape
+    await env.DB.prepare('UPDATE user_sessions SET created_at = ?').bind(stamp).run()
+    expect((await get('/api/bills', cookie, asEnv([SUPER], { [SUPER]: cutoff }))).status).toBe(401)
+    expect(await sessionCount()).toBe(0)
+  })
+})
+
+describe('re-review: an empty first list does not use up the backfill', () => {
+  it('writes no marker for an empty list, and a later non-empty fetch flags', async () => {
+    await seedUser({ email: SUPER, role: 'admin' })
+    await superadminEmailStatus(asEnv([]), 'x@example.com')
+    const marker = await env.DB.prepare("SELECT 1 AS n FROM association_config WHERE key = 'superadmin_provisioned_backfill'").first()
+    expect(marker).toBeNull()
+    _resetSuperadminAllowlistCache()
+    await superadminEmailStatus(asEnv([SUPER]), 'x@example.com')
+    expect((await userRow(SUPER))!.superadminProvisioned).toBe(1)
   })
 })

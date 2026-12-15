@@ -79,11 +79,13 @@ describe('GET /auth/operator/start', () => {
     expect(`${to.origin}${to.pathname}`).toBe(`${TEST_DASHBOARD_URL}/admin/dash/handoff`)
     expect(to.searchParams.get('instance')).toBe(instanceOrigin())
     expect(to.searchParams.get('state')).toBe(state)
-    const set = res.headers.getSetCookie().find((l) => l.startsWith('operator_state='))!
+    // __Host-: Secure, Path=/, no Domain, so a sibling host under the parent domain can't plant it.
+    const set = res.headers.getSetCookie().find((l) => l.startsWith('__Host-operator_state='))!
     expect(set).toMatch(/HttpOnly/i)
     expect(set).toMatch(/Secure/i)
     expect(set).toMatch(/SameSite=Lax/i)
-    expect(set).toMatch(/Path=\/api\/auth\/operator(;|$)/)
+    expect(set).toMatch(/Path=\/(;|$)/)
+    expect(set).not.toMatch(/Domain=/i)
     expect(set).toMatch(/Max-Age=300/)
   })
 
@@ -113,8 +115,8 @@ describe('GET /auth/operator/callback', () => {
     expect(location(res)).toMatch(/\/$/)
     expect(session).toBeTruthy()
     // The handoff cookie is spent.
-    const cleared = res.headers.getSetCookie().find((l) => l.startsWith('operator_state='))
-    expect(cleared).toMatch(/^operator_state=;/)
+    const cleared = res.headers.getSetCookie().find((l) => l.startsWith('__Host-operator_state='))
+    expect(cleared).toMatch(/^__Host-operator_state=;/)
     const user = await userRow(SUPER)
     expect(user).toMatchObject({ role: 'admin', name: 'Ada', title: 'Support', superadminProvisioned: 1 })
     const rows = await sessionRows()

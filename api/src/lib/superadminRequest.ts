@@ -34,7 +34,7 @@ export async function isSuperadminRequest<E extends { Bindings: Env }>(c: Contex
  * operator session and for any session of a superadmin-provisioned account:
  * `ok` while central lists the address, `end` once it does not (the caller
  * deletes the session) or once central's sign-out-everywhere cutoff for the
- * address is later than the session's start (a session with no recorded start
+ * address is at or after the session's start (a session with no recorded start
  * counts as before it), and `refuse` while the list cannot be read (the caller
  * answers 401 and keeps the session). Any other session is always `ok`.
  */
@@ -50,7 +50,7 @@ export async function sessionListCheck(
   const notBefore = await superadminNotBefore(user.email)
   if (notBefore !== null) {
     const began = session.createdAt === null ? NaN : dbTsToEpoch(session.createdAt)
-    if (Number.isNaN(began) || began < notBefore * 1000) return 'end'
+    if (Number.isNaN(began) || began <= notBefore * 1000) return 'end'
   }
   return 'ok'
 }

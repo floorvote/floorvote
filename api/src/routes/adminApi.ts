@@ -494,9 +494,11 @@ adminApiRouter.patch('/members/:id', async (c) => {
     // A role change by one of this instance's own owners or admins takes a
     // superadmin-provisioned account in as an ordinary member: it stops being
     // re-checked against central's list, and the actor becomes its inviter. Not
-    // through an operator session, and not on one's own row, so an operator can't
-    // make an account the instance's own.
-    if (target.superadminProvisioned === 1 && !isSelf && !currentUser.operatorSession) {
+    // through an operator session, not on one's own row, and not by an account
+    // that is itself list-created (whatever its session), so no one the list put
+    // here can make an account the instance's own. Refused, the role change
+    // itself still goes ahead.
+    if (target.superadminProvisioned === 1 && !isSelf && !currentUser.operatorSession && !currentUser.superadminProvisioned) {
       updates.superadminProvisioned = 0
       updates.invitedBy = currentUser.id
     }

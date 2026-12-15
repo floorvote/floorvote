@@ -23,6 +23,8 @@ export type AuthVariables = {
     canVote: boolean
     /** The request came through an operator session (user_sessions.superadmin), re-checked against central's list. */
     operatorSession: boolean
+    /** The signed-in account is superadmin-provisioned (users.superadmin_provisioned). */
+    superadminProvisioned: boolean
   }
 }
 
@@ -130,6 +132,7 @@ export const requireAuth = createMiddleware<{
     role: user.role,
     canVote: !!user.canVote,
     operatorSession: operator,
+    superadminProvisioned: user.superadminProvisioned === 1,
   })
 
   await next()

@@ -40,7 +40,7 @@ The dashboard session is for the dashboard only. A superadmin signs in to each i
 
 Either way, the browser goes from the instance to the dashboard and back. If the browser has no dashboard session, the dashboard asks the superadmin to sign in first. Otherwise central checks that the instance is one registered with it, and sends the browser back with a short-lived token, signed with central's private key, that only that instance accepts and only in that browser. The instance checks the token with the public key and starts an operator session, which lasts and renews like a member's.
 
-Following a **Site** link from the dashboard works only when the browser tells the instance which site the click came from (the `Referer` header). Browsers do this by default. If an operator sign-in from the dashboard lands on the instance's sign-in page instead, check for a browser setting or extension that strips it, or use the instance's own **Operator sign-in** link, which doesn't depend on it.
+Following a **Site** link from the dashboard works only when the browser tells the instance which site the click came from (the `Referer` header). Browsers do this by default. If an operator sign-in from the dashboard lands on the instance's sign-in page instead, check for a browser setting or extension that strips it, or use the **Operator sign-in** link on the instance's own sign-in page. That link works in any current browser. It is offered at the instance's main address, so an instance opened at another address sends you to the main one first.
 
 #### How quickly a change reaches the instances
 
@@ -63,7 +63,9 @@ This ends their dashboard sessions at once, and, within 5 minutes, every operato
 
 #### Accounts that come from the list
 
-The first time a superadmin signs in to an instance as an operator, the instance creates an admin account for them if it has none. Such an account exists only because the address is on the list, and stays tied to it: once the address is off the list, the account can't be used to sign in at all, neither through the dashboard nor with an emailed link from the instance's own sign-in page. If that person should keep using the instance, for example a staff member moving to a team, an owner or admin of the instance can take them on as an ordinary member from its **Members** page. From then on the account works like any other member's.
+The first time a superadmin signs in to an instance as an operator, the instance creates an admin account for them if it has none. Such an account exists only because the address is on the list, and stays tied to it: once the address is off the list, the account can't be used to sign in at all, neither through the dashboard nor with an emailed link from the instance's own sign-in page. If that person should keep using the instance, for example a staff member moving to a team, an owner or admin of the instance can take them on as an ordinary member by setting their role on its **Members** page. From then on the account works like any other member's. Only one of the instance's own members can do this: a superadmin can't do it for themselves or for another superadmin.
+
+While a superadmin is signed in to an instance they are an admin there, and can do what any admin can, including inviting people. Those invitations create ordinary members that the list doesn't govern, and they appear on the instance's **Members** page like any other.
 
 ### Superadmin profile
 

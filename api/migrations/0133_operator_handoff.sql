@@ -25,7 +25,8 @@ ALTER TABLE user_sessions ADD COLUMN created_at TEXT;
 -- operator session so the per-request check applies to it too. A listed
 -- superadmin keeps theirs. Anyone else in the group is signed out once and signs
 -- in again by emailed link, which starts an ordinary session. Accounts are not
--- marked here: the operator sign-in marks them as it sees them. The demo's
+-- marked here: the instance marks the listed ones the next time it reads
+-- central's list, which a migration cannot do. The demo's
 -- shared visitor account is left out: it is an admin nobody invited, but no
 -- operator signed in as it, and marking it would sign every demo visitor out.
 UPDATE user_sessions SET superadmin = 1

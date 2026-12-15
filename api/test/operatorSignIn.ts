@@ -28,7 +28,7 @@ export async function seedDashboardUrl(url = TEST_DASHBOARD_URL): Promise<void> 
 /** The `name=value` of one Set-Cookie on a response, or null. */
 export function cookieFrom(res: Response, name: string): string | null {
   for (const line of res.headers.getSetCookie()) {
-    const m = new RegExp(`^${name}=([^;]*)`).exec(line)
+    const m = new RegExp(`^${name.replace(/[-]/g, '\\-')}=([^;]*)`).exec(line)
     if (m) return m[1]
   }
   return null
@@ -45,14 +45,14 @@ export async function startHandoff(
   url = `${instanceOrigin(bindings as { APP_URL?: string })}/api/auth/operator/start`,
 ): Promise<{ res: Response; state: string | null }> {
   const res = await app.request(url, { headers }, bindings)
-  return { res, state: cookieFrom(res, 'operator_state') }
+  return { res, state: cookieFrom(res, '__Host-operator_state') }
 }
 
 /** Bring a token back to the callback with the given handoff cookie. */
 export function callback(token: string, state: string | null, bindings: object = env): Promise<Response> {
   return Promise.resolve(app.request(
     `/api/auth/operator/callback?token=${encodeURIComponent(token)}`,
-    { headers: state === null ? {} : { Cookie: `operator_state=${state}` } },
+    { headers: state === null ? {} : { Cookie: `__Host-operator_state=${state}` } },
     bindings,
   ))
 }
