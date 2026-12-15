@@ -274,7 +274,7 @@ export default function TagTaxonomyTable({ rows, onChange, onSort, idPrefix }: P
                       ? ', sorted A to Z. Click to sort Z to A.'
                       : ', sorted Z to A. Click to sort A to Z.'}
               </span>
-              {(new URLSearchParams(window.location.search).get('headers') === 'new' || localStorage.getItem('protoHeaders') === '1') ? (
+              {PROTO_NEW_HEADERS ? (
                 // PROTOTYPE: one arrow in the padding, shown when sorted or on hover.
                 <span aria-hidden="true" className="proto-tax-arrow" style={{ position: 'absolute', left: '100%', marginLeft: 3, fontSize: fontSize.xs, opacity: sortDirection === 'none' ? 0 : 1 }}>
                   {sortDirection === 'desc' ? '▲' : '▼'}
@@ -440,8 +440,10 @@ const sortHeaderBtnStyle: React.CSSProperties = {
   padding: 0, cursor: 'pointer', display: 'inline-flex', alignItems: 'center',
 }
 
+// PROTOTYPE: new headers are on unless ?headers=old or localStorage protoHeaders=0; they use the Bills list's small size.
+const PROTO_NEW_HEADERS = !(new URLSearchParams(window.location.search).get('headers') === 'old' || localStorage.getItem('protoHeaders') === '0')
 const headStyle: React.CSSProperties = {
-  padding: '7px 10px', fontSize: fontSize.xs, fontWeight: fontWeight.semibold,
+  padding: '7px 10px', fontSize: PROTO_NEW_HEADERS ? fontSize.sm : fontSize.xs, fontWeight: fontWeight.semibold,
   letterSpacing: '0.05em', textTransform: 'uppercase', color: color.textMuted,
 }
 

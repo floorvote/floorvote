@@ -75,7 +75,7 @@ export function SortHeader<C extends string = SortColumn>({
   const active = current === col
   // PROTOTYPE: one arrow, out of layout in the cell's padding. On with ?headers=new (any page) or padArrow.
   const [hover, setHover] = useState(false)
-  const pad = padArrow ?? (typeof window !== 'undefined' && (new URLSearchParams(window.location.search).get('headers') === 'new' || localStorage.getItem('protoHeaders') === '1'))
+  const pad = padArrow ?? !(typeof window !== 'undefined' && (new URLSearchParams(window.location.search).get('headers') === 'old' || localStorage.getItem('protoHeaders') === '0'))
   if (pad) {
     const glyph = active ? (dir === naturalDir ? '▼' : '▲') : '▼'
     return (

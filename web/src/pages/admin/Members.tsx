@@ -51,7 +51,7 @@ type Member = {
 // The count line: members and pending invites, counted apart the way the
 // sidebar's member count does; deactivated members are in neither.
 // PROTOTYPE (members table width, throwaway): ?variant=A current, B compact headers + cards when narrow, C fewer columns.
-const PROTO_VARIANTS = [['A', 'Today'], ['B', 'Wider page, sentence case'], ['C', 'Fewer columns'], ['D', 'One arrow in the padding'], ['E', 'One arrow + fewer columns']] as const
+const PROTO_VARIANTS = [['A', 'Today'], ['B', 'Wider page, sentence case'], ['C', 'Fewer columns'], ['D', 'One arrow in the padding'], ['E', 'One arrow + fewer columns'], ['F', 'Proposed: Bills chrome, one arrow, fewer columns']] as const
 const COMPACT_HEADER_CELL: React.CSSProperties = {
   padding: '8px 12px', color: color.textSecondary, fontSize: fontSize.sm, fontWeight: fontWeight.semibold, whiteSpace: 'nowrap',
 }
@@ -65,6 +65,9 @@ button:hover > .proto-sort-arrow, button:focus-visible > .proto-sort-arrow { opa
 button:hover > .proto-sort-arrow[data-active="true"] { opacity: 1; }
 .proto-sort-bar { display: none; }
 .proto-c .proto-sort-bar { display: flex; }
+.proto-f .members-table-wrap { border: 1px solid var(--fv-border-default); border-radius: 10px; overflow: hidden !important; margin: 0 !important; padding: 0 !important; }
+.proto-f .members-table thead tr { background: var(--fv-surface-subtle); border-bottom: 1px solid var(--fv-border-default) !important; }
+.proto-f .members-table tbody tr:last-child { border-bottom: none !important; }
 @container (max-width: 919px) {
   .proto-b .proto-sort-bar { display: flex; }
   .proto-b .members-table, .proto-b .members-table tbody, .proto-b .members-table tr, .proto-b .members-table td { display: block !important; width: 100% !important; }
@@ -77,6 +80,9 @@ button:hover > .proto-sort-arrow[data-active="true"] { opacity: 1; }
 }
 @container (max-width: 699px) {
   .proto-c .proto-sort-bar { display: flex; }
+.proto-f .members-table-wrap { border: 1px solid var(--fv-border-default); border-radius: 10px; overflow: hidden !important; margin: 0 !important; padding: 0 !important; }
+.proto-f .members-table thead tr { background: var(--fv-surface-subtle); border-bottom: 1px solid var(--fv-border-default) !important; }
+.proto-f .members-table tbody tr:last-child { border-bottom: none !important; }
   .proto-c .members-table, .proto-c .members-table tbody, .proto-c .members-table tr, .proto-c .members-table td { display: block !important; width: 100% !important; }
   .proto-c .members-table thead { display: none !important; }
   .proto-c .members-table tr { border: 1px solid var(--fv-border-default) !important; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
@@ -84,6 +90,17 @@ button:hover > .proto-sort-arrow[data-active="true"] { opacity: 1; }
   .proto-c .members-table td[data-label]::before { content: attr(data-label); font-weight: 600; color: var(--fv-text-secondary); font-size: 12px; flex-shrink: 0; }
   .proto-c .members-table td.members-name-cell { display: block !important; padding: 0 0 8px !important; margin-bottom: 6px; border-bottom: 1px solid var(--fv-surface-muted) !important; }
   .proto-c .members-name-cell a[href^="mailto"] { max-width: none; }
+}
+@container (max-width: 759px) {
+  .proto-f .members-table-wrap { border: none; border-radius: 0; }
+  .proto-f .proto-sort-bar { display: flex; }
+  .proto-f .members-table, .proto-f .members-table tbody, .proto-f .members-table tr, .proto-f .members-table td { display: block !important; width: 100% !important; }
+  .proto-f .members-table thead { display: none !important; }
+  .proto-f .members-table tr { border: 1px solid var(--fv-border-default) !important; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+  .proto-f .members-table td { display: flex !important; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0 !important; border: none !important; text-align: left !important; }
+  .proto-f .members-table td[data-label]::before { content: attr(data-label); font-weight: 600; color: var(--fv-text-secondary); font-size: 12px; flex-shrink: 0; }
+  .proto-f .members-table td.members-name-cell { display: block !important; padding: 0 0 8px !important; margin-bottom: 6px; border-bottom: 1px solid var(--fv-surface-muted) !important; }
+  .proto-f .members-name-cell a[href^="mailto"] { max-width: none; }
 }
 `
 function PrototypeSwitcher({ current }: { current: string }) {
@@ -283,9 +300,9 @@ export function Members() {
   // ?search= pre-fills the box: the bounced-invite email links here with the
   // address when exactly one bounced, so the admin lands on that row.
   const [searchParams] = useSearchParams()
-  const protoVariant = (['A', 'B', 'C', 'D', 'E'] as const).find(v => v === searchParams.get('variant')) ?? 'A'
-  const H = protoVariant === 'A' || protoVariant === 'D' || protoVariant === 'E' ? HEADER_CELL : COMPACT_HEADER_CELL
-  const fewer = protoVariant === 'C' || protoVariant === 'E'
+  const protoVariant = (['A', 'B', 'C', 'D', 'E', 'F'] as const).find(v => v === searchParams.get('variant')) ?? 'F'
+  const H = protoVariant === 'A' || protoVariant === 'D' || protoVariant === 'E' || protoVariant === 'F' ? HEADER_CELL : COMPACT_HEADER_CELL
+  const fewer = protoVariant === 'C' || protoVariant === 'E' || protoVariant === 'F'
   // Held in state, not the URL or settings: it resets when the admin leaves the page.
   const [sort, setSort] = useState<{ col: MemberSortColumn; dir: MemberSortDir }>(DEFAULT_MEMBER_SORT)
   const [memberSearch, setMemberSearch] = useState(() => searchParams.get('search') ?? '')
@@ -836,7 +853,7 @@ export function Members() {
     return sort.col === col ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined
   }
   function sortHeader(col: MemberSortColumn, label: string) {
-    return <SortHeader col={col} label={label} current={sort.col} dir={sort.dir} onSort={handleSort} naturalDir="asc" compact={protoVariant === 'B' || protoVariant === 'C'} padArrow={protoVariant === 'D' || protoVariant === 'E' ? true : undefined} />
+    return <SortHeader col={col} label={label} current={sort.col} dir={sort.dir} onSort={handleSort} naturalDir="asc" compact={protoVariant === 'B' || protoVariant === 'C'} padArrow={protoVariant === 'D' || protoVariant === 'E' || protoVariant === 'F' ? true : protoVariant === 'A' ? false : undefined} />
   }
   // The signed-in user is pinned to the top only in the default sort and only
   // in the unfiltered list: a search for someone else must not staple self on top.
@@ -1149,16 +1166,16 @@ export function Members() {
           <div className="proto-sort-bar" style={{ alignItems: 'center', gap: 8, margin: '4px 0 10px', fontSize: fontSize.sm, color: color.textSecondary }}>
             <label htmlFor="proto-sort">Sort by</label>
             <select id="proto-sort" value={sort.col} onChange={e => handleSort(e.target.value as MemberSortColumn)} style={{ fontSize: fontSize.sm, padding: '4px 8px', borderRadius: radius.md, border: `1px solid ${color.borderDefault}`, background: color.white, color: color.textPrimary }}>
-              {([['name', 'Name'], ['role', 'Role'], ['invitedBy', 'Invited by'], ['lastActive', 'Last active'], ['status', 'Status'], ['canVote', 'Can vote']] as const).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              {(protoVariant === 'F' ? [['name', 'Name'], ['role', 'Role'], ['lastActive', 'Last active'], ['canVote', 'Can vote']] as const : [['name', 'Name'], ['role', 'Role'], ['invitedBy', 'Invited by'], ['lastActive', 'Last active'], ['status', 'Status'], ['canVote', 'Can vote']] as const).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
             <button type="button" onClick={() => handleSort(sort.col)} aria-label="Reverse order" style={{ background: 'none', border: `1px solid ${color.borderDefault}`, borderRadius: radius.md, padding: '3px 8px', cursor: 'pointer', color: color.textSecondary, fontSize: fontSize.sm }}>{sort.dir === 'asc' ? '▼' : '▲'}</button>
           </div>
           <table className="members-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: fontSize.sm }}>
             <thead>
-              <tr style={{ borderBottom: `2px solid ${color.borderDefault}`, textAlign: 'left' }}>
+              <tr style={{ borderBottom: protoVariant === 'F' ? undefined : `2px solid ${color.borderDefault}`, textAlign: 'left' }}>
                 <th aria-sort={ariaSort('name')} style={protoVariant === 'A' || protoVariant === 'D' ? { ...HEADER_CELL, width: '30%' } : H}>{sortHeader('name', 'Name')}</th>
                 <th aria-sort={ariaSort('role')} style={H}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: protoVariant === 'D' || protoVariant === 'E' ? 14 : 4 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: protoVariant === 'D' || protoVariant === 'E' || protoVariant === 'F' ? 14 : 4 }}>
                     {sortHeader('role', 'Role')}
                     {/* The tooltip text is not a header: keep it out of the uppercase header style. */}
                     <span style={{ display: 'inline-flex', textTransform: 'none', letterSpacing: 'normal' }}>
@@ -1174,7 +1191,7 @@ export function Members() {
                 {!fewer && <th aria-sort={ariaSort('invitedBy')} style={H}>{sortHeader('invitedBy', 'Invited by')}</th>}
                 <th aria-sort={ariaSort('lastActive')} style={H}>{sortHeader('lastActive', 'Last active')}</th>
                 {!fewer && <th aria-sort={ariaSort('status')} style={H}>{sortHeader('status', 'Status')}</th>}
-                <th aria-sort={ariaSort('canVote')} style={H}>{sortHeader('canVote', fewer ? 'Votes' : 'Can vote')}</th>
+                <th aria-sort={ariaSort('canVote')} style={H}>{sortHeader('canVote', protoVariant === 'F' ? 'Can vote' : fewer ? 'Votes' : 'Can vote')}</th>
                 <th style={H}>{fewer ? '' : 'Actions'}</th>
               </tr>
             </thead>
@@ -1714,7 +1731,7 @@ export function Members() {
             ) : (
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: fontSize.sm }}>
                 <thead>
-                  <tr style={{ borderBottom: `2px solid ${color.borderDefault}`, textAlign: 'left' }}>
+                  <tr style={{ borderBottom: protoVariant === 'F' ? undefined : `2px solid ${color.borderDefault}`, textAlign: 'left' }}>
                     <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Email</th>
                     <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Country</th>
                     <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Time</th>
