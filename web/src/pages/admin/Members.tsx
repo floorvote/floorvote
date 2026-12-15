@@ -50,6 +50,16 @@ type Member = {
 
 // The count line: members and pending invites, counted apart the way the
 // sidebar's member count does; deactivated members are in neither.
+// Every header cell of the members table, sortable or not, matching SortHeader's button text.
+const HEADER_CELL: React.CSSProperties = {
+  padding: '8px 12px',
+  color: color.textMuted,
+  textTransform: 'uppercase',
+  letterSpacing: '0.05em',
+  fontSize: fontSize.sm,
+  fontWeight: fontWeight.semibold,
+}
+
 function memberCountLine(all: Member[]): string {
   const active = all.filter(m => !m.deactivatedAt)
   const pending = active.filter(isPendingInvite).length
@@ -1070,23 +1080,26 @@ export function Members() {
           <table className="members-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: fontSize.sm }}>
             <thead>
               <tr style={{ borderBottom: `2px solid ${color.borderDefault}`, textAlign: 'left' }}>
-                <th aria-sort={ariaSort('name')} style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold, width: '30%' }}>{sortHeader('name', 'Name')}</th>
-                <th aria-sort={ariaSort('role')} style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>
+                <th aria-sort={ariaSort('name')} style={{ ...HEADER_CELL, width: '30%' }}>{sortHeader('name', 'Name')}</th>
+                <th aria-sort={ariaSort('role')} style={HEADER_CELL}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                     {sortHeader('role', 'Role')}
+                    {/* The tooltip text is not a header: keep it out of the uppercase header style. */}
+                    <span style={{ display: 'inline-flex', textTransform: 'none', letterSpacing: 'normal' }}>
                     <InfoTooltip
                       align="center"
                       maxWidth={320}
                       text={<>All members can comment, leave personal notes, view and subscribe to the shared calendar, and vote (unless “Can vote” is unchecked below). <strong>Admins</strong> can also set bill positions, add bills manually, set priorities, see how each member voted, manage custom fields, manage members, manage the calendar, and download all data. <strong>Owners</strong> can also promote and demote other owners and delete all member interactions.</>}
                     />
+                    </span>
                   </span>
                 </th>
-                <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>{rolesLabel}</th>
-                <th aria-sort={ariaSort('invitedBy')} style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>{sortHeader('invitedBy', 'Invited by')}</th>
-                <th aria-sort={ariaSort('lastActive')} style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>{sortHeader('lastActive', 'Last active')}</th>
-                <th aria-sort={ariaSort('status')} style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>{sortHeader('status', 'Status')}</th>
-                <th aria-sort={ariaSort('canVote')} style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>{sortHeader('canVote', 'Can vote')}</th>
-                <th style={{ padding: '8px 12px', color: color.textSecondary, fontWeight: fontWeight.semibold }}>Actions</th>
+                <th style={HEADER_CELL}>{rolesLabel}</th>
+                <th aria-sort={ariaSort('invitedBy')} style={HEADER_CELL}>{sortHeader('invitedBy', 'Invited by')}</th>
+                <th aria-sort={ariaSort('lastActive')} style={HEADER_CELL}>{sortHeader('lastActive', 'Last active')}</th>
+                <th aria-sort={ariaSort('status')} style={HEADER_CELL}>{sortHeader('status', 'Status')}</th>
+                <th aria-sort={ariaSort('canVote')} style={HEADER_CELL}>{sortHeader('canVote', 'Can vote')}</th>
+                <th style={HEADER_CELL}>Actions</th>
               </tr>
             </thead>
             <tbody>

@@ -17,12 +17,12 @@ const base = {
   role: 'member' as const,
 }
 
-const ALICE = { ...base, id: 'm-1', email: 'alice@example.com', name: 'Alice', lastActive: '2024-03-01 00:00:00' }
-const BOB = { ...base, id: 'm-2', email: 'bob@example.com', name: 'Bob', lastActive: '2025-03-01 00:00:00' }
-const CARA = { ...base, id: 'm-3', email: 'cara@example.com', name: 'Cara', lastActive: '2024-09-01 00:00:00' }
+const ALICE = { ...base, role: 'member' as const, id: 'm-1', email: 'alice@example.com', name: 'Alice', lastActive: '2024-03-01 00:00:00' }
+const BOB = { ...base, role: 'owner' as const, id: 'm-2', email: 'bob@example.com', name: 'Bob', lastActive: '2025-03-01 00:00:00' }
+const CARA = { ...base, role: 'admin' as const, id: 'm-3', email: 'cara@example.com', name: 'Cara', lastActive: '2024-09-01 00:00:00' }
 
 vi.mock('../../hooks/useAuth', () => ({
-  useAuth: () => ({ user: { id: 'nobody', email: 'x@example.com', name: 'X', role: 'admin' }, loading: false }),
+  useAuth: () => ({ user: { id: 'm-1', email: 'x@example.com', name: 'Alice', role: 'member' }, loading: false }),
 }))
 
 vi.mock('../../context/DemoContext', () => ({
@@ -45,7 +45,7 @@ function nameOrder(container: HTMLElement): string[] {
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('Members table sorting', () => {
-  it('opens in role-then-name order', async () => {
+  it('opens in role order with the signed-in person on top', async () => {
     const { container } = renderMembers()
     await screen.findByText('Alice')
     expect(nameOrder(container)).toEqual(['Alice', 'Bob', 'Cara'])
@@ -67,7 +67,17 @@ describe('Members table sorting', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /last active/i }))
     await user.click(screen.getByRole('button', { name: /last active/i }))
+    expect(nameOrder(container)).toEqual(['Alice', 'Cara', 'Bob'])
     await user.click(screen.getByRole('button', { name: /^name/i }))
     expect(nameOrder(container)).toEqual(['Alice', 'Bob', 'Cara'])
+  })
+
+  it('does not pin the signed-in person while a search is active', async () => {
+    const { container } = renderMembers()
+    await screen.findByText('Alice')
+    const user = userEvent.setup()
+    await user.type(screen.getByPlaceholderText(/search by name, email, role, or permission level/i), 'a')
+    // Owner Bob, admin Cara, then member Alice: plain role order, no pin.
+    expect(nameOrder(container)).toEqual(['Bob', 'Cara', 'Alice'])
   })
 })
