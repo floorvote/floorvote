@@ -50,6 +50,70 @@ type Member = {
 
 // The count line: members and pending invites, counted apart the way the
 // sidebar's member count does; deactivated members are in neither.
+// PROTOTYPE (members table width, throwaway): ?variant=A current, B compact headers + cards when narrow, C fewer columns.
+const PROTO_VARIANTS = [['A', 'Current'], ['B', 'Compact headers, wider page, cards when it does not fit'], ['C', 'Fewer columns']] as const
+const COMPACT_HEADER_CELL: React.CSSProperties = {
+  padding: '8px 12px', color: color.textSecondary, fontSize: fontSize.sm, fontWeight: fontWeight.semibold, whiteSpace: 'nowrap',
+}
+const PROTO_CSS = `
+.proto-compact .members-table-wrap { container-type: inline-size; }
+.proto-compact .members-name-cell { min-width: 200px; }
+.proto-compact .members-name-cell a[href^="mailto"] { display: block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; word-break: normal !important; }
+.proto-sort-arrow { opacity: 0; }
+.proto-sort-arrow[data-active="true"] { opacity: 1; }
+button:hover > .proto-sort-arrow, button:focus-visible > .proto-sort-arrow { opacity: 0.4; }
+button:hover > .proto-sort-arrow[data-active="true"] { opacity: 1; }
+.proto-sort-bar { display: none; }
+.proto-c .proto-sort-bar { display: flex; }
+@container (max-width: 919px) {
+  .proto-b .proto-sort-bar { display: flex; }
+  .proto-b .members-table, .proto-b .members-table tbody, .proto-b .members-table tr, .proto-b .members-table td { display: block !important; width: 100% !important; }
+  .proto-b .members-table thead { display: none !important; }
+  .proto-b .members-table tr { border: 1px solid var(--fv-border-default) !important; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+  .proto-b .members-table td { display: flex !important; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0 !important; border: none !important; text-align: left !important; }
+  .proto-b .members-table td[data-label]::before { content: attr(data-label); font-weight: 600; color: var(--fv-text-secondary); font-size: 12px; flex-shrink: 0; }
+  .proto-b .members-table td.members-name-cell { display: block !important; padding: 0 0 8px !important; margin-bottom: 6px; border-bottom: 1px solid var(--fv-surface-muted) !important; }
+  .proto-b .members-name-cell a[href^="mailto"] { max-width: none; }
+}
+@container (max-width: 699px) {
+  .proto-c .proto-sort-bar { display: flex; }
+  .proto-c .members-table, .proto-c .members-table tbody, .proto-c .members-table tr, .proto-c .members-table td { display: block !important; width: 100% !important; }
+  .proto-c .members-table thead { display: none !important; }
+  .proto-c .members-table tr { border: 1px solid var(--fv-border-default) !important; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+  .proto-c .members-table td { display: flex !important; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0 !important; border: none !important; text-align: left !important; }
+  .proto-c .members-table td[data-label]::before { content: attr(data-label); font-weight: 600; color: var(--fv-text-secondary); font-size: 12px; flex-shrink: 0; }
+  .proto-c .members-table td.members-name-cell { display: block !important; padding: 0 0 8px !important; margin-bottom: 6px; border-bottom: 1px solid var(--fv-surface-muted) !important; }
+  .proto-c .members-name-cell a[href^="mailto"] { max-width: none; }
+}
+`
+function PrototypeSwitcher({ current }: { current: string }) {
+  const [, setParams] = useSearchParams()
+  const i = PROTO_VARIANTS.findIndex(v => v[0] === current)
+  const go = (d: number) => {
+    const next = PROTO_VARIANTS[(i + d + PROTO_VARIANTS.length) % PROTO_VARIANTS.length][0]
+    setParams(prev => { const n = new URLSearchParams(prev); n.set('variant', next); return n }, { replace: true })
+  }
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (t.closest('input, textarea, select, [contenteditable]')) return
+      if (e.key === 'ArrowLeft') go(-1)
+      if (e.key === 'ArrowRight') go(1)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+  if (!import.meta.env.DEV) return null
+  const btn: React.CSSProperties = { background: 'none', border: 'none', color: color.textOnFill, fontSize: fontSize.lg, cursor: 'pointer', padding: '0 8px' }
+  return (
+    <div data-proto-switcher style={{ position: 'fixed', bottom: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 9999, background: color.textPrimary, color: color.textOnFill, borderRadius: radius.pill, padding: '6px 10px', display: 'flex', alignItems: 'center', gap: 6, boxShadow: shadow.md, fontSize: fontSize.sm }}>
+      <button style={btn} onClick={() => go(-1)} aria-label="Previous variant">←</button>
+      <span>{PROTO_VARIANTS[i]?.[0]} ({PROTO_VARIANTS[i]?.[1]})</span>
+      <button style={btn} onClick={() => go(1)} aria-label="Next variant">→</button>
+    </div>
+  )
+}
+
 // Every header cell of the members table, sortable or not, matching SortHeader's button text.
 const HEADER_CELL: React.CSSProperties = {
   padding: '8px 12px',
@@ -219,6 +283,8 @@ export function Members() {
   // ?search= pre-fills the box: the bounced-invite email links here with the
   // address when exactly one bounced, so the admin lands on that row.
   const [searchParams] = useSearchParams()
+  const protoVariant = (['A', 'B', 'C'] as const).find(v => v === searchParams.get('variant')) ?? 'A'
+  const H = protoVariant === 'A' ? HEADER_CELL : COMPACT_HEADER_CELL
   // Held in state, not the URL or settings: it resets when the admin leaves the page.
   const [sort, setSort] = useState<{ col: MemberSortColumn; dir: MemberSortDir }>(DEFAULT_MEMBER_SORT)
   const [memberSearch, setMemberSearch] = useState(() => searchParams.get('search') ?? '')
@@ -769,7 +835,7 @@ export function Members() {
     return sort.col === col ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined
   }
   function sortHeader(col: MemberSortColumn, label: string) {
-    return <SortHeader col={col} label={label} current={sort.col} dir={sort.dir} onSort={handleSort} naturalDir="asc" />
+    return <SortHeader col={col} label={label} current={sort.col} dir={sort.dir} onSort={handleSort} naturalDir="asc" compact={protoVariant !== 'A'} />
   }
   // The signed-in user is pinned to the top only in the default sort and only
   // in the unfiltered list: a search for someone else must not staple self on top.
@@ -801,7 +867,9 @@ export function Members() {
   }
 
   return (
-    <div style={{ padding: '24px 32px', maxWidth: 900, margin: '0 auto' }}>
+    <div className={protoVariant === 'A' ? undefined : `proto-compact proto-${protoVariant.toLowerCase()}`} style={{ padding: '24px 32px', maxWidth: protoVariant === 'B' ? 1140 : 900, margin: '0 auto' }}>
+      <style>{PROTO_CSS}</style>
+      <PrototypeSwitcher current={protoVariant} />
       <SettingsNav />
       {demoLocked && (
         <div style={{ fontSize: fontSize.sm, color: color.textSecondary, marginBottom: 16, padding: '8px 12px', background: color.surfaceSubtle, borderRadius: radius.md, border: `1px solid ${color.borderDefault}` }}>
@@ -1077,11 +1145,18 @@ export function Members() {
         {listError && <div style={{ color: color.textErrorRed, fontSize: fontSize.sm }}>{listError}</div>}
         {!listLoading && !listError && (
           <div className="members-table-wrap" style={{ overflowX: 'auto', margin: '0 -24px', padding: '0 24px' }}>
+          <div className="proto-sort-bar" style={{ alignItems: 'center', gap: 8, margin: '4px 0 10px', fontSize: fontSize.sm, color: color.textSecondary }}>
+            <label htmlFor="proto-sort">Sort by</label>
+            <select id="proto-sort" value={sort.col} onChange={e => handleSort(e.target.value as MemberSortColumn)} style={{ fontSize: fontSize.sm, padding: '4px 8px', borderRadius: radius.md, border: `1px solid ${color.borderDefault}`, background: color.white, color: color.textPrimary }}>
+              {([['name', 'Name'], ['role', 'Role'], ['invitedBy', 'Invited by'], ['lastActive', 'Last active'], ['status', 'Status'], ['canVote', 'Can vote']] as const).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+            <button type="button" onClick={() => handleSort(sort.col)} aria-label="Reverse order" style={{ background: 'none', border: `1px solid ${color.borderDefault}`, borderRadius: radius.md, padding: '3px 8px', cursor: 'pointer', color: color.textSecondary, fontSize: fontSize.sm }}>{sort.dir === 'asc' ? '▼' : '▲'}</button>
+          </div>
           <table className="members-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: fontSize.sm }}>
             <thead>
               <tr style={{ borderBottom: `2px solid ${color.borderDefault}`, textAlign: 'left' }}>
-                <th aria-sort={ariaSort('name')} style={{ ...HEADER_CELL, width: '30%' }}>{sortHeader('name', 'Name')}</th>
-                <th aria-sort={ariaSort('role')} style={HEADER_CELL}>
+                <th aria-sort={ariaSort('name')} style={protoVariant === 'A' ? { ...HEADER_CELL, width: '30%' } : H}>{sortHeader('name', 'Name')}</th>
+                <th aria-sort={ariaSort('role')} style={H}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                     {sortHeader('role', 'Role')}
                     {/* The tooltip text is not a header: keep it out of the uppercase header style. */}
@@ -1094,12 +1169,12 @@ export function Members() {
                     </span>
                   </span>
                 </th>
-                <th style={HEADER_CELL}>{rolesLabel}</th>
-                <th aria-sort={ariaSort('invitedBy')} style={HEADER_CELL}>{sortHeader('invitedBy', 'Invited by')}</th>
-                <th aria-sort={ariaSort('lastActive')} style={HEADER_CELL}>{sortHeader('lastActive', 'Last active')}</th>
-                <th aria-sort={ariaSort('status')} style={HEADER_CELL}>{sortHeader('status', 'Status')}</th>
-                <th aria-sort={ariaSort('canVote')} style={HEADER_CELL}>{sortHeader('canVote', 'Can vote')}</th>
-                <th style={HEADER_CELL}>Actions</th>
+                <th style={H}>{rolesLabel}</th>
+                {protoVariant !== 'C' && <th aria-sort={ariaSort('invitedBy')} style={H}>{sortHeader('invitedBy', 'Invited by')}</th>}
+                <th aria-sort={ariaSort('lastActive')} style={H}>{sortHeader('lastActive', 'Last active')}</th>
+                {protoVariant !== 'C' && <th aria-sort={ariaSort('status')} style={H}>{sortHeader('status', 'Status')}</th>}
+                <th aria-sort={ariaSort('canVote')} style={H}>{sortHeader('canVote', protoVariant === 'C' ? 'Votes' : 'Can vote')}</th>
+                <th style={H}>{protoVariant === 'C' ? '' : 'Actions'}</th>
               </tr>
             </thead>
             <tbody>
@@ -1117,6 +1192,13 @@ export function Members() {
                         title={member.title}
                         isSelf={isSelf}
                       />
+                      {protoVariant === 'C' && (isDeactivated || isPendingInvite(member)) && (
+                        <span style={{ display: 'inline-block', marginTop: 4, fontSize: fontSize.xs, padding: '1px 6px', borderRadius: radius.sm, fontWeight: fontWeight.semibold,
+                          background: isDeactivated || member.emailBounce ? color.bgDangerSoft : color.bgWarnSoft,
+                          color: isDeactivated || member.emailBounce ? color.textDanger : color.textAmberDark }}>
+                          {isDeactivated ? 'Deactivated' : member.emailBounce ? 'Email bounced' : 'Invite pending'}
+                        </span>
+                      )}
                       {emailChanges[member.id]?.kind === 'editing' && (
                         <MemberEmailEditor
                           member={member}
@@ -1199,16 +1281,17 @@ export function Members() {
                         </button>
                       </div>
                     </td>
-                    <td data-label="Invited by" style={{ padding: '10px 12px', color: color.textSecondary }}>
+                    {protoVariant !== 'C' && <td data-label="Invited by" style={{ padding: '10px 12px', color: color.textSecondary }}>
                       {member.invitedBy
                         ? <span title={member.invitedBy.email} style={{ fontSize: fontSize.sm }}>{displayName(member.invitedBy)}</span>
                         : <span style={{ color: color.borderStrong }}>—</span>
                       }
-                    </td>
+                    </td>}
                     <td data-label="Last active" style={{ padding: '10px 12px', color: color.textMuted }}>
                       {member.hasLoggedIn ? <span title={absoluteTime(member.lastActive)}>{relativeTime(member.lastActive)}</span> : '—'}
+                      {protoVariant === 'C' && member.invitedBy && <div style={{ fontSize: fontSize.xs, color: color.textMuted, marginTop: 2, whiteSpace: 'nowrap' }}>Invited by {displayName(member.invitedBy)}</div>}
                     </td>
-                    <td data-label="Status" style={{ padding: '10px 12px' }}>
+                    {protoVariant !== 'C' && <td data-label="Status" style={{ padding: '10px 12px' }}>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
                         {isDeactivated ? (
                           <span style={{
@@ -1264,7 +1347,7 @@ export function Members() {
                           </span>
                         )}
                       </div>
-                    </td>
+                    </td>}
                     <td data-label="Can vote" style={{ padding: '10px 12px', textAlign: 'center' }}>
                       <input
                         type="checkbox"

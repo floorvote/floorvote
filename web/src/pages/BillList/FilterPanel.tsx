@@ -70,21 +70,21 @@ export function sortDescription(col: SortColumn, posLabel: string, relLabel: str
 }
 
 export function SortHeader<C extends string = SortColumn>({
-  col, label, current, dir, onSort, naturalDir = 'desc',
-}: { col: C; label: string; current: C; dir: SortDir; onSort: (col: C) => void; naturalDir?: SortDir }) {
+  col, label, current, dir, onSort, naturalDir = 'desc', compact = false,
+}: { col: C; label: string; current: C; dir: SortDir; onSort: (col: C) => void; naturalDir?: SortDir; compact?: boolean }) {
   const active = current === col
   return (
     <button
       onClick={() => onSort(col)}
       style={{
         background: 'none', border: 'none', cursor: 'pointer', padding: 0,
-        fontSize: fontSize.sm, fontWeight: fontWeight.semibold, color: active ? color.linkBlue : color.textMuted,
-        letterSpacing: '0.05em', textTransform: 'uppercase', display: 'flex',
+        fontSize: fontSize.sm, fontWeight: fontWeight.semibold, color: active ? color.linkBlue : compact ? color.textSecondary : color.textMuted,
+        letterSpacing: compact ? 'normal' : '0.05em', textTransform: compact ? 'none' : 'uppercase', display: 'flex',
         alignItems: 'center', gap: 3, textAlign: 'left', whiteSpace: 'nowrap',
       }}
     >
       {label}
-      <span style={{ fontSize: fontSize.xs, opacity: active ? 1 : 0.4 }}>
+      <span className={compact ? 'proto-sort-arrow' : undefined} data-active={active} style={compact ? { fontSize: fontSize.xs } : { fontSize: fontSize.xs, opacity: active ? 1 : 0.4 }}>
         {active ? (dir === naturalDir ? '▼' : '▲') : '▲▼'}
       </span>
     </button>
