@@ -1,11 +1,9 @@
 import { drizzle } from 'drizzle-orm/d1'
-import { eq, and, gt } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import * as schema from '../db/schema'
-import type { MiddlewareHandler } from 'hono'
+import type { Context, MiddlewareHandler } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import type { Env } from '../types'
-import { verifySuperadminJwt } from './superadminJwt'
-import { isSuperadminJtiRevoked } from './superadminRevocation'
 import { secretsMatch } from './auth'
 
 type DB = ReturnType<typeof drizzle<typeof schema>>
@@ -59,10 +57,23 @@ export async function createAdminSession(
   return { rawToken, expiresAt }
 }
 
+// A session in use is pushed back out to a full SESSION_TTL_MS once less than
+// this much of it is left, so it slides like an instance member's and is
+// written at most once a day.
+const SESSION_RENEW_BELOW_MS = 29 * 24 * 60 * 60 * 1000
+
+/**
+ * The live session for `rawToken`, or null. A session is live while it is
+ * unexpired AND its address is still on `superAdminEmails`: taking someone off
+ * the list ends their dashboard access at once. A live session with less than
+ * 29 days left is renewed to 30 days from now; `renewedExpiresAt` is then set,
+ * and the caller re-sets the cookie with it.
+ */
 export async function lookupAdminSession(
   db: DB,
   rawToken: string,
-): Promise<{ email: string } | null> {
+  superAdminEmails: string | undefined,
+): Promise<{ email: string; renewedExpiresAt?: string } | null> {
   const tokenHash = await hashToken(rawToken)
   const row = await db
     .select({ email: schema.adminSessions.email, expiresAt: schema.adminSessions.expiresAt })
@@ -70,8 +81,48 @@ export async function lookupAdminSession(
     .where(eq(schema.adminSessions.tokenHash, tokenHash))
     .get()
   if (!row) return null
-  if (new Date(row.expiresAt).getTime() < Date.now()) return null
-  return { email: row.email }
+  const now = Date.now()
+  const expiresMs = new Date(row.expiresAt).getTime()
+  if (!(expiresMs >= now)) return null
+  if (!isSuperAdmin(row.email, superAdminEmails)) return null
+  if (expiresMs - now >= SESSION_RENEW_BELOW_MS) return { email: row.email }
+  const renewedExpiresAt = new Date(now + SESSION_TTL_MS).toISOString()
+  await db
+    .update(schema.adminSessions)
+    .set({ expiresAt: renewedExpiresAt })
+    .where(eq(schema.adminSessions.tokenHash, tokenHash))
+    .run()
+  return { email: row.email, renewedExpiresAt }
+}
+
+/** Set the dashboard session cookie. */
+export function setAdminSessionCookie(c: Context, rawToken: string, expiresAt: string): void {
+  setCookie(c, 'admin_session', rawToken, {
+    httpOnly: true, secure: true, sameSite: 'Lax', path: '/',
+    expires: new Date(expiresAt),
+  })
+}
+
+/**
+ * The signed-in person for this request, from the `admin_session` cookie alone,
+ * or null. Re-sets the cookie when the session was renewed.
+ */
+export async function readAdminSession(c: Context<DashEnv>): Promise<{ email: string } | null> {
+  const rawToken = getCookie(c, 'admin_session')
+  if (!rawToken) return null
+  const session = await lookupAdminSession(drizzle(c.env.DB, { schema }), rawToken, c.env.SUPERADMIN_EMAILS)
+  if (!session) return null
+  if (session.renewedExpiresAt) setAdminSessionCookie(c, rawToken, session.renewedExpiresAt)
+  return { email: session.email }
+}
+
+/** End every dashboard session for `email`. Returns how many there were. */
+export async function deleteAdminSessionsFor(db: DB, email: string): Promise<number> {
+  const result = await db
+    .delete(schema.adminSessions)
+    .where(eq(schema.adminSessions.email, email.toLowerCase().trim()))
+    .run()
+  return (result as { meta?: { changes?: number } })?.meta?.changes ?? 0
 }
 
 export async function deleteAdminSession(db: DB, rawToken: string): Promise<void> {
@@ -94,38 +145,12 @@ export function requireAdmin(): MiddlewareHandler<DashEnv> {
       }
     }
 
-    const db = drizzle(c.env.DB, { schema })
-
-    // 2. Existing central session cookie
-    const sessionToken = getCookie(c, 'admin_session')
-    if (sessionToken) {
-      const s = await lookupAdminSession(db, sessionToken)
-      if (s) {
-        c.set('adminEmail', s.email)
-        await next()
-        return
-      }
-    }
-
-    // 3. SSO bootstrap from superadmin_jwt (ES256, central is issuer)
-    const jwt = getCookie(c, 'superadmin_jwt')
-    if (jwt && c.env.SUPERADMIN_JWT_PUBLIC_KEY) {
-      const payload = await verifySuperadminJwt(jwt, c.env.SUPERADMIN_JWT_PUBLIC_KEY, {
-        isRevoked: (jti) => isSuperadminJtiRevoked(db, jti),
-      })
-      if (payload) {
-        if (!isSuperAdmin(payload.email, c.env.SUPERADMIN_EMAILS)) {
-          return c.json({ error: { code: 'forbidden', message: 'Not authorized' } }, 403)
-        }
-        const { rawToken, expiresAt } = await createAdminSession(db, payload.email)
-        setCookie(c, 'admin_session', rawToken, {
-          httpOnly: true, secure: true, sameSite: 'Lax', path: '/',
-          expires: new Date(expiresAt),
-        })
-        c.set('adminEmail', payload.email)
-        await next()
-        return
-      }
+    // 2. The dashboard session cookie, set only by an emailed-link sign-in.
+    const session = await readAdminSession(c)
+    if (session) {
+      c.set('adminEmail', session.email)
+      await next()
+      return
     }
 
     return c.json({ error: { code: 'unauthorized', message: 'Not signed in' } }, 401)

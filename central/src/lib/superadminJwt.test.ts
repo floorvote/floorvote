@@ -4,7 +4,6 @@ import {
   verifySuperadminJwt,
   SUPERADMIN_TOKEN_TTL_SEC,
   SUPERADMIN_JWT_ISS,
-  SUPERADMIN_JWT_AUD,
 } from './superadminJwt' // re-exports ../../../shared/superadminJwt (single source of truth)
 
 async function genKeys(): Promise<{ priv: string; pub: string }> {
@@ -15,42 +14,70 @@ async function genKeys(): Promise<{ priv: string; pub: string }> {
   }
 }
 
+const AUD = 'https://ri.example.org'
+const STATE = 'abcdefghijklmnopqrstuvwxyz012345'
+
+function b64u(s: string): string {
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+// Sign an arbitrary payload with the real key, to build tokens the module itself
+// would never mint.
+async function signRaw(payload: object, priv: string): Promise<string> {
+  const input = `${b64u(JSON.stringify({ alg: 'ES256', typ: 'JWT' }))}.${b64u(JSON.stringify(payload))}`
+  const key = await crypto.subtle.importKey('jwk', JSON.parse(priv), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign'])
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(input)))
+  let bin = ''
+  for (const b of sig) bin += String.fromCharCode(b)
+  return `${input}.${b64u(bin)}`
+}
+
 describe('central superadminJwt (ES256, via shared)', () => {
-  it('resolves the shared module and round-trips with hardened claims', async () => {
-    expect(SUPERADMIN_TOKEN_TTL_SEC).toBe(8 * 60 * 60)
+  it('round-trips for the audience and state it was minted for', async () => {
+    expect(SUPERADMIN_TOKEN_TTL_SEC).toBe(60)
     const { priv, pub } = await genKeys()
-    const token = await signSuperadminJwt('a@b.org', 'Ada', priv)
-    const result = await verifySuperadminJwt(token, pub)
+    const token = await signSuperadminJwt('a@b.org', 'Ada', priv, { aud: AUD, state: STATE })
+    const result = await verifySuperadminJwt(token, pub, { aud: AUD, state: STATE })
     expect(result?.email).toBe('a@b.org')
     expect(result?.name).toBe('Ada')
     expect(typeof result?.jti).toBe('string')
   })
 
+  it('rejects another audience, another state, or an empty expectation', async () => {
+    const { priv, pub } = await genKeys()
+    const token = await signSuperadminJwt('a@b.org', 'Ada', priv, { aud: AUD, state: STATE })
+    expect(await verifySuperadminJwt(token, pub, { aud: 'https://nj.example.org', state: STATE })).toBeNull()
+    expect(await verifySuperadminJwt(token, pub, { aud: AUD, state: `${STATE}x` })).toBeNull()
+    expect(await verifySuperadminJwt(token, pub, { aud: AUD, state: '' })).toBeNull()
+    expect(await verifySuperadminJwt(token, pub, { aud: '', state: STATE })).toBeNull()
+  })
+
   it('carries the profile title when one is given, and reports null for a token without it', async () => {
     const { priv, pub } = await genKeys()
-    const withProfile = await signSuperadminJwt('a@b.org', 'Ada', priv, undefined, 'Operator support')
-    const v = await verifySuperadminJwt(withProfile, pub)
-    expect(v?.name).toBe('Ada')
+    const opts = { aud: AUD, state: STATE }
+    const v = await verifySuperadminJwt(await signSuperadminJwt('a@b.org', 'Ada', priv, { ...opts, title: 'Operator support' }), pub, opts)
     expect(v?.title).toBe('Operator support')
     // A blank title is still a profile: it tells instances to clear their copy.
-    expect((await verifySuperadminJwt(await signSuperadminJwt('a@b.org', '', priv, undefined, ''), pub))?.title).toBe('')
-    // An older token has no title claim at all.
-    expect((await verifySuperadminJwt(await signSuperadminJwt('a@b.org', 'Ada', priv), pub))?.title).toBeNull()
+    expect((await verifySuperadminJwt(await signSuperadminJwt('a@b.org', '', priv, { ...opts, title: '' }), pub, opts))?.title).toBe('')
+    expect((await verifySuperadminJwt(await signSuperadminJwt('a@b.org', 'Ada', priv, opts), pub, opts))?.title).toBeNull()
   })
 
-  it('rejects expiry, wrong key, bad alg, and revoked jti', async () => {
+  it('rejects expiry, a lifetime longer than a handoff, wrong key, and bad tokens', async () => {
     const { priv, pub } = await genKeys()
-    const token = await signSuperadminJwt('a@b.org', 'Ada', priv)
-    expect(await verifySuperadminJwt(token, pub, { nowSec: Math.floor(Date.now() / 1000) + SUPERADMIN_TOKEN_TTL_SEC + 1 })).toBeNull()
+    const opts = { aud: AUD, state: STATE }
+    const token = await signSuperadminJwt('a@b.org', 'Ada', priv, opts)
+    const now = Math.floor(Date.now() / 1000)
+    expect(await verifySuperadminJwt(token, pub, { ...opts, nowSec: now + SUPERADMIN_TOKEN_TTL_SEC + 1 })).toBeNull()
+    const long = await signRaw({
+      email: 'a@b.org', iss: SUPERADMIN_JWT_ISS, aud: AUD, state: STATE, jti: 'j', iat: now, exp: now + 8 * 3600,
+    }, priv)
+    expect(await verifySuperadminJwt(long, pub, opts)).toBeNull()
     const other = await genKeys()
-    expect(await verifySuperadminJwt(token, other.pub)).toBeNull()
-    expect(await verifySuperadminJwt('x.y.z', pub)).toBeNull()
-    const jti = (await verifySuperadminJwt(token, pub))!.jti
-    expect(await verifySuperadminJwt(token, pub, { isRevoked: (j) => j === jti })).toBeNull()
+    expect(await verifySuperadminJwt(token, other.pub, opts)).toBeNull()
+    expect(await verifySuperadminJwt('x.y.z', pub, opts)).toBeNull()
   })
 
-  it('exposes the iss/aud constants', () => {
+  it('exposes the issuer constant', () => {
     expect(SUPERADMIN_JWT_ISS).toBe('floorvote-central')
-    expect(SUPERADMIN_JWT_AUD).toBe('floorvote-superadmin')
   })
 })

@@ -149,7 +149,6 @@ EMAIL_PROVIDER = "cloudflare"
 # ALERT_EMAILS = "ops@example.com"                   # comma-separated ops alert recipients; an invalid entry is logged and skipped
 # CF_ACCOUNT_ID = "REPLACE_WITH_ACCOUNT_ID"          # required for CF_QUEUES_TOKEN dynamic delivery; also used by D1 anomaly watch
 # CF_FLOORVOTE_ZONE_ID = "REPLACE_WITH_ZONE_ID"      # zone ID (not account ID) — only for Login Activity delivery-status lookups
-# SUPERADMIN_JWT_PUBLIC_KEY = "{...ES256 public JWK JSON...}"  # pairs with private key secret
 # Opt-in providers. A state syncs from LegiScan unless an admin claim gives it
 # to another provider: POST /api/admin/state-providers/<STATE> with
 # {"provider": "lims"}, "mga", "lis", or "govinfo" (docs/internal/sync-pipeline.md).

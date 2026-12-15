@@ -1,9 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { env } from 'cloudflare:test'
-import { drizzle } from 'drizzle-orm/d1'
-import * as schema from '../../src/db/schema'
 import { clearDb } from '../helpers/migrations'
-import { revokeSuperadminJti, isSuperadminJtiRevoked, pruneRevokedSuperadminJtis } from '../../src/lib/superadminRevocation'
+import { runAnomalyWatch } from '../../src/lib/anomalyWatch'
 import { pruneCallLogs } from '../../src/lib/pruneCallLogs'
 import worker from '../../src/index'
 
@@ -14,14 +12,12 @@ vi.mock('../../src/lib/pruneCallLogs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/lib/pruneCallLogs')>()),
   pruneCallLogs: vi.fn(async () => ({ apiCallLog: 0, sessionSyncLog: 0 })),
 }))
-vi.mock('../../src/lib/superadminRevocation', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../src/lib/superadminRevocation')>()
-  return { ...real, pruneRevokedSuperadminJtis: vi.fn(real.pruneRevokedSuperadminJtis) }
-})
+vi.mock('../../src/lib/anomalyWatch', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/lib/anomalyWatch')>()),
+  runAnomalyWatch: vi.fn(async () => {}),
+}))
 const prune = vi.mocked(pruneCallLogs)
-const pruneJtis = vi.mocked(pruneRevokedSuperadminJtis)
-
-const db = () => drizzle(env.DB, { schema })
+const anomalyWatch = vi.mocked(runAnomalyWatch)
 
 async function tick(isoUtc: string) {
   vi.setSystemTime(new Date(isoUtc))
@@ -34,7 +30,8 @@ async function tick(isoUtc: string) {
 beforeEach(async () => {
   await clearDb()
   prune.mockReset()
-  pruneJtis.mockClear()
+  anomalyWatch.mockReset()
+  anomalyWatch.mockImplementation(async () => ({}) as any)
   prune.mockImplementation(async () => ({ apiCallLog: 0, sessionSyncLog: 0 }))
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })))
@@ -54,18 +51,17 @@ describe('scheduled: call-log retention', () => {
   })
 
   it('still runs the rest of the daily jobs when the prune fails', async () => {
-    await revokeSuperadminJti(db(), 'old-token', Math.floor(Date.parse('2026-10-14T05:00:00Z') / 1000))
     prune.mockRejectedValue(new Error('D1 is down'))
     await tick('2026-10-14T06:00:00Z')
     expect(prune).toHaveBeenCalledTimes(1)
-    // The revocation prune is another daily job: it ran after the failed one.
-    expect(await isSuperadminJtiRevoked(db(), 'old-token')).toBe(false)
+    // The anomaly watch is another daily job: it still ran.
+    expect(anomalyWatch).toHaveBeenCalledTimes(1)
   })
 
   it('does not let a failing sibling daily job stop the prune', async () => {
-    pruneJtis.mockRejectedValueOnce(new Error('settings table locked'))
+    anomalyWatch.mockRejectedValueOnce(new Error('analytics API down'))
     await tick('2026-10-14T06:00:00Z')
-    expect(pruneJtis).toHaveBeenCalledTimes(1)
+    expect(anomalyWatch).toHaveBeenCalledTimes(1)
     expect(prune).toHaveBeenCalledTimes(1)
   })
 })

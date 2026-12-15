@@ -53,8 +53,7 @@ dashProfileRoutes.put('/', async (c) => {
 
   const db = drizzle(c.env.DB, { schema })
   await saveSuperadminProfile(db, email, profile)
-  // Deliberately no new superadmin_jwt here: only a fresh emailed-link sign-in
-  // mints one, so a 30-day dashboard session can't renew cross-tenant access.
-  // An edit reaches instances at the next dashboard sign-in.
+  // An edit reaches an instance the next time this superadmin signs in to it,
+  // in the token GET /admin/dash/handoff sends there.
   return c.json({ data: { email, ...profile }, meta: meta() })
 })

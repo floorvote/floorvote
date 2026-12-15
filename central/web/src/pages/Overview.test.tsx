@@ -191,10 +191,11 @@ describe('Overview: tenant table', () => {
     expect(within(row(/Alpha Coalition/)).getByRole('link', { name: 'Alpha Coalition' })).toHaveAttribute('href', '/tenants/alpha')
   })
 
-  it('links the site for an https address', async () => {
+  it("links an https site to the instance's operator sign-in start, shown as its host", async () => {
     await show()
     const link = within(row(/Alpha Coalition/)).getByRole('link', { name: 'Alpha Coalition site' })
-    expect(link).toHaveAttribute('href', 'https://alpha.example.org')
+    expect(link).toHaveAttribute('href', 'https://alpha.example.org/api/auth/operator/start')
+    expect(link).toHaveTextContent('alpha.example.org')
   })
 
   it.each(['JAVASCRIPT:alert(1)', '//evil.example', 'not a url', 'data:text/html,hi'])('renders no site link for %s', async (bad) => {

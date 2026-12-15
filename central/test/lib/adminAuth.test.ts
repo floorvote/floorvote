@@ -14,7 +14,6 @@ import {
   deleteAdminSession,
   requireAdmin,
 } from '../../src/lib/adminAuth'
-import { signSuperadminJwt } from '../../src/lib/superadminJwt'
 
 async function genKeys(): Promise<{ priv: string; pub: string }> {
   const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
@@ -56,20 +55,20 @@ describe('admin sessions', () => {
   it('creates a session and looks it up by raw token', async () => {
     const db = drizzle(env.DB, { schema })
     const { rawToken } = await createAdminSession(db, 'foo@example.com')
-    const session = await lookupAdminSession(db, rawToken)
+    const session = await lookupAdminSession(db, rawToken, 'foo@example.com')
     expect(session?.email).toBe('foo@example.com')
   })
 
   it('returns null for expired sessions', async () => {
     const db = drizzle(env.DB, { schema })
     const { rawToken } = await createAdminSession(db, 'foo@example.com', { ttlMs: -1000 })
-    const session = await lookupAdminSession(db, rawToken)
+    const session = await lookupAdminSession(db, rawToken, 'foo@example.com')
     expect(session).toBeNull()
   })
 
   it('returns null for unknown tokens', async () => {
     const db = drizzle(env.DB, { schema })
-    const session = await lookupAdminSession(db, 'definitely-not-a-real-token')
+    const session = await lookupAdminSession(db, 'definitely-not-a-real-token', 'foo@example.com')
     expect(session).toBeNull()
   })
 
@@ -77,7 +76,7 @@ describe('admin sessions', () => {
     const db = drizzle(env.DB, { schema })
     const { rawToken } = await createAdminSession(db, 'foo@example.com')
     await deleteAdminSession(db, rawToken)
-    expect(await lookupAdminSession(db, rawToken)).toBeNull()
+    expect(await lookupAdminSession(db, rawToken, 'foo@example.com')).toBeNull()
   })
 })
 
@@ -125,21 +124,13 @@ describe('requireAdmin middleware', () => {
     expect(res.status).toBe(200)
   })
 
-  it('200 with superadmin_jwt cookie (mints session on first call)', async () => {
-    const jwt = await signSuperadminJwt('admin@example.com', 'Will', keys.priv)
+  it('401 with a session whose address is no longer listed', async () => {
+    const db = drizzle(env.DB, { schema })
+    const { rawToken } = await createAdminSession(db, 'gone@example.com')
     const res = await makeApp().fetch(
-      new Request('http://x/x', { headers: { Cookie: `superadmin_jwt=${jwt}` } }),
+      new Request('http://x/x', { headers: { Cookie: `admin_session=${rawToken}` } }),
       TEST_ENV,
     )
-    expect(res.status).toBe(200)
-  })
-
-  it('403 with valid JWT but non-allowlisted email', async () => {
-    const jwt = await signSuperadminJwt('outsider@example.com', 'Out', keys.priv)
-    const res = await makeApp().fetch(
-      new Request('http://x/x', { headers: { Cookie: `superadmin_jwt=${jwt}` } }),
-      TEST_ENV,
-    )
-    expect(res.status).toBe(403)
+    expect(res.status).toBe(401)
   })
 })

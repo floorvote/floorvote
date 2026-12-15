@@ -6,8 +6,6 @@ import * as schema from '../../src/db/schema'
 import { app } from '../../src/index'
 import { clearDb } from '../helpers/migrations'
 import { hashToken } from '../../src/lib/adminAuth'
-import { signSuperadminJwt, verifySuperadminJwt } from '../../src/lib/superadminJwt'
-import { revokeSuperadminJti } from '../../src/lib/superadminRevocation'
 import { fakeBinding, stubResend } from '../../../shared/emailTestKit'
 
 async function genKeys(): Promise<{ priv: string; pub: string }> {
@@ -23,6 +21,7 @@ const keys = await genKeys()
 const TEST_ENV: any = {
   ...env,
   SUPERADMIN_JWT_PUBLIC_KEY: keys.pub,
+  SUPERADMIN_JWT_PRIVATE_KEY: keys.priv,
   SUPERADMIN_EMAILS: 'admin@example.com',
   ADMIN_APP_URL: 'https://admin.test',
   RESEND_API_KEY: 'rk_test',
@@ -52,48 +51,7 @@ describe('GET /admin/dash/auth/me', () => {
     expect(res.status).toBe(401)
   })
 
-  it('mints a session and returns identity when superadmin_jwt is valid and email is allowlisted', async () => {
-    const jwt = await signSuperadminJwt('admin@example.com', 'Will', keys.priv)
-    const res = await app.fetch(
-      new Request('http://central/admin/dash/auth/me', { headers: { Cookie: `superadmin_jwt=${jwt}` } }),
-      TEST_ENV,
-    )
-    expect(res.status).toBe(200)
-    const body = await res.json() as { data: { email: string } }
-    expect(body.data.email).toBe('admin@example.com')
-    expect(res.headers.get('Set-Cookie')).toMatch(/admin_session=/)
-  })
-
-  it('rejects a superadmin_jwt whose jti has been revoked (M3)', async () => {
-    const db = drizzle(env.DB, { schema })
-    const jwt = await signSuperadminJwt('admin@example.com', 'Will', keys.priv)
-    // Sanity: valid before revocation.
-    const ok = await app.fetch(
-      new Request('http://central/admin/dash/auth/me', { headers: { Cookie: `superadmin_jwt=${jwt}` } }),
-      TEST_ENV,
-    )
-    expect(ok.status).toBe(200)
-    // Revoke this token's jti, then a fresh /me with ONLY the same superadmin_jwt
-    // (no admin_session) must be rejected.
-    const payload = await verifySuperadminJwt(jwt, keys.pub)
-    await revokeSuperadminJti(db, payload!.jti, payload!.jti ? 9999999999 : 0)
-    const res = await app.fetch(
-      new Request('http://central/admin/dash/auth/me', { headers: { Cookie: `superadmin_jwt=${jwt}` } }),
-      TEST_ENV,
-    )
-    expect(res.status).toBe(401)
-  })
-
-  it('returns 403 when superadmin_jwt is valid but email is NOT in allowlist', async () => {
-    const jwt = await signSuperadminJwt('outsider@example.com', 'Out', keys.priv)
-    const res = await app.fetch(
-      new Request('http://central/admin/dash/auth/me', { headers: { Cookie: `superadmin_jwt=${jwt}` } }),
-      TEST_ENV,
-    )
-    expect(res.status).toBe(403)
-  })
-
-  it('accepts an existing admin_session cookie without re-verifying JWT', async () => {
+  it('accepts an existing admin_session cookie', async () => {
     const db = drizzle(env.DB, { schema })
     const rawToken = 'a'.repeat(64)
     const tokenHash = await hashToken(rawToken)
@@ -1170,50 +1128,22 @@ describe('POST /admin/dash/auth/callback — consume token', () => {
     expect(link?.usedAt).not.toBeNull()
   })
 
-  it('also sets the cross-tenant superadmin_jwt cookie scoped to the parent domain', async () => {
+  it('sets no superadmin_jwt value, with or without a private key (only an expiry for a leftover one)', async () => {
     const db = drizzle(env.DB, { schema })
-    const rawToken = 'f'.repeat(64)
-    const tokenHash = await hashToken(rawToken)
-    await db.insert(schema.magicLinks).values({
-      id: crypto.randomUUID(),
-      email: 'admin@example.com',
-      tokenHash,
-      expiresAt: new Date(Date.now() + 60_000).toISOString(),
-    })
-    const localEnv = { ...TEST_ENV, ADMIN_APP_URL: 'https://admin.example.com', SUPERADMIN_JWT_PRIVATE_KEY: keys.priv }
-    const res = await postCallback(rawToken, localEnv)
-    expect(res.status).toBe(200)
-    // Headers.get concatenates multiple Set-Cookie with ", " — assert against the joined value.
-    const setCookie = res.headers.get('Set-Cookie') ?? ''
-    expect(setCookie).toMatch(/admin_session=/)
-    expect(setCookie).toMatch(/superadmin_jwt=/)
-    expect(setCookie).toMatch(/Domain=\.example\.com/i)
-    expect(setCookie).toMatch(/HttpOnly/i)
-    expect(setCookie).toMatch(/Secure/i)
-    expect(setCookie).toMatch(/SameSite=Lax/i)
-
-    const jwtMatch = setCookie.match(/superadmin_jwt=([^;,]+)/)
-    expect(jwtMatch).not.toBeNull()
-    const payload = await verifySuperadminJwt(jwtMatch![1], keys.pub)
-    expect(payload?.email).toBe('admin@example.com')
-  })
-
-  it('does NOT set superadmin_jwt when no private key is configured (no crash)', async () => {
-    const db = drizzle(env.DB, { schema })
-    const rawToken = 'g'.repeat(64)
-    const tokenHash = await hashToken(rawToken)
-    await db.insert(schema.magicLinks).values({
-      id: crypto.randomUUID(),
-      email: 'admin@example.com',
-      tokenHash,
-      expiresAt: new Date(Date.now() + 60_000).toISOString(),
-    })
-    const noKeyEnv = { ...TEST_ENV, ADMIN_APP_URL: 'https://admin.example.com', SUPERADMIN_JWT_PRIVATE_KEY: undefined }
-    const res = await postCallback(rawToken, noKeyEnv)
-    expect(res.status).toBe(200)
-    const setCookie = res.headers.get('Set-Cookie') ?? ''
-    expect(setCookie).toMatch(/admin_session=/)
-    expect(setCookie).not.toMatch(/superadmin_jwt=/)
+    for (const [i, priv] of [keys.priv, undefined].entries()) {
+      const rawToken = (i === 0 ? 'f' : 'g').repeat(64)
+      await db.insert(schema.magicLinks).values({
+        id: crypto.randomUUID(),
+        email: 'admin@example.com',
+        tokenHash: await hashToken(rawToken),
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      })
+      const res = await postCallback(rawToken, { ...TEST_ENV, ADMIN_APP_URL: 'https://admin.example.com', SUPERADMIN_JWT_PRIVATE_KEY: priv })
+      expect(res.status).toBe(200)
+      const setCookie = res.headers.get('Set-Cookie') ?? ''
+      expect(setCookie).toMatch(/admin_session=[^;]+;/)
+      expect(setCookie).not.toMatch(/superadmin_jwt=[^;]/)
+    }
   })
 
   it('returns 400 when no token is sent', async () => {

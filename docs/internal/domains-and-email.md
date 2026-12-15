@@ -4,7 +4,7 @@
 
 Two per-tenant vars (in the tenant's `[env.*.vars]`, see `api/wrangler.example.toml`) make a deployment domain-agnostic:
 
-- **`APP_DOMAINS`** — comma-separated registrable domains this deployment serves. Drives cross-subdomain CORS and the superadmin SSO cookie scope.
+- **`APP_DOMAINS`** — comma-separated registrable domains this deployment serves. Drives cross-subdomain CORS and the scope of the parent-domain `fv_instances` cookie (see [Bare apex](#bare-apex-root-worker) below). No sign-in cookie is shared across subdomains: each instance and central set host-only session cookies, and superadmins sign in to each instance separately (see [Superadmin dashboard](../content/setup/superadmin.md)).
   - Set **one** domain for a normal single-host deployment.
   - **Leave it unset** if you serve a single host or a bare `*.workers.dev` URL — that yields same-origin-only CORS and a host-only login cookie, which is correct for one host.
   - List **two** domains (comma-separated) only while migrating from an old domain to a new one: serving both lets existing sessions keep working (session cookies are host-only, so a redirect would otherwise force re-login). Drop back to one after the cutover.

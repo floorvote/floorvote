@@ -20,11 +20,11 @@ import { healthRoutes } from './routes/health'
 import { dashAuthRoutes } from './routes/dash-auth'
 import { dashRoutes } from './routes/dash'
 import { dashProfileRoutes } from './routes/dash-profile'
+import { dashHandoffRoutes } from './routes/dash-handoff'
 import { dashEngagementRoutes } from './routes/dash-engagement'
 import { dashUnknownLoginsRoutes } from './routes/dash-unknown-logins'
 import { runJob } from './lib/jobAlert'
 import { runAnomalyWatch } from './lib/anomalyWatch'
-import { pruneRevokedSuperadminJtis } from './lib/superadminRevocation'
 import { pruneCallLogs } from './lib/pruneCallLogs'
 import type { Env, IngestorMessage } from './types'
 import { errorHandler } from './lib/errorHandler'
@@ -54,6 +54,7 @@ app.route('/admin/dash/auth', dashAuthRoutes)
 app.route('/admin/dash/engagement', dashEngagementRoutes)
 app.route('/admin/dash/unknown-logins', dashUnknownLoginsRoutes)
 app.route('/admin/dash/profile', dashProfileRoutes)
+app.route('/admin/dash/handoff', dashHandoffRoutes)
 app.route('/admin/dash', dashRoutes)
 
 // Machine API under /api/* — the canonical prefix. Kept off the bare paths so it
@@ -135,7 +136,6 @@ export default {
     }))
     if (now.getUTCHours() === DAILY_JOBS_UTC_HOUR) {
       ctx.waitUntil(runJob(env, 'd1-anomaly-watch', () => runAnomalyWatch(env)))
-      ctx.waitUntil(runJob(env, 'prune-revoked-jtis', () => pruneRevokedSuperadminJtis(db)))
       // Its own job, so a failure here never stops the others. See CALL_LOG_RETENTION_DAYS.
       ctx.waitUntil(runJob(env, 'prune-call-logs', () => pruneCallLogs(db)))
     }
@@ -153,7 +153,7 @@ export default {
  * explicit `(method, path)` operations on the tenant allowlist
  * (`./lib/tenantSurface`) are forwarded; anything else returns 403 BEFORE the
  * admin secret is injected. Operator-only routes (reingest-tenant, anomaly-watch,
- * the cross-tenant operator fan-out, superadmin mint, …) are intentionally NOT
+ * the cross-tenant operator fan-out, superadmin revoke, …) are intentionally NOT
  * on the allowlist — they remain reachable only over central's public HTTP
  * `/api/*` gated by `x-admin-secret` (operator CLI/dashboard).
  *
