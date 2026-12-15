@@ -1067,7 +1067,7 @@ export function Config() {
       <div style={sectionCard}>
         <h2 style={sectionTitle}>New matches</h2>
         <div style={sectionIntro}>
-          Newly keyword-matched bills appear in the “New matches” list on the Bills page, awaiting a priority decision. Raise the minimum relevance score to hide low-relevance matches from that list.
+          New matches include newly filed bills and older bills found after a keyword change or a newly added state. They wait in the “New matches” list on the Bills page for a priority decision. Raise the minimum relevance score to hide low-relevance matches from that list.
         </div>
         {loading ? (
           <div style={hintStyle}>Loading…</div>

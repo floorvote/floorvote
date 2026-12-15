@@ -512,6 +512,17 @@ describe('Config heading structure', () => {
   })
 })
 
+describe('Config New matches section', () => {
+  it('explains that matches include older bills found by a keyword change or a newly added state', () => {
+    render(<Config />)
+    const intro = screen.getByRole('heading', { level: 2, name: 'New matches' }).nextElementSibling as HTMLElement
+    expect(intro.textContent).toMatch(/newly filed bills/)
+    expect(intro.textContent).toMatch(/older bills found after a keyword change or a newly added state/)
+    expect(intro.textContent).toMatch(/“New matches” list on the Bills page/)
+    expect(intro.textContent).toMatch(/minimum relevance score/)
+  })
+})
+
 describe('Config — reset/clear undo', () => {
   it('Undo restores a field cleared with "Reset to default"', async () => {
     mockFetch.mockImplementation(async (path: string) => {

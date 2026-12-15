@@ -531,7 +531,7 @@ export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
                   )
                 })()}
                 {isAdmin && (stats?.newMatchesCount ?? 0) > 0 && (() => {
-                  const newMeaning = `${stats!.newMatchesCount} new bill${stats!.newMatchesCount === 1 ? '' : 's'} awaiting a priority decision`
+                  const newMeaning = `${stats!.newMatchesCount} keyword match${stats!.newMatchesCount === 1 ? '' : 'es'} awaiting a priority decision`
                   return (
                     <HoverTooltip text={newMeaning} maxWidth={220}>
                       <span
