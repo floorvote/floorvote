@@ -261,7 +261,7 @@ describe('the sample digest', () => {
   it('shows a companion group as one card with its events labeled by bill, counted once', async () => {
     const { renderSampleEmail } = await import('../../src/lib/sampleEmails')
     const { subject, html } = renderSampleEmail('digest', APP)
-    expect(subject).toBe('[Sample] Your daily digest: 3 updated bills, 3 new bills match your keywords')
+    expect(subject).toBe('[Sample] Your daily digest: 3 updated bills, 3 new bills matching your keywords')
     expect(text(html)).toContain('3 prioritized bills updated')
     expect(text(html)).toContain('HB 1240: Action: Passed House committee')
     expect(text(html)).toContain('S 0733: Action: Reported from committee')

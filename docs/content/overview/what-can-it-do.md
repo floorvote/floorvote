@@ -50,7 +50,7 @@ Admins decide whether FloorVote emails members at all, and each person chooses w
 
 - **Email digest.** One email that sums up activity on your team's bills, sent only when something changed. In the menu beside its heading, each person chooses how often: every morning, or once a week on a weekday they pick. It has three parts:
   - **Activity on prioritized bills:** legislative activity and FloorVote activity, like comments and team positions.
-  - **New bills that match your team's keywords:** bills that just matched your team's keywords.
+  - **New bills that match your team's keywords:** newly filed or prefiled bills that match, waiting for a priority.
   - **Views you follow:** you get what changed in each one you follow, even with the other two parts off. A view is a filtered list of bills; to follow one, click the envelope beside it in the Views menu on the Bills page. They show as chips, and you can remove one there.
 
   A bill with a priority that's also in a view you follow appears once, under prioritized bills. If you've turned that part off, it appears in the view.

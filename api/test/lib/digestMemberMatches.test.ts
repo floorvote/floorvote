@@ -91,7 +91,7 @@ describe("members' digests: new matches", () => {
     const html = to('on@e.com')[0].html as string
     expect(html).toContain('PRI 2')
     expect(html.indexOf('PRI 2')).toBeLessThan(html.indexOf('id="digest-new-matches"'))
-    expect(to('on@e.com')[0].subject).toBe('Your daily digest: 1 updated bill, 1 new bill matches your keywords')
+    expect(to('on@e.com')[0].subject).toBe('Your daily digest: 1 updated bill, 1 new bill matching your keywords')
   })
 
   it("never lists a bulk match, one with no declaration, or one under the minimum relevance in a member's digest", async () => {
@@ -233,7 +233,7 @@ describe('new matches: companion groups', () => {
 
     await runDigest(env as any, getDb(env.DB))
 
-    expect(sentEmails()[0].subject).toBe('Your daily digest: 1 updated bill, 1 new bill matches your keywords')
+    expect(sentEmails()[0].subject).toBe('Your daily digest: 1 updated bill, 1 new bill matching your keywords')
     expect(text(sentEmails()[0].html)).toContain('1 new bill matches your keywords')
     expect(text(sentEmails()[0].html)).not.toContain('2 new bills match your keywords')
   })

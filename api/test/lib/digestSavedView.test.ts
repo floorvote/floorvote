@@ -150,7 +150,7 @@ describe('renderDigestEmail: saved view sections', () => {
 describe('digestSubject: saved view bills', () => {
   it('names the bills in saved views after the other kinds', () => {
     expect(digestSubject({ updatedBills: 2, newMatches: 1, viewBills: 3, cadence: 'daily' }))
-      .toBe('Your daily digest: 2 updated bills, 1 new bill matches your keywords, 3 bills in your saved views')
+      .toBe('Your daily digest: 2 updated bills, 1 new bill matching your keywords, 3 bills in your saved views')
   })
   it('says "bill" for one, and names only the kinds present', () => {
     expect(digestSubject({ updatedBills: 0, newMatches: 0, viewBills: 1, cadence: 'weekly' })).toBe('Your weekly digest: 1 bill in your saved views')
@@ -380,14 +380,14 @@ describe('runDigest: saved views', () => {
     await runDigest(env as never, db())
 
     const mine = to('opt@example.com')[0]
-    expect(mine.subject).toBe('Your daily digest: 2 updated bills, 1 new bill matches your keywords, 3 bills in your saved views')
+    expect(mine.subject).toBe('Your daily digest: 2 updated bills, 1 new bill matching your keywords, 3 bills in your saved views')
     const t = text(mine.html)
     expect(t).toContain('Your digest for the last day')
     expect(t).toContain('2 prioritized bills updated')
     expect(t).toContain('1 new bill matches your keywords')
     expect(t).toContain('3 bills in Transportation')
     // Everyone else's subject is as #638 left it.
-    expect(to('admin@example.com')[0].subject).toBe('Your daily digest: 2 updated bills, 1 new bill matches your keywords')
+    expect(to('admin@example.com')[0].subject).toBe('Your daily digest: 2 updated bills, 1 new bill matching your keywords')
     expect(to('ada@example.com')[0].subject).toBe('Your daily digest: 2 updated bills')
   })
 
@@ -402,7 +402,7 @@ describe('runDigest: saved views', () => {
     expect(text(mine.html)).toContain('In your Transportation view')
     expect(text(mine.html)).toContain('1 new bill matches your keywords')
     expect(mine.html.match(/>New · Set priority</g)).toHaveLength(1)
-    expect(mine.subject).toBe('Your daily digest: 1 new bill matches your keywords, 1 bill in your saved views')
+    expect(mine.subject).toBe('Your daily digest: 1 new bill matching your keywords, 1 bill in your saved views')
   })
 
   it('gives a member who turned new matches off the view section but not the matches', async () => {

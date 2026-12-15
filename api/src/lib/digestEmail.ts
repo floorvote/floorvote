@@ -167,14 +167,15 @@ export function digestCadence(startIso: string, endIso: string): DigestCadence |
 const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /** "3 new bills match your keywords": the digest's name for routine matches, which are bills new to central. */
-const newBillsMatch = (n: number) => `${n} new ${n === 1 ? 'bill matches' : 'bills match'} your keywords`
+const newBillsMatch = (n: number, inList = false) =>
+  `${n} new ${n === 1 ? 'bill' : 'bills'} ${inList ? 'matching' : n === 1 ? 'matches' : 'match'} your keywords`
 
-/** "Your daily digest: 2 updated bills, 3 new bills match your keywords, 4 bills in your saved views". Names only the kinds present. */
+/** "Your daily digest: 2 updated bills, 3 new bills matching your keywords, 4 bills in your saved views". Names only the kinds present. */
 export function digestSubject(input: { updatedBills: number; newMatches: number; viewBills?: number; cadence: DigestCadence | null }): string {
   const lead = input.cadence ? `Your ${input.cadence} digest` : 'Your digest'
   const parts = [
     ...(input.updatedBills > 0 ? [countOf(input.updatedBills, 'updated bill', 'updated bills')] : []),
-    ...(input.newMatches > 0 ? [newBillsMatch(input.newMatches)] : []),
+    ...(input.newMatches > 0 ? [newBillsMatch(input.newMatches, input.updatedBills > 0 || (input.viewBills ?? 0) > 0)] : []),
     ...((input.viewBills ?? 0) > 0 ? [countOf(input.viewBills!, 'bill in your saved views', 'bills in your saved views')] : []),
   ]
   return parts.length ? `${lead}: ${parts.join(', ')}` : lead

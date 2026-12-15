@@ -272,8 +272,8 @@ describe('runDigest', () => {
     await newMatch('NM 1'); await newMatch('NM 2'); await newMatch('NM 3')
     const calls = capture()
     await runDigest(env as any, db)
-    expect(calls.find(c => c.to[0] === 'admin@e.com').subject).toBe('Your daily digest: 1 updated bill, 3 new bills match your keywords')
-    expect(calls.find(c => c.to[0] === 'a@e.com').subject).toBe('Your daily digest: 1 updated bill, 3 new bills match your keywords')
+    expect(calls.find(c => c.to[0] === 'admin@e.com').subject).toBe('Your daily digest: 1 updated bill, 3 new bills matching your keywords')
+    expect(calls.find(c => c.to[0] === 'a@e.com').subject).toBe('Your daily digest: 1 updated bill, 3 new bills matching your keywords')
     const offCall = calls.find(c => c.to[0] === 'off@e.com')
     expect(offCall.subject).toBe('Your daily digest: 1 updated bill')
     expect(offCall.html).not.toContain('In this digest')
@@ -289,7 +289,7 @@ describe('runDigest', () => {
     await newMatch('NM 1')
     const calls = capture()
     await runDigest(env as any, db)
-    expect(calls[0].subject).toBe('Your weekly digest: 1 updated bill, 1 new bill matches your keywords')
+    expect(calls[0].subject).toBe('Your weekly digest: 1 updated bill, 1 new bill matching your keywords')
     expect(calls[0].html).toContain('Your digest for the last week')
   })
 
@@ -334,8 +334,8 @@ describe('runDigest', () => {
     await runDigest(env as any, db)
     expect(calls.length).toBeGreaterThanOrEqual(2)
     for (const c of calls) {
-      expect(c.html.replaceAll(/matche?s? your keywords/g, '')).not.toMatch(/keyword/i)
-      expect(c.subject.replaceAll(/matche?s? your keywords/g, '')).not.toMatch(/keyword/i)
+      expect(c.html.replaceAll(/match(?:es|ing)? your keywords/g, '')).not.toMatch(/keyword/i)
+      expect(c.subject.replaceAll(/match(?:es|ing)? your keywords/g, '')).not.toMatch(/keyword/i)
     }
   })
 

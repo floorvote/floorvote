@@ -53,18 +53,18 @@ describe('digestCadence: the cadence the digest already words its period by', ()
 
 describe('digestSubject', () => {
   it('daily, both kinds, plural', () => {
-    expect(digestSubject({ updatedBills: 2, newMatches: 3, cadence: 'daily' })).toBe('Your daily digest: 2 updated bills, 3 new bills match your keywords')
+    expect(digestSubject({ updatedBills: 2, newMatches: 3, cadence: 'daily' })).toBe('Your daily digest: 2 updated bills, 3 new bills matching your keywords')
   })
   it('weekly, both kinds, plural', () => {
-    expect(digestSubject({ updatedBills: 2, newMatches: 3, cadence: 'weekly' })).toBe('Your weekly digest: 2 updated bills, 3 new bills match your keywords')
+    expect(digestSubject({ updatedBills: 2, newMatches: 3, cadence: 'weekly' })).toBe('Your weekly digest: 2 updated bills, 3 new bills matching your keywords')
   })
   it('singular for each kind, daily and weekly', () => {
-    expect(digestSubject({ updatedBills: 1, newMatches: 1, cadence: 'daily' })).toBe('Your daily digest: 1 updated bill, 1 new bill matches your keywords')
-    expect(digestSubject({ updatedBills: 1, newMatches: 1, cadence: 'weekly' })).toBe('Your weekly digest: 1 updated bill, 1 new bill matches your keywords')
+    expect(digestSubject({ updatedBills: 1, newMatches: 1, cadence: 'daily' })).toBe('Your daily digest: 1 updated bill, 1 new bill matching your keywords')
+    expect(digestSubject({ updatedBills: 1, newMatches: 1, cadence: 'weekly' })).toBe('Your weekly digest: 1 updated bill, 1 new bill matching your keywords')
   })
   it('pluralizes each count on its own', () => {
-    expect(digestSubject({ updatedBills: 1, newMatches: 4, cadence: 'daily' })).toBe('Your daily digest: 1 updated bill, 4 new bills match your keywords')
-    expect(digestSubject({ updatedBills: 5, newMatches: 1, cadence: 'daily' })).toBe('Your daily digest: 5 updated bills, 1 new bill matches your keywords')
+    expect(digestSubject({ updatedBills: 1, newMatches: 4, cadence: 'daily' })).toBe('Your daily digest: 1 updated bill, 4 new bills matching your keywords')
+    expect(digestSubject({ updatedBills: 5, newMatches: 1, cadence: 'daily' })).toBe('Your daily digest: 5 updated bills, 1 new bill matching your keywords')
   })
   it('updates only names only updates, daily and weekly, singular and plural', () => {
     expect(digestSubject({ updatedBills: 2, newMatches: 0, cadence: 'daily' })).toBe('Your daily digest: 2 updated bills')
@@ -79,11 +79,11 @@ describe('digestSubject', () => {
     expect(digestSubject({ updatedBills: 0, newMatches: 1, cadence: 'daily' })).toBe('Your daily digest: 1 new bill matches your keywords')
   })
   it('with no cadence (a window that is neither a day nor a week), drops the cadence word', () => {
-    expect(digestSubject({ updatedBills: 2, newMatches: 3, cadence: null })).toBe('Your digest: 2 updated bills, 3 new bills match your keywords')
+    expect(digestSubject({ updatedBills: 2, newMatches: 3, cadence: null })).toBe('Your digest: 2 updated bills, 3 new bills matching your keywords')
   })
   it('says "keyword" only in "match your keywords"', () => {
     for (const [u, m] of [[2, 3], [0, 3], [2, 0]]) {
-      expect(digestSubject({ updatedBills: u, newMatches: m, cadence: 'daily' }).replaceAll('match your keywords', '').replaceAll('matches your keywords', '')).not.toMatch(/keyword/i)
+      expect(digestSubject({ updatedBills: u, newMatches: m, cadence: 'daily' }).replaceAll(/match(?:es|ing)? your keywords/g, "")).not.toMatch(/keyword/i)
     }
   })
 })
@@ -402,7 +402,7 @@ describe('renderDigestEmail: mentions keywords only in "match your keywords"', (
   }
   for (const [name, input] of Object.entries(cases)) {
     it(name, () => {
-      expect(render(input).replaceAll(/matche?s? your keywords/g, '')).not.toMatch(/keyword/i)
+      expect(render(input).replaceAll(/match(?:es|ing)? your keywords/g, '')).not.toMatch(/keyword/i)
     })
   }
 })
