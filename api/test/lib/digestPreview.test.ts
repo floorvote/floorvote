@@ -53,18 +53,18 @@ describe('digestCadence: the cadence the digest already words its period by', ()
 
 describe('digestSubject', () => {
   it('daily, both kinds, plural', () => {
-    expect(digestSubject({ updatedBills: 2, newMatches: 3, cadence: 'daily' })).toBe('Your daily digest: 2 updated bills, 3 new matches')
+    expect(digestSubject({ updatedBills: 2, newMatches: 3, cadence: 'daily' })).toBe('Your daily digest: 2 updated bills, 3 new bills match your keywords')
   })
   it('weekly, both kinds, plural', () => {
-    expect(digestSubject({ updatedBills: 2, newMatches: 3, cadence: 'weekly' })).toBe('Your weekly digest: 2 updated bills, 3 new matches')
+    expect(digestSubject({ updatedBills: 2, newMatches: 3, cadence: 'weekly' })).toBe('Your weekly digest: 2 updated bills, 3 new bills match your keywords')
   })
   it('singular for each kind, daily and weekly', () => {
-    expect(digestSubject({ updatedBills: 1, newMatches: 1, cadence: 'daily' })).toBe('Your daily digest: 1 updated bill, 1 new match')
-    expect(digestSubject({ updatedBills: 1, newMatches: 1, cadence: 'weekly' })).toBe('Your weekly digest: 1 updated bill, 1 new match')
+    expect(digestSubject({ updatedBills: 1, newMatches: 1, cadence: 'daily' })).toBe('Your daily digest: 1 updated bill, 1 new bill matches your keywords')
+    expect(digestSubject({ updatedBills: 1, newMatches: 1, cadence: 'weekly' })).toBe('Your weekly digest: 1 updated bill, 1 new bill matches your keywords')
   })
   it('pluralizes each count on its own', () => {
-    expect(digestSubject({ updatedBills: 1, newMatches: 4, cadence: 'daily' })).toBe('Your daily digest: 1 updated bill, 4 new matches')
-    expect(digestSubject({ updatedBills: 5, newMatches: 1, cadence: 'daily' })).toBe('Your daily digest: 5 updated bills, 1 new match')
+    expect(digestSubject({ updatedBills: 1, newMatches: 4, cadence: 'daily' })).toBe('Your daily digest: 1 updated bill, 4 new bills match your keywords')
+    expect(digestSubject({ updatedBills: 5, newMatches: 1, cadence: 'daily' })).toBe('Your daily digest: 5 updated bills, 1 new bill matches your keywords')
   })
   it('updates only names only updates, daily and weekly, singular and plural', () => {
     expect(digestSubject({ updatedBills: 2, newMatches: 0, cadence: 'daily' })).toBe('Your daily digest: 2 updated bills')
@@ -73,17 +73,17 @@ describe('digestSubject', () => {
     expect(digestSubject({ updatedBills: 1, newMatches: 0, cadence: 'weekly' })).toBe('Your weekly digest: 1 updated bill')
   })
   it('matches only names only matches, daily and weekly, singular and plural', () => {
-    expect(digestSubject({ updatedBills: 0, newMatches: 3, cadence: 'weekly' })).toBe('Your weekly digest: 3 new matches')
-    expect(digestSubject({ updatedBills: 0, newMatches: 1, cadence: 'weekly' })).toBe('Your weekly digest: 1 new match')
-    expect(digestSubject({ updatedBills: 0, newMatches: 3, cadence: 'daily' })).toBe('Your daily digest: 3 new matches')
-    expect(digestSubject({ updatedBills: 0, newMatches: 1, cadence: 'daily' })).toBe('Your daily digest: 1 new match')
+    expect(digestSubject({ updatedBills: 0, newMatches: 3, cadence: 'weekly' })).toBe('Your weekly digest: 3 new bills match your keywords')
+    expect(digestSubject({ updatedBills: 0, newMatches: 1, cadence: 'weekly' })).toBe('Your weekly digest: 1 new bill matches your keywords')
+    expect(digestSubject({ updatedBills: 0, newMatches: 3, cadence: 'daily' })).toBe('Your daily digest: 3 new bills match your keywords')
+    expect(digestSubject({ updatedBills: 0, newMatches: 1, cadence: 'daily' })).toBe('Your daily digest: 1 new bill matches your keywords')
   })
   it('with no cadence (a window that is neither a day nor a week), drops the cadence word', () => {
-    expect(digestSubject({ updatedBills: 2, newMatches: 3, cadence: null })).toBe('Your digest: 2 updated bills, 3 new matches')
+    expect(digestSubject({ updatedBills: 2, newMatches: 3, cadence: null })).toBe('Your digest: 2 updated bills, 3 new bills match your keywords')
   })
-  it('never says "keyword"', () => {
+  it('says "keyword" only in "match your keywords"', () => {
     for (const [u, m] of [[2, 3], [0, 3], [2, 0]]) {
-      expect(digestSubject({ updatedBills: u, newMatches: m, cadence: 'daily' })).not.toMatch(/keyword/i)
+      expect(digestSubject({ updatedBills: u, newMatches: m, cadence: 'daily' }).replaceAll('match your keywords', '').replaceAll('matches your keywords', '')).not.toMatch(/keyword/i)
     }
   })
 })
@@ -109,12 +109,12 @@ describe('renderDigestEmail: the top of the email', () => {
       const html = render({ events: updates(2), newMatches: matches(3) })
       expect(html).toContain('In this digest')
       expect(html).toContain('2 prioritized bills updated')
-      expect(html).toContain('3 new matches')
+      expect(html).toContain('3 new bills match your keywords')
     })
     it('singular counts in the contents box', () => {
       const html = render({ events: updates(1), newMatches: matches(1) })
       expect(html).toContain('1 prioritized bill updated')
-      expect(html).toContain('1 new match<')
+      expect(html).toContain('1 new bill matches your keywords<')
     })
     it('counts bills, not events, for the updates row', () => {
       const html = render({ events: [ev(), ev({ type: 'position_set', metadata: JSON.stringify({ position: 'Support' }) }), ...updates(2).slice(1)], newMatches: matches(3) })
@@ -122,12 +122,12 @@ describe('renderDigestEmail: the top of the email', () => {
     })
     it('counts every new match in the box, not just the ten the section lists', () => {
       const html = render({ events: updates(2), newMatches: matches(37) })
-      expect(html).toContain('37 new matches')
+      expect(html).toContain('37 new bills match your keywords')
     })
     it('each box row links to its section by anchor', () => {
       const html = render({ events: updates(2), newMatches: matches(3) })
       expect(html).toMatch(/<a href="#digest-updates"[^>]*>[^<]*2 prioritized bills updated/)
-      expect(html).toMatch(/<a href="#digest-new-matches"[^>]*>[^<]*3 new matches/)
+      expect(html).toMatch(/<a href="#digest-new-matches"[^>]*>[^<]*3 new bills match your keywords/)
     })
     it('every anchor in the email matches a section id, and each id is unique', () => {
       const html = render({ events: updates(2), newMatches: matches(3) })
@@ -139,7 +139,7 @@ describe('renderDigestEmail: the top of the email', () => {
       const html = render({ events: updates(2), newMatches: matches(3) })
       const box = html.slice(html.indexOf('In this digest'), html.lastIndexOf('<table', html.indexOf('id="digest-updates"')))
       const text = box.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
-      expect(text).toBe('In this digest 2 prioritized bills updated 3 new matches')
+      expect(text).toBe('In this digest 2 prioritized bills updated 3 new bills match your keywords')
     })
     it('puts the contents box above both sections, updates before new matches', () => {
       const html = render({ events: updates(2), newMatches: matches(3) })
@@ -170,20 +170,20 @@ describe('renderDigestEmail: the top of the email', () => {
   })
 
   describe('only new matches', () => {
-    it('headline "3 new matches in the last day", no contents box', () => {
+    it('headline "3 new bills match your keywords in the last day", no contents box', () => {
       const html = render({ newMatches: matches(3) })
-      expect(headline(html)).toBe('3 new matches in the last day')
+      expect(headline(html)).toBe('3 new bills match your keywords in the last day')
       expect(html).not.toContain('In this digest')
       expect(html).not.toContain('href="#')
     })
     it('weekly: "in the last week"', () => {
-      expect(headline(render({ newMatches: matches(3), ...WEEK }))).toBe('3 new matches in the last week')
+      expect(headline(render({ newMatches: matches(3), ...WEEK }))).toBe('3 new bills match your keywords in the last week')
     })
-    it('singular: "1 new match in the last day"', () => {
-      expect(headline(render({ newMatches: matches(1) }))).toBe('1 new match in the last day')
+    it('singular: "1 new bill matches your keywords in the last day"', () => {
+      expect(headline(render({ newMatches: matches(1) }))).toBe('1 new bill matches your keywords in the last day')
     })
     it('counts every match, not just the ten listed', () => {
-      expect(headline(render({ newMatches: matches(37) }))).toBe('37 new matches in the last day')
+      expect(headline(render({ newMatches: matches(37) }))).toBe('37 new bills match your keywords in the last day')
     })
   })
 })
@@ -195,11 +195,11 @@ describe('renderDigestEmail: section headers', () => {
     const section = html.slice(html.indexOf('id="digest-updates"'), html.indexOf('id="digest-new-matches"'))
     expect(section).toContain('2 prioritized bills were updated')
   })
-  it('new matches: "3 new matches" under a 2px Honey top rule', () => {
+  it('new matches: "3 new bills match your keywords" under a 2px Honey top rule', () => {
     const html = render({ events: updates(2), newMatches: matches(3) })
     expect(html).toMatch(new RegExp(`id="digest-new-matches"[^>]*border-top:2px solid ${color.accentAmber}`))
     const section = html.slice(html.indexOf('id="digest-new-matches"'))
-    expect(section).toMatch(/>\s*3 new matches\s*</)
+    expect(section).toMatch(/>\s*3 new bills match your keywords\s*</)
   })
   it('the rules are the brand colors, navy #1e3a5f and Honey #e8a33d', () => {
     expect(color.billBadgeNavy).toBe('#1e3a5f')
@@ -214,7 +214,7 @@ describe('renderDigestEmail: section headers', () => {
   it('singular headers', () => {
     const html = render({ events: updates(1), newMatches: matches(1) })
     expect(html).toContain('1 prioritized bill was updated')
-    expect(html).toMatch(/>\s*1 new match\s*</)
+    expect(html).toMatch(/>\s*1 new bill matches your keywords\s*</)
   })
   it('a one-kind email still opens its section with the header and rule', () => {
     const upd = render({ events: updates(2) })
@@ -278,8 +278,8 @@ describe('renderDigestEmail: new matches as full cards', () => {
     expect(html.match(/padding:0 14px 10px 14px/g) ?? []).toHaveLength(1)
     expect(html).toContain('First summary.')
   })
-  it('puts the amber pill in the top-right, where an updated bill shows its priority chip: "New · Set priority" for an admin, "New match" for a member', () => {
-    for (const [forMember, label] of [[false, 'New · Set priority'], [true, 'New match']] as const) {
+  it('puts the amber pill in the top-right, where an updated bill shows its priority chip: "New · Set priority" for an admin, "New bill" for a member', () => {
+    for (const [forMember, label] of [[false, 'New · Set priority'], [true, 'New bill']] as const) {
       const html = render({ newMatches: [match(1)], forMember })
       expect(html.indexOf(`>${label}<`)).toBeGreaterThan(html.indexOf('RI HB 1001'))
     }
@@ -308,7 +308,7 @@ describe('renderDigestEmail: new matches as full cards', () => {
     const html = render({ events: updates(2), newMatches: matches(3) })
     expect(html.match(/>New · Set priority</g) ?? []).toHaveLength(3)
     expect(render({ events: updates(2) })).not.toContain('New · Set priority<')
-    expect(render({ events: updates(2) })).not.toContain('New match<')
+    expect(render({ events: updates(2) })).not.toContain('New bill<')
   })
   it('a new match shows no priority chip', () => {
     const html = render({ newMatches: matches(2) })
@@ -332,20 +332,20 @@ describe('renderDigestEmail: new matches as full cards', () => {
 })
 
 describe('renderDigestEmail: the ten-card cap', () => {
-  const see = (n: number) => `See all ${n} new matches`
+  const see = (n: number) => `See all ${n} new bills`
   it('exactly 10: all ten cards, no "See all" link', () => {
     const html = render({ newMatches: matches(10) })
     expect(cardCount(html)).toBe(10)
     expect(html).not.toContain('See all')
-    expect(html).toMatch(/>\s*10 new matches\s*</)
+    expect(html).toMatch(/>\s*10 new bills match your keywords\s*</)
   })
-  it('exactly 11: ten cards, the least relevant cut, and a "See all 11 new matches" link', () => {
+  it('exactly 11: ten cards, the least relevant cut, and a "See all 11 new bills" link', () => {
     const html = render({ newMatches: matches(11) })
     expect(cardCount(html)).toBe(10)
     expect(html).toContain('Matched bill 11')
     expect(html).toContain('Matched bill 2')
     expect(html).not.toContain('Matched bill 1<')
-    expect(html).toMatch(/>\s*11 new matches\s*</)
+    expect(html).toMatch(/>\s*11 new bills match your keywords\s*</)
     expect(html).toContain(see(11))
     expect(html).toMatch(new RegExp(`href="https://x/bills\\?newMatches=1"[^>]*>[^<]*${see(11)}`))
   })
@@ -357,7 +357,7 @@ describe('renderDigestEmail: the ten-card cap', () => {
     const html = render({ events: updates(2), newMatches: matches(37) })
     expect(cardCount(html)).toBe(10 + 2)
     expect(html).toContain(see(37))
-    expect(html).toMatch(/>\s*37 new matches\s*</)
+    expect(html).toMatch(/>\s*37 new bills match your keywords\s*</)
   })
   it('under ten: no link', () => {
     expect(render({ newMatches: matches(9) })).not.toContain('See all')
@@ -376,12 +376,12 @@ describe('renderDigestEmail: new-matches caption, admin and member', () => {
     const html = render({ events: updates(2), newMatches: matches(3), forMember: true })
     expect(html).not.toContain('Set a priority')
     expect(html).not.toMatch(/dismiss/i)
-    expect(html).toMatch(/>\s*3 new matches\s*</)
+    expect(html).toMatch(/>\s*3 new bills match your keywords\s*</)
   })
   it('the admin and member digests differ only by that caption and the cards\' pill, a link for an admin and a label for a member', () => {
     const strip = (h: string) => h
       .replace(/<tr><td[^>]*>Set a priority or dismiss each from the bill list\.<\/td><\/tr>/, '')
-      .replace(/<a [^>]*>(<span [^>]*>)New · Set priority(<\/span>)<\/a>/g, '$1New match$2')
+      .replace(/<a [^>]*>(<span [^>]*>)New · Set priority(<\/span>)<\/a>/g, '$1New bill$2')
     const admin = render({ newMatches: matches(3) })
     const member = render({ newMatches: matches(3), forMember: true })
     expect(admin).not.toEqual(member)
@@ -389,7 +389,7 @@ describe('renderDigestEmail: new-matches caption, admin and member', () => {
   })
 })
 
-describe('renderDigestEmail: never mentions keywords', () => {
+describe('renderDigestEmail: mentions keywords only in "match your keywords"', () => {
   const cases: Record<string, Parameters<typeof render>[0]> = {
     'both kinds, admin': { events: updates(2), newMatches: matches(3) },
     'both kinds, member': { events: updates(2), newMatches: matches(3), forMember: true },
@@ -402,7 +402,7 @@ describe('renderDigestEmail: never mentions keywords', () => {
   }
   for (const [name, input] of Object.entries(cases)) {
     it(name, () => {
-      expect(render(input)).not.toMatch(/keyword/i)
+      expect(render(input).replaceAll(/matche?s? your keywords/g, '')).not.toMatch(/keyword/i)
     })
   }
 })

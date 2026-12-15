@@ -261,7 +261,7 @@ describe('the sample digest', () => {
   it('shows a companion group as one card with its events labeled by bill, counted once', async () => {
     const { renderSampleEmail } = await import('../../src/lib/sampleEmails')
     const { subject, html } = renderSampleEmail('digest', APP)
-    expect(subject).toBe('[Sample] Your daily digest: 3 updated bills, 3 new matches')
+    expect(subject).toBe('[Sample] Your daily digest: 3 updated bills, 3 new bills match your keywords')
     expect(text(html)).toContain('3 prioritized bills updated')
     expect(text(html)).toContain('HB 1240: Action: Passed House committee')
     expect(text(html)).toContain('S 0733: Action: Reported from committee')
@@ -289,8 +289,8 @@ describe('renderDigestEmail: new-match companion groups (#638)', () => {
     expect(cards(html)).toBe(1)
     expect(html).toMatch(/>RI H 101</)
     expect(html).toMatch(/>RI S 202</)
-    expect(text(html)).toContain('1 new match in')
-    expect(text(html)).not.toContain('2 new matches')
+    expect(text(html)).toContain('1 new bill matches your keywords in')
+    expect(text(html)).not.toContain('2 new bills match your keywords')
   })
 
   it('heads the group\'s card with its most relevant member and takes the summary from whichever member has one', () => {
@@ -305,20 +305,20 @@ describe('renderDigestEmail: new-match companion groups (#638)', () => {
   it('ranks a group by its best member, so it is not capped out below a worse single bill', () => {
     const many = Array.from({ length: 10 }, (_, i) => item(`u${i}`, `H ${500 + i}`, { relevanceScore: 6 }))
     const html = render([], { newMatches: [...many, item('a', 'H 101', { billGroupKey: 'a', relevanceScore: 1 }), item('b', 'S 202', { billGroupKey: 'a', relevanceScore: 8 })] })
-    expect(text(html)).toContain('11 new matches')
+    expect(text(html)).toContain('11 new bills match your keywords')
     expect(html).toMatch(/>RI S 202</)
-    expect(text(html)).toContain('See all 11 new matches')
+    expect(text(html)).toContain('See all 11 new bills')
   })
 
   it('keeps the headline and contents box at one when updates and a new-match group share a digest', () => {
     const html = render([ev({ billId: 'u1', billNumber: 'H 404' })], { newMatches: pair })
-    expect(text(html)).toContain('1 new match')
-    expect(text(html)).not.toContain('2 new matches')
+    expect(text(html)).toContain('1 new bill matches your keywords')
+    expect(text(html)).not.toContain('2 new bills match your keywords')
   })
 
   it('leaves an ungrouped new match as it was', () => {
     const html = render([], { newMatches: [item('c', 'H 303')] })
     expect(cards(html)).toBe(1)
-    expect(text(html)).toContain('1 new match in')
+    expect(text(html)).toContain('1 new bill matches your keywords in')
   })
 })

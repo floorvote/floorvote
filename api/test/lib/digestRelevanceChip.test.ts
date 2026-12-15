@@ -100,10 +100,10 @@ describe('digest new-match cards: the relevance chip', () => {
     expect(chunk).toContain('New · Set priority')
   })
 
-  it('shows the chip on a member copy, which keeps its plain "New match" label', () => {
+  it('shows the chip on a member copy, which keeps its plain "New bill" label', () => {
     const [chunk] = cardsOf(renderMatches([item(1, 8)], { forMember: true }))
     expect(text(chunk)).toContain('8/10 relevance')
-    expect(chunk.indexOf('8/10 relevance')).toBeLessThan(chunk.indexOf('New match'))
+    expect(chunk.indexOf('8/10 relevance')).toBeLessThan(chunk.indexOf('New bill'))
     expect(chunk).not.toContain('Set priority')
     expect(fillPercent(chunk)).toBe(80)
   })
@@ -128,7 +128,7 @@ describe('digest new-match cards: the relevance chip', () => {
     // Scores: m1..m10 = 1..10, m11 = 1, m12 = 2. Top 10 by score, ties in input order.
     expect(listed).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 12])
     cards.forEach(c => expect(text(c)).toMatch(/\d+\/10 relevance/))
-    expect(html).toContain('See all 12 new matches')
+    expect(html).toContain('See all 12 new bills')
   })
 
   it('keeps unscored matches last, after every scored card', () => {

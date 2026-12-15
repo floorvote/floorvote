@@ -166,12 +166,15 @@ export function digestCadence(startIso: string, endIso: string): DigestCadence |
 
 const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-/** "Your daily digest: 2 updated bills, 3 new matches, 4 bills in your saved views". Names only the kinds present. */
+/** "3 new bills match your keywords": the digest's name for routine matches, which are bills new to central. */
+const newBillsMatch = (n: number) => `${n} new ${n === 1 ? 'bill matches' : 'bills match'} your keywords`
+
+/** "Your daily digest: 2 updated bills, 3 new bills match your keywords, 4 bills in your saved views". Names only the kinds present. */
 export function digestSubject(input: { updatedBills: number; newMatches: number; viewBills?: number; cadence: DigestCadence | null }): string {
   const lead = input.cadence ? `Your ${input.cadence} digest` : 'Your digest'
   const parts = [
     ...(input.updatedBills > 0 ? [countOf(input.updatedBills, 'updated bill', 'updated bills')] : []),
-    ...(input.newMatches > 0 ? [countOf(input.newMatches, 'new match', 'new matches')] : []),
+    ...(input.newMatches > 0 ? [newBillsMatch(input.newMatches)] : []),
     ...((input.viewBills ?? 0) > 0 ? [countOf(input.viewBills!, 'bill in your saved views', 'bills in your saved views')] : []),
   ]
   return parts.length ? `${lead}: ${parts.join(', ')}` : lead
@@ -303,13 +306,13 @@ function renderContentsBox(rows: { href: string; ruleColor: string; text: string
 
 // The app's amber new-match pill (web's CompactPrioritySelect and NewMatchChip): the same fill, text, and border tokens.
 const AMBER_PILL = { bg: color.bgAmberPriority, text: color.textAmberDark, border: color.borderAmber }
-// A member can't set a priority, so theirs reads "New match" and goes nowhere.
-const NEW_MATCH_CHIP = { label: 'New match', ...AMBER_PILL }
+// A member can't set a priority, so theirs reads "New bill" and goes nowhere.
+const NEW_MATCH_CHIP = { label: 'New bill', ...AMBER_PILL }
 
 // A new match as the same card an updated bill gets, minus activity rows: badge,
 // title and summary preview (none when the bill has no summary yet), with the
 // amber pill where the priority chip goes: "New · Set priority" linking to the
-// bill page for an admin, a plain "New match" for a member.
+// bill page for an admin, a plain "New bill" for a member.
 function renderNewMatchCard(card: NewMatchCard, appUrl: string, forMember: boolean, chip?: BillCardChip): string {
   const it = card.head
   const hrefOf = (m: NewMatchDigestItem) => `${appUrl}${billUrl({ id: m.billId, state: m.billState, session: m.billSession, sessionSlug: m.billSessionSlug, billNumber: m.billNumber })}`
@@ -342,12 +345,12 @@ function renderNewMatchSection(items: NewMatchDigestItem[], appUrl: string, forM
   const seeAll = cards.length > top.length
     ? `
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tbody>
-  <tr><td style="padding:6px 2px 0 2px;font-size:${fontSize.sm}px;"><a href="${escHtml(`${appUrl}${billsListPath({ newMatches: true })}`)}" style="color:${color.accentBlue};font-weight:${fontWeight.semibold};text-decoration:none;">See all ${cards.length} new matches</a></td></tr>
+  <tr><td style="padding:6px 2px 0 2px;font-size:${fontSize.sm}px;"><a href="${escHtml(`${appUrl}${billsListPath({ newMatches: true })}`)}" style="color:${color.accentBlue};font-weight:${fontWeight.semibold};text-decoration:none;">See all ${cards.length} new bills</a></td></tr>
 </tbody></table>`
     : ''
   return `${renderSectionHeader({
     id: NEW_MATCHES_ID, ruleColor: color.accentAmber, spaceAbove,
-    title: countOf(cards.length, 'new match', 'new matches'),
+    title: newBillsMatch(cards.length),
     caption: forMember ? undefined : 'Set a priority or dismiss each from the bill list.',
   })}
 ${top.map(card => renderNewMatchCard(card, appUrl, forMember)).join('\n')}${seeAll}`
@@ -410,11 +413,11 @@ export function renderDigestEmail(input: { events: DigestEvent[]; assocName: str
       ? `${countOf(billCount, 'prioritized bill', 'prioritized bills')} ${billCount === 1 ? 'was' : 'were'} updated in ${window}`
       : hasViews
         ? `${countOf(viewBillCount, 'bill', 'bills')} in your saved ${views.length === 1 ? 'view' : 'views'} in ${window}`
-        : `${countOf(matchCount, 'new match', 'new matches')} in ${window}`
+        : `${newBillsMatch(matchCount)} in ${window}`
   const contentsBox = kinds > 1
     ? renderContentsBox([
         ...(hasUpdates ? [{ href: `#${UPDATES_ID}`, ruleColor: color.billBadgeNavy, text: `${countOf(billCount, 'prioritized bill', 'prioritized bills')} updated` }] : []),
-        ...(hasMatches ? [{ href: `#${NEW_MATCHES_ID}`, ruleColor: color.accentAmber, text: countOf(matchCount, 'new match', 'new matches') }] : []),
+        ...(hasMatches ? [{ href: `#${NEW_MATCHES_ID}`, ruleColor: color.accentAmber, text: newBillsMatch(matchCount) }] : []),
         ...views.map((v, i) => ({ href: `#${viewSectionId(i)}`, ruleColor: color.accentBlue, text: `${countOf(countViewCards(v), 'bill', 'bills')} in ${v.name}` })),
       ])
     : ''

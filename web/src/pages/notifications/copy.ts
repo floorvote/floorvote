@@ -25,7 +25,7 @@ export const hearingsDescription = (orgNoun: string, sentPhrase?: string) =>
   `${weekAheadDescription(orgNoun).slice(0, -1)}${sentPhrase ? `, ${sentPhrase}` : ''}. You'll also get an email right away when a hearing on a prioritized bill is set, moved, or cancelled with less than two business days' notice.`
 
 /** The part's title, which reads the same in the switch's name. */
-export const newlyFoundTitle = (orgNoun: string) => `New bills that may be relevant to your ${orgNoun}`
+export const newlyFoundTitle = (orgNoun: string) => `New bills that match your ${orgNoun}'s keywords`
 
 /** The part's title. */
 export const VIEWS_TITLE = 'Views you follow'
