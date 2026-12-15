@@ -252,12 +252,12 @@ describe('renderDigestEmail — summary line follows the window the digest cover
 
 describe('sample digest emails render the wording for their cadence', () => {
   it('the samples carry the real subject lines, one per cadence and mix of kinds', () => {
-    expect(renderSampleEmail('digest', 'https://x').subject).toBe('[Sample] Your daily digest: 3 updated bills, 3 new matches')
-    expect(renderSampleEmail('digest-weekly' as any, 'https://x').subject).toBe('[Sample] Your weekly digest: 3 updated bills, 3 new matches')
-    expect(renderSampleEmail('digest-new-only', 'https://x').subject).toBe('[Sample] Your daily digest: 14 new matches')
+    expect(renderSampleEmail('digest', 'https://x').subject).toBe('[Sample] Your daily digest: 3 updated bills, 3 new bills matching your keywords')
+    expect(renderSampleEmail('digest-weekly' as any, 'https://x').subject).toBe('[Sample] Your weekly digest: 3 updated bills, 3 new bills matching your keywords')
+    expect(renderSampleEmail('digest-new-only', 'https://x').subject).toBe('[Sample] Your daily digest: 14 new bills match your keywords')
   })
   it('the new-matches-only sample is a one-day digest', () => {
-    expect(renderSampleEmail('digest-new-only', 'https://x').html).toContain('14 new matches in the last day')
+    expect(renderSampleEmail('digest-new-only', 'https://x').html).toContain('14 new bills match your keywords in the last day')
   })
   it('the samples show a new match with a summary preview and one without', () => {
     const html = renderSampleEmail('digest', 'https://x').html
@@ -275,12 +275,12 @@ describe('sample digest emails render the wording for their cadence', () => {
     expect(html).toContain('Your digest for the last day')
     expect(html).toContain('In this digest')
     expect(html.indexOf('Voter ID Act')).toBeLessThan(html.indexOf('id="digest-new-matches"'))
-    expect(html).toContain('3 new matches')
+    expect(html).toContain('3 new bills match your keywords')
   })
   it('the new-matches-only sample shows a heavy day: the count, ten cards, and the link to the rest', () => {
     const html = renderSampleEmail('digest-new-only', 'https://x').html
-    expect(html).toContain('14 new matches')
-    expect(html).toContain('See all 14 new matches')
+    expect(html).toContain('14 new bills match your keywords')
+    expect(html).toContain('See all 14 new bills')
     expect((html.match(/box-shadow:/g) || []).length).toBe(10)
     expect(html).toContain('href="https://x/bills?newMatches=1"')
   })
@@ -318,9 +318,9 @@ describe('renderDigestEmail — updates lead, new matches follow with a count an
     expect(html.indexOf('H 5174')).toBeLessThan(html.indexOf('Matched bill 3'))
   })
   it('shows the total count of new matches in the section header, not the number listed', () => {
-    expect(render(matches(37))).toMatch(/>\s*37 new matches\s*</)
+    expect(render(matches(37))).toMatch(/>\s*37 new bills match your keywords\s*</)
   })
-  it('lists at most 10 new matches, highest relevance first', () => {
+  it('lists at most 10 new bills, highest relevance first', () => {
     const html = render(matches(12))
     expect(listed(html)).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3])
   })
@@ -331,27 +331,27 @@ describe('renderDigestEmail — updates lead, new matches follow with a count an
   it('with more than 10, adds a "See all N new matches" line linking to the bill list filtered to new matches', () => {
     const html = render(matches(37))
     expect(listed(html)).toHaveLength(10)
-    expect(html).toContain('See all 37 new matches')
+    expect(html).toContain('See all 37 new bills')
     expect(html).toContain('href="https://x/bills?newMatches=1"')
     // The link sits after the last listed card (HB 1028 is the 28th of 37, the 10th most relevant).
-    expect(html.indexOf('See all 37 new matches')).toBeGreaterThan(html.indexOf('HB 1028'))
+    expect(html.indexOf('See all 37 new bills')).toBeGreaterThan(html.indexOf('HB 1028'))
   })
   it('with exactly 10, lists them all and adds no "See all" line', () => {
     const html = render(matches(10))
-    expect(html).toMatch(/>\s*10 new matches\s*</)
+    expect(html).toMatch(/>\s*10 new bills match your keywords\s*</)
     expect(listed(html)).toHaveLength(10)
     expect(html).not.toContain('See all')
   })
   it('a digest with only new matches renders the section with its count, and no update cards', () => {
     const html = render(matches(3), [])
-    expect(html).toMatch(/>\s*3 new matches\s*</)
+    expect(html).toMatch(/>\s*3 new bills match your keywords\s*</)
     expect(listed(html)).toEqual([3, 2, 1])
     // Three new-match cards; no updated-bill card.
     expect((html.match(/box-shadow:/g) || []).length).toBe(3)
-    expect(html).toContain('3 new matches in the last day')
+    expect(html).toContain('3 new bills match your keywords in the last day')
   })
   it('the only-new-matches summary line counts every match, not just the ten listed', () => {
-    expect(render(matches(37), [])).toContain('37 new matches in the last day')
+    expect(render(matches(37), [])).toContain('37 new bills match your keywords in the last day')
   })
 })
 
@@ -374,7 +374,7 @@ describe('renderDigestEmail — untitled drafts', () => {
 
 // #588 and the polish after #748: a new-match card carries the app's amber pill in the corner, in the priority
 // dropdown's words and tokens. An admin's reads "New · Set priority" and opens the bill page, where the amber dropdown
-// is. A member can't set priorities, so theirs reads "New match" and links nowhere. Neither card has a separate
+// is. A member can't set priorities, so theirs reads "New bill" and links nowhere. Neither card has a separate
 // "Set priority" row.
 describe('renderDigestEmail: the new-match card and its amber pill', () => {
   const match = (n: number) => ({
@@ -413,9 +413,9 @@ describe('renderDigestEmail: the new-match card and its amber pill', () => {
     expect(style).toContain(`border:1px solid ${color.borderAmber}`)
   })
 
-  it('has no corner "New match" chip and no separate "Set priority" row on an admin card', () => {
+  it('has no corner "New bill" chip and no separate "Set priority" row on an admin card', () => {
     const html = renderDigestEmail({ events: [], assocName: 'X', appUrl: 'https://x', newMatches: items })
-    expect(html).not.toContain('>New match<')
+    expect(html).not.toContain('>New bill<')
     expect(html).not.toContain('>Set priority<')
     expect(html).not.toContain(`border-top:1px solid ${CARD_STYLE.rowBorder};font-size`)
   })
@@ -425,17 +425,17 @@ describe('renderDigestEmail: the new-match card and its amber pill', () => {
     expect(pillLinks(html)).toHaveLength(1)
   })
 
-  it("gives a member's cards the read-only amber pill \"New match\", with no link and no Set priority", () => {
+  it("gives a member's cards the read-only amber pill \"New bill\", with no link and no Set priority", () => {
     const html = renderDigestEmail({ events: [], assocName: 'X', appUrl: 'https://x', newMatches: items, forMember: true })
     expect(html).toContain('Matched bill 1')
-    const styles = pills(html, 'New match')
+    const styles = pills(html, 'New bill')
     expect(styles).toHaveLength(3)
     for (const style of styles) {
       expect(style).toContain(`background:${color.bgAmberPriority}`)
       expect(style).toContain(`color:${color.textAmberDark}`)
       expect(style).toContain(`border:1px solid ${color.borderAmber}`)
     }
-    expect(anchors(html).filter(a => a.text === 'New match')).toHaveLength(0)
+    expect(anchors(html).filter(a => a.text === 'New bill')).toHaveLength(0)
     expect(html).not.toContain('Set priority')
   })
 
@@ -443,7 +443,7 @@ describe('renderDigestEmail: the new-match card and its amber pill', () => {
     const many = Array.from({ length: 14 }, (_, i) => match(i + 1))
     const html = renderDigestEmail({ events: [], assocName: 'X', appUrl: 'https://x', newMatches: many })
     expect(pillLinks(html)).toHaveLength(10)
-    expect(html).toContain('See all 14 new matches')
+    expect(html).toContain('See all 14 new bills')
   })
 
   it('adds no link to an updated-bill card', () => {

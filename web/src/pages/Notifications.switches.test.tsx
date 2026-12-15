@@ -51,7 +51,7 @@ const renderPage = () => render(<MemoryRouter><Notifications /></MemoryRouter>)
 // A switch's name, a line of its visible sentence to click, and the field it saves.
 const SWITCHES = [
   { key: 'priority bills', name: 'Activity on prioritized bills', sentence: /^Activity on prioritized bills/, field: 'emailDigestEnabled' },
-  { key: 'new bills', name: "New bills that may be relevant to your coalition", sentence: /^New bills that may be relevant to your coalition$/, field: 'emailDigestMatchesEnabled' },
+  { key: 'new bills', name: "New bills that match your coalition's keywords", sentence: /^New bills that match your coalition's keywords$/, field: 'emailDigestMatchesEnabled' },
   { key: 'week ahead', name: 'Get hearing emails', sentence: /^Hearings on prioritized bills and events on your coalition calendar/, field: 'emailWeekAheadEnabled' },
   { key: 'replies', name: 'Someone replies on a bill you commented on', sentence: /^You get these in FloorVote and by email/, field: 'emailRepliesEnabled' },
 ]
@@ -143,7 +143,7 @@ describe('Notifications: your switches', () => {
   it('keeps the new bills switch available with the priority switch off, and saves it', async () => {
     signIn({ emailDigestEnabled: false })
     renderPage()
-    const sw = await screen.findByRole('switch', { name: "New bills that may be relevant to your coalition" })
+    const sw = await screen.findByRole('switch', { name: "New bills that match your coalition's keywords" })
     expect(sw).not.toBeDisabled()
     expect(screen.getByRole('switch', { name: 'Activity on prioritized bills' })).not.toBeChecked()
     await userEvent.click(screen.getByText(SWITCHES[1].sentence))
@@ -153,7 +153,7 @@ describe('Notifications: your switches', () => {
 
   it('names the new bills switch by its visible title', async () => {
     renderPage()
-    const sw = await screen.findByRole('switch', { name: "New bills that may be relevant to your coalition" })
-    expect(document.getElementById(sw.getAttribute('aria-labelledby') as string)).toHaveTextContent('New bills that may be relevant to your coalition')
+    const sw = await screen.findByRole('switch', { name: "New bills that match your coalition's keywords" })
+    expect(document.getElementById(sw.getAttribute('aria-labelledby') as string)).toHaveTextContent("New bills that match your coalition's keywords")
   })
 })

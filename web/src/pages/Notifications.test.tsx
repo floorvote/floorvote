@@ -62,7 +62,7 @@ beforeEach(() => {
   mock()
 })
 
-const T = 'New bills that may be relevant to your coalition'
+const T = "New bills that match your coalition's keywords"
 const SAVED_VIEWS = "A view is a filtered list of bills. To follow one, click the envelope beside it in the Views menu on the Bills page."
 // The line holds a link, so match the element whose whole text is the line, not its own text nodes alone.
 const savedViewsLine = () => screen.findByText((_, el) => el?.tagName === 'DIV' && el.textContent === SAVED_VIEWS)

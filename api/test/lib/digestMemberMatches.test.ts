@@ -50,10 +50,10 @@ describe("members' digests: new matches", () => {
 
     const adminHtml = to('admin@e.com')[0].html as string
     const onHtml = to('on@e.com')[0].html as string
-    expect(onHtml).toContain('12 new matches')
+    expect(onHtml).toContain('12 new bills match your keywords')
     expect(onHtml).toContain('NM 112')
     expect(onHtml).not.toContain('NM 101')
-    expect(onHtml).toContain('See all 12 new matches')
+    expect(onHtml).toContain('See all 12 new bills')
     // Same list in the same order as the admin's. Counts each card's badge, not
     // every mention: an admin's cards also link to the bill from the pill.
     const listed = (html: string) => [...html.matchAll(/>[^<>]*?(NM \d+)</g)].map(m => m[1])
@@ -61,7 +61,7 @@ describe("members' digests: new matches", () => {
     expect(listed(onHtml).length).toBeGreaterThanOrEqual(10)
     expect(adminHtml.match(/>New · Set priority</g)).toHaveLength(10)
     expect(onHtml).not.toContain('Set priority')
-    expect(onHtml.match(/>New match</g)).toHaveLength(10)
+    expect(onHtml.match(/>New bill</g)).toHaveLength(10)
     // The member with it off still gets the updates, and nothing else.
     expect(to('off@e.com')).toHaveLength(1)
     expect(to('off@e.com')[0].html).toContain('PRI 1')
@@ -76,7 +76,7 @@ describe("members' digests: new matches", () => {
 
     expect(to('on@e.com')).toHaveLength(1)
     expect(to('on@e.com')[0].html).toContain('NM 7')
-    expect(to('on@e.com')[0].subject).toBe('Your daily digest: 1 new match')
+    expect(to('on@e.com')[0].subject).toBe('Your daily digest: 1 new bill matches your keywords')
     expect(to('off@e.com')).toHaveLength(0)
     expect(result).toEqual({ ok: true, recipients: 1, sent: 1, failed: 0 })
   })
@@ -91,7 +91,7 @@ describe("members' digests: new matches", () => {
     const html = to('on@e.com')[0].html as string
     expect(html).toContain('PRI 2')
     expect(html.indexOf('PRI 2')).toBeLessThan(html.indexOf('id="digest-new-matches"'))
-    expect(to('on@e.com')[0].subject).toBe('Your daily digest: 1 updated bill, 1 new match')
+    expect(to('on@e.com')[0].subject).toBe('Your daily digest: 1 updated bill, 1 new bill matching your keywords')
   })
 
   it("never lists a bulk match, one with no declaration, or one under the minimum relevance in a member's digest", async () => {
@@ -106,7 +106,7 @@ describe("members' digests: new matches", () => {
 
     expect(to('on@e.com')).toHaveLength(1)
     const html = to('on@e.com')[0].html as string
-    expect(html).toContain('1 new match')
+    expect(html).toContain('1 new bill matches your keywords')
     expect(html).toContain('HI 1')
     for (const n of ['BULK 1', 'NONE 1', 'LOW 1']) expect(html).not.toContain(n)
   })
@@ -131,7 +131,7 @@ describe("members' digests: new matches", () => {
 
     expect(to('quiet@e.com')).toHaveLength(1)
     expect(to('quiet@e.com')[0].html).toContain('NM 9')
-    expect(to('quiet@e.com')[0].subject).toBe('Your daily digest: 1 new match')
+    expect(to('quiet@e.com')[0].subject).toBe('Your daily digest: 1 new bill matches your keywords')
     expect(to('silent@e.com')).toHaveLength(0)
     expect(to('on@e.com')).toHaveLength(1)
   })
@@ -175,9 +175,9 @@ describe('new matches: companion groups', () => {
 
     expect(sentEmails()).toHaveLength(1)
     const html = sentEmails()[0].html as string
-    expect(sentEmails()[0].subject).toBe('Your daily digest: 1 new match')
-    expect(text(html)).toContain('1 new match in the last day')
-    expect(text(html)).not.toContain('2 new matches')
+    expect(sentEmails()[0].subject).toBe('Your daily digest: 1 new bill matches your keywords')
+    expect(text(html)).toContain('1 new bill matches your keywords in the last day')
+    expect(text(html)).not.toContain('2 new bills match your keywords')
     expect(cards(html)).toBe(1)
     expect(html).toMatch(/>RI H 101</)
     expect(html).toMatch(/>RI S 202</)
@@ -193,8 +193,8 @@ describe('new matches: companion groups', () => {
     await runDigest(env as any, getDb(env.DB))
 
     const html = to('on@e.com')[0].html as string
-    expect(to('on@e.com')[0].subject).toBe('Your daily digest: 1 new match')
-    expect(text(html)).toContain('1 new match in the last day')
+    expect(to('on@e.com')[0].subject).toBe('Your daily digest: 1 new bill matches your keywords')
+    expect(text(html)).toContain('1 new bill matches your keywords in the last day')
     expect(cards(html)).toBe(1)
     expect(html).toMatch(/>RI S 202</)
     expect(html).not.toContain('Set priority')
@@ -208,8 +208,8 @@ describe('new matches: companion groups', () => {
     await runDigest(env as any, getDb(env.DB))
 
     const html = sentEmails()[0].html as string
-    expect(sentEmails()[0].subject).toBe('Your daily digest: 2 new matches')
-    expect(text(html)).toContain('2 new matches in the last day')
+    expect(sentEmails()[0].subject).toBe('Your daily digest: 2 new bills match your keywords')
+    expect(text(html)).toContain('2 new bills match your keywords in the last day')
     expect(cards(html)).toBe(2)
     expect(html.match(/>New · Set priority</g)).toHaveLength(2)
     expect(html).toMatch(/>RI H 404</)
@@ -221,7 +221,7 @@ describe('new matches: companion groups', () => {
 
     await runDigest(env as any, getDb(env.DB))
 
-    expect(sentEmails()[0].subject).toBe('Your daily digest: 1 new match')
+    expect(sentEmails()[0].subject).toBe('Your daily digest: 1 new bill matches your keywords')
     expect(cards(sentEmails()[0].html)).toBe(1)
   })
 
@@ -233,9 +233,9 @@ describe('new matches: companion groups', () => {
 
     await runDigest(env as any, getDb(env.DB))
 
-    expect(sentEmails()[0].subject).toBe('Your daily digest: 1 updated bill, 1 new match')
-    expect(text(sentEmails()[0].html)).toContain('1 new match')
-    expect(text(sentEmails()[0].html)).not.toContain('2 new matches')
+    expect(sentEmails()[0].subject).toBe('Your daily digest: 1 updated bill, 1 new bill matching your keywords')
+    expect(text(sentEmails()[0].html)).toContain('1 new bill matches your keywords')
+    expect(text(sentEmails()[0].html)).not.toContain('2 new bills match your keywords')
   })
 
   it('leaves a group out when one member is a new match and another was already triaged', async () => {
@@ -257,12 +257,12 @@ describe('new matches: companion groups', () => {
 
     await runDigest(env as any, getDb(env.DB))
 
-    expect(sentEmails()[0].subject).toBe('Your daily digest: 1 new match')
+    expect(sentEmails()[0].subject).toBe('Your daily digest: 1 new bill matches your keywords')
     expect(cards(sentEmails()[0].html)).toBe(1)
     expect(sentEmails()[0].html).toMatch(/>RI H 101</)
   })
 
-  it('caps by cards, not bills, so 11 two-bill groups read as 11 new matches with a link to the rest', async () => {
+  it('caps by cards, not bills, so 11 two-bill groups read as 11 new bills with a link to the rest', async () => {
     await admin()
     for (let i = 1; i <= 11; i++) {
       const a = `g${String(i).padStart(2, '0')}-a`; const b = `g${String(i).padStart(2, '0')}-b`
@@ -273,8 +273,8 @@ describe('new matches: companion groups', () => {
     await runDigest(env as any, getDb(env.DB))
 
     const html = sentEmails()[0].html as string
-    expect(sentEmails()[0].subject).toBe('Your daily digest: 11 new matches')
-    expect(text(html)).toContain('See all 11 new matches')
+    expect(sentEmails()[0].subject).toBe('Your daily digest: 11 new bills match your keywords')
+    expect(text(html)).toContain('See all 11 new bills')
     expect(cards(html)).toBe(10)
   })
 
@@ -285,7 +285,7 @@ describe('new matches: companion groups', () => {
 
     await runDigest(env as any, getDb(env.DB))
 
-    expect(sentEmails()[0].subject).toBe('Your daily digest: 2 new matches')
+    expect(sentEmails()[0].subject).toBe('Your daily digest: 2 new bills match your keywords')
     expect(cards(sentEmails()[0].html)).toBe(2)
   })
 })

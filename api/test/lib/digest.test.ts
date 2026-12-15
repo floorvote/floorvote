@@ -216,9 +216,9 @@ describe('runDigest', () => {
     expect(calls).toHaveLength(2)
     const adminCall = calls.find(c => c.to[0] === 'admin@e.com')
     const memberCall = calls.find(c => c.to[0] === 'a@e.com')
-    expect(adminCall.html).toContain('1 new match')
+    expect(adminCall.html).toContain('1 new bill matches your keywords')
     expect(adminCall.html).toContain('NM 42')
-    expect(memberCall.html).toContain('1 new match')
+    expect(memberCall.html).toContain('1 new bill matches your keywords')
     expect(memberCall.html).toContain('NM 42')
   })
 
@@ -245,14 +245,14 @@ describe('runDigest', () => {
     await runDigest(env as any, db)
     const adminCall = calls.find(c => c.to[0] === 'admin@e.com')
     const html: string = adminCall.html
-    expect(html).toContain('12 new matches')
+    expect(html).toContain('12 new bills match your keywords')
     expect(html).toContain('NM 112')                 // most relevant is listed
     expect(html).not.toContain('NM 101')             // the two least relevant are cut
     expect(html).not.toContain('NM 102')
     expect(html).toContain('NM 103')                 // the 10th most relevant is the last listed
-    expect(html).toContain('See all 12 new matches')
+    expect(html).toContain('See all 12 new bills')
     expect(html).toContain(`${env.APP_URL}/bills?newMatches=1`)
-    expect(adminCall.subject).toBe('Your daily digest: 12 new matches')
+    expect(adminCall.subject).toBe('Your daily digest: 12 new bills match your keywords')
   })
 
   // ── #586: the subject names each kind and its count; new matches are full cards ──
@@ -272,8 +272,8 @@ describe('runDigest', () => {
     await newMatch('NM 1'); await newMatch('NM 2'); await newMatch('NM 3')
     const calls = capture()
     await runDigest(env as any, db)
-    expect(calls.find(c => c.to[0] === 'admin@e.com').subject).toBe('Your daily digest: 1 updated bill, 3 new matches')
-    expect(calls.find(c => c.to[0] === 'a@e.com').subject).toBe('Your daily digest: 1 updated bill, 3 new matches')
+    expect(calls.find(c => c.to[0] === 'admin@e.com').subject).toBe('Your daily digest: 1 updated bill, 3 new bills matching your keywords')
+    expect(calls.find(c => c.to[0] === 'a@e.com').subject).toBe('Your daily digest: 1 updated bill, 3 new bills matching your keywords')
     const offCall = calls.find(c => c.to[0] === 'off@e.com')
     expect(offCall.subject).toBe('Your daily digest: 1 updated bill')
     expect(offCall.html).not.toContain('In this digest')
@@ -289,7 +289,7 @@ describe('runDigest', () => {
     await newMatch('NM 1')
     const calls = capture()
     await runDigest(env as any, db)
-    expect(calls[0].subject).toBe('Your weekly digest: 1 updated bill, 1 new match')
+    expect(calls[0].subject).toBe('Your weekly digest: 1 updated bill, 1 new bill matching your keywords')
     expect(calls[0].html).toContain('Your digest for the last week')
   })
 
@@ -325,7 +325,7 @@ describe('runDigest', () => {
     expect(html).toContain('>New · Set priority<')
   })
 
-  it('no digest, to an admin or a member, ever says "keyword"', async () => {
+  it('no digest, to an admin or a member, says "keyword" anywhere but in "match your keywords"', async () => {
     const db = getDb(env.DB)
     const admin = await seedUser({ email: 'admin@e.com', role: 'admin' }); await seedSession(admin)
     await addEvent(db, billId, 'position_set', JSON.stringify({ position: 'Support' }))
@@ -334,8 +334,8 @@ describe('runDigest', () => {
     await runDigest(env as any, db)
     expect(calls.length).toBeGreaterThanOrEqual(2)
     for (const c of calls) {
-      expect(c.html).not.toMatch(/keyword/i)
-      expect(c.subject).not.toMatch(/keyword/i)
+      expect(c.html.replaceAll(/match(?:es|ing)? your keywords/g, '')).not.toMatch(/keyword/i)
+      expect(c.subject.replaceAll(/match(?:es|ing)? your keywords/g, '')).not.toMatch(/keyword/i)
     }
   })
 
@@ -423,7 +423,7 @@ describe('runDigest', () => {
       // The admin and the member (option on by default) each get one digest.
       expect(calls).toHaveLength(2)
       for (const c of calls) {
-        expect(c.html).toContain('1 new match')
+        expect(c.html).toContain('1 new bill matches your keywords')
         expect(c.html).toContain('SOLO 1')
         expect(c.html).not.toContain('GRP 1')
       }
@@ -442,7 +442,7 @@ describe('runDigest', () => {
 
       expect(calls).toHaveLength(2)
       for (const c of calls) {
-        expect(c.html).toContain('1 new match')
+        expect(c.html).toContain('1 new bill matches your keywords')
         expect(c.html).toContain('GRP 1')
       }
     })
@@ -459,8 +459,8 @@ describe('runDigest', () => {
 
       expect(calls).toHaveLength(2)
       for (const c of calls) {
-        expect(c.html).toContain('1 new match')
-        expect(c.html).not.toContain('2 new matches')
+        expect(c.html).toContain('1 new bill matches your keywords')
+        expect(c.html).not.toContain('2 new bills match your keywords')
         expect(c.html).toContain('GRP 1')
         expect(c.html).toContain('GRP 2')
       }
@@ -519,7 +519,7 @@ describe('runDigest', () => {
 
         expect(calls).toHaveLength(2)
         for (const c of calls) {
-          expect(c.html).toContain('>1 new match</td>')
+          expect(c.html).toContain('>1 new bill matches your keywords</td>')
           expect(c.html).toContain('SOLO 1')
           expect(c.html).not.toContain('PUL 1')
         }
@@ -537,7 +537,7 @@ describe('runDigest', () => {
 
         expect(calls).toHaveLength(2)
         for (const c of calls) {
-          expect(c.html).toContain('>1 new match</td>')
+          expect(c.html).toContain('>1 new bill matches your keywords</td>')
           expect(c.html).toContain('TRK 1')
           expect(c.html).not.toContain('PUL 1')
         }
@@ -570,7 +570,7 @@ describe('runDigest', () => {
 
         expect(calls).toHaveLength(2)
         for (const c of calls) {
-          expect(c.html).toContain('>1 new match</td>')
+          expect(c.html).toContain('>1 new bill matches your keywords</td>')
           expect(c.html).toContain('PUL 1')
         }
       })

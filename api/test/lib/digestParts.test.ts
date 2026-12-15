@@ -96,7 +96,7 @@ describe('runDigest: the three parts', () => {
     await runDigest(env as never, db())
 
     const m = to('nia@example.com')[0]
-    expect(m.subject).toBe('Your daily digest: 1 new match')
+    expect(m.subject).toBe('Your daily digest: 1 new bill matches your keywords')
     expect(text(m.html)).toContain('NM 7')
     expect(text(m.html)).not.toContain('P 1')
     expect(m.headers?.['List-Unsubscribe']).toContain('#setting-email-digest')
@@ -124,7 +124,7 @@ describe('runDigest: the three parts', () => {
     expect(text(to('off@example.com')[0].html)).not.toContain('NM 7')
     expect(to('off@example.com')[0].subject).toBe('Your daily digest: 1 updated bill')
     expect(text(to('on@example.com')[0].html)).toContain('NM 7')
-    expect(to('on@example.com')[0].subject).toBe('Your daily digest: 1 updated bill, 1 new match')
+    expect(to('on@example.com')[0].subject).toBe('Your daily digest: 1 updated bill, 1 new bill matching your keywords')
   })
 
   it('sends an admin whose priority switch is off, and newly found on, the newly found part', async () => {
