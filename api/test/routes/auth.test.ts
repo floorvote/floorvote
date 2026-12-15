@@ -5,13 +5,9 @@ import { clearDb, appFetch, seedUser, seedSession, seedMagicLink } from '../help
 import { getDb } from '../../src/db/client'
 import { users, authEvents, userSessions } from '../../src/db/schema'
 import { eq } from 'drizzle-orm'
-import { signSuperadminJwt } from '../../../shared/superadminJwt'
+import { operatorSignIn } from '../operatorSignIn'
 import { _resetSuperadminAllowlistCache } from '../../src/lib/superadminCentral'
 import { stubResend } from '../../../shared/emailTestKit'
-
-// Throwaway ES256 test keypair (no production value); its public half is set as
-// SUPERADMIN_JWT_PUBLIC_KEY in vitest.config.mts so signed tokens verify in tests.
-const TEST_SUPERADMIN_PRIV = '{"key_ops":["sign"],"ext":true,"kty":"EC","x":"jMeKJ1Tf0sgE37Rzg02ARwUKvJ2hF6Zy2gI3mluSjpg","y":"vJ0-S0RvpYh3Z87ti61CrBjprBhpmiA4WujS6_Yb_lQ","crv":"P-256","d":"goMnWG7NT0ErjBM6BH8a_rf1hUjMvLB3o3h4f5sE-aY"}'
 
 async function sha256Hex(s: string): Promise<string> {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
@@ -464,6 +460,8 @@ describe('POST /auth/magic-link — superadmin auto-provisioning', () => {
     const created = await db.select().from(users).where(eq(users.email, 'super@example.com')).get()
     expect(created).toBeDefined()
     expect(created!.role).toBe('admin')
+    // It exists only because central lists the address.
+    expect(created!.superadminProvisioned).toBe(1)
   })
 
   it('matches a mixed-case stored address and creates no duplicate member', async () => {
@@ -576,23 +574,22 @@ describe('POST /auth/logout — superadmin JWT cookie cleared', () => {
   })
 })
 
-describe('GET /auth/me — superadmin JWT fallback', () => {
-  it('authenticates via JWT cookie with no session cookie, auto-provisioning user in local D1', async () => {
-    const jwtToken = await signSuperadminJwt('super@example.com', 'Super Admin', TEST_SUPERADMIN_PRIV)
+describe('GET /auth/operator/callback — the member it signs in', () => {
+  const listing = (...emails: string[]) => ({ ...env, CENTRAL: centralMockFor({ superadminEmails: emails }) }) as unknown as typeof env
+  const me = async (session: string | null, e: typeof env) =>
+    app.request('/api/auth/me', { headers: { Cookie: `session=${session}` } }, e)
 
-    const res = await app.request(
-      '/api/auth/me',
-      { headers: { Cookie: `superadmin_jwt=${jwtToken}` } },
-      env,
-    )
+  it('auto-provisions a listed superadmin as an admin in local D1', async () => {
+    const e = listing('super@example.com')
+    const { session } = await operatorSignIn('super@example.com', { name: 'Super Admin', bindings: e })
+    const res = await me(session, e)
     expect(res.status).toBe(200)
     const json = await res.json() as { email: string; role: string }
     expect(json.email).toBe('super@example.com')
     expect(json.role).toBe('admin')
-    expect(res.headers.get('set-cookie')).toContain('session=')
   })
 
-  it('returns 401 for an invalid JWT', async () => {
+  it('returns 401 on /auth/me for a superadmin_jwt cookie of any kind', async () => {
     const res = await app.request(
       '/api/auth/me',
       { headers: { Cookie: 'superadmin_jwt=invalid.jwt.token' } },
@@ -603,9 +600,9 @@ describe('GET /auth/me — superadmin JWT fallback', () => {
 
   it('matches a stored address that differs only in case, with no duplicate member', async () => {
     const userId = await seedUser({ email: 'Super@Example.com', role: 'admin', name: 'Existing Name' })
-    const jwtToken = await signSuperadminJwt('SUPER@example.com', 'JWT Name', TEST_SUPERADMIN_PRIV)
-
-    const res = await app.request('/api/auth/me', { headers: { Cookie: `superadmin_jwt=${jwtToken}` } }, env)
+    const e = listing('super@example.com')
+    const { session } = await operatorSignIn('SUPER@example.com', { name: 'JWT Name', bindings: e })
+    const res = await me(session, e)
     expect(res.status).toBe(200)
     expect((await res.json() as { id: string }).id).toBe(userId)
 
@@ -616,28 +613,24 @@ describe('GET /auth/me — superadmin JWT fallback', () => {
   it('prefers the exact lowercase row when two stored rows differ only in case', async () => {
     await seedUser({ email: 'A@x.com', role: 'admin' })
     const lowerId = await seedUser({ email: 'a@x.com', role: 'admin' })
-    const jwtToken = await signSuperadminJwt('a@x.com', 'JWT Name', TEST_SUPERADMIN_PRIV)
-
-    const res = await app.request('/api/auth/me', { headers: { Cookie: `superadmin_jwt=${jwtToken}` } }, env)
-    expect((await res.json() as { id: string }).id).toBe(lowerId)
+    const e = listing('a@x.com')
+    const { session } = await operatorSignIn('a@x.com', { name: 'JWT Name', bindings: e })
+    expect((await (await me(session, e)).json() as { id: string }).id).toBe(lowerId)
   })
 
   it('stores a new superadmin address lowercased', async () => {
-    const jwtToken = await signSuperadminJwt('New.Super@Example.com', 'JWT Name', TEST_SUPERADMIN_PRIV)
-    const res = await app.request('/api/auth/me', { headers: { Cookie: `superadmin_jwt=${jwtToken}` } }, env)
+    const e = listing('new.super@example.com')
+    const { session } = await operatorSignIn('New.Super@Example.com', { name: 'JWT Name', bindings: e })
+    const res = await me(session, e)
     expect(res.status).toBe(200)
     expect((await res.json() as { email: string }).email).toBe('new.super@example.com')
   })
 
   it('reuses an existing user row if the superadmin was already provisioned in this tenant', async () => {
     const userId = await seedUser({ email: 'super@example.com', role: 'admin', name: 'Existing Name' })
-    const jwtToken = await signSuperadminJwt('super@example.com', 'JWT Name', TEST_SUPERADMIN_PRIV)
-
-    const res = await app.request(
-      '/api/auth/me',
-      { headers: { Cookie: `superadmin_jwt=${jwtToken}` } },
-      env,
-    )
+    const e = listing('super@example.com')
+    const { session } = await operatorSignIn('super@example.com', { name: 'JWT Name', bindings: e })
+    const res = await me(session, e)
     expect(res.status).toBe(200)
     const json = await res.json() as { id: string; name: string }
     expect(json.id).toBe(userId)

@@ -12,7 +12,7 @@ import type { AppEnv } from '../types'
  * Maintain the `fv_instances` reminder cookie (see shared/instanceHint.ts) so the
  * host's bare apex can send a returning visitor back to their instances.
  *
- * Scoped to the same parent domain as the superadmin SSO cookie. Skipped when
+ * Scoped to the parent domain in APP_DOMAINS that this instance is under. Skipped when
  * there is no parent domain (APP_DOMAINS unset, localhost) or when this tenant IS
  * the apex — the apex Worker wouldn't be serving there.
  */

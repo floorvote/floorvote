@@ -43,7 +43,7 @@ export function hasLoggedInWhere(db: Db) {
  *
  * The terms gate needs the number, not the boolean: the acceptance interstitial
  * renders *after* verify has marked the link used, so a genuine first-timer is
- * at exactly 1, not 0. A superadmin bootstrapped from a JWT has no magic link at
+ * at exactly 1, not 0. A superadmin signed in by operator handoff has no magic link at
  * all and sits at 0 — never a first-timer.
  */
 export async function usedMagicLinkCount(db: Db, userId: string): Promise<number> {

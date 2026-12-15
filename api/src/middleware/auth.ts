@@ -5,7 +5,7 @@ import { getDb } from '../db/client'
 import { userSessions, users } from '../db/schema'
 import { hashToken } from '../lib/crypto'
 import { isTermsExempt } from '../lib/termsAcceptance'
-import { isSuperadminRequest } from '../lib/superadminRequest'
+import { operatorSessionCheck } from '../lib/superadminRequest'
 import { dbTsToEpoch } from '../../../shared/time'
 import { checkRateLimit } from '../../../shared/rateLimit'
 import type { Env } from '../types'
@@ -82,7 +82,16 @@ export const requireAuth = createMiddleware<{
   }).from(users).where(eq(users.id, session.userId)).get()
   if (!user) return c.json({ error: 'Not authenticated' }, 401)
 
-  if (user.deactivatedAt && !(await isSuperadminRequest(c))) {
+  // An operator session lasts only while central lists its address. Once the
+  // list drops it the session ends; while the list can't be read it is refused
+  // but kept. A member's session is never checked here.
+  const operatorCheck = await operatorSessionCheck(c.env, session, user.email)
+  if (operatorCheck === 'end') await db.delete(userSessions).where(eq(userSessions.id, session.id))
+  if (operatorCheck !== 'ok') return c.json({ error: 'Not authenticated' }, 401)
+  // Past the check, an operator session holds operator authority (isSuperadminRequest).
+  const operator = session.superadmin === 1
+
+  if (user.deactivatedAt && !operator) {
     return c.json({ error: 'Account deactivated' }, 403)
   }
 

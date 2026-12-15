@@ -16,7 +16,8 @@ import { hashToken } from '../lib/crypto'
 import { checkRateLimit } from '../../../shared/rateLimit'
 import { isSuperadminRequest } from '../lib/superadminRequest'
 import { requestEmailChange, EMAIL_CHANGE_ERRORS } from '../lib/emailChange'
-import { isSuperadminUser, SUPERADMIN_PROFILE_MANAGED_ERROR } from '../lib/superadminProfile'
+import { SUPERADMIN_PROFILE_MANAGED_ERROR } from '../lib/superadminProfile'
+import { isSuperadminEmailViaCentral } from '../lib/superadminCentral'
 
 export const usersRouter = new Hono<AppEnv>()
 
@@ -65,7 +66,7 @@ usersRouter.patch('/me', async (c) => {
   const body = await c.req.json<Record<string, unknown>>().catch(() => ({} as Record<string, unknown>))
   const raw = body && typeof body === 'object' ? body : {}
   // A superadmin's name and title are kept in central and overwritten at each sign-in.
-  if (('name' in raw || 'title' in raw) && await isSuperadminUser(c, currentUser.email)) {
+  if (('name' in raw || 'title' in raw) && await isSuperadminEmailViaCentral(c.env, currentUser.email)) {
     return c.json({ error: SUPERADMIN_PROFILE_MANAGED_ERROR }, 403)
   }
   const updates: { title?: string | null; name?: string; emailDigestEnabled?: number; emailDigestMatchesEnabled?: number; emailDigestWeeklyDay?: number | null; emailWeekAheadEnabled?: number; emailRepliesEnabled?: number } = {}
@@ -185,7 +186,7 @@ usersRouter.post('/me/email-change', async (c) => {
   const currentUser = c.get('user')
   // A superadmin's identity is central's (#370), so it never changes here. The
   // address check lives in requestEmailChange and the commit; this one is the
-  // request's own operator cookie, which only the route can see.
+  // request's own operator session, which only the route can see.
   if (await isSuperadminRequest(c)) {
     return c.json({ error: EMAIL_CHANGE_ERRORS.superadmin }, 403)
   }

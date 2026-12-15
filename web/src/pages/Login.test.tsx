@@ -152,3 +152,27 @@ describe('Login — legal links', () => {
     }
   })
 })
+
+describe('Login — operator sign-in link', () => {
+  it('offers operator sign-in when the instance says it is available', async () => {
+    fetchMock.mockResolvedValue({ demoMode: false, turnstileSiteKey: '', operatorSignIn: true })
+    renderLogin()
+    const link = await screen.findByRole('link', { name: /operator sign-in/i })
+    // A full page load to the API, which redirects to the dashboard: never a client route.
+    expect(link.getAttribute('href')).toBe('/api/auth/operator/start')
+  })
+
+  it('shows no operator link when operator sign-in is not available', async () => {
+    fetchMock.mockResolvedValue({ demoMode: false, turnstileSiteKey: '', operatorSignIn: false })
+    renderLogin()
+    await waitFor(() => expect((screen.getByRole('button', { name: /send sign-in link/i }) as HTMLButtonElement).disabled).toBe(false))
+    expect(screen.queryByRole('link', { name: /operator sign-in/i })).toBeNull()
+  })
+
+  it('shows no operator link when an older instance does not say', async () => {
+    fetchMock.mockResolvedValue({ demoMode: false, turnstileSiteKey: '' })
+    renderLogin()
+    await waitFor(() => expect((screen.getByRole('button', { name: /send sign-in link/i }) as HTMLButtonElement).disabled).toBe(false))
+    expect(screen.queryByRole('link', { name: /operator sign-in/i })).toBeNull()
+  })
+})

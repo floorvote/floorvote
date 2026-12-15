@@ -127,6 +127,32 @@ describe('isSuperadminEmailViaCentral — cached allowlist (D3)', () => {
     }
   })
 
+  it('answers unknown, not from the cache, once the last good refresh is more than 6 hours old', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const hash = await sha256Hex('admin@x.com')
+      const spy = vi.spyOn(centralFetchMod, 'centralFetch')
+        .mockResolvedValue(new Response(JSON.stringify({ hashes: [hash] }), { status: 200 }))
+      expect(await superadminEmailStatus(env, 'admin@x.com')).toBe('yes') // warms the cache
+
+      // Central fails every refresh from here on.
+      spy.mockResolvedValue(new Response('boom', { status: 500 }))
+      vi.setSystemTime(Date.now() + 5 * 60 * 60 * 1000)
+      expect(await superadminEmailStatus(env, 'admin@x.com')).toBe('yes') // stale but within 6 hours
+      expect(await superadminEmailStatus(env, 'nobody@x.com')).toBe('no')
+      vi.setSystemTime(Date.now() + 60 * 60 * 1000 + 1000)
+      expect(await superadminEmailStatus(env, 'admin@x.com')).toBe('unknown')
+      expect(await superadminEmailStatus(env, 'nobody@x.com')).toBe('unknown')
+
+      // A good refresh answers from the list again.
+      spy.mockResolvedValue(new Response(JSON.stringify({ hashes: [hash] }), { status: 200 }))
+      vi.setSystemTime(Date.now() + 5 * 60 * 1000 + 1000)
+      expect(await superadminEmailStatus(env, 'admin@x.com')).toBe('yes')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('treats an empty allowlist as nobody is a superadmin', async () => {
     vi.spyOn(centralFetchMod, 'centralFetch').mockResolvedValue(
       new Response(JSON.stringify({ hashes: [] }), { status: 200 }),

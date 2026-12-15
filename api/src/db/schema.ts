@@ -22,6 +22,8 @@ export const users = sqliteTable('users', {
   emailWeekAheadEnabled: integer('email_week_ahead_enabled').notNull().default(1),
   emailRepliesEnabled: integer('email_replies_enabled').notNull().default(1),
   lastSeenFeed: text('last_seen_feed'),
+  // 1 for an account that exists only because its address is on central's superadmin list (migration 0133).
+  superadminProvisioned: integer('superadmin_provisioned').notNull().default(0),
 })
 
 export const userSessions = sqliteTable('user_sessions', {
@@ -30,6 +32,8 @@ export const userSessions = sqliteTable('user_sessions', {
   tokenHash: text('token_hash').notNull().unique(),
   expiresAt: text('expires_at').notNull(),
   lastActive: text('last_active').notNull().default(sql`(datetime('now'))`),
+  // 1 for a session an operator handoff started: operator authority, re-checked against the list on each request.
+  superadmin: integer('superadmin').notNull().default(0),
 })
 
 // One row per acceptance of the Legal Terms (migration 0069). Append-only:

@@ -1,6 +1,6 @@
-// The superadmin SSO cookie is scoped to whichever configured registrable
-// domain the request host belongs to (e.g. `.example.com`), so it carries across
-// that domain's subdomains. The domain set is supplied by the caller (parsed
+// The parent-domain scope for a cookie shared across one registrable domain's
+// subdomains (e.g. `.example.com`): the instance reminder cookie, and the expiry
+// logout sends for the superadmin cookie operator sign-in used before handoffs. The domain set is supplied by the caller (parsed
 // from APP_DOMAINS). An empty list — or a host matching none of the configured
 // domains (e.g. a bare *.workers.dev URL) — yields a host-only cookie.
 export function getSuperAdminCookieDomain(appUrl: string, appDomains: string[]): string | undefined {

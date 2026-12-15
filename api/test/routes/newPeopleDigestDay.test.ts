@@ -4,14 +4,13 @@ import { app } from '../../src/index'
 import { clearDb, seedUser, seedSession } from '../helpers'
 import { getDb } from '../../src/db/client'
 import { associationConfig } from '../../src/db/schema'
-import { signSuperadminJwt } from '../../../shared/superadminJwt'
+import { operatorSignIn } from '../operatorSignIn'
 import { _resetSuperadminAllowlistCache } from '../../src/lib/superadminCentral'
 
 // A person added after migration 0127 starts on their instance's old weekly digest day (the digest_weekly_day_for_new_people
 // setting), or every morning when the instance never had one. Three places add a person: the bulk invite, the first
 // sign-in link for a superadmin, and a superadmin's dashboard sign-in.
 
-const TEST_SUPERADMIN_PRIV = '{"key_ops":["sign"],"ext":true,"kty":"EC","x":"jMeKJ1Tf0sgE37Rzg02ARwUKvJ2hF6Zy2gI3mluSjpg","y":"vJ0-S0RvpYh3Z87ti61CrBjprBhpmiA4WujS6_Yb_lQ","crv":"P-256","d":"goMnWG7NT0ErjBM6BH8a_rf1hUjMvLB3o3h4f5sE-aY"}'
 const SUPER = 'super@example.com'
 
 async function sha256Hex(s: string): Promise<string> {
@@ -65,9 +64,9 @@ describe.each([
   })
 
   it("through a superadmin's first dashboard sign-in", async () => {
-    const jwt = await signSuperadminJwt(SUPER, 'Super Admin', TEST_SUPERADMIN_PRIV)
-    const res = await app.request('/api/auth/me', { headers: { Cookie: `superadmin_jwt=${jwt}` } }, testEnv)
-    expect(res.status).toBe(200)
+    const { res, session } = await operatorSignIn(SUPER, { bindings: testEnv })
+    expect(res.status).toBe(302)
+    expect(session).toBeTruthy()
     expect(await dayOf(SUPER)).toBe(expected)
   })
 })

@@ -157,7 +157,7 @@ adminApiRouter.get('/members', async (c) => {
 const INVITE_SEND_STAGGER_SECONDS = 3
 const INVITE_SEND_MAX_DELAY_SECONDS = 3600
 const BULK_INVITE_MAX = 500
-const USER_INSERT_CHUNK = 9       // 11 bound params/row (id,email,name,role,invitedBy, emailDigestWeeklyDay, and the five columns with a default value, which drizzle binds too), so 9*11=99, under D1's 100-param ceiling
+const USER_INSERT_CHUNK = 8       // 12 bound params/row (id,email,name,role,invitedBy, emailDigestWeeklyDay, and the six columns with a default value, which drizzle binds too), so 8*12=96, under D1's 100-param ceiling
 const QUEUE_SEND_CHUNK = 100      // Cloudflare Queues sendBatch max per call
 
 // POST /admin/members/bulk-invite

@@ -30,6 +30,8 @@
 
 **Pending invite**: a member who was invited and hasn't signed in yet. Member counts (the sidebar's "N members" and the Members page's count line) leave pending invites and deactivated members out, so a superadmin who signs in through central, with no inviter, counts.
 
+**Operator sign-in**: how a superadmin opens an instance from central's admin dashboard. The instance starts a handoff, the dashboard sends the browser back with a one-minute token for that instance and that browser, and the instance starts an **operator session** (`user_sessions.superadmin`), the only kind of session that carries operator authority. Every request re-checks the address against central's superadmin list, and the session ends once the list drops it. An account the instance created for a superadmin is **superadmin-provisioned** (`users.superadmin_provisioned`) and gets no emailed sign-in link once the list stops naming it. Avoid: "SSO," and "superadmin cookie," the shared cookie this replaced.
+
 **Bounced invite**: a pending invite whose latest invite or sign-in email couldn't be delivered. Shown as "Email bounced." Avoid: "failed invite" (the email failed, not the invite); "undeliverable."
 
 **Previously bounced address**: an address whose most recent delivery outcome from this instance was a bounce (a later delivery clears it), or that the email provider refuses to send to. Shown as "previously bounced." Avoid: "suppressed" in product copy.

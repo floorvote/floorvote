@@ -6,7 +6,7 @@ import { getDb } from '../../src/db/client'
 import { termsAcceptances } from '../../src/db/schema'
 import { eq } from 'drizzle-orm'
 import { TERMS_EXEMPT } from '../../src/middleware/auth'
-import { signSuperadminJwt } from '../../../shared/superadminJwt'
+import { operatorSignIn } from '../operatorSignIn'
 import { _resetSuperadminAllowlistCache } from '../../src/lib/superadminCentral'
 
 // Central's superadmin allowlist is fetched in the background on a first
@@ -191,10 +191,6 @@ describe('TERMS_EXEMPT against the live route table', () => {
   })
 })
 
-// The public key lives in vitest.config.mts, so a token signed with this pairs
-// with it and the JWT bootstrap branch runs for real.
-const TEST_SUPERADMIN_PRIV = '{"key_ops":["sign"],"ext":true,"kty":"EC","x":"jMeKJ1Tf0sgE37Rzg02ARwUKvJ2hF6Zy2gI3mluSjpg","y":"vJ0-S0RvpYh3Z87ti61CrBjprBhpmiA4WujS6_Yb_lQ","crv":"P-256","d":"goMnWG7NT0ErjBM6BH8a_rf1hUjMvLB3o3h4f5sE-aY"}'
-
 describe('GET /auth/me reports acceptance state', () => {
   let userId: string
   let cookie: string
@@ -293,12 +289,11 @@ describe('superadmins skip the terms gate', () => {
   }
 
   it('lets a dashboard-signed-in superadmin through, with no prompt and no record', async () => {
-    const jwt = await signSuperadminJwt(SUPER, 'Super Admin', TEST_SUPERADMIN_PRIV)
     const e = asEnv([SUPER])
-    const meRes = await app.request('/api/auth/me', { headers: { Cookie: `superadmin_jwt=${jwt}` } }, e)
+    const { session } = await operatorSignIn(SUPER, { bindings: e })
+    const meRes = await app.request('/api/auth/me', { headers: { Cookie: `session=${session}` } }, e)
     expect(meRes.status).toBe(200)
     expect((await meRes.json() as { termsAcceptanceRequired?: boolean }).termsAcceptanceRequired).toBe(false)
-    const session = /session=([^;]+)/.exec(meRes.headers.get('set-cookie') ?? '')![1]
     const res = await app.request('/api/stats/sidebar', { headers: { Cookie: `session=${session}` } }, e)
     expect(res.status).toBe(200)
     expect(await acceptRows()).toHaveLength(0)
@@ -345,16 +340,6 @@ describe('superadmins skip the terms gate', () => {
     await seedMagicLink(id, { used: true })
     const res = await app.request('/api/bills', { headers: { Cookie: `session=${await seedSession(id)}` } }, asEnv([SUPER]))
     expect(res.status).toBe(200)
-  })
-
-  it('agrees between /auth/me and the gate for a valid JWT whose email is not on the list', async () => {
-    const jwt = await signSuperadminJwt(SUPER, 'Super Admin', TEST_SUPERADMIN_PRIV)
-    const e = asEnv([])
-    const meRes = await app.request('/api/auth/me', { headers: { Cookie: `superadmin_jwt=${jwt}` } }, e)
-    expect((await meRes.json() as { termsAcceptanceRequired?: boolean }).termsAcceptanceRequired).toBe(true)
-    const session = /session=([^;]+)/.exec(meRes.headers.get('set-cookie') ?? '')![1]
-    const res = await app.request('/api/bills', { headers: { Cookie: `session=${session}` } }, e)
-    expect(res.status).toBe(403)
   })
 
   it('gates everyone, rather than exempting, when central cannot be reached', async () => {

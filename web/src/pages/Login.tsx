@@ -37,6 +37,8 @@ export function Login() {
   const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null)
   const [bootstrapped, setBootstrapped] = useState(false)
   const [demoMode, setDemoMode] = useState(false)
+  // Whether this instance takes operator sign-in from the admin dashboard.
+  const [operatorSignIn, setOperatorSignIn] = useState(false)
   const [demoAutoLogging, setDemoAutoLogging] = useState(false)
   const [demoLoading, setDemoLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -46,9 +48,10 @@ export function Login() {
   const isManual = searchParams.get('manual') === '1'
 
   useEffect(() => {
-    apiFetch<{ demoMode: boolean; turnstileSiteKey?: string }>('/auth/demo-mode')
+    apiFetch<{ demoMode: boolean; turnstileSiteKey?: string; operatorSignIn?: boolean }>('/auth/demo-mode')
       .then((r) => {
         setDemoMode(r.demoMode)
+        setOperatorSignIn(r.operatorSignIn === true)
         setTurnstileSiteKey(r.turnstileSiteKey ?? '')
         if (r.demoMode && !isManual) {
           setDemoAutoLogging(true)
@@ -168,6 +171,13 @@ export function Login() {
             )
           })()}
         </form>
+        {operatorSignIn && (
+          // A full page load, not a client route: the API sends the browser on
+          // to the admin dashboard, which sends it back signed in.
+          <p style={{ marginTop: 16, marginBottom: 0, textAlign: 'center' as const, fontSize: fontSize.sm }}>
+            <a href="/api/auth/operator/start" style={{ color: color.textMuted }}>Operator sign-in</a>
+          </p>
+        )}
         {demoMode && (
           <div style={{ marginTop: 20, paddingTop: 20, borderTop: `1px solid ${color.borderDefault}` }}>
             <p style={{ ...styles.body, marginBottom: 12, textAlign: 'center' as const }}>
