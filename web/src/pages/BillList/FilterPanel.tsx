@@ -70,9 +70,30 @@ export function sortDescription(col: SortColumn, posLabel: string, relLabel: str
 }
 
 export function SortHeader<C extends string = SortColumn>({
-  col, label, current, dir, onSort, naturalDir = 'desc', compact = false,
-}: { col: C; label: string; current: C; dir: SortDir; onSort: (col: C) => void; naturalDir?: SortDir; compact?: boolean }) {
+  col, label, current, dir, onSort, naturalDir = 'desc', compact = false, padArrow,
+}: { col: C; label: string; current: C; dir: SortDir; onSort: (col: C) => void; naturalDir?: SortDir; compact?: boolean; padArrow?: boolean }) {
   const active = current === col
+  // PROTOTYPE: one arrow, out of layout in the cell's padding. On with ?headers=new (any page) or padArrow.
+  const [hover, setHover] = useState(false)
+  const pad = padArrow ?? (typeof window !== 'undefined' && (new URLSearchParams(window.location.search).get('headers') === 'new' || localStorage.getItem('protoHeaders') === '1'))
+  if (pad) {
+    const glyph = active ? (dir === naturalDir ? '▼' : '▲') : '▼'
+    return (
+      <button
+        onClick={() => onSort(col)}
+        onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+        onFocus={() => setHover(true)} onBlur={() => setHover(false)}
+        style={{
+          position: 'relative', background: 'none', border: 'none', cursor: 'pointer', padding: 0,
+          fontSize: fontSize.sm, fontWeight: fontWeight.semibold, color: active ? color.linkBlue : color.textMuted,
+          letterSpacing: '0.05em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', textAlign: 'left', whiteSpace: 'nowrap',
+        }}
+      >
+        {label}
+        <span aria-hidden="true" style={{ position: 'absolute', left: '100%', marginLeft: 3, fontSize: fontSize.xs, opacity: active ? 1 : hover ? 0.5 : 0 }}>{glyph}</span>
+      </button>
+    )
+  }
   return (
     <button
       onClick={() => onSort(col)}

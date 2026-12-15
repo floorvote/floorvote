@@ -227,6 +227,7 @@ export default function TagTaxonomyTable({ rows, onChange, onSort, idPrefix }: P
           constant so it cannot drift from the grip's accessible name. */}
       <span id={hintId} style={SR_ONLY}>{`To reorder this tag: ${REORDER_KEY_HINT}`}</span>
 
+      <style>{'.proto-tax-btn:hover .proto-tax-arrow, .proto-tax-btn:focus-visible .proto-tax-arrow { opacity: 0.5 !important; }'}</style>
       <div className="tag-table" style={{ border: `1px solid ${color.borderDefault}`, borderRadius: radius.lg, overflow: 'hidden' }}>
         <div className="tag-table-row" style={{ display: 'grid', gridTemplateColumns: GRID_TEMPLATE_COLUMNS, background: color.surfaceSubtle, borderBottom: `1px solid ${color.borderDefault}` }}>
           {/* Shares the grip cell's class hook so the narrow-width rule removes
@@ -254,7 +255,8 @@ export default function TagTaxonomyTable({ rows, onChange, onSort, idPrefix }: P
               // the callback regardless). aria-disabled reports the state to
               // assistive tech without changing focusability or behaviour.
               aria-disabled={canReorder ? undefined : true}
-              style={{ ...sortHeaderBtnStyle, cursor: canReorder ? 'pointer' : 'default' }}
+              style={{ ...sortHeaderBtnStyle, position: 'relative', cursor: canReorder ? 'pointer' : 'default' }}
+              className="proto-tax-btn"
             >
               Tag
               {/* Kept as real content inside the button (not an aria-label,
@@ -272,9 +274,16 @@ export default function TagTaxonomyTable({ rows, onChange, onSort, idPrefix }: P
                       ? ', sorted A to Z. Click to sort Z to A.'
                       : ', sorted Z to A. Click to sort A to Z.'}
               </span>
+              {(new URLSearchParams(window.location.search).get('headers') === 'new' || localStorage.getItem('protoHeaders') === '1') ? (
+                // PROTOTYPE: one arrow in the padding, shown when sorted or on hover.
+                <span aria-hidden="true" className="proto-tax-arrow" style={{ position: 'absolute', left: '100%', marginLeft: 3, fontSize: fontSize.xs, opacity: sortDirection === 'none' ? 0 : 1 }}>
+                  {sortDirection === 'desc' ? '▲' : '▼'}
+                </span>
+              ) : (
               <span aria-hidden="true" style={{ marginLeft: 3, fontSize: fontSize.xs, opacity: sortDirection === 'none' ? 0.4 : 1 }}>
                 {sortDirection === 'none' ? '▲▼' : sortDirection === 'asc' ? '▼' : '▲'}
               </span>
+              )}
             </button>
           </span>
           <span style={{ ...headStyle, borderLeft: `1px solid ${color.borderDefault}` }}>Description (optional)</span>
