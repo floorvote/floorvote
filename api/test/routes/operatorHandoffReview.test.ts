@@ -255,7 +255,7 @@ describe('two first callbacks at once', () => {
     const one = await startHandoff(e)
     const two = await startHandoff(e)
     const token = (state: string) => signSuperadminJwt(SUPER, 'Super', TEST_SUPERADMIN_PRIV, { aud: instanceOrigin(), state })
-    const [a, b] = await Promise.all([callback(await token(one.state!), one.state, e), callback(await token(two.state!), two.state, e)])
+    const [a, b] = await Promise.all([callback(await token(one.state!), one.cookie, e), callback(await token(two.state!), two.cookie, e)])
     expect([a.status, b.status]).toEqual([302, 302])
     expect(a.headers.get('location')).toMatch(/\/$/)
     expect(b.headers.get('location')).toMatch(/\/$/)

@@ -89,6 +89,14 @@ describe('GET /auth/operator/start', () => {
     expect(set).toMatch(/Max-Age=300/)
   })
 
+  it('keeps the browser\'s secret out of the URL: the dashboard gets only its SHA-256', async () => {
+    await seedDashboardUrl()
+    const { state, cookie } = await startHandoff()
+    expect(cookie).toMatch(/^[0-9a-f]{64}$/)
+    expect(state).not.toBe(cookie)
+    expect(state).toBe(await sha256Hex(cookie!))
+  })
+
   it('makes a new state each time', async () => {
     await seedDashboardUrl()
     expect((await startHandoff()).state).not.toBe((await startHandoff()).state)
@@ -142,35 +150,56 @@ describe('GET /auth/operator/callback', () => {
   it('rejects a token minted for another instance', async () => {
     const e = asEnv([SUPER])
     await seedDashboardUrl()
-    const { state } = await startHandoff(e)
+    const { state, cookie } = await startHandoff(e)
     const token = await signSuperadminJwt(SUPER, 'Super', TEST_SUPERADMIN_PRIV, { aud: 'https://other-instance.example.org', state: state! })
-    refusedToLogin(await callback(token, state, e))
+    refusedToLogin(await callback(token, cookie, e))
     expect(await sessionRows()).toHaveLength(0)
   })
 
   it('rejects a token when this instance\'s APP_URL is another origin', async () => {
     const e = asEnv([SUPER])
     await seedDashboardUrl()
-    const { state } = await startHandoff(e)
+    const { state, cookie } = await startHandoff(e)
     const token = await signSuperadminJwt(SUPER, 'Super', TEST_SUPERADMIN_PRIV, { aud: instanceOrigin(), state: state! })
-    refusedToLogin(await callback(token, state, { ...e, APP_URL: 'https://instance-b.example.org' }))
+    refusedToLogin(await callback(token, cookie, { ...e, APP_URL: 'https://instance-b.example.org' }))
     expect(await sessionRows()).toHaveLength(0)
   })
 
   it('rejects a token whose state is not this browser\'s', async () => {
     const e = asEnv([SUPER])
     await seedDashboardUrl()
-    const { state } = await startHandoff(e)
+    const { cookie } = await startHandoff(e)
     const { state: other } = await startHandoff(e)
     const token = await signSuperadminJwt(SUPER, 'Super', TEST_SUPERADMIN_PRIV, { aud: instanceOrigin(), state: other! })
+    refusedToLogin(await callback(token, cookie, e))
+    expect(await sessionRows()).toHaveLength(0)
+  })
+
+  it('rejects a cookie rebuilt from the token\'s state', async () => {
+    // Someone who saw the callback URL can read the state out of the token.
+    const e = asEnv([SUPER])
+    await seedDashboardUrl()
+    const { state } = await startHandoff(e)
+    const token = await signSuperadminJwt(SUPER, 'Super', TEST_SUPERADMIN_PRIV, { aud: instanceOrigin(), state: state! })
     refusedToLogin(await callback(token, state, e))
     expect(await sessionRows()).toHaveLength(0)
+  })
+
+  it('accepts a token once: a second presentation with the same cookie starts no session', async () => {
+    const e = asEnv([SUPER])
+    await seedDashboardUrl()
+    const { state, cookie } = await startHandoff(e)
+    const token = await signSuperadminJwt(SUPER, 'Super', TEST_SUPERADMIN_PRIV, { aud: instanceOrigin(), state: state! })
+    const first = await callback(token, cookie, e)
+    expect(cookieFrom(first, 'session')).toBeTruthy()
+    refusedToLogin(await callback(token, cookie, e))
+    expect(await sessionRows()).toHaveLength(1)
   })
 
   it('rejects a token when the browser has no handoff cookie', async () => {
     const e = asEnv([SUPER])
     await seedDashboardUrl()
-    const { state } = await startHandoff(e)
+    const { state, cookie } = await startHandoff(e)
     const token = await signSuperadminJwt(SUPER, 'Super', TEST_SUPERADMIN_PRIV, { aud: instanceOrigin(), state: state! })
     refusedToLogin(await callback(token, null, e))
     expect(await sessionRows()).toHaveLength(0)
@@ -179,24 +208,24 @@ describe('GET /auth/operator/callback', () => {
   it('rejects an expired token', async () => {
     const e = asEnv([SUPER])
     await seedDashboardUrl()
-    const { state } = await startHandoff(e)
+    const { state, cookie } = await startHandoff(e)
     const token = await signSuperadminJwt(SUPER, 'Super', TEST_SUPERADMIN_PRIV, {
       aud: instanceOrigin(), state: state!, nowSec: Math.floor(Date.now() / 1000) - 120,
     })
-    refusedToLogin(await callback(token, state, e))
+    refusedToLogin(await callback(token, cookie, e))
     expect(await sessionRows()).toHaveLength(0)
   })
 
   it('rejects an old-style token: an 8-hour lifetime and the fixed audience', async () => {
     const e = asEnv([SUPER])
     await seedDashboardUrl()
-    const { state } = await startHandoff(e)
+    const { state, cookie } = await startHandoff(e)
     const now = Math.floor(Date.now() / 1000)
     const old = await mintRaw({ email: SUPER, name: 'Super', iss: 'floorvote-central', aud: 'floorvote-superadmin', jti: 'j1', iat: now, exp: now + 8 * 3600 })
-    refusedToLogin(await callback(old, state, e))
+    refusedToLogin(await callback(old, cookie, e))
     // Even with this instance's audience and the right state, an 8-hour lifetime is refused.
     const long = await mintRaw({ email: SUPER, name: 'Super', iss: 'floorvote-central', aud: instanceOrigin(), state, jti: 'j2', iat: now, exp: now + 8 * 3600 })
-    refusedToLogin(await callback(long, state, e))
+    refusedToLogin(await callback(long, cookie, e))
     expect(await sessionRows()).toHaveLength(0)
   })
 
@@ -215,9 +244,9 @@ describe('GET /auth/operator/callback', () => {
   it('goes to the sign-in page when no public key is configured', async () => {
     const e = asEnv([SUPER])
     await seedDashboardUrl()
-    const { state } = await startHandoff(e)
+    const { state, cookie } = await startHandoff(e)
     const token = await signSuperadminJwt(SUPER, 'Super', TEST_SUPERADMIN_PRIV, { aud: instanceOrigin(), state: state! })
-    refusedToLogin(await callback(token, state, { ...e, SUPERADMIN_JWT_PUBLIC_KEY: '' }))
+    refusedToLogin(await callback(token, cookie, { ...e, SUPERADMIN_JWT_PUBLIC_KEY: '' }))
   })
 
   it('marks an account the old flow created as provisioned', async () => {
