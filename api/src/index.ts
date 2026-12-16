@@ -134,10 +134,13 @@ app.use('*', async (c, next) => {
 // one the CORS config above allows, is refused before any handler runs. A
 // request with neither header passes: mail providers' one-click unsubscribe,
 // scripts, and central's internal calls send none. Sign-in links and the
-// operator handoff arrive as GET navigations, which this leaves alone.
+// operator handoff arrive as GET navigations, which this leaves alone. The
+// one-click mute route is exempt: it acts only on its signed token and never
+// reads the session (routes/muteLink.ts), and a mail client may post it from
+// another site.
 const STATE_CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 app.use('/api/*', async (c, next) => {
-  if (!STATE_CHANGING.has(c.req.method)) return await next()
+  if (!STATE_CHANGING.has(c.req.method) || c.req.path === '/api/mute-link') return await next()
   const origin = c.req.header('Origin')
   const crossSite = c.req.header('Sec-Fetch-Site') === 'cross-site'
   const foreignOrigin = origin !== undefined && origin !== new URL(c.req.url).origin

@@ -176,6 +176,25 @@ describe('mute links from email (POST /api/mute-link)', () => {
     expect(await isBillMuted(getDb(env.DB), userId, billId)).toBe(true)
   })
 
+  it('mutes on a one-click post a browser sends cross-site: the route reads only its signed token, never the session', async () => {
+    const { userId, billId, token } = await muteToken()
+    const res = await appFetch(`${INSTANCE}/api/mute-link?token=${encodeURIComponent(token)}`, {
+      method: 'POST',
+      body: 'List-Unsubscribe=One-Click',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: 'https://webmail.example.net', 'Sec-Fetch-Site': 'cross-site' },
+    })
+    expect(res.status).toBe(200)
+    expect(await isBillMuted(getDb(env.DB), userId, billId)).toBe(true)
+  })
+
+  it('exempts only that exact route', async () => {
+    const res = await appFetch(`${INSTANCE}/api/mute-link/other`, {
+      method: 'POST',
+      headers: { Origin: EVIL, 'Sec-Fetch-Site': 'cross-site' },
+    })
+    expect(res.status).toBe(403)
+  })
+
   it('mutes from the /mute-bill page, which posts from the instance', async () => {
     const { userId, billId, token } = await muteToken()
     const res = await appFetch(`${INSTANCE}/api/mute-link`, {
