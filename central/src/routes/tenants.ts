@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono'
 import { drizzle } from 'drizzle-orm/d1'
 import { groupByIngestQueue, ingestQueueForBill } from '../lib/providerRouting'
 import { eq, and, isNull, isNotNull, inArray, asc, desc, count, exists, sql } from 'drizzle-orm'
-import { matchesUnion, billMatchText, keywordWithinLimits, MAX_KEYWORDS } from '../lib/keywords'
+import { matchesUnion, billMatchText, MAX_KEYWORDS, MAX_REGISTERED_KEYWORD_LENGTH } from '../lib/keywords'
 import * as schema from '../db/schema'
 import { secretsMatch } from '../lib/auth'
 import { dbTimeAgo, nowDb } from '../lib/dbTime'
@@ -155,14 +155,16 @@ tenantsRoutes.post('/register', guardCallerTenantBody(), async (c) => {
   })
 
   if (Array.isArray(body.keywords) && body.keywords.length > 0) {
-    // A keyword over the shared caps is ignored and the rest kept: the matcher would never run it.
+    // Keep any keyword the instance has saved, whatever its wildcards, so an upgrade never stops
+    // one from matching. The instance caps keywords an admin adds. Only the list's size and a
+    // keyword's hard length bound are enforced here.
     const sent = body.keywords.slice(0, MAX_KEYWORDS)
     if (sent.length < body.keywords.length) {
       console.warn(`[register] tenant "${body.tenantId}": dropped ${body.keywords.length - sent.length} keywords past the first ${MAX_KEYWORDS}`)
     }
-    const usable = sent.filter((kw): kw is string => typeof kw === 'string' && keywordWithinLimits(kw))
+    const usable = sent.filter((kw): kw is string => typeof kw === 'string' && kw.length <= MAX_REGISTERED_KEYWORD_LENGTH)
     if (usable.length < sent.length) {
-      console.warn(`[register] tenant "${body.tenantId}": ignored ${sent.length - usable.length} keywords over the length or wildcard limit`)
+      console.warn(`[register] tenant "${body.tenantId}": ignored ${sent.length - usable.length} keywords that are not text or are over ${MAX_REGISTERED_KEYWORD_LENGTH} characters`)
     }
     await db.delete(schema.keywordRegistry)
       .where(eq(schema.keywordRegistry.tenantId, body.tenantId))

@@ -37,23 +37,48 @@ describe('keyword limits on the instance routes', () => {
     }, bindings)
   }
 
+  async function saveKeywordsDirectly(keywords: string[]) {
+    await getDb(env.DB).insert(associationConfig).values({ key: 'keywords', value: JSON.stringify(keywords) })
+  }
+
+  function limitMessage(...kws: string[]) {
+    return `Each new keyword can be at most 60 characters with at most 3 wildcards (* or #): ${kws.map(k => `"${k}"`).join(', ')}.`
+  }
+
   async function savedKeywords() {
     const row = await getDb(env.DB).select().from(associationConfig).where(eq(associationConfig.key, 'keywords')).get()
     return row ? JSON.parse(row.value) : null
   }
 
   describe('PUT /admin/config', () => {
-    function put(keywords: unknown) {
+    function put(keywords: unknown, extra: Record<string, unknown> = {}) {
       return app.request('/api/admin/config', {
-        method: 'PUT', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ keywords }),
+        method: 'PUT', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ keywords, ...extra }),
       }, env)
     }
 
-    it.each([OVER_LENGTH, OVER_WILDCARDS])('refuses %s and saves nothing', async (kw) => {
+    it.each([OVER_LENGTH, OVER_WILDCARDS])('refuses a new %s, names it, and saves nothing', async (kw) => {
       const res = await put(['election', kw])
       expect(res.status).toBe(400)
-      expect((await res.json() as { error: string }).error).toBe('Each keyword can be at most 60 characters with at most 3 wildcards (* or #).')
+      expect((await res.json() as { error: string }).error).toBe(limitMessage(kw))
       expect(await savedKeywords()).toBeNull()
+    })
+
+    it('accepts an over-cap keyword that is already saved, alongside an unrelated edit', async () => {
+      await saveKeywordsDirectly(['election', OVER_WILDCARDS, OVER_LENGTH])
+      const next = ['election', OVER_WILDCARDS, OVER_LENGTH, 'ballot*']
+      const res = await put(next, { notification_emails_enabled: false })
+      expect(res.status).toBe(200)
+      expect(await savedKeywords()).toEqual(next)
+    })
+
+    it('refuses a new over-cap keyword beside saved over-cap ones, naming only the new one', async () => {
+      await saveKeywordsDirectly(['election', OVER_WILDCARDS])
+      const added = 'x*y*z*w*v'
+      const res = await put(['election', OVER_WILDCARDS, added])
+      expect(res.status).toBe(400)
+      expect((await res.json() as { error: string }).error).toBe(limitMessage(added))
+      expect(await savedKeywords()).toEqual(['election', OVER_WILDCARDS])
     })
 
     it('refuses more than 500 keywords and saves nothing', async () => {
@@ -82,6 +107,16 @@ describe('keyword limits on the instance routes', () => {
       expect((await post('/api/admin/keyword-resync-preview', { keywords: ['election', kw] })).status).toBe(400)
     }
     expect((await post('/api/admin/keyword-resync-preview', { keywords: ['election'] })).status).toBe(200)
+  })
+
+  it('preview and summary accept an over-cap keyword that is already saved, and name a new one', async () => {
+    await saveKeywordsDirectly(['election', OVER_WILDCARDS])
+    for (const path of ['/api/admin/keyword-resync-preview', '/api/admin/keyword-match-summary']) {
+      expect((await post(path, { keywords: ['election', OVER_WILDCARDS] })).status).toBe(200)
+      const res = await post(path, { keywords: ['election', OVER_WILDCARDS, OVER_LENGTH] })
+      expect(res.status).toBe(400)
+      expect((await res.json() as { error: string }).error).toBe(limitMessage(OVER_LENGTH))
+    }
   })
 
   it('refuses more than 500 keywords on the preview and summary routes, on a demo instance too', async () => {

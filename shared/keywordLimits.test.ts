@@ -6,6 +6,8 @@ import {
   keywordCountMessage,
   keywordWithinLimits,
   keywordLimitMessage,
+  keywordsOverLimit,
+  MAX_REGISTERED_KEYWORD_LENGTH,
   compileKeyword,
   matchesKeywords,
 } from './keywords'
@@ -46,16 +48,30 @@ describe('keyword limits', () => {
     expect(keywordWithinLimits(42 as unknown as string)).toBe(false)
   })
 
-  it('names both limits in its message', () => {
-    expect(keywordLimitMessage()).toBe('Each keyword can be at most 60 characters with at most 3 wildcards (* or #).')
+  it('names both limits and every offending keyword in its message', () => {
+    expect(keywordLimitMessage(['a*b*c*d*e', 'x'.repeat(61)])).toBe(
+      `Each new keyword can be at most 60 characters with at most 3 wildcards (* or #): "a*b*c*d*e", "${'x'.repeat(61)}".`,
+    )
   })
 
-  it('never compiles an over-cap pattern, so it matches nothing', () => {
-    const tooMany = 'ab*c*d*e*f'
-    expect(compileKeyword(tooMany)).toBeNull()
-    expect(matchesKeywords('ab c d e f', [tooMany])).toBe(false)
-    expect(matchesKeywords('ab c d e f', ['ab*c*d*e'])).toBe(true)
-    expect(matchesKeywords('x'.repeat(100), ['x'.repeat(100)])).toBe(false)
+  it('checks only keywords that are not already saved', () => {
+    const saved = ['ab*c*d*e*f', 'election']
+    expect(keywordsOverLimit(['election', 'ab*c*d*e*f', 'ballot*'], saved)).toEqual([])
+    expect(keywordsOverLimit(['election', 'ab*c*d*e*f', 'a'.repeat(61)], saved)).toEqual(['a'.repeat(61)])
+    expect(keywordsOverLimit(['a*b*c*d*e'], [])).toEqual(['a*b*c*d*e'])
+  })
+
+  it('bounds what central registers at 200 characters', () => {
+    expect(MAX_REGISTERED_KEYWORD_LENGTH).toBe(200)
+  })
+
+  it('compiles and matches a keyword of any length or wildcard count, so a saved one keeps matching', () => {
+    const manyWildcards = 'ab*c*d*e*f'
+    expect(compileKeyword(manyWildcards)).not.toBeNull()
+    expect(matchesKeywords('ab c d e f', [manyWildcards])).toBe(true)
+    expect(matchesKeywords('ab c d e', [manyWildcards])).toBe(false)
+    expect(matchesKeywords('chapter 12.34-56.78 of the statutes', ['##.##-##.##'])).toBe(true)
+    expect(matchesKeywords('x'.repeat(100), ['x'.repeat(100)])).toBe(true)
   })
 
   it('keeps a gap between pieces on one line', () => {
@@ -92,5 +108,30 @@ describe('worst-case keywords within the cap', () => {
     const start = performance.now()
     matchesKeywords(text, [kw])
     expect(performance.now() - start).toBeLessThan(2000)
+  })
+})
+
+describe('a keyword well over the cap', () => {
+  // 200 characters and 10 wildcards. Every piece is in the text, so the literal prefilter
+  // passes, but the last piece never ends at a token boundary (each run of a's is followed by
+  // a digit), so the matcher scans the whole text and finds nothing.
+  const kw = Array.from({ length: 10 }, () => 'a'.repeat(17)).join('*') + '*' + 'a'.repeat(20)
+  const text = ('a'.repeat(40) + '1 ').repeat(24_000) + 'abc'
+
+  it('is 200 characters with 10 wildcards, and its longest piece is in the text', () => {
+    expect(kw).toHaveLength(200)
+    expect(kw.split('*')).toHaveLength(11)
+    expect(keywordWithinLimits(kw)).toBe(false)
+    expect(text.includes('a'.repeat(20))).toBe(true)
+  })
+
+  it('finishes quickly on about 1 MB of adversarial text', () => {
+    const start = performance.now()
+    expect(matchesKeywords(text, [kw])).toBe(false)
+    expect(performance.now() - start).toBeLessThan(2000)
+  })
+
+  it('still matches when the text has a place for it', () => {
+    expect(matchesKeywords(text + ' ' + 'a'.repeat(20), [kw])).toBe(true)
   })
 })

@@ -71,22 +71,18 @@ const BOUNDARY_R = '(?![a-zA-Z0-9])'
 export const DIGIT_TOKEN = '#'
 
 /**
- * The most a keyword can be: 60 characters and 3 wildcard characters (each `#`
- * counts, and a run of `*` counts once, as the matcher collapses it). Pieces between wildcards are
- * matched one after another in linear time (see `matchSteps`), so these caps are
- * not what keeps matching fast. They bound a keyword to a size an operator
- * would write, and they bound the work central does for every tenant's list.
- * Saved keywords at the time of the cap were at most 31 characters with 2
- * wildcards.
+ * The most a new keyword can be: 60 characters and 3 wildcard characters (each
+ * `#` counts, and a run of `*` counts once, as the matcher collapses it). Pieces
+ * between wildcards are matched one after another in linear time (see
+ * `matchSteps`), so these caps are not what keeps matching fast, and the
+ * matcher runs a keyword of any size. They bound a keyword an admin adds to a
+ * size an operator would write. A keyword already saved is never checked, so
+ * an upgrade never stops a saved keyword from matching.
  */
 export const MAX_KEYWORD_LENGTH = 60
 export const MAX_KEYWORD_WILDCARDS = 3
 
-/**
- * True when `keyword` is a string within both caps. THE check: the instance's
- * keyword routes, central's register route, and the matcher itself all call
- * it, and the matcher compiles nothing that fails it.
- */
+/** True when `keyword` is a string within both caps. */
 export function keywordWithinLimits(keyword: string): boolean {
   if (typeof keyword !== 'string' || keyword.length > MAX_KEYWORD_LENGTH) return false
   // A run of `*` is one wildcard, as the matcher collapses it, so `****` (match all) is within the cap.
@@ -109,9 +105,25 @@ export function keywordCountMessage(): string {
   return `A keyword list can hold at most ${MAX_KEYWORDS} keywords.`
 }
 
-/** The refusal shown when a keyword is over a cap. */
-export function keywordLimitMessage(): string {
-  return `Each keyword can be at most ${MAX_KEYWORD_LENGTH} characters with at most ${MAX_KEYWORD_WILDCARDS} wildcards (* or ${DIGIT_TOKEN}).`
+/**
+ * The longest keyword central registers. Central keeps any keyword an instance
+ * has saved, whatever its wildcards, and drops only one longer than this.
+ */
+export const MAX_REGISTERED_KEYWORD_LENGTH = 200
+
+/**
+ * The keywords in `keywords` that are over a cap and not in `saved`. THE check
+ * for the instance's keyword routes: a keyword already saved passes unchanged,
+ * and only one an admin is adding now must be within the caps.
+ */
+export function keywordsOverLimit(keywords: string[], saved: readonly string[]): string[] {
+  const kept = new Set(saved)
+  return keywords.filter(k => !kept.has(k) && !keywordWithinLimits(k))
+}
+
+/** The refusal shown when new keywords are over a cap, naming each one. */
+export function keywordLimitMessage(offending: string[]): string {
+  return `Each new keyword can be at most ${MAX_KEYWORD_LENGTH} characters with at most ${MAX_KEYWORD_WILDCARDS} wildcards (* or ${DIGIT_TOKEN}): ${offending.map(k => `"${k}"`).join(', ')}.`
 }
 
 function escapeLiteral(s: string): string {
@@ -142,9 +154,8 @@ type Compiled = { steps: RegExp[]; multi: boolean; lit: string }
 // pattern; the set of distinct patterns is bounded by tenant config size.
 const cache = new Map<string, Compiled | null>()
 
-/** The trimmed pieces of a pattern, split on runs of `*`, or null if it is degenerate or over a cap. */
+/** The trimmed pieces of a pattern, split on runs of `*`, or null if it is degenerate. */
 function patternParts(pattern: string): string[] | null {
-  if (!keywordWithinLimits(pattern)) return null
   const trimmed = pattern.trim()
   if (trimmed.length === 0 || isWildcardKeyword(trimmed)) return null
   // A run of '*' is one wildcard (`a***b` is `a*b`). An all-asterisk pattern is
@@ -156,7 +167,8 @@ function patternParts(pattern: string): string[] | null {
 
 /**
  * Compile one keyword, or null if it is degenerate (empty, whitespace-only, or
- * the bare wildcard, which callers handle before reaching here) or over a cap.
+ * the bare wildcard, which callers handle before reaching here). Any length
+ * and any number of wildcards compiles.
  */
 function compilePattern(pattern: string): Compiled | null {
   const cached = cache.get(pattern)
@@ -216,8 +228,7 @@ function matchCompiled(c: Compiled, text: string): boolean {
 }
 
 /**
- * The anchored RegExp for one keyword, or null if it is degenerate or over a
- * cap. For callers that want a single RegExp; the matcher itself uses `matchSteps`,
+ * The anchored RegExp for one keyword, or null if it is degenerate. For callers that want a single RegExp; the matcher itself uses `matchSteps`,
  * which gives the same answer without backtracking across the pieces.
  */
 export function compileKeyword(pattern: string): RegExp | null {

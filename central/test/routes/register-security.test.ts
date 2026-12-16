@@ -231,18 +231,18 @@ describe('POST /tenants/register — keyword limits', () => {
     return rows.map(r => r.keyword).sort()
   }
 
-  it('ignores a keyword over 60 characters or 3 wildcards, keeps the rest, and logs the count', async () => {
+  it('keeps a keyword over 60 characters or 3 wildcards, drops one over 200 characters, and logs the count', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const res = await register({
       tenantId: 'kw-limits',
       name: 'KW',
       apiUrl: 'https://kw.example.com',
       stateCoverage: ['NJ'],
-      keywords: ['election', 'a'.repeat(61), 'a*b*c*d*e', 'ballot*', 42, 'a'.repeat(60)],
+      keywords: ['election', 'a'.repeat(61), 'a*b*c*d*e', 'ballot*', 42, 'a'.repeat(200), 'b'.repeat(201)],
     })
     expect(res.status).toBe(200)
-    expect(await registryKeywords('kw-limits')).toEqual(['a'.repeat(60), 'ballot*', 'election'].sort())
-    expect(warn.mock.calls.some(call => String(call[0]).includes('ignored 3 keywords'))).toBe(true)
+    expect(await registryKeywords('kw-limits')).toEqual(['a'.repeat(200), 'a'.repeat(61), 'a*b*c*d*e', 'ballot*', 'election'].sort())
+    expect(warn.mock.calls.some(call => String(call[0]).includes('ignored 2 keywords'))).toBe(true)
     warn.mockRestore()
   })
 
@@ -274,6 +274,15 @@ describe('POST /tenants/register — keyword limits', () => {
     const { matchesKeywords } = await import('../../src/lib/keywords')
     const start = performance.now()
     matchesKeywords('a1 '.repeat(350_000) + 'abc', ['a*a*a*ab'])
+    expect(performance.now() - start).toBeLessThan(2000)
+  })
+
+  it('matches a keyword well over the cap promptly through central\'s import', async () => {
+    const { matchesKeywords } = await import('../../src/lib/keywords')
+    // 200 characters, 10 wildcards. Every piece is in the text, but the last never ends at a boundary.
+    const kw = Array.from({ length: 10 }, () => 'a'.repeat(17)).join('*') + '*' + 'a'.repeat(20)
+    const start = performance.now()
+    expect(matchesKeywords(('a'.repeat(40) + '1 ').repeat(24_000) + 'abc', [kw])).toBe(false)
     expect(performance.now() - start).toBeLessThan(2000)
   })
 })
