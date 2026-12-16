@@ -22,8 +22,8 @@ APP_URL = "https://other.acme.example"
 ALERT_EMAILS = "someone-else@acme.example"
 `
 
-function io(files: Record<string, string> = {}, sha: string | null = 'abc1234'): ConfigIo {
-  return { readFile: (p) => files[p] ?? null, gitSha: () => sha, repoRoot: '/repo' }
+function io(files: Record<string, string> = {}, sha: string | null = 'abc1234', stdin: string | null = null): ConfigIo {
+  return { readFile: (p) => files[p] ?? null, readStdin: () => stdin, gitSha: () => sha, repoRoot: '/repo' }
 }
 
 const BASE_ENV = { ADMIN_SECRET: 's3cret', ACCOUNT_SUBDOMAIN: 'sub', RESOURCE_PREFIX: 'acme' }
@@ -48,10 +48,20 @@ describe('resolveConfig', () => {
     expect([cfg.centralUrl, cfg.workerUrl, cfg.appUrl]).toEqual(['https://flag.example', 'https://w.example', 'https://a.example'])
   })
 
-  it('takes the admin secret from a flag or the environment, and refuses to run without one', () => {
-    expect(resolveConfig(['ri', '--admin-secret', 'flag'], { ...BASE_ENV, ADMIN_SECRET: '' }, io()).adminSecret).toBe('flag')
+  it('takes the admin secret from the environment, a file named by the flag, or stdin, and refuses to run without one', () => {
+    expect(resolveConfig(['ri', '--admin-secret', '/run/secret'], { ...BASE_ENV, ADMIN_SECRET: '' }, io({ '/run/secret': 'from-file\n' })).adminSecret).toBe('from-file')
+    expect(resolveConfig(['ri', '--admin-secret', '-'], { ...BASE_ENV, ADMIN_SECRET: '' }, io({}, 'abc1234', 'from-stdin\n')).adminSecret).toBe('from-stdin')
     expect(resolveConfig(['ri'], BASE_ENV, io()).adminSecret).toBe('s3cret')
     expect(() => resolveConfig(['ri'], { ...BASE_ENV, ADMIN_SECRET: '' }, io())).toThrow(UsageError)
+  })
+
+  it('refuses a flag value that is not a file, without echoing it', () => {
+    const literal = 'literal-secret-value'
+    let message = ''
+    try { resolveConfig(['ri', '--admin-secret', literal], BASE_ENV, io()) } catch (e) { message = e instanceof UsageError ? e.message : String(e) }
+    expect(message).toContain('--admin-secret takes the path of a file')
+    expect(message).not.toContain(literal)
+    expect(() => resolveConfig(['ri', '--admin-secret', '-'], BASE_ENV, io())).toThrow(UsageError)
   })
 
   it('requires a slug', () => {
