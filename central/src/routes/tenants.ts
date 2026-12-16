@@ -19,7 +19,7 @@ import { getTenantQueue, tenantQueueBindingName } from '../lib/tenantQueue'
 import { deliverBatchToTenant, deliverToTenant } from '../lib/tenantDelivery'
 import { ensureQueue, resolveQueueId, queuesRestEnabled } from '../lib/queuesRest'
 import { resolveTenantRpc } from '../lib/tenantRpc'
-import { mergeCoverage } from '../lib/coverage'
+import { isKnownCoverage, knownCoverage, mergeCoverage } from '../lib/coverage'
 import { isSafeTenantApiUrl } from '../lib/safeUrl'
 import { guardCallerTenantParam, guardCallerTenantBody, CALLER_TENANT_HEADER } from '../lib/callerTenant'
 import { HANDLE_FORM_HEADER, readsNeutralHandles, toHandle, toTenantHandle } from '../lib/billHandle'
@@ -127,7 +127,16 @@ tenantsRoutes.post('/register', guardCallerTenantBody(), async (c) => {
   if (existingTenant) {
     try { existingCoverage = JSON.parse(existingTenant.stateCoverage) } catch { existingCoverage = null }
   }
-  const mergedCoverage = JSON.stringify(mergeCoverage(existingCoverage, body.stateCoverage))
+  // Only known state codes (or the wildcard) are kept, since this joins the set of
+  // states central syncs for every instance. Anything else is ignored and the rest kept.
+  const sentCoverage = knownCoverage(body.stateCoverage)
+  const ignored = Array.isArray(body.stateCoverage)
+    ? body.stateCoverage.filter((s) => !isKnownCoverage(s)).length
+    : (body.stateCoverage == null ? 0 : 1)
+  if (ignored > 0) {
+    console.warn(`[register] tenant "${body.tenantId}": ignored ${ignored} stateCoverage entries that are not known state codes`)
+  }
+  const mergedCoverage = JSON.stringify(mergeCoverage(knownCoverage(existingCoverage), sentCoverage))
 
   await db.insert(schema.tenants).values({
     tenantId:              body.tenantId,

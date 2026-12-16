@@ -5,6 +5,7 @@ import * as schema from '../../src/db/schema'
 import { app } from '../../src/index'
 import { clearDb } from '../helpers/migrations'
 import { eq } from 'drizzle-orm'
+import { loadTrackedStates } from '../../src/cron/sync'
 
 const AUTH = { 'x-admin-secret': 'sek', 'content-type': 'application/json' }
 const TEST_ENV: any = { ...env, ADMIN_SECRET: 'sek' }
@@ -1045,6 +1046,59 @@ describe('state_coverage maintenance (register merges, seed-session adds state)'
     const row = await db.select({ sc: schema.tenants.stateCoverage })
       .from(schema.tenants).where(eq(schema.tenants.tenantId, 'cov')).get()
     expect(JSON.parse(row!.sc)).toEqual(['NJ', 'RI', 'CA'])
+  })
+
+  // An instance's coverage feeds the one set of states central syncs for every
+  // instance, so only a known state code, or the wildcard, gets in.
+  describe('register and the coverage an instance sends', () => {
+    const register = (tenantId: string, stateCoverage: unknown) => app.fetch(new Request('http://central/api/tenants/register', {
+      method: 'POST', headers: AUTH,
+      body: JSON.stringify({ tenantId, name: 'Cov', apiUrl: `https://${tenantId}.example.com`, stateCoverage }),
+    }), { ...TEST_ENV })
+    const stored = async (tenantId: string) => {
+      const db = drizzle(env.DB, { schema })
+      const row = await db.select({ sc: schema.tenants.stateCoverage })
+        .from(schema.tenants).where(eq(schema.tenants.tenantId, tenantId)).get()
+      return JSON.parse(row!.sc)
+    }
+
+    it('keeps the known state codes and drops everything else, logging the count', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const flood = Array.from({ length: 120 }, (_, i) => `ZZ${i}`)
+      const res = await register('cov-bad', ['RI', 'US', 'DC', { evil: 1 }, 7, null, 'ri', 'Rhode Island', ' RI', 'RI', ...flood])
+      expect(res.status).toBe(200)
+      expect(await stored('cov-bad')).toEqual(['RI', 'US', 'DC'])
+      const line = warn.mock.calls.map((c) => c.join(' ')).find((l) => l.includes('cov-bad') && l.includes('stateCoverage'))
+      expect(line).toContain('ignored 126 ')
+    })
+
+    it('stores no coverage when none of it is a known state, or it is not an array', async () => {
+      expect((await register('cov-none', ['ZZ', 'x'.repeat(5000)])).status).toBe(200)
+      expect(await stored('cov-none')).toEqual([])
+      expect((await register('cov-obj', { RI: true })).status).toBe(200)
+      expect(await stored('cov-obj')).toEqual([])
+      expect((await register('cov-str', 'RI')).status).toBe(200)
+      expect(await stored('cov-str')).toEqual([])
+    })
+
+    it('still takes the wildcard', async () => {
+      expect((await register('cov-star', ['*', 'ZZ'])).status).toBe(200)
+      expect(await stored('cov-star')).toEqual(['*'])
+    })
+
+    it('leaves stored coverage unchanged when a later call sends only bad values', async () => {
+      await register('cov-keep', ['NJ'])
+      await register('cov-keep', [{ a: 1 }, 'ZZ'])
+      expect(await stored('cov-keep')).toEqual(['NJ'])
+    })
+
+    it('lets the sync read every instance: one bad instance adds no state to the tracked set', async () => {
+      await register('cov-good', ['PA'])
+      await register('cov-evil', Array.from({ length: 150 }, (_, i) => `ZZ${i}`))
+      const db = drizzle(env.DB, { schema })
+      const rows = await db.select().from(schema.tenants).all()
+      expect([...await loadTrackedStates(db, rows)]).toEqual(['PA'])
+    })
   })
 
   it('seed-session adds the session state to the tenant coverage', async () => {

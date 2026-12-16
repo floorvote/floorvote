@@ -1,3 +1,19 @@
+import { STATES } from '../../../scripts/lib/state-coverage'
+
+/** Whether `value` is a state code central knows (the 50 states, DC, and Congress as "US") or the wildcard. */
+export function isKnownCoverage(value: unknown): value is string {
+  return value === '*' || (typeof value === 'string' && Object.hasOwn(STATES, value))
+}
+
+/**
+ * The known entries of coverage an instance sent, once each, in order. Anything
+ * that isn't an array of them, such as a stray object or code, is dropped, so
+ * one instance's value can't add a state nobody syncs to the set central syncs.
+ */
+export function knownCoverage(value: unknown): string[] {
+  return Array.isArray(value) ? [...new Set(value.filter(isKnownCoverage))] : []
+}
+
 /**
  * Merge a tenant's existing state_coverage with incoming states (set union).
  *
