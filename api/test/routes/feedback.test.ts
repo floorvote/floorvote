@@ -379,13 +379,15 @@ describe('POST /feedback limits', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
-  it('rejects a pageUrl longer than 2048 characters and accepts one of exactly 2048', async () => {
+  it('sends feedback from a page whose URL is over 2048 characters, with the URL cut to 2048', async () => {
     const token = await seedSession(await seedUser())
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{"id":"mock-id"}', { status: 200 }))
-    const tooLong = await post(token, { message: 'Hello', pageUrl: 'a'.repeat(2049) })
-    expect(tooLong.status).toBe(400)
-    expect(fetchSpy).not.toHaveBeenCalled()
-    const ok = await post(token, { message: 'Hello', pageUrl: 'a'.repeat(2048) })
-    expect(ok.status).toBe(200)
+    const prefix = 'https://app.example.com/bills?q='
+    const res = await post(token, { message: 'Hello', pageUrl: prefix + 'q'.repeat(3000) })
+    expect(res.status).toBe(200)
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    const sent = String(fetchSpy.mock.calls[0][1]?.body)
+    expect(sent).toContain(prefix + 'q'.repeat(2048 - prefix.length))
+    expect(sent).not.toContain(prefix + 'q'.repeat(2049 - prefix.length))
   })
 })

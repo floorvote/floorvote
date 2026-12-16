@@ -24,9 +24,12 @@ feedbackRouter.post('/', async (c) => {
     return c.json({ error: 'Message too long (max 20 KB)' }, 400)
   }
 
-  if (body.pageUrl !== undefined && (typeof body.pageUrl !== 'string' || body.pageUrl.length > MAX_PAGE_URL_LENGTH)) {
-    return c.json({ error: 'pageUrl is too long' }, 400)
+  if (body.pageUrl !== undefined && typeof body.pageUrl !== 'string') {
+    return c.json({ error: 'pageUrl must be a string' }, 400)
   }
+  // The web app sends the page's full address, which a filtered list can make long, so a long
+  // one is cut rather than refused.
+  const pageUrl = body.pageUrl?.slice(0, MAX_PAGE_URL_LENGTH)
 
   const user = c.get('user')
 
@@ -47,7 +50,7 @@ feedbackRouter.post('/', async (c) => {
     const { subject, html } = renderFeedbackEmail({
       fromEmail: user.email,
       message: body.message.trim(),
-      pageUrl: body.pageUrl,
+      pageUrl,
       appUrl: c.env.APP_URL,
       assocName: await resolveAssocName(c.env, getDb(c.env.DB)),
     })

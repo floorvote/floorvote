@@ -4,9 +4,11 @@
  * Guards against:
  *   H3 – secret exfiltration: a rogue tenant registering e.g.
  *         "https://attacker.example" must not be able to make central send
- *         anything there. Central sends nothing to a registered apiUrl (the
- *         engagement pull uses the tenant's service binding), and this check
- *         keeps the stored value a public https host.
+ *         a secret there. Central sends no shared secret to a registered
+ *         apiUrl (the engagement pull uses the tenant's service binding). The
+ *         operator sign-in handoff sends the operator's browser there with a
+ *         token bound to that one instance's origin. This check keeps the
+ *         stored value a public https host.
  *   SSRF – e.g. http://127.0.0.1, http://169.254.169.254.
  *
  * Rules enforced (host is read from WHATWG `URL.hostname`, lowercased, with a

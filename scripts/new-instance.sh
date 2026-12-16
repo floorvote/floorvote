@@ -151,6 +151,10 @@ read_secret_source() {
   else
     die "--admin-secret takes the path of a file holding the secret, or - to read it from stdin. Put the secret in central/.dev.vars or export ADMIN_SECRET to skip the flag."
   fi
+  # Drop surrounding whitespace, a CRLF file's trailing carriage return included, as
+  # verify-instance.ts does, so both scripts send the same secret.
+  val="${val#"${val%%[![:space:]]*}"}"
+  val="${val%"${val##*[![:space:]]}"}"
   [[ -n "$val" ]] || die "--admin-secret: no secret found in ${src}"
   printf '%s' "$val"
 }

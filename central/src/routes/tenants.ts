@@ -76,7 +76,8 @@ tenantsRoutes.post('/register', guardCallerTenantBody(), async (c) => {
   }>()
 
   // H3: validate apiUrl before any DB write, as defense in depth against SSRF.
-  // Central sends nothing to a registered apiUrl, which is only a link to the instance.
+  // Central sends no shared secret to a registered apiUrl. The operator sign-in handoff sends a
+  // token there that only that instance accepts.
   if (!body.apiUrl || !isSafeTenantApiUrl(body.apiUrl)) {
     return c.json(
       { error: 'apiUrl must be a valid https:// URL with a public DNS hostname (no IPs, localhost, or .local)' },
