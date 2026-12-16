@@ -1262,11 +1262,6 @@ export function Members() {
                     </td>
                     <td data-label="Last active" style={{ padding: '10px 12px', color: color.textMuted }}>
                       {member.hasLoggedIn ? <span title={absoluteTime(member.lastActive)}>{relativeTime(member.lastActive)}</span> : '—'}
-                      {member.invitedBy && (
-                        <div title={member.invitedBy.email} style={{ fontSize: fontSize.xs, color: color.textMuted, marginTop: 2, whiteSpace: 'nowrap' }}>
-                          Invited by {displayName(member.invitedBy)}
-                        </div>
-                      )}
                     </td>
                     <td data-label="Can vote" style={{ padding: '10px 12px', textAlign: 'center' }}>
                       <input
@@ -1291,7 +1286,8 @@ export function Members() {
                                 setActionsAnchor(null)
                               } else {
                                 const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-                                const openUp = rect.bottom + 240 > window.innerHeight
+                                // About 240px of actions, plus about 30 when the "Invited by" caption heads the menu.
+                                const openUp = rect.bottom + 240 + (member.invitedBy ? 30 : 0) > window.innerHeight
                                 setActionsAnchor({ top: openUp ? rect.top : rect.bottom, left: rect.right, openUp })
                                 setOpenActionsMenu(member.id)
                               }
@@ -1433,6 +1429,7 @@ export function Members() {
             <div
               role="menu"
               aria-label={`Actions for ${displayName(member)}`}
+              aria-describedby={member.invitedBy ? `invited-by-${member.id}` : undefined}
               tabIndex={-1}
               onKeyDown={handleMenuKeyDown}
               ref={actionsMenuPanelRef}
@@ -1446,6 +1443,16 @@ export function Members() {
                 boxShadow: shadow.md, zIndex: 101,
                 minWidth: 200, padding: '4px 0',
               }}>
+              {/* Who invited this member heads the menu. A caption, not a
+                  menuitem, so arrow keys skip it. A menu may hold only items, so
+                  screen readers get it as the menu's description instead.
+                  Padding matches the rows, text the old muted line, and the rule
+                  the menu's own border. */}
+              {member.invitedBy && (
+                <div id={`invited-by-${member.id}`} aria-hidden="true" title={member.invitedBy.email} style={{ padding: '7px 14px', marginBottom: 4, borderBottom: `1px solid ${color.borderDefault}`, fontSize: fontSize.xs, color: color.textMuted, whiteSpace: 'nowrap' }}>
+                  Invited by {displayName(member.invitedBy)}
+                </div>
+              )}
               {items.map((item, i) => {
                 const itemColor = item.disabled ? color.borderStrong : item.danger ? color.textErrorRed : color.textSlate
                 const row = (
