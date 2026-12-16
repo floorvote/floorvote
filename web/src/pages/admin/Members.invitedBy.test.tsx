@@ -60,9 +60,16 @@ describe('Members invited-by caption', () => {
     expect(items.some(i => i.textContent?.includes('Invited by'))).toBe(false)
   })
 
+  it('is read to screen readers as the menu description, not as a child of the menu', async () => {
+    const { menu } = await openMenu('Active Member')
+    expect(menu).toHaveAccessibleDescription('Invited by Sole Owner')
+    expect(menu.firstElementChild).toHaveAttribute('aria-hidden', 'true')
+  })
+
   it('is absent for a member nobody invited', async () => {
     const { menu } = await openMenu('Self Made')
     expect(menu).not.toHaveTextContent('Invited by')
+    expect(menu).not.toHaveAttribute('aria-describedby')
   })
 
   it('no longer shows on the table row', async () => {
