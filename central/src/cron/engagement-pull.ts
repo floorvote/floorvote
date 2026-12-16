@@ -32,13 +32,29 @@ function todayUtcDate(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
+/**
+ * The excluded variant a tenant sent, or null. It is stored only as a flat object
+ * of finite numbers under the known metric keys, which bounds a stored row by
+ * construction: whatever else a tenant sends is dropped, not trimmed.
+ */
+function cleanExcluded(raw: unknown): Record<string, number> | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null
+  const known: readonly string[] = METRIC_KEYS
+  const out: Record<string, number> = {}
+  for (const [k, v] of Object.entries(raw)) {
+    if (!known.includes(k) || typeof v !== 'number' || !Number.isFinite(v)) return null
+    out[k] = v
+  }
+  return out
+}
+
 function snapshotToMetrics(data: EngagementSnapshotData): Snapshot {
   const out = {} as Record<MetricKey, number>
   for (const k of METRIC_KEYS) {
     const v = data.metrics?.[k]
     out[k] = typeof v === 'number' && Number.isFinite(v) ? v : 0
   }
-  return { metrics: out, excluded: data.excluded ?? null }
+  return { metrics: out, excluded: cleanExcluded(data.excluded) }
 }
 
 /**

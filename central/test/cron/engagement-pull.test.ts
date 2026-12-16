@@ -283,6 +283,41 @@ describe('the RPC path', () => {
   })
 })
 
+// A tenant answers the pull with whatever it likes. Only a flat object of
+// finite numbers under the known metric keys is stored, so a row's size is
+// bounded by construction.
+describe('the excluded variant a tenant sends', () => {
+  async function pulledExcluded(excluded: unknown) {
+    await seedTwoTenants()
+    const db = drizzle(env.DB, { schema })
+    const answer: Answer = () => snapshot(FULL_METRICS, { excluded: excluded as any })
+    await pullEngagementStats(bound(answer), db)
+    const row = await db.select().from(schema.tenantStats).where(eq(schema.tenantStats.tenantId, 'ri')).get()
+    return row!.excludedJson
+  }
+
+  it('is stored when it is a flat object of finite numbers under known keys', async () => {
+    const excluded = { total_members: 9, active_members_7d: 3, votes_cast: 1 }
+    expect(JSON.parse((await pulledExcluded(excluded))!)).toEqual(excluded)
+  })
+
+  it('is null when absent', async () => {
+    expect(await pulledExcluded(undefined)).toBeNull()
+  })
+
+  it.each([
+    ['an unknown key', { total_members: 9, ['x'.repeat(5000)]: 1 }],
+    ['a nested value', { total_members: { deep: [1, 2, 3] } }],
+    ['a string value', { total_members: '9' }],
+    ['a non-finite value', { total_members: null }],
+    ['an array', [1, 2, 3]],
+    ['a string', 'x'.repeat(5000)],
+    ['a number', 7],
+  ])('is null with %s', async (_name, excluded) => {
+    expect(await pulledExcluded(excluded)).toBeNull()
+  })
+})
+
 describe('latency probe + DB-health alert', () => {
   function delayed(ms: number, okay = true): Answer {
     return async () => {
