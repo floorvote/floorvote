@@ -75,8 +75,7 @@ export type Env = {
   EMAIL_FROM?: string       // full sender address; defaults to notifications@example.com
   EMAIL_REPLY_TO?: string   // reply-to; defaults to EMAIL_FROM
   SUPERADMIN_EMAILS?: string
-  SUPERADMIN_JWT_PRIVATE_KEY?: string  // ES256 private JWK (JSON string); central-only secret. Sole issuer.
-  SUPERADMIN_JWT_PUBLIC_KEY?: string   // ES256 public JWK (JSON string); var, not secret.
+  SUPERADMIN_JWT_PRIVATE_KEY?: string  // ES256 private JWK (JSON string); central-only secret. Signs operator sign-in tokens.
   ALERT_EMAILS?: string  // recipients of ops/cron-failure alerts; distinct from SUPERADMIN_EMAILS (access)
   CF_ANALYTICS_TOKEN?: string  // CF API token (Account Analytics: Read + D1 read + Zone Analytics: Read) for anomaly watch + email delivery
   CF_FLOORVOTE_ZONE_ID?: string  // Cloudflare zone id for emailSendingAdaptive GraphQL dataset

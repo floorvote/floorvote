@@ -152,3 +152,14 @@ describe('Login — legal links', () => {
     }
   })
 })
+
+describe('Login — no operator sign-in link', () => {
+  // Operators come in from the admin dashboard. A link here would read as a
+  // sign-in choice for the instance's own admins and members.
+  it('offers no operator sign-in on the sign-in page', async () => {
+    fetchMock.mockResolvedValue({ demoMode: false, turnstileSiteKey: '', operatorSignIn: true })
+    renderLogin()
+    await waitFor(() => expect((screen.getByRole('button', { name: /send sign-in link/i }) as HTMLButtonElement).disabled).toBe(false))
+    expect(screen.queryByRole('link', { name: /operator sign-in/i })).toBeNull()
+  })
+})

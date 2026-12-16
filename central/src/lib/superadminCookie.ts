@@ -1,28 +1,23 @@
+import type { Context } from 'hono'
+import { deleteCookie } from 'hono/cookie'
+
 /**
- * Derive the cross-tenant `superadmin_jwt` cookie Domain from central's
- * `ADMIN_APP_URL`.
- *
- * The cross-tenant SSO cookie must be scoped to the parent registrable domain so
- * the browser sends it to every tenant subdomain (e.g. set at `admin.example.com`,
- * sent to `ri.example.com`). We derive that by dropping the first label of the
- * admin host: `admin.example.com` → `.example.com`.
- *
- * Mirrors the tenant-side `getSuperAdminCookieDomain` (`api/src/lib/superadmin.ts`)
- * in intent; implemented separately (no cross-package import) and derived purely
- * from `ADMIN_APP_URL` (no new env var).
- *
- * Fails SAFE — returns `undefined` (host-only cookie, no Domain attribute) when a
- * parent scope can't be derived: unset/malformed URL, IP host, `localhost`, or a
- * bare two-label host (`example.com` → dropping its first label gives `.com`).
- *
- * NOTE — not public-suffix-list (PSL) aware. The `labels.length < 3` guard only
- * catches single-label TLDs. A multi-label public suffix (e.g. `foo.co.uk`) would
- * still produce `.co.uk` here. We accept this because (a) the deployment is
- * `admin.example.com` → `.example.com`, well clear of any multi-label suffix, and
- * (b) browsers reject a `Domain` that resolves to a public suffix per the PSL
- * rather than honoring it — so the browser, not this code, is the backstop for
- * exotic hosts. If central is ever hosted under a multi-label public suffix,
- * make this PSL-aware.
+ * Expire the `superadmin_jwt` cookie that earlier releases set at dashboard
+ * sign-in. Central no longer sets it, and neither central nor instances read
+ * it, but browsers keep one until it expires: the emailed-link sign-in and
+ * logout both clear it, with the same Domain and Path it was set with, so the
+ * browser drops it.
+ */
+export function expireSuperadminCookie(c: Context, adminAppUrl: string | undefined): void {
+  const domain = getSuperadminCookieDomain(adminAppUrl)
+  deleteCookie(c, 'superadmin_jwt', { path: '/', secure: true, ...(domain ? { domain } : {}) })
+}
+
+/**
+ * The Domain the `superadmin_jwt` cookie was set with: the parent of central's
+ * `ADMIN_APP_URL` host (`admin.example.com` gives `.example.com`), or undefined
+ * for a host-only cookie (unset or malformed URL, IP host, `localhost`, or a bare
+ * two-label host). Kept only so the expiry above matches it.
  */
 export function getSuperadminCookieDomain(adminAppUrl: string | undefined): string | undefined {
   if (!adminAppUrl) return undefined

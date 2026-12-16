@@ -1,4 +1,4 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import { eq, and, isNull, gt, sql } from 'drizzle-orm'
 import { getDb } from '../db/client'
@@ -13,8 +13,10 @@ import { parseAppDomains } from '../lib/appDomains'
 import { findMemberByAddress, normalizeMemberAddress } from '../lib/memberAddress'
 import { rememberInstance, forgetInstance } from '../lib/instanceHint'
 import { verifySuperadminJwt } from '../../../shared/superadminJwt'
-import { isSuperadminEmailViaCentral } from '../lib/superadminCentral'
-import { applyTokenProfile, isSuperadminUser, refreshProfileFromCentral, refreshProfileFromRequestToken } from '../lib/superadminProfile'
+import { isSuperadminEmailViaCentral, superadminEmailStatus } from '../lib/superadminCentral'
+import { applyTokenProfile, refreshProfileFromCentral } from '../lib/superadminProfile'
+import { sessionListCheck } from '../lib/superadminRequest'
+import { readCentralDashboardUrl } from '../lib/bodyEvents'
 import { checkRateLimit } from '../../../shared/rateLimit'
 import { verifyTurnstile } from '../../../shared/turnstile'
 import { countActiveOwners } from '../lib/owners'
@@ -40,6 +42,71 @@ const LASTACTIVE_DEBOUNCE_MS = 5 * 60 * 1000 // 5 minutes
 function expiryDb(durationMs: number): string {
   return new Date(Date.now() + durationMs).toISOString().slice(0, 19).replace('T', ' ')
 }
+
+// Start a 30-day session for `userId` and set its cookie. `superadmin` marks a
+// session an operator handoff started (see GET /auth/operator/callback).
+async function startSession(c: Context<AppEnv>, db: ReturnType<typeof getDb>, userId: string, opts: { superadmin?: boolean } = {}): Promise<void> {
+  const sessionToken = await generateToken()
+  await db.insert(userSessions).values({
+    id: crypto.randomUUID(),
+    userId,
+    tokenHash: await hashToken(sessionToken),
+    expiresAt: expiryDb(SESSION_DURATION_MS),
+    superadmin: opts.superadmin ? 1 : 0,
+    createdAt: sql`datetime('now')`,
+  })
+  setCookie(c, 'session', sessionToken, {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'Lax',
+    path: '/',
+    expires: new Date(Date.now() + SESSION_DURATION_MS),
+  })
+}
+
+// Whether an account that exists only because its address is on central's
+// superadmin list may sign in by emailed link now: only while the list names it.
+// Any other account may.
+async function provisionedAccountMaySignIn(env: AppEnv['Bindings'], user: { email: string; superadminProvisioned: number }): Promise<boolean> {
+  if (user.superadminProvisioned !== 1) return true
+  return (await superadminEmailStatus(env, user.email)) === 'yes'
+}
+
+/**
+ * Where an operator handoff starts at central's dashboard, or null when this
+ * instance cannot take one: no public key to verify central's token with, or no
+ * dashboard address from central yet (it arrives with the hourly body-events sync).
+ */
+async function operatorHandoffBase(env: AppEnv['Bindings'], db: ReturnType<typeof getDb>): Promise<string | null> {
+  if (!env.SUPERADMIN_JWT_PUBLIC_KEY) return null
+  return readCentralDashboardUrl(db)
+}
+
+/**
+ * Whether a request to start a handoff came from this instance, the dashboard,
+ * or the browser itself (typed, bookmarked), never from another site: another
+ * site could otherwise start a handoff in a superadmin's browser and send it
+ * through the dashboard. `Sec-Fetch-Site` of same-origin or none passes. Any
+ * other value, or none (an older browser), passes only on a Referer whose origin
+ * is one of `allowedOrigins`.
+ */
+function startedHere(secFetchSite: string | undefined, referer: string | undefined, allowedOrigins: string[]): boolean {
+  if (secFetchSite === 'same-origin' || secFetchSite === 'none') return true
+  if (!referer) return false
+  try {
+    return allowedOrigins.includes(new URL(referer).origin)
+  } catch {
+    return false
+  }
+}
+
+// The handoff's nonce lives in this cookie between /operator/start and the
+// callback, scoped to those two routes, for as long as a handoff should take.
+// `__Host-`: the browser takes it only Secure, with Path=/ and no Domain, so a
+// sibling host under the same parent domain can't plant a state of its own.
+const OPERATOR_STATE_COOKIE = '__Host-operator_state'
+const OPERATOR_STATE_PATH = '/'
+const OPERATOR_STATE_MAX_AGE_SEC = 5 * 60
 
 // GET /auth/demo-mode — unauthenticated login bootstrap; used by the Login page to
 // show the demo button and to render the Turnstile widget. The sitekey is public
@@ -109,9 +176,13 @@ authRoutes.post('/magic-link', async (c) => {
 
   let user = await findMemberByAddress(db, normalizedEmail)
 
-  if (!user && (await isSuperadminEmailViaCentral(c.env, normalizedEmail))) {
+  // An account that exists only because central listed its address gets no link
+  // once the list stops naming it, and is answered as an unknown address is.
+  if (user && !(await provisionedAccountMaySignIn(c.env, user))) {
+    user = undefined
+  } else if (!user && (await isSuperadminEmailViaCentral(c.env, normalizedEmail))) {
     const id = crypto.randomUUID()
-    await db.insert(users).values({ id, email: normalizedEmail, name: '', role: 'admin', emailDigestWeeklyDay: await digestDayForNewPeople(db) })
+    await db.insert(users).values({ id, email: normalizedEmail, name: '', role: 'admin', superadminProvisioned: 1, emailDigestWeeklyDay: await digestDayForNewPeople(db) })
     user = await db.select().from(users).where(eq(users.id, id)).get() ?? undefined
   }
 
@@ -258,29 +329,19 @@ authRoutes.post('/verify', async (c) => {
 
   const { userId } = result[0]
 
-  const sessionToken = await generateToken()
-  const sessionHash = await hashToken(sessionToken)
-  const expiresInstant = new Date(Date.now() + SESSION_DURATION_MS)
-  await db.insert(userSessions).values({
-    id: crypto.randomUUID(),
-    userId,
-    tokenHash: sessionHash,
-    expiresAt: expiryDb(SESSION_DURATION_MS),
-  })
-
-  setCookie(c, 'session', sessionToken, {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'Lax',
-    path: '/',
-    expires: expiresInstant,
-  })
-
   const verifiedUser = await db
-    .select({ id: users.id, email: users.email, name: users.name, title: users.title })
+    .select({ id: users.id, email: users.email, name: users.name, title: users.title, superadminProvisioned: users.superadminProvisioned })
     .from(users)
     .where(eq(users.id, userId))
     .get()
+
+  // The rule POST /auth/magic-link applies, for a link sent while the address was listed.
+  if (verifiedUser && !(await provisionedAccountMaySignIn(c.env, verifiedUser))) {
+    await recordAuthEvent(db, { event: 'verify_failed', email: verifiedUser.email, userId, reason: 'invalid', linkType: null, ...authReqContext(c) })
+    return c.json({ error: 'invalid' }, 400)
+  }
+
+  await startSession(c, db, userId)
   rememberInstance(c, verifiedUser?.email)
 
   // A superadmin's name and title are kept in central. Refresh this instance's copy
@@ -298,12 +359,6 @@ authRoutes.post('/verify', async (c) => {
       await refresh
     }
   }
-
-  // Tenants no longer mint the cross-tenant superadmin SSO cookie. Central is the
-  // SOLE issuer: it sets the `.<parent-domain>`-scoped `superadmin_jwt` cookie on
-  // a central-verified dashboard login (e.g. admin.example.com), and each tenant's
-  // /auth/me below bootstraps a local session from it. Minting here would let a
-  // compromised tenant forge a superadmin token without a real login (H2).
 
   await recordAuthEvent(db, { event: 'verify_success', email: verifiedUser?.email ?? 'unknown', userId, linkType: null, ...authReqContext(c) })
 
@@ -376,72 +431,100 @@ authRoutes.post('/email-change/not-me', async (c) => {
   return c.json({ ok: true, alerted: result.alerted, cancelled: result.cancelled })
 })
 
+// Operator sign-in: a superadmin opens this instance from central's dashboard.
+//
+// GET /auth/operator/start puts a fresh nonce in a cookie only this browser
+// holds and sends the browser to the dashboard, naming this instance and the
+// nonce. The dashboard, signed in, sends it back to the callback with a token
+// central signed for this instance's origin and that nonce, good for a minute.
+// The callback signs the superadmin in only if the token verifies against both,
+// and their address is on central's superadmin list now. The session it starts
+// carries operator authority and is re-checked against the list on every
+// request (requireAuth, GET /auth/me). Every refusal goes to the sign-in page.
+authRoutes.get('/operator/start', async (c) => {
+  // The handoff cookie is host-only, so it must be set on APP_URL's host, the one
+  // central sends the browser back to. A request on any other host goes to the
+  // sign-in page there, setting nothing. It cannot loop.
+  const appOrigin = new URL(c.env.APP_URL).origin
+  if (new URL(c.req.url).host !== new URL(c.env.APP_URL).host) return c.redirect(`${c.env.APP_URL}/login`, 302)
+
+  const ip = c.req.header('CF-Connecting-IP') || 'unknown'
+  if (!(await checkRateLimit(c.env.LOGIN_RATE_LIMITER, `operator-start:${ip}`))) {
+    return c.json({ error: 'Too many requests. Please wait a moment and try again.' }, 429)
+  }
+  const base = await operatorHandoffBase(c.env, getDb(c.env.DB))
+  if (!base) return c.redirect(`${c.env.APP_URL}/login`, 302)
+  if (!startedHere(c.req.header('Sec-Fetch-Site'), c.req.header('Referer'), [appOrigin, new URL(base).origin])) {
+    return c.redirect(`${c.env.APP_URL}/login`, 302)
+  }
+
+  const state = await generateToken()
+  setCookie(c, OPERATOR_STATE_COOKIE, state, {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'Lax',
+    path: OPERATOR_STATE_PATH,
+    maxAge: OPERATOR_STATE_MAX_AGE_SEC,
+  })
+  const to = new URL(`${base}/admin/dash/handoff`)
+  to.searchParams.set('instance', new URL(c.env.APP_URL).origin)
+  to.searchParams.set('state', state)
+  return c.redirect(to.toString(), 302)
+})
+
+// GET /auth/operator/callback?token=…
+authRoutes.get('/operator/callback', async (c) => {
+  const ip = c.req.header('CF-Connecting-IP') || 'unknown'
+  if (!(await checkRateLimit(c.env.LOGIN_RATE_LIMITER, `operator-callback:${ip}`))) {
+    return c.json({ error: 'Too many requests. Please wait a moment and try again.' }, 429)
+  }
+  const state = getCookie(c, OPERATOR_STATE_COOKIE)
+  // One try per handoff, whatever happens next.
+  deleteCookie(c, OPERATOR_STATE_COOKIE, { path: OPERATOR_STATE_PATH, httpOnly: true, secure: true, sameSite: 'Lax' })
+  const refuse = () => c.redirect(`${c.env.APP_URL}/login`, 302)
+
+  const token = c.req.query('token')
+  const publicKey = c.env.SUPERADMIN_JWT_PUBLIC_KEY
+  if (!token || !state || !publicKey) return refuse()
+  const payload = await verifySuperadminJwt(token, publicKey, { aud: new URL(c.env.APP_URL).origin, state })
+  if (!payload) return refuse()
+  if ((await superadminEmailStatus(c.env, payload.email)) !== 'yes') return refuse()
+
+  const db = getDb(c.env.DB)
+  let user = await findMemberByAddress(db, payload.email)
+  if (!user) {
+    const id = crypto.randomUUID()
+    // A double navigation can run two first callbacks at once: the second insert
+    // does nothing and both read back the one row.
+    await db.insert(users).values({
+      id,
+      email: normalizeMemberAddress(payload.email),
+      name: payload.name,
+      role: 'admin',
+      superadminProvisioned: 1,
+      emailDigestWeeklyDay: await digestDayForNewPeople(db),
+    }).onConflictDoNothing()
+    user = await findMemberByAddress(db, payload.email)
+    if (!user) return refuse()
+  } else if (user.role === 'admin' && user.invitedBy === null && user.superadminProvisioned === 0) {
+    // An account the earlier operator sign-in created: an admin nobody invited.
+    await db.update(users).set({ superadminProvisioned: 1 }).where(eq(users.id, user.id))
+  }
+  // Central keeps the superadmin's name and title. Each handoff refreshes this copy.
+  user = await applyTokenProfile(db, user, payload)
+
+  await startSession(c, db, user.id, { superadmin: true })
+  rememberInstance(c, user.email)
+  await db.update(users).set({ lastActive: nowDb() }).where(eq(users.id, user.id))
+  await recordAuthEvent(db, { event: 'verify_success', email: user.email, userId: user.id, reason: 'operator', linkType: null, ...authReqContext(c) })
+  return c.redirect(`${c.env.APP_URL}/`, 302)
+})
+
 // GET /auth/me
 authRoutes.get('/me', async (c) => {
   const rawToken = getCookie(c, 'session')
 
-  if (!rawToken) {
-    if (c.env.SUPERADMIN_JWT_PUBLIC_KEY) {
-      const jwtToken = getCookie(c, 'superadmin_jwt')
-      if (jwtToken) {
-        const payload = await verifySuperadminJwt(jwtToken, c.env.SUPERADMIN_JWT_PUBLIC_KEY)
-        if (payload) {
-          const db = getDb(c.env.DB)
-          let localUser = await findMemberByAddress(db, payload.email)
-          if (!localUser) {
-            const id = crypto.randomUUID()
-            await db.insert(users).values({
-              id,
-              email: normalizeMemberAddress(payload.email),
-              name: payload.name,
-              role: 'admin',
-              emailDigestWeeklyDay: await digestDayForNewPeople(db),
-            })
-            localUser = await db.select().from(users).where(eq(users.id, id)).get()!
-          }
-          // Central keeps the superadmin's name and title. Each dashboard sign-in
-          // refreshes this instance's copy.
-          localUser = await applyTokenProfile(db, localUser!, payload)
-          const sessionToken = await generateToken()
-          const sessionHash = await hashToken(sessionToken)
-          const expiresInstant = new Date(Date.now() + SESSION_DURATION_MS)
-          await db.insert(userSessions).values({
-            id: crypto.randomUUID(),
-            userId: localUser!.id,
-            tokenHash: sessionHash,
-            expiresAt: expiryDb(SESSION_DURATION_MS),
-          })
-          setCookie(c, 'session', sessionToken, {
-            httpOnly: true,
-            secure: true,
-            sameSite: 'Lax',
-            path: '/',
-            expires: expiresInstant,
-          })
-          rememberInstance(c, localUser!.email)
-          await db.update(users).set({ lastActive: nowDb() }).where(eq(users.id, localUser!.id))
-          return c.json({
-            id: localUser!.id,
-            email: localUser!.email,
-            name: localUser!.name,
-            role: localUser!.role,
-            title: localUser!.title,
-            canVote: !!localUser!.canVote,
-            emailDigestEnabled: localUser!.emailDigestEnabled === 1,
-            emailDigestMatchesEnabled: localUser!.emailDigestMatchesEnabled === 1,
-            emailDigestWeeklyDay: localUser!.emailDigestWeeklyDay ?? null,
-            emailWeekAheadEnabled: localUser!.emailWeekAheadEnabled === 1,
-            emailRepliesEnabled: localUser!.emailRepliesEnabled === 1,
-            lastSeenFeed: localUser!.lastSeenFeed ?? null,
-            isSuperadmin: true,
-            isLastOwner: localUser!.role === 'owner' && (await countActiveOwners(db)) <= 1,
-            ...(await termsAcceptanceState(db, c.env, localUser!.id, localUser!.email)),
-          })
-        }
-      }
-    }
-    return c.json({ error: 'Not authenticated' }, 401)
-  }
+  if (!rawToken) return c.json({ error: 'Not authenticated' }, 401)
 
   const db = getDb(c.env.DB)
   const tokenHash = await hashToken(rawToken)
@@ -450,7 +533,10 @@ authRoutes.get('/me', async (c) => {
     .select({
       sessionId: userSessions.id,
       sessionExpiry: userSessions.expiresAt,
+      superadmin: userSessions.superadmin,
+      createdAt: userSessions.createdAt,
       userId: users.id,
+      superadminProvisioned: users.superadminProvisioned,
       email: users.email,
       name: users.name,
       role: users.role,
@@ -477,11 +563,10 @@ authRoutes.get('/me', async (c) => {
     return c.json({ error: 'Session expired' }, 401)
   }
 
-  // A superadmin coming back from the dashboard with a live instance session still
-  // gets their central profile refreshed.
-  const profiled = await refreshProfileFromRequestToken(c, db, { ...sessionWithUser, id: sessionWithUser.userId })
-  sessionWithUser.name = profiled.name
-  sessionWithUser.title = profiled.title
+  // The same re-check requireAuth makes (sessionListCheck).
+  const listCheck = await sessionListCheck(c.env, sessionWithUser, sessionWithUser)
+  if (listCheck === 'end') await db.delete(userSessions).where(eq(userSessions.id, sessionWithUser.sessionId))
+  if (listCheck !== 'ok') return c.json({ error: 'Not authenticated' }, 401)
 
   const newExpiryInstant = new Date(Date.now() + SESSION_DURATION_MS)
   await db
@@ -523,7 +608,11 @@ authRoutes.get('/me', async (c) => {
     emailWeekAheadEnabled: sessionWithUser.emailWeekAheadEnabled === 1,
     emailRepliesEnabled: sessionWithUser.emailRepliesEnabled === 1,
     lastSeenFeed: sessionWithUser.lastSeenFeed ?? null,
-    isSuperadmin: await isSuperadminUser(c, sessionWithUser.email),
+    // Whether central lists this address. True whenever the session holds
+    // operator authority (an operator session past the check above), and also
+    // for a listed superadmin signed in by emailed link, whose profile the
+    // Profile page then shows as managed centrally, as PATCH /users/me enforces.
+    isSuperadmin: await isSuperadminEmailViaCentral(c.env, sessionWithUser.email),
     isLastOwner: sessionWithUser.role === 'owner' && (await countActiveOwners(db)) <= 1,
     ...(await termsAcceptanceState(db, c.env, sessionWithUser.userId, sessionWithUser.email)),
   })
@@ -587,6 +676,7 @@ authRoutes.post('/logout', async (c) => {
   }
   deleteCookie(c, 'session', { path: '/', httpOnly: true, secure: true, sameSite: 'Lax' })
   forgetInstance(c)
+  // Expire any superadmin cookie left from before operator handoffs. Nothing reads it.
   const cookieDomain = getSuperAdminCookieDomain(c.env.APP_URL, parseAppDomains(c.env.APP_DOMAINS))
   deleteCookie(c, 'superadmin_jwt', {
     path: '/',

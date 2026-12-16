@@ -18,10 +18,8 @@ export type TermsAcceptanceState = {
 /**
  * What /auth/me tells the client about acceptance.
  *
- * Shared by both branches of the handler on purpose. The superadmin JWT
- * bootstrap is the branch a verify-time design would have missed entirely, and
- * one helper is the cheapest way to keep it from being the branch this is
- * implemented incompletely on.
+ * One helper for every way into a session (an emailed link, an operator
+ * handoff), so no path computes acceptance differently.
  */
 export async function termsAcceptanceState(
   db: Db,
@@ -47,7 +45,7 @@ export async function termsAcceptanceState(
 
   // No row. Exactly one used magic link is a genuine first-timer: the
   // interstitial renders after verify has marked that link used. Zero means no
-  // magic link was ever involved (a superadmin bootstrapped from a JWT), which
+  // magic link was ever involved (a superadmin signed in by operator handoff), which
   // is emphatically not a first-timer -- hence a count, not a NOT EXISTS.
   const logins = await usedMagicLinkCount(db, userId)
   return {

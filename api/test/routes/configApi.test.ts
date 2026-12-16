@@ -7,12 +7,31 @@ import { env } from 'cloudflare:test'
 import { associationConfig, customFieldDefinitions } from '../../src/db/schema'
 import { computeMultiState } from '../../src/routes/configApi'
 import { app } from '../../src/index'
-import { signSuperadminJwt } from '../../../shared/superadminJwt'
+import { operatorSignIn } from '../operatorSignIn'
+import { _resetSuperadminAllowlistCache } from '../../src/lib/superadminCentral'
 
-// Throwaway ES256 test keypair (no production value); its public half is set as
-// SUPERADMIN_JWT_PUBLIC_KEY in vitest.config.mts so signed tokens verify in tests.
-// Same keypair used in test/routes/auth.test.ts.
-const TEST_SUPERADMIN_PRIV = '{"key_ops":["sign"],"ext":true,"kty":"EC","x":"jMeKJ1Tf0sgE37Rzg02ARwUKvJ2hF6Zy2gI3mluSjpg","y":"vJ0-S0RvpYh3Z87ti61CrBjprBhpmiA4WujS6_Yb_lQ","crv":"P-256","d":"goMnWG7NT0ErjBM6BH8a_rf1hUjMvLB3o3h4f5sE-aY"}'
+async function sha256Hex(s: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+// A demo instance whose central lists one superadmin, and that superadmin's
+// operator session on it.
+const demoWithSuper = {
+  ...env,
+  DEMO_MODE: 'true',
+  CENTRAL: {
+    fetch: async (req: Request) => new URL(req.url).pathname === '/api/admin/superadmin/emails'
+      ? new Response(JSON.stringify({ hashes: [await sha256Hex('super@example.com')] }), { status: 200 })
+      : new Response('not found', { status: 404 }),
+  },
+} as unknown as typeof env
+async function operatorCookie(): Promise<string> {
+  _resetSuperadminAllowlistCache()
+  const { session } = await operatorSignIn('super@example.com', { bindings: demoWithSuper })
+  if (!session) throw new Error('operator sign-in failed')
+  return `session=${session}`
+}
 
 describe('computeMultiState', () => {
   it('STATE-scoped instance is single-state', () => {
@@ -195,10 +214,9 @@ describe('GET /config', () => {
   it('reports demoLocked even for a superadmin request', async () => {
     // The behavior under change: the superadmin exemption is removed, so a
     // superadmin no longer bypasses demo locks. This is the red case.
-    const jwtToken = await signSuperadminJwt('super@example.com', 'Super Admin', TEST_SUPERADMIN_PRIV)
     const res = await app.request('/api/config',
-      { headers: { Cookie: `${cookie}; superadmin_jwt=${jwtToken}` } },
-      { ...env, DEMO_MODE: 'true' })
+      { headers: { Cookie: await operatorCookie() } },
+      demoWithSuper)
     expect(res.status).toBe(200)
     const body = await res.json() as { demoLocked: boolean }
     expect(body.demoLocked).toBe(true)
@@ -331,16 +349,15 @@ describe('PUT /admin/config', () => {
   it('rejects a non-modules key for a superadmin request, same as any other request', async () => {
     // Mirrors "reports demoLocked even for a superadmin request" above, but for
     // the second exemption-removal site: PUT /admin/config self-limits to
-    // modules-only in demo mode, and a superadmin JWT must not bypass that
+    // modules-only in demo mode, and an operator session must not bypass that
     // either. association_name is a real ALLOWED_CONFIG_KEYS entry (a key not
     // on that list would 400 on the unknown-key check before ever reaching the
     // demo lock, which would pass this test for the wrong reason).
-    const jwtToken = await signSuperadminJwt('super@example.com', 'Super Admin', TEST_SUPERADMIN_PRIV)
     const res = await app.request('/api/admin/config', {
       method: 'PUT',
-      headers: { Cookie: `${cookie}; superadmin_jwt=${jwtToken}`, 'Content-Type': 'application/json' },
+      headers: { Cookie: await operatorCookie(), 'Content-Type': 'application/json' },
       body: JSON.stringify({ association_name: 'Hacked' }),
-    }, { ...env, DEMO_MODE: 'true' })
+    }, demoWithSuper)
     expect(res.status).toBe(403)
     expect(await res.json()).toEqual({ error: 'Configuration is locked in demo mode' })
   })

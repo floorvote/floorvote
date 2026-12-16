@@ -157,7 +157,7 @@ adminApiRouter.get('/members', async (c) => {
 const INVITE_SEND_STAGGER_SECONDS = 3
 const INVITE_SEND_MAX_DELAY_SECONDS = 3600
 const BULK_INVITE_MAX = 500
-const USER_INSERT_CHUNK = 9       // 11 bound params/row (id,email,name,role,invitedBy, emailDigestWeeklyDay, and the five columns with a default value, which drizzle binds too), so 9*11=99, under D1's 100-param ceiling
+const USER_INSERT_CHUNK = 8       // 12 bound params/row (id,email,name,role,invitedBy, emailDigestWeeklyDay, and the six columns with a default value, which drizzle binds too), so 8*12=96, under D1's 100-param ceiling
 const QUEUE_SEND_CHUNK = 100      // Cloudflare Queues sendBatch max per call
 
 // POST /admin/members/bulk-invite
@@ -464,7 +464,7 @@ adminApiRouter.patch('/members/:id', async (c) => {
 
   const db = getDb(c.env.DB)
   const target = await db
-    .select({ id: users.id, role: users.role, deactivatedAt: users.deactivatedAt })
+    .select({ id: users.id, role: users.role, deactivatedAt: users.deactivatedAt, superadminProvisioned: users.superadminProvisioned })
     .from(users)
     .where(eq(users.id, targetId))
     .get()
@@ -491,6 +491,17 @@ adminApiRouter.patch('/members/:id', async (c) => {
       }
     }
     updates.role = body.role
+    // A role change by one of this instance's own owners or admins takes a
+    // superadmin-provisioned account in as an ordinary member: it stops being
+    // re-checked against central's list, and the actor becomes its inviter. Not
+    // through an operator session, not on one's own row, and not by an account
+    // that is itself list-created (whatever its session), so no one the list put
+    // here can make an account the instance's own. Refused, the role change
+    // itself still goes ahead.
+    if (target.superadminProvisioned === 1 && !isSelf && !currentUser.operatorSession && !currentUser.superadminProvisioned) {
+      updates.superadminProvisioned = 0
+      updates.invitedBy = currentUser.id
+    }
   }
   // Changing an owner's active status is owner-only, and the last active owner
   // cannot be deactivated (mirrors the demote guard above; the client already

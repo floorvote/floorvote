@@ -8,8 +8,8 @@ import { DEFAULT_PROVIDER_ID, findProvider, getProvider, type SessionRef, type S
 import { secretsMatch } from '../lib/auth'
 import { isSuperadminEmail } from '../lib/superadminIssuer'
 import { getSuperadminProfile } from '../lib/superadminProfile'
-import { revokeSuperadminJti } from '../lib/superadminRevocation'
-import { SUPERADMIN_TOKEN_TTL_SEC } from '../lib/superadminJwt'
+import { deleteAdminSessionsFor } from '../lib/adminAuth'
+import { setSetting } from '../lib/settings'
 import { runSync } from '../cron/sync'
 import { importProviderMeasures, isSnapshotProvider, runSnapshotSync } from '../cron/sync-snapshots'
 import { runBodyEventJob } from '../cron/body-events'
@@ -222,17 +222,19 @@ adminRoutes.post('/lims-import', async (c) => {
   }
 })
 
-// Superadmin email check (login-request path). Central is the SOLE issuer of the
-// cross-tenant `superadmin_jwt` cookie and mints it INTERNALLY on dashboard
-// magic-link verify (see `routes/dash-auth.ts`). There is deliberately NO mint
-// route reachable by tenants: a tenant calling a mint endpoint could forge a
-// superadmin session for any allowlisted email without a real login (finding H2).
-// Tenants only ask whether an email is a superadmin so they can auto-provision a
-// local admin when that person magic-links into the tenant directly.
+// Superadmin email check (login-request path). Central mints operator sign-in
+// tokens only in GET /admin/dash/handoff, for a browser signed in to the
+// dashboard. There is deliberately NO mint route reachable by tenants: a tenant
+// calling one could sign in as any allowlisted email without a real login.
+// Tenants only ask whether an email is a superadmin.
 adminRoutes.get('/superadmin/check', (c) => {
   const email = c.req.query('email') ?? ''
   return c.json({ isSuperadmin: isSuperadminEmail(c.env, email) })
 })
+
+// settings key prefix for a sign-out cutoff; the rest of the key is the
+// address's SHA-256 hex, the value epoch seconds.
+const NOT_BEFORE_PREFIX = 'superadmin_not_before:'
 
 // SHA-256 hashes of the superadmin allowlist so a tenant can cache them and test
 // membership LOCALLY (finding D3) instead of an RPC to `check` per magic-link
@@ -246,7 +248,22 @@ adminRoutes.get('/superadmin/emails', async (c) => {
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean)
   const hashes = await Promise.all(emails.map(sha256Hex))
-  return c.json({ hashes })
+  // Sign-out cutoffs (see /superadmin/revoke), keyed by the same hash, for
+  // addresses still on the list. An instance ends any operator session for that
+  // address started before the cutoff. Older instances read only `hashes`.
+  const listed = new Set(hashes)
+  const rows = await drizzle(c.env.DB, { schema })
+    .select({ key: schema.settings.key, value: schema.settings.value })
+    .from(schema.settings)
+    .where(like(schema.settings.key, `${NOT_BEFORE_PREFIX}%`))
+    .all()
+  const notBefore: Record<string, number> = {}
+  for (const r of rows) {
+    const hash = r.key.slice(NOT_BEFORE_PREFIX.length)
+    const at = Number(r.value)
+    if (listed.has(hash) && Number.isFinite(at)) notBefore[hash] = at
+  }
+  return c.json({ hashes, notBefore })
 })
 
 // One superadmin's profile, for an instance refreshing its copy when that person
@@ -271,46 +288,30 @@ async function sha256Hex(s: string): Promise<string> {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-// Decode a JWT payload WITHOUT verifying its signature — used only to extract
-// `jti`/`exp` from an operator-supplied token for revocation. The operator is
-// already authenticated by `x-admin-secret`; worst case they revoke a jti that
-// was never issued, which is harmless.
-function decodeJwtPayload(token: string): { jti?: unknown; exp?: unknown } | null {
-  const seg = token.split('.')[1]
-  if (!seg) return null
-  try {
-    const p = seg.replace(/-/g, '+').replace(/_/g, '/')
-    return JSON.parse(atob(p + '==='.slice((p.length + 3) % 4)))
-  } catch {
-    return null
-  }
-}
-
-// Operator-only (NOT on the tenant surface allowlist): revoke a single superadmin
-// SSO token by its `jti` (finding M3). Accepts `{ jti }` directly or `{ token }`
-// (the leaked cookie value) which we decode for its jti/exp. `exp` (epoch seconds)
-// is stored so the revocation row self-prunes once the token would expire anyway;
-// it defaults to now + the max token TTL. Takes effect immediately on central;
-// tenants honor it only within the token's remaining TTL (they have no link to
-// this store). See docs/superadmin-revocation.md (Case A0).
+// Operator-only (NOT on the tenant surface allowlist): sign `{ email }` out
+// everywhere. Ends every dashboard session for the address at once, and records
+// a cutoff (now) that /superadmin/emails hands to instances, which end that
+// person's operator sessions started before it at their next list refresh.
+// They can sign in again normally afterwards. Taking the address off
+// SUPERADMIN_EMAILS ends their access for good.
+//
+// Central accepts no token as proof of anything, and an operator sign-in token
+// lives a minute and works once, at one instance, so there is nothing to revoke
+// by token any more. `{ jti }` and `{ token }` are still accepted, and do
+// nothing, so older runbooks that send them don't fail.
 adminRoutes.post('/superadmin/revoke', async (c) => {
-  const body = await c.req.json<{ jti?: string; token?: string; exp?: number }>().catch(() => ({} as { jti?: string; token?: string; exp?: number }))
-  let jti = typeof body.jti === 'string' ? body.jti.trim() : ''
-  let exp = typeof body.exp === 'number' && Number.isFinite(body.exp) ? Math.floor(body.exp) : 0
-  if (!jti && typeof body.token === 'string') {
-    const decoded = decodeJwtPayload(body.token)
-    if (decoded && typeof decoded.jti === 'string') jti = decoded.jti.trim()
-    if (!exp && decoded && typeof decoded.exp === 'number' && Number.isFinite(decoded.exp)) exp = Math.floor(decoded.exp)
+  const body = await c.req.json<{ email?: unknown; jti?: unknown; token?: unknown }>()
+    .catch(() => ({} as { email?: unknown; jti?: unknown; token?: unknown }))
+  const email = typeof body.email === 'string' ? body.email.toLowerCase().trim() : ''
+  if (email) {
+    const db = drizzle(c.env.DB, { schema })
+    const sessionsEnded = await deleteAdminSessionsFor(db, email)
+    const notBefore = Math.floor(Date.now() / 1000)
+    await setSetting(db, NOT_BEFORE_PREFIX + (await sha256Hex(email)), String(notBefore))
+    return c.json({ ok: true, email, sessionsEnded, notBefore })
   }
-  if (!jti) return c.json({ error: 'jti or token required' }, 400)
-  // Any missing / non-future exp falls back to the conservative now + max-TTL, so
-  // a bogus past/negative exp can't make the revocation row self-prune (and thus
-  // un-revoke) before the token would actually expire.
-  const nowSec = Math.floor(Date.now() / 1000)
-  if (!exp || exp <= nowSec) exp = nowSec + SUPERADMIN_TOKEN_TTL_SEC
-  const db = drizzle(c.env.DB, { schema })
-  await revokeSuperadminJti(db, jti, exp)
-  return c.json({ ok: true, jti, exp })
+  if (typeof body.jti === 'string' || typeof body.token === 'string') return c.json({ ok: true })
+  return c.json({ error: 'email required' }, 400)
 })
 
 // Manual trigger / dry-run for the D1 read-spike anomaly watch. The cron runs it

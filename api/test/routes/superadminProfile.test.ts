@@ -5,12 +5,9 @@ import { app } from '../../src/index'
 import { clearDb, seedUser, seedSession } from '../helpers'
 import { getDb } from '../../src/db/client'
 import { users } from '../../src/db/schema'
-import { signSuperadminJwt } from '../../../shared/superadminJwt'
 import { _resetSuperadminAllowlistCache } from '../../src/lib/superadminCentral'
-
-// Throwaway ES256 test keypair (no production value); its public half is set as
-// SUPERADMIN_JWT_PUBLIC_KEY in vitest.config.mts so signed tokens verify in tests.
-const TEST_SUPERADMIN_PRIV = '{"key_ops":["sign"],"ext":true,"kty":"EC","x":"jMeKJ1Tf0sgE37Rzg02ARwUKvJ2hF6Zy2gI3mluSjpg","y":"vJ0-S0RvpYh3Z87ti61CrBjprBhpmiA4WujS6_Yb_lQ","crv":"P-256","d":"goMnWG7NT0ErjBM6BH8a_rf1hUjMvLB3o3h4f5sE-aY"}'
+import { operatorSignIn, TEST_SUPERADMIN_PRIV, instanceOrigin } from '../operatorSignIn'
+import { signSuperadminJwt } from '../../../shared/superadminJwt'
 
 const SUPER = 'super@example.com'
 
@@ -32,13 +29,17 @@ function centralWith(list: string[]) {
 }
 const asEnv = (list: string[]) => ({ ...env, CENTRAL: centralWith(list) }) as unknown as typeof env
 
-// A superadmin token the way central issues it now: carrying the saved profile.
-const tokenWith = (name: string, title: string) => signSuperadminJwt(SUPER, name, TEST_SUPERADMIN_PRIV, undefined, title)
+// A handoff token carries the saved profile the way central issues it now.
+// Without `title` it carries no profile, which leaves the instance's copy alone.
+const tokenWith = (name: string, title: string) => ({ name, title })
+const older = (name: string) => ({ name })
 
 type Me = { id: string; name: string; title: string | null; role: string; isSuperadmin: boolean }
 
-async function dashboardSignIn(jwt: string, e = asEnv([SUPER])) {
-  const res = await app.request('/api/auth/me', { headers: { Cookie: `superadmin_jwt=${jwt}` } }, e)
+// An operator handoff, then the page load that follows it.
+async function dashboardSignIn(profile: { name: string; title?: string }, e = asEnv([SUPER])) {
+  const { session } = await operatorSignIn(SUPER, { ...profile, bindings: e })
+  const res = await app.request('/api/auth/me', { headers: { Cookie: `session=${session}` } }, e)
   return { res, body: (await res.json()) as Me }
 }
 
@@ -64,7 +65,7 @@ beforeEach(async () => {
 
 describe('dashboard sign-in applies the central profile', () => {
   it('creates the instance copy with the token name and title', async () => {
-    const { res, body } = await dashboardSignIn(await tokenWith('Ada Lovelace', 'Operator support'))
+    const { res, body } = await dashboardSignIn(tokenWith('Ada Lovelace', 'Operator support'))
     expect(res.status).toBe(200)
     expect(body.name).toBe('Ada Lovelace')
     expect(body.title).toBe('Operator support')
@@ -76,14 +77,14 @@ describe('dashboard sign-in applies the central profile', () => {
   // The dashboard sign-in answers in the same shape as /auth/me, which no longer
   // carries the old `subtitle` key (see userTitle.test.ts).
   it('answers with the title and no `subtitle` key', async () => {
-    const { res, body } = await dashboardSignIn(await tokenWith('Ada Lovelace', 'Operator support'))
+    const { res, body } = await dashboardSignIn(tokenWith('Ada Lovelace', 'Operator support'))
     expect(res.status).toBe(200)
     expect(body.title).toBe('Operator support')
     expect(body).not.toHaveProperty('subtitle')
   })
 
   it('answers with a null title when central has a blank one', async () => {
-    const { body } = await dashboardSignIn(await tokenWith('Ada Lovelace', ''))
+    const { body } = await dashboardSignIn(tokenWith('Ada Lovelace', ''))
     expect(body.title).toBeNull()
     expect(body).not.toHaveProperty('subtitle')
   })
@@ -91,29 +92,28 @@ describe('dashboard sign-in applies the central profile', () => {
   it('answers a returning superadmin with the stored title', async () => {
     await seedUser({ email: SUPER, role: 'admin', name: 'Ada', title: 'Existing title' })
     // A token from before profiles carries no title, so the stored one is what shows.
-    const older = await signSuperadminJwt(SUPER, 'Token Name', TEST_SUPERADMIN_PRIV)
-    const { body } = await dashboardSignIn(older)
+    const { body } = await dashboardSignIn(older('Token Name'))
     expect(body.title).toBe('Existing title')
     expect(body).not.toHaveProperty('subtitle')
   })
 
   it('writes the title on a new superadmin copy and on each refresh', async () => {
-    await dashboardSignIn(await tokenWith('Ada Lovelace', 'Operator support'))
+    await dashboardSignIn(tokenWith('Ada Lovelace', 'Operator support'))
     expect(await storedTitle(SUPER)).toBe('Operator support')
-    await dashboardSignIn(await tokenWith('Ada King', 'Engineer'))
+    await dashboardSignIn(tokenWith('Ada King', 'Engineer'))
     expect(await storedTitle(SUPER)).toBe('Engineer')
-    await dashboardSignIn(await tokenWith('Ada King', ''))
+    await dashboardSignIn(tokenWith('Ada King', ''))
     expect(await storedTitle(SUPER)).toBeNull()
   })
 
   it('overwrites an existing copy on each sign-in', async () => {
     await seedUser({ email: SUPER, role: 'admin', name: 'Old Name', title: 'Old title' })
-    await dashboardSignIn(await tokenWith('Ada Lovelace', 'Operator support'))
+    await dashboardSignIn(tokenWith('Ada Lovelace', 'Operator support'))
     const first = await userRow(SUPER)
     expect([first?.name, first?.title]).toEqual(['Ada Lovelace', 'Operator support'])
 
     // A later change in central reaches the instance on the next sign-in.
-    const { body } = await dashboardSignIn(await tokenWith('Ada King', 'Engineer'))
+    const { body } = await dashboardSignIn(tokenWith('Ada King', 'Engineer'))
     expect([body.name, body.title]).toEqual(['Ada King', 'Engineer'])
     const second = await userRow(SUPER)
     expect([second?.name, second?.title]).toEqual(['Ada King', 'Engineer'])
@@ -121,7 +121,7 @@ describe('dashboard sign-in applies the central profile', () => {
 
   it('clears the title when central has a profile with a blank title', async () => {
     await seedUser({ email: SUPER, role: 'admin', name: 'Old Name', title: 'Old title' })
-    const { body } = await dashboardSignIn(await tokenWith('Ada', ''))
+    const { body } = await dashboardSignIn(tokenWith('Ada', ''))
     expect(body.name).toBe('Ada')
     expect(body.title).toBeNull()
   })
@@ -129,15 +129,14 @@ describe('dashboard sign-in applies the central profile', () => {
   it('leaves the existing name and title alone when the token is from before profiles', async () => {
     await seedUser({ email: SUPER, role: 'admin', name: 'Existing Name', title: 'Existing title' })
     // No title claim: the shape central issued before this change.
-    const older = await signSuperadminJwt(SUPER, 'Token Name', TEST_SUPERADMIN_PRIV)
-    const { body } = await dashboardSignIn(older)
+    const { body } = await dashboardSignIn(older('Token Name'))
     expect([body.name, body.title]).toEqual(['Existing Name', 'Existing title'])
     const row = await userRow(SUPER)
     expect([row?.name, row?.title]).toEqual(['Existing Name', 'Existing title'])
   })
 
   it('leaves the signed-in member their admin role', async () => {
-    const { body } = await dashboardSignIn(await tokenWith('Ada', 'Operator support'))
+    const { body } = await dashboardSignIn(tokenWith('Ada', 'Operator support'))
     expect(body.role).toBe('admin')
   })
 })
@@ -152,25 +151,10 @@ describe('/auth/me with a live instance session', () => {
     return (await res.json()) as Me
   }
 
-  it('refreshes the profile from a token sent alongside the session', async () => {
+  it('ignores a handoff token sent alongside the session as a cookie', async () => {
     const cookie = await liveSession()
-    const body = await meWith(`${cookie}; superadmin_jwt=${await tokenWith('Ada King', 'Engineer')}`)
-    expect([body.name, body.title]).toEqual(['Ada King', 'Engineer'])
-    const row = await userRow(SUPER)
-    expect([row?.name, row?.title]).toEqual(['Ada King', 'Engineer'])
-  })
-
-  it('leaves the profile alone for a token from before profiles', async () => {
-    const cookie = await liveSession()
-    const older = await signSuperadminJwt(SUPER, 'Token Name', TEST_SUPERADMIN_PRIV)
-    const body = await meWith(`${cookie}; superadmin_jwt=${older}`)
-    expect([body.name, body.title]).toEqual(['Old Name', 'Old title'])
-  })
-
-  it('ignores a token issued for a different address', async () => {
-    const cookie = await liveSession()
-    const other = await signSuperadminJwt('someone.else@example.com', 'Else', TEST_SUPERADMIN_PRIV, undefined, 'Other')
-    const body = await meWith(`${cookie}; superadmin_jwt=${other}`)
+    const token = await signSuperadminJwt(SUPER, 'Ada King', TEST_SUPERADMIN_PRIV, { aud: instanceOrigin(), state: 'state-nonce-0123456789', title: 'Engineer' })
+    const body = await meWith(`${cookie}; superadmin_jwt=${token}`)
     expect([body.name, body.title]).toEqual(['Old Name', 'Old title'])
   })
 
@@ -182,7 +166,7 @@ describe('/auth/me with a live instance session', () => {
 
 describe('the Profile page data for a superadmin', () => {
   it('reports isSuperadmin on /auth/me after a dashboard sign-in', async () => {
-    expect((await dashboardSignIn(await tokenWith('Ada', 'Support'))).body.isSuperadmin).toBe(true)
+    expect((await dashboardSignIn(tokenWith('Ada', 'Support'))).body.isSuperadmin).toBe(true)
   })
 
   it('reports isSuperadmin for a superadmin who signed in by emailed link, and not for an ordinary admin', async () => {
@@ -198,8 +182,9 @@ describe('the Profile page data for a superadmin', () => {
 })
 
 describe('PATCH /users/me for a superadmin', () => {
+  // An invited member who is also listed (see termsGate.test.ts for why invited).
   async function superCookie() {
-    const id = await seedUser({ email: SUPER, role: 'admin', name: 'Ada', title: 'Operator support' })
+    const id = await seedUser({ email: SUPER, role: 'admin', name: 'Ada', title: 'Operator support', invitedBy: await seedUser({ role: 'owner' }) })
     return `session=${await seedSession(id)}`
   }
 
@@ -250,24 +235,13 @@ describe('PATCH /users/me for a superadmin', () => {
     expect((await userRow(SUPER))?.emailDigestEnabled).toBe(0)
   })
 
-  it('recognizes them by a verified token when central cannot be reached', async () => {
-    const cookie = await superCookie()
-    const jwt = await tokenWith('Ada', 'Operator support')
+  it('refuses an operator session outright while central cannot be reached', async () => {
+    const { session } = await operatorSignIn(SUPER, { name: 'Ada', title: 'Operator support', bindings: asEnv([SUPER]) })
+    _resetSuperadminAllowlistCache() // a cold isolate with central down
     const down = { ...env, CENTRAL: { fetch: async () => new Response('boom', { status: 500 }) } } as unknown as typeof env
-    const res = await app.request('/api/users/me', {
-      method: 'PATCH',
-      headers: { Cookie: `${cookie}; superadmin_jwt=${jwt}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: 'Someone Else' }),
-    }, down)
-    expect(res.status).toBe(403)
-  })
-
-  it('does not treat another superadmin\'s token as authority over a different member\'s profile', async () => {
-    const id = await seedUser({ email: 'member@example.com', role: 'member', name: 'Mem' })
-    const jwt = await tokenWith('Ada', 'Operator support')
-    const res = await patchMe(`session=${await seedSession(id)}; superadmin_jwt=${jwt}`, { name: 'New Name' }, asEnv([SUPER]))
-    expect(res.status).toBe(200)
-    expect((await userRow('member@example.com'))?.name).toBe('New Name')
+    const res = await patchMe(`session=${session}`, { name: 'Someone Else' }, down)
+    expect(res.status).toBe(401)
+    expect((await userRow(SUPER))?.name).toBe('Ada')
   })
 
   it('lets an ordinary member and an ordinary admin edit their name and title as before', async () => {

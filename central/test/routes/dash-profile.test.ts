@@ -4,7 +4,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import * as schema from '../../src/db/schema'
 import { app } from '../../src/index'
 import { clearDb } from '../helpers/migrations'
-import { createAdminSession, hashToken } from '../../src/lib/adminAuth'
+import { createAdminSession } from '../../src/lib/adminAuth'
 import { verifySuperadminJwt } from '../../src/lib/superadminJwt'
 
 async function genKeys(): Promise<{ priv: string; pub: string }> {
@@ -50,21 +50,21 @@ function put(body: unknown, cookie?: string, e = TEST_ENV) {
 
 type Profile = { data: { email: string; name: string; title: string } }
 
-// Sign in the way the dashboard does and return the verified superadmin_jwt
-// central set.
-async function signInToken(email: string): Promise<Awaited<ReturnType<typeof verifySuperadminJwt>>> {
-  const raw = 'z'.repeat(60) + Math.random().toString(16).slice(2, 6)
-  await db().insert(schema.magicLinks).values({
-    id: crypto.randomUUID(), email, tokenHash: await hashToken(raw), expiresAt: new Date(Date.now() + 60_000).toISOString(),
-  })
+// Hand off to a registered instance the way an operator sign-in does, and return
+// the verified token central sent there.
+const INSTANCE = 'https://ri.example.org'
+const STATE = 'abcdefghijklmnopqrstuvwxyz012345'
+async function handoffToken(email: string): Promise<Awaited<ReturnType<typeof verifySuperadminJwt>>> {
+  await db().insert(schema.tenants).values({ tenantId: 'ri', name: 'RI', apiUrl: INSTANCE, stateCoverage: '["RI"]', active: true } as any)
+    .onConflictDoNothing()
   const res = await app.fetch(
-    new Request('http://central/admin/dash/auth/callback', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: raw }),
+    new Request(`http://central/admin/dash/handoff?instance=${encodeURIComponent(INSTANCE)}&state=${STATE}`, {
+      headers: { Cookie: await sessionCookie(email) },
     }),
     TEST_ENV,
   )
-  const jwt = (res.headers.get('Set-Cookie') ?? '').match(/superadmin_jwt=([^;,]+)/)![1]
-  return verifySuperadminJwt(jwt, keys.pub)
+  const token = new URL(res.headers.get('Location')!).searchParams.get('token')!
+  return verifySuperadminJwt(token, keys.pub, { aud: INSTANCE, state: STATE })
 }
 
 beforeEach(async () => {
@@ -92,7 +92,7 @@ describe('GET /admin/dash/profile', () => {
 
   it('refuses a session whose email is no longer on the superadmin list', async () => {
     const res = await get(await sessionCookie('removed@example.com'))
-    expect(res.status).toBe(403)
+    expect(res.status).toBe(401)
   })
 })
 
@@ -136,29 +136,29 @@ describe('PUT /admin/dash/profile', () => {
       TEST_ENV,
     )
     expect(bearer.status).toBe(403)
-    expect((await put({ name: 'A', title: 'B' }, await sessionCookie('removed@example.com'))).status).toBe(403)
+    expect((await put({ name: 'A', title: 'B' }, await sessionCookie('removed@example.com'))).status).toBe(401)
   })
 
-  it('sets no superadmin_jwt cookie, so a dashboard session cannot be turned into a renewable sign-in token', async () => {
+  it('sets no superadmin_jwt cookie', async () => {
     const res = await put({ name: 'Ada', title: 'Operator support' }, await sessionCookie('admin@example.com'))
     expect(res.status).toBe(200)
     expect(res.headers.get('Set-Cookie') ?? '').not.toMatch(/superadmin_jwt=/)
   })
 })
 
-describe('the superadmin token issued at sign-in', () => {
+describe('the operator sign-in token sent to an instance', () => {
   it('carries the saved name and title', async () => {
     await put({ name: 'Ada', title: 'Operator support' }, await sessionCookie('admin@example.com'))
-    expect(await signInToken('admin@example.com')).toMatchObject({ name: 'Ada', title: 'Operator support' })
+    expect(await handoffToken('admin@example.com')).toMatchObject({ name: 'Ada', title: 'Operator support' })
   })
 
   it('carries a blank title once a profile exists, so instances clear theirs', async () => {
     await put({ name: 'Ada', title: '' }, await sessionCookie('admin@example.com'))
-    expect((await signInToken('admin@example.com'))?.title).toBe('')
+    expect((await handoffToken('admin@example.com'))?.title).toBe('')
   })
 
   it('carries no profile for a superadmin who has not set one', async () => {
-    expect((await signInToken('admin@example.com'))?.title).toBeNull()
+    expect((await handoffToken('admin@example.com'))?.title).toBeNull()
   })
 })
 

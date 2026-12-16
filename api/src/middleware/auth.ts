@@ -5,7 +5,7 @@ import { getDb } from '../db/client'
 import { userSessions, users } from '../db/schema'
 import { hashToken } from '../lib/crypto'
 import { isTermsExempt } from '../lib/termsAcceptance'
-import { isSuperadminRequest } from '../lib/superadminRequest'
+import { sessionListCheck } from '../lib/superadminRequest'
 import { dbTsToEpoch } from '../../../shared/time'
 import { checkRateLimit } from '../../../shared/rateLimit'
 import type { Env } from '../types'
@@ -21,6 +21,10 @@ export type AuthVariables = {
     name: string
     role: 'admin' | 'member' | 'owner'
     canVote: boolean
+    /** The request came through an operator session (user_sessions.superadmin), re-checked against central's list. */
+    operatorSession: boolean
+    /** The signed-in account is superadmin-provisioned (users.superadmin_provisioned). */
+    superadminProvisioned: boolean
   }
 }
 
@@ -82,7 +86,17 @@ export const requireAuth = createMiddleware<{
   }).from(users).where(eq(users.id, session.userId)).get()
   if (!user) return c.json({ error: 'Not authenticated' }, 401)
 
-  if (user.deactivatedAt && !(await isSuperadminRequest(c))) {
+  // An operator session, and any session of a superadmin-provisioned account,
+  // lasts only while central lists its address and began after any sign-out
+  // cutoff for it. Otherwise the session ends; while the list can't be read it
+  // is refused but kept. Any other session is never checked here.
+  const listCheck = await sessionListCheck(c.env, session, user)
+  if (listCheck === 'end') await db.delete(userSessions).where(eq(userSessions.id, session.id))
+  if (listCheck !== 'ok') return c.json({ error: 'Not authenticated' }, 401)
+  // Past the check, an operator session holds operator authority (isSuperadminRequest).
+  const operator = session.superadmin === 1
+
+  if (user.deactivatedAt && !operator) {
     return c.json({ error: 'Account deactivated' }, 403)
   }
 
@@ -117,6 +131,8 @@ export const requireAuth = createMiddleware<{
     name: user.name,
     role: user.role,
     canVote: !!user.canVote,
+    operatorSession: operator,
+    superadminProvisioned: user.superadminProvisioned === 1,
   })
 
   await next()

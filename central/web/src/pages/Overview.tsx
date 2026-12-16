@@ -18,12 +18,15 @@ const CARDS: { key: string; label: string }[] = [
   { key: 'comments_written', label: 'Comments' },
 ]
 
-// Tenants self-report their URL, so only link http(s) values.
-function safeHref(url: string | null): string | null {
+// An instance's Site link signs the operator in to it: the instance's operator
+// sign-in start sends the browser back here for a one-time handoff. Tenants
+// self-report their URL, so only link http(s) values.
+function siteHref(url: string | null): { href: string; host: string } | null {
   if (!url) return null
   try {
     const u = new URL(url)
-    return u.protocol === 'https:' || u.protocol === 'http:' ? url : null
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
+    return { href: `${u.origin}/api/auth/operator/start`, host: u.host }
   } catch {
     return null
   }
@@ -96,9 +99,11 @@ export default function Overview() {
       key: 'site',
       header: 'Site',
       cell: r => {
-        const href = safeHref(r.tenant.url)
-        if (!href) return '—'
-        return <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`${r.tenant.name} site`}>{new URL(href).host}</a>
+        const site = siteHref(r.tenant.url)
+        if (!site) return '—'
+        // The instance starts an operator sign-in from another site only when the
+        // Referer's origin is this dashboard's, so the link sends its origin.
+        return <a href={site.href} target="_blank" rel="noopener" referrerPolicy="strict-origin-when-cross-origin" aria-label={`${r.tenant.name} site`}>{site.host}</a>
       },
     },
     { key: 'members', header: 'Members', cell: r => r.members.toLocaleString() },

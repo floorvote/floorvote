@@ -6,20 +6,10 @@ import { app } from '../../src/index'
 import { clearDb } from '../helpers/migrations'
 import { getProvider } from '../../src/providers'
 import { createAdminSession } from '../../src/lib/adminAuth'
-import { signSuperadminJwt } from '../../src/lib/superadminJwt'
-
-async function genKeys(): Promise<{ priv: string; pub: string }> {
-  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
-  return {
-    priv: JSON.stringify(await crypto.subtle.exportKey('jwk', (kp as CryptoKeyPair).privateKey)),
-    pub: JSON.stringify(await crypto.subtle.exportKey('jwk', (kp as CryptoKeyPair).publicKey)),
-  }
-}
-const keys = await genKeys()
 
 const TEST_ENV: any = {
   ...env, ADMIN_SECRET: 'sek', LIMS_API_KEY: 'test-api-key',
-  SUPERADMIN_JWT_PUBLIC_KEY: keys.pub, SUPERADMIN_EMAILS: 'admin@example.com',
+  SUPERADMIN_JWT_PUBLIC_KEY: 'test-public-key', SUPERADMIN_EMAILS: 'admin@example.com',
 }
 const AUTH = { Authorization: 'Bearer sek' }
 const URL = 'http://central/admin/dash/states'
@@ -47,8 +37,8 @@ describe('GET /admin/dash/states: auth', () => {
   })
 
   it('refuses a signed-in user who is not a superadmin', async () => {
-    const jwt = await signSuperadminJwt('outsider@example.com', 'Out', keys.priv)
-    expect((await get({ headers: { Cookie: `superadmin_jwt=${jwt}` } })).status).toBe(403)
+    const { rawToken } = await createAdminSession(db(), 'outsider@example.com')
+    expect((await get({ headers: { Cookie: `admin_session=${rawToken}` } })).status).toBe(401)
   })
 
   it('answers a superadmin, by session cookie and by bearer secret', async () => {
@@ -119,7 +109,7 @@ describe('GET /admin/dash/states: rows', () => {
   it('carries no secret value', async () => {
     await db().insert(schema.stateProviders).values({ state: LIMS_STATE, provider: 'lims' })
     const text = await (await get()).text()
-    for (const secret of ['test-api-key', 'sek', keys.pub]) expect(text).not.toContain(secret)
+    for (const secret of ['test-api-key', 'sek', 'test-public-key']) expect(text).not.toContain(secret)
   })
 
   it('lists a state served by two providers once, under its owner', async () => {

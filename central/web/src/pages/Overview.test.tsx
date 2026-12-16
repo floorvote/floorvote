@@ -191,10 +191,20 @@ describe('Overview: tenant table', () => {
     expect(within(row(/Alpha Coalition/)).getByRole('link', { name: 'Alpha Coalition' })).toHaveAttribute('href', '/tenants/alpha')
   })
 
-  it('links the site for an https address', async () => {
+  it("links an https site to the instance's operator sign-in start, shown as its host", async () => {
     await show()
     const link = within(row(/Alpha Coalition/)).getByRole('link', { name: 'Alpha Coalition site' })
-    expect(link).toHaveAttribute('href', 'https://alpha.example.org')
+    expect(link).toHaveAttribute('href', 'https://alpha.example.org/api/auth/operator/start')
+    expect(link).toHaveTextContent('alpha.example.org')
+  })
+
+  it("sends the dashboard's origin as the Referer, which the instance requires to start a sign-in", async () => {
+    await show()
+    const link = within(row(/Alpha Coalition/)).getByRole('link', { name: 'Alpha Coalition site' })
+    const rel = (link.getAttribute('rel') ?? '').split(/\s+/)
+    expect(rel).toContain('noopener')
+    expect(rel).not.toContain('noreferrer')
+    expect(link).toHaveAttribute('referrerpolicy', 'strict-origin-when-cross-origin')
   })
 
   it.each(['JAVASCRIPT:alert(1)', '//evil.example', 'not a url', 'data:text/html,hi'])('renders no site link for %s', async (bad) => {

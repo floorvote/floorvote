@@ -27,7 +27,7 @@ export type Env = {
   GEMINI_MODEL?: string            // analysis model override; unset = built-in default
   GEMINI_THINKING_BUDGET?: string  // thinking tokens; "-1" lets Gemini size it, "0" disables. Unset = built-in default
   APP_URL: string
-  APP_DOMAINS?: string      // comma-separated registrable domains served; drives CORS apex + superadmin cookie scope. Empty/unset = same-origin only + host-only cookie.
+  APP_DOMAINS?: string      // comma-separated registrable domains served; drives CORS apex + parent-domain cookie scope. Empty/unset = same-origin only + host-only cookie.
   EMAIL_FROM?: string       // full sender address; defaults to notifications@example.com
   EMAIL_FROM_BULK?: string  // sender for bulk mail (digest, week-ahead); segments reputation onto a dedicated sending subdomain (e.g. mail.floor.vote). Falls back to EMAIL_FROM when unset.
   EMAIL_REPLY_TO?: string   // reply-to address; defaults to EMAIL_FROM

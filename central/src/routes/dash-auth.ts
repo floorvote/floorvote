@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
+import { getCookie, deleteCookie } from 'hono/cookie'
 import { drizzle } from 'drizzle-orm/d1'
 import { eq, and, isNull, sql } from 'drizzle-orm'
 import * as schema from '../db/schema'
@@ -8,13 +8,12 @@ import {
   hashToken,
   isSuperAdmin,
   createAdminSession,
-  lookupAdminSession,
+  readAdminSession,
+  setAdminSessionCookie,
   deleteAdminSession,
   type DashEnv,
 } from '../lib/adminAuth'
-import { verifySuperadminJwt } from '../lib/superadminJwt'
-import { isSuperadminJtiRevoked } from '../lib/superadminRevocation'
-import { setSuperadminCookie } from '../lib/superadminIssuer'
+import { expireSuperadminCookie } from '../lib/superadminCookie'
 import { sendAdminMagicLink } from '../lib/adminEmail'
 import { hasConfiguredProvider } from '../../../shared/emailProviders'
 import { nowDb } from '../lib/dbTime'
@@ -41,43 +40,14 @@ dashAuthRoutes.get('/config', (c) => {
   })
 })
 
-// GET /admin/dash/auth/me — returns identity or 401/403
+// GET /admin/dash/auth/me — returns identity or 401. The dashboard session
+// cookie is the only proof a browser can bring.
 dashAuthRoutes.get('/me', async (c) => {
-  const db = drizzle(c.env.DB, { schema })
-
-  // 1. Existing central session cookie wins
-  const sessionToken = getCookie(c, 'admin_session')
-  if (sessionToken) {
-    const session = await lookupAdminSession(db, sessionToken)
-    if (session) {
-      return c.json({ data: { email: session.email }, meta: { generatedAt: new Date().toISOString() } })
-    }
-  }
-
-  // 2. SSO bootstrap from parent-domain-scoped JWT (ES256, central is issuer)
-  const jwt = getCookie(c, 'superadmin_jwt')
-  if (!jwt || !c.env.SUPERADMIN_JWT_PUBLIC_KEY) {
+  const session = await readAdminSession(c)
+  if (!session) {
     return c.json({ error: { code: 'unauthorized', message: 'Not signed in' } }, 401)
   }
-  const payload = await verifySuperadminJwt(jwt, c.env.SUPERADMIN_JWT_PUBLIC_KEY, {
-    isRevoked: (jti) => isSuperadminJtiRevoked(db, jti),
-  })
-  if (!payload) {
-    return c.json({ error: { code: 'unauthorized', message: 'Invalid token' } }, 401)
-  }
-  if (!isSuperAdmin(payload.email, c.env.SUPERADMIN_EMAILS)) {
-    return c.json({ error: { code: 'forbidden', message: 'Not authorized' } }, 403)
-  }
-
-  const { rawToken, expiresAt } = await createAdminSession(db, payload.email)
-  setCookie(c, 'admin_session', rawToken, {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'Lax',
-    path: '/',
-    expires: new Date(expiresAt),
-  })
-  return c.json({ data: { email: payload.email }, meta: { generatedAt: new Date().toISOString() } })
+  return c.json({ data: { email: session.email }, meta: { generatedAt: new Date().toISOString() } })
 })
 
 // POST /admin/dash/auth/login — request magic link
@@ -178,8 +148,8 @@ dashAuthRoutes.get('/callback', (c) => {
   return c.redirect(`${base}/auth/verify?token=${encodeURIComponent(token)}`, 302)
 })
 
-// POST /admin/dash/auth/callback — consume the token, mint the admin session and
-// the cross-tenant superadmin SSO cookie. Called by the SPA interstitial.
+// POST /admin/dash/auth/callback — consume the token and start the dashboard
+// session. Called by the SPA interstitial.
 dashAuthRoutes.post('/callback', async (c) => {
   const body = await c.req.json<{ token?: string }>().catch(() => ({} as { token?: string }))
   const token = body.token
@@ -209,25 +179,10 @@ dashAuthRoutes.post('/callback', async (c) => {
     return c.json({ error: { code: 'unauthorized', message: 'Token already used' } }, 401)
   }
   const { rawToken: sessionToken, expiresAt } = await createAdminSession(db, link.email)
-  setCookie(c, 'admin_session', sessionToken, {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'Lax',
-    path: '/',
-    expires: new Date(expiresAt),
-  })
-
-  // Central is the SOLE issuer of the cross-tenant superadmin SSO cookie. On a
-  // central-verified dashboard login, ALSO set `superadmin_jwt` scoped to the
-  // parent registrable domain (e.g. `.example.com`) so the browser sends it to
-  // every tenant subdomain; each tenant's `/auth/me` verifies it with the public
-  // key and bootstraps a local admin session — "log in once at admin.example.com,
-  // logged into every tenant". Tenants no longer mint this token (closes H2).
-  // Gated on the allowlist (the verify above already re-checked it) and on a
-  // private key being present — fail safe (no cookie) otherwise.
-  // Carries the superadmin's saved profile (name and title) for instances to apply. Expires
-  // with the JWT itself (short TTL, finding M3), not at the 30-day admin_session expiry.
-  await setSuperadminCookie(c, db, link.email)
+  setAdminSessionCookie(c, sessionToken, expiresAt)
+  // The dashboard session is the only cookie central sets. Instances are signed
+  // in to one at a time through GET /admin/dash/handoff.
+  expireSuperadminCookie(c, c.env.ADMIN_APP_URL)
 
   return c.json({ data: { ok: true }, meta: { generatedAt: new Date().toISOString() } })
 })
@@ -240,5 +195,6 @@ dashAuthRoutes.post('/logout', async (c) => {
     await deleteAdminSession(db, sessionToken)
   }
   deleteCookie(c, 'admin_session', { path: '/' })
+  expireSuperadminCookie(c, c.env.ADMIN_APP_URL)
   return c.json({ data: { ok: true }, meta: { generatedAt: new Date().toISOString() } })
 })
