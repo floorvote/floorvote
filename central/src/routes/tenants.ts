@@ -75,9 +75,8 @@ tenantsRoutes.post('/register', guardCallerTenantBody(), async (c) => {
     aiContextPersonalized?: boolean
   }>()
 
-  // H3: validate apiUrl before any DB write to prevent ADMIN_SECRET exfiltration
-  // and SSRF. The engagement-pull cron fetches ${apiUrl}/api/internal/engagement-stats
-  // with x-admin-secret, so an attacker-controlled URL would receive the secret.
+  // H3: validate apiUrl before any DB write, as defense in depth against SSRF.
+  // Central sends nothing to a registered apiUrl, which is only a link to the instance.
   if (!body.apiUrl || !isSafeTenantApiUrl(body.apiUrl)) {
     return c.json(
       { error: 'apiUrl must be a valid https:// URL with a public DNS hostname (no IPs, localhost, or .local)' },

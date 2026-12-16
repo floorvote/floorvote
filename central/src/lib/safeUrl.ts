@@ -2,10 +2,11 @@
  * safeUrl.ts — URL safety helpers for tenant apiUrl validation.
  *
  * Guards against:
- *   H3 – secret exfiltration: central's engagement-pull cron sends
- *         ADMIN_SECRET to `${apiUrl}/api/internal/engagement-stats`,
- *         so a rogue tenant registering e.g. "https://attacker.example"
- *         causes the secret to be forwarded there.
+ *   H3 – secret exfiltration: a rogue tenant registering e.g.
+ *         "https://attacker.example" must not be able to make central send
+ *         anything there. Central sends nothing to a registered apiUrl (the
+ *         engagement pull uses the tenant's service binding), and this check
+ *         keeps the stored value a public https host.
  *   SSRF – e.g. http://127.0.0.1, http://169.254.169.254.
  *
  * Rules enforced (host is read from WHATWG `URL.hostname`, lowercased, with a

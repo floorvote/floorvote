@@ -11,7 +11,7 @@ Set each with `wrangler secret put <NAME> --env <tenant>` from `api/`:
 | Secret | Purpose |
 |---|---|
 | `CF_AIG_TOKEN` | Cloudflare AI Gateway auth token (required) |
-| `CENTRAL_ADMIN_SECRET` | Must match central's `ADMIN_SECRET`; removable after adding a CentralApi service binding |
+| `CENTRAL_ADMIN_SECRET` | Must match central's `ADMIN_SECRET`; removable after adding a CentralApi service binding (central's engagement pull does not use it: it reads each tenant over that tenant's `TENANT_<ID>` service binding and skips a tenant that has none) |
 | `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile login protection (optional; unset → gate fails open) |
 | `RESEND_API_KEY` | Optional second email provider. The `EMAIL` binding goes first only with `EMAIL_PROVIDER=cloudflare`; otherwise Resend goes first and needs `RESEND_API_KEY`, and a bound binding is the fallback. With both configured, the other is the fallback for sign-in, account, notification, and operator email. Digests and week-ahead mail never fall back |
 | `GEMINI_API_KEY` | Optional fallback AI key (only when `AI_GATEWAY_ENABLED` is unset/false) |

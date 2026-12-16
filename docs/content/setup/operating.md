@@ -50,7 +50,7 @@ cd ../api && npm run deploy:tenant -- org-nj
 
 ## Monitoring
 
-Each tenant Worker exposes `GET /api/health`. On the LegiScan central, the health check is also `GET /api/health` (the bare `/health` path is served by the admin dashboard). The central worker pulls aggregate engagement stats from each tenant once a day.
+Each tenant Worker exposes `GET /api/health`. On the LegiScan central, the health check is also `GET /api/health` (the bare `/health` path is served by the admin dashboard). The central worker pulls aggregate engagement stats from each tenant once a day, over the tenant's service binding on central (`TENANT_<ID>`, which the setup script adds). A tenant with no binding is skipped, and central's log names the binding it expects.
 
 ## Summary citations
 

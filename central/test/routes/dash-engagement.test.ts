@@ -220,36 +220,45 @@ describe('GET /admin/dash/engagement/export', () => {
 })
 
 describe('POST /admin/dash/engagement/refresh/:id', () => {
+  const refresh = (id: string, e: any = TEST_ENV) => app.fetch(
+    new Request(`http://central/admin/dash/engagement/refresh/${id}`, { method: 'POST', headers: AUTH }), e)
+
   it('triggers a single-tenant pull and returns the upserted row', async () => {
     const db = drizzle(env.DB, { schema })
     await db.insert(schema.tenants).values([
       { tenantId: 'ri', name: 'Lakeshore', apiUrl: 'https://ri.example/api', stateCoverage: '["RI"]', active: true } as any,
     ])
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
-      data: { computedAt: '2026-05-29T06:00:00Z', metrics: { total_members: 42, votes_cast: 100 } },
-      meta: { generatedAt: '2026-05-29T06:00:00Z' },
-    }), { status: 200 }))
-    const res = await app.fetch(
-      new Request('http://central/admin/dash/engagement/refresh/ri', { method: 'POST', headers: AUTH }),
-      TEST_ENV,
-    )
+    const res = await refresh('ri', {
+      ...TEST_ENV,
+      TENANT_RI: { engagementStats: async () => ({ computedAt: '2026-05-29T06:00:00Z', metrics: { total_members: 42, votes_cast: 100 } }) },
+    })
     expect(res.status).toBe(200)
     const body = await res.json() as any
     expect(body.data.tenantId).toBe('ri')
     expect(body.data.metrics.total_members).toBe(42)
   })
 
-  it('returns 502 when tenant fetch fails', async () => {
+  it('returns 502 when the instance fails', async () => {
     const db = drizzle(env.DB, { schema })
     await db.insert(schema.tenants).values([
       { tenantId: 'ri', name: 'Lakeshore', apiUrl: 'https://ri.example/api', stateCoverage: '["RI"]', active: true } as any,
     ])
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('boom', { status: 500 }))
-    const res = await app.fetch(
-      new Request('http://central/admin/dash/engagement/refresh/ri', { method: 'POST', headers: AUTH }),
-      TEST_ENV,
-    )
+    const res = await refresh('ri', {
+      ...TEST_ENV,
+      TENANT_RI: { engagementStats: async () => { throw new Error('boom') } },
+    })
     expect(res.status).toBe(502)
+  })
+
+  it('returns 502 for an instance with no binding, and sends no request to its apiUrl', async () => {
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.tenants).values([
+      { tenantId: 'ri', name: 'Lakeshore', apiUrl: 'https://attacker.example', stateCoverage: '["RI"]', active: true } as any,
+    ])
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'))
+    const res = await refresh('ri')
+    expect(res.status).toBe(502)
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 
   it('returns 404 for unknown tenant', async () => {
