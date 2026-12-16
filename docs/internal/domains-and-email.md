@@ -8,6 +8,7 @@ Two per-tenant vars (in the tenant's `[env.*.vars]`, see `api/wrangler.example.t
   - Set **one** domain for a normal single-host deployment.
   - **Leave it unset** if you serve a single host or a bare `*.workers.dev` URL — that yields same-origin-only CORS and a host-only login cookie, which is correct for one host.
   - List **two** domains (comma-separated) only while migrating from an old domain to a new one: serving both lets existing sessions keep working (session cookies are host-only, so a redirect would otherwise force re-login). Drop back to one after the cutover.
+  - The same list decides which pages may write. An instance refuses a `POST`, `PUT`, `PATCH`, or `DELETE` under `/api` that the browser marks `Sec-Fetch-Site: cross-site`, or whose `Origin` is neither the instance's own nor one CORS allows (`api/src/index.ts`). Requests with neither header, such as a mail provider's one-click unsubscribe or central's calls, pass. Sign-in links and the operator handoff are `GET` navigations and are not affected.
 - **`EMAIL_FROM`** — the full sender address for magic-link and notification email, e.g. `notifications@example.org`. Sending always requires a **verified** domain (a `*.workers.dev` host cannot send), independent of where the app is served. Unset falls back to a default sender address. Optional `EMAIL_REPLY_TO` defaults to `EMAIL_FROM`.
 
 ## Bare apex (root Worker)

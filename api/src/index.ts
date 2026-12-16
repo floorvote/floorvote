@@ -129,6 +129,23 @@ app.use('*', async (c, next) => {
   c.res = await withDemoBootstrap(new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers: h }), c.env)
 })
 
+// Writes come only from the instance's own pages. A state-changing /api request
+// that a browser marks cross-site, or whose Origin is neither this instance nor
+// one the CORS config above allows, is refused before any handler runs. A
+// request with neither header passes: mail providers' one-click unsubscribe,
+// scripts, and central's internal calls send none. Sign-in links and the
+// operator handoff arrive as GET navigations, which this leaves alone.
+const STATE_CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+app.use('/api/*', async (c, next) => {
+  if (!STATE_CHANGING.has(c.req.method)) return await next()
+  const origin = c.req.header('Origin')
+  const crossSite = c.req.header('Sec-Fetch-Site') === 'cross-site'
+  const foreignOrigin = origin !== undefined && origin !== new URL(c.req.url).origin
+    && !isAllowedOrigin(origin, c.env.APP_URL, parseAppDomains(c.env.APP_DOMAINS))
+  if (crossSite || foreignOrigin) return c.json({ error: 'Cross-site requests are not allowed' }, 403)
+  await next()
+})
+
 // Demo tenants allow the additive member actions and refuse every other non-GET
 // request (see DEMO_WRITE_ALLOWLIST in middleware/auth.ts). Mounted before every
 // /api route so a write route added later is locked by default rather than by
