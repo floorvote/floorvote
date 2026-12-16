@@ -1309,9 +1309,7 @@ export function Members() {
                       }
                     </td>}
                     <td data-label="Last active" style={{ padding: '10px 12px', color: color.textMuted }}>
-                      {member.hasLoggedIn ? <span title={absoluteTime(member.lastActive)}>{relativeTime(member.lastActive)}</span> : '—'}
-                      {fewer && member.invitedBy && <div style={{ fontSize: fontSize.xs, color: color.textMuted, marginTop: 2, whiteSpace: 'nowrap' }}>Invited by {displayName(member.invitedBy)}</div>}
-                    </td>
+                      {member.hasLoggedIn ? <span title={absoluteTime(member.lastActive)}>{relativeTime(member.lastActive)}</span> : '—'}                    </td>
                     {!fewer && <td data-label="Status" style={{ padding: '10px 12px' }}>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
                         {isDeactivated ? (
@@ -1547,6 +1545,14 @@ export function Members() {
                 boxShadow: shadow.md, zIndex: 101,
                 minWidth: 200, padding: '4px 0',
               }}>
+              {/* Who invited this member: a caption, not a menuitem, so arrow
+                  keys skip it. Padding matches the rows; text matches the old
+                  under-Last-active line; the rule matches the menu's border. */}
+              {fewer && member.invitedBy && (
+                <div style={{ padding: '7px 14px', marginBottom: 4, borderBottom: `1px solid ${color.borderDefault}`, fontSize: fontSize.xs, color: color.textMuted, whiteSpace: 'nowrap' }}>
+                  Invited by {displayName(member.invitedBy)}
+                </div>
+              )}
               {items.map((item, i) => {
                 const itemColor = item.disabled ? color.borderStrong : item.danger ? color.textErrorRed : color.textSlate
                 const row = (
