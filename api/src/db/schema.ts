@@ -38,6 +38,13 @@ export const userSessions = sqliteTable('user_sessions', {
   createdAt: text('created_at'),
 })
 
+// Operator handoff tokens already used to sign in (migration 0134). A token is
+// accepted once: the callback inserts its id here and refuses one already present.
+export const operatorHandoffsUsed = sqliteTable('operator_handoffs_used', {
+  jti: text('jti').primaryKey(),
+  expiresAt: text('expires_at').notNull(),
+})
+
 // One row per acceptance of the Legal Terms (migration 0069). Append-only:
 // re-acceptance after a LEGAL_TERMS_UPDATED bump is an INSERT, never an UPDATE,
 // so the record of which text a user accepted previously survives.

@@ -1,8 +1,8 @@
 import { Hono, type Context } from 'hono'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
-import { eq, and, isNull, gt, sql } from 'drizzle-orm'
+import { eq, and, isNull, gt, lt, sql } from 'drizzle-orm'
 import { getDb } from '../db/client'
-import { users, userSessions, magicLinks, termsAcceptances } from '../db/schema'
+import { users, userSessions, magicLinks, termsAcceptances, operatorHandoffsUsed } from '../db/schema'
 import { nowDb } from '../lib/dbTime'
 import { dbTsToEpoch } from '../../../shared/time'
 import { generateToken, hashToken } from '../lib/crypto'
@@ -435,10 +435,11 @@ authRoutes.post('/email-change/not-me', async (c) => {
 
 // Operator sign-in: a superadmin opens this instance from central's dashboard.
 //
-// GET /auth/operator/start puts a fresh nonce in a cookie only this browser
+// GET /auth/operator/start puts a fresh secret in a cookie only this browser
 // holds and sends the browser to the dashboard, naming this instance and the
-// nonce. The dashboard, signed in, sends it back to the callback with a token
-// central signed for this instance's origin and that nonce, good for a minute.
+// secret's SHA-256 (the state). The dashboard, signed in, sends it back to the
+// callback with a token central signed for this instance's origin and that
+// state, good for a minute and accepted once.
 // The callback signs the superadmin in only if the token verifies against both,
 // and their address is on central's superadmin list now. The session it starts
 // carries operator authority and is re-checked against the list on every
@@ -460,8 +461,12 @@ authRoutes.get('/operator/start', async (c) => {
     return c.redirect(`${c.env.APP_URL}/login`, 302)
   }
 
-  const state = await generateToken()
-  setCookie(c, OPERATOR_STATE_COOKIE, state, {
+  // The cookie holds a secret that never leaves this browser and this instance.
+  // The dashboard, and the token it signs, get only its SHA-256, so holding the
+  // callback URL is not enough to rebuild the cookie.
+  const secret = await generateToken()
+  const state = await hashToken(secret)
+  setCookie(c, OPERATOR_STATE_COOKIE, secret, {
     httpOnly: true,
     secure: true,
     sameSite: 'Lax',
@@ -480,19 +485,27 @@ authRoutes.get('/operator/callback', async (c) => {
   if (!(await checkRateLimit(c.env.LOGIN_RATE_LIMITER, `operator-callback:${ip}`))) {
     return c.json({ error: 'Too many requests. Please wait a moment and try again.' }, 429)
   }
-  const state = getCookie(c, OPERATOR_STATE_COOKIE)
-  // One try per handoff, whatever happens next.
+  const secret = getCookie(c, OPERATOR_STATE_COOKIE)
+  // One try per handoff in this browser, whatever happens next.
   deleteCookie(c, OPERATOR_STATE_COOKIE, { path: OPERATOR_STATE_PATH, httpOnly: true, secure: true, sameSite: 'Lax' })
   const refuse = () => c.redirect(`${c.env.APP_URL}/login`, 302)
 
   const token = c.req.query('token')
   const publicKey = c.env.SUPERADMIN_JWT_PUBLIC_KEY
-  if (!token || !state || !publicKey) return refuse()
-  const payload = await verifySuperadminJwt(token, publicKey, { aud: new URL(c.env.APP_URL).origin, state })
+  if (!token || !secret || !publicKey) return refuse()
+  const payload = await verifySuperadminJwt(token, publicKey, { aud: new URL(c.env.APP_URL).origin, state: await hashToken(secret) })
   if (!payload) return refuse()
+  // Each token signs in once. The row outlives the token's 60 seconds, and rows
+  // past that are cleared here, so the table stays a few rows long.
+  const db = getDb(c.env.DB)
+  await db.delete(operatorHandoffsUsed).where(lt(operatorHandoffsUsed.expiresAt, sql`datetime('now')`))
+  const [redeemed] = await db.insert(operatorHandoffsUsed)
+    .values({ jti: payload.jti, expiresAt: sql`datetime('now', '+10 minutes')` })
+    .onConflictDoNothing()
+    .returning({ jti: operatorHandoffsUsed.jti })
+  if (!redeemed) return refuse()
   if ((await superadminEmailStatus(c.env, payload.email)) !== 'yes') return refuse()
 
-  const db = getDb(c.env.DB)
   let user = await findMemberByAddress(db, payload.email)
   if (!user) {
     const id = crypto.randomUUID()

@@ -210,7 +210,7 @@ describe('mute links from email (POST /api/mute-link)', () => {
 describe('operator sign-in handoff', () => {
   it('signs in when the dashboard on another site sends the browser to the callback', async () => {
     await seedDashboardUrl()
-    const { state } = await startHandoff()
+    const { state, cookie } = await startHandoff()
     expect(state).toBeTruthy()
     const token = await signSuperadminJwt('super@example.com', 'Super Admin', TEST_SUPERADMIN_PRIV, { aud: instanceOrigin(), state: state! })
     const central = {
@@ -222,7 +222,7 @@ describe('operator sign-in handoff', () => {
     }
     // The dashboard's redirect is a top-level GET navigation from central's site.
     const res = await app.request(`/api/auth/operator/callback?token=${encodeURIComponent(token)}`, {
-      headers: { Cookie: `__Host-operator_state=${state}`, 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'navigate' },
+      headers: { Cookie: `__Host-operator_state=${cookie}`, 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Mode': 'navigate' },
     }, { ...env, CENTRAL: central })
     expect(res.status).toBe(302)
     expect(res.headers.get('location')).toBe(`${env.APP_URL}/`)

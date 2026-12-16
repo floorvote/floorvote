@@ -37,22 +37,25 @@ export function cookieFrom(res: Response, name: string): string | null {
 /**
  * Start a handoff, as a click on the instance's own sign-in page does (on the
  * instance's host, `Sec-Fetch-Site: same-origin`) unless `headers` says
- * otherwise. Returns the state the instance put in its cookie.
+ * otherwise. Returns the secret the instance put in its cookie and the state it
+ * sent to the dashboard.
  */
 export async function startHandoff(
   bindings: object = env,
   headers: Record<string, string> = { 'Sec-Fetch-Site': 'same-origin' },
   url = `${instanceOrigin(bindings as { APP_URL?: string })}/api/auth/operator/start`,
-): Promise<{ res: Response; state: string | null }> {
+): Promise<{ res: Response; state: string | null; cookie: string | null }> {
   const res = await app.request(url, { headers }, bindings)
-  return { res, state: cookieFrom(res, '__Host-operator_state') }
+  const to = res.headers.get('location')
+  const state = to ? new URL(to).searchParams.get('state') : null
+  return { res, state, cookie: cookieFrom(res, '__Host-operator_state') }
 }
 
 /** Bring a token back to the callback with the given handoff cookie. */
-export function callback(token: string, state: string | null, bindings: object = env): Promise<Response> {
+export function callback(token: string, cookie: string | null, bindings: object = env): Promise<Response> {
   return Promise.resolve(app.request(
     `/api/auth/operator/callback?token=${encodeURIComponent(token)}`,
-    { headers: state === null ? {} : { Cookie: `__Host-operator_state=${state}` } },
+    { headers: cookie === null ? {} : { Cookie: `__Host-operator_state=${cookie}` } },
     bindings,
   ))
 }
@@ -68,13 +71,13 @@ export async function operatorSignIn(
 ): Promise<{ res: Response; session: string | null }> {
   const bindings = opts.bindings ?? env
   await seedDashboardUrl()
-  const { state } = await startHandoff(bindings)
+  const { state, cookie } = await startHandoff(bindings)
   if (!state) throw new Error('the instance did not start a handoff')
   const token = await signSuperadminJwt(email, opts.name ?? 'Super Admin', TEST_SUPERADMIN_PRIV, {
     aud: instanceOrigin(bindings as { APP_URL?: string }),
     state,
     ...(opts.title === undefined ? {} : { title: opts.title }),
   })
-  const res = await callback(token, state, bindings)
+  const res = await callback(token, cookie, bindings)
   return { res, session: cookieFrom(res, 'session') || null }
 }
