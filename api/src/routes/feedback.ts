@@ -7,6 +7,9 @@ import { validEmailList } from '../../../shared/operator'
 import { getDb } from '../db/client'
 import type { AppEnv } from '../types'
 import { errorText } from '../../../shared/errorText'
+import { checkRateLimit } from '../../../shared/rateLimit'
+
+const MAX_PAGE_URL_LENGTH = 2048
 
 const feedbackRouter = new Hono<AppEnv>()
 
@@ -21,7 +24,20 @@ feedbackRouter.post('/', async (c) => {
     return c.json({ error: 'Message too long (max 20 KB)' }, 400)
   }
 
+  if (body.pageUrl !== undefined && (typeof body.pageUrl !== 'string' || body.pageUrl.length > MAX_PAGE_URL_LENGTH)) {
+    return c.json({ error: 'pageUrl is too long' }, 400)
+  }
+
   const user = c.get('user')
+
+  // Every feedback email goes to the operator's inboxes through the shared
+  // provider, so one member, and the instance as a whole, get a limit each.
+  // Same Workers Rate Limiting binding as sign-in (LOGIN_RATE_LIMITER), which
+  // fails open when an instance has not bound it.
+  if (!(await checkRateLimit(c.env.LOGIN_RATE_LIMITER, `feedback:${user.id}`))
+    || !(await checkRateLimit(c.env.LOGIN_RATE_LIMITER, 'feedback-instance'))) {
+    return c.json({ error: 'Too many feedback messages. Please wait a minute and try again.' }, 429)
+  }
 
   try {
     const recipients = validEmailList(c.env.OPERATOR_CONTACT_EMAILS, 'OPERATOR_CONTACT_EMAILS')
