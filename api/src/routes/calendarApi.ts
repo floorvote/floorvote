@@ -413,8 +413,11 @@ calendarRouter.post('/import', requireAuth, requireAdmin, async (c) => {
     const suppliedUid = (raw.uid ?? '').toString().trim()
     const uid = suppliedUid || await importUid(row)
     const hash = await importEventHash(row)
-    const existing = await db.select({ id: calendarEvents.id, sequence: calendarEvents.sequence, eventHash: calendarEvents.eventHash })
+    const existing = await db.select({ id: calendarEvents.id, sequence: calendarEvents.sequence, eventHash: calendarEvents.eventHash, source: calendarEvents.source })
       .from(calendarEvents).where(eq(calendarEvents.uid, uid)).get()
+    // Only an event this importer created (source 'custom' with an import hash) is updated by UID. A row from
+    // another source, or a custom event typed by hand (no import hash), is never touched by a file's UID.
+    if (existing && (existing.source !== 'custom' || existing.eventHash === null)) { skipped++; continue }
     if (!existing) {
       await db.insert(calendarEvents).values({
         id: crypto.randomUUID(), uid, billId: null, source: 'custom', sequence: 0,

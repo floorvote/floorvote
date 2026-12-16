@@ -136,4 +136,32 @@ describe('POST /calendar/import', () => {
     expect(row!.timezone).toBeNull()
   })
 
+  it('skips a row whose uid belongs to an event from another source, leaving it unchanged', async () => {
+    const db = getDb(env.DB)
+    await db.insert(calendarEvents).values([
+      { id: 'h1', uid: 'hearing-x@t', billId: null, source: 'hearing', sequence: 0, date: '2026-07-01', description: 'Real hearing', status: 'confirmed', eventHash: 'abc' },
+      { id: 'b1', uid: 'body-x@t', billId: null, source: 'body', sequence: 0, date: '2026-07-02', description: 'Real meeting', status: 'confirmed', eventHash: 'def' },
+    ])
+    const res = await adminPost('/api/calendar/import', { rows: [
+      { title: 'Forged', date: '2026-08-01', details: null, time: null, location: null, url: null, uid: 'hearing-x@t' },
+      { title: 'Forged too', date: '2026-08-02', details: null, time: null, location: null, url: null, uid: 'body-x@t' },
+    ] }, adminToken)
+    expect(await res.json()).toMatchObject({ created: 0, updated: 0, skipped: 2 })
+    const h = await db.select().from(calendarEvents).where(eq(calendarEvents.uid, 'hearing-x@t')).get()
+    expect(h).toMatchObject({ description: 'Real hearing', date: '2026-07-01', sequence: 0, source: 'hearing' })
+    const b = await db.select().from(calendarEvents).where(eq(calendarEvents.uid, 'body-x@t')).get()
+    expect(b).toMatchObject({ description: 'Real meeting', date: '2026-07-02', sequence: 0 })
+  })
+
+  it('skips a row whose uid matches a custom event that was not created by import', async () => {
+    const db = getDb(env.DB)
+    await db.insert(calendarEvents).values({ id: 'c1', uid: 'typed-by-hand@t', billId: null, source: 'custom', sequence: 0, date: '2026-07-03', description: 'Board call', status: 'confirmed', eventHash: null })
+    const res = await adminPost('/api/calendar/import', { rows: [
+      { title: 'Replaced', date: '2026-08-03', details: null, time: null, location: null, url: null, uid: 'typed-by-hand@t' },
+    ] }, adminToken)
+    expect(await res.json()).toMatchObject({ updated: 0, skipped: 1 })
+    const c = await db.select().from(calendarEvents).where(eq(calendarEvents.uid, 'typed-by-hand@t')).get()
+    expect(c).toMatchObject({ description: 'Board call', sequence: 0 })
+  })
+
 })
