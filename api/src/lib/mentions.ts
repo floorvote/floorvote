@@ -225,8 +225,13 @@ async function resolveMentionTargets(
 
   const targets = new Map<string, NotificationTarget>()
 
+  // A direct mention reaches only an existing, active member: an id that is no member, or a
+  // deactivated one, is dropped without failing the comment.
+  const directIds = [...new Set(mentions.filter(m => m.type === 'user' && m.id !== authorUserId).map(m => m.id))]
+  const activeDirect = new Set((await Promise.all(chunk(directIds, D1_MAX_PARAMS).map(ids => db
+    .select({ id: users.id }).from(users).where(and(inArray(users.id, ids), activeUser)).all()))).flat().map(u => u.id))
   for (const m of mentions) {
-    if (m.type === 'user' && m.id !== authorUserId && !targets.has(m.id)) {
+    if (m.type === 'user' && activeDirect.has(m.id) && !targets.has(m.id)) {
       targets.set(m.id, { userId: m.id, via: 'user', sourceId: m.id })
     }
   }
@@ -240,7 +245,7 @@ async function resolveMentionTargets(
       db.select({ roleId: userRoles.roleId, userId: userRoles.userId })
         .from(userRoles)
         .innerJoin(users, eq(userRoles.userId, users.id))
-        .where(and(inArray(userRoles.roleId, roleIds), exists(db.select({ id: userSessions.id }).from(userSessions).where(eq(userSessions.userId, users.id)))))
+        .where(and(inArray(userRoles.roleId, roleIds), activeUser, exists(db.select({ id: userSessions.id }).from(userSessions).where(eq(userSessions.userId, users.id)))))
         .all(),
     ])
 
@@ -277,7 +282,7 @@ async function resolveMentionTargets(
   const hasEveryone = mentions.some(m => m.type === 'everyone')
   if (hasEveryone && (authorRole === 'admin' || authorRole === 'owner')) {
     const allUsers = await db.select({ id: users.id }).from(users)
-      .where(exists(db.select({ id: userSessions.id }).from(userSessions).where(eq(userSessions.userId, users.id))))
+      .where(and(activeUser, exists(db.select({ id: userSessions.id }).from(userSessions).where(eq(userSessions.userId, users.id)))))
       .all()
     for (const u of allUsers) {
       if (u.id !== authorUserId && !targets.has(u.id)) {
@@ -481,7 +486,7 @@ async function sendMentionEmails(
   const recipients = (await Promise.all(chunk(targets.map(t => t.userId), D1_MAX_PARAMS).map(ids => db
     .select({ id: users.id, email: users.email, name: users.name })
     .from(users)
-    .where(inArray(users.id, ids))
+    .where(and(inArray(users.id, ids), activeUser))
     .all()))).flat()
 
   const instanceName = (await resolveAssocName(env, db)) ?? ''

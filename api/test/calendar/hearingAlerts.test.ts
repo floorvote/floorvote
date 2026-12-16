@@ -106,6 +106,14 @@ describe('who gets a short-notice hearing alert', () => {
     expect(sent().every(m => m.purpose === 'bulk')).toBe(true)
   })
 
+  it('emails no deactivated member, whatever session row they hold', async () => {
+    const gone = await seedUser({ email: 'gone@example.test', deactivatedAt: '2026-11-01 00:00:00' })
+    await seedSession(gone)
+    await seedHearing(await prioritizedBill())
+    await run()
+    expect(sentTo()).toEqual(['also-on@example.test', 'on@example.test'])
+  })
+
   it('names the bill, committee, date and time, and place, and links to the bill page', async () => {
     await seedHearing(await prioritizedBill())
     await run()

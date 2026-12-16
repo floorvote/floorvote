@@ -346,7 +346,7 @@ rolesRouter.get('/', async (c) => {
     })
     .from(userRoles)
     .innerJoin(users, eq(userRoles.userId, users.id))
-    .where(and(inArray(userRoles.roleId, roleIds), exists(db.select({ id: userSessions.id }).from(userSessions).where(eq(userSessions.userId, users.id)))))
+    .where(and(inArray(userRoles.roleId, roleIds), activeUser, exists(db.select({ id: userSessions.id }).from(userSessions).where(eq(userSessions.userId, users.id)))))
     .all()
 
   const membersByRole = new Map<string, Array<{ id: string; name: string; email?: string; title: string | null }>>()

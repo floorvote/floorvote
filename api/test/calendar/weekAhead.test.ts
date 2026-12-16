@@ -30,6 +30,16 @@ async function emailed(): Promise<string> {
 }
 
 describe('the week-ahead email, for a bill\'s own calendar entries', () => {
+  it('sends nothing to a deactivated member, whatever session row they hold', async () => {
+    await seedSession(await seedUser({ email: 'gone@b.com', deactivatedAt: '2026-01-01 00:00:00' }))
+    const bill = await seedBill({ billNumber: 'HB 100', state: 'DC', priority: 'high' })
+    await seedCalendarEvent(bill, { kind: 'hearing', date: isoDay(2), description: 'Public Hearing on HB 100' })
+    await runWeekAhead(env as any, getDb(env.DB))
+    const to = lastBatch()!.flatMap((m: { to: string[] }) => m.to)
+    expect(to).toContain('member@b.com')
+    expect(to).not.toContain('gone@b.com')
+  })
+
   it('lists a hearing on a prioritized bill, with its bill', async () => {
     const bill = await seedBill({ billNumber: 'HB 100', state: 'DC', priority: 'high' })
     await seedCalendarEvent(bill, { kind: 'hearing', date: isoDay(2), description: 'Public Hearing on HB 100' })
