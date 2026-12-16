@@ -27,6 +27,7 @@ import { queuesRestEnabled } from '../lib/queuesRest'
 import { guardCallerTenantParam } from '../lib/callerTenant'
 import { parseHandle, toHandle } from '../lib/billHandle'
 import { errorText } from '../../../shared/errorText'
+import { storedCoverage } from '../lib/coverage'
 
 // Per-tenant cooldown for sync-keywords. Module-scoped Map is intentional —
 // Worker instances are isolated, so this is effectively a per-instance cooldown.
@@ -721,8 +722,7 @@ adminRoutes.post('/backfill-stub-actions/:tenantId', async (c) => {
     if (!row) return c.json({ error: 'session not found' }, 404)
     sessionRefs = [row]
   } else {
-    let coverage: string[]
-    try { coverage = JSON.parse(tenant.stateCoverage) } catch { coverage = [] }
+    const coverage = storedCoverage(tenant.stateCoverage)
     if (coverage.includes('*')) {
       return c.json({ error: 'wildcard tenant: pass ?sessionId=<id> to scope the backfill' }, 400)
     }

@@ -14,6 +14,7 @@ import { resolveTenantRpc } from '../lib/tenantRpc'
 import { loadStateRows } from '../lib/stateRows'
 import { loadStateSyncHealth } from '../lib/syncHealth'
 import { errorText } from '../../../shared/errorText'
+import { storedCoverage } from '../lib/coverage'
 
 // Every dashboard query of api_call_log uses legiscanCallsOnly
 // (lib/legiscanBudget.ts), so the dashboard shows only LegiScan calls and other
@@ -125,8 +126,7 @@ dashRoutes.get('/sync/keyword-union', async (c) => {
 
   const byState = new Map<string, { tenants: Set<string>; keywords: Set<string> }>()
   for (const t of tenants) {
-    let coverage: string[] = []
-    try { coverage = JSON.parse(t.stateCoverage ?? '[]') } catch {}
+    const coverage = storedCoverage(t.stateCoverage)
     const states = coverage.includes('*') ? allStates : coverage
     const ks = keywordsByTenant.get(t.tenantId) ?? []
     for (const s of states) {
@@ -500,7 +500,7 @@ dashRoutes.get('/tenants', async (c) => {
 
   // Assemble response
   const out = tenants.map(t => {
-    const states = (() => { try { return JSON.parse(t.stateCoverage ?? '[]') } catch { return [] } })()
+    const states = storedCoverage(t.stateCoverage)
     const stateMap = stateByTenant.get(t.tenantId)
     const stateBreakdown = stateMap
       ? Array.from(stateMap.values()).sort((a, b) => b.total - a.total)
@@ -531,7 +531,7 @@ dashRoutes.get('/tenants/:id', async (c) => {
   const tenant = await db.select().from(schema.tenants).where(eq(schema.tenants.tenantId, id)).get()
   if (!tenant) return c.json({ error: { code: 'not_found', message: 'Tenant not found' } }, 404)
 
-  const states = (() => { try { return JSON.parse(tenant.stateCoverage ?? '[]') } catch { return [] } })()
+  const states = storedCoverage(tenant.stateCoverage)
 
   // matchTypeBreakdown
   const matchRows = await db

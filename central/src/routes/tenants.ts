@@ -19,7 +19,7 @@ import { getTenantQueue, tenantQueueBindingName } from '../lib/tenantQueue'
 import { deliverBatchToTenant, deliverToTenant } from '../lib/tenantDelivery'
 import { ensureQueue, resolveQueueId, queuesRestEnabled } from '../lib/queuesRest'
 import { resolveTenantRpc } from '../lib/tenantRpc'
-import { isKnownCoverage, knownCoverage, mergeCoverage } from '../lib/coverage'
+import { isKnownCoverage, knownCoverage, mergeCoverage, storedCoverage } from '../lib/coverage'
 import { isSafeTenantApiUrl } from '../lib/safeUrl'
 import { guardCallerTenantParam, guardCallerTenantBody, CALLER_TENANT_HEADER } from '../lib/callerTenant'
 import { HANDLE_FORM_HEADER, readsNeutralHandles, toHandle, toTenantHandle } from '../lib/billHandle'
@@ -123,10 +123,7 @@ tenantsRoutes.post('/register', guardCallerTenantBody(), async (c) => {
   // drop them on the next register and stop the cron polling them.
   const existingTenant = await db.select({ stateCoverage: schema.tenants.stateCoverage })
     .from(schema.tenants).where(eq(schema.tenants.tenantId, body.tenantId)).get()
-  let existingCoverage: string[] | null = null
-  if (existingTenant) {
-    try { existingCoverage = JSON.parse(existingTenant.stateCoverage) } catch { existingCoverage = null }
-  }
+  const existingCoverage = existingTenant ? storedCoverage(existingTenant.stateCoverage) : null
   // Only known state codes (or the wildcard) are kept, since this joins the set of
   // states central syncs for every instance. Anything else is ignored and the rest kept.
   const sentCoverage = knownCoverage(body.stateCoverage)
@@ -356,9 +353,7 @@ tenantsRoutes.post('/seed-session/:tenantId', async (c) => {
     const covRow = await db.select({ stateCoverage: schema.tenants.stateCoverage })
       .from(schema.tenants).where(eq(schema.tenants.tenantId, tenantId)).get()
     if (covRow) {
-      let cov: string[] | null = null
-      try { cov = JSON.parse(covRow.stateCoverage) } catch { cov = null }
-      const merged = JSON.stringify(mergeCoverage(cov, [sessRow.state]))
+      const merged = JSON.stringify(mergeCoverage(storedCoverage(covRow.stateCoverage), [sessRow.state]))
       if (merged !== covRow.stateCoverage) {
         await db.update(schema.tenants).set({ stateCoverage: merged })
           .where(eq(schema.tenants.tenantId, tenantId))
@@ -796,8 +791,7 @@ tenantsRoutes.get('/:tenantId/body-event-options', guardCallerTenantParam(), asy
 async function tenantCapabilities(db: Db, tenantId: string) {
   const tenant = await db.select({ stateCoverage: schema.tenants.stateCoverage }).from(schema.tenants)
     .where(eq(schema.tenants.tenantId, tenantId)).get()
-  let coverage: string[] = []
-  try { coverage = tenant ? JSON.parse(tenant.stateCoverage) as string[] : [] } catch { coverage = [] }
+  const coverage = tenant ? storedCoverage(tenant.stateCoverage) : []
   const owners = new Map((await listStateOwnership(db)).map(r => [r.state, r.provider]))
   return { owners, coverage, capabilities: coverageCapabilities(owners, coverage) }
 }
@@ -953,12 +947,7 @@ tenantsRoutes.post('/:tenantId/send-sample-email', async (c) => {
 
 type TenantRow = typeof schema.tenants.$inferSelect
 
-function parseCoverage(row: TenantRow): string[] {
-  try {
-    const parsed: unknown = JSON.parse(row.stateCoverage)
-    return Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === 'string') : []
-  } catch { return [] }
-}
+const parseCoverage = (row: TenantRow): string[] => storedCoverage(row.stateCoverage)
 
 /**
  * One stored bill to send or analyze: the newest bill with downloaded text in

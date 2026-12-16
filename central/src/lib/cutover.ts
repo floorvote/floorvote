@@ -18,6 +18,7 @@ import { nowDb } from './dbTime'
 import type { Db, Env } from '../types'
 import { errorText } from '../../../shared/errorText'
 import { firstFreeSlug, sessionToSlug } from '../../../shared/sessionSlug'
+import { storedCoverage } from './coverage'
 
 /**
  * Cutovers (#296): moving a state that instances already track from its
@@ -461,7 +462,8 @@ export async function planCutover(
   if (opts.dryRun) {
     const covering = (await db.select({ tenantId: tenants.tenantId, stateCoverage: tenants.stateCoverage }).from(tenants)
       .where(eq(tenants.active, true)).all()).filter(t => {
-      try { const c: string[] = JSON.parse(t.stateCoverage); return c.includes('*') || c.includes(state) } catch { return false }
+      const c = storedCoverage(t.stateCoverage)
+      return c.includes('*') || c.includes(state)
     })
     const keywords = new Map<string, string[]>()
     for (const t of covering) {
