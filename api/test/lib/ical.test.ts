@@ -230,3 +230,23 @@ describe('tzidForState', () => {
     expect(tzidForState('ZZ')).toBeNull()
   })
 })
+
+describe('text escaping', () => {
+  it('writes a lone carriage return or other line separator as an escaped newline, never raw', () => {
+    const out = buildVEvent(ev({
+      summary: 'Title\rATTENDEE:evil',
+      location: 'Room\rX-INJECT:1',
+      description: 'Line\r\nTwo\rThree\u2028Four\u0085Five\u000bSix\u000cSeven',
+      url: 'https://example.com/a\rX-INJECT:2',
+    }), NOW)
+    const unfolded = out.replace(/\r\n /g, '')
+    // The only CR in the output is the one in each CRLF line end.
+    expect(unfolded.replace(/\r\n/g, '')).not.toMatch(/[\r\n\u0085\u2028\u2029\u000b\u000c]/)
+    const lines = unfolded.split('\r\n')
+    expect(lines.some(l => l.startsWith('ATTENDEE:') || l.startsWith('X-INJECT'))).toBe(false)
+    expect(lines.filter(l => l.startsWith('SUMMARY:'))).toHaveLength(1)
+    expect(lines.filter(l => l.startsWith('LOCATION:'))).toHaveLength(1)
+    expect(lines.filter(l => l.startsWith('DESCRIPTION:'))).toHaveLength(1)
+    expect(lines.filter(l => l.startsWith('URL:'))).toHaveLength(1)
+  })
+})

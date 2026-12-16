@@ -67,13 +67,15 @@ export type VCalendarMeta = {
 }
 
 // Escape per RFC 5545 §3.3.11: backslash FIRST (so added escapes aren't re-escaped),
-// then semicolon, comma, and newlines.
+// then semicolon, comma, and newlines. Every line break (CR, LF, CRLF, VT, FF, NEL, LS, PS) becomes
+// the newline escape and any other control character is dropped, so a value never starts a new content line.
 function esc(value: string): string {
   return value
     .replace(/\\/g, '\\\\')
     .replace(/;/g, '\\;')
     .replace(/,/g, '\\,')
-    .replace(/\r?\n/g, '\\n')
+    .replace(/\r\n|[\r\n\v\f\u0085\u2028\u2029]/g, '\\n')
+    .replace(/[\x00-\x08\x0e-\x1f\x7f]/g, '')
 }
 
 function isAllDay(time: string | null): boolean {
@@ -180,7 +182,7 @@ const validDate = (d: string | null): string | null => (d && DATE_RE.test(d) ? d
 const validTime = (t: string | null): string | null => (t && TIME_RE.test(t) ? t : null)
 // Belt-and-suspenders for the one remaining raw-interpolated string field (UID,
 // server-generated today but guarded so no future caller can inject via it).
-const noCrlf = (v: string): string => v.replace(/[\r\n]+/g, '')
+const noCrlf = (v: string): string => v.replace(/[\r\n\v\f\u0085\u2028\u2029]+/g, '')
 
 export function buildVEvent(e: IcalEvent, now: string): string {
   const date = validDate(e.date)
