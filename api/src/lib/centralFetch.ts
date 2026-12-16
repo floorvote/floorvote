@@ -48,12 +48,35 @@ import { fetchCentralAsOf } from './centralAsOf'
  * `fetch` returned.
  */
 export function centralFetch(env: Env, path: string, init?: RequestInit): Promise<Response> {
+  // A rejected promise, not a synchronous throw, so a caller that chains
+  // .then/.catch sees the refusal the way it sees any failed request.
+  try { assertCentralPath(path) } catch (err) { return Promise.reject(err) }
   const cutoff = demoCutoffDate(env)
   if (cutoff === null) return sendToCentral(env, path, init)
   return fetchCentralAsOf((p, i) => sendToCentral(env, p, i), path, init, cutoff)
 }
 
+/**
+ * Fails closed on a path that URL parsing could turn into a different route:
+ * a `.` or `..` segment, a backslash, an encoded slash or dot, or any control
+ * character. Callers put request data into a segment with encodeURIComponent
+ * (which leaves none of these); this refuses, before any request, the ones that
+ * did not. Dots inside a segment (`acme.v2`) and anything in the query are fine.
+ * The message leaves the path out so request text never reaches the logs.
+ */
+export function assertCentralPath(path: string): void {
+  const pathPart = path.split(/[?#]/)[0]
+  if (
+    /[\u0000-\u001f\u007f]/.test(path)
+    || /\\|%2[ef]/i.test(pathPart)
+    || pathPart.split('/').some(segment => segment === '.' || segment === '..')
+  ) {
+    throw new Error('refusing a central path that could leave its route')
+  }
+}
+
 function sendToCentral(env: Env, path: string, init?: RequestInit): Promise<Response> {
+  try { assertCentralPath(path) } catch (err) { return Promise.reject(err) }
   const apiPath = `/api${path}`
   const headers: Record<string, string> = {
     ...Object.fromEntries(new Headers(init?.headers).entries()),

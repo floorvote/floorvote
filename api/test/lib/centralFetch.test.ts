@@ -78,4 +78,65 @@ describe('centralFetch', () => {
     expect(headers.get('x-admin-secret')).toBe('s')
     expect(headers.get('content-type')).toBe('application/json')
   })
+
+  describe('refuses a path that could leave the route the caller meant', () => {
+    const refused = [
+      '/bills/../admin/superadmin/emails',
+      '/bills/./x',
+      '/bills/x/..',
+      '/..',
+      '/bills/..?x=1',
+      '/bills/%2e%2e/admin',
+      '/bills/%2E%2e/admin',
+      '/bills/.%2e/admin',
+      '/bills/..%2fadmin/superadmin/emails',
+      '/bills/..%2Fadmin',
+      '/bills/a%2fb',
+      '/bills/a%2Fb',
+      '/bills/x%2e',
+      '/bills\\..\\admin',
+      '/bills/a\nb',
+      '/bills/a\rb',
+      '/bills/a\u0000b',
+      '/bills/a\tb',
+      '/bills/a\u007fb',
+      '/bills/x?q=a\nb',
+    ]
+
+    it.each(refused)('%j: throws and sends nothing, on either path', async (path) => {
+      const bound = vi.fn(() => Promise.resolve(new Response('ok')))
+      const global = vi.fn(() => Promise.resolve(new Response('ok')))
+      vi.stubGlobal('fetch', global)
+      const withBinding = { CENTRAL: { fetch: bound } } as unknown as Env
+      const withUrl = { CENTRAL: undefined, CENTRAL_ADMIN_SECRET: 's', CENTRAL_API_URL: 'http://localhost:8788' } as unknown as Env
+      await expect(centralFetch(withBinding, path)).rejects.toThrow(/central path/)
+      await expect(centralFetch(withUrl, path)).rejects.toThrow(/central path/)
+      expect(bound).not.toHaveBeenCalled()
+      expect(global).not.toHaveBeenCalled()
+    })
+
+    it('keeps the refused path, and any control character in it, out of the error message', async () => {
+      const env = { CENTRAL: { fetch: vi.fn() } } as unknown as Env
+      await expect(centralFetch(env, '/bills/a\nb')).rejects.toThrow(/^[^\n]*$/)
+    })
+
+    const allowed = [
+      '/bills/legiscan:1',
+      '/bills/legiscan:1/text/12?view=1',
+      '/bills/sessions?state=N%2FJ',
+      '/bills/labels?state=NJ&q=..',
+      '/tenants/acme.v2/body-events?from=2025-01-01&to=2025-02-01',
+      '/tenants/current-session/TX',
+      '/bills/a.b/c..d',
+      '/admin/superadmin/check',
+    ]
+
+    it.each(allowed)('%j: still goes through', async (path) => {
+      const bound = vi.fn((_req: Request) => Promise.resolve(new Response('ok')))
+      const env = { CENTRAL: { fetch: bound } } as unknown as Env
+      await centralFetch(env, path)
+      expect(bound).toHaveBeenCalledTimes(1)
+      expect(new URL(bound.mock.calls[0][0].url).pathname.startsWith('/api/')).toBe(true)
+    })
+  })
 })

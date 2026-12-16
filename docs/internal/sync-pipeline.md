@@ -810,7 +810,7 @@ The tenant has no per-bill relational tables — supplements, amendments, sponso
 
 ## Operational endpoints (data-flow only)
 
-All central machine routes are served under `/api/*` (e.g. `/api/tenants/reprocess/:id`, `/api/bills/:id/text`); bare paths fall through to the dashboard SPA. `centralFetch` prepends `/api`. Paths below omit the prefix for brevity.
+All central machine routes are served under `/api/*` (e.g. `/api/tenants/reprocess/:id`, `/api/bills/:id/text`); bare paths fall through to the dashboard SPA. `centralFetch` prepends `/api`, and rejects before any request a path whose path part has a `.` or `..` segment, a backslash, or an encoded slash or dot (`%2f`, `%2e`), or that holds a control character, so a caller puts request data into a segment or query value with `encodeURIComponent`. Paths below omit the prefix for brevity.
 
 | Endpoint | Hits ingestor? | API cost | Purpose |
 |---|---|---|---|

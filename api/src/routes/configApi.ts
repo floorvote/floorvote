@@ -106,7 +106,7 @@ configRouter.get('/', async (c) => {
   if (shouldRefreshSessions && c.env.STATE && c.env.CENTRAL_API_URL) {
     // Sessions stale or missing — fetch from central and cache for 24h
     try {
-      const res = await centralFetch(c.env, `/bills/sessions?state=${c.env.STATE}`)
+      const res = await centralFetch(c.env, `/bills/sessions?state=${encodeURIComponent(c.env.STATE)}`)
       if (res.ok) {
         const data = await res.json<{ sessions: NormalizedSession[] }>()
         sessions = data.sessions ?? []
@@ -249,7 +249,7 @@ configRouter.get('/sessions', async (c) => {
   const state = c.req.query('state')
   if (!state) return c.json({ error: 'state is required' }, 400)
   try {
-    const res = await centralFetch(c.env, `/bills/sessions?state=${state}`)
+    const res = await centralFetch(c.env, `/bills/sessions?state=${encodeURIComponent(state)}`)
     if (!res.ok) {
       console.error(`[config/sessions] central returned ${res.status}: ${await res.text().catch(() => '(no body)')}`)
       return c.json({ sessions: [] })
