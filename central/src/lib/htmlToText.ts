@@ -1,15 +1,11 @@
 /**
  * Pure (DOM-free) HTML→plain-text converter for deriving the text/plain part of
- * an email from its HTML body. MIRROR of shared/htmlToText.ts — central is a
- * standalone package and does not import from shared/. Keep the two in sync.
+ * an email from its HTML body. MIRROR of shared/htmlToText.ts. Keep the two in sync.
  */
 
-const BLOCK_TAGS = 'p|div|h[1-6]|li|tr|table|ul|ol|section|header|footer|blockquote'
+import { fromCodePoint } from '../../../shared/decodeEntities'
 
-// Out-of-range numbers (&#99999999;) become U+FFFD rather than throwing. Mirrors shared/decodeEntities.ts.
-function fromCodePoint(n: number): string {
-  return Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '\uFFFD'
-}
+const BLOCK_TAGS = 'p|div|h[1-6]|li|tr|table|ul|ol|section|header|footer|blockquote'
 
 function decodeEntities(s: string): string {
   return s
