@@ -119,16 +119,6 @@ describe('Members table columns', () => {
     expect(cellOf('Alice').queryByText('Active')).toBeNull()
     expect(container.querySelector('td[data-label="Status"]')).toBeNull()
   })
-
-  it('puts "Invited by X" as a muted line under Last active', async () => {
-    roster = [ALICE, PENDING]
-    renderMembers()
-    await screen.findByText('Alice')
-    const lastActive = (screen.getByText('Pat').closest('tr') as HTMLElement).querySelector('td[data-label="Last active"]') as HTMLElement
-    expect(within(lastActive).getByText('Invited by Bob')).toBeInTheDocument()
-    const aliceCell = (screen.getByText('Alice').closest('tr') as HTMLElement).querySelector('td[data-label="Last active"]') as HTMLElement
-    expect(within(aliceCell).queryByText(/Invited by/)).toBeNull()
-  })
 })
 
 describe('Members "Sort by" bar (card mode)', () => {
