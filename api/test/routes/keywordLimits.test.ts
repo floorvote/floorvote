@@ -56,6 +56,13 @@ describe('keyword limits on the instance routes', () => {
       expect(await savedKeywords()).toBeNull()
     })
 
+    it('refuses more than 500 keywords and saves nothing', async () => {
+      const res = await put(Array.from({ length: 501 }, (_, i) => `kw${i}`))
+      expect(res.status).toBe(400)
+      expect((await res.json() as { error: string }).error).toBe('A keyword list can hold at most 500 keywords.')
+      expect(await savedKeywords()).toBeNull()
+    })
+
     it('refuses a keyword list that is not a list of strings', async () => {
       expect((await put('election')).status).toBe(400)
       expect((await put([1, 2])).status).toBe(400)
@@ -75,6 +82,19 @@ describe('keyword limits on the instance routes', () => {
       expect((await post('/api/admin/keyword-resync-preview', { keywords: ['election', kw] })).status).toBe(400)
     }
     expect((await post('/api/admin/keyword-resync-preview', { keywords: ['election'] })).status).toBe(200)
+  })
+
+  it('refuses more than 500 keywords on the preview and summary routes, on a demo instance too', async () => {
+    const many = Array.from({ length: 501 }, (_, i) => `kw${i}`)
+    const demo = { ...env, DEMO_MODE: 'true' } as typeof env
+    expect((await post('/api/admin/keyword-resync-preview', { keywords: many })).status).toBe(400)
+    for (const bindings of [env, demo]) {
+      const res = await post('/api/admin/keyword-match-summary', { keywords: many }, bindings)
+      expect(res.status).toBe(400)
+      expect((await res.json() as { error: string }).error).toContain('at most 500')
+    }
+    const ok = many.slice(0, 500)
+    expect((await post('/api/admin/keyword-match-summary', { keywords: ok }, demo)).status).toBe(200)
   })
 
   it('POST /admin/keyword-match-summary refuses an over-cap keyword, on a demo instance too', async () => {

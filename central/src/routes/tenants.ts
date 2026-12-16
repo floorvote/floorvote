@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono'
 import { drizzle } from 'drizzle-orm/d1'
 import { groupByIngestQueue, ingestQueueForBill } from '../lib/providerRouting'
 import { eq, and, isNull, isNotNull, inArray, asc, desc, count, exists, sql } from 'drizzle-orm'
-import { matchesUnion, billMatchText, keywordWithinLimits } from '../lib/keywords'
+import { matchesUnion, billMatchText, keywordWithinLimits, MAX_KEYWORDS } from '../lib/keywords'
 import * as schema from '../db/schema'
 import { secretsMatch } from '../lib/auth'
 import { dbTimeAgo, nowDb } from '../lib/dbTime'
@@ -151,9 +151,13 @@ tenantsRoutes.post('/register', guardCallerTenantBody(), async (c) => {
 
   if (Array.isArray(body.keywords) && body.keywords.length > 0) {
     // A keyword over the shared caps is ignored and the rest kept: the matcher would never run it.
-    const usable = body.keywords.filter((kw): kw is string => typeof kw === 'string' && keywordWithinLimits(kw))
-    if (usable.length < body.keywords.length) {
-      console.warn(`[register] tenant "${body.tenantId}": ignored ${body.keywords.length - usable.length} keywords over the length or wildcard limit`)
+    const sent = body.keywords.slice(0, MAX_KEYWORDS)
+    if (sent.length < body.keywords.length) {
+      console.warn(`[register] tenant "${body.tenantId}": dropped ${body.keywords.length - sent.length} keywords past the first ${MAX_KEYWORDS}`)
+    }
+    const usable = sent.filter((kw): kw is string => typeof kw === 'string' && keywordWithinLimits(kw))
+    if (usable.length < sent.length) {
+      console.warn(`[register] tenant "${body.tenantId}": ignored ${sent.length - usable.length} keywords over the length or wildcard limit`)
     }
     await db.delete(schema.keywordRegistry)
       .where(eq(schema.keywordRegistry.tenantId, body.tenantId))

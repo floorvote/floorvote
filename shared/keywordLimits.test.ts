@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import {
   MAX_KEYWORD_LENGTH,
   MAX_KEYWORD_WILDCARDS,
+  MAX_KEYWORDS,
+  keywordCountMessage,
   keywordWithinLimits,
   keywordLimitMessage,
   compileKeyword,
@@ -24,9 +26,18 @@ describe('keyword limits', () => {
     expect(keywordWithinLimits('a'.repeat(61))).toBe(false)
   })
 
-  it('counts every wildcard character, adjacent stars and digit tokens included', () => {
-    expect(keywordWithinLimits('a***b')).toBe(true)
-    expect(keywordWithinLimits('a****b')).toBe(false)
+  it('caps a list at 500 keywords', () => {
+    expect(MAX_KEYWORDS).toBe(500)
+    expect(keywordCountMessage()).toBe('A keyword list can hold at most 500 keywords.')
+  })
+
+  it('counts a run of stars as one wildcard, so match-all keywords stay within the cap', () => {
+    expect(keywordWithinLimits('****')).toBe(true)
+    expect(keywordWithinLimits('a*****b')).toBe(true)
+    expect(keywordWithinLimits('a*b*c*d*e')).toBe(false)
+  })
+
+  it('counts every digit token', () => {
     expect(keywordWithinLimits('5.##*')).toBe(true)
     expect(keywordWithinLimits('5.###*')).toBe(false)
   })

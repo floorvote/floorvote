@@ -71,8 +71,8 @@ const BOUNDARY_R = '(?![a-zA-Z0-9])'
 export const DIGIT_TOKEN = '#'
 
 /**
- * The most a keyword can be: 60 characters and 3 wildcard characters (`*` and
- * `#`, each one counted, so `a***b` has three). Pieces between wildcards are
+ * The most a keyword can be: 60 characters and 3 wildcard characters (each `#`
+ * counts, and a run of `*` counts once, as the matcher collapses it). Pieces between wildcards are
  * matched one after another in linear time (see `matchSteps`), so these caps are
  * not what keeps matching fast. They bound a keyword to a size an operator
  * would write, and they bound the work central does for every tenant's list.
@@ -89,11 +89,24 @@ export const MAX_KEYWORD_WILDCARDS = 3
  */
 export function keywordWithinLimits(keyword: string): boolean {
   if (typeof keyword !== 'string' || keyword.length > MAX_KEYWORD_LENGTH) return false
+  // A run of `*` is one wildcard, as the matcher collapses it, so `****` (match all) is within the cap.
   let wildcards = 0
-  for (const ch of keyword) {
+  for (const ch of keyword.replace(/\*+/g, '*')) {
     if (ch === '*' || ch === DIGIT_TOKEN) wildcards++
   }
   return wildcards <= MAX_KEYWORD_WILDCARDS
+}
+
+/**
+ * The most keywords a list can hold. Each distinct keyword is compiled and
+ * cached, and every bill is tested against every keyword, so an unbounded list
+ * is unbounded work. The largest saved list at the time of the cap had 72.
+ */
+export const MAX_KEYWORDS = 500
+
+/** The refusal shown when a list is over `MAX_KEYWORDS`. */
+export function keywordCountMessage(): string {
+  return `A keyword list can hold at most ${MAX_KEYWORDS} keywords.`
 }
 
 /** The refusal shown when a keyword is over a cap. */

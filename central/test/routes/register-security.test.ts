@@ -245,4 +245,35 @@ describe('POST /tenants/register — keyword limits', () => {
     expect(warn.mock.calls.some(call => String(call[0]).includes('ignored 3 keywords'))).toBe(true)
     warn.mockRestore()
   })
+
+  it('keeps the first 500 keywords and logs how many were dropped', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const res = await register({
+      tenantId: 'kw-count',
+      name: 'KW',
+      apiUrl: 'https://kwc.example.com',
+      stateCoverage: ['NJ'],
+      keywords: Array.from({ length: 503 }, (_, i) => `kw${i}`),
+    })
+    expect(res.status).toBe(200)
+    const kept = await registryKeywords('kw-count')
+    expect(kept).toHaveLength(500)
+    expect(kept).toContain('kw499')
+    expect(kept).not.toContain('kw500')
+    expect(warn.mock.calls.some(call => String(call[0]).includes('dropped 3 keywords'))).toBe(true)
+    warn.mockRestore()
+  })
+
+  it('keeps an all-star match-all keyword, as the instance treats it', async () => {
+    const res = await register({ tenantId: 'kw-all', name: 'KW', apiUrl: 'https://kwa.example.com', stateCoverage: ['NJ'], keywords: ['****'] })
+    expect(res.status).toBe(200)
+    expect(await registryKeywords('kw-all')).toEqual(['****'])
+  })
+
+  it('matches a worst-case keyword within the cap promptly through central\'s import', async () => {
+    const { matchesKeywords } = await import('../../src/lib/keywords')
+    const start = performance.now()
+    matchesKeywords('a1 '.repeat(350_000) + 'abc', ['a*a*a*ab'])
+    expect(performance.now() - start).toBeLessThan(2000)
+  })
 })

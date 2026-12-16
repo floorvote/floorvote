@@ -15,7 +15,7 @@ import { summarizeKeywordMatches } from '../lib/keywordMatchSummary'
 import { centralFetch } from '../lib/centralFetch'
 import { legacyHandle, parseHandle } from '../../../shared/billHandle'
 import { resolveStoredHandle } from '../lib/storedHandle'
-import { isWildcardKeyword, keywordWithinLimits, keywordLimitMessage } from '../../../shared/keywords'
+import { isWildcardKeyword, keywordWithinLimits, keywordLimitMessage, MAX_KEYWORDS, keywordCountMessage } from '../../../shared/keywords'
 import { ensureAssociationName } from '../lib/associationName'
 import { parseTaxonomyItems } from '../lib/taxonomy'
 import { resolveOrgNoun } from '../../../shared/orgNoun'
@@ -912,6 +912,7 @@ adminApiRouter.put('/config', async (c) => {
     if (!Array.isArray(kws) || !kws.every((k): k is string => typeof k === 'string')) {
       return c.json({ error: 'keywords must be a list of strings' }, 400)
     }
+    if (kws.length > MAX_KEYWORDS) return c.json({ error: keywordCountMessage() }, 400)
     if (!kws.every(keywordWithinLimits)) return c.json({ error: keywordLimitMessage() }, 400)
   }
 
@@ -1095,6 +1096,7 @@ adminApiRouter.post('/keyword-resync-preview', async (c) => {
   const db = getDb(c.env.DB)
   const body = await c.req.json().catch(() => ({})) as { keywords?: string[] }
   const keywords: string[] = Array.isArray(body.keywords) ? body.keywords : []
+  if (keywords.length > MAX_KEYWORDS) return c.json({ error: keywordCountMessage() }, 400)
   if (!keywords.every(keywordWithinLimits)) return c.json({ error: keywordLimitMessage() }, 400)
 
   if (keywords.length === 0) return c.json({ wouldAdd: 0, wouldDemote: 0, wouldProtect: 0 })
@@ -1153,6 +1155,7 @@ adminApiRouter.post('/keyword-match-summary', async (c) => {
   if (!Array.isArray(keywords) || !keywords.every((k): k is string => typeof k === 'string')) {
     return c.json({ error: 'keywords must be a list of strings' }, 400)
   }
+  if (keywords.length > MAX_KEYWORDS) return c.json({ error: keywordCountMessage() }, 400)
   if (!keywords.every(keywordWithinLimits)) return c.json({ error: keywordLimitMessage() }, 400)
 
   const kwRow = await db.select().from(associationConfig).where(eq(associationConfig.key, 'keywords')).get()
