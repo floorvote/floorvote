@@ -70,81 +70,149 @@ const BOUNDARY_R = '(?![a-zA-Z0-9])'
 /** The digit token. One `#` in a pattern matches exactly one digit. */
 export const DIGIT_TOKEN = '#'
 
+/**
+ * The most a keyword can be: 60 characters and 3 wildcard characters (`*` and
+ * `#`, each one counted, so `a***b` has three). Pieces between wildcards are
+ * matched one after another in linear time (see `matchSteps`), so these caps are
+ * not what keeps matching fast. They bound a keyword to a size an operator
+ * would write, and they bound the work central does for every tenant's list.
+ * Saved keywords at the time of the cap were at most 31 characters with 2
+ * wildcards.
+ */
+export const MAX_KEYWORD_LENGTH = 60
+export const MAX_KEYWORD_WILDCARDS = 3
+
+/**
+ * True when `keyword` is a string within both caps. THE check: the instance's
+ * keyword routes, central's register route, and the matcher itself all call
+ * it, and the matcher compiles nothing that fails it.
+ */
+export function keywordWithinLimits(keyword: string): boolean {
+  if (typeof keyword !== 'string' || keyword.length > MAX_KEYWORD_LENGTH) return false
+  let wildcards = 0
+  for (const ch of keyword) {
+    if (ch === '*' || ch === DIGIT_TOKEN) wildcards++
+  }
+  return wildcards <= MAX_KEYWORD_WILDCARDS
+}
+
+/** The refusal shown when a keyword is over a cap. */
+export function keywordLimitMessage(): string {
+  return `Each keyword can be at most ${MAX_KEYWORD_LENGTH} characters with at most ${MAX_KEYWORD_WILDCARDS} wildcards (* or ${DIGIT_TOKEN}).`
+}
+
 function escapeLiteral(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+/** A literal piece of a keyword as regex source: each `#` is one digit. */
+function pieceSource(part: string): string {
+  return part.split(DIGIT_TOKEN).map(escapeLiteral).join('\\d')
+}
+
 /**
- * A compiled keyword: the anchored RegExp, plus the longest literal run in the
- * pattern, lowercased, for the prefilter in `matchesUnion`.
+ * A compiled keyword: the pieces between its `*`s as global RegExps to be found
+ * in order, plus the longest literal run in the pattern, lowercased, for the
+ * prefilter in `matchesUnion`.
+ *
+ * Joining the pieces into one regex with `.*` between them backtracks: a
+ * pattern like `a*a*a*ab` on a long text that nearly matches tries every
+ * combination of positions, which is cubic in the text length, and a regex
+ * cannot be interrupted. Finding each piece in turn, from where the last one
+ * ended, takes one forward scan per piece and gives the same answer, since the
+ * earliest placement of each piece leaves the most room for the rest.
  */
-type Compiled = { re: RegExp; lit: string }
+type Compiled = { steps: RegExp[]; multi: boolean; lit: string }
 
 // The matcher runs once per keyword per bill, so compiling on every call would
-// rebuild the same RegExp thousands of times in a queue batch. Keyed by the raw
+// rebuild the same RegExps thousands of times in a queue batch. Keyed by the raw
 // pattern; the set of distinct patterns is bounded by tenant config size.
 const cache = new Map<string, Compiled | null>()
 
+/** The trimmed pieces of a pattern, split on runs of `*`, or null if it is degenerate or over a cap. */
+function patternParts(pattern: string): string[] | null {
+  if (!keywordWithinLimits(pattern)) return null
+  const trimmed = pattern.trim()
+  if (trimmed.length === 0 || isWildcardKeyword(trimmed)) return null
+  // A run of '*' is one wildcard (`a***b` is `a*b`). An all-asterisk pattern is
+  // caught by isWildcardKeyword above, but an interior run is not.
+  // Runs of '#' are NOT collapsed: each one means one digit, so `5.##` and
+  // `5.#` are different patterns.
+  return trimmed.replace(/\*+/g, '*').split('*')
+}
+
 /**
  * Compile one keyword, or null if it is degenerate (empty, whitespace-only, or
- * the bare wildcard, which callers handle before reaching here).
+ * the bare wildcard, which callers handle before reaching here) or over a cap.
  */
 function compilePattern(pattern: string): Compiled | null {
   const cached = cache.get(pattern)
   if (cached !== undefined) return cached
 
-  const trimmed = pattern.trim()
   let compiled: Compiled | null = null
-  if (trimmed.length > 0 && !isWildcardKeyword(trimmed)) {
-    // Collapse runs of '*' to one before splitting. An all-asterisk pattern is
-    // caught by isWildcardKeyword above, but an INTERIOR run (e.g. `a***b`) is
-    // not — left uncollapsed it splits into that many empty segments, each
-    // becoming its own `.*` in the joined body (`a.*.*.*b`). Each extra `.*`
-    // is a separate backtracking choice point, and they compound
-    // multiplicatively against each other on a failing match, so a handful of
-    // stray stars on a long line can take the regex engine from microseconds
-    // to effectively hanging (catastrophic backtracking). Collapsing first
-    // means a run of stars always compiles identically to a single `*`.
-    const collapsed = trimmed.replace(/\*+/g, '*')
-    const parts = collapsed.split('*')
-    // Runs of '#' are NOT collapsed: each one means one digit, so `5.##` and
-    // `5.#` are different patterns. A '#' cannot introduce backtracking the way
-    // a stray '*' can — `\d` consumes exactly one character.
-    const body = parts
-      .map(part => part.split(DIGIT_TOKEN).map(escapeLiteral).join('\\d'))
-      .join('.*')
+  const parts = patternParts(pattern)
+  if (parts) {
+    // The first piece must start at a token boundary unless the pattern opens
+    // with `*`, and the last must end at one unless it closes with `*`. Empty
+    // pieces (from a leading or trailing `*`) are not searched for.
     const left = parts[0] === '' ? '' : BOUNDARY_L
     const right = parts[parts.length - 1] === '' ? '' : BOUNDARY_R
-    const re = new RegExp(`${left}${body}${right}`, 'i')
-    // Every literal segment must appear verbatim for the regex to match, so the
+    const last = parts.length - 1
+    const steps = parts
+      .map((part, i) => (part === '' ? null : new RegExp(`${i === 0 ? left : ''}${pieceSource(part)}${i === last ? right : ''}`, 'gi')))
+      .filter((re): re is RegExp => re !== null)
+    // Every literal segment must appear verbatim for the match to succeed, so the
     // longest one is a sound and cheap precondition. Lowercased because the
-    // regex is case-insensitive and the prefilter compares against lowercased
+    // match is case-insensitive and the prefilter compares against lowercased
     // text; empty when the pattern is all stars and separators, in which case
     // the prefilter is skipped.
     //
     // Split on '#' as well as '*': a '#' stands for a digit the prefilter
     // cannot know, so a run containing one is not a verbatim literal. Taking
     // the whole run would put a '#' into the substring test, which no bill text
-    // contains, and the prefilter would reject every bill before the regex ran
+    // contains, and the prefilter would reject every bill before the match ran
     // — turning `5.#*` into a keyword that silently matches nothing.
     const lit = parts
       .flatMap(part => part.split(DIGIT_TOKEN))
       .filter(x => x !== '')
       .sort((a, b) => b.length - a.length)[0] ?? ''
-    compiled = { re, lit: lit.toLowerCase() }
+    compiled = { steps, multi: parts.length > 1, lit: lit.toLowerCase() }
   }
   cache.set(pattern, compiled)
   return compiled
 }
 
+// What `.` does not cross: a gap matched by `*` stays on one line.
+const LINE_BREAK = /[\n\r\u2028\u2029]/
+
+/** True when every step is found in order within `text`, each starting where the one before ended. */
+function matchSteps(steps: RegExp[], text: string): boolean {
+  let pos = 0
+  for (const re of steps) {
+    re.lastIndex = pos
+    const m = re.exec(text)
+    if (!m) return false
+    pos = m.index + m[0].length
+  }
+  return true
+}
+
+function matchCompiled(c: Compiled, text: string): boolean {
+  if (!c.multi || !LINE_BREAK.test(text)) return matchSteps(c.steps, text)
+  return text.split(LINE_BREAK).some(line => matchSteps(c.steps, line))
+}
+
 /**
- * The anchored RegExp for one keyword, or null if it is degenerate.
- *
- * Retained as the public shape callers and tests already depend on; the
- * matcher itself uses `compilePattern` so it can reach the prefilter literal.
+ * The anchored RegExp for one keyword, or null if it is degenerate or over a
+ * cap. For callers that want a single RegExp; the matcher itself uses `matchSteps`,
+ * which gives the same answer without backtracking across the pieces.
  */
 export function compileKeyword(pattern: string): RegExp | null {
-  return compilePattern(pattern)?.re ?? null
+  const parts = patternParts(pattern)
+  if (!parts) return null
+  const left = parts[0] === '' ? '' : BOUNDARY_L
+  const right = parts[parts.length - 1] === '' ? '' : BOUNDARY_R
+  return new RegExp(`${left}${parts.map(pieceSource).join('.*')}${right}`, 'i')
 }
 
 /**
@@ -187,7 +255,7 @@ export function matchesUnion(text: string, keywords: string[]): { matched: boole
     // an identical result set, because a pattern whose longest literal is
     // absent cannot match.
     if (compiled.lit !== '' && !lower.includes(compiled.lit)) continue
-    if (compiled.re.test(text)) return { matched: true, keyword: kw }
+    if (matchCompiled(compiled, text)) return { matched: true, keyword: kw }
   }
   return { matched: false, keyword: '' }
 }

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { env } from 'cloudflare:test'
 import { drizzle } from 'drizzle-orm/d1'
 import * as schema from '../../src/db/schema'
@@ -219,5 +219,30 @@ describe('POST /tenants/register — aiContextPersonalized', () => {
     })
     row = await tenantRow('flip')
     expect(row?.aiContextPersonalized).toBe(true)
+  })
+})
+
+// ── Keyword limits ─────────────────────────────────────────────────────────
+
+describe('POST /tenants/register — keyword limits', () => {
+  async function registryKeywords(tenantId: string) {
+    const db = drizzle(env.DB, { schema })
+    const rows = await db.select().from(schema.keywordRegistry).where(eq(schema.keywordRegistry.tenantId, tenantId)).all()
+    return rows.map(r => r.keyword).sort()
+  }
+
+  it('ignores a keyword over 60 characters or 3 wildcards, keeps the rest, and logs the count', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const res = await register({
+      tenantId: 'kw-limits',
+      name: 'KW',
+      apiUrl: 'https://kw.example.com',
+      stateCoverage: ['NJ'],
+      keywords: ['election', 'a'.repeat(61), 'a*b*c*d*e', 'ballot*', 42, 'a'.repeat(60)],
+    })
+    expect(res.status).toBe(200)
+    expect(await registryKeywords('kw-limits')).toEqual(['a'.repeat(60), 'ballot*', 'election'].sort())
+    expect(warn.mock.calls.some(call => String(call[0]).includes('ignored 3 keywords'))).toBe(true)
+    warn.mockRestore()
   })
 })

@@ -15,7 +15,7 @@ import { summarizeKeywordMatches } from '../lib/keywordMatchSummary'
 import { centralFetch } from '../lib/centralFetch'
 import { legacyHandle, parseHandle } from '../../../shared/billHandle'
 import { resolveStoredHandle } from '../lib/storedHandle'
-import { isWildcardKeyword } from '../../../shared/keywords'
+import { isWildcardKeyword, keywordWithinLimits, keywordLimitMessage } from '../../../shared/keywords'
 import { ensureAssociationName } from '../lib/associationName'
 import { parseTaxonomyItems } from '../lib/taxonomy'
 import { resolveOrgNoun } from '../../../shared/orgNoun'
@@ -907,6 +907,14 @@ adminApiRouter.put('/config', async (c) => {
     }
   }
 
+  if ('keywords' in body && body.keywords !== null) {
+    const kws = body.keywords
+    if (!Array.isArray(kws) || !kws.every((k): k is string => typeof k === 'string')) {
+      return c.json({ error: 'keywords must be a list of strings' }, 400)
+    }
+    if (!kws.every(keywordWithinLimits)) return c.json({ error: keywordLimitMessage() }, 400)
+  }
+
   if ('sidebar_links' in body) {
     const cleaned = cleanSidebarLinks(body.sidebar_links)
     if (typeof cleaned === 'string') return c.json({ error: cleaned }, 400)
@@ -1087,6 +1095,7 @@ adminApiRouter.post('/keyword-resync-preview', async (c) => {
   const db = getDb(c.env.DB)
   const body = await c.req.json().catch(() => ({})) as { keywords?: string[] }
   const keywords: string[] = Array.isArray(body.keywords) ? body.keywords : []
+  if (!keywords.every(keywordWithinLimits)) return c.json({ error: keywordLimitMessage() }, 400)
 
   if (keywords.length === 0) return c.json({ wouldAdd: 0, wouldDemote: 0, wouldProtect: 0 })
 
@@ -1144,6 +1153,7 @@ adminApiRouter.post('/keyword-match-summary', async (c) => {
   if (!Array.isArray(keywords) || !keywords.every((k): k is string => typeof k === 'string')) {
     return c.json({ error: 'keywords must be a list of strings' }, 400)
   }
+  if (!keywords.every(keywordWithinLimits)) return c.json({ error: keywordLimitMessage() }, 400)
 
   const kwRow = await db.select().from(associationConfig).where(eq(associationConfig.key, 'keywords')).get()
   const saved: string[] = kwRow ? JSON.parse(kwRow.value) : []

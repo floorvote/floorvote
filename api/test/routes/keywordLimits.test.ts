@@ -1,0 +1,91 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { env } from 'cloudflare:test'
+import { app } from '../../src/index'
+import { clearDb, seedUser, seedSession, seedBill } from '../helpers'
+import { getDb } from '../../src/db/client'
+import { associationConfig } from '../../src/db/schema'
+import { eq } from 'drizzle-orm'
+
+vi.mock('../../src/lib/centralFetch', () => ({
+  centralFetch: vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }),
+}))
+
+vi.mock('../../src/lib/email', async (importOriginal) =>
+  (await import('../mail')).withFakeSender(await importOriginal<typeof import('../../src/lib/email')>()))
+
+vi.mock('../../src/cron/sync', () => ({
+  registerWithCentral: vi.fn().mockResolvedValue(undefined),
+}))
+
+const OVER_LENGTH = 'a'.repeat(61)
+const OVER_WILDCARDS = 'a*b*c*d*e'
+
+describe('keyword limits on the instance routes', () => {
+  let cookie: string
+
+  beforeEach(async () => {
+    await clearDb()
+    vi.clearAllMocks()
+    await getDb(env.DB).delete(associationConfig)
+    const adminId = await seedUser({ role: 'admin', email: 'admin@example.com', name: 'Admin User' })
+    cookie = `session=${await seedSession(adminId)}`
+  })
+
+  function post(path: string, body: unknown, bindings: typeof env = env) {
+    return app.request(path, {
+      method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    }, bindings)
+  }
+
+  async function savedKeywords() {
+    const row = await getDb(env.DB).select().from(associationConfig).where(eq(associationConfig.key, 'keywords')).get()
+    return row ? JSON.parse(row.value) : null
+  }
+
+  describe('PUT /admin/config', () => {
+    function put(keywords: unknown) {
+      return app.request('/api/admin/config', {
+        method: 'PUT', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ keywords }),
+      }, env)
+    }
+
+    it.each([OVER_LENGTH, OVER_WILDCARDS])('refuses %s and saves nothing', async (kw) => {
+      const res = await put(['election', kw])
+      expect(res.status).toBe(400)
+      expect((await res.json() as { error: string }).error).toBe('Each keyword can be at most 60 characters with at most 3 wildcards (* or #).')
+      expect(await savedKeywords()).toBeNull()
+    })
+
+    it('refuses a keyword list that is not a list of strings', async () => {
+      expect((await put('election')).status).toBe(400)
+      expect((await put([1, 2])).status).toBe(400)
+      expect(await savedKeywords()).toBeNull()
+    })
+
+    it('saves keywords at the limits', async () => {
+      const atLimits = ['a'.repeat(60), '*a*b*c']
+      expect((await put(atLimits)).status).toBe(200)
+      expect(await savedKeywords()).toEqual(atLimits)
+    })
+  })
+
+  it('POST /admin/keyword-resync-preview refuses an over-cap keyword', async () => {
+    await seedBill({ externalId: 'legiscan:1', title: 'Election Reform', matchType: null })
+    for (const kw of [OVER_LENGTH, OVER_WILDCARDS]) {
+      expect((await post('/api/admin/keyword-resync-preview', { keywords: ['election', kw] })).status).toBe(400)
+    }
+    expect((await post('/api/admin/keyword-resync-preview', { keywords: ['election'] })).status).toBe(200)
+  })
+
+  it('POST /admin/keyword-match-summary refuses an over-cap keyword, on a demo instance too', async () => {
+    const demo = { ...env, DEMO_MODE: 'true' } as typeof env
+    for (const bindings of [env, demo]) {
+      for (const kw of [OVER_LENGTH, OVER_WILDCARDS]) {
+        const res = await post('/api/admin/keyword-match-summary', { keywords: ['election', kw] }, bindings)
+        expect(res.status).toBe(400)
+        expect((await res.json() as { error: string }).error).toContain('at most 60 characters')
+      }
+    }
+    expect((await post('/api/admin/keyword-match-summary', { keywords: ['election'] })).status).toBe(200)
+  })
+})
