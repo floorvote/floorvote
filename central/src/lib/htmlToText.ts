@@ -6,6 +6,11 @@
 
 const BLOCK_TAGS = 'p|div|h[1-6]|li|tr|table|ul|ol|section|header|footer|blockquote'
 
+// Out-of-range numbers (&#99999999;) become U+FFFD rather than throwing. Mirrors shared/decodeEntities.ts.
+function fromCodePoint(n: number): string {
+  return Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '\uFFFD'
+}
+
 function decodeEntities(s: string): string {
   return s
     .replace(/&nbsp;/g, ' ')
@@ -22,8 +27,8 @@ function decodeEntities(s: string): string {
     .replace(/&apos;/g, "'")
     // Numeric entities (decimal + hex) — covers &#39; and typographic chars like
     // &#8212; / &#x2019; emitted by hand-authored templates.
-    .replace(/&#x([0-9a-f]+);/gi, (_m, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_m, dec: string) => String.fromCodePoint(Number(dec)))
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex: string) => fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_m, dec: string) => fromCodePoint(Number(dec)))
     .replace(/&amp;/g, '&') // last, so we don't double-decode entities like &amp;lt;
 }
 

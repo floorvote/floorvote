@@ -38,3 +38,16 @@ describe('htmlToText', () => {
     expect(htmlToText('')).toBe('')
   })
 })
+
+describe('htmlToText numeric references out of range', () => {
+  it('turns a reference above U+10FFFF into a replacement character instead of throwing', () => {
+    expect(htmlToText('a&#1114112;b')).toBe('a�b')
+    expect(htmlToText('a&#x110000;b')).toBe('a�b')
+    expect(htmlToText(`a&#${'9'.repeat(400)};b`)).toBe('a�b')
+    expect(htmlToText(`a&#x${'f'.repeat(400)};b`)).toBe('a�b')
+  })
+
+  it('still decodes the highest valid code point', () => {
+    expect(htmlToText('&#x10FFFF;')).toBe('\u{10FFFF}')
+  })
+})

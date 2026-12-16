@@ -26,6 +26,7 @@
  *    the renderer added them match the page either way.
  */
 
+import { fromCodePoint } from './decodeEntities'
 import { droppedMarkPattern } from './renderMarks'
 
 /** Tags whose meaning is the legislature's, passed through untouched. */
@@ -69,8 +70,8 @@ export function billHtmlToText(html: string): string {
   for (const [ent, ch] of Object.entries(ENTITIES)) {
     text = text.split(ent).join(ch)
   }
-  text = text.replace(/&#x([0-9a-f]+);/gi, (_m, h: string) => String.fromCodePoint(parseInt(h, 16)))
-  text = text.replace(/&#(\d+);/g, (_m, d: string) => String.fromCodePoint(parseInt(d, 10)))
+  text = text.replace(/&#x([0-9a-f]+);/gi, (_m, h: string) => fromCodePoint(parseInt(h, 16)))
+  text = text.replace(/&#(\d+);/g, (_m, d: string) => fromCodePoint(parseInt(d, 10)))
 
   // Non-breaking spaces (decoded above from &nbsp;/&#160;/&#xA0;) collapse too.
   text = text.replace(/[ \t ]+/g, ' ')
