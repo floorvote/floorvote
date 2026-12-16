@@ -1,4 +1,4 @@
-import { STATES } from '../../../scripts/lib/state-coverage'
+import { STATES } from '../../../shared/states'
 
 /** Whether `value` is a state code central knows (the 50 states, DC, and Congress as "US") or the wildcard. */
 export function isKnownCoverage(value: unknown): value is string {

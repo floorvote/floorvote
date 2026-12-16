@@ -1105,6 +1105,20 @@ describe('state_coverage maintenance (register merges, seed-session adds state)'
       expect(await stored('cov-keep')).toEqual(['NJ'])
     })
 
+    it('reads stored coverage that is not a list of strings without throwing', async () => {
+      await register('cov-fine', ['PA'])
+      const db = drizzle(env.DB, { schema })
+      const row = (stateCoverage: string) => ({ stateCoverage })
+      const tracked = await loadTrackedStates(db, [
+        row('{}'), row('null'), row('5'), row('"RI"'), row('[{"a":1},"ZZ","NJ"]'), row('not json'), row('["PA"]'),
+      ])
+      expect([...tracked].sort()).toEqual(['NJ', 'PA', 'ZZ'])
+      // A wildcard is read the same way: only a list holding '*' counts.
+      await db.insert(schema.sessions).values({ sessionId: 6000, state: 'OH', stateId: 35, yearStart: 2025, yearEnd: 2026, sessionTitle: 'T', sessionName: 'T' })
+      expect([...await loadTrackedStates(db, [row('{"includes":1}'), row('"*"'), row('["PA"]')])]).toEqual(['PA'])
+      expect([...await loadTrackedStates(db, [row('null'), row('["*"]')])]).toEqual(['OH'])
+    })
+
     it('lets the sync read every instance: one bad instance adds no state to the tracked set', async () => {
       await register('cov-good', ['PA'])
       await register('cov-evil', Array.from({ length: 150 }, (_, i) => `ZZ${i}`))

@@ -10,11 +10,12 @@ import { fetchCentralAsOf } from './centralAsOf'
  * WorkerEntrypoint that is reachable ONLY over same-account bindings, never the
  * public internet. It injects the admin secret server-side, so we do NOT attach
  * `x-admin-secret` here — this OUTBOUND path no longer transmits the secret.
- * (Inbound — central→tenant calls such as the engagement-stats pull — prefer the
- * `CentralApi` RPC binding, which carries no secret; they fall back to HTTP
- * `/api/internal/*` validated against `CENTRAL_ADMIN_SECRET` ONLY for un-bound
- * tenants. A deployment where every tenant has the CentralApi binding therefore
- * needs no `CENTRAL_ADMIN_SECRET` on tenants in either direction.)
+ * (Inbound — central→tenant calls such as the engagement-stats pull — go over
+ * the `CentralApi` RPC binding, which carries no secret. Central no longer calls
+ * `/api/internal/*` over HTTP for an un-bound tenant, it skips that tenant. The
+ * routes still validate against `CENTRAL_ADMIN_SECRET` for callers that use them,
+ * but a deployment where every tenant has the CentralApi binding needs no
+ * `CENTRAL_ADMIN_SECRET` on tenants in either direction.)
  *
  * Local dev (no binding): fall back to a plain HTTP fetch against
  * CENTRAL_API_URL, which still requires the shared `x-admin-secret` header

@@ -128,9 +128,16 @@ export async function loadTrackedStates(
   activeTenants: { stateCoverage: string }[],
 ): Promise<Set<string>> {
   const trackedStates = new Set<string>()
-  const hasWildcard = activeTenants.some(t => {
-    try { return (JSON.parse(t.stateCoverage) as string[]).includes('*') } catch { return false }
-  })
+  // A stored value is read as data: only the strings of a list count, so a row holding
+  // anything else adds nothing and can't stop the run for the other instances. (Register
+  // keeps known state codes only. Fixtures here use made-up codes, so read doesn't.)
+  const coverageOf = (stored: string): string[] => {
+    try {
+      const parsed: unknown = JSON.parse(stored)
+      return Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === 'string') : []
+    } catch { return [] }
+  }
+  const hasWildcard = activeTenants.some(t => coverageOf(t.stateCoverage).includes('*'))
 
   if (hasWildcard) {
     // Wildcard: trackedStates = exactly the states that have sessions in central DB.
@@ -139,9 +146,7 @@ export async function loadTrackedStates(
     for (const { state } of knownStates) trackedStates.add(state)
   } else {
     for (const t of activeTenants) {
-      let coverage: string[]
-      try { coverage = JSON.parse(t.stateCoverage) } catch { continue }
-      for (const s of coverage) trackedStates.add(s)
+      for (const s of coverageOf(t.stateCoverage)) trackedStates.add(s)
     }
   }
   return trackedStates
