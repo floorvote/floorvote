@@ -45,6 +45,16 @@ describe('runDigest', () => {
     expect(result).toEqual({ ok: true, recipients: 1, sent: 1, failed: 0 })
   })
 
+  it('sends nothing to a deactivated member, whatever session row they hold', async () => {
+    const db = getDb(env.DB)
+    await seedSession(await seedUser({ email: 'gone@e.com', deactivatedAt: '2026-01-01 00:00:00' }))
+    await addEvent(db, billId, 'bill_updated', JSON.stringify({ changes: [{ changeType: 'status_change', oldValue: 'Introduced', newValue: 'Engrossed', detail: null }] }))
+    const calls: any[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init: any) => { calls.push(JSON.parse(init.body)); return new Response('{}', { status: 200 }) }))
+    await runDigest(env as any, db)
+    expect(calls.flatMap(c => c.to)).toEqual(['a@e.com'])
+  })
+
   it('sends nothing when no qualifying activity', async () => {
     const db = getDb(env.DB)
     const f = vi.fn(); vi.stubGlobal('fetch', f)

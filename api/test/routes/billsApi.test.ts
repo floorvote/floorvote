@@ -631,6 +631,65 @@ describe('GET /bills/:id', () => {
     expect(res.headers.get('Content-Type')).toContain('text/html')
   })
 
+  describe('GET /bills/:id/text/:docId safety', () => {
+    let token: string
+    let billId: string
+    beforeEach(async () => {
+      token = await seedSession(await seedUser({ role: 'member' }))
+      billId = await seedBill({ externalId: '100' })
+    })
+    const get = (docId: string) =>
+      appFetch(`http://localhost/api/bills/${billId}/text/${docId}`, { headers: { Cookie: `session=${token}` } })
+
+    it.each([
+      ['an encoded traversal', '..%2F..%2F..%2Fadmin%2Fsuperadmin%2Femails'],
+      ['an encoded backslash', '..%5Cadmin'],
+      ['an encoded query', '999%3Fx%3D1'],
+      ['an encoded fragment', '999%23x'],
+      ['a double-encoded value', '999%2525'],
+      ['a control character', '999%0A'],
+      ['letters', 'abc'],
+      ['a negative number', '-5'],
+    ])('rejects %s without calling central', async (_label, docId) => {
+      const spy = stubFetch()
+      const res = await get(docId)
+      expect(res.status).toBe(400)
+      expect(spy).not.toHaveBeenCalled()
+    })
+
+    it('never reaches central with a dot segment, which the router resolves before matching', async () => {
+      const spy = stubFetch()
+      const res = await get('%2E%2E')
+      expect(res.status).toBeGreaterThanOrEqual(400)
+      expect(spy).not.toHaveBeenCalled()
+    })
+
+    it('serves HTML text inert, so a browser cannot run it as a page of the instance', async () => {
+      stubFetch(() => new Response('<form action="/api/admin/clear-interactions" method="post"></form>', {
+        status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      }))
+      const res = await get('999')
+      expect(res.status).toBe(200)
+      expect(res.headers.get('Content-Security-Policy')).toBe('sandbox')
+      expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff')
+      expect(res.headers.get('Content-Type')).toBe('text/html; charset=utf-8')
+    })
+
+    it('passes a PDF through as a PDF with nosniff', async () => {
+      stubFetch(() => new Response('%PDF-1.4', { status: 200, headers: { 'Content-Type': 'application/pdf' } }))
+      const res = await get('999')
+      expect(res.status).toBe(200)
+      expect(res.headers.get('Content-Type')).toBe('application/pdf')
+      expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff')
+    })
+
+    it('refuses a content type central does not store for bill text', async () => {
+      stubFetch(() => new Response('<svg onload="x()"/>', { status: 200, headers: { 'Content-Type': 'image/svg+xml' } }))
+      const res = await get('999')
+      expect(res.status).toBe(404)
+    })
+  })
+
   it('overrides calendar with seeded hearing events in DEMO_MODE', async () => {
     const db = getDb(env.DB)
     const userId = await seedUser({ role: 'member' })

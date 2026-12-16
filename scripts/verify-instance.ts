@@ -27,6 +27,7 @@ async function main(): Promise<number> {
     cfg = resolveConfig(argv, process.env, {
       repoRoot,
       readFile: (p) => { try { return fs.readFileSync(p, 'utf8') } catch { return null } },
+      readStdin: () => { try { return fs.readFileSync(0, 'utf8') } catch { return null } },
       gitSha: () => {
         try { return execFileSync('git', ['-C', repoRoot, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim() || null } catch { return null }
       },

@@ -64,6 +64,8 @@ export interface VerifyConfig {
 
 export interface ConfigIo {
   readFile(path: string): string | null
+  /** All of standard input. */
+  readStdin(): string | null
   gitSha(): string | null
   repoRoot: string
 }
@@ -88,7 +90,8 @@ Options:
   --to <email>            Send the sample email here (default: the instance's ALERT_EMAILS)
   --expect-build <sha|any>  Build /api/health must report (default: this checkout's HEAD)
   --central-url <url>     Central's URL (default: CENTRAL_URL, or derived from RESOURCE_PREFIX)
-  --admin-secret <s>      Central's ADMIN_SECRET (default: ADMIN_SECRET from scripts/.env.ops or central/.dev.vars)
+  --admin-secret <file>   File holding Central's ADMIN_SECRET, or - to read it from stdin (default: ADMIN_SECRET
+                          from the environment, scripts/.env.ops, or central/.dev.vars)
   --app-url <url>         The instance's custom domain URL (default: read from api/wrangler.toml)
   --worker-url <url>      The instance's workers.dev URL (default: derived from RESOURCE_PREFIX and ACCOUNT_SUBDOMAIN)
   --prefix <name>         RESOURCE_PREFIX (default: RESOURCE_PREFIX, else floorvote)
@@ -182,8 +185,16 @@ export function resolveConfig(argv: string[], env: Record<string, string | undef
   }
   const workerUrl = flags.get('--worker-url') ?? (subdomain ? `https://${prefix}-${slug}.${subdomain}.workers.dev` : null)
 
-  const adminSecret = flags.get('--admin-secret') ?? env.ADMIN_SECRET ?? ''
-  if (!adminSecret) throw new UsageError('Central\'s ADMIN_SECRET is required: set it in central/.dev.vars, pass --admin-secret, or export it')
+  // The secret is never a flag value (arguments show in the process list and shell
+  // history): the flag names a file, or - for stdin.
+  const secretSource = flags.get('--admin-secret')
+  let adminSecret = env.ADMIN_SECRET ?? ''
+  if (secretSource !== undefined) {
+    const raw = secretSource === '-' ? io.readStdin() : io.readFile(secretSource)
+    if (raw === null) throw new UsageError('--admin-secret takes the path of a file holding the secret, or - to read it from stdin. To skip the flag, set ADMIN_SECRET in central/.dev.vars or export it.')
+    adminSecret = raw.split(/\r?\n/)[0].trim()
+  }
+  if (!adminSecret) throw new UsageError('Central\'s ADMIN_SECRET is required: set it in central/.dev.vars, export it, or pass --admin-secret <file>')
 
   const toml = io.readFile(`${io.repoRoot}/api/wrangler.toml`)
   const domain = firstAddress(env.APP_DOMAINS)
@@ -230,7 +241,7 @@ function attachmentsFrom(toml: string | null, slug: string): Attachments {
 // ── Checks ───────────────────────────────────────────────────────────────────
 
 const NOT_BOUND = 'Central has no binding for this instance: did central redeploy after the binding step?'
-const BAD_SECRET = 'Central rejected the admin secret: check ADMIN_SECRET in central/.dev.vars or scripts/.env.ops, or pass --admin-secret.'
+const BAD_SECRET = 'Central rejected the admin secret: check ADMIN_SECRET in central/.dev.vars or scripts/.env.ops, or pass --admin-secret <file>.'
 
 const DELIVERY_POLL_MS = 3_000
 const DELIVERY_TIMEOUT_MS = 60_000

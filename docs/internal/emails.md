@@ -128,6 +128,16 @@ one that matches what the test is about:
   real sender (the API's health recorder and sign-in events, central's sender gate),
   fake the transport with `fakeBinding` and `stubResend`.
 
+## Who receives member email
+
+Every query that picks members to email (mentions, replies, the digest, the week ahead,
+and hearing alerts) includes `activeUser` from `lib/accountDeletion.ts`, the one
+definition of an active member, so a deactivated member gets no email whatever else
+they still hold (a session row, a role). A direct mention reaches only an existing,
+active member, and the mention email's own recipient lookup applies the same rule.
+A deactivated account is sent no sign-in link and a link issued before deactivation
+starts no session, so the member can't take part again by signing in.
+
 ## The shell contract
 
 `renderEmailShell({ instanceName, signalHtml, dateLabel?, bodyHtml, ctaHtml?, footerHtml })`:

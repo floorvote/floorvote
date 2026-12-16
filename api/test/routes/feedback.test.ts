@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { SELF, env } from 'cloudflare:test'
 import { app } from '../../src/index'
-import { clearDb, seedUser, seedSession } from '../helpers'
+import { clearDb, seedUser, seedSession, appFetch } from '../helpers'
 import { getDb } from '../../src/db/client'
 import { emailSendStats, associationConfig } from '../../src/db/schema'
 import { fakeBinding, stubResend, bothBindingFirst } from '../../../shared/emailTestKit'
@@ -328,3 +328,66 @@ describe('POST /feedback: a malformed OPERATOR_CONTACT_EMAILS entry', () => {
   })
 })
 
+describe('POST /feedback limits', () => {
+  const post = (token: string, body: unknown, bindings: object = env) =>
+    appFetch('/api/feedback', {
+      method: 'POST',
+      headers: { Cookie: `session=${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }, bindings)
+
+  it('refuses with 429 and sends nothing when the member is over the limit', async () => {
+    const userId = await seedUser({ email: 'tester@example.com' })
+    const token = await seedSession(userId)
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const keys: string[] = []
+    // Blocks only the member's own key.
+    const limiter = { limit: async ({ key }: { key: string }) => { keys.push(key); return { success: !key.includes(userId) } } }
+
+    const res = await post(token, { message: 'Hello' }, { ...env, LOGIN_RATE_LIMITER: limiter })
+    expect(res.status).toBe(429)
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(keys.some(k => k.startsWith('feedback:') && k.includes(userId))).toBe(true)
+  })
+
+  it('refuses with 429 and sends nothing when the instance as a whole is over the limit', async () => {
+    const userId = await seedUser({ email: 'tester@example.com' })
+    const token = await seedSession(userId)
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    // Blocks only a key that has no member id in it.
+    const limiter = { limit: async ({ key }: { key: string }) => ({ success: key.includes(userId) || !key.startsWith('feedback') }) }
+
+    const res = await post(token, { message: 'Hello' }, { ...env, LOGIN_RATE_LIMITER: limiter })
+    expect(res.status).toBe(429)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('does not spend the limit on a request that is refused for its content', async () => {
+    const userId = await seedUser()
+    const token = await seedSession(userId)
+    const limiter = { limit: vi.fn(async () => ({ success: true })) }
+    const res = await post(token, { message: '  ' }, { ...env, LOGIN_RATE_LIMITER: limiter })
+    expect(res.status).toBe(400)
+    expect(limiter.limit).not.toHaveBeenCalled()
+  })
+
+  it('rejects a pageUrl that is not a string', async () => {
+    const token = await seedSession(await seedUser())
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const res = await post(token, { message: 'Hello', pageUrl: { a: 1 } })
+    expect(res.status).toBe(400)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('sends feedback from a page whose URL is over 2048 characters, with the URL cut to 2048', async () => {
+    const token = await seedSession(await seedUser())
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{"id":"mock-id"}', { status: 200 }))
+    const prefix = 'https://app.example.com/bills?q='
+    const res = await post(token, { message: 'Hello', pageUrl: prefix + 'q'.repeat(3000) })
+    expect(res.status).toBe(200)
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    const sent = String(fetchSpy.mock.calls[0][1]?.body)
+    expect(sent).toContain(prefix + 'q'.repeat(2048 - prefix.length))
+    expect(sent).not.toContain(prefix + 'q'.repeat(2049 - prefix.length))
+  })
+})

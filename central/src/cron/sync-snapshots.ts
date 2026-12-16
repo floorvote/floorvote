@@ -13,6 +13,7 @@ import { carriedBillIds, carriedPeopleIds, withCarriedBillIds, withCarriedPeople
 import type { Provider, ProviderContext, ProviderPerson, ProviderRecord, StoredSession, SyncSession } from '../providers'
 import type { Env, Db } from '../types'
 import { errorText } from '../../../shared/errorText'
+import { storedCoverage } from '../lib/coverage'
 
 /**
  * The sync for every snapshot provider (Provider.snapshot), run on central's
@@ -97,10 +98,8 @@ async function syncSessions(
   for (const state of owned) {
     const covering = active
       .filter(t => {
-        try {
-          const cov = JSON.parse(t.stateCoverage) as string[]
-          return cov.includes('*') || cov.includes(state)
-        } catch { return false }
+        const cov = storedCoverage(t.stateCoverage)
+        return cov.includes('*') || cov.includes(state)
       })
       .map(t => ({ tenantId: t.tenantId, stateCoverage: t.stateCoverage, queueId: t.queueId ?? null }))
     if (covering.length > 0) coveringByState.set(state, covering)
@@ -525,7 +524,7 @@ export async function importProviderMeasures(
     }
     const toQueue = ids.filter(id => !queued.has(id))
     for (let i = 0; i < toQueue.length; i += 100) {
-      await queue.sendBatch(toQueue.slice(i, i + 100).map(billId => ({ body: { billId, interactive: true } })))
+      await queue.sendBatch(toQueue.slice(i, i + 100).map(billId => ({ body: { billId, interactive: true, requester: tenantId } })))
     }
     result.imported.push(...imported)
   }

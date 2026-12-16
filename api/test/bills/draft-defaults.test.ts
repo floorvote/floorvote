@@ -64,6 +64,15 @@ describe('GET /api/bills/draft-defaults', () => {
   // This also proves the route isn't shadowed by GET /bills/:id: a shadowed
   // request would hit the id lookup and come back 404 with a different body
   // shape, not 200 with { billNumber, year }.
+  it('puts the state into central\'s path as one segment', async () => {
+    mockSession(2025, 2026, false)
+    await SELF.fetch('https://x/api/bills/draft-defaults?state=tx%2F..%2F..%2Fadmin%3Fa%3D1', {
+      headers: { Cookie: `session=${adminToken}` },
+    })
+    const paths = vi.mocked(centralFetch).mock.calls.map(c => c[1] as string)
+    expect(paths).toEqual(['/tenants/current-session/TX%2F..%2F..%2FADMIN%3FA%3D1'])
+  })
+
   it('numbers the first draft D1 and uses the live session year', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2025-06-01T00:00:00Z'))

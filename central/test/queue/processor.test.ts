@@ -1161,6 +1161,45 @@ describe('forced analysis fan-out', () => {
     expect(sentTo(queues['prov-c']).forceAI).toBe(true)
   })
 
+  it('a force and its priority tier reach only the instance that asked, on both ingest paths', async () => {
+    const db = drizzle(env.DB, { schema })
+    const { e, queues } = await linkTenants(db, { 'prov-a': 'manual', 'prov-b': 'keyword', 'prov-c': null })
+
+    await processIngestorQueue(makeBatch(9001, { skipFetch: true, forceAI: true, interactive: true, requester: 'prov-a' }), e, db)
+
+    expect(sentTo(queues['prov-a']).forceAI).toBe(true)
+    expect(sentTo(queues['prov-a']).interactive).toBe(true)
+    for (const other of ['prov-b', 'prov-c']) {
+      expect(sentTo(queues[other]).forceAI).toBe(false)
+      expect(sentTo(queues[other]).interactive).toBeUndefined()
+    }
+  })
+
+  it('the requester-only force also holds on the full ingest path', async () => {
+    const db = drizzle(env.DB, { schema })
+    const { e, queues } = await linkTenants(db, { 'prov-a': 'manual', 'prov-b': 'keyword' })
+    vi.mocked(legiscan.getBill).mockResolvedValue(buildFixtureBill())
+
+    await processIngestorQueue(makeBatch(9001, { forceAI: true, interactive: true, requester: 'prov-b' }), e, db)
+
+    expect(sentTo(queues['prov-b']).forceAI).toBe(true)
+    expect(sentTo(queues['prov-b']).interactive).toBe(true)
+    expect(sentTo(queues['prov-a']).forceAI).toBe(false)
+    expect(sentTo(queues['prov-a']).interactive).toBeUndefined()
+  })
+
+  it('a force with no requester (an operator action) still reaches every instance the bill matches', async () => {
+    const db = drizzle(env.DB, { schema })
+    const { e, queues } = await linkTenants(db, { 'prov-a': 'manual', 'prov-b': 'keyword' })
+
+    await processIngestorQueue(makeBatch(9001, { skipFetch: true, forceAI: true, interactive: true }), e, db)
+
+    for (const t of ['prov-a', 'prov-b']) {
+      expect(sentTo(queues[t]).forceAI).toBe(true)
+      expect(sentTo(queues[t]).interactive).toBe(true)
+    }
+  })
+
   it('forces the analysis only where the bill matches, on the full ingest path', async () => {
     const db = drizzle(env.DB, { schema })
     const { e, queues } = await linkTenants(db, { 'prov-a': 'manual', 'prov-b': null })

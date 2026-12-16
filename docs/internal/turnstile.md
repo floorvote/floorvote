@@ -76,6 +76,17 @@ not IP plus token, so a flooder can't dodge the cap by varying the token. The ch
 runs before the body-size check and before the token is read, so a 429 reveals
 nothing about whether a token is valid.
 
+
+## 1c. Feedback — same binding, per member and per instance
+
+`POST /api/feedback` (`api/src/routes/feedback.ts`) emails the operator's inboxes, so it is
+limited with `LOGIN_RATE_LIMITER` too: one key per signed-in member (`feedback:<user id>`) and
+one for the whole instance (`feedback-instance`), each 10 / 60s. Over either limit the route
+answers `429` and sends nothing. A request refused for its content (empty or oversized message, a
+`pageUrl` that is not a string) uses none of the allowance. A `pageUrl` over 2048 characters is
+cut to 2048, not refused. Like the
+other routes it fails open when the binding is absent. Nothing extra to configure.
+
 ## 2. Turnstile
 
 Turnstile is fully enabled on both login surfaces. The server gate

@@ -187,6 +187,14 @@ export type BillMessage = {
    * it treats as bulk.
    */
   matchProvenance?: Record<string, MatchProvenance>
+  /**
+   * The one instance this message's `forceAI` and `interactive` are asked for.
+   * Only its notification carries them, and every other linked instance gets
+   * the ordinary one. Every sender of a forced message sets it. Only a message
+   * queued before instances were named lacks it, and it keeps the earlier
+   * behavior: the flags go to every instance the bill matches.
+   */
+  requester?: string
 }
 
 /**

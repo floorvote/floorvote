@@ -10,11 +10,12 @@ import { fetchCentralAsOf } from './centralAsOf'
  * WorkerEntrypoint that is reachable ONLY over same-account bindings, never the
  * public internet. It injects the admin secret server-side, so we do NOT attach
  * `x-admin-secret` here — this OUTBOUND path no longer transmits the secret.
- * (Inbound — central→tenant calls such as the engagement-stats pull — prefer the
- * `CentralApi` RPC binding, which carries no secret; they fall back to HTTP
- * `/api/internal/*` validated against `CENTRAL_ADMIN_SECRET` ONLY for un-bound
- * tenants. A deployment where every tenant has the CentralApi binding therefore
- * needs no `CENTRAL_ADMIN_SECRET` on tenants in either direction.)
+ * (Inbound — central→tenant calls such as the engagement-stats pull — go over
+ * the `CentralApi` RPC binding, which carries no secret. Central no longer calls
+ * `/api/internal/*` over HTTP for an un-bound tenant, it skips that tenant. The
+ * routes still validate against `CENTRAL_ADMIN_SECRET` for callers that use them,
+ * but a deployment where every tenant has the CentralApi binding needs no
+ * `CENTRAL_ADMIN_SECRET` on tenants in either direction.)
  *
  * Local dev (no binding): fall back to a plain HTTP fetch against
  * CENTRAL_API_URL, which still requires the shared `x-admin-secret` header
@@ -47,12 +48,35 @@ import { fetchCentralAsOf } from './centralAsOf'
  * `fetch` returned.
  */
 export function centralFetch(env: Env, path: string, init?: RequestInit): Promise<Response> {
+  // A rejected promise, not a synchronous throw, so a caller that chains
+  // .then/.catch sees the refusal the way it sees any failed request.
+  try { assertCentralPath(path) } catch (err) { return Promise.reject(err) }
   const cutoff = demoCutoffDate(env)
   if (cutoff === null) return sendToCentral(env, path, init)
   return fetchCentralAsOf((p, i) => sendToCentral(env, p, i), path, init, cutoff)
 }
 
+/**
+ * Fails closed on a path that URL parsing could turn into a different route:
+ * a `.` or `..` segment, a backslash, an encoded slash or dot, or any control
+ * character. Callers put request data into a segment with encodeURIComponent
+ * (which leaves none of these); this refuses, before any request, the ones that
+ * did not. Dots inside a segment (`acme.v2`) and anything in the query are fine.
+ * The message leaves the path out so request text never reaches the logs.
+ */
+export function assertCentralPath(path: string): void {
+  const pathPart = path.split(/[?#]/)[0]
+  if (
+    /[\u0000-\u001f\u007f]/.test(path)
+    || /\\|%2[ef]/i.test(pathPart)
+    || pathPart.split('/').some(segment => segment === '.' || segment === '..')
+  ) {
+    throw new Error('refusing a central path that could leave its route')
+  }
+}
+
 function sendToCentral(env: Env, path: string, init?: RequestInit): Promise<Response> {
+  try { assertCentralPath(path) } catch (err) { return Promise.reject(err) }
   const apiPath = `/api${path}`
   const headers: Record<string, string> = {
     ...Object.fromEntries(new Headers(init?.headers).entries()),

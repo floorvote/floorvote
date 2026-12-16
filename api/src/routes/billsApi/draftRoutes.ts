@@ -389,7 +389,7 @@ export async function defaultDraftYear(
   // and central's tenant surface refuses /tenants/current-session/ with a 403.
   if (state) {
     try {
-      const res = await centralFetch(c.env, `/tenants/current-session/${state}`)
+      const res = await centralFetch(c.env, `/tenants/current-session/${encodeURIComponent(state)}`)
       if (res.ok) {
         const s = await res.json<{ yearStart: number; yearEnd: number; sineDie: boolean }>()
         if (s.sineDie) return s.yearEnd + 1

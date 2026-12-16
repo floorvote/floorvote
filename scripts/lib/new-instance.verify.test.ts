@@ -106,7 +106,7 @@ function provisionArgs(extraArgs: string[]): string[] {
   return [
     'scripts/new-instance.sh', '--slug', 'ri', '--states', 'RI', '--name', 'Lakeshore Clerks',
     '--admin-email', 'clerk@example.org', '--admin-name', 'Jane Doe',
-    '--admin-secret', 'cli-secret', '--app-url', central.url, ...extraArgs,
+    '--app-url', central.url, ...extraArgs,
   ]
 }
 
@@ -117,6 +117,7 @@ function provisionEnv(dir: string, overrides: Env = {}): NodeJS.ProcessEnv {
     RESOURCE_PREFIX: 'acme', ACCOUNT_SUBDOMAIN: 'sub', CF_ACCOUNT_ID: 'acct12345678',
     CF_AIG_GATEWAY: 'gw', SUPERADMIN_JWT_PUBLIC_KEY: '{"kty":"EC"}',
     CENTRAL_URL: central.url, ALERT_EMAILS: 'ops@acme.example',
+    ADMIN_SECRET: 'cli-secret',
     FLOORVOTE_INSTALL_PING: undefined,
     FLOORVOTE_INSTALL_PING_URL: DEAD_REPORT_URL,
     ...overrides,

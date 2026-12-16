@@ -310,7 +310,7 @@ npx wrangler d1 execute floorvote-[slug] --remote --env [slug] \
     ('state_coverage', '[\"NJ\"]')"
 ```
 
-Blank `ai_context`, `relevance_question`, or `tag_taxonomy` fall back to generic defaults. Blank `keywords` means every bill arrives as a [monitored bill](/overview/what-can-it-do#set-keywords-for-the-topics-you-care-about) at zero AI cost until you save keywords and sync. Keyword matching checks title, abstract, and bill number (whole words by default; `*` to widen, `#` for a digit). A sole `*` keyword analyzes every bill.
+Blank `ai_context`, `relevance_question`, or `tag_taxonomy` fall back to generic defaults. Blank `keywords` means every bill arrives as a [monitored bill](/overview/what-can-it-do#set-keywords-for-the-topics-you-care-about) at zero AI cost until you save keywords and sync. Keyword matching checks title, abstract, and bill number (whole words by default; `*` to widen, `#` for a digit). A new keyword can be at most 60 characters with at most 3 wildcards (`*` or `#`), and adding a longer or wilder one is refused with a message that names it. A keyword already saved keeps working, whatever its size. A sole `*` keyword analyzes every bill.
 
 ## Step 12: Seed the active session(s)
 

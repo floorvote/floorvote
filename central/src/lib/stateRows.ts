@@ -9,6 +9,7 @@ import { providerConfigured } from './providerRouting'
 import { loadStateSyncHealth } from './syncHealth'
 import { DEFAULT_RAW_HOURS_ET, decideMode, defaultFullHours, getCurrentEtHour } from './sync-schedule'
 import type { Db, Env } from '../types'
+import { storedCoverage } from './coverage'
 
 /**
  * The rows of central admin's States section (#402): one per state central
@@ -120,12 +121,7 @@ function nextRead(rows: SessionRow[], provider: Provider | undefined, snapshot: 
   return null
 }
 
-function coveredStates(coverageJson: string): string[] {
-  try {
-    const parsed = JSON.parse(coverageJson)
-    return Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === 'string') : []
-  } catch { return [] }
-}
+const coveredStates = storedCoverage
 
 const bucket = <T>(items: T[], key: (item: T) => string): Map<string, T[]> => {
   const out = new Map<string, T[]>()

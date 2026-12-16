@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono'
 import { drizzle } from 'drizzle-orm/d1'
 import { groupByIngestQueue, ingestQueueForBill } from '../lib/providerRouting'
 import { eq, and, isNull, isNotNull, inArray, asc, desc, count, exists, sql } from 'drizzle-orm'
-import { matchesUnion, billMatchText } from '../lib/keywords'
+import { matchesUnion, billMatchText, MAX_KEYWORDS, MAX_REGISTERED_KEYWORD_LENGTH } from '../lib/keywords'
 import * as schema from '../db/schema'
 import { secretsMatch } from '../lib/auth'
 import { dbTimeAgo, nowDb } from '../lib/dbTime'
@@ -19,7 +19,7 @@ import { getTenantQueue, tenantQueueBindingName } from '../lib/tenantQueue'
 import { deliverBatchToTenant, deliverToTenant } from '../lib/tenantDelivery'
 import { ensureQueue, resolveQueueId, queuesRestEnabled } from '../lib/queuesRest'
 import { resolveTenantRpc } from '../lib/tenantRpc'
-import { mergeCoverage } from '../lib/coverage'
+import { isKnownCoverage, knownCoverage, mergeCoverage, storedCoverage } from '../lib/coverage'
 import { isSafeTenantApiUrl } from '../lib/safeUrl'
 import { guardCallerTenantParam, guardCallerTenantBody, CALLER_TENANT_HEADER } from '../lib/callerTenant'
 import { HANDLE_FORM_HEADER, readsNeutralHandles, toHandle, toTenantHandle } from '../lib/billHandle'
@@ -75,9 +75,9 @@ tenantsRoutes.post('/register', guardCallerTenantBody(), async (c) => {
     aiContextPersonalized?: boolean
   }>()
 
-  // H3: validate apiUrl before any DB write to prevent ADMIN_SECRET exfiltration
-  // and SSRF. The engagement-pull cron fetches ${apiUrl}/api/internal/engagement-stats
-  // with x-admin-secret, so an attacker-controlled URL would receive the secret.
+  // H3: validate apiUrl before any DB write, as defense in depth against SSRF.
+  // Central sends no shared secret to a registered apiUrl. The operator sign-in handoff sends a
+  // token there that only that instance accepts.
   if (!body.apiUrl || !isSafeTenantApiUrl(body.apiUrl)) {
     return c.json(
       { error: 'apiUrl must be a valid https:// URL with a public DNS hostname (no IPs, localhost, or .local)' },
@@ -124,11 +124,17 @@ tenantsRoutes.post('/register', guardCallerTenantBody(), async (c) => {
   // drop them on the next register and stop the cron polling them.
   const existingTenant = await db.select({ stateCoverage: schema.tenants.stateCoverage })
     .from(schema.tenants).where(eq(schema.tenants.tenantId, body.tenantId)).get()
-  let existingCoverage: string[] | null = null
-  if (existingTenant) {
-    try { existingCoverage = JSON.parse(existingTenant.stateCoverage) } catch { existingCoverage = null }
+  const existingCoverage = existingTenant ? storedCoverage(existingTenant.stateCoverage) : null
+  // Only known state codes (or the wildcard) are kept, since this joins the set of
+  // states central syncs for every instance. Anything else is ignored and the rest kept.
+  const sentCoverage = knownCoverage(body.stateCoverage)
+  const ignored = Array.isArray(body.stateCoverage)
+    ? body.stateCoverage.filter((s) => !isKnownCoverage(s)).length
+    : (body.stateCoverage == null ? 0 : 1)
+  if (ignored > 0) {
+    console.warn(`[register] tenant "${body.tenantId}": ignored ${ignored} stateCoverage entries that are not known state codes`)
   }
-  const mergedCoverage = JSON.stringify(mergeCoverage(existingCoverage, body.stateCoverage))
+  const mergedCoverage = JSON.stringify(mergeCoverage(knownCoverage(existingCoverage), sentCoverage))
 
   await db.insert(schema.tenants).values({
     tenantId:              body.tenantId,
@@ -149,10 +155,21 @@ tenantsRoutes.post('/register', guardCallerTenantBody(), async (c) => {
     },
   })
 
-  if (body.keywords && body.keywords.length > 0) {
+  if (Array.isArray(body.keywords) && body.keywords.length > 0) {
+    // Keep any keyword the instance has saved, whatever its wildcards, so an upgrade never stops
+    // one from matching. The instance caps keywords an admin adds. Only the list's size and a
+    // keyword's hard length bound are enforced here.
+    const sent = body.keywords.slice(0, MAX_KEYWORDS)
+    if (sent.length < body.keywords.length) {
+      console.warn(`[register] tenant "${body.tenantId}": dropped ${body.keywords.length - sent.length} keywords past the first ${MAX_KEYWORDS}`)
+    }
+    const usable = sent.filter((kw): kw is string => typeof kw === 'string' && kw.length <= MAX_REGISTERED_KEYWORD_LENGTH)
+    if (usable.length < sent.length) {
+      console.warn(`[register] tenant "${body.tenantId}": ignored ${sent.length - usable.length} keywords that are not text or are over ${MAX_REGISTERED_KEYWORD_LENGTH} characters`)
+    }
     await db.delete(schema.keywordRegistry)
       .where(eq(schema.keywordRegistry.tenantId, body.tenantId))
-    for (const kw of body.keywords) {
+    for (const kw of usable) {
       await db.insert(schema.keywordRegistry)
         .values({ tenantId: body.tenantId, keyword: kw })
         .onConflictDoNothing()
@@ -339,9 +356,7 @@ tenantsRoutes.post('/seed-session/:tenantId', async (c) => {
     const covRow = await db.select({ stateCoverage: schema.tenants.stateCoverage })
       .from(schema.tenants).where(eq(schema.tenants.tenantId, tenantId)).get()
     if (covRow) {
-      let cov: string[] | null = null
-      try { cov = JSON.parse(covRow.stateCoverage) } catch { cov = null }
-      const merged = JSON.stringify(mergeCoverage(cov, [sessRow.state]))
+      const merged = JSON.stringify(mergeCoverage(storedCoverage(covRow.stateCoverage), [sessRow.state]))
       if (merged !== covRow.stateCoverage) {
         await db.update(schema.tenants).set({ stateCoverage: merged })
           .where(eq(schema.tenants.tenantId, tenantId))
@@ -487,7 +502,7 @@ tenantsRoutes.post('/promote-bill/:tenantId/:billId', guardCallerTenantParam(), 
     })
 
   const queue = await ingestQueueForBill(billId, c.env, db)
-  await queue.send({ billId, forceAI: true, ...(interactive ? { interactive } : {}) })
+  await queue.send({ billId, forceAI: true, requester: tenantId, ...(interactive ? { interactive } : {}) })
 
   return c.json({ ok: true, tenantId, billId, matchType: 'manual' })
 })
@@ -529,7 +544,7 @@ tenantsRoutes.post('/promote-bills/:tenantId', guardCallerTenantParam(), async (
   for (const group of await groupByIngestQueue(billIds, c.env, db)) {
     for (let i = 0; i < group.billIds.length; i += 100) {
       await group.queue.sendBatch(
-        group.billIds.slice(i, i + 100).map(billId => ({ body: { billId, forceAI: true } }))
+        group.billIds.slice(i, i + 100).map(billId => ({ body: { billId, forceAI: true, requester: tenantId } satisfies BillMessage }))
       )
     }
   }
@@ -779,8 +794,7 @@ tenantsRoutes.get('/:tenantId/body-event-options', guardCallerTenantParam(), asy
 async function tenantCapabilities(db: Db, tenantId: string) {
   const tenant = await db.select({ stateCoverage: schema.tenants.stateCoverage }).from(schema.tenants)
     .where(eq(schema.tenants.tenantId, tenantId)).get()
-  let coverage: string[] = []
-  try { coverage = tenant ? JSON.parse(tenant.stateCoverage) as string[] : [] } catch { coverage = [] }
+  const coverage = tenant ? storedCoverage(tenant.stateCoverage) : []
   const owners = new Map((await listStateOwnership(db)).map(r => [r.state, r.provider]))
   return { owners, coverage, capabilities: coverageCapabilities(owners, coverage) }
 }
@@ -936,12 +950,7 @@ tenantsRoutes.post('/:tenantId/send-sample-email', async (c) => {
 
 type TenantRow = typeof schema.tenants.$inferSelect
 
-function parseCoverage(row: TenantRow): string[] {
-  try {
-    const parsed: unknown = JSON.parse(row.stateCoverage)
-    return Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === 'string') : []
-  } catch { return [] }
-}
+const parseCoverage = (row: TenantRow): string[] => storedCoverage(row.stateCoverage)
 
 /**
  * One stored bill to send or analyze: the newest bill with downloaded text in

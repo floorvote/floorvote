@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { env } from 'cloudflare:test'
 import { drizzle } from 'drizzle-orm/d1'
 import * as schema from '../../src/db/schema'
@@ -219,5 +219,70 @@ describe('POST /tenants/register — aiContextPersonalized', () => {
     })
     row = await tenantRow('flip')
     expect(row?.aiContextPersonalized).toBe(true)
+  })
+})
+
+// ── Keyword limits ─────────────────────────────────────────────────────────
+
+describe('POST /tenants/register — keyword limits', () => {
+  async function registryKeywords(tenantId: string) {
+    const db = drizzle(env.DB, { schema })
+    const rows = await db.select().from(schema.keywordRegistry).where(eq(schema.keywordRegistry.tenantId, tenantId)).all()
+    return rows.map(r => r.keyword).sort()
+  }
+
+  it('keeps a keyword over 60 characters or 3 wildcards, drops one over 200 characters, and logs the count', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const res = await register({
+      tenantId: 'kw-limits',
+      name: 'KW',
+      apiUrl: 'https://kw.example.com',
+      stateCoverage: ['NJ'],
+      keywords: ['election', 'a'.repeat(61), 'a*b*c*d*e', 'ballot*', 42, 'a'.repeat(200), 'b'.repeat(201)],
+    })
+    expect(res.status).toBe(200)
+    expect(await registryKeywords('kw-limits')).toEqual(['a'.repeat(200), 'a'.repeat(61), 'a*b*c*d*e', 'ballot*', 'election'].sort())
+    expect(warn.mock.calls.some(call => String(call[0]).includes('ignored 2 keywords'))).toBe(true)
+    warn.mockRestore()
+  })
+
+  it('keeps the first 500 keywords and logs how many were dropped', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const res = await register({
+      tenantId: 'kw-count',
+      name: 'KW',
+      apiUrl: 'https://kwc.example.com',
+      stateCoverage: ['NJ'],
+      keywords: Array.from({ length: 503 }, (_, i) => `kw${i}`),
+    })
+    expect(res.status).toBe(200)
+    const kept = await registryKeywords('kw-count')
+    expect(kept).toHaveLength(500)
+    expect(kept).toContain('kw499')
+    expect(kept).not.toContain('kw500')
+    expect(warn.mock.calls.some(call => String(call[0]).includes('dropped 3 keywords'))).toBe(true)
+    warn.mockRestore()
+  })
+
+  it('keeps an all-star match-all keyword, as the instance treats it', async () => {
+    const res = await register({ tenantId: 'kw-all', name: 'KW', apiUrl: 'https://kwa.example.com', stateCoverage: ['NJ'], keywords: ['****'] })
+    expect(res.status).toBe(200)
+    expect(await registryKeywords('kw-all')).toEqual(['****'])
+  })
+
+  it('matches a worst-case keyword within the cap promptly through central\'s import', async () => {
+    const { matchesKeywords } = await import('../../src/lib/keywords')
+    const start = performance.now()
+    matchesKeywords('a1 '.repeat(350_000) + 'abc', ['a*a*a*ab'])
+    expect(performance.now() - start).toBeLessThan(2000)
+  })
+
+  it('matches a keyword well over the cap promptly through central\'s import', async () => {
+    const { matchesKeywords } = await import('../../src/lib/keywords')
+    // 200 characters, 10 wildcards. Every piece is in the text, but the last never ends at a boundary.
+    const kw = Array.from({ length: 10 }, () => 'a'.repeat(17)).join('*') + '*' + 'a'.repeat(20)
+    const start = performance.now()
+    expect(matchesKeywords(('a'.repeat(40) + '1 ').repeat(24_000) + 'abc', [kw])).toBe(false)
+    expect(performance.now() - start).toBeLessThan(2000)
   })
 })

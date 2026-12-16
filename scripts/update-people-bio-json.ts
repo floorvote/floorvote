@@ -21,6 +21,7 @@ import { writeFileSync, unlinkSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
+import { buildBioUpdates, peopleId } from './lib/build-people-bio-statements'
 
 const __filename = fileURLToPath(import.meta.url)
 const REPO_ROOT = join(dirname(__filename), '..')
@@ -132,24 +133,18 @@ async function main() {
 
   // ── 3. Verify people_ids exist in DB ───────────────────────────────────────
 
-  const ids = people.map((p: any) => p.people_id).filter(Boolean)
+  const ids = people.map((p: any) => peopleId(p?.people_id)).filter((id): id is number => id !== null)
   console.log(`  people_ids in response: ${ids.length} (sample: ${ids.slice(0, 5).join(', ')})`)
 
   // ── 4. Build UPDATE statements ─────────────────────────────────────────────
 
   console.log('Building UPDATE statements...')
 
-  const updates: string[] = []
-  let skipped = 0
+  // people_id goes into SQL unquoted, so a record whose people_id is not a plain
+  // integer is skipped and none of its text is used.
+  const { statements: updates, skipped } = buildBioUpdates(people)
 
-  for (const p of people) {
-    const { people_id, bio } = p
-    if (!people_id) { skipped++; continue }
-    const bioJson = esc(JSON.stringify(bio ?? null))
-    updates.push(`UPDATE people SET bio_json = ${bioJson} WHERE people_id = ${people_id};`)
-  }
-
-  if (skipped > 0) console.log(`  Skipped ${skipped} entries with no people_id.`)
+  if (skipped > 0) console.log(`  Skipped ${skipped} entries with no valid integer people_id.`)
   console.log(`  ${updates.length} UPDATE statements to run.`)
 
   // ── 5. Safety check ────────────────────────────────────────────────────────

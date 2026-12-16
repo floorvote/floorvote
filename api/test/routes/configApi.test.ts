@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { SELF } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
-import { clearDb, seedUser, seedSession } from '../helpers'
+import { clearDb, seedUser, seedSession, stubFetch } from '../helpers'
 import { getDb } from '../../src/db/client'
 import { env } from 'cloudflare:test'
 import { associationConfig, customFieldDefinitions } from '../../src/db/schema'
@@ -453,6 +453,28 @@ describe('GET /config/sessions', () => {
     expect(res.status).toBe(200)
     const body = await res.json() as { sessions: unknown[] }
     expect(body.sessions).toEqual([])
+  })
+})
+
+describe('GET /config/sessions: the state goes into central\'s query as one value', () => {
+  let cookie: string
+
+  beforeEach(async () => {
+    await clearDb()
+    cookie = `session=${await seedSession(await seedUser({ role: 'member' }))}`
+  })
+
+  it('encodes a state that carries query syntax, so central sees no extra parameter', async () => {
+    const urls: string[] = []
+    stubFetch((url) => { urls.push(url); return new Response(JSON.stringify({ sessions: [] }), { status: 200 }) })
+    const state = 'NJ&view=1#frag ../x'
+    const res = await SELF.fetch(`http://localhost/api/config/sessions?state=${encodeURIComponent(state)}`, { headers: { Cookie: cookie } })
+    expect(res.status).toBe(200)
+    const central = urls.map(u => new URL(u)).filter(u => u.pathname === '/api/bills/sessions')
+    expect(central).toHaveLength(1)
+    expect([...central[0].searchParams.keys()]).toEqual(['state'])
+    expect(central[0].searchParams.get('state')).toBe(state)
+    expect(central[0].hash).toBe('')
   })
 })
 

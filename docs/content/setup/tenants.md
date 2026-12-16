@@ -164,7 +164,7 @@ Several configuration mistakes fail silently (the site loads, but bills never ar
 | **AI analysis** | Runs one stored bill through your AI Gateway without saving (off by default by hand; on in `new-instance.sh`). |
 | **Email** | Sends a sample digest to the first address in `ALERT_EMAILS` (or `--to <email>`), never to team members. |
 
-Run `./scripts/verify-instance.sh --help` for override flags (`--central-url`, `--admin-secret`, `--expect-build`, etc.).
+Run `./scripts/verify-instance.sh --help` for override flags (`--central-url`, `--expect-build`, etc.). Central's `ADMIN_SECRET` comes from `central/.dev.vars`, the environment, or a hidden prompt. `--admin-secret` takes the path of a file holding it, or `-` to read it from stdin, so the secret never appears on a command line.
 
 ## The optional setup report
 

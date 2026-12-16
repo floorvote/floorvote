@@ -120,6 +120,32 @@ describe('runSync → runFullPass', () => {
     expect(bill1?.lastAction).toBe('introduced')
   })
 
+  it('syncs for a good instance while others hold stored coverage that is not a list', async () => {
+    const db = drizzle(env.DB, { schema })
+    await db.insert(sessions).values({
+      sessionId: 9001, state: 'DC', stateId: 51, yearStart: 2025, yearEnd: 2026, sessionTitle: 'Test', sessionName: 'Test',
+      fullSyncHoursEt: JSON.stringify([getCurrentEtHour()]), rawSyncHoursEt: JSON.stringify([]),
+    })
+    await db.insert(tenants).values([
+      { tenantId: 'good-t', name: 'Good', stateCoverage: JSON.stringify(['DC']), active: true },
+      { tenantId: 'bad-obj', name: 'Bad', stateCoverage: '{}', active: true },
+      { tenantId: 'bad-null', name: 'Bad', stateCoverage: 'null', active: true },
+      { tenantId: 'bad-num', name: 'Bad', stateCoverage: '5', active: true },
+    ])
+    await db.insert(keywordRegistry).values({ tenantId: 'good-t', keyword: 'voter' })
+    vi.mocked(legiscan.getMasterListBySession).mockResolvedValue([
+      { bill_id: 1, number: 'B26-0001', change_hash: 'h1', title: 'Voter ID Act', description: 'x', status: 1,
+        status_date: '2025-01-01', last_action: 'introduced', last_action_date: '2025-01-01', url: 'https://example.com/1' },
+    ] as any)
+    const sendBatch = vi.fn().mockResolvedValue(undefined)
+    const mockEnv = { ...(env as any), INGESTOR_QUEUE: { sendBatch, send: vi.fn() } }
+
+    await expect(runSync(mockEnv, db)).resolves.not.toThrow()
+
+    const links = await db.select().from(billTenants).all()
+    expect(links.map(l => [l.billId, l.tenantId, l.matchType])).toEqual([[1, 'good-t', 'keyword']])
+  })
+
   it('preserves matchType=manual across keyword re-evaluation', async () => {
     const db = drizzle(env.DB, { schema })
     const etHour = getCurrentEtHour()

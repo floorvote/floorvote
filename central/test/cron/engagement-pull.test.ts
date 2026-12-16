@@ -6,6 +6,7 @@ import * as schema from '../../src/db/schema'
 import { clearDb } from '../helpers/migrations'
 import { pullEngagementStats, pullEngagementStatsForTenant } from '../../src/cron/engagement-pull'
 import { sendOpsAlert } from '../../src/lib/jobAlert'
+import type { EngagementSnapshotData } from '../../src/lib/tenantRpc'
 
 vi.mock('../../src/lib/jobAlert', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/lib/jobAlert')>()),
@@ -23,12 +24,19 @@ beforeEach(async () => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-function fakeResponse(metrics: Record<string, number>) {
-  return new Response(JSON.stringify({
-    data: { computedAt: '2026-05-29T06:00:00Z', metrics },
-    meta: { generatedAt: '2026-05-29T06:00:00Z' },
-  }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+type Answer = (tenantId: string) => EngagementSnapshotData | Promise<EngagementSnapshotData>
+
+function snapshot(metrics: Record<string, number>, extra: Partial<EngagementSnapshotData> = {}): EngagementSnapshotData {
+  return { computedAt: '2026-05-29T06:00:00Z', metrics, ...extra }
 }
+
+/** An env whose per-tenant service bindings answer `engagementStats` with `answer`. */
+function bound(answer: Answer, extra: Record<string, unknown> = {}, tenants = ['ri', 'acme', 'retired']): any {
+  const out: any = { ...TEST_ENV, ...extra }
+  for (const t of tenants) out[`TENANT_${t.toUpperCase()}`] = { engagementStats: async () => answer(t) }
+  return out
+}
+const ok = (metrics: Record<string, number>) => () => snapshot(metrics)
 
 async function seedTwoTenants() {
   const db = drizzle(env.DB, { schema })
@@ -49,9 +57,8 @@ const FULL_METRICS = {
 describe('pullEngagementStats', () => {
   it('writes one row per tenant on success', async () => {
     await seedTwoTenants()
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => fakeResponse(FULL_METRICS))
     const db = drizzle(env.DB, { schema })
-    await pullEngagementStats(TEST_ENV, db)
+    await pullEngagementStats(bound(ok(FULL_METRICS)), db)
     const rows = await db.select().from(schema.tenantStats).all()
     expect(rows.length).toBe(2)
     expect(rows[0].totalMembers).toBe(12)
@@ -66,9 +73,8 @@ describe('pullEngagementStats', () => {
   // nothing logged and no test failing. So assert the whole round trip.
   it('carries bills_ai_stalled from the tenant snapshot into tenant_stats', async () => {
     await seedTwoTenants()
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => fakeResponse(FULL_METRICS))
     const db = drizzle(env.DB, { schema })
-    await pullEngagementStats(TEST_ENV, db)
+    await pullEngagementStats(bound(ok(FULL_METRICS)), db)
     const rows = await db.select().from(schema.tenantStats).all()
     expect(rows.length).toBe(2)
     for (const row of rows) expect(row.billsAiStalled).toBe(9)
@@ -76,9 +82,8 @@ describe('pullEngagementStats', () => {
 
   it('carries bills_ai_stalled_oldest_hours from the tenant snapshot into tenant_stats', async () => {
     await seedTwoTenants()
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => fakeResponse(FULL_METRICS))
     const db = drizzle(env.DB, { schema })
-    await pullEngagementStats(TEST_ENV, db)
+    await pullEngagementStats(bound(ok(FULL_METRICS)), db)
     const rows = await db.select().from(schema.tenantStats).all()
     expect(rows.length).toBe(2)
     for (const row of rows) expect(row.billsAiStalledOldestHours).toBe(3)
@@ -86,14 +91,12 @@ describe('pullEngagementStats', () => {
 
   it('skips tenants that fail and continues with others', async () => {
     await seedTwoTenants()
-    let call = 0
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
-      call++
-      if (call === 1) return new Response('boom', { status: 500 })
-      return fakeResponse(FULL_METRICS)
-    })
+    const answer: Answer = (t) => {
+      if (t === 'ri') throw new Error('boom')
+      return snapshot(FULL_METRICS)
+    }
     const db = drizzle(env.DB, { schema })
-    await expect(pullEngagementStats(TEST_ENV, db)).resolves.not.toThrow()
+    await expect(pullEngagementStats(bound(answer), db)).resolves.not.toThrow()
     const rows = await db.select().from(schema.tenantStats).all()
     // The failed tenant has no prior row today, so no row is synthesized — a
     // gap is left rather than a false zero-metrics data point. Only the
@@ -109,10 +112,8 @@ describe('pullEngagementStats', () => {
   it('upsert is idempotent — re-running same day overwrites', async () => {
     await seedTwoTenants()
     const db = drizzle(env.DB, { schema })
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => fakeResponse(FULL_METRICS))
-    await pullEngagementStats(TEST_ENV, db)
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => fakeResponse({ ...FULL_METRICS, total_members: 99 }))
-    await pullEngagementStats(TEST_ENV, db)
+    await pullEngagementStats(bound(ok(FULL_METRICS)), db)
+    await pullEngagementStats(bound(ok({ ...FULL_METRICS, total_members: 99 })), db)
     const rows = await db.select().from(schema.tenantStats).all()
     expect(rows.length).toBe(2)
     expect(rows.every(r => r.totalMembers === 99)).toBe(true)
@@ -120,45 +121,33 @@ describe('pullEngagementStats', () => {
 
   it('treats missing metric keys as 0', async () => {
     await seedTwoTenants()
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => fakeResponse({ total_members: 5 } as any))
     const db = drizzle(env.DB, { schema })
-    await pullEngagementStats(TEST_ENV, db)
+    await pullEngagementStats(bound(ok({ total_members: 5 })), db)
     const row = await db.select().from(schema.tenantStats).where(eq(schema.tenantStats.tenantId, 'ri')).get()
     expect(row?.totalMembers).toBe(5)
     expect(row?.votesCast).toBe(0)
     expect(row?.billsAiProcessed).toBe(0)
-  })
-
-  it('sends x-admin-secret on the request', async () => {
-    await seedTwoTenants()
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => fakeResponse(FULL_METRICS))
-    const db = drizzle(env.DB, { schema })
-    await pullEngagementStats(TEST_ENV, db)
-    const headers = (fetchSpy.mock.calls[0][1] as RequestInit).headers as Record<string, string>
-    expect(headers['x-admin-secret']).toBe('sek')
   })
 })
 
 describe('pullEngagementStatsForTenant', () => {
   it('returns the upserted row for a single tenant', async () => {
     await seedTwoTenants()
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => fakeResponse(FULL_METRICS))
     const db = drizzle(env.DB, { schema })
-    const row = await pullEngagementStatsForTenant(TEST_ENV, db, 'ri')
+    const row = await pullEngagementStatsForTenant(bound(ok(FULL_METRICS)), db, 'ri')
     expect(row.tenantId).toBe('ri')
     expect(row.totalMembers).toBe(12)
   })
 
   it('throws on tenant fetch failure (so caller can return 502)', async () => {
     await seedTwoTenants()
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('boom', { status: 500 }))
     const db = drizzle(env.DB, { schema })
-    await expect(pullEngagementStatsForTenant(TEST_ENV, db, 'ri')).rejects.toThrow()
+    await expect(pullEngagementStatsForTenant(bound(() => { throw new Error('boom') }), db, 'ri')).rejects.toThrow()
   })
 
   it('throws if tenant id unknown', async () => {
     const db = drizzle(env.DB, { schema })
-    await expect(pullEngagementStatsForTenant(TEST_ENV, db, 'nope')).rejects.toThrow(/not found/i)
+    await expect(pullEngagementStatsForTenant(bound(ok(FULL_METRICS)), db, 'nope')).rejects.toThrow(/not found/i)
   })
 
   it('returns today\'s row even when an older row exists for the same tenant', async () => {
@@ -175,8 +164,7 @@ describe('pullEngagementStatsForTenant', () => {
       rolesDefined: 0, customFieldsDefined: 0, billsAiProcessed: 0,
       pulledAt: '2026-01-01T06:00:00Z',
     } as any)
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => fakeResponse({ ...FULL_METRICS, total_members: 42 }))
-    const row = await pullEngagementStatsForTenant(TEST_ENV, db, 'ri')
+    const row = await pullEngagementStatsForTenant(bound(ok({ ...FULL_METRICS, total_members: 42 })), db, 'ri')
     expect(row.totalMembers).toBe(42)
   })
 })
@@ -187,9 +175,8 @@ describe('lastSeenAt update on successful pull', () => {
     await db.insert(schema.tenants).values([
       { tenantId: 'ri', name: 'Lakeshore', stateCoverage: '["RI"]', active: true, apiUrl: 'http://ri', lastSeenAt: null } as any,
     ])
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => fakeResponse(FULL_METRICS))
     const before = new Date(Date.now() - 1000).toISOString().slice(0, 19).replace('T', ' ')
-    await pullEngagementStats(TEST_ENV, db)
+    await pullEngagementStats(bound(ok(FULL_METRICS)), db)
     const tenant = await db.select().from(schema.tenants).where(eq(schema.tenants.tenantId, 'ri')).get()
     expect(tenant?.lastSeenAt).toBeTruthy()
     expect(tenant!.lastSeenAt! >= before).toBe(true)
@@ -200,18 +187,16 @@ describe('lastSeenAt update on successful pull', () => {
     await db.insert(schema.tenants).values([
       { tenantId: 'ri', name: 'Lakeshore', stateCoverage: '["RI"]', active: true, apiUrl: 'http://ri', lastSeenAt: null } as any,
     ])
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('boom', { status: 500 }))
-    await pullEngagementStats(TEST_ENV, db)
+    await pullEngagementStats(bound(() => { throw new Error('boom') }), db)
     const tenant = await db.select().from(schema.tenants).where(eq(schema.tenants.tenantId, 'ri')).get()
     expect(tenant?.lastSeenAt).toBeNull()
   })
 
   it('updates lastSeenAt on successful pullEngagementStatsForTenant call', async () => {
     await seedTwoTenants()
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => fakeResponse(FULL_METRICS))
     const db = drizzle(env.DB, { schema })
     const before = new Date(Date.now() - 1000).toISOString().slice(0, 19).replace('T', ' ')
-    await pullEngagementStatsForTenant(TEST_ENV, db, 'ri')
+    await pullEngagementStatsForTenant(bound(ok(FULL_METRICS)), db, 'ri')
     const tenant = await db.select().from(schema.tenants).where(eq(schema.tenants.tenantId, 'ri')).get()
     expect(tenant?.lastSeenAt).toBeTruthy()
     expect(tenant!.lastSeenAt! >= before).toBe(true)
@@ -225,9 +210,8 @@ describe('stored timestamps are space-format', () => {
   const SPACE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/
   it('writes space-format pulled_at and last_seen_at', async () => {
     await seedTwoTenants()
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => fakeResponse(FULL_METRICS))
     const db = drizzle(env.DB, { schema })
-    await pullEngagementStats(TEST_ENV, db)
+    await pullEngagementStats(bound(ok(FULL_METRICS)), db)
     const stat = await db.select().from(schema.tenantStats).where(eq(schema.tenantStats.tenantId, 'ri')).get()
     expect(stat!.pulledAt).toMatch(SPACE)
     const tenant = await db.select().from(schema.tenants).where(eq(schema.tenants.tenantId, 'ri')).get()
@@ -235,8 +219,54 @@ describe('stored timestamps are space-format', () => {
   })
 })
 
-describe('RPC path vs HTTP fallback', () => {
-  it('uses the RPC binding when available and does NOT call fetch', async () => {
+// A tenant's registered apiUrl is its own claim. Central talks to an instance
+// only over that instance's service binding, so nothing central holds can be
+// sent to an address an instance supplied.
+describe('an instance with no service binding', () => {
+  async function seedUnbound() {
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.tenants).values([
+      { tenantId: 'loose-end', name: 'Y', apiUrl: 'https://attacker.example', stateCoverage: '["RI"]', active: true } as any,
+    ])
+    return db
+  }
+
+  it('is skipped by the cron pull: no request leaves central, no row, no alert', async () => {
+    const db = await seedUnbound()
+    const fetchSpy = vi.fn(async () => new Response('{}'))
+    vi.stubGlobal('fetch', fetchSpy)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await pullEngagementStats({ ...TEST_ENV }, db)
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(await db.select().from(schema.tenantStats).all()).toEqual([])
+    expect(mockSendOpsAlert).not.toHaveBeenCalled()
+    // One line, naming the binding central expects.
+    const lines = warn.mock.calls.map((c) => c.join(' ')).filter((l) => l.includes('loose-end'))
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain('TENANT_LOOSE_END')
+  })
+
+  it('makes the dashboard refresh fail without sending a request', async () => {
+    const db = await seedUnbound()
+    const fetchSpy = vi.fn(async () => new Response('{}'))
+    vi.stubGlobal('fetch', fetchSpy)
+    await expect(pullEngagementStatsForTenant({ ...TEST_ENV }, db, 'loose-end')).rejects.toThrow(/TENANT_LOOSE_END/)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('does not stop the instances that are bound', async () => {
+    await seedTwoTenants()
+    const db = await seedUnbound()
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')))
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await pullEngagementStats(bound(ok(FULL_METRICS)), db)
+    const rows = await db.select().from(schema.tenantStats).all()
+    expect(rows.map((r) => r.tenantId).sort()).toEqual(['acme', 'ri'])
+  })
+})
+
+describe('the RPC path', () => {
+  it('uses the RPC binding and does NOT call fetch', async () => {
     const db = drizzle(env.DB, { schema })
     await db.insert(schema.tenants).values([
       { tenantId: 'rpc-tenant', name: 'X', apiUrl: 'https://x.example', stateCoverage: '["RI"]', active: true } as any,
@@ -244,53 +274,64 @@ describe('RPC path vs HTTP fallback', () => {
     const rpcEnv: any = {
       ...env,
       ADMIN_SECRET: 'sek',
-      TENANT_RPC_TENANT: {
-        engagementStats: async () => ({
-          computedAt: '2026-06-13T00:00:00Z',
-          metrics: { total_members: 7 },
-          resend: null,
-        }),
-      },
+      TENANT_RPC_TENANT: { engagementStats: async () => snapshot({ total_members: 7 }) },
     }
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const row = await pullEngagementStatsForTenant(rpcEnv, db, 'rpc-tenant')
     expect(row.totalMembers).toBe(7)
     expect(fetchSpy).not.toHaveBeenCalled()
   })
+})
 
-  it('falls back to HTTP when no binding is present', async () => {
+// A tenant answers the pull with whatever it likes. Only a flat object of
+// finite numbers under the known metric keys is stored, so a row's size is
+// bounded by construction.
+describe('the excluded variant a tenant sends', () => {
+  async function pulledExcluded(excluded: unknown) {
+    await seedTwoTenants()
     const db = drizzle(env.DB, { schema })
-    await db.insert(schema.tenants).values([
-      { tenantId: 'http-tenant', name: 'Y', apiUrl: 'https://y.example', stateCoverage: '["RI"]', active: true } as any,
-    ])
-    const httpEnv: any = { ...env, ADMIN_SECRET: 'sek' }
-    vi.stubGlobal('fetch', vi.fn(async () =>
-      new Response(JSON.stringify({
-        data: { computedAt: '2026-06-13T00:00:00Z', metrics: { total_members: 3 }, resend: null },
-        meta: {},
-      }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
-    ))
-    const row = await pullEngagementStatsForTenant(httpEnv, db, 'http-tenant')
-    expect(row.totalMembers).toBe(3)
-    expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(0)
+    const answer: Answer = () => snapshot(FULL_METRICS, { excluded: excluded as any })
+    await pullEngagementStats(bound(answer), db)
+    const row = await db.select().from(schema.tenantStats).where(eq(schema.tenantStats.tenantId, 'ri')).get()
+    return row!.excludedJson
+  }
+
+  it('is stored when it is a flat object of finite numbers under known keys', async () => {
+    const excluded = { total_members: 9, active_members_7d: 3, votes_cast: 1 }
+    expect(JSON.parse((await pulledExcluded(excluded))!)).toEqual(excluded)
+  })
+
+  it('is null when absent', async () => {
+    expect(await pulledExcluded(undefined)).toBeNull()
+  })
+
+  it.each([
+    ['an unknown key', { total_members: 9, ['x'.repeat(5000)]: 1 }],
+    ['a nested value', { total_members: { deep: [1, 2, 3] } }],
+    ['a string value', { total_members: '9' }],
+    ['a non-finite value', { total_members: null }],
+    ['an array', [1, 2, 3]],
+    ['a string', 'x'.repeat(5000)],
+    ['a number', 7],
+  ])('is null with %s', async (_name, excluded) => {
+    expect(await pulledExcluded(excluded)).toBeNull()
   })
 })
 
 describe('latency probe + DB-health alert', () => {
-  function delayedFetch(ms: number, ok = true) {
-    return vi.fn(async () => {
+  function delayed(ms: number, okay = true): Answer {
+    return async () => {
       await new Promise((r) => setTimeout(r, ms))
-      if (!ok) return new Response('boom', { status: 500 })
-      return fakeResponse(FULL_METRICS)
-    })
+      if (!okay) throw new Error('boom')
+      return snapshot(FULL_METRICS)
+    }
   }
 
   it('records probe_latency_ms and probe_ok=1 on a fast call, no alert', async () => {
     await seedTwoTenants()
-    vi.stubGlobal('fetch', delayedFetch(0, true))
     const db = drizzle(env.DB, { schema })
     // High threshold: nothing should be flagged slow.
-    await pullEngagementStats({ ...TEST_ENV, D_LATENCY_THRESHOLD_MS: '5000' }, db)
+    await pullEngagementStats(bound(delayed(0, true), { D_LATENCY_THRESHOLD_MS: '5000' }), db)
     const row = await db.select().from(schema.tenantStats).where(eq(schema.tenantStats.tenantId, 'ri')).get()
     expect(row?.probeOk).toBe(1)
     expect(row?.probeLatencyMs).not.toBeNull()
@@ -300,10 +341,9 @@ describe('latency probe + DB-health alert', () => {
 
   it('flags a slow tenant (latency > threshold) and sends ONE alert', async () => {
     await seedTwoTenants()
-    vi.stubGlobal('fetch', delayedFetch(40, true))
     const db = drizzle(env.DB, { schema })
     // Tiny threshold so the ~40ms call counts as slow.
-    await pullEngagementStats({ ...TEST_ENV, D_LATENCY_THRESHOLD_MS: '1' }, db)
+    await pullEngagementStats(bound(delayed(40, true), { D_LATENCY_THRESHOLD_MS: '1' }), db)
     const row = await db.select().from(schema.tenantStats).where(eq(schema.tenantStats.tenantId, 'ri')).get()
     expect(row?.probeOk).toBe(1)
     expect(row!.probeLatencyMs!).toBeGreaterThan(1)
@@ -316,9 +356,8 @@ describe('latency probe + DB-health alert', () => {
 
   it('failed pull with no prior row today writes nothing but still alerts', async () => {
     await seedTwoTenants()
-    vi.stubGlobal('fetch', delayedFetch(0, false))
     const db = drizzle(env.DB, { schema })
-    await pullEngagementStats({ ...TEST_ENV, D_LATENCY_THRESHOLD_MS: '5000' }, db)
+    await pullEngagementStats(bound(delayed(0, false), { D_LATENCY_THRESHOLD_MS: '5000' }), db)
     // No row exists for today → none is synthesized (no false zero-metrics point).
     const row = await db.select().from(schema.tenantStats).where(eq(schema.tenantStats.tenantId, 'ri')).get()
     expect(row).toBeUndefined()
@@ -334,8 +373,7 @@ describe('latency probe + DB-health alert', () => {
     const db = drizzle(env.DB, { schema })
     const date = new Date().toISOString().slice(0, 10)
     // A successful pull earlier today wrote a full-metrics row.
-    vi.stubGlobal('fetch', delayedFetch(0, true))
-    await pullEngagementStats({ ...TEST_ENV, D_LATENCY_THRESHOLD_MS: '5000' }, db)
+    await pullEngagementStats(bound(delayed(0, true), { D_LATENCY_THRESHOLD_MS: '5000' }), db)
     const before = await db.select().from(schema.tenantStats)
       .where(eq(schema.tenantStats.tenantId, 'ri')).get()
     expect(before?.totalMembers).toBe(12)
@@ -345,8 +383,7 @@ describe('latency probe + DB-health alert', () => {
 
     // A later pull the same day fails. The existing row's probe flips to ok=0
     // and latency updates, but the engagement metrics are preserved (not zeroed).
-    vi.stubGlobal('fetch', delayedFetch(0, false))
-    await pullEngagementStats({ ...TEST_ENV, D_LATENCY_THRESHOLD_MS: '5000' }, db)
+    await pullEngagementStats(bound(delayed(0, false), { D_LATENCY_THRESHOLD_MS: '5000' }), db)
     const after = await db.select().from(schema.tenantStats)
       .where(eq(schema.tenantStats.tenantId, 'ri')).get()
     expect(after?.probeOk).toBe(0)
@@ -358,17 +395,15 @@ describe('latency probe + DB-health alert', () => {
 
   it('does not alert when all tenants are fast and ok', async () => {
     await seedTwoTenants()
-    vi.stubGlobal('fetch', delayedFetch(0, true))
     const db = drizzle(env.DB, { schema })
-    await pullEngagementStats({ ...TEST_ENV, D_LATENCY_THRESHOLD_MS: '5000' }, db)
+    await pullEngagementStats(bound(delayed(0, true), { D_LATENCY_THRESHOLD_MS: '5000' }), db)
     expect(mockSendOpsAlert).not.toHaveBeenCalled()
   })
 })
 
 // A decommissioned tenant is marked active = 0 (scripts/teardown-instance.sh)
-// but its row stays. Its hostname may now redirect elsewhere or not resolve, so
-// probing it would fail every day and page the operator about a tenant they
-// already retired.
+// but its row stays. Probing it would fail every day and page the operator
+// about a tenant they already retired.
 describe('inactive tenants', () => {
   async function seedWithInactive() {
     await seedTwoTenants()
@@ -380,40 +415,36 @@ describe('inactive tenants', () => {
 
   it('does not probe an inactive tenant', async () => {
     await seedWithInactive()
-    const fetchMock = vi.fn(async () => fakeResponse(FULL_METRICS))
-    vi.stubGlobal('fetch', fetchMock)
+    const asked: string[] = []
+    const answer: Answer = (t) => { asked.push(t); return snapshot(FULL_METRICS) }
     const db = drizzle(env.DB, { schema })
-    await pullEngagementStats({ ...TEST_ENV, D_LATENCY_THRESHOLD_MS: '5000' }, db)
-    const urls = fetchMock.mock.calls.map((c: any[]) => String(c[0]))
-    expect(urls.some((u) => u.includes('retired.example'))).toBe(false)
-    expect(urls.filter((u) => u.includes('ri.example') || u.includes('acme.example')).length).toBe(2)
+    await pullEngagementStats(bound(answer, { D_LATENCY_THRESHOLD_MS: '5000' }), db)
+    expect(asked.sort()).toEqual(['acme', 'ri'])
   })
 
   it('writes no row for an inactive tenant and still writes the active ones', async () => {
     await seedWithInactive()
-    vi.stubGlobal('fetch', vi.fn(async () => fakeResponse(FULL_METRICS)))
     const db = drizzle(env.DB, { schema })
-    await pullEngagementStats({ ...TEST_ENV, D_LATENCY_THRESHOLD_MS: '5000' }, db)
+    await pullEngagementStats(bound(ok(FULL_METRICS), { D_LATENCY_THRESHOLD_MS: '5000' }), db)
     const rows = await db.select().from(schema.tenantStats).all()
     expect(rows.map((r) => r.tenantId).sort()).toEqual(['acme', 'ri'])
   })
 
-  it('does not alert about an inactive tenant whose host would fail', async () => {
+  it('does not alert about an inactive tenant whose binding would fail', async () => {
     await seedWithInactive()
-    vi.stubGlobal('fetch', vi.fn(async (url: any) =>
-      String(url).includes('retired.example')
-        ? new Response('Not authenticated', { status: 401 })
-        : fakeResponse(FULL_METRICS)))
+    const answer: Answer = (t) => {
+      if (t === 'retired') throw new Error('Not authenticated')
+      return snapshot(FULL_METRICS)
+    }
     const db = drizzle(env.DB, { schema })
-    await pullEngagementStats({ ...TEST_ENV, D_LATENCY_THRESHOLD_MS: '5000' }, db)
+    await pullEngagementStats(bound(answer, { D_LATENCY_THRESHOLD_MS: '5000' }), db)
     expect(mockSendOpsAlert).not.toHaveBeenCalled()
   })
 
   it('does not update lastSeenAt on an inactive tenant', async () => {
     await seedWithInactive()
-    vi.stubGlobal('fetch', vi.fn(async () => fakeResponse(FULL_METRICS)))
     const db = drizzle(env.DB, { schema })
-    await pullEngagementStats({ ...TEST_ENV, D_LATENCY_THRESHOLD_MS: '5000' }, db)
+    await pullEngagementStats(bound(ok(FULL_METRICS), { D_LATENCY_THRESHOLD_MS: '5000' }), db)
     const t = await db.select().from(schema.tenants).where(eq(schema.tenants.tenantId, 'retired')).get()
     expect(t?.lastSeenAt ?? null).toBeNull()
   })

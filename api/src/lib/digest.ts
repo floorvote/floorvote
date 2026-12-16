@@ -42,7 +42,7 @@ export async function runDigest(
       id: users.id, email: users.email, role: users.role, matchesEnabled: users.emailDigestMatchesEnabled, priorityEnabled: users.emailDigestEnabled,
       weeklyDay: users.emailDigestWeeklyDay,
     }).from(users)
-    .where(exists(db.select({ id: userSessions.id }).from(userSessions).where(eq(userSessions.userId, users.id))))
+    .where(and(activeUser, exists(db.select({ id: userSessions.id }).from(userSessions).where(eq(userSessions.userId, users.id)))))
     .all()
 
   // The daily digest goes every run, and today's weekday's weekly one with it. A send-now run sends every weekday's.

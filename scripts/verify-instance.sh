@@ -25,7 +25,7 @@
 # Configuration comes from the same places new-instance.sh reads, so a deployment
 # with its own RESOURCE_PREFIX, domain, and central needs no flags:
 #   scripts/.env.ops      RESOURCE_PREFIX, ACCOUNT_SUBDOMAIN, CENTRAL_URL, APP_DOMAINS, ...
-#   central/.dev.vars     ADMIN_SECRET (or --admin-secret, or a prompt)
+#   central/.dev.vars     ADMIN_SECRET (or the environment, --admin-secret <file or ->, or a prompt)
 #   api/wrangler.toml     the instance's own APP_URL and ALERT_EMAILS
 # The instance's workers.dev URL is used when its custom domain isn't verified yet.
 
@@ -41,7 +41,8 @@ CALLER_ADMIN_SECRET="${ADMIN_SECRET:-}"
 [[ -n "$CALLER_ADMIN_SECRET" ]] && export ADMIN_SECRET="$CALLER_ADMIN_SECRET"
 
 # Prompt for the secret only when nothing supplied it and there is a terminal;
-# new-instance.sh exports it, and a flag also works.
+# new-instance.sh exports it. The secret is never a command-line value: the flag
+# takes a file path or - for stdin.
 wants_help=0
 has_secret_flag=0
 for arg in "$@"; do

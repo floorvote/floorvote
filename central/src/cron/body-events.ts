@@ -8,6 +8,7 @@ import { syncBodyEvents, type BodyEventSyncReport } from '../lib/bodyEvents'
 import { forgetWarmStreaks, warmEnded, warmFailed, type SyncJob } from './passAlerts'
 import type { Provider } from '../providers'
 import type { Env, Db } from '../types'
+import { storedCoverage } from '../lib/coverage'
 
 /** What warming a state's cache came to (Provider.warmBodyEvents): whether the cache is now ready, or why the pass failed. */
 export type BodyEventWarmReport =
@@ -96,7 +97,7 @@ export async function runBodyEventSync(provider: Provider, env: Env, db: Db): Pr
 async function coveredBy(db: Db): Promise<(state: string) => boolean> {
   const coverage = (await db.select({ stateCoverage: tenants.stateCoverage }).from(tenants).where(eq(tenants.active, true)).all())
     .map(t => {
-      try { return JSON.parse(t.stateCoverage) as string[] } catch { return [] }
+      return storedCoverage(t.stateCoverage)
     })
   return state => coverage.some(cov => cov.includes('*') || cov.includes(state))
 }

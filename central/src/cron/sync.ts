@@ -15,6 +15,7 @@ import { queueCalendarRechecks } from '../lib/billCalendar'
 import { fetchRequestCutoff, refreshRequestedBills } from '../lib/fetchRequests'
 import { errorMessage, finishPass, sendRecoveries, streakAlerts, throwAll, type Recovery, type SessionFailure } from './passAlerts'
 import { errorText } from '../../../shared/errorText'
+import { storedCoverage } from '../lib/coverage'
 
 const BATCH = 80
 const FLUSH_BATCH = 500
@@ -128,9 +129,7 @@ export async function loadTrackedStates(
   activeTenants: { stateCoverage: string }[],
 ): Promise<Set<string>> {
   const trackedStates = new Set<string>()
-  const hasWildcard = activeTenants.some(t => {
-    try { return (JSON.parse(t.stateCoverage) as string[]).includes('*') } catch { return false }
-  })
+  const hasWildcard = activeTenants.some(t => storedCoverage(t.stateCoverage).includes('*'))
 
   if (hasWildcard) {
     // Wildcard: trackedStates = exactly the states that have sessions in central DB.
@@ -139,9 +138,7 @@ export async function loadTrackedStates(
     for (const { state } of knownStates) trackedStates.add(state)
   } else {
     for (const t of activeTenants) {
-      let coverage: string[]
-      try { coverage = JSON.parse(t.stateCoverage) } catch { continue }
-      for (const s of coverage) trackedStates.add(s)
+      for (const s of storedCoverage(t.stateCoverage)) trackedStates.add(s)
     }
   }
   return trackedStates
@@ -213,8 +210,7 @@ export async function runSync(env: Env, db: Db): Promise<void> {
   const tenantsByState = new Map<string, { tenantId: string; stateCoverage: string; queueId: string | null }[]>()
   for (const state of trackedStates) {
     const covering = activeTenants.filter(t => {
-      let coverage: string[]
-      try { coverage = JSON.parse(t.stateCoverage) } catch { return false }
+      const coverage = storedCoverage(t.stateCoverage)
       return coverage.includes('*') || coverage.includes(state)
     })
     tenantsByState.set(state, covering.map(t => ({

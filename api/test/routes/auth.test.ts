@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { app } from '../../src/index'
 import { clearDb, appFetch, seedUser, seedSession, seedMagicLink } from '../helpers'
 import { getDb } from '../../src/db/client'
-import { users, authEvents, userSessions } from '../../src/db/schema'
+import { users, authEvents, userSessions, magicLinks } from '../../src/db/schema'
 import { eq } from 'drizzle-orm'
 import { operatorSignIn } from '../operatorSignIn'
 import { _resetSuperadminAllowlistCache } from '../../src/lib/superadminCentral'
@@ -794,5 +794,31 @@ describe('POST /auth/demo-login', () => {
   it('stays 404 when DEMO_MODE is unset', async () => {
     const res = await app.request('/api/auth/demo-login', { method: 'POST' }, env)
     expect(res.status).toBe(404)
+  })
+})
+
+describe('a deactivated member', () => {
+  const post = (path: string, body: object) =>
+    app.request(path, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }, env)
+
+  it('is answered as for any address, and gets no sign-in link', async () => {
+    const id = await seedUser({ email: 'gone@example.com', deactivatedAt: '2026-01-01 00:00:00' })
+    const live = await post('/api/auth/magic-link', { email: 'gone@example.com' })
+    const unknown = await post('/api/auth/magic-link', { email: 'nobody@example.com' })
+    expect(live.status).toBe(unknown.status)
+    expect(await live.json()).toEqual(await unknown.json())
+    const links = await getDb(env.DB).select().from(magicLinks).where(eq(magicLinks.userId, id)).all()
+    expect(links).toHaveLength(0)
+  })
+
+  it('cannot use a link issued before deactivation, and no session row results', async () => {
+    const id = await seedUser({ email: 'gone@example.com' })
+    const token = await seedMagicLink(id)
+    await getDb(env.DB).update(users).set({ deactivatedAt: '2026-01-01 00:00:00' }).where(eq(users.id, id))
+    const res = await post('/api/auth/verify', { token })
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: 'invalid' })
+    expect(res.headers.get('set-cookie')).toBeNull()
+    expect(await getDb(env.DB).select().from(userSessions).where(eq(userSessions.userId, id)).all()).toHaveLength(0)
   })
 })

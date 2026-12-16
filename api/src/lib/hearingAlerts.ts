@@ -1,4 +1,5 @@
 import { and, eq, exists, inArray, ne, sql } from 'drizzle-orm'
+import { activeUser } from './accountDeletion'
 import { associationConfig, bills, bodyEventChanges, calendarEventBills, calendarEvents, feedEvents, userSessions, users } from '../db/schema'
 import { prioritizedBillEntry, billEntryGroupKey } from './calendarVisibility'
 import { groupHasPriority } from './teamFields'
@@ -190,6 +191,7 @@ export async function runHearingAlerts(env: Env, db: AppDb, opts: { now?: Date }
   const recipients = await db.select({ id: users.id, email: users.email }).from(users)
     .where(and(
       eq(users.emailWeekAheadEnabled, 1),
+      activeUser,
       exists(db.select({ id: userSessions.id }).from(userSessions).where(eq(userSessions.userId, users.id))),
     )).all()
 

@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest'
 import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startFakeCentral, type FakeCentral } from './fake-central.testutil'
@@ -24,6 +26,8 @@ afterAll(async () => { await central.close() })
 beforeEach(() => { central.requests.length = 0 })
 
 function run(args: string[], env: Record<string, string> = {}): Promise<{ code: number; out: string }> {
+  // The secret reaches the script through its environment, never an argument.
+  env = { ADMIN_SECRET: 'cli-secret', ...env }
   return new Promise((resolve) => {
     const child = spawn('bash', [path.join(repoRoot, 'scripts/verify-instance.sh'), ...args], {
       cwd: repoRoot,
@@ -41,7 +45,7 @@ function run(args: string[], env: Record<string, string> = {}): Promise<{ code: 
 const expectNoOutsideRequest = (out: string) => expect(out).not.toContain(BLOCKED_MARKER)
 
 // --app-url matters most: without it the script reads the slug's APP_URL from api/wrangler.toml.
-const common = () => ['ri', '--central-url', central.url, '--worker-url', central.url, '--app-url', central.url, '--admin-secret', 'cli-secret', '--expect-build', 'cafe123', '--to', 'ops@example.org']
+const common = () => ['ri', '--central-url', central.url, '--worker-url', central.url, '--app-url', central.url, '--expect-build', 'cafe123', '--to', 'ops@example.org']
 
 describe('scripts/verify-instance.sh', () => {
   it('exits 0 and reports each check when everything works', async () => {
@@ -75,6 +79,26 @@ describe('scripts/verify-instance.sh', () => {
     expect(out).toContain('./scripts/new-instance.sh --slug ri --from-step 7')
     expectNoOutsideRequest(out)
     expect(code).toBe(1)
+  }, 30_000)
+
+  it('reads the secret from a file named by --admin-secret, and refuses the secret itself as the value', async () => {
+    central.set({ bound: true })
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fv-secret-'))
+    try {
+      const file = path.join(dir, 'secret')
+      fs.writeFileSync(file, 'cli-secret\n', { mode: 0o600 })
+      const viaFile = await run([...common(), '--admin-secret', file], { ADMIN_SECRET: '' })
+      expectNoOutsideRequest(viaFile.out)
+      expect(viaFile.out).toMatch(/pass\s+Health and build/)
+      // The fake answers 401 to a wrong secret, so a passing check shows the file's value was sent.
+      expect(viaFile.out).not.toMatch(/FAIL\s+Registration on central/)
+      expect(central.requests.length).toBeGreaterThan(0)
+      central.requests.length = 0
+      const literal = await run([...common(), '--admin-secret', 'cli-secret'], { ADMIN_SECRET: '' })
+      expect(literal.code).toBe(2)
+      expect(literal.out).toContain('--admin-secret takes the path of a file')
+      expect(central.requests).toEqual([])
+    } finally { fs.rmSync(dir, { recursive: true, force: true }) }
   }, 30_000)
 
   it('exits 2 with usage when no slug is given', async () => {

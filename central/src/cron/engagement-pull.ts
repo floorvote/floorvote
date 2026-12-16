@@ -4,7 +4,7 @@ import * as schema from '../db/schema'
 import type { Env } from '../types'
 import { nowDb } from '../lib/dbTime'
 import { getSetting } from '../lib/settings'
-import { resolveTenantRpc, type EngagementSnapshotData } from '../lib/tenantRpc'
+import { resolveTenantRpc, tenantRpcBindingName, type EngagementSnapshotData, type TenantRpc } from '../lib/tenantRpc'
 import { sendOpsAlert, escHtml } from '../lib/jobAlert'
 import { PRODUCT_NAME } from '../../../shared/brand'
 
@@ -32,13 +32,29 @@ function todayUtcDate(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
+/**
+ * The excluded variant a tenant sent, or null. It is stored only as a flat object
+ * of finite numbers under the known metric keys, which bounds a stored row by
+ * construction: whatever else a tenant sends is dropped, not trimmed.
+ */
+function cleanExcluded(raw: unknown): Record<string, number> | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null
+  const known: readonly string[] = METRIC_KEYS
+  const out: Record<string, number> = {}
+  for (const [k, v] of Object.entries(raw)) {
+    if (!known.includes(k) || typeof v !== 'number' || !Number.isFinite(v)) return null
+    out[k] = v
+  }
+  return out
+}
+
 function snapshotToMetrics(data: EngagementSnapshotData): Snapshot {
   const out = {} as Record<MetricKey, number>
   for (const k of METRIC_KEYS) {
     const v = data.metrics?.[k]
     out[k] = typeof v === 'number' && Number.isFinite(v) ? v : 0
   }
-  return { metrics: out, excluded: data.excluded ?? null }
+  return { metrics: out, excluded: cleanExcluded(data.excluded) }
 }
 
 /**
@@ -55,19 +71,17 @@ async function getExcludeDomains(db: DB): Promise<string[]> {
   } catch { return [] }
 }
 
-async function getTenantSnapshot(env: Env, tenantId: string, apiUrl: string, excludeDomains: string[]): Promise<Snapshot> {
-  const rpc = resolveTenantRpc(env, tenantId)
-  if (rpc) return snapshotToMetrics(await rpc.engagementStats(excludeDomains))
-  // Fallback: HTTP + shared secret (local dev, un-bound tenants, self-host)
-  const qs = excludeDomains.length ? `?excludeDomains=${encodeURIComponent(excludeDomains.join(','))}` : ''
-  const url = `${apiUrl.replace(/\/$/, '')}/api/internal/engagement-stats${qs}`
-  const res = await fetch(url, {
-    headers: { 'x-admin-secret': env.ADMIN_SECRET ?? '' },
-    signal: AbortSignal.timeout(30_000),
-  })
-  if (!res.ok) throw new Error(`tenant snapshot ${url} returned ${res.status}`)
-  const body = await res.json() as { data: EngagementSnapshotData }
-  return snapshotToMetrics(body.data)
+/**
+ * An instance is asked over its service binding and nothing else: the address it
+ * registered is its own claim, so nothing central holds is ever sent to it. An
+ * instance with no binding is skipped, and the line says which binding to add.
+ */
+function noBindingMessage(tenantId: string): string {
+  return `engagement pull: no service binding for instance ${tenantId}; add ${tenantRpcBindingName(tenantId)} to central's wrangler config and redeploy`
+}
+
+async function getTenantSnapshot(rpc: TenantRpc, excludeDomains: string[]): Promise<Snapshot> {
+  return snapshotToMetrics(await rpc.engagementStats(excludeDomains))
 }
 
 async function upsertRow(
@@ -119,10 +133,11 @@ export async function pullEngagementStatsForTenant(
 ): Promise<typeof schema.tenantStats.$inferSelect> {
   const tenant = await db.select().from(schema.tenants).where(eq(schema.tenants.tenantId, tenantId)).get()
   if (!tenant) throw new Error(`tenant ${tenantId} not found`)
-  if (!tenant.apiUrl) throw new Error(`tenant ${tenantId} has no apiUrl`)
+  const rpc = resolveTenantRpc(env, tenantId)
+  if (!rpc) throw new Error(noBindingMessage(tenantId))
   const excludeDomains = await getExcludeDomains(db)
   const t0 = Date.now()
-  const { metrics, excluded } = await getTenantSnapshot(env, tenantId, tenant.apiUrl, excludeDomains)
+  const { metrics, excluded } = await getTenantSnapshot(rpc, excludeDomains)
   const latencyMs = Date.now() - t0
   const row = await upsertRow(db, tenantId, todayUtcDate(), metrics, { latencyMs, ok: true }, excluded)
   await db.update(schema.tenants)
@@ -152,13 +167,14 @@ export async function pullEngagementStats(env: Env, db: DB): Promise<void> {
   // tenants. A failed call still yields a ProbeResult (ok=false) so we can
   // record probe_ok=0 and alert.
   const results = await Promise.all(tenants.map(async (t): Promise<ProbeResult | null> => {
-    if (!t.apiUrl) {
-      console.warn('engagement pull: skipping', t.tenantId, '- no apiUrl')
+    const rpc = resolveTenantRpc(env, t.tenantId)
+    if (!rpc) {
+      console.warn(noBindingMessage(t.tenantId))
       return null
     }
     const t0 = Date.now()
     try {
-      const { metrics, excluded } = await getTenantSnapshot(env, t.tenantId, t.apiUrl, excludeDomains)
+      const { metrics, excluded } = await getTenantSnapshot(rpc, excludeDomains)
       return { tenant: t, latencyMs: Date.now() - t0, ok: true, metrics, excluded }
     } catch (err: any) {
       const error = err?.message ?? String(err)

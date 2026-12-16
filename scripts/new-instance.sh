@@ -10,7 +10,8 @@
 #   - Shared Cloudflare creds in place (account-level, reused by every tenant):
 #       CF_AIG_TOKEN (AI Gateway "Run" token) — export it, or have it ready (prompted below)
 #       TURNSTILE_SECRET_KEY — required when TURNSTILE_SITE_KEY is set; export it or be prompted
-#     The central ADMIN_SECRET is loaded from central/.dev.vars (or --admin-secret / prompt).
+#     The central ADMIN_SECRET is loaded from central/.dev.vars, the environment, or a hidden prompt.
+#     (--admin-secret takes a file holding it, or - to read it from stdin; never the secret itself.)
 #
 # Usage:
 #   ./scripts/new-instance.sh \
@@ -21,7 +22,7 @@
 #     --admin-name "Jane Doe" \
 #     [--email-provider cloudflare|resend] \
 #     [--seed-dir <path> --session-id <id>] \
-#     [--admin-secret <central ADMIN_SECRET>] \
+#     [--admin-secret <file with the central ADMIN_SECRET, or - for stdin>] \
 #     [--no-attachments] \
 #     [--from-step N] \
 #     [--preflight-only]
@@ -129,10 +130,40 @@ step() {
 
 # ── Load central ADMIN_SECRET from central/.dev.vars ───────────────────────────
 CENTRAL_DEV_VARS="$CENTRAL_DIR/.dev.vars"
+# A secret already in the environment outranks the file, as in verify-instance.sh.
+CALLER_ADMIN_SECRET="${ADMIN_SECRET:-}"
 if [[ -f "$CENTRAL_DEV_VARS" ]]; then
   # shellcheck disable=SC1090
   set -a; source "$CENTRAL_DEV_VARS"; set +a
 fi
+[[ -n "$CALLER_ADMIN_SECRET" ]] && ADMIN_SECRET="$CALLER_ADMIN_SECRET"
+
+# The admin secret never goes on a command line: not as a flag value (the process
+# table and shell history show it) and not as a curl argument. --admin-secret takes
+# the path of a file holding it, or - for stdin, and every curl call to central
+# sends its header through central_curl, which hands it to curl on stdin.
+read_secret_source() {
+  local src="$1" val=""
+  if [[ "$src" == "-" ]]; then
+    IFS= read -r val || true
+  elif [[ -f "$src" ]]; then
+    IFS= read -r val < "$src" || true
+  else
+    die "--admin-secret takes the path of a file holding the secret, or - to read it from stdin. Put the secret in central/.dev.vars or export ADMIN_SECRET to skip the flag."
+  fi
+  # Drop surrounding whitespace, a CRLF file's trailing carriage return included, as
+  # verify-instance.ts does, so both scripts send the same secret.
+  val="${val#"${val%%[![:space:]]*}"}"
+  val="${val%"${val##*[![:space:]]}"}"
+  [[ -n "$val" ]] || die "--admin-secret: no secret found in ${src}"
+  printf '%s' "$val"
+}
+
+# curl to central with the x-admin-secret header. printf is a shell builtin, so the
+# secret appears in no process's arguments, and curl reads the header from stdin.
+central_curl() {
+  printf 'x-admin-secret: %s\n' "$ADMIN_SECRET" | curl -H @- "$@"
+}
 
 # ── Parse args ────────────────────────────────────────────────────────────────
 ORIG_ARGS=("$@")
@@ -160,7 +191,8 @@ while [[ $# -gt 0 ]]; do
     --email-provider) EMAIL_PROVIDER="$2"; shift 2 ;;
     --seed-dir)       SEED_DIR="$2";       shift 2 ;;
     --session-id)     SESSION_ID="$2";     shift 2 ;;
-    --admin-secret)   ADMIN_SECRET="$2";   shift 2 ;;
+    --admin-secret)   [[ $# -ge 2 ]] || die "--admin-secret needs a file path, or - to read stdin"
+                      ADMIN_SECRET="$(read_secret_source "$2")"; shift 2 ;;
     --app-url)        APP_URL="$2";        shift 2 ;;
     --from-step)      FROM_STEP="$2";      shift 2 ;;
     --preflight-only) PREFLIGHT_ONLY=1;     shift 1 ;;
@@ -193,7 +225,7 @@ if [[ -z "$ADMIN_SECRET" ]]; then
     read -rsp "[$(date '+%Y-%m-%d %H:%M:%S')]  Central ADMIN_SECRET: " ADMIN_SECRET || true
     echo
   else
-    log_warn "no terminal to prompt for ADMIN_SECRET — pass --admin-secret, or set it in central/.dev.vars"
+    log_warn "no terminal to prompt for ADMIN_SECRET — set it in central/.dev.vars, export it, or pass --admin-secret <file>"
   fi
 fi
 # Preflight reports a missing secret among the other findings rather than dying
@@ -529,14 +561,14 @@ preflight() {
     pf_bad "GET $CENTRAL_URL/api/health returned $code (expected 200)"
   fi
   if [[ -z "${ADMIN_SECRET:-}" ]]; then
-    pf_bad "ADMIN_SECRET is empty -- set it in central/.dev.vars, --admin-secret, or the environment"
+    pf_bad "ADMIN_SECRET is empty -- set it in central/.dev.vars or the environment, or pass --admin-secret <file>"
   else
     # /api/admin/* sits behind the x-admin-secret middleware and `superadmin/check`
     # is its only side-effect-free GET, so it answers exactly the question asked:
     # 200 = secret accepted, 401 = rejected. /api/tenants cannot: it registers no
     # bare GET, so every run fell through to the SPA catch-all -- and central binds
     # no ASSETS, making that a hard 404 and failing preflight for every operator.
-    code=$(curl -s -o /dev/null -w '%{http_code}' -H "x-admin-secret: $ADMIN_SECRET" "$CENTRAL_URL/api/admin/superadmin/check" --max-time 20 || echo 000)
+    code=$(central_curl -s -o /dev/null -w '%{http_code}' "$CENTRAL_URL/api/admin/superadmin/check" --max-time 20 || echo 000)
     if [[ "$code" == "200" ]]; then pf_ok "ADMIN_SECRET accepted by central"
     else pf_bad "central rejected ADMIN_SECRET (HTTP $code on /api/admin/superadmin/check)"; fi
   fi
@@ -874,8 +906,8 @@ fi
 if step register "Register tenant with central"; then
   log "Waiting 10s for the central deploy to settle..."
   sleep 10
-  REGISTER_RESP=$(curl -s -X POST "${CENTRAL_URL}/api/tenants/${SLUG}/force-register" \
-    -H "x-admin-secret: ${ADMIN_SECRET}" --max-time 60 2>&1) || true
+  REGISTER_RESP=$(central_curl -s -X POST "${CENTRAL_URL}/api/tenants/${SLUG}/force-register" \
+    --max-time 60 2>&1) || true
   echo "$REGISTER_RESP"
   if echo "$REGISTER_RESP" | grep -q '"ok":true'; then
     log_ok "Registered with central (keywords + state coverage synced)"
@@ -944,8 +976,8 @@ if step seed "Seed active session(s) for whole-session monitoring"; then
         iter=0
         while :; do
           if (( iter++ >= 200 )); then die "seed-session pagination exceeded 200 pages for ${SLUG} session ${sid} — aborting (possible central bug)"; fi
-          RESP=$(curl -s -X POST "${CENTRAL_URL}/api/tenants/seed-session/${SLUG}?sessionId=${sid}&offset=${offset}" \
-            -H "x-admin-secret: ${ADMIN_SECRET}" --max-time 120)
+          RESP=$(central_curl -s -X POST "${CENTRAL_URL}/api/tenants/seed-session/${SLUG}?sessionId=${sid}&offset=${offset}" \
+            --max-time 120)
           if [[ -z "$RESP" ]]; then
             log_warn "seed-session call failed (empty response) for ${SLUG} session ${sid} — re-run step 10 with --from-step later"
             seed_ok=0

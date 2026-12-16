@@ -1,5 +1,5 @@
 // Out-of-range numbers (&#99999999;) become U+FFFD rather than throwing.
-function fromCodePoint(n: number): string {
+export function fromCodePoint(n: number): string {
   return Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '\uFFFD'
 }
 

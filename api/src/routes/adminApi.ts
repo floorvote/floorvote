@@ -15,7 +15,7 @@ import { summarizeKeywordMatches } from '../lib/keywordMatchSummary'
 import { centralFetch } from '../lib/centralFetch'
 import { legacyHandle, parseHandle } from '../../../shared/billHandle'
 import { resolveStoredHandle } from '../lib/storedHandle'
-import { isWildcardKeyword } from '../../../shared/keywords'
+import { isWildcardKeyword, keywordsOverLimit, keywordLimitMessage, MAX_KEYWORDS, keywordCountMessage } from '../../../shared/keywords'
 import { ensureAssociationName } from '../lib/associationName'
 import { parseTaxonomyItems } from '../lib/taxonomy'
 import { resolveOrgNoun } from '../../../shared/orgNoun'
@@ -873,6 +873,21 @@ function cleanSidebarLinks(v: unknown): { label: string; url: string }[] | strin
   return out
 }
 
+// The instance's saved keyword list, or [] when none is saved.
+async function savedKeywords(db: AppDb): Promise<string[]> {
+  const row = await db.select().from(associationConfig).where(eq(associationConfig.key, 'keywords')).get()
+  const parsed: unknown = row ? JSON.parse(row.value) : []
+  return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === 'string') : []
+}
+
+// Why a proposed keyword list is refused, or null. Callers check MAX_KEYWORDS first. A keyword
+// already saved passes whatever its size, so an upgrade never refuses a list the instance
+// already has. Only keywords an admin is adding must be within the caps.
+function keywordListRefusal(keywords: string[], saved: readonly string[]): string | null {
+  const over = keywordsOverLimit(keywords, saved)
+  return over.length > 0 ? keywordLimitMessage(over) : null
+}
+
 // PUT /admin/config
 adminApiRouter.put('/config', async (c) => {
   const body = await c
@@ -905,6 +920,16 @@ adminApiRouter.put('/config', async (c) => {
     if (typeof d !== 'number' || !Number.isInteger(d) || d < 0 || d > 6) {
       return c.json({ error: 'week_ahead_day must be a whole number from 0 (Sunday) to 6 (Saturday)' }, 400)
     }
+  }
+
+  if ('keywords' in body && body.keywords !== null) {
+    const kws = body.keywords
+    if (!Array.isArray(kws) || !kws.every((k): k is string => typeof k === 'string')) {
+      return c.json({ error: 'keywords must be a list of strings' }, 400)
+    }
+    if (kws.length > MAX_KEYWORDS) return c.json({ error: keywordCountMessage() }, 400)
+    const refusal = keywordListRefusal(kws, await savedKeywords(getDb(c.env.DB)))
+    if (refusal) return c.json({ error: refusal }, 400)
   }
 
   if ('sidebar_links' in body) {
@@ -1087,6 +1112,9 @@ adminApiRouter.post('/keyword-resync-preview', async (c) => {
   const db = getDb(c.env.DB)
   const body = await c.req.json().catch(() => ({})) as { keywords?: string[] }
   const keywords: string[] = Array.isArray(body.keywords) ? body.keywords : []
+  if (keywords.length > MAX_KEYWORDS) return c.json({ error: keywordCountMessage() }, 400)
+  const refusal = keywordListRefusal(keywords, await savedKeywords(db))
+  if (refusal) return c.json({ error: refusal }, 400)
 
   if (keywords.length === 0) return c.json({ wouldAdd: 0, wouldDemote: 0, wouldProtect: 0 })
 
@@ -1144,9 +1172,10 @@ adminApiRouter.post('/keyword-match-summary', async (c) => {
   if (!Array.isArray(keywords) || !keywords.every((k): k is string => typeof k === 'string')) {
     return c.json({ error: 'keywords must be a list of strings' }, 400)
   }
-
-  const kwRow = await db.select().from(associationConfig).where(eq(associationConfig.key, 'keywords')).get()
-  const saved: string[] = kwRow ? JSON.parse(kwRow.value) : []
+  if (keywords.length > MAX_KEYWORDS) return c.json({ error: keywordCountMessage() }, 400)
+  const saved = await savedKeywords(db)
+  const refusal = keywordListRefusal(keywords, saved)
+  if (refusal) return c.json({ error: refusal }, 400)
 
   return c.json(await summarizeKeywordMatches(db, c.env.TENANT_ID, keywords, saved))
 })
@@ -1235,7 +1264,7 @@ adminApiRouter.post('/promote-bill/:billId', async (c) => {
   const billId = c.req.param('billId')
   const db = getDb(c.env.DB)
 
-  const bill = await db.select({ externalId: bills.externalId })
+  const bill = await db.select({ externalId: bills.externalId, matchType: bills.matchType, aiProcessedAt: bills.aiProcessedAt, aiSkipReason: bills.aiSkipReason })
     .from(bills)
     .where(eq(bills.id, billId))
     .get()
@@ -1246,6 +1275,12 @@ adminApiRouter.post('/promote-bill/:billId', async (c) => {
   const centralBillId = parseHandle(bill.externalId)
   if (centralBillId === null) {
     return c.json({ error: 'bill is not a LegiScan-backed bill, cannot promote' }, 400)
+  }
+
+  // Already tracked and analyzed (or permanently skipped): a promote would only force the model again.
+  // Regenerate is reprocess-bill.
+  if (bill.matchType && (bill.aiProcessedAt || bill.aiSkipReason)) {
+    return c.json({ ok: true, billId, matchType: bill.matchType })
   }
 
   const res = await centralFetch(c.env, `/tenants/promote-bill/${c.env.TENANT_ID}/${centralBillId}`, {
