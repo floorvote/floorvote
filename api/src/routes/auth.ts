@@ -178,7 +178,8 @@ authRoutes.post('/magic-link', async (c) => {
 
   // An account that exists only because central listed its address gets no link
   // once the list stops naming it, and is answered as an unknown address is.
-  if (user && !(await provisionedAccountMaySignIn(c.env, user))) {
+  // A deactivated account is answered the same way, so the reply says nothing of its state.
+  if (user && (user.deactivatedAt || !(await provisionedAccountMaySignIn(c.env, user)))) {
     user = undefined
   } else if (!user && (await isSuperadminEmailViaCentral(c.env, normalizedEmail))) {
     const id = crypto.randomUUID()
@@ -330,13 +331,14 @@ authRoutes.post('/verify', async (c) => {
   const { userId } = result[0]
 
   const verifiedUser = await db
-    .select({ id: users.id, email: users.email, name: users.name, title: users.title, superadminProvisioned: users.superadminProvisioned })
+    .select({ id: users.id, email: users.email, name: users.name, title: users.title, superadminProvisioned: users.superadminProvisioned, deactivatedAt: users.deactivatedAt })
     .from(users)
     .where(eq(users.id, userId))
     .get()
 
+  // A deactivated account gets no session from a link, including one issued before it was deactivated.
   // The rule POST /auth/magic-link applies, for a link sent while the address was listed.
-  if (verifiedUser && !(await provisionedAccountMaySignIn(c.env, verifiedUser))) {
+  if (verifiedUser && (verifiedUser.deactivatedAt || !(await provisionedAccountMaySignIn(c.env, verifiedUser)))) {
     await recordAuthEvent(db, { event: 'verify_failed', email: verifiedUser.email, userId, reason: 'invalid', linkType: null, ...authReqContext(c) })
     return c.json({ error: 'invalid' }, 400)
   }
