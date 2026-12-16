@@ -481,7 +481,7 @@ adminRoutes.post('/sync-keywords/:tenantId', guardCallerTenantParam(), async (c)
   for (const group of await groupByIngestQueue(newlyMatched, c.env, db)) {
     for (let i = 0; i < group.billIds.length; i += 100) {
       const batch = group.billIds.slice(i, i + 100).map(billId => ({
-        body: { billId, forceAI: true, matchProvenance: { [tenantId]: 'bulk' } } satisfies BillMessage,
+        body: { billId, forceAI: true, requester: tenantId, matchProvenance: { [tenantId]: 'bulk' } } satisfies BillMessage,
       }))
       await group.queue.sendBatch(batch)
     }

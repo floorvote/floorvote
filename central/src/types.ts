@@ -187,6 +187,14 @@ export type BillMessage = {
    * it treats as bulk.
    */
   matchProvenance?: Record<string, MatchProvenance>
+  /**
+   * The one instance this message's `forceAI` and `interactive` are asked for.
+   * Only its notification carries them, and every other linked instance gets
+   * the ordinary one. Absent means no single instance asked (an operator action
+   * from central's dashboard, a bulk seed), and the flags go to every instance
+   * as before.
+   */
+  requester?: string
 }
 
 /**

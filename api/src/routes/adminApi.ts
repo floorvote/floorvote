@@ -1248,7 +1248,7 @@ adminApiRouter.post('/promote-bill/:billId', async (c) => {
   const billId = c.req.param('billId')
   const db = getDb(c.env.DB)
 
-  const bill = await db.select({ externalId: bills.externalId })
+  const bill = await db.select({ externalId: bills.externalId, matchType: bills.matchType, aiProcessedAt: bills.aiProcessedAt, aiSkipReason: bills.aiSkipReason })
     .from(bills)
     .where(eq(bills.id, billId))
     .get()
@@ -1259,6 +1259,12 @@ adminApiRouter.post('/promote-bill/:billId', async (c) => {
   const centralBillId = parseHandle(bill.externalId)
   if (centralBillId === null) {
     return c.json({ error: 'bill is not a LegiScan-backed bill, cannot promote' }, 400)
+  }
+
+  // Already tracked and analyzed (or permanently skipped): a promote would only force the model again.
+  // Regenerate is reprocess-bill.
+  if (bill.matchType && (bill.aiProcessedAt || bill.aiSkipReason)) {
+    return c.json({ ok: true, billId, matchType: bill.matchType })
   }
 
   const res = await centralFetch(c.env, `/tenants/promote-bill/${c.env.TENANT_ID}/${centralBillId}`, {

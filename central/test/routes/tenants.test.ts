@@ -416,6 +416,19 @@ describe('POST /tenants/promote-bills/:tenantId — bulk promote', () => {
     expect(sent.map(m => m.billId).sort()).toEqual([501, 502])
   })
 
+  it('names the asking instance on each forced ingest', async () => {
+    await seedTwoBills()
+    const { env2, sent } = ingestorEnv()
+    await app.fetch(new Request('http://central/api/tenants/promote-bills/ri', {
+      method: 'POST', headers: AUTH, body: JSON.stringify({ billIds: [501, 502] }),
+    }), env2)
+    await app.fetch(new Request('http://central/api/tenants/promote-bill/ri/501', {
+      method: 'POST', headers: AUTH, body: JSON.stringify({ interactive: true }),
+    }), env2)
+    expect(sent).toHaveLength(3)
+    expect(sent.every(m => m.requester === 'ri')).toBe(true)
+  })
+
   it('rejects a billIds that isn\'t a list', async () => {
     const { env2, sent } = ingestorEnv()
     const res = await app.fetch(

@@ -174,7 +174,7 @@ async function processBill(msg: BillMessage, env: Env, db: Db): Promise<void> {
     // A text that changed type is a change instances must fetch the bill for, which they do when updated_at moves.
     if (retyped) await db.update(bills).set({ updatedAt: nowDb() }).where(eq(bills.billId, msg.billId))
 
-    await notifyTenants(msg.billId, env, db, nowDb(), forceMetadata, forceAI, [], undefined, interactive, msg.matchProvenance)
+    await notifyTenants(msg.billId, env, db, nowDb(), forceMetadata, forceAI, [], undefined, interactive, msg.matchProvenance, msg.requester)
     return
   }
 
@@ -183,6 +183,7 @@ async function processBill(msg: BillMessage, env: Env, db: Db): Promise<void> {
     forceMetadata, forceAI, interactive,
     forceTextRefetch: msg.forceTextRefetch ?? false,
     matchProvenance: msg.matchProvenance,
+    requester: msg.requester,
     firstFullIngest: msg.firstFullIngest,
     triedFirst,
   })
@@ -239,6 +240,8 @@ export type IngestOptions = {
   forceTextRefetch?: boolean
   /** The new keyword matches the ingest brings instances (BillMessage.matchProvenance). */
   matchProvenance?: Record<string, MatchProvenance>
+  /** The instance the force and priority are for (BillMessage.requester). */
+  requester?: string
   /** BillMessage.firstFullIngest: quiet while the bill has had no full ingest. */
   firstFullIngest?: boolean
   /** This run counted one of the bill's first-ingest tries, which a carry wait hands back. */
@@ -258,7 +261,7 @@ export async function ingestMeasure(
   db: Db,
   opts: IngestOptions,
 ): Promise<void> {
-  const { forceMetadata, forceAI, interactive, forceTextRefetch, matchProvenance } = opts
+  const { forceMetadata, forceAI, interactive, forceTextRefetch, matchProvenance, requester } = opts
   const now = nowDb()
 
   // --- Change detection ---
@@ -798,7 +801,7 @@ export async function ingestMeasure(
     events: calendarBlockEvents(provider, calendarPlan.live, await calendarCoverage(db, provider, bill.bill_id, calendarPlan.live)),
     changes: calendarChanges,
   } : undefined
-  await notifyTenants(bill.bill_id, env, db, now, forceMetadata, forceAI, detectedChanges, calendarBlock, interactive, matchProvenance)
+  await notifyTenants(bill.bill_id, env, db, now, forceMetadata, forceAI, detectedChanges, calendarBlock, interactive, matchProvenance, requester)
 }
 
 /**
@@ -1065,6 +1068,7 @@ async function notifyTenants(
   calendar?: CalendarBlock,
   interactive = false,
   matchProvenance?: Record<string, MatchProvenance>,
+  requester?: string,
 ): Promise<void> {
   const matchingTenants = await db
     .select({ tenantId: billTenants.tenantId, matchType: billTenants.matchType, queueId: tenants.queueId })
@@ -1083,12 +1087,13 @@ async function notifyTenants(
       // on a bill nobody there tracks, or, while the bill has no text yet, record an attempt that its AI
       // heal retries to the cap and then reports as stalled for good. An instance retries its own pulled
       // companions itself (the heal, with `groupAnalysis`), so nothing here needs to force them.
-      forceAI: forceAI && t.matchType != null,
+      forceAI: forceAI && t.matchType != null && (requester === undefined || t.tenantId === requester),
       matchType: (t.matchType ?? null) as 'keyword' | 'manual' | null,
       // Each instance gets only its own declaration, and none when the
       // message brings it no new match.
       ...(matchProvenance?.[t.tenantId] ? { matchProvenance: matchProvenance[t.tenantId] } : {}),
-      ...(interactive ? { interactive: true as const } : {}),
+      // The priority tier is the requester's too: it costs the instance that gets it.
+      ...(interactive && (requester === undefined || t.tenantId === requester) ? { interactive: true as const } : {}),
       ...(changes.length > 0 ? {
         changes: changes.map(c => ({ ...c, detectedAt: now })),
       } : {}),

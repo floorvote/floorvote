@@ -2203,3 +2203,34 @@ describe('GET /admin/unknown-login-attempts', () => {
     expect(body.attempts[0].email).toBe('stranger@example.com')
   })
 })
+
+describe('POST /admin/promote-bill/:billId', () => {
+  let cookie: string
+  beforeEach(async () => {
+    await clearDb()
+    vi.mocked(centralFetch).mockClear()
+    vi.mocked(centralFetch).mockResolvedValue(new Response(JSON.stringify({ ok: true, matchType: 'manual' }), { status: 200 }))
+    cookie = `session=${await seedSession(await seedUser({ role: 'admin' }))}`
+  })
+  const promote = (id: string) => app.request(`/api/admin/promote-bill/${id}`, { method: 'POST', headers: { Cookie: cookie } }, env)
+
+  it('asks central to promote a bill the instance does not track', async () => {
+    const id = await seedBill({ externalId: 'legiscan:9100', matchType: null })
+    expect((await promote(id)).status).toBe(200)
+    expect(centralFetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('queues no further forced analysis for a bill already tracked and analyzed', async () => {
+    const id = await seedBill({ externalId: 'legiscan:9101', matchType: 'manual', aiProcessedAt: '2026-01-02 03:04:05' })
+    const res = await promote(id)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ ok: true, matchType: 'manual' })
+    expect(centralFetch).not.toHaveBeenCalled()
+  })
+
+  it('still promotes a tracked bill that has no analysis yet', async () => {
+    const id = await seedBill({ externalId: 'legiscan:9102', matchType: 'keyword' })
+    await promote(id)
+    expect(centralFetch).toHaveBeenCalledTimes(1)
+  })
+})

@@ -525,7 +525,7 @@ export async function importProviderMeasures(
     }
     const toQueue = ids.filter(id => !queued.has(id))
     for (let i = 0; i < toQueue.length; i += 100) {
-      await queue.sendBatch(toQueue.slice(i, i + 100).map(billId => ({ body: { billId, interactive: true } })))
+      await queue.sendBatch(toQueue.slice(i, i + 100).map(billId => ({ body: { billId, interactive: true, requester: tenantId } })))
     }
     result.imported.push(...imported)
   }

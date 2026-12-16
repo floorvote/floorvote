@@ -504,7 +504,7 @@ tenantsRoutes.post('/promote-bill/:tenantId/:billId', guardCallerTenantParam(), 
     })
 
   const queue = await ingestQueueForBill(billId, c.env, db)
-  await queue.send({ billId, forceAI: true, ...(interactive ? { interactive } : {}) })
+  await queue.send({ billId, forceAI: true, requester: tenantId, ...(interactive ? { interactive } : {}) })
 
   return c.json({ ok: true, tenantId, billId, matchType: 'manual' })
 })
@@ -546,7 +546,7 @@ tenantsRoutes.post('/promote-bills/:tenantId', guardCallerTenantParam(), async (
   for (const group of await groupByIngestQueue(billIds, c.env, db)) {
     for (let i = 0; i < group.billIds.length; i += 100) {
       await group.queue.sendBatch(
-        group.billIds.slice(i, i + 100).map(billId => ({ body: { billId, forceAI: true } }))
+        group.billIds.slice(i, i + 100).map(billId => ({ body: { billId, forceAI: true, requester: tenantId } satisfies BillMessage }))
       )
     }
   }
