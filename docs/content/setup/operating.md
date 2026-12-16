@@ -29,7 +29,7 @@ cd ../api && npm run deploy:tenant -- org-nj
 ```
 
 > [!NOTE]
-> **Deploy central before the tenants.** Superadmins sign in to an instance through central's dashboard, and an upgraded instance's **Operator sign-in** needs an upgraded central to answer it. Until both are upgraded, superadmins can still sign in to any instance with an emailed link, as members do.
+> **Deploy central before the tenants.** Superadmins sign in to an instance through central's dashboard, and an upgraded instance's operator sign-in needs an upgraded central to answer it. Until both are upgraded, superadmins can still sign in to any instance with an emailed link, as members do.
 
 > [!NOTE]
 > **Superadmin accounts after this upgrade.** This only matters if you run the [superadmin dashboard](/setup/superadmin); if you don't, there is nothing to do.

@@ -113,12 +113,10 @@ const OPERATOR_STATE_MAX_AGE_SEC = 5 * 60
 // (safe to ship); an empty string means no widget is rendered (fail-open, mirrors
 // the TURNSTILE_SECRET_KEY server gate) — so a self-hoster who hasn't configured
 // Turnstile gets a working login form.
-// `operatorSignIn` says whether the sign-in page offers operator sign-in.
-authRoutes.get('/demo-mode', async (c) => {
+authRoutes.get('/demo-mode', (c) => {
   return c.json({
     demoMode: c.env.DEMO_MODE === 'true',
     turnstileSiteKey: c.env.TURNSTILE_SITE_KEY ?? '',
-    operatorSignIn: (await operatorHandoffBase(c.env, getDb(c.env.DB))) !== null,
   })
 })
 
@@ -446,8 +444,7 @@ authRoutes.post('/email-change/not-me', async (c) => {
 authRoutes.get('/operator/start', async (c) => {
   // The handoff cookie is host-only, so it must be set on APP_URL's host, the one
   // central sends the browser back to. A request on any other host goes to the
-  // sign-in page there, setting nothing; Operator sign-in on that page is then a
-  // same-origin click. It cannot loop.
+  // sign-in page there, setting nothing. It cannot loop.
   const appOrigin = new URL(c.env.APP_URL).origin
   if (new URL(c.req.url).host !== new URL(c.env.APP_URL).host) return c.redirect(`${c.env.APP_URL}/login`, 302)
 

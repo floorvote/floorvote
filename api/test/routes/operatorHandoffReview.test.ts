@@ -240,7 +240,7 @@ describe('GET /auth/operator/start refuses requests driven from another site', (
     expect(cookieFrom(res, '__Host-operator_state')).toBeNull()
   })
 
-  it('lands a dashboard click on another host on the sign-in page, where Operator sign-in is same-origin', async () => {
+  it('lands a dashboard click on another host on the sign-in page, and the main address still starts a handoff', async () => {
     const { res } = await startHandoff(env, { 'Sec-Fetch-Site': 'cross-site', Referer: `${TEST_DASHBOARD_URL}/` }, 'https://instance.workers.example/api/auth/operator/start')
     expect(res.headers.get('location')).toBe(`${env.APP_URL}/login`)
     expect(cookieFrom(res, '__Host-operator_state')).toBeNull()

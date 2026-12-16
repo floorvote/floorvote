@@ -33,14 +33,11 @@ Generate the keypair with `node scripts/gen-superadmin-keys.mjs` from the reposi
 
 A superadmin signs in to the dashboard with an emailed link, as instance members do. That starts a dashboard session of 30 days, which is renewed while it's in use, so someone who opens the dashboard at least once a month stays signed in. The session ends when they sign out, when an operator ends it (see below), or as soon as their address is no longer on `SUPERADMIN_EMAILS`.
 
-The dashboard session is for the dashboard only. A superadmin signs in to each instance separately, in one of two ways:
+The dashboard session is for the dashboard only. A superadmin signs in to each instance separately, by following its link in the **Site** column on the dashboard's Overview page. The instance's own sign-in page offers no operator sign-in, because that page is for the instance's members.
 
-- From the dashboard, by following an instance's link in the **Site** column on the Overview page.
-- From the instance's own sign-in page, with its **Operator sign-in** link. The instance shows that link only when it has `SUPERADMIN_JWT_PUBLIC_KEY` and knows the dashboard's address.
+The browser goes from the instance to the dashboard and back. If the browser has no dashboard session, the dashboard asks the superadmin to sign in first. Otherwise central checks that the instance is one registered with it, and sends the browser back with a short-lived token, signed with central's private key, that only that instance accepts and only in that browser. The instance checks the token with the public key and starts an operator session, which lasts and renews like a member's.
 
-Either way, the browser goes from the instance to the dashboard and back. If the browser has no dashboard session, the dashboard asks the superadmin to sign in first. Otherwise central checks that the instance is one registered with it, and sends the browser back with a short-lived token, signed with central's private key, that only that instance accepts and only in that browser. The instance checks the token with the public key and starts an operator session, which lasts and renews like a member's.
-
-Following a **Site** link from the dashboard works only when the browser tells the instance which site the click came from (the `Referer` header). Browsers do this by default. If an operator sign-in from the dashboard lands on the instance's sign-in page instead, check for a browser setting or extension that strips it, or use the **Operator sign-in** link on the instance's own sign-in page. That link works in any current browser. It is offered at the instance's main address, so an instance opened at another address sends you to the main one first.
+Following a **Site** link from the dashboard works only when the browser tells the instance which site the click came from (the `Referer` header). Browsers do this by default. If an operator sign-in from the dashboard lands on the instance's sign-in page instead, check for a browser setting or extension that strips it, or open `/api/auth/operator/start` at the instance's main address yourself, for example `https://team.example.org/api/auth/operator/start`. Typing that address or opening it from a bookmark works in any current browser, so a superadmin who wants a bookmark for an instance can save that address in place of the instance's home page.
 
 #### How quickly a change reaches the instances
 

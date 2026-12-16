@@ -353,21 +353,10 @@ describe('operator authority', () => {
   })
 })
 
-describe('GET /auth/demo-mode reports whether operator sign-in is available', () => {
-  const available = async (bindings: object = env) =>
-    (await (await app.request('/api/auth/demo-mode', {}, bindings)).json() as { operatorSignIn?: boolean }).operatorSignIn
-
-  it('is true with a public key and a known dashboard address', async () => {
+describe('GET /auth/demo-mode', () => {
+  it('does not tell visitors whether operator sign-in is set up', async () => {
     await seedDashboardUrl()
-    expect(await available()).toBe(true)
-  })
-
-  it('is false before the dashboard address is known', async () => {
-    expect(await available()).toBe(false)
-  })
-
-  it('is false without a public key', async () => {
-    await seedDashboardUrl()
-    expect(await available({ ...env, SUPERADMIN_JWT_PUBLIC_KEY: '' })).toBe(false)
+    const body = await (await app.request('/api/auth/demo-mode', {}, env)).json() as Record<string, unknown>
+    expect(body).not.toHaveProperty('operatorSignIn')
   })
 })
