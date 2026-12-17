@@ -131,6 +131,24 @@ describe('the Calendar page\'s committee events control', () => {
     expect(await summary()).toBe('0 of 3 committees')
   })
 
+  // jsdom does no layout, so this pins the styles that make a long menu scroll. A section clips
+  // (overflow: hidden), which lets a flex column shrink it to fit instead of overflowing: the
+  // committee list was cut off, the menu had nothing to scroll, and the wheel scrolled the page.
+  it('scrolls a long menu itself: no section shrinks to fit, and the wheel stays in the menu', async () => {
+    mockApi({ committees: [{ committeeId: 'c1' }] })
+    renderControl({ capabilities: { ...caps('Council'), MD: { bodyEvents: true, deadlines: true } } })
+    const { menu } = await openMenu()
+    const scroller = [...menu.querySelectorAll<HTMLElement>('div')].find(el => el.style.overflowY === 'auto')!
+    expect(scroller).toBeDefined()
+    expect(scroller.style.overscrollBehavior).toBe('contain')
+    const sections = within(menu).getAllByRole('group').filter(g => g.tagName === 'SECTION')
+    expect(sections.length).toBeGreaterThan(1)
+    for (const s of sections) {
+      expect(s.parentElement).toBe(scroller)
+      expect(s.style.flexShrink).toBe('0')
+    }
+  })
+
   it('opens a menu of two choices and the one note, and shows no committee list while All is chosen', async () => {
     mockApi(null)
     renderControl()
