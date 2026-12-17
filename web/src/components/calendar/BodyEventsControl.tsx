@@ -198,7 +198,9 @@ export function BodyEventsControl({ onChanged }: { onChanged?: () => void }) {
           enterOffsetY={pos.enterOffsetY}
           positionStyle={pos.positionStyle}
         >
-          <div ref={menuRef} style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0, overflowY: 'auto' }}>
+          {/* The menu scrolls, not the page. A section clips its corners (overflow: hidden), which
+              would let this column shrink it to fit instead of overflowing, so it must not shrink. */}
+          <div ref={menuRef} style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
             <div style={{ fontSize: fontSize.base, fontWeight: fontWeight.semibold, color: color.textPrimary }}>Event filters</div>
 
             {states.map(s => {
@@ -210,7 +212,7 @@ export function BodyEventsControl({ onChanged }: { onChanged?: () => void }) {
               const { shown, total } = upcoming(s)
               const headStyle: React.CSSProperties = { flex: 1, fontSize: fontSize.sm, fontWeight: fontWeight.semibold, color: color.textPrimary, textAlign: 'left' }
               return (
-                <section key={s.code} role="group" aria-labelledby={titleId} style={{ border: `1px solid ${color.borderDefault}`, borderRadius: radius.lg, overflow: 'hidden' }}>
+                <section key={s.code} role="group" aria-labelledby={titleId} style={{ border: `1px solid ${color.borderDefault}`, borderRadius: radius.lg, overflow: 'hidden', flexShrink: 0 }}>
                   {solo
                     ? (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 10px', background: color.surfaceMuted }}>
