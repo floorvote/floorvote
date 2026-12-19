@@ -53,7 +53,7 @@ function readHeader(line: string): { delim: string; fields: (Field | null)[] } |
     const cells = splitOutside(line, delim).map(unquote)
     if (cells.length < 1 || (delim === ',' && cells.length < 2)) continue
     const fields = cells.map(fieldOf)
-    if (fields.includes('email') && fields.every(f => f !== null)) return { delim, fields }
+    if (fields.includes('email') && cells.every((c, i) => !c || fields[i] !== null)) return { delim, fields }
   }
   return null
 }
@@ -102,7 +102,7 @@ function parseLine(raw: string): ParsedInvitee[] {
   if (emailCount === 1) {
     // One address: every other cell is the name, in either column order.
     // Tab cells (spreadsheet columns) join with a space, comma cells ("Doe, Jane") as written.
-    const name = segs.map(s => s.name).filter(Boolean).join(raw.includes('\t') ? ' ' : ', ').trim()
+    const name = segs.map(s => s.name).filter(Boolean).join(raw.trim().includes('\t') ? ' ' : ', ').trim()
     return [{ email: segs.flatMap(s => s.emails)[0], name: name || undefined, raw }]
   }
 

@@ -230,4 +230,25 @@ describe('parseInvitees', () => {
       expect(pairs('Email\njane@example.org')).toEqual([[undefined, 'jane@example.org']])
     })
   })
+
+  describe('stray tabs at the edges of a line', () => {
+    it('recognizes a header row with a trailing or leading tab', () => {
+      for (const header of ['Name\tTitle\tEmail\t', '\tName\tTitle\tEmail']) {
+        const lead = header.startsWith('\t') ? '\t' : ''
+        const trail = header.endsWith('\t') ? '\t' : ''
+        const out = parseInvitees(`${header}\n${lead}Jane Doe\tDirector\tjane@example.org${trail}`)
+        expect(out).toHaveLength(1)
+        expect(out[0]).toMatchObject({ name: 'Jane Doe', title: 'Director', email: 'jane@example.org' })
+      }
+    })
+
+    it('keeps the comma in a name on a line with a leading tab', () => {
+      expect(parseInvitees('\tDoe, Jane <j@example.org>')[0]).toMatchObject({ name: 'Doe, Jane', email: 'j@example.org' })
+    })
+
+    it('keeps a blank name cell under a header', () => {
+      expect(parseInvitees('Name\tTitle\tEmail\n\tDirector\tj@example.org')[0])
+        .toMatchObject({ title: 'Director', email: 'j@example.org' })
+    })
+  })
 })
