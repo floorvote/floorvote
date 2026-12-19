@@ -564,6 +564,7 @@ authRoutes.get('/me', async (c) => {
       emailRepliesEnabled: users.emailRepliesEnabled,
       lastSeenFeed: users.lastSeenFeed,
       lastActive: users.lastActive,
+      profilePromptDismissedAt: users.profilePromptDismissedAt,
     })
     .from(userSessions)
     .innerJoin(users, eq(userSessions.userId, users.id))
@@ -623,6 +624,7 @@ authRoutes.get('/me', async (c) => {
     emailWeekAheadEnabled: sessionWithUser.emailWeekAheadEnabled === 1,
     emailRepliesEnabled: sessionWithUser.emailRepliesEnabled === 1,
     lastSeenFeed: sessionWithUser.lastSeenFeed ?? null,
+    profilePromptDismissed: sessionWithUser.profilePromptDismissedAt !== null,
     // Whether central lists this address. True whenever the session holds
     // operator authority (an operator session past the check above), and also
     // for a listed superadmin signed in by emailed link, whose profile the
