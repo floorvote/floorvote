@@ -9,9 +9,9 @@ type Props = {
 }
 
 const COLUMNS: EditableColumn<InviteRow>[] = [
-  { key: 'name', header: 'Name', ariaLabel: n => `Invitee name, row ${n}`, trailingPlaceholder: 'Jane Doe' },
-  { key: 'title', header: 'Title', ariaLabel: n => `Invitee title, row ${n}`, trailingPlaceholder: 'Policy Director' },
-  { key: 'email', header: 'Email', ariaLabel: n => `Invitee email, row ${n}`, trailingPlaceholder: 'jane@example.org', width: '1.8fr' },
+  { key: 'name', header: 'Name', ariaLabel: n => `Invitee name, row ${n}`, trailingPlaceholder: 'Add a person…' },
+  { key: 'title', header: 'Title', ariaLabel: n => `Invitee title, row ${n}` },
+  { key: 'email', header: 'Email', ariaLabel: n => `Invitee email, row ${n}`, width: '1.8fr' },
 ]
 
 /** The invite form's table: Name, Title, and Email, sortable, with problems named on their row. */

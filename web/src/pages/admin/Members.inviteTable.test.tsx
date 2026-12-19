@@ -48,6 +48,15 @@ const paste = (label: string, text: string) =>
 
 const OUTLOOK = 'Jane Doe <jane@example.org>; "Ortiz, Sam" <sam@example.org>'
 
+describe('invite table blank row', () => {
+  it('prompts for a person instead of showing example data that reads as a real invitee', async () => {
+    await renderMembers()
+    expect(screen.getByLabelText('Invitee name, row 1')).toHaveAttribute('placeholder', 'Add a person…')
+    expect(screen.getByLabelText('Invitee title, row 1')).not.toHaveAttribute('placeholder')
+    expect(screen.getByLabelText('Invitee email, row 1')).not.toHaveAttribute('placeholder')
+  })
+})
+
 describe('Members invite table', () => {
   it('fills a row per person, names and emails, from a pasted Outlook To line', async () => {
     await renderMembers()
