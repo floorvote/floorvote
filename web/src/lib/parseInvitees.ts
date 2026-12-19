@@ -64,9 +64,13 @@ function parseTableRow(line: string, delim: string, fields: (Field | null)[]): P
   const name = (get('name') || [get('first'), get('last')].filter(Boolean).join(' ')).trim()
   const title = get('title')
   const emailCell = get('email')
-  if (!emailCell && !name && !title) return null
-  const invitee: ParsedInvitee = { email: asEmail(emailCell.replace(/^mailto:/i, '')) ?? '', raw: line }
-  invitee.name = name || undefined
+  // The email cell may hold "Name <email>" as copied from a mail app.
+  const cell = readSegment(emailCell)
+  const email = cell.emails.length === 1 ? cell.emails[0] : ''
+  const fullName = name || (email ? cell.name : '')
+  if (!emailCell && !fullName && !title) return null
+  const invitee: ParsedInvitee = { email, raw: line }
+  invitee.name = fullName || undefined
   if (title) invitee.title = title
   return invitee
 }
@@ -137,7 +141,7 @@ function parseLine(raw: string): ParsedInvitee[] {
  * an invalid row rather than dropping it silently.
  */
 export function parseInvitees(text: string): ParsedInvitee[] {
-  const lines = text.replace(/mailto:/gi, '').split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+  const lines = text.replace(/mailto:/gi, '').split(/\r?\n/).map(l => l.replace(/^[ \r]+|[ \r]+$/g, '')).filter(l => l.trim())
   if (lines.length === 0) return []
 
   const header = readHeader(lines[0])

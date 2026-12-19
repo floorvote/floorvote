@@ -177,4 +177,57 @@ describe('parseInvitees', () => {
       expect(out[0].title).toBeUndefined()
     })
   })
+
+  describe('edge cases in pasted lists', () => {
+    const pairs = (text: string) => parseInvitees(text).map(i => [i.name, i.email])
+
+    it('keeps a semicolon inside a quoted name and still splits the next address', () => {
+      expect(pairs('"Doe; Jane" <j@example.org>; b@example.org')).toEqual([
+        ['Doe; Jane', 'j@example.org'],
+        [undefined, 'b@example.org'],
+      ])
+    })
+
+    it('reads bare angle addresses with no names and no phantom row', () => {
+      expect(pairs('<a@example.org>; <b@example.org>;')).toEqual([
+        [undefined, 'a@example.org'],
+        [undefined, 'b@example.org'],
+      ])
+    })
+
+    it('ignores a trailing separator after a named list', () => {
+      expect(pairs('Jane Doe <a@example.org>; Sam Ortiz <b@example.org>;')).toEqual([
+        ['Jane Doe', 'a@example.org'],
+        ['Sam Ortiz', 'b@example.org'],
+      ])
+    })
+
+    it('handles mixed semicolons and commas', () => {
+      expect(pairs('Jane Doe <a@example.org>; Sam Ortiz <b@example.org>, Bob Roe <c@example.org>')).toEqual([
+        ['Jane Doe', 'a@example.org'],
+        ['Sam Ortiz', 'b@example.org'],
+        ['Bob Roe', 'c@example.org'],
+      ])
+    })
+
+    it('lowercases an uppercase address', () => {
+      expect(pairs('Jane Doe <JANE@EXAMPLE.ORG>')).toEqual([['Jane Doe', 'jane@example.org']])
+    })
+
+    it('handles CRLF line endings and a trailing newline', () => {
+      expect(pairs('Jane Doe\r\njane@example.org\r\nSam Ortiz <s@example.org>\r\n')).toEqual([
+        ['Jane Doe', 'jane@example.org'],
+        ['Sam Ortiz', 's@example.org'],
+      ])
+    })
+
+    it('reads a name glued to its angle address', () => {
+      expect(pairs('Jane<a@example.org>')).toEqual([['Jane', 'a@example.org']])
+    })
+
+    it('reads a "Name <email>" cell under an Email header', () => {
+      expect(pairs('Name\tEmail\n\tJane Doe <jane@example.org>')).toEqual([['Jane Doe', 'jane@example.org']])
+      expect(pairs('Email\njane@example.org')).toEqual([[undefined, 'jane@example.org']])
+    })
+  })
 })
