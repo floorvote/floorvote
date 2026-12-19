@@ -69,9 +69,13 @@ export function KeywordMatchSummary({ keywords, savedKeywords }: { keywords: str
   const [answeredKey, setAnsweredKey] = useState<string | null>(null)
   const [indicatorShown, setIndicatorShown] = useState(false)
   const hasCounted = useRef(false)
-  // Keyed on the cleaned list, so typing a trailing space or a blank line does not recount.
+  // Keyed on the cleaned list as a set, ignoring case: matching ignores order
+  // and case, so a trailing space, a blank line, a reorder, a sort, or a
+  // repeated keyword does not recount.
   const list = keywordList(keywords)
-  const listKey = JSON.stringify(list)
+  const listKey = JSON.stringify([...new Set(list.map(k => k.toLowerCase()))].sort())
+  const latestList = useRef(list)
+  latestList.current = list
   const pending = answeredKey !== listKey
 
   // Keyed on `pending`, not the keywords, so typing again does not restart the delay or hide the mark.
@@ -88,7 +92,7 @@ export function KeywordMatchSummary({ keywords, savedKeywords }: { keywords: str
       hasCounted.current = true
       apiFetch<Summary>('/admin/keyword-match-summary', {
         method: 'POST',
-        body: JSON.stringify({ keywords: JSON.parse(listKey) }),
+        body: JSON.stringify({ keywords: latestList.current }),
       })
         .then(result => { if (!cancelled) { setSummary(isSummary(result) ? result : null); setAnsweredKey(listKey) } })
         .catch(() => { if (!cancelled) { setSummary(null); setAnsweredKey(listKey) } })

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { env } from 'cloudflare:test'
 import { app } from '../../src/index'
-import { clearDb, seedUser, seedSession, seedMagicLink, seedAuthEvent } from '../helpers'
+import { clearDb, seedUser, seedSession, seedMagicLink, seedAuthEvent, stubFetch } from '../helpers'
 
 type MemberRow = { id: string; email: string; emailBounce: { reason: string | null } | null }
 
@@ -26,6 +26,10 @@ describe('GET /admin/members — emailBounce', () => {
 
   beforeEach(async () => {
     await clearDb()
+    // The members list asks central's superadmin allowlist which rows it manages. An empty one.
+    stubFetch(url => (new URL(url).pathname === '/api/admin/superadmin/emails'
+      ? new Response(JSON.stringify({ hashes: [] }), { status: 200 })
+      : new Response('not found', { status: 404 })))
     adminId = await seedUser({ role: 'admin', email: 'admin@example.test' })
     cookie = `session=${await seedSession(adminId)}`
   })

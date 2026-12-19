@@ -107,6 +107,16 @@ function parseLine(raw: string): ParsedInvitee[] {
   const emailCount = segs.reduce((n, s) => n + s.emails.length, 0)
   if (emailCount === 0) return [{ email: '', name: segs.map(s => s.name).join(' ').trim() || undefined, raw }]
 
+  // Three spreadsheet columns ending in the address, the first a full name:
+  // the template's Name, Title, Email. A one-word first cell (Jane, Doe) is a
+  // first and last name instead, and joins as below.
+  const tabCells = raw.split('\t').map(c => c.trim())
+  if (emailCount === 1 && tabCells.length === 3 && asEmail(tabCells[2]) && /\s/.test(tabCells[0]) && !asEmail(tabCells[0]) && !asEmail(tabCells[1])) {
+    const invitee: ParsedInvitee = { email: asEmail(tabCells[2])!, name: tabCells[0], raw }
+    if (tabCells[1]) invitee.title = tabCells[1]
+    return [invitee]
+  }
+
   if (emailCount === 1 && !segs.some(s => s.broken)) {
     // One address: every other cell is the name, in either column order.
     // Tab cells (spreadsheet columns) join with a space, comma cells ("Doe, Jane") as written.
@@ -147,7 +157,9 @@ function parseLine(raw: string): ParsedInvitee[] {
  *   Outlook, Gmail, or Apple Mail To line keeps each person's name, and
  *   "Doe, Jane" stays as written. The email is whichever token is a valid
  *   email once stray edge punctuation and `mailto:` are trimmed, and the
- *   other cells become the name. No header means no title.
+ *   other cells become the name. No header means no title, except for three
+ *   spreadsheet columns in the template's order: a full name, a title, and
+ *   the email.
  * - A line holding a name and nothing else, followed by a line holding one
  *   bare address, pairs into one invitee.
  *
