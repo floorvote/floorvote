@@ -30,12 +30,14 @@ import { customFieldsApiRouter } from './customFieldsApi'
 import { adminSavedViewsRouter } from './savedViewsApi'
 import { eventRulesAdminRouter } from './eventRulesAdmin'
 import type { AppDb, AppEnv } from '../types'
-import { MEMBER_TITLE_MAX } from '../lib/memberProfile'
+import { MEMBER_TITLE_MAX, readMemberProfile } from '../lib/memberProfile'
 import { checkMemberAddresses, normalizeMemberAddress } from '../lib/memberAddress'
 import { isPendingInvite, pendingInviteWhere } from '../lib/pendingInvite'
 import { isPreviouslyBounced, previouslyBouncedAddresses } from '../lib/bouncedAddresses'
 import { adminSendChecks, claimSend, releaseSend } from '../lib/adminSendLimits'
 import { mayChangeEmail, refuseSuperadmin, requestEmailChange } from '../lib/emailChange'
+import { superadminEmailStatus } from '../lib/superadminCentral'
+import { MEMBER_PROFILE_MANAGED_ERROR } from '../lib/superadminProfile'
 import { centralEmail, type DeliveryStatus, type SuppressionStatus } from '../lib/centralEmail'
 import { AI_SETTING_KEYS, changedAiSettings, readAiSettingRecordFields, recordStatements } from '../lib/aiSettingAudit'
 import { readClaimLinksSetting, writeClaimLinksSetting } from '../lib/claimLinksSetting'
@@ -470,7 +472,7 @@ adminApiRouter.patch('/members/:id', async (c) => {
 
   const db = getDb(c.env.DB)
   const target = await db
-    .select({ id: users.id, role: users.role, deactivatedAt: users.deactivatedAt, superadminProvisioned: users.superadminProvisioned })
+    .select({ id: users.id, email: users.email, role: users.role, deactivatedAt: users.deactivatedAt, superadminProvisioned: users.superadminProvisioned })
     .from(users)
     .where(eq(users.id, targetId))
     .get()
@@ -478,12 +480,30 @@ adminApiRouter.patch('/members/:id', async (c) => {
     return c.json({ error: 'User not found' }, 404)
   }
 
-  const body = await c
-    .req
-    .json<{ role?: string; deactivated?: boolean; canVote?: boolean }>()
-    .catch(() => ({} as { role?: string; deactivated?: boolean; canVote?: boolean }))
+  type PatchBody = { role?: string; deactivated?: boolean; canVote?: boolean; name?: unknown; title?: unknown }
+  const sent: unknown = await c.req.json().catch(() => ({}))
+  if (sent === null || typeof sent !== 'object' || Array.isArray(sent)) {
+    return c.json({ error: 'Invalid request body' }, 400)
+  }
+  const body = sent as PatchBody
 
   const updates: Partial<typeof users.$inferInsert> = {}
+  const echo: { name?: string; title?: string | null } = {}
+
+  // A name and title are checked before anything is stored, so a refusal stores
+  // nothing, other fields in the request included.
+  if ('name' in body || 'title' in body) {
+    // A superadmin's and a superadmin-provisioned account's come from central.
+    if (target.superadminProvisioned === 1) return c.json({ error: MEMBER_PROFILE_MANAGED_ERROR }, 403)
+    // Fails closed: with central unreachable and no cached list, nothing is stored.
+    const listed = await superadminEmailStatus(c.env, target.email)
+    if (listed === 'unknown') return c.json({ error: "Can't check whether this member's name and title are managed centrally right now. Try again shortly." }, 503)
+    if (listed === 'yes') return c.json({ error: MEMBER_PROFILE_MANAGED_ERROR }, 403)
+    const read = readMemberProfile(body)
+    if ('error' in read) return c.json({ error: read.error }, 400)
+    Object.assign(updates, read.profile)
+    Object.assign(echo, read.profile)
+  }
 
   if (body.role === 'admin' || body.role === 'member' || body.role === 'owner') {
     if (body.role === 'owner' || target.role === 'owner') {
@@ -540,7 +560,7 @@ adminApiRouter.patch('/members/:id', async (c) => {
     }
   }
 
-  return c.json({ ok: true })
+  return c.json({ ok: true, ...echo })
 })
 
 // DELETE /admin/members/:id

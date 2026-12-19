@@ -12,6 +12,10 @@ type UserRow = typeof users.$inferSelect
 export const SUPERADMIN_PROFILE_MANAGED_ERROR =
   'Your name and title are managed in the admin dashboard. Change them there.'
 
+/** Shown when an admin tries to edit the name or title of a superadmin or a superadmin-provisioned account. */
+export const MEMBER_PROFILE_MANAGED_ERROR =
+  "This member's name and title are managed centrally, so they can't be changed here."
+
 /**
  * Copy the central profile in an operator handoff token onto the instance's
  * user row, overwriting name and title (central's `title` maps to `users.title`

@@ -18,7 +18,7 @@ import { isSuperadminRequest } from '../lib/superadminRequest'
 import { requestEmailChange, EMAIL_CHANGE_ERRORS } from '../lib/emailChange'
 import { SUPERADMIN_PROFILE_MANAGED_ERROR } from '../lib/superadminProfile'
 import { isSuperadminEmailViaCentral } from '../lib/superadminCentral'
-import { MEMBER_TITLE_MAX } from '../lib/memberProfile'
+import { readMemberProfile } from '../lib/memberProfile'
 
 export const usersRouter = new Hono<AppEnv>()
 
@@ -73,27 +73,10 @@ usersRouter.patch('/me', async (c) => {
   const updates: { title?: string | null; name?: string; emailDigestEnabled?: number; emailDigestMatchesEnabled?: number; emailDigestWeeklyDay?: number | null; emailWeekAheadEnabled?: number; emailRepliesEnabled?: number } = {}
   const echo: { title?: string | null; name?: string; emailDigestEnabled?: boolean; emailDigestMatchesEnabled?: boolean; emailDigestWeeklyDay?: number | null; emailWeekAheadEnabled?: boolean; emailRepliesEnabled?: boolean } = {}
 
-  if ('name' in raw) {
-    if (raw.name !== null && typeof raw.name !== 'string') {
-      return c.json({ error: 'Name must be a string' }, 400)
-    }
-    const name = (raw.name ?? '').trim()
-    if (name.length > 100) {
-      return c.json({ error: 'Name too long (max 100 characters)' }, 400)
-    }
-    updates.name = echo.name = name
-  }
-  if ('title' in raw) {
-    const sent = raw.title
-    if (sent !== null && typeof sent !== 'string') {
-      return c.json({ error: 'Title must be a string' }, 400)
-    }
-    const title = (sent ?? '').trim() || null
-    if (title && title.length > MEMBER_TITLE_MAX) {
-      return c.json({ error: `Title too long (max ${MEMBER_TITLE_MAX} characters)` }, 400)
-    }
-    updates.title = echo.title = title
-  }
+  const read = readMemberProfile(raw)
+  if ('error' in read) return c.json({ error: read.error }, 400)
+  if ('name' in read.profile) updates.name = echo.name = read.profile.name
+  if ('title' in read.profile) updates.title = echo.title = read.profile.title
   if (typeof raw.emailDigestEnabled === 'boolean') {
     updates.emailDigestEnabled = raw.emailDigestEnabled ? 1 : 0
     echo.emailDigestEnabled = raw.emailDigestEnabled
