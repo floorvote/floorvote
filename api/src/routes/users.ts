@@ -70,8 +70,8 @@ usersRouter.patch('/me', async (c) => {
   if (('name' in raw || 'title' in raw) && await isSuperadminEmailViaCentral(c.env, currentUser.email)) {
     return c.json({ error: SUPERADMIN_PROFILE_MANAGED_ERROR }, 403)
   }
-  const updates: { title?: string | null; name?: string; emailDigestEnabled?: number; emailDigestMatchesEnabled?: number; emailDigestWeeklyDay?: number | null; emailWeekAheadEnabled?: number; emailRepliesEnabled?: number } = {}
-  const echo: { title?: string | null; name?: string; emailDigestEnabled?: boolean; emailDigestMatchesEnabled?: boolean; emailDigestWeeklyDay?: number | null; emailWeekAheadEnabled?: boolean; emailRepliesEnabled?: boolean } = {}
+  const updates: { title?: string | null; name?: string; emailDigestEnabled?: number; emailDigestMatchesEnabled?: number; emailDigestWeeklyDay?: number | null; emailWeekAheadEnabled?: number; emailRepliesEnabled?: number; profilePromptDismissedAt?: ReturnType<typeof sql> } = {}
+  const echo: { title?: string | null; name?: string; emailDigestEnabled?: boolean; emailDigestMatchesEnabled?: boolean; emailDigestWeeklyDay?: number | null; emailWeekAheadEnabled?: boolean; emailRepliesEnabled?: boolean; profilePromptDismissed?: boolean } = {}
 
   const read = readMemberProfile(raw)
   if ('error' in read) return c.json({ error: read.error }, 400)
@@ -97,6 +97,11 @@ usersRouter.patch('/me', async (c) => {
   if (typeof raw.emailRepliesEnabled === 'boolean') {
     updates.emailRepliesEnabled = raw.emailRepliesEnabled ? 1 : 0
     echo.emailRepliesEnabled = raw.emailRepliesEnabled
+  }
+  // The sidebar's prompt to add a name and title: dismissing it holds on every device.
+  if (raw.profilePromptDismissed === true) {
+    updates.profilePromptDismissedAt = sql`datetime('now')`
+    echo.profilePromptDismissed = true
   }
   if (Object.keys(updates).length > 0) {
     await db.update(users).set(updates).where(eq(users.id, currentUser.id))

@@ -24,6 +24,8 @@ export const users = sqliteTable('users', {
   lastSeenFeed: text('last_seen_feed'),
   // 1 for an account that exists only because its address is on central's superadmin list (migration 0133).
   superadminProvisioned: integer('superadmin_provisioned').notNull().default(0),
+  // When the member dismissed the sidebar's prompt to add a name and title, or null while it still shows (migration 0135).
+  profilePromptDismissedAt: text('profile_prompt_dismissed_at'),
 })
 
 export const userSessions = sqliteTable('user_sessions', {

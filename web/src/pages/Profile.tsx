@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useReducer, useId } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useConfig } from '../context/ConfigContext'
 import { SettingsNav } from '../components/SettingsNav'
@@ -67,6 +68,8 @@ function accountEventLabel(e: AccountAuthEvent, selfId: string): string {
 export function Profile() {
   usePageTitle('Account')
   const { user, setTitle, setName } = useAuth()
+  // The sidebar's profile prompt opens this page with the first empty field named.
+  const focusField = (useLocation().state as { focusField?: 'name' | 'title' } | null)?.focusField
   const { demoLocked } = useDemo()
   const { config } = useConfig()
 
@@ -89,6 +92,10 @@ export function Profile() {
   useEffect(() => {
     setTitleInput(user?.title ?? '')
   }, [user?.title])
+
+  useEffect(() => {
+    if (focusField) document.getElementById(focusField === 'name' ? 'name-input' : 'title-input')?.focus()
+  }, [focusField])
 
   // Clean up timer on unmount
   useEffect(() => {
@@ -348,6 +355,9 @@ export function Profile() {
                 boxSizing: 'border-box',
               }}
             />
+            <div style={{ ...HELPER_TEXT, marginTop: 4 }}>
+              Your name appears in comments, @mentions, reactions, and the Members list.
+            </div>
           </div>
           <div data-testid="email-row">
             <span style={FORM_LABEL}>Email</span>
@@ -455,7 +465,7 @@ export function Profile() {
             }}
           />
           <div style={{ ...HELPER_TEXT, marginTop: 4 }}>
-            Shown alongside your name in comments.
+            Your title appears beside your name in comments and the Members list.
           </div>
         </div>
 
