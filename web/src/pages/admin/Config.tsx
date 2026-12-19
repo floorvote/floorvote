@@ -1,5 +1,5 @@
 import { newOptionRow, optionsFromRows, rowsFromOptions, type OptionRow } from './optionRows'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { color, radius, fontSize, fontWeight } from '../../styles/tokens'
 import { actionRowStyle, actionRowStyleFirst, actionBtnBlue, actionBtnRed } from '../../styles/actionRow'
 import { primaryButtonColors } from '../../styles/primaryButton'
@@ -31,6 +31,8 @@ import { useUnsavedRegistration } from '../../lib/unsavedText'
 import { settingBox, SETTING_BOX_HEADER, SETTING_BOX_TITLE, SETTING_BOX_DESC } from '../../lib/settingBoxStyle'
 import { MissingRequiredReason, useRequiredSubmit } from '../../components/RequiredField'
 import TagTaxonomyTable from './TagTaxonomyTable'
+import KeywordTable from './KeywordTable'
+import { rowsFromKeywords, rowsToKeywords, type KeywordRow } from './keywordRows'
 import { KeywordMatchSummary } from './KeywordMatchSummary'
 import { AttachmentStorage } from './AttachmentStorage'
 import { EmailsSection } from './EmailsSection'
@@ -126,9 +128,12 @@ export function Config() {
   // for the taxonomy, because a row with a description and no name has no
   // string form — round-tripping it through one would delete what is being typed.
   const [undoValues, setUndoValues] =
-    useState<Partial<Record<ResettableField, string | TaxonomyRow[]>>>({})
+    useState<Partial<Record<ResettableField, string | TaxonomyRow[] | KeywordRow[]>>>({})
 
-  const [keywords, setKeywords] = useState('')
+  // Rows are the editor's state; the string is their projection, which the
+  // snapshot, the match summary, and the save all read.
+  const [keywordRows, setKeywordRows] = useState<KeywordRow[]>([])
+  const keywords = rowsToKeywords(keywordRows).join('\n')
   // The keywords as last loaded or saved. State rather than the snapshot ref,
   // because the match summary re-renders on it.
   const [savedKeywordsText, setSavedKeywordsText] = useState('')
@@ -145,6 +150,7 @@ export function Config() {
   // while aiInstructionsChanged deliberately is not.
   const tagTaxonomy = serializeTaxonomy(rowsToTaxonomy(taxonomyRows))
 
+  const savedKeywordList = useMemo(() => (savedKeywordsText ? savedKeywordsText.split('\n') : []), [savedKeywordsText])
   const [savingKeywords, setSavingKeywords] = useState(false)
   const [savedKeywords, setSavedKeywords] = useState(false)
   const [saveKeywordsError, setSaveKeywordsError] = useState<string | null>(null)
@@ -269,8 +275,9 @@ export function Config() {
   useEffect(() => {
     apiFetch<ConfigData>('/admin/config')
       .then((data) => {
-        const keywordsString = Array.isArray(data.keywords) && data.keywords.length > 0 ? data.keywords.join('\n') : ''
-        setKeywords(keywordsString)
+        const loadedKeywordRows = rowsFromKeywords(Array.isArray(data.keywords) ? data.keywords : [])
+        const keywordsString = rowsToKeywords(loadedKeywordRows).join('\n')
+        setKeywordRows(loadedKeywordRows)
         setSavedKeywordsText(keywordsString)
         const associationNameValue = data.association_name ?? ''
         setAssociationName(associationNameValue)
@@ -340,14 +347,15 @@ export function Config() {
   function resetToDefault(field: ResettableField) {
     // The taxonomy captures its rows rather than the derived string, so Undo
     // restores exactly what was on screen.
-    const current: string | TaxonomyRow[] = field === 'tagTaxonomy'
+    const current: string | TaxonomyRow[] | KeywordRow[] = field === 'tagTaxonomy'
       ? taxonomyRows
-      : { aiContext, relevanceQuestion, keywords }[field]
+      : field === 'keywords' ? keywordRows
+      : { aiContext, relevanceQuestion }[field]
     setUndoValues(prev => ({ ...prev, [field]: current }))
     if (field === 'aiContext') setAiContext('')
     if (field === 'relevanceQuestion') setRelevanceQuestion('')
     if (field === 'tagTaxonomy') setTaxonomyRows([])
-    if (field === 'keywords') setKeywords('')
+    if (field === 'keywords') setKeywordRows([])
   }
 
   function undoReset(field: ResettableField) {
@@ -356,7 +364,7 @@ export function Config() {
     if (field === 'aiContext') setAiContext(previous as string)
     if (field === 'relevanceQuestion') setRelevanceQuestion(previous as string)
     if (field === 'tagTaxonomy') setTaxonomyRows(previous as TaxonomyRow[])
-    if (field === 'keywords') setKeywords(previous as string)
+    if (field === 'keywords') setKeywordRows(previous as KeywordRow[])
     clearUndoValue(field)
   }
 
@@ -397,7 +405,7 @@ export function Config() {
   }
 
   async function handleSaveKeywords() {
-    const newKeywords = keywords.split('\n').map((s) => s.trim()).filter(Boolean)
+    const newKeywords = rowsToKeywords(keywordRows)
 
     const isMatchAll = newKeywords.length === 1 && isWildcardKeyword(newKeywords[0])
 
@@ -774,7 +782,7 @@ export function Config() {
     reset: () => {
       const snap = configSnapshot.current
       if (!snap) return
-      setKeywords(snap.keywords)
+      setKeywordRows(rowsFromKeywords(snap.keywords ? snap.keywords.split('\n') : []))
       setAiContext(snap.aiContext)
       setRelevanceQuestion(snap.relevanceQuestion)
       setTaxonomyRows(savedTaxonomyRows.current)
@@ -866,20 +874,26 @@ export function Config() {
 
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
-                <label htmlFor="config-keywords" style={{ ...labelStyle, marginBottom: 0 }}>Keywords</label>
+                <span id="config-keywords-label" style={{ ...labelStyle, marginBottom: 0 }}>Keywords</span>
                 {renderResetControl('keywords', !!keywords.trim(), 'Clear')}
               </div>
-              <ResizableTextarea
-                id="config-keywords"
-                value={keywords}
-                onChange={(e) => editField('keywords', setKeywords)(e.target.value)}
-                initialHeight={160}
-                minHeight={60}
-                style={{ fontFamily: 'monospace', fontSize: fontSize.sm }}
-              />
+              <div role="group" aria-labelledby="config-keywords-label">
+                <KeywordTable
+                  rows={keywordRows}
+                  saved={savedKeywordList}
+                  idPrefix="config-keywords"
+                  onChange={rows => { setKeywordRows(rows); clearUndoValue('keywords') }}
+                  onSort={rows => {
+                    // Same capture-once rule as the tag table's sort: Undo
+                    // returns to the order before sorting began.
+                    setUndoValues(prev => 'keywords' in prev ? prev : { ...prev, keywords: keywordRows })
+                    setKeywordRows(rows)
+                  }}
+                />
+              </div>
               <KeywordMatchSummary keywords={keywords} savedKeywords={savedKeywordsText} />
               <div style={hintStyle}>
-                <HintText text={'One keyword or phrase per line. Matching is case-insensitive and checks bill titles, descriptions, and bill numbers. A keyword on its own matches a whole word: `election` matches "election" but not "elections" or "selection". Add `*` to widen it — `election*` also matches "elections". `*corporat*` matches "corporations" and "incorporated". Multi-word phrases work the same way: `board of canvassers` matches that exact phrase. Use `#` for a single digit: `5.#*` matches "5.02" and "5.35" but not "115.385" — useful when a keyword is a number, like a statute section. A new keyword can be at most 60 characters with at most 3 wildcards (`*` or `#`). Keywords already saved keep working.'} />
+                <HintText text={'One keyword or phrase per row. Paste a list, one per line, to add many at once. Matching is case-insensitive and checks bill titles, descriptions, and bill numbers. A keyword on its own matches a whole word: `election` matches "election" but not "elections" or "selection". Add `*` to widen it — `election*` also matches "elections". `*corporat*` matches "corporations" and "incorporated". Multi-word phrases work the same way: `board of canvassers` matches that exact phrase. Use `#` for a single digit: `5.#*` matches "5.02" and "5.35" but not "115.385" — useful when a keyword is a number, like a statute section. A new keyword can be at most 60 characters with at most 3 wildcards (`*` or `#`). Keywords already saved keep working.'} />
               </div>
             </div>
 

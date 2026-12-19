@@ -52,6 +52,7 @@ vi.mock('../admin/aiConfig', async () => {
     // Real parser: still used off the paste path (parsePastedRows' sibling),
     // so tests need actual parsing behavior rather than an always-empty stub.
     parseTagTaxonomy: actual.parseTagTaxonomy,
+    centralSyncWarning: actual.centralSyncWarning,
     // Real comparison: the seed control's whole contract is that seeding a
     // blank field does NOT read as a change. A stubbed constant would make
     // every test of that behavior pass without exercising it.
@@ -604,8 +605,7 @@ describe('Config — empty keyword list confirm copy', () => {
     })
 
     render(<Config />)
-    const textarea = (await screen.findByLabelText('Keywords')) as HTMLTextAreaElement
-    fireEvent.change(textarea, { target: { value: 'zoning' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete row 2' }))
 
     const saveBtn = await screen.findByRole('button', { name: /save keywords and sync/i })
     fireEvent.click(saveBtn)
@@ -615,6 +615,98 @@ describe('Config — empty keyword list confirm copy', () => {
     expect(confirmMsg).toMatch(/2 bills will be downgraded/i)
 
     confirmSpy.mockRestore()
+  })
+})
+
+/** Empties the keyword table with its Clear link, then pastes `text` into the blank row. */
+async function replaceKeywords(text: string) {
+  const user = userEvent.setup()
+  await screen.findByLabelText('Keyword, row 1')
+  const clear = screen.queryByRole('button', { name: 'Clear' })
+  if (clear) await user.click(clear)
+  await user.click(await screen.findByLabelText('Keyword, row 1'))
+  await user.paste(text)
+}
+
+describe('Config — keyword table', () => {
+  function loadKeywords(keywords: string[]) {
+    mockFetch.mockImplementation(async (path: string) => {
+      if (path === '/admin/config') return { ...BASE_CONFIG, keywords }
+      if (path === '/admin/custom-fields') return []
+      if (path === '/admin/keyword-match-summary') return { total: 10, matched: 1, newlyMatched: 0, unmatched: 0 }
+      if (path === '/admin/keyword-resync-preview') return { wouldAdd: 0, wouldDemote: 0, wouldProtect: 0 }
+      return {}
+    })
+  }
+  const rowValues = () => screen.getAllByLabelText(/^Keyword, row \d+$/).map(el => (el as HTMLInputElement).value)
+
+  it('shows one keyword per row', async () => {
+    loadKeywords(['zoning', 'housing'])
+    render(<Config />)
+    await screen.findByLabelText('Keyword, row 1')
+    expect(rowValues()).toEqual(['zoning', 'housing', ''])
+  })
+
+  it('sorts A to Z from the header', async () => {
+    loadKeywords(['zoning', 'Election', 'housing'])
+    render(<Config />)
+    await screen.findByLabelText('Keyword, row 1')
+    fireEvent.click(screen.getByRole('button', { name: /^Keyword/ }))
+    expect(rowValues()).toEqual(['Election', 'housing', 'zoning', ''])
+  })
+
+  it('flags a duplicate on its row, ignoring case', async () => {
+    loadKeywords(['zoning', 'Zoning'])
+    render(<Config />)
+    await screen.findByLabelText('Keyword, row 1')
+    expect(screen.getAllByText('Duplicate')).toHaveLength(2)
+  })
+
+  it('flags a keyword over the wildcard rules, but not a saved one', async () => {
+    loadKeywords(['a*b*c*d*e'])
+    render(<Config />)
+    await screen.findByLabelText('Keyword, row 1')
+    expect(screen.queryByText(/too many wildcards/i)).toBeNull()
+    const user = userEvent.setup()
+    await user.click(screen.getAllByLabelText('Keyword, row 2')[0])
+    await user.type(screen.getByLabelText('Keyword, row 2'), 'w*x*y*z*q')
+    expect(screen.getAllByText(/too many wildcards/i)).toHaveLength(1)
+  })
+
+  it('adds many rows from a pasted list and saves the keywords as an array', async () => {
+    loadKeywords([])
+    render(<Config />)
+    await replaceKeywords('election\nhealth care\n')
+    expect(rowValues()).toEqual(['election', 'health care', ''])
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    fireEvent.click(await screen.findByRole('button', { name: /save keywords and sync/i }))
+    await waitFor(() => {
+      const put = mockFetch.mock.calls.find(([p, o]) => p === '/admin/config' && (o as RequestInit | undefined)?.method === 'PUT')
+      expect(JSON.parse((put![1] as RequestInit).body as string)).toEqual({ keywords: ['election', 'health care'] })
+    })
+    confirmSpy.mockRestore()
+  })
+
+  it('lets Clear be undone, restoring the rows', async () => {
+    loadKeywords(['zoning', 'housing'])
+    render(<Config />)
+    await screen.findByLabelText('Keyword, row 1')
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(rowValues()).toEqual([''])
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(rowValues()).toEqual(['zoning', 'housing', ''])
+  })
+
+  it('keeps Save keywords disabled in demo mode', async () => {
+    loadKeywords(['zoning'])
+    demo.demoLocked = true
+    try {
+      render(<Config />)
+      await screen.findByLabelText('Keyword, row 1')
+      expect(screen.getByRole('button', { name: /save keywords and sync/i })).toBeDisabled()
+    } finally {
+      demo.demoLocked = false
+    }
   })
 })
 
@@ -628,8 +720,7 @@ describe('Config — match-all keyword confirm copy', () => {
       return {}
     })
     render(<Config />)
-    const textarea = (await screen.findByLabelText('Keywords')) as HTMLTextAreaElement
-    fireEvent.change(textarea, { target: { value: keywordsValue } })
+    await replaceKeywords(keywordsValue)
     fireEvent.click(await screen.findByRole('button', { name: /save keywords and sync/i }))
     await waitFor(() => expect(confirmSpy).toHaveBeenCalled())
     const msg = confirmSpy.mock.calls[0][0] as string
@@ -1488,8 +1579,7 @@ describe('Config — live keyword match summary', () => {
     expect(await screen.findByText('22 of 60 bills (37%)')).toBeInTheDocument()
     expect(screen.queryByText(/Saving these keywords/)).toBeNull()
 
-    const textarea = (await screen.findByLabelText('Keywords')) as HTMLTextAreaElement
-    fireEvent.change(textarea, { target: { value: 'election\nhealth care' } })
+    await replaceKeywords('election\nhealth care')
     expect(await screen.findByText(/Saving these keywords/)).toHaveTextContent('Saving these keywords would newly match 3 bills.')
 
     // The count follows the typing after the debounce, not on each keystroke.
