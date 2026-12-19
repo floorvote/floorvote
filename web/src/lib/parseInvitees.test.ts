@@ -67,13 +67,14 @@ describe('parseInvitees', () => {
     ])
   })
 
-  it('strips quotes and the embedded comma from a quoted "Last, First" name', () => {
+  it('keeps a quoted "Last, First" name as written', () => {
     expect(parseInvitees('"Doe, Jane" <j@x.com>')[0]).toEqual({
       email: 'j@x.com',
-      name: 'Doe Jane',
+      name: 'Doe, Jane',
       raw: '"Doe, Jane" <j@x.com>',
     })
   })
+
   it('strips trailing semicolons from a two-column spreadsheet paste', () => {
     const out = parseInvitees('Jane Doe\tjane@example.gov;\nBob Roe\tbob@example.gov;')
     expect(out).toEqual([
@@ -94,5 +95,86 @@ describe('parseInvitees', () => {
 
   it('still surfaces an unrecoverable address as an invalid row', () => {
     expect(parseInvitees('Jane Doe\tjane@example')[0]).toMatchObject({ email: '' })
+  })
+
+  describe('address lists copied from mail apps', () => {
+    const pairs = (text: string) => parseInvitees(text).map(i => [i.name, i.email])
+
+    it('keeps names from an Outlook To line', () => {
+      expect(pairs('Jane Doe <jane@example.org>; Sam Ortiz <sam@example.org>')).toEqual([
+        ['Jane Doe', 'jane@example.org'],
+        ['Sam Ortiz', 'sam@example.org'],
+      ])
+    })
+
+    it('keeps quoted "Last, First" names as written', () => {
+      expect(pairs('"Doe, Jane" <jane@example.org>; "Ortiz, Sam" <sam@example.org>')).toEqual([
+        ['Doe, Jane', 'jane@example.org'],
+        ['Ortiz, Sam', 'sam@example.org'],
+      ])
+    })
+
+    it('keeps unquoted "Last, First" names', () => {
+      expect(pairs('Doe, Jane <jane@example.org>; Ortiz, Sam <sam@example.org>')).toEqual([
+        ['Doe, Jane', 'jane@example.org'],
+        ['Ortiz, Sam', 'sam@example.org'],
+      ])
+    })
+
+    it('keeps names from a comma-separated Gmail or Apple Mail To line', () => {
+      expect(pairs('Jane Doe <jane@example.org>, Sam Ortiz <sam@example.org>, "Roe, Bob" <bob@example.org>')).toEqual([
+        ['Jane Doe', 'jane@example.org'],
+        ['Sam Ortiz', 'sam@example.org'],
+        ['Roe, Bob', 'bob@example.org'],
+      ])
+    })
+
+    it('pairs a name line followed by an email line into one invitee', () => {
+      expect(pairs('Jane Doe\njane@example.org')).toEqual([['Jane Doe', 'jane@example.org']])
+      expect(pairs('Jane Doe\njane@example.org\nSam Ortiz\nsam@example.org')).toEqual([
+        ['Jane Doe', 'jane@example.org'],
+        ['Sam Ortiz', 'sam@example.org'],
+      ])
+    })
+
+    it('strips mailto: from an address', () => {
+      expect(pairs('mailto:jane@example.org')).toEqual([[undefined, 'jane@example.org']])
+      expect(pairs('Jane Doe <mailto:jane@example.org>')).toEqual([['Jane Doe', 'jane@example.org']])
+    })
+  })
+
+  describe('tab-separated paste with a header row', () => {
+    it('maps Name, Title, and Email columns and skips the header', () => {
+      const out = parseInvitees('Name\tTitle\tEmail\nJane Doe\tDirector\tjane@example.org\nSam Ortiz\tAnalyst\tsam@example.org')
+      expect(out).toEqual([
+        { name: 'Jane Doe', title: 'Director', email: 'jane@example.org', raw: 'Jane Doe\tDirector\tjane@example.org' },
+        { name: 'Sam Ortiz', title: 'Analyst', email: 'sam@example.org', raw: 'Sam Ortiz\tAnalyst\tsam@example.org' },
+      ])
+    })
+
+    it('matches headers by name in any order, with the alternate spellings', () => {
+      const out = parseInvitees('E-mail\tJob Title\tFull name\njane@example.org\tDirector\tJane Doe')
+      expect(out[0]).toMatchObject({ name: 'Jane Doe', title: 'Director', email: 'jane@example.org' })
+      expect(parseInvitees('Position\tEmail\nChair\tj@example.org')[0]).toMatchObject({ title: 'Chair', email: 'j@example.org' })
+    })
+
+    it('combines First and Last into the name', () => {
+      const out = parseInvitees('First\tLast\tEmail\nJane\tDoe\tjane@example.org')
+      expect(out).toHaveLength(1)
+      expect(out[0]).toMatchObject({ name: 'Jane Doe', email: 'jane@example.org' })
+    })
+
+    it('still flags a row whose email cell is not an address', () => {
+      expect(parseInvitees('Name\tTitle\tEmail\nJane Doe\tDirector\t')[0]).toMatchObject({ name: 'Jane Doe', email: '' })
+    })
+
+    it('finds the email by content and joins the other cells into the name when there is no header', () => {
+      const out = parseInvitees('Jane\tDoe\tjane@example.org\nSam\tOrtiz\tsam@example.org')
+      expect(out.map(i => [i.name, i.email])).toEqual([
+        ['Jane Doe', 'jane@example.org'],
+        ['Sam Ortiz', 'sam@example.org'],
+      ])
+      expect(out[0].title).toBeUndefined()
+    })
   })
 })
