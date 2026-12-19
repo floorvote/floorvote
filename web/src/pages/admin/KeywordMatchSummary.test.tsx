@@ -218,6 +218,18 @@ describe('KeywordMatchSummary', () => {
       expect(mockFetch).toHaveBeenCalledTimes(1)
     })
 
+    it('does not count again when the keywords are only reordered, recased, or repeated', async () => {
+      respondWith({ total: 100, matched: 10, newlyMatched: 0, unmatched: 0 })
+      const { rerender } = render(<KeywordMatchSummary keywords={'election\nballot*'} savedKeywords={'election\nballot*'} />)
+      await settle()
+      rerender(<KeywordMatchSummary keywords={'ballot*\nelection'} savedKeywords={'election\nballot*'} />)
+      await settle()
+      rerender(<KeywordMatchSummary keywords={'BALLOT*\nElection\nelection'} savedKeywords={'election\nballot*'} />)
+      await settle()
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+      expect(screen.getByText(/This keyword set matches/)).toBeTruthy()
+    })
+
     it('keeps the last count on screen while the next one loads', async () => {
       respondWith({ total: 100, matched: 10, newlyMatched: 0, unmatched: 0 })
       const { rerender } = render(<KeywordMatchSummary keywords="a" savedKeywords="a" />)
