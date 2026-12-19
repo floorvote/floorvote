@@ -25,6 +25,7 @@ import { orgRolesLabel } from '../../lib/orgNoun'
 import { MissingRequiredReason, useRequiredSubmit } from '../../components/RequiredField'
 import { inlineEditCancelStyle, inlineEditSaveStyle } from '../../lib/inlineEditStyles'
 import { MemberEmailEditor } from '../../components/MemberEmailEditor'
+import { MemberProfileEditor } from '../../components/MemberProfileEditor'
 import { emailChangedLabel, memberEmailChangeLabel, type EmailChangeStepFields } from '../../lib/emailChangedLabel'
 import { emailChangeReducer, IDLE as EMAIL_CHANGE_IDLE, type EmailChangeAction, type EmailChangeState } from '../../lib/emailChangeState'
 import { EmailChangePill } from '../../components/EmailChangePill'
@@ -309,6 +310,9 @@ export function Members() {
   // (lib/emailChangeState), editing included: the address is edited in the row.
   const [emailChanges, setEmailChanges] = useState<Record<string, EmailChangeState>>({})
   const resendButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({})
+  // The member whose row shows the name and title editor, if any.
+  const [profileEditingId, setProfileEditingId] = useState<string | null>(null)
+
   function dispatchEmailChange(id: string, action: EmailChangeAction) {
     setEmailChanges(prev => ({ ...prev, [id]: emailChangeReducer(prev[id] ?? EMAIL_CHANGE_IDLE, action) }))
   }
@@ -723,6 +727,10 @@ export function Members() {
     if (!isSelf && !isDeactivated && !isPendingInvite(member) && (currentUserIsOwner || member.role === 'member')) {
       items.push({ kind: 'action', label: 'Change email…', disabled: demoLocked, onClick: () => { close(); dispatchEmailChange(member.id, { type: 'open', value: member.email }) } })
     }
+
+    // The server refuses a superadmin's and a superadmin-provisioned account's,
+    // which the members list does not mark, so its message shows in the editor.
+    items.push({ kind: 'action', label: 'Edit name and title…', disabled: demoLocked, onClick: () => { close(); setProfileEditingId(member.id) } })
 
     if (!isSelf && member.hasLoggedIn && !isDeactivated) {
       items.push({ kind: 'action', label: 'Resend login link', disabled: demoLocked, onClick: () => { close(); resendLogin(member) } })
@@ -1202,6 +1210,16 @@ export function Members() {
                         emailClassName="members-email"
                       />
                       <MemberStatusPill member={member} />
+                      {profileEditingId === member.id && (
+                        <MemberProfileEditor
+                          member={member}
+                          onCancel={() => setProfileEditingId(null)}
+                          onSaved={(profile) => {
+                            setMembers(prev => prev.map(m => (m.id === member.id ? { ...m, ...profile } : m)))
+                            setProfileEditingId(null)
+                          }}
+                        />
+                      )}
                       {emailChanges[member.id]?.kind === 'editing' && (
                         <MemberEmailEditor
                           member={member}
