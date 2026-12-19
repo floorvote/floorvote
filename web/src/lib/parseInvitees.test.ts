@@ -97,6 +97,19 @@ describe('parseInvitees', () => {
     expect(parseInvitees('Jane Doe\tjane@example')[0]).toMatchObject({ email: '' })
   })
 
+  it('gives a mistyped address in a list its own invalid row instead of naming the next person with it', () => {
+    expect(parseInvitees('jane@examplecom; Sam Lee <sam@example.org>')).toEqual([
+      { email: '', name: 'jane@examplecom', raw: 'jane@examplecom; Sam Lee <sam@example.org>' },
+      { email: 'sam@example.org', name: 'Sam Lee', raw: 'jane@examplecom; Sam Lee <sam@example.org>' },
+    ])
+    const three = parseInvitees('Ann Roe <ann@example.org>; Jane Doe <jane@example>; Sam Lee <sam@example.org>')
+    expect(three.map(p => [p.name, p.email])).toEqual([
+      ['Ann Roe', 'ann@example.org'],
+      ['Jane Doe jane@example', ''],
+      ['Sam Lee', 'sam@example.org'],
+    ])
+  })
+
   describe('address lists copied from mail apps', () => {
     const pairs = (text: string) => parseInvitees(text).map(i => [i.name, i.email])
 
