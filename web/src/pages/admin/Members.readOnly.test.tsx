@@ -109,7 +109,8 @@ describe('Members admin write controls when demoLocked', () => {
 describe('Members admin write controls when not demoLocked', () => {
   it('leaves invite and role editing enabled', async () => {
     renderMembers({ demoLocked: false })
-    expect(await screen.findByRole('button', { name: /invite/i })).toBeEnabled()
+    await userEvent.type(await screen.findByLabelText('Invitee email, row 1'), 'new@example.com')
+    expect(screen.getByRole('button', { name: /send 1 invite/i })).toBeEnabled()
   })
 
   it('leaves the "Add role" button enabled once a role name is entered', async () => {

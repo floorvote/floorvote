@@ -46,8 +46,8 @@ async function invite(summary: Summary): Promise<string> {
       <Members />
     </MemoryRouter>,
   )
-  fireEvent.change(await screen.findByLabelText('Invitees'), { target: { value: 'someone@example.com' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Send invites' }))
+  fireEvent.change(await screen.findByLabelText('Invitee email, row 1'), { target: { value: 'someone@example.com' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send 1 invite' }))
   return (await screen.findByText(/\d+ invited/)).textContent ?? ''
 }
 

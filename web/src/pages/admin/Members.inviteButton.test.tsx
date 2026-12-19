@@ -50,9 +50,18 @@ describe('Members Send invites button colors', () => {
   it('enabled: the blue fill, no opacity, text clears AA in both modes', async () => {
     mockApi()
     await renderMembers()
-    const btn = screen.getByRole('button', { name: 'Send invites' })
+    await userEvent.type(screen.getByLabelText('Invitee email, row 1'), 'new@example.com')
+    const btn = screen.getByRole('button', { name: 'Send 1 invite' })
     expect(btn).toBeEnabled()
     expectPrimaryButtonLegible(btn, { disabled: false })
+  })
+
+  it('nothing to send: the disabled colors, no opacity, text at 3:1 or better in both modes', async () => {
+    mockApi()
+    await renderMembers()
+    const btn = screen.getByRole('button', { name: 'Send invites' })
+    expect(btn).toBeDisabled()
+    expectPrimaryButtonLegible(btn, { disabled: true })
   })
 
   it('demo-locked: the disabled colors, no opacity, text at 3:1 or better in both modes', async () => {
@@ -67,8 +76,8 @@ describe('Members Send invites button colors', () => {
   it('sending: the disabled colors, no opacity, text at 3:1 or better in both modes', async () => {
     mockApi({ holdInvite: true })
     await renderMembers()
-    await userEvent.type(screen.getByLabelText('Invitees'), 'new@example.com')
-    await userEvent.click(screen.getByRole('button', { name: 'Send invites' }))
+    await userEvent.type(screen.getByLabelText('Invitee email, row 1'), 'new@example.com')
+    await userEvent.click(screen.getByRole('button', { name: 'Send 1 invite' }))
     const btn = await screen.findByRole('button', { name: 'Sending…' })
     expect(btn).toBeDisabled()
     expectPrimaryButtonLegible(btn, { disabled: true })

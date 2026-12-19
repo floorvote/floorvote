@@ -5,6 +5,8 @@ import { clearDb, seedUser, seedSession, seedAuthEvent } from '../../test/helper
 import { getDb } from '../db/client'
 import { users } from '../db/schema'
 import { inArray } from 'drizzle-orm'
+import { USER_INSERT_PARAMS } from './adminApi'
+import { MEMBER_TITLE_MAX } from '../lib/memberProfile'
 
 vi.mock('../lib/centralFetch', () => ({
   centralFetch: vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }),
@@ -85,6 +87,54 @@ describe('POST /admin/members/bulk-invite', () => {
       inArray(users.email, invitees.map(i => i.email)),
     ).all()
     expect(count).toHaveLength(45)
+  })
+
+  async function invite(invitees: unknown[]) {
+    const res = await app.request('/api/admin/members/bulk-invite', {
+      method: 'POST',
+      headers: { Cookie: adminCookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: 'member', invitees }),
+    }, { ...env, BILL_QUEUE: mockQueue() })
+    expect(res.status).toBe(200)
+    return res.json() as Promise<any>
+  }
+
+  it('stores each invitee\'s title, trimmed', async () => {
+    await invite([{ name: 'Jane', title: '  Policy Director ', email: 'jane@example.com' }, { email: 'notitle@example.com', title: '   ' }])
+    const db = getDb(env.DB)
+    const jane = await db.select().from(users).where(inArray(users.email, ['jane@example.com'])).get()
+    expect(jane?.title).toBe('Policy Director')
+    const bare = await db.select().from(users).where(inArray(users.email, ['notitle@example.com'])).get()
+    expect(bare?.title).toBeNull()
+  })
+
+  it('cuts a title longer than the member title cap to the cap', async () => {
+    await invite([{ email: 'long@example.com', title: 'T'.repeat(MEMBER_TITLE_MAX + 50) }])
+    const db = getDb(env.DB)
+    const row = await db.select().from(users).where(inArray(users.email, ['long@example.com'])).get()
+    expect(row?.title).toBe('T'.repeat(MEMBER_TITLE_MAX))
+  })
+
+  it('stores every invitee\'s name and title across several insert chunks', async () => {
+    const invitees = Array.from({ length: 30 }, (_, i) => ({ name: `Person ${i}`, title: `Title ${i}`, email: `p${i}@example.com` }))
+    const body = await invite(invitees)
+    expect(body.summary.invited).toBe(30)
+    const db = getDb(env.DB)
+    const rows = await db.select().from(users).where(inArray(users.email, invitees.map(i => i.email))).all()
+    expect(rows).toHaveLength(30)
+    for (const r of rows) {
+      const i = Number(r.email.match(/p(\d+)@/)![1])
+      expect(r.name).toBe(`Person ${i}`)
+      expect(r.title).toBe(`Title ${i}`)
+    }
+  })
+
+  it('USER_INSERT_PARAMS is the real bound-param count of one inserted invitee row', () => {
+    const db = getDb(env.DB)
+    const { params } = db.insert(users).values({
+      id: 'x', email: 'x@example.com', name: '', title: null, role: 'member', invitedBy: 'y', emailDigestWeeklyDay: null,
+    }).toSQL()
+    expect(USER_INSERT_PARAMS).toBe(params.length)
   })
 
   it('rejects an oversized batch (>500)', async () => {

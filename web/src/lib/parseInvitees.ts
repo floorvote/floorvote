@@ -47,13 +47,19 @@ function splitOutside(line: string, seps: string): string[] {
 
 const unquote = (cell: string) => cell.trim().replace(/^"(.*)"$/, '$1').replace(/""/g, '"').trim()
 
-/** A first row of recognized header names (tab-separated, or comma for a CSV file) naming an email column. */
+/**
+ * A first row of header names (tab-separated, or comma for a CSV file) with an
+ * Email column and at least one other recognized one. Unknown columns (a phone
+ * number, say) are allowed and ignored. A data row never qualifies: it would
+ * need a cell reading exactly "email" and another reading exactly a field name.
+ */
 function readHeader(line: string): { delim: string; fields: (Field | null)[] } | null {
   for (const delim of ['\t', ',']) {
     const cells = splitOutside(line, delim).map(unquote)
     if (cells.length < 1 || (delim === ',' && cells.length < 2)) continue
     const fields = cells.map(fieldOf)
-    if (fields.includes('email') && cells.every((c, i) => !c || fields[i] !== null)) return { delim, fields }
+    const allKnown = cells.every((c, i) => !c || fields[i] !== null)
+    if (fields.includes('email') && (allKnown || fields.some(f => f !== null && f !== 'email'))) return { delim, fields }
   }
   return null
 }
@@ -149,7 +155,7 @@ function parseLine(raw: string): ParsedInvitee[] {
  * an invalid row rather than dropping it silently.
  */
 export function parseInvitees(text: string): ParsedInvitee[] {
-  const lines = text.replace(/mailto:/gi, '').split(/\r?\n/).map(l => l.replace(/^[ \r]+|[ \r]+$/g, '')).filter(l => l.trim())
+  const lines = text.replace(/^\uFEFF/, '').replace(/mailto:/gi, '').split(/\r?\n/).map(l => l.replace(/^[ \r]+|[ \r]+$/g, '')).filter(l => l.trim())
   if (lines.length === 0) return []
 
   const header = readHeader(lines[0])
