@@ -49,6 +49,8 @@ type Member = {
   loginTrouble?: boolean
   /** Set when this pending invite's latest invite or sign-in email bounced. */
   emailBounce?: { reason: string | null } | null
+  /** Set for a superadmin or superadmin-provisioned account, whose name and title come from central. */
+  profileManaged?: boolean
 }
 
 // The count line: members and pending invites, counted apart the way the
@@ -728,9 +730,11 @@ export function Members() {
       items.push({ kind: 'action', label: 'Change email…', disabled: demoLocked, onClick: () => { close(); dispatchEmailChange(member.id, { type: 'open', value: member.email }) } })
     }
 
-    // The server refuses a superadmin's and a superadmin-provisioned account's,
-    // which the members list does not mark, so its message shows in the editor.
-    items.push({ kind: 'action', label: 'Edit name and title…', disabled: demoLocked, onClick: () => { close(); setProfileEditingId(member.id) } })
+    // A superadmin's and a superadmin-provisioned account's come from central.
+    // The list marks them when central can say, and the server refuses the rest.
+    if (!member.profileManaged) {
+      items.push({ kind: 'action', label: 'Edit name and title…', disabled: demoLocked, onClick: () => { close(); setProfileEditingId(member.id) } })
+    }
 
     if (!isSelf && member.hasLoggedIn && !isDeactivated) {
       items.push({ kind: 'action', label: 'Resend login link', disabled: demoLocked, onClick: () => { close(); resendLogin(member) } })

@@ -136,3 +136,24 @@ describe('PATCH /admin/members/:id with a name and title', () => {
     expect(res.status).toBe(400)
   })
 })
+
+describe('GET /admin/members marks the accounts whose name and title are managed centrally', () => {
+  const list = async () => {
+    const res = await appFetch('/api/admin/members', { headers: { Cookie: adminCookie } }, bindings)
+    expect(res.status).toBe(200)
+    const rows = await res.json() as { email: string; profileManaged: boolean }[]
+    return Object.fromEntries(rows.map(r => [r.email, r.profileManaged]))
+  }
+
+  it('marks a superadmin and a superadmin-provisioned account, and no one else', async () => {
+    await seedUser({ email: 'root@operator.example' })
+    const provisioned = await seedUser({ email: 'prov@org.org' })
+    await getDb(env.DB).update(users).set({ superadminProvisioned: 1 }).where(eq(users.id, provisioned))
+    expect(await list()).toMatchObject({
+      'root@operator.example': true,
+      'prov@org.org': true,
+      'jane@org.org': false,
+      'ada@org.org': false,
+    })
+  })
+})
