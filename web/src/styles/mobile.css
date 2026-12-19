@@ -809,15 +809,15 @@ body.nav-pending * { cursor: wait !important; }
   }
 }
 
-/* Tag taxonomy table (admin Config page): below the narrow breakpoint each
-   row stacks (name above description) and the drag grip is dropped — not
-   reordering itself. The grip is a tidiness affordance that costs horizontal
-   room a phone doesn't have; Alt+Arrow (see onFieldKeyDown in
-   TagTaxonomyTable.tsx) is the accessible route to the same reorder and
-   needs no room, so it deliberately keeps working at every width. This page
-   does not establish its own containment context (unlike the bill list
-   above), so a @container query here would silently never match — @media is
-   required. */
+/* Shared editable table (components/EditableTable.tsx, used by the tag editor
+   and other admin editors): below the narrow breakpoint each row stacks
+   (first column above the rest) and the drag grip is dropped, not reordering
+   itself. The grip is a tidiness affordance that costs horizontal room a
+   phone doesn't have; Alt+Arrow (see onFieldKeyDown in EditableTable.tsx) is
+   the accessible route to the same reorder and needs no room, so it
+   deliberately keeps working at every width. This page does not establish its
+   own containment context (unlike the bill list above), so a @container query
+   here would silently never match — @media is required. */
 @media (max-width: 620px) {
   /* Row-specific (.tag-table-row) rather than positional (the old
      `.tag-table > div`): the drag-drop indicator is rendered as a sibling of
