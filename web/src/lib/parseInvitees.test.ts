@@ -189,6 +189,20 @@ describe('parseInvitees', () => {
       ])
       expect(out[0].title).toBeUndefined()
     })
+
+    it('reads a headerless full name, then a column, then the email as Name, Title, Email, the template order', () => {
+      const out = parseInvitees('Jane Doe\tPolicy Director\tjane@example.org\nSam Ortiz\tAnalyst\tsam@example.org\nPat Kim\t\tpat@example.org')
+      expect(out.map(i => [i.name, i.title, i.email])).toEqual([
+        ['Jane Doe', 'Policy Director', 'jane@example.org'],
+        ['Sam Ortiz', 'Analyst', 'sam@example.org'],
+        ['Pat Kim', undefined, 'pat@example.org'],
+      ])
+    })
+
+    it('still joins the cells into the name in any other headerless order', () => {
+      expect(parseInvitees('jane@example.org\tJane Doe\tPolicy Director')[0]).toMatchObject({ name: 'Jane Doe Policy Director', email: 'jane@example.org' })
+      expect(parseInvitees('Jane Doe\tjane@example.org\tPolicy Director')[0].title).toBeUndefined()
+    })
   })
 
   describe('edge cases in pasted lists', () => {
