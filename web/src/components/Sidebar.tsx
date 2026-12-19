@@ -36,6 +36,7 @@ import { BillBadge } from './BillBadge'
 import { PriorityChip } from './sidebar/PriorityChip'
 import { VoteButton } from './sidebar/VoteButton'
 import { UserCard } from './sidebar/UserCard'
+import { ProfilePrompt } from './sidebar/ProfilePrompt'
 import { MembersPopup } from './sidebar/MembersPopup'
 import { DEFAULT_ORG_NOUN, orgRolesLabel } from '../lib/orgNoun'
 import { HearingRow } from './sidebar/HearingRow'
@@ -952,6 +953,9 @@ export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
 
       {/* Pinned bottom: user section (does not scroll) */}
       <div style={{ flexShrink: 0, borderTop: `1px solid ${color.borderDefault}`, padding: '10px 8px' }}>
+        {user && !user.isSuperadmin && !user.profilePromptDismissed && !config?.demoLocked && (!user.name?.trim() || !user.title?.trim()) && (
+          <ProfilePrompt missingName={!user.name?.trim()} missingTitle={!user.title?.trim()} />
+        )}
         <UserCard user={user ? { name: user.name, email: user.email, title: user.title ?? undefined } : null} isActive={isOnAccount} />
         <div ref={membersButtonRef} style={{ position: 'relative', padding: '6px 4px 2px 12px' }}>
           <button

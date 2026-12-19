@@ -10,6 +10,8 @@
 
 **Title**: the line shown under a member's name ("Senior Policy Analyst, Elections"), which the member sets on their Account page and the instance stores as `users.title`. Not a bill's title. For a superadmin it is kept in central and copied into the instance at each sign-in, so it is read-only there. Avoid: "subtitle," its name before #539 (the API aliases are gone, and migration 0128 dropped the old `users.subtitle` column); "role," "position," or "job title" in product copy.
 
+**Profile prompt**: the small card above the user card at the bottom of the sidebar that asks a member for the name or title they have left empty (#1270): "Add your name and title," "Add your name," or "Add your title," with an "Add name and title…" button that opens the Account page on the first empty field. It never shows for a superadmin, whose name and title come from central. The × dismisses it for good: the time is stored on the account (`users.profile_prompt_dismissed_at`), so it holds on every device, and the prompt also goes away by itself once both are filled. Avoid: "nag" or "banner" in product copy.
+
 **Permission level**: what a member may do in the instance: Owner, Admin, or Standard member. Avoid: "role," which means a named group (below).
 
 **Owner**: the permission level that can do everything an Admin can, plus manage admins and owner-only settings.

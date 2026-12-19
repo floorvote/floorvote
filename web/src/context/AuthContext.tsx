@@ -18,6 +18,8 @@ type User = {
   emailWeekAheadEnabled: boolean
   emailRepliesEnabled: boolean
   lastSeenFeed: string | null
+  /** Whether the member dismissed the sidebar's prompt to add a name and title. Missing from an older API, which reads as not dismissed. */
+  profilePromptDismissed?: boolean
   isLastOwner: boolean
   /** Operator staff signed in through central: their name and title are managed in the admin dashboard. */
   isSuperadmin?: boolean
@@ -41,13 +43,14 @@ type AuthState = {
   setEmailRepliesEnabled: (enabled: boolean) => void
   setEmailWeekAheadEnabled: (enabled: boolean) => void
   setLastSeenFeed: (ts: string) => void
+  setProfilePromptDismissed: () => void
   setTermsAccepted: () => void
   clearUser: () => void
 }
 
 const AuthContext = createContext<AuthState>({
   user: null, loading: true, authError: false, authProgress: { current: null },
-  setTitle: () => {}, setName: () => {}, setEmailDigestEnabled: () => {}, setEmailDigestMatchesEnabled: () => {}, setEmailDigestWeeklyDay: () => {}, setEmailRepliesEnabled: () => {}, setEmailWeekAheadEnabled: () => {}, setLastSeenFeed: () => {},
+  setTitle: () => {}, setName: () => {}, setEmailDigestEnabled: () => {}, setEmailDigestMatchesEnabled: () => {}, setEmailDigestWeeklyDay: () => {}, setEmailRepliesEnabled: () => {}, setEmailWeekAheadEnabled: () => {}, setLastSeenFeed: () => {}, setProfilePromptDismissed: () => {},
   setTermsAccepted: () => {}, clearUser: () => {},
 })
 
@@ -146,6 +149,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser((prev) => prev ? { ...prev, lastSeenFeed: ts } : prev)
   }
 
+  function setProfilePromptDismissed() {
+    setUser((prev) => prev ? { ...prev, profilePromptDismissed: true } : prev)
+  }
+
   // Accepting flips the flag in context rather than reloading: /auth/me is
   // fetched once at app load, so a reload would be the only other way to clear
   // the interstitial, and it would throw away wherever the user was headed.
@@ -164,7 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser((prev) => prev ? { ...prev, termsAcceptanceRequired: false } : prev)
   }
 
-  return <AuthContext value={{ user, loading, authError, authProgress, setTitle, setName, setEmailDigestEnabled, setEmailDigestMatchesEnabled, setEmailDigestWeeklyDay, setEmailRepliesEnabled, setEmailWeekAheadEnabled, setLastSeenFeed, setTermsAccepted, clearUser }}>{children}</AuthContext>
+  return <AuthContext value={{ user, loading, authError, authProgress, setTitle, setName, setEmailDigestEnabled, setEmailDigestMatchesEnabled, setEmailDigestWeeklyDay, setEmailRepliesEnabled, setEmailWeekAheadEnabled, setLastSeenFeed, setProfilePromptDismissed, setTermsAccepted, clearUser }}>{children}</AuthContext>
 }
 
 export function useAuth(): AuthState {

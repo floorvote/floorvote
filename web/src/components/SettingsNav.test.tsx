@@ -14,7 +14,7 @@ function mockAdminUser() {
     setTitle: vi.fn(),
     setName: vi.fn(),
     setEmailDigestEnabled: vi.fn(), setEmailDigestMatchesEnabled: vi.fn(), setEmailDigestWeeklyDay: vi.fn(), setEmailRepliesEnabled: vi.fn(), setEmailWeekAheadEnabled: vi.fn(),
-    setLastSeenFeed: vi.fn(),
+    setLastSeenFeed: vi.fn(), setProfilePromptDismissed: vi.fn(),
     setTermsAccepted: vi.fn(),
     clearUser: vi.fn(),
   })
@@ -39,7 +39,7 @@ describe('SettingsNav', () => {
       setTitle: vi.fn(),
       setName: vi.fn(),
       setEmailDigestEnabled: vi.fn(), setEmailDigestMatchesEnabled: vi.fn(), setEmailDigestWeeklyDay: vi.fn(), setEmailRepliesEnabled: vi.fn(), setEmailWeekAheadEnabled: vi.fn(),
-      setLastSeenFeed: vi.fn(),
+      setLastSeenFeed: vi.fn(), setProfilePromptDismissed: vi.fn(),
     setTermsAccepted: vi.fn(),
     clearUser: vi.fn(),
     })
@@ -57,7 +57,7 @@ describe('SettingsNav', () => {
       setTitle: vi.fn(),
       setName: vi.fn(),
       setEmailDigestEnabled: vi.fn(), setEmailDigestMatchesEnabled: vi.fn(), setEmailDigestWeeklyDay: vi.fn(), setEmailRepliesEnabled: vi.fn(), setEmailWeekAheadEnabled: vi.fn(),
-      setLastSeenFeed: vi.fn(),
+      setLastSeenFeed: vi.fn(), setProfilePromptDismissed: vi.fn(),
     setTermsAccepted: vi.fn(),
     clearUser: vi.fn(),
     })
@@ -186,7 +186,7 @@ describe('SettingsNav', () => {
         loading: false, authError: false, authProgress: { current: null },
         setTitle: vi.fn(), setName: vi.fn(),
         setEmailDigestEnabled: vi.fn(), setEmailDigestMatchesEnabled: vi.fn(), setEmailDigestWeeklyDay: vi.fn(), setEmailRepliesEnabled: vi.fn(), setEmailWeekAheadEnabled: vi.fn(),
-        setLastSeenFeed: vi.fn(), setTermsAccepted: vi.fn(), clearUser: vi.fn(),
+        setLastSeenFeed: vi.fn(), setProfilePromptDismissed: vi.fn(), setTermsAccepted: vi.fn(), clearUser: vi.fn(),
       })
       return render(
         <ConfigContext value={{ config: { states: ['DC'], ...(orgNoun === undefined ? {} : { orgNoun }) }, multiState: false, loading: false }}>
