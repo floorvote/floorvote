@@ -108,4 +108,31 @@ describe('PATCH /admin/members/:id with a name and title', () => {
     expect(res.status).toBe(403)
     expect((await stored(jane)).name).toBe('Jane Doe')
   })
+
+  it('refuses with 503 and stores nothing when central cannot say whether the member is a superadmin', async () => {
+    const down = { ...bindings, CENTRAL: { fetch: async () => new Response('down', { status: 500 }) } } as unknown as typeof env
+    const res = await appFetch(`/api/admin/members/${jane}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ name: 'New Name', title: 'New Title', canVote: false }),
+    }, down)
+    expect(res.status).toBe(503)
+    expect(await stored(jane)).toMatchObject({ name: 'Jane Doe', title: 'Analyst', canVote: 1 })
+  })
+
+  it('still changes canVote when central is down and no name or title is sent', async () => {
+    const down = { ...bindings, CENTRAL: { fetch: async () => new Response('down', { status: 500 }) } } as unknown as typeof env
+    const res = await appFetch(`/api/admin/members/${jane}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ canVote: false }),
+    }, down)
+    expect(res.status).toBe(200)
+    expect((await stored(jane)).canVote).toBe(0)
+  })
+
+  it.each([['a string', '"hello"'], ['null', 'null'], ['an array', '[1]']])('answers 400, not 500, to %s as the body', async (_l, raw) => {
+    const res = await appFetch(`/api/admin/members/${jane}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', Cookie: adminCookie }, body: raw,
+    }, bindings)
+    expect(res.status).toBe(400)
+  })
 })

@@ -44,6 +44,8 @@ export function MemberProfileEditor({ member, onCancel, onSaved }: MemberProfile
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Couldn't save the name and title. Try again.")
       setSending(false)
+      // The fields were disabled while saving, which drops focus.
+      requestAnimationFrame(() => nameRef.current?.focus())
     }
   }
 

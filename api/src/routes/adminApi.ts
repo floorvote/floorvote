@@ -36,7 +36,7 @@ import { isPendingInvite, pendingInviteWhere } from '../lib/pendingInvite'
 import { isPreviouslyBounced, previouslyBouncedAddresses } from '../lib/bouncedAddresses'
 import { adminSendChecks, claimSend, releaseSend } from '../lib/adminSendLimits'
 import { mayChangeEmail, refuseSuperadmin, requestEmailChange } from '../lib/emailChange'
-import { isSuperadminEmailViaCentral } from '../lib/superadminCentral'
+import { superadminEmailStatus } from '../lib/superadminCentral'
 import { MEMBER_PROFILE_MANAGED_ERROR } from '../lib/superadminProfile'
 import { centralEmail, type DeliveryStatus, type SuppressionStatus } from '../lib/centralEmail'
 import { AI_SETTING_KEYS, changedAiSettings, readAiSettingRecordFields, recordStatements } from '../lib/aiSettingAudit'
@@ -480,10 +480,12 @@ adminApiRouter.patch('/members/:id', async (c) => {
     return c.json({ error: 'User not found' }, 404)
   }
 
-  const body = await c
-    .req
-    .json<{ role?: string; deactivated?: boolean; canVote?: boolean; name?: unknown; title?: unknown }>()
-    .catch(() => ({} as { role?: string; deactivated?: boolean; canVote?: boolean; name?: unknown; title?: unknown }))
+  type PatchBody = { role?: string; deactivated?: boolean; canVote?: boolean; name?: unknown; title?: unknown }
+  const sent: unknown = await c.req.json().catch(() => ({}))
+  if (sent === null || typeof sent !== 'object' || Array.isArray(sent)) {
+    return c.json({ error: 'Invalid request body' }, 400)
+  }
+  const body = sent as PatchBody
 
   const updates: Partial<typeof users.$inferInsert> = {}
   const echo: { name?: string; title?: string | null } = {}
@@ -492,9 +494,11 @@ adminApiRouter.patch('/members/:id', async (c) => {
   // nothing, other fields in the request included.
   if ('name' in body || 'title' in body) {
     // A superadmin's and a superadmin-provisioned account's come from central.
-    if (target.superadminProvisioned === 1 || await isSuperadminEmailViaCentral(c.env, target.email)) {
-      return c.json({ error: MEMBER_PROFILE_MANAGED_ERROR }, 403)
-    }
+    if (target.superadminProvisioned === 1) return c.json({ error: MEMBER_PROFILE_MANAGED_ERROR }, 403)
+    // Fails closed: with central unreachable and no cached list, nothing is stored.
+    const listed = await superadminEmailStatus(c.env, target.email)
+    if (listed === 'unknown') return c.json({ error: "Can't check whether this member's name and title are managed centrally right now. Try again shortly." }, 503)
+    if (listed === 'yes') return c.json({ error: MEMBER_PROFILE_MANAGED_ERROR }, 403)
     const read = readMemberProfile(body)
     if ('error' in read) return c.json({ error: read.error }, 400)
     Object.assign(updates, read.profile)

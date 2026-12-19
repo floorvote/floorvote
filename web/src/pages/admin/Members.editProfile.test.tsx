@@ -113,4 +113,15 @@ describe('Members row: edit name and title', () => {
     fireEvent.click(within(row).getByRole('button', { name: '···' }))
     await waitFor(() => expect(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Edit name and title…' })).toBeDisabled())
   })
+
+  it('moves focus back to the Name field after a refusal', async () => {
+    mockApi({ '/admin/members/in-1': () => { throw new ApiError(403, 'Managed centrally.') } })
+    render(<MemoryRouter><Members /></MemoryRouter>)
+    const row = await openEditorFor('Sam Signed In')
+    const save = within(row).getByRole('button', { name: 'Save' })
+    save.focus()
+    fireEvent.click(save)
+    await within(row).findByRole('alert')
+    await waitFor(() => expect(within(row).getByLabelText('Name')).toHaveFocus())
+  })
 })
