@@ -10,6 +10,8 @@ type Props = {
   /** The keywords already saved: one of them over the caps is not flagged. */
   saved: readonly string[]
   idPrefix: string
+  /** Read-only, as in demo mode. */
+  disabled?: boolean
 }
 
 const COLUMNS: EditableColumn<KeywordRow>[] = [
@@ -17,7 +19,7 @@ const COLUMNS: EditableColumn<KeywordRow>[] = [
 ]
 
 /** The keyword editor: one keyword per row, sortable, reorderable, with problems named on their row. */
-export default function KeywordTable({ rows, onChange, onSort, saved, idPrefix }: Props) {
+export default function KeywordTable({ rows, onChange, onSort, saved, idPrefix, disabled }: Props) {
   const problems = useMemo(() => keywordProblems(saved), [saved])
   return (
     <EditableTable<KeywordRow>
@@ -31,6 +33,7 @@ export default function KeywordTable({ rows, onChange, onSort, saved, idPrefix }
       rowProblems={problems}
       reorderable
       sortable
+      disabled={disabled}
     />
   )
 }

@@ -44,6 +44,11 @@ type Props<R extends EditableRow> = {
    * use this to keep that value across a sort. Falls back to onChange.
    */
   onSort?: (rows: R[]) => void
+  /**
+   * Read-only: cells cannot be edited or pasted into, there is no trailing
+   * blank row or grip, and the sort header and delete buttons do nothing.
+   */
+  disabled?: boolean
 }
 
 /** Which editable column an interaction came from, so a move can return to it. */
@@ -73,8 +78,9 @@ function columnClass(c: number, n: number): string | undefined {
 
 export default function EditableTable<R extends EditableRow>({
   columns, rows, onChange, onSort, idPrefix, itemLabel, parsePaste, rowProblems,
-  reorderable = false, sortable = false,
+  reorderable: reorderableProp = false, sortable = false, disabled = false,
 }: Props<R>) {
+  const reorderable = reorderableProp && !disabled
   const primary = columns[0]
   const gridTemplateColumns = [
     reorderable ? '34px' : null,
@@ -83,7 +89,7 @@ export default function EditableTable<R extends EditableRow>({
   ].filter(Boolean).join(' ')
   const hintId = `${idPrefix}-reorder-hint`
   const makeBlank = () => Object.fromEntries(columns.map(c => [c.key, ''])) as R
-  const displayed = withTrailingBlank(rows, makeBlank)
+  const displayed = disabled ? rows : withTrailingBlank(rows, makeBlank)
   const problems = rowProblems ? rowProblems(displayed) : {}
   const fieldRefs = useRef<Array<Array<HTMLTextAreaElement | null>>>([])
   const refsFor = (col: number) => (fieldRefs.current[col] ??= [])
@@ -98,6 +104,7 @@ export default function EditableTable<R extends EditableRow>({
     || sortRowsBy(displayed, 'desc', primary.key) !== displayed
 
   function handleHeaderSort() {
+    if (disabled) return
     const next: SortDirection = sortDirection === 'asc' ? 'desc' : 'asc'
     const sorted = sortRowsBy(displayed, next, primary.key)
     if (sorted === displayed) return
@@ -142,7 +149,7 @@ export default function EditableTable<R extends EditableRow>({
   // it, it is also left out of the announced total. `to` arrives already
   // adjusted for the splice-out shift.
   const dnd = useDragReorder<ColumnKey>({
-    count: displayed.length - 1,
+    count: Math.max(0, displayed.length - 1),
     onReorder: (from, to) => onChange(moveRow(displayed, from, to)),
     label: i => displayed[i][primary.key] || `Untitled ${itemLabel}`,
     // Return to the column the move came from, so reordering while editing a
@@ -160,6 +167,7 @@ export default function EditableTable<R extends EditableRow>({
   })
 
   function onFieldPaste(e: React.ClipboardEvent, i: number) {
+    if (disabled) return
     const text = e.clipboardData.getData('text')
     // A paste with no line or column separator is an ordinary one: let the
     // browser insert it at the caret rather than replacing the row.
@@ -174,6 +182,7 @@ export default function EditableTable<R extends EditableRow>({
   }
 
   function onFieldKeyDown(e: React.KeyboardEvent, i: number, column: ColumnKey) {
+    if (disabled) return
     // Alt+Arrow reorders from inside the fields as well as from the grip, and is
     // the only route at narrow widths, where mobile.css hides the grip. The
     // primitive owns the binding, the bounds, and the announcement; it consumes
@@ -225,9 +234,9 @@ export default function EditableTable<R extends EditableRow>({
                   onClick={handleHeaderSort}
                   // Not the native `disabled`: that would drop the button from
                   // the tab order for a state handleHeaderSort already guards.
-                  aria-disabled={canReorder ? undefined : true}
+                  aria-disabled={canReorder && !disabled ? undefined : true}
                   {...sortReveal.handlers}
-                  style={{ ...sortHeaderBtnStyle, cursor: canReorder ? 'pointer' : 'default' }}
+                  style={{ ...sortHeaderBtnStyle, cursor: canReorder && !disabled ? 'pointer' : 'default' }}
                 >
                   {/* The arrow hangs off the label (see SortArrow), so it sits in the cell's padding. */}
                   <span style={{ position: 'relative' }}>
@@ -256,7 +265,7 @@ export default function EditableTable<R extends EditableRow>({
         {displayed.map((row, i) => {
           const problem = problems[i]
           const msgId = `${idPrefix}-problem-${i}`
-          const isTrailingBlank = i === displayed.length - 1
+          const isTrailingBlank = !disabled && i === displayed.length - 1
           // The prose hint is recited once, on the first real row: every real
           // row's fields carry aria-keyshortcuts, and repeating the hint on all
           // of them made tabbing a long list speak it on every focus.
@@ -317,6 +326,7 @@ export default function EditableTable<R extends EditableRow>({
                         ref={el => { refsFor(c)[i] = el }}
                         rows={1}
                         value={row[col.key]}
+                        readOnly={disabled}
                         aria-label={col.ariaLabel(i + 1)}
                         aria-invalid={first && problem ? true : undefined}
                         aria-describedby={(first ? [problem ? msgId : undefined, hintFor] : [hintFor]).filter(Boolean).join(' ') || undefined}
@@ -340,7 +350,8 @@ export default function EditableTable<R extends EditableRow>({
                     type="button"
                     aria-label={`Delete row ${i + 1}`}
                     onClick={() => removeAt(i)}
-                    style={delStyle}
+                    disabled={disabled}
+                    style={{ ...delStyle, ...(disabled ? { cursor: 'not-allowed', opacity: 0.4 } : undefined) }}
                   >
                     ×
                   </button>

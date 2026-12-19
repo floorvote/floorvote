@@ -29,6 +29,7 @@ function Harness(props: {
   initial: Person[]
   reorderable?: boolean
   sortable?: boolean
+  disabled?: boolean
   onRows?: (r: Person[]) => void
 }) {
   const [rows, setRows] = useState<Person[]>(props.initial)
@@ -43,6 +44,7 @@ function Harness(props: {
       rowProblems={problems}
       reorderable={props.reorderable}
       sortable={props.sortable}
+      disabled={props.disabled}
     />
   )
 }
@@ -51,6 +53,48 @@ const INITIAL: Person[] = [
   { name: 'Zed', email: 'z@example.org' },
   { name: 'Amy', email: 'a@example.org' },
 ]
+
+describe('EditableTable disabled', () => {
+  function setup() {
+    const onRows = vi.fn()
+    render(<Harness initial={INITIAL} reorderable sortable disabled onRows={onRows} />)
+    return onRows
+  }
+
+  it('makes every cell read-only and offers no blank row to add to', () => {
+    setup()
+    const cells = screen.getAllByLabelText(/^Person (name|email), row/)
+    expect(cells).toHaveLength(4)
+    cells.forEach(c => expect(c).toHaveAttribute('readonly'))
+  })
+
+  it('ignores a paste', () => {
+    const onRows = setup()
+    fireEvent.paste(screen.getByLabelText('Person name, row 1'), { clipboardData: { getData: () => 'Ann, ann@example.org\nBob' } })
+    expect(onRows).not.toHaveBeenCalled()
+  })
+
+  it('has no grip and moves nothing on Alt+Arrow', () => {
+    const onRows = setup()
+    expect(screen.queryByText('⠿')).not.toBeInTheDocument()
+    fireEvent.keyDown(screen.getByLabelText('Person name, row 1'), { key: 'ArrowDown', altKey: true })
+    expect(onRows).not.toHaveBeenCalled()
+  })
+
+  it('does not sort from the header', async () => {
+    const onRows = setup()
+    await userEvent.click(screen.getByRole('button', { name: /Name/ }))
+    expect(onRows).not.toHaveBeenCalled()
+  })
+
+  it('disables the delete buttons', async () => {
+    const onRows = setup()
+    const del = screen.getByRole('button', { name: 'Delete row 1' })
+    expect(del).toBeDisabled()
+    await userEvent.click(del)
+    expect(onRows).not.toHaveBeenCalled()
+  })
+})
 
 describe('EditableTable', () => {
   it('shows no grip and moves nothing on Alt+Arrow when drag reorder is off', () => {

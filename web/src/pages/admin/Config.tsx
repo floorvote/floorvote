@@ -882,6 +882,7 @@ export function Config() {
                   rows={keywordRows}
                   saved={savedKeywordList}
                   idPrefix="config-keywords"
+                  disabled={demoLocked}
                   onChange={rows => { setKeywordRows(rows); clearUndoValue('keywords') }}
                   onSort={rows => {
                     // Same capture-once rule as the tag table's sort: Undo

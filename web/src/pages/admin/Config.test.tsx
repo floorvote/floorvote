@@ -697,6 +697,31 @@ describe('Config — keyword table', () => {
     expect(rowValues()).toEqual(['zoning', 'housing', ''])
   })
 
+  it('cannot be edited in demo mode: cells read-only, no delete, no Clear', async () => {
+    loadKeywords(['zoning', 'housing'])
+    demo.demoLocked = true
+    try {
+      render(<Config />)
+      await screen.findByLabelText('Keyword, row 1')
+      expect(screen.getAllByLabelText(/^Keyword, row \d+$/)).toHaveLength(2)
+      screen.getAllByLabelText(/^Keyword, row \d+$/).forEach(c => expect(c).toHaveAttribute('readonly'))
+      const keywordGroup = screen.getByRole('group', { name: 'Keywords' })
+      expect(within(keywordGroup).getByRole('button', { name: 'Delete row 1' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Clear' })).toBeDisabled()
+    } finally {
+      demo.demoLocked = false
+    }
+  })
+
+  it('sorts Z to A on a second click of the header', async () => {
+    loadKeywords(['zoning', 'Election', 'housing'])
+    render(<Config />)
+    await screen.findByLabelText('Keyword, row 1')
+    fireEvent.click(screen.getByRole('button', { name: /^Keyword/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Keyword/ }))
+    expect(rowValues()).toEqual(['zoning', 'housing', 'Election', ''])
+  })
+
   it('keeps Save keywords disabled in demo mode', async () => {
     loadKeywords(['zoning'])
     demo.demoLocked = true
