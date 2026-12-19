@@ -195,8 +195,8 @@ describe('Members row: email change states', () => {
       await within(row).findByText('→ sam@newjob.org · Link sent')
       // They confirmed from the new address. The next members fetch (here, after a bulk invite) shows it.
       activeEmail = 'sam@newjob.org'
-      fireEvent.change(screen.getByLabelText('Invitees'), { target: { value: 'new@example.com' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Send invites' }))
+      fireEvent.change(screen.getByLabelText('Invitee email, row 1'), { target: { value: 'new@example.com' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Send 1 invite' }))
       expect(await within(await rowOf('Sam Signed In')).findByText('✓ Changed today')).toBeInTheDocument()
       const after = await rowOf('Sam Signed In')
       expect(within(after).getByRole('status')).toHaveTextContent('Address changed to sam@newjob.org.')

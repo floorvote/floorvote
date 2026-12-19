@@ -809,37 +809,36 @@ body.nav-pending * { cursor: wait !important; }
   }
 }
 
-/* Tag taxonomy table (admin Config page): below the narrow breakpoint each
-   row stacks (name above description) and the drag grip is dropped — not
-   reordering itself. The grip is a tidiness affordance that costs horizontal
-   room a phone doesn't have; Alt+Arrow (see onFieldKeyDown in
-   TagTaxonomyTable.tsx) is the accessible route to the same reorder and
-   needs no room, so it deliberately keeps working at every width. This page
-   does not establish its own containment context (unlike the bill list
-   above), so a @container query here would silently never match — @media is
-   required. */
+/* Shared editable table (components/EditableTable.tsx, used by the tag editor
+   and other admin editors): below the narrow breakpoint each row stacks
+   (first column above the rest) and the drag grip is dropped, not reordering
+   itself. The grip is a tidiness affordance that costs horizontal room a
+   phone doesn't have; Alt+Arrow (see onFieldKeyDown in EditableTable.tsx) is
+   the accessible route to the same reorder and needs no room, so it
+   deliberately keeps working at every width. This page does not establish its
+   own containment context (unlike the bill list above), so a @container query
+   here would silently never match — @media is required. */
 @media (max-width: 620px) {
   /* Row-specific (.tag-table-row) rather than positional (the old
      `.tag-table > div`): the drag-drop indicator is rendered as a sibling of
      the rows, and a bare `> div` selector would match that 2px indicator
      div too, stacking it under this rule as if it were a row. Scoped under
      `.tag-table` (rather than a bare `.tag-table-row`) so these are
-     contained to this component's markup, not global rules that would also
-     match any future `.tag-table-row`/`.tag-table-reorder` reuse elsewhere. */
+     contained to the shared EditableTable's markup (components/EditableTable.tsx). */
   .tag-table .tag-table-row { grid-template-columns: minmax(0, 1fr) 34px !important; }
-  /* The Tag column (2nd child in the header row and every body/trailing
-     row) spans the full stacked width. It carries no border, so nothing to
-     null here. */
-  .tag-table .tag-table-row > :nth-child(2) { grid-column: 1 / -1; }
-  /* The Description column (3rd child) is the one with an inline
-     border-left; once it drops to its own line at the row's left edge, that
-     border would render as a stray vertical line if left in place. */
-  .tag-table .tag-table-row > :nth-child(3) { border-left: none !important; }
+  /* Columns are keyed on the position classes EditableTable puts on each
+     header and body cell, not on nth-child, so a table without a grip column
+     or with three columns stacks the same way. The first column and any
+     middle ones span the full stacked width; the last sits beside the delete
+     button. Later columns carry an inline border-left, which would render as
+     a stray vertical line once they drop to the row's left edge. */
+  .tag-table .tag-table-first, .tag-table .tag-table-mid { grid-column: 1 / -1; }
+  .tag-table .tag-table-mid, .tag-table .tag-table-last { border-left: none !important; }
   /* Hides the drag grip (real rows), and the header's and the trailing
      blank row's matching leading placeholder — all three carry this class
      so display:none removes each from grid placement identically; without
      it on the header/trailing placeholders they'd keep claiming column 1 of
-     row 1 and break the two-row stack into three. */
+     row 1 and break the stack. */
   .tag-table .tag-table-reorder { display: none !important; }
 
   /* Bill detail lists (Amendments, Actions, Hearings, Documents). Their

@@ -76,7 +76,7 @@ describe('Members table sorting', () => {
     await user.click(screen.getByRole('button', { name: /last active/i }))
     await user.click(screen.getByRole('button', { name: /last active/i }))
     expect(nameOrder(container)).toEqual(['Alice', 'Cara', 'Bob'])
-    await user.click(screen.getByRole('button', { name: /^name/i }))
+    await user.click(within(container.querySelector('thead') as HTMLElement).getByRole('button', { name: /^name/i }))
     expect(nameOrder(container)).toEqual(['Alice', 'Bob', 'Cara'])
   })
 
@@ -146,7 +146,7 @@ describe('Members "Sort by" bar (card mode)', () => {
     renderMembers()
     await screen.findByText('Alice')
     const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: /^name/i }))
+    await user.click(within(document.querySelector('thead') as HTMLElement).getByRole('button', { name: /^name/i }))
     expect((screen.getByLabelText('Sort by') as HTMLSelectElement).value).toBe('name')
   })
 })
