@@ -82,11 +82,13 @@ function parseTableRow(line: string, delim: string, fields: (Field | null)[]): P
 }
 
 // One pasted segment (between separators) reduced to its emails and the words around them.
-function readSegment(seg: string): { emails: string[]; name: string } {
+// `broken` marks a word that was meant as an address (it has an @) but isn't a valid one.
+function readSegment(seg: string): { emails: string[]; name: string; broken: boolean } {
   const words = seg.replace(/[<>"]/g, ' ').split(/\s+/).filter(Boolean)
   const emails = words.map(asEmail).filter((e): e is string => e !== null)
   const name = words.filter(w => asEmail(w) === null).join(' ')
-  return { emails, name }
+  const broken = words.some(w => w.includes('@') && asEmail(w) === null)
+  return { emails, name, broken }
 }
 
 // A segment keeps its commas when it was quoted ("Doe, Jane" <j@x.com>).
@@ -98,14 +100,14 @@ const keepQuotedName = (seg: string, name: string) => {
 function parseLine(raw: string): ParsedInvitee[] {
   const cells = splitOutside(raw, '\t,;')
   const segs = cells.map(c => {
-    const { emails, name } = readSegment(c)
-    return { emails, name: keepQuotedName(c, name) }
+    const { emails, name, broken } = readSegment(c)
+    return { emails, name: keepQuotedName(c, name), broken: broken && emails.length === 0 }
   }).filter(s => s.emails.length > 0 || s.name)
 
   const emailCount = segs.reduce((n, s) => n + s.emails.length, 0)
   if (emailCount === 0) return [{ email: '', name: segs.map(s => s.name).join(' ').trim() || undefined, raw }]
 
-  if (emailCount === 1) {
+  if (emailCount === 1 && !segs.some(s => s.broken)) {
     // One address: every other cell is the name, in either column order.
     // Tab cells (spreadsheet columns) join with a space, comma cells ("Doe, Jane") as written.
     const name = segs.map(s => s.name).filter(Boolean).join(raw.trim().includes('\t') ? ' ' : ', ').trim()
@@ -114,9 +116,15 @@ function parseLine(raw: string): ParsedInvitee[] {
 
   // Several addresses: a name belongs to the address that follows it (or shares its segment).
   // A bare list like "a@x.com, b@x.com" gets no names; a trailing name has no address to pair with.
+  // A mistyped address (an @ but not valid) is its own invalid row, never the next person's name.
   const out: ParsedInvitee[] = []
   let pending: string[] = []
   for (const s of segs) {
+    if (s.broken) {
+      out.push({ email: '', name: [...pending, s.name].filter(Boolean).join(', ') || undefined, raw })
+      pending = []
+      continue
+    }
     if (s.emails.length === 0) { pending.push(s.name); continue }
     if (s.emails.length === 1) {
       out.push({ email: s.emails[0], name: [...pending, s.name].filter(Boolean).join(', ') || undefined, raw })
