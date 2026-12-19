@@ -161,7 +161,7 @@ const BULK_INVITE_MAX = 500
 // Bound params per inserted row: id, email, name, title, role, invitedBy,
 // emailDigestWeeklyDay, and the six columns with a default value, which drizzle
 // binds too. Add one here when the insert gains a column.
-const USER_INSERT_PARAMS = 13
+export const USER_INSERT_PARAMS = 13
 const D1_MAX_PARAMS = 100
 const USER_INSERT_CHUNK = Math.floor(D1_MAX_PARAMS / USER_INSERT_PARAMS)   // 7 rows, 91 params
 const QUEUE_SEND_CHUNK = 100      // Cloudflare Queues sendBatch max per call

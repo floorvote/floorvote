@@ -5,6 +5,7 @@ import { clearDb, seedUser, seedSession, seedAuthEvent } from '../../test/helper
 import { getDb } from '../db/client'
 import { users } from '../db/schema'
 import { inArray } from 'drizzle-orm'
+import { USER_INSERT_PARAMS } from './adminApi'
 import { MEMBER_TITLE_MAX } from '../lib/memberProfile'
 
 vi.mock('../lib/centralFetch', () => ({
@@ -126,6 +127,14 @@ describe('POST /admin/members/bulk-invite', () => {
       expect(r.name).toBe(`Person ${i}`)
       expect(r.title).toBe(`Title ${i}`)
     }
+  })
+
+  it('USER_INSERT_PARAMS is the real bound-param count of one inserted invitee row', () => {
+    const db = getDb(env.DB)
+    const { params } = db.insert(users).values({
+      id: 'x', email: 'x@example.com', name: '', title: null, role: 'member', invitedBy: 'y', emailDigestWeeklyDay: null,
+    }).toSQL()
+    expect(USER_INSERT_PARAMS).toBe(params.length)
   })
 
   it('rejects an oversized batch (>500)', async () => {

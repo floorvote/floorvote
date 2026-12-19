@@ -251,4 +251,28 @@ describe('parseInvitees', () => {
         .toMatchObject({ title: 'Director', email: 'j@example.org' })
     })
   })
+
+  describe('header with extra columns', () => {
+    it('ignores an unknown column in a CSV header', () => {
+      const out = parseInvitees('Name,Title,Email,Phone\nJane Doe,Director,jane@example.org,555-0100')
+      expect(out).toHaveLength(1)
+      expect(out[0]).toMatchObject({ name: 'Jane Doe', title: 'Director', email: 'jane@example.org' })
+    })
+
+    it('ignores an unknown column in a tabbed header, wherever it sits', () => {
+      const out = parseInvitees('Phone\tName\tEmail\n555-0100\tJane Doe\tjane@example.org')
+      expect(out[0]).toMatchObject({ name: 'Jane Doe', email: 'jane@example.org' })
+      expect(out[0].title).toBeUndefined()
+    })
+
+    it('reads a header after a BOM, with CRLF line ends', () => {
+      const out = parseInvitees('\uFEFFName,Title,Email,Phone\r\nJane Doe,Director,jane@example.org,555\r\n')
+      expect(out[0]).toMatchObject({ name: 'Jane Doe', title: 'Director', email: 'jane@example.org' })
+    })
+
+    it('never reads a data row as a header, even one with a word like Phone', () => {
+      expect(parseInvitees('Phone Smith, phone@example.org').map(o => [o.name, o.email])).toEqual([['Phone Smith', 'phone@example.org']])
+      expect(parseInvitees('Phone,jane@example.org').map(o => [o.name, o.email])).toEqual([['Phone', 'jane@example.org']])
+    })
+  })
 })

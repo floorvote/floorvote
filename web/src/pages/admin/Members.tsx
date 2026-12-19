@@ -2,7 +2,7 @@ import { useEffect, useState, useRef, Fragment } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { apiFetch, ApiError } from '../../lib/api'
 import InviteTable from './InviteTable'
-import { downloadInviteTemplate, parseInvitePaste, validInvitees, type InviteRow } from './inviteRows'
+import { downloadInviteTemplate, inviteProblems, parseInvitePaste, validInvitees, type InviteRow } from './inviteRows'
 import { isBlankRow } from '../../components/editableRows'
 import { useAuth } from '../../hooks/useAuth'
 import { SettingsNav } from '../../components/SettingsNav'
@@ -385,7 +385,9 @@ export function Members() {
       )
       setInviteResult(res)
       if (res.summary.invited > 0) {
-        setInviteRows([])
+        // Keep what was not sent (a missing, invalid, or duplicate email), so it can be fixed.
+        const problems = inviteProblems(inviteRows)
+        setInviteRows(inviteRows.filter((_, i) => problems[i]))
         setInviteRole('member')
         // Refresh the list, but don't let a refresh failure mask the success summary.
         try {

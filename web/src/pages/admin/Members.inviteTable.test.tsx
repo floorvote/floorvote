@@ -171,4 +171,18 @@ describe('Members invite table', () => {
     expect(table.querySelectorAll('.tag-table-mid')).toHaveLength(2)
     expect(table.querySelectorAll('.tag-table-last')).toHaveLength(2)
   })
+
+  it('keeps the rows that were not sent after a successful send, and clears the ones that were', async () => {
+    await renderMembers()
+    paste('Invitee name, row 1', 'Jane Doe <jane@example.org>; Sam <sam@example.org>; J Again <JANE@example.org>')
+    await userEvent.type(screen.getByLabelText('Invitee name, row 4'), 'No Email')
+    await userEvent.click(screen.getByRole('button', { name: 'Send 1 invite' }))
+    expect(await screen.findByText('1 invited')).toBeInTheDocument()
+    // Jane and J Again share an email, so only Sam was valid and sent.
+    expect(invitePosts[0]).toMatchObject({ invitees: [{ email: 'sam@example.org' }] })
+    expect(screen.getByLabelText('Invitee name, row 1')).toHaveValue('Jane Doe')
+    expect(screen.getByLabelText('Invitee name, row 2')).toHaveValue('J Again')
+    expect(screen.getByLabelText('Invitee name, row 3')).toHaveValue('No Email')
+    expect(screen.queryByDisplayValue('Sam')).not.toBeInTheDocument()
+  })
 })
