@@ -32,6 +32,12 @@ type Props<R extends EditableRow> = {
   itemLabel: string
   /** Turns pasted text into rows. A paste with line breaks or tabs goes through it; any other paste is left to the browser. */
   parsePaste: (text: string) => R[]
+  /**
+   * Decides whether a paste goes through `parsePaste`. Default: the text has a
+   * line break or a tab. A table whose single-line pastes also carry rows (a
+   * mail To line) passes its own test.
+   */
+  shouldInterceptPaste?: (text: string) => boolean
   /** Problems named on their row, keyed by row index. They never block anything here. */
   rowProblems?: (rows: R[]) => Record<number, string>
   /** Show a grip on each row, and let Alt+Arrow and dragging reorder rows. */
@@ -76,8 +82,10 @@ function columnClass(c: number, n: number): string | undefined {
   return c === 0 ? 'tag-table-first' : c === n - 1 ? 'tag-table-last' : 'tag-table-mid'
 }
 
+const hasLineOrColumnBreak = (text: string) => text.includes('\n') || text.includes('\t')
+
 export default function EditableTable<R extends EditableRow>({
-  columns, rows, onChange, onSort, idPrefix, itemLabel, parsePaste, rowProblems,
+  columns, rows, onChange, onSort, idPrefix, itemLabel, parsePaste, shouldInterceptPaste = hasLineOrColumnBreak, rowProblems,
   reorderable: reorderableProp = false, sortable = false, disabled = false,
 }: Props<R>) {
   const reorderable = reorderableProp && !disabled
@@ -171,7 +179,7 @@ export default function EditableTable<R extends EditableRow>({
     const text = e.clipboardData.getData('text')
     // A paste with no line or column separator is an ordinary one: let the
     // browser insert it at the caret rather than replacing the row.
-    if (!text || (!text.includes('\n') && !text.includes('\t'))) return
+    if (!text || !shouldInterceptPaste(text)) return
     const parsed = parsePaste(text)
     if (!parsed.length) return
     e.preventDefault()

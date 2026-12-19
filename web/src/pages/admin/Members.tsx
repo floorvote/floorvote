@@ -1,12 +1,13 @@
 import { useEffect, useState, useRef, Fragment } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { apiFetch, ApiError } from '../../lib/api'
-import { parseInvitees } from '../../lib/parseInvitees'
+import InviteTable from './InviteTable'
+import { downloadInviteTemplate, parseInvitePaste, validInvitees, type InviteRow } from './inviteRows'
+import { isBlankRow } from '../../components/editableRows'
 import { useAuth } from '../../hooks/useAuth'
 import { SettingsNav } from '../../components/SettingsNav'
 import { InfoTooltip } from '../../components/InfoTooltip'
 import { HoverTooltip } from '../../components/HoverTooltip'
-import { HintText } from '../../components/HintText'
 import { CARD } from '../../lib/cardStyle'
 import { CARD_TITLE, FORM_LABEL, HELPER_TEXT } from '../../lib/textStyles'
 import { relativeTime, absoluteTime } from '../../lib/time'
@@ -237,7 +238,8 @@ export function Members() {
   const actionsMenuPanelRef = useRef<HTMLDivElement>(null)
 
   // Invite form state
-  const [inviteText, setInviteText] = useState('')
+  const [inviteRows, setInviteRows] = useState<InviteRow[]>([])
+  const inviteFileRef = useRef<HTMLInputElement>(null)
   const [inviteRole, setInviteRole] = useState<'member' | 'admin'>('member')
   const [inviteLoading, setInviteLoading] = useState(false)
   const [inviteError, setInviteError] = useState<string | null>(null)
@@ -345,15 +347,27 @@ export function Members() {
     actionsMenuPanelRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus()
   }, [openActionsMenu])
 
+  // A chosen CSV file is read by the same header rules as a paste, and its rows
+  // are added after the ones already in the table (a blank trailing row dropped).
+  async function handleInviteFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const parsed = parseInvitePaste(await file.text())
+    setInviteError(parsed.length === 0 ? 'No rows found in that file.' : null)
+    setInviteResult(null)
+    if (parsed.length > 0) setInviteRows(prev => [...prev.filter(r => !isBlankRow(r)), ...parsed])
+  }
+
   async function handleInvite(e: React.FormEvent) {
     e.preventDefault()
     setInviteLoading(true)
     setInviteError(null)
     setInviteResult(null)
 
-    const parsed = parseInvitees(inviteText)
-    if (parsed.length === 0) {
-      setInviteError('Enter at least one email address.')
+    const valid = validInvitees(inviteRows)
+    if (valid.length === 0) {
+      setInviteError('Enter at least one valid email address.')
       setInviteLoading(false)
       return
     }
@@ -365,13 +379,13 @@ export function Members() {
           method: 'POST',
           body: JSON.stringify({
             role: inviteRole,
-            invitees: parsed.map(p => ({ name: p.name, email: p.email })),
+            invitees: valid.map(v => ({ name: v.name, title: v.title, email: v.email })),
           }),
         },
       )
       setInviteResult(res)
       if (res.summary.invited > 0) {
-        setInviteText('')
+        setInviteRows([])
         setInviteRole('member')
         // Refresh the list, but don't let a refresh failure mask the success summary.
         try {
@@ -755,6 +769,8 @@ export function Members() {
     return items
   }
 
+  // Only the rows that will go: a row with a problem is left out.
+  const inviteCount = validInvitees(inviteRows).length
   const inputStyle: React.CSSProperties = {
     width: '100%',
     fontSize: fontSize.sm,
@@ -851,17 +867,23 @@ export function Members() {
         <div style={CARD_TITLE}>Invite new members</div>
         <form onSubmit={demoLocked ? (e) => e.preventDefault() : handleInvite}>
           <div style={{ marginBottom: 16 }}>
-            <label htmlFor="invite-text" style={FORM_LABEL}>Invitees</label>
-            <textarea
-              id="invite-text"
-              value={inviteText}
-              onChange={(e) => { setInviteText(e.target.value); setInviteResult(null) }}
-              placeholder={'Jane Doe, jane@example.com'}
-              rows={5}
-              style={{ ...inputStyle, resize: 'vertical', fontFamily: 'monospace', lineHeight: 1.5 }}
+            <div style={FORM_LABEL}>Invitees</div>
+            <InviteTable
+              rows={inviteRows}
+              onChange={rows => { setInviteRows(rows); setInviteResult(null) }}
+              disabled={demoLocked}
             />
+            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+              <button type="button" onClick={downloadInviteTemplate} disabled={demoLocked} style={{ ...btnSmall, ...(demoLocked ? { cursor: 'not-allowed', opacity: 0.5 } : undefined) }}>
+                Download template
+              </button>
+              <button type="button" onClick={() => inviteFileRef.current?.click()} disabled={demoLocked} style={{ ...btnSmall, ...(demoLocked ? { cursor: 'not-allowed', opacity: 0.5 } : undefined) }}>
+                Choose CSV…
+              </button>
+              <input ref={inviteFileRef} type="file" accept=".csv,text/csv" aria-label="Choose a CSV file of invitees" onChange={handleInviteFile} disabled={demoLocked} style={{ display: 'none' }} />
+            </div>
             <div style={{ ...HELPER_TEXT, marginTop: 6 }}>
-              <HintText text={'One invitee per line. Lines can be:\n`jane@example.com`\n`Jane Doe jane@example.com`\n`Jane Doe, jane@example.com`\n`Jane Doe <jane@example.com>`\nYou can also copy and paste names and emails from a two-column spreadsheet.'} />
+              Paste a list into any cell: the To line from an email keeps each person's name, and a spreadsheet with Name, Title, and Email columns fills the rows. Rows with a problem are left out.
             </div>
           </div>
           <div style={{ marginBottom: 16 }}>
@@ -877,8 +899,8 @@ export function Members() {
             </select>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            <button type="submit" disabled={inviteLoading || demoLocked} style={{ ...btnPrimary, ...primaryButtonColors(inviteLoading || demoLocked), cursor: inviteLoading || demoLocked ? 'not-allowed' : 'pointer' }}>
-              {inviteLoading ? 'Sending…' : 'Send invites'}
+            <button type="submit" disabled={inviteLoading || demoLocked || inviteCount === 0} style={{ ...btnPrimary, ...primaryButtonColors(inviteLoading || demoLocked || inviteCount === 0), cursor: inviteLoading || demoLocked || inviteCount === 0 ? 'not-allowed' : 'pointer' }}>
+              {inviteLoading ? 'Sending…' : inviteCount === 0 ? 'Send invites' : `Send ${inviteCount} ${inviteCount === 1 ? 'invite' : 'invites'}`}
             </button>
             {inviteError && <span style={{ fontSize: fontSize.sm, color: color.textErrorRed }}>{inviteError}</span>}
           </div>

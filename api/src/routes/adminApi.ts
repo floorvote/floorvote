@@ -30,6 +30,7 @@ import { customFieldsApiRouter } from './customFieldsApi'
 import { adminSavedViewsRouter } from './savedViewsApi'
 import { eventRulesAdminRouter } from './eventRulesAdmin'
 import type { AppDb, AppEnv } from '../types'
+import { MEMBER_TITLE_MAX } from '../lib/memberProfile'
 import { checkMemberAddresses, normalizeMemberAddress } from '../lib/memberAddress'
 import { isPendingInvite, pendingInviteWhere } from '../lib/pendingInvite'
 import { isPreviouslyBounced, previouslyBouncedAddresses } from '../lib/bouncedAddresses'
@@ -157,7 +158,12 @@ adminApiRouter.get('/members', async (c) => {
 const INVITE_SEND_STAGGER_SECONDS = 3
 const INVITE_SEND_MAX_DELAY_SECONDS = 3600
 const BULK_INVITE_MAX = 500
-const USER_INSERT_CHUNK = 8       // 12 bound params/row (id,email,name,role,invitedBy, emailDigestWeeklyDay, and the six columns with a default value, which drizzle binds too), so 8*12=96, under D1's 100-param ceiling
+// Bound params per inserted row: id, email, name, title, role, invitedBy,
+// emailDigestWeeklyDay, and the six columns with a default value, which drizzle
+// binds too. Add one here when the insert gains a column.
+const USER_INSERT_PARAMS = 13
+const D1_MAX_PARAMS = 100
+const USER_INSERT_CHUNK = Math.floor(D1_MAX_PARAMS / USER_INSERT_PARAMS)   // 7 rows, 91 params
 const QUEUE_SEND_CHUNK = 100      // Cloudflare Queues sendBatch max per call
 
 // POST /admin/members/bulk-invite
@@ -165,8 +171,8 @@ adminApiRouter.post('/members/bulk-invite', async (c) => {
   if (!c.env.BILL_QUEUE) return c.json({ error: 'Queue not configured' }, 503)
 
   const body = await c.req
-    .json<{ invitees?: { name?: string; email?: string }[]; role?: string }>()
-    .catch(() => ({} as { invitees?: { name?: string; email?: string }[]; role?: string }))
+    .json<{ invitees?: { name?: string; title?: string; email?: string }[]; role?: string }>()
+    .catch(() => ({} as { invitees?: { name?: string; title?: string; email?: string }[]; role?: string }))
 
   const invitees = body.invitees
   if (!Array.isArray(invitees) || invitees.length === 0) {
@@ -195,7 +201,7 @@ adminApiRouter.post('/members/bulk-invite', async (c) => {
 
   type RowStatus = 'invited' | 'exists' | 'duplicate' | 'invalid' | 'bounced'
   const results: { email: string; status: RowStatus; userId?: string }[] = []
-  const toInsert: { id: string; email: string; name: string; role: 'admin' | 'member'; invitedBy: string; emailDigestWeeklyDay: number | null }[] = []
+  const toInsert: { id: string; email: string; name: string; title: string | null; role: 'admin' | 'member'; invitedBy: string; emailDigestWeeklyDay: number | null }[] = []
   const created: { userId: string; email: string }[] = []
   const seen = new Set<string>()
 
@@ -207,7 +213,7 @@ adminApiRouter.post('/members/bulk-invite', async (c) => {
     if (status === 'taken') { results.push({ email, status: 'exists' }); return }
     if (bounced.has(email)) { results.push({ email, status: 'bounced' }); return }
     const id = crypto.randomUUID()
-    toInsert.push({ id, email, name: (inv.name ?? '').trim().slice(0, 100), role, invitedBy: inviterId, emailDigestWeeklyDay: digestDay })
+    toInsert.push({ id, email, name: (inv.name ?? '').trim().slice(0, 100), title: (typeof inv.title === 'string' ? inv.title.trim().slice(0, MEMBER_TITLE_MAX) : '') || null, role, invitedBy: inviterId, emailDigestWeeklyDay: digestDay })
     created.push({ userId: id, email })
     results.push({ email, status: 'invited', userId: id })
   })

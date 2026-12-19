@@ -18,6 +18,7 @@ import { isSuperadminRequest } from '../lib/superadminRequest'
 import { requestEmailChange, EMAIL_CHANGE_ERRORS } from '../lib/emailChange'
 import { SUPERADMIN_PROFILE_MANAGED_ERROR } from '../lib/superadminProfile'
 import { isSuperadminEmailViaCentral } from '../lib/superadminCentral'
+import { MEMBER_TITLE_MAX } from '../lib/memberProfile'
 
 export const usersRouter = new Hono<AppEnv>()
 
@@ -88,8 +89,8 @@ usersRouter.patch('/me', async (c) => {
       return c.json({ error: 'Title must be a string' }, 400)
     }
     const title = (sent ?? '').trim() || null
-    if (title && title.length > 200) {
-      return c.json({ error: 'Title too long (max 200 characters)' }, 400)
+    if (title && title.length > MEMBER_TITLE_MAX) {
+      return c.json({ error: `Title too long (max ${MEMBER_TITLE_MAX} characters)` }, 400)
     }
     updates.title = echo.title = title
   }

@@ -30,6 +30,7 @@ function Harness(props: {
   reorderable?: boolean
   sortable?: boolean
   disabled?: boolean
+  shouldInterceptPaste?: (text: string) => boolean
   onRows?: (r: Person[]) => void
 }) {
   const [rows, setRows] = useState<Person[]>(props.initial)
@@ -45,6 +46,7 @@ function Harness(props: {
       reorderable={props.reorderable}
       sortable={props.sortable}
       disabled={props.disabled}
+      shouldInterceptPaste={props.shouldInterceptPaste}
     />
   )
 }
@@ -153,5 +155,29 @@ describe('EditableTable', () => {
     expect(document.querySelectorAll('.tag-table-reorder')).toHaveLength(0)
     expect(document.querySelectorAll('.tag-table-first')).toHaveLength(4)
     expect(document.querySelectorAll('.tag-table-last')).toHaveLength(4)
+  })
+
+  describe('shouldInterceptPaste', () => {
+    const paste = (text: string) =>
+      fireEvent.paste(screen.getByLabelText('Person name, row 1'), { clipboardData: { getData: () => text } })
+
+    it('by default leaves a single-line paste to the browser', () => {
+      render(<Harness initial={[]} />)
+      paste('Ann, ann@example.org')
+      expect(screen.getByLabelText('Person name, row 1')).toHaveValue('')
+    })
+
+    it('intercepts a single-line paste when the caller says so', () => {
+      render(<Harness initial={[]} shouldInterceptPaste={t => t.includes('@')} />)
+      paste('Ann, ann@example.org')
+      expect(screen.getByLabelText('Person name, row 1')).toHaveValue('Ann')
+      expect(screen.getByLabelText('Person email, row 1')).toHaveValue('ann@example.org')
+    })
+
+    it('does not intercept a paste the caller refuses, even with a line break', () => {
+      render(<Harness initial={[]} shouldInterceptPaste={() => false} />)
+      paste('Ann, ann@example.org\nBob')
+      expect(screen.getByLabelText('Person name, row 1')).toHaveValue('')
+    })
   })
 })

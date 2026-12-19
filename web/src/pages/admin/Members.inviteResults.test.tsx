@@ -32,8 +32,9 @@ function mockApi(inviteResponse: { summary: Summary; results: { email: string; s
 async function invite(text: string) {
   render(<MemoryRouter><Members /></MemoryRouter>)
   await screen.findByText('Sole Owner')
-  await userEvent.type(screen.getByLabelText('Invitees'), text)
-  await userEvent.click(screen.getByRole('button', { name: 'Send invites' }))
+  await userEvent.click(screen.getByLabelText('Invitee email, row 1'))
+  await userEvent.paste(text)
+  await userEvent.click(screen.getByRole('button', { name: /^Send \d+ invites?$/ }))
 }
 
 describe('Members invite results', () => {
