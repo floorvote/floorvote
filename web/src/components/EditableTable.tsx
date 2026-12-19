@@ -60,9 +60,17 @@ type ColumnKey = string
  * says a problem exists without saying where.
  *
  * Class names keep the `tag-table` prefix because mobile.css scopes the
- * narrow-screen collapse on them. That collapse assumes a grip column and two
- * fields.
+ * narrow-screen collapse on them. Each column cell (header and body) carries
+ * `tag-table-first`, `tag-table-mid`, or `tag-table-last` (the first of several,
+ * one between, the last of several), and the grip cell is simply absent when
+ * reorder is off, so the collapse works for any column count.
  */
+/** Position class for column `c` of `n`, for the narrow-screen collapse in mobile.css. */
+function columnClass(c: number, n: number): string | undefined {
+  if (n < 2) return undefined
+  return c === 0 ? 'tag-table-first' : c === n - 1 ? 'tag-table-last' : 'tag-table-mid'
+}
+
 export default function EditableTable<R extends EditableRow>({
   columns, rows, onChange, onSort, idPrefix, itemLabel, parsePaste, rowProblems,
   reorderable = false, sortable = false,
@@ -201,13 +209,13 @@ export default function EditableTable<R extends EditableRow>({
           before the table it describes. Not a live region and not per row. */}
       {reorderable && <span id={hintId} style={SR_ONLY}>{`To reorder this ${itemLabel}: ${REORDER_KEY_HINT}`}</span>}
 
-      <div className="tag-table" style={{ ...TABLE_FRAME, overflow: 'hidden' }}>
+      <div className="tag-table" data-reorderable={reorderable ? 'true' : 'false'} style={{ ...TABLE_FRAME, overflow: 'hidden' }}>
         <div className="tag-table-row" style={{ display: 'grid', gridTemplateColumns, ...TABLE_HEADER_ROW }}>
           {/* Shares the grip cell's class hook so the narrow-width rule removes
               this placeholder from grid placement too. */}
           {reorderable && <span className="tag-table-reorder" style={headStyle} />}
           {columns.map((col, c) => (
-            <span key={col.key} style={c === 0 ? headStyle : { ...headStyle, borderLeft: `1px solid ${color.borderDefault}` }}>
+            <span key={col.key} className={columnClass(c, columns.length)} style={c === 0 ? headStyle : { ...headStyle, borderLeft: `1px solid ${color.borderDefault}` }}>
               {c === 0 && sortable ? (
                 // aria-sort is not used: this grid is div/span throughout with no
                 // columnheader role to carry it. The button's accessible name
@@ -247,7 +255,7 @@ export default function EditableTable<R extends EditableRow>({
 
         {displayed.map((row, i) => {
           const problem = problems[i]
-          const msgId = `${idPrefix}-tag-problem-${i}`
+          const msgId = `${idPrefix}-problem-${i}`
           const isTrailingBlank = i === displayed.length - 1
           // The prose hint is recited once, on the first real row: every real
           // row's fields carry aria-keyshortcuts, and repeating the hint on all
@@ -300,6 +308,7 @@ export default function EditableTable<R extends EditableRow>({
                   return (
                     <div
                       key={col.key}
+                      className={columnClass(c, columns.length)}
                       style={first
                         ? { display: 'flex', flexDirection: 'column', minWidth: 0 }
                         : { display: 'flex', minWidth: 0, borderLeft: `1px solid ${color.borderNeutralFaint}` }}

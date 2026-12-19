@@ -96,4 +96,18 @@ describe('EditableTable', () => {
     expect(bob).toHaveAccessibleDescription(/Needs an email/)
     expect(screen.getAllByText('Needs an email')).toHaveLength(1)
   })
+
+  it('emits the position classes the narrow-screen collapse keys on, with and without a grip', () => {
+    const { unmount } = render(<Harness initial={INITIAL} reorderable />)
+    expect(document.querySelector('.tag-table')).toHaveAttribute('data-reorderable', 'true')
+    expect(document.querySelectorAll('.tag-table-reorder').length).toBeGreaterThan(0)
+    expect(document.querySelectorAll('.tag-table-first')).toHaveLength(4)
+    expect(document.querySelectorAll('.tag-table-last')).toHaveLength(4)
+    unmount()
+    render(<Harness initial={INITIAL} />)
+    expect(document.querySelector('.tag-table')).toHaveAttribute('data-reorderable', 'false')
+    expect(document.querySelectorAll('.tag-table-reorder')).toHaveLength(0)
+    expect(document.querySelectorAll('.tag-table-first')).toHaveLength(4)
+    expect(document.querySelectorAll('.tag-table-last')).toHaveLength(4)
+  })
 })
