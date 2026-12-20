@@ -15,6 +15,7 @@ function member(overrides: Record<string, unknown>) {
 const OWNER = member({ id: 'owner-1', email: 'owner@example.com', name: 'Sole Owner', role: 'owner' })
 const SAM = member({ id: 'in-1', email: 'sam@oldjob.org', name: 'Sam Signed In', title: 'Analyst' })
 const PAT = member({ id: 'in-2', email: 'pat@elsewhere.org', name: 'Pat Other' })
+const ROOT = member({ id: 'sa-1', email: 'root@operator.example', name: 'Central Superadmin', profileManaged: true })
 
 let demoLocked = false
 vi.mock('../../hooks/useAuth', () => ({
@@ -27,7 +28,7 @@ vi.mock('../../context/DemoContext', () => ({
 type Handler = (init?: RequestInit) => unknown
 function mockApi(handlers: Record<string, Handler> = {}) {
   return vi.spyOn(api, 'apiFetch').mockImplementation(async (path: string, init?: RequestInit) => {
-    if (path === '/admin/members') return [OWNER, SAM, PAT] as never
+    if (path === '/admin/members') return [OWNER, SAM, PAT, ROOT] as never
     if (path === '/admin/roles') return [] as never
     if (path === '/admin/config') return {} as never
     const handler = handlers[path]
@@ -91,6 +92,16 @@ describe('Members row: edit name and title', () => {
     expect(screen.queryByLabelText('Name')).not.toBeInTheDocument()
     expect(screen.getByText('Sam Signed In')).toBeInTheDocument()
     expect(patches(spy, 'in-1')).toHaveLength(0)
+  })
+
+  it('leaves "Edit name and title…" out of the menu for a member whose profile is managed centrally', async () => {
+    mockApi()
+    render(<MemoryRouter><Members /></MemoryRouter>)
+    const row = await rowOf('Central Superadmin')
+    fireEvent.click(within(row).getByRole('button', { name: '···' }))
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getByRole('menuitem', { name: 'Login activity' })).toBeInTheDocument()
+    expect(within(menu).queryByRole('menuitem', { name: 'Edit name and title…' })).toBeNull()
   })
 
   it("shows the server's refusal in the editor and keeps the row's values", async () => {

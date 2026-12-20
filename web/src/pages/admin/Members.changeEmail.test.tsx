@@ -146,6 +146,23 @@ describe('Members "Change email…" action', () => {
       expect(screen.queryByRole('button', { name: '···' })).not.toBeInTheDocument()
     })
 
+    it('is not offered on a superadmin, active or pending, whose address the server always refuses to change', async () => {
+      mockApi([
+        OWNER,
+        member({ id: 'sa-1', email: 'root@operator.example', name: 'Central Superadmin', superadmin: true }),
+        member({ id: 'sa-2', email: 'root2@operator.example', name: 'Pending Superadmin', superadmin: true, hasLoggedIn: false }),
+        PENDING,
+      ])
+      renderMembers()
+      for (const name of ['Central Superadmin', 'Pending Superadmin']) {
+        const menu = await openMenuFor(name)
+        expect(within(menu).queryByRole('menuitem', { name: 'Change email…' })).not.toBeInTheDocument()
+        fireEvent.keyDown(menu, { key: 'Escape' })
+      }
+      const menu = await openMenuFor('Jane Pending')
+      expect(within(menu).getByRole('menuitem', { name: 'Change email…' })).toBeInTheDocument()
+    })
+
     it('is not offered to an Admin on a pending Owner', async () => {
       authState.user = { id: 'admin-1', email: 'admin@example.com', name: 'An Admin', role: 'admin' }
       const pendingOwner = member({ id: 'po-1', email: 'boss@exmaple.com', name: 'Pending Owner', role: 'owner', hasLoggedIn: false })

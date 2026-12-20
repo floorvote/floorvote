@@ -68,6 +68,7 @@ adminApiRouter.get('/members', async (c) => {
       canVote: users.canVote,
       invitedBy: users.invitedBy,
       hasLoggedIn: hasLoggedInSelect,
+      superadminProvisioned: users.superadminProvisioned,
     })
     .from(users)
     .orderBy(desc(users.createdAt))
@@ -133,6 +134,15 @@ adminApiRouter.get('/members', async (c) => {
   // Pending invites whose latest invite or sign-in email bounced.
   const bounceByUser = await pendingInviteBounces(db)
 
+  // A superadmin's and a superadmin-provisioned account's name and title come
+  // from central, so the members page offers no editor for them. When central
+  // can't say, the row is not marked, and PATCH /members/:id still refuses.
+  // A superadmin's address can't be changed here either, though a provisioned account's can.
+  const superadminIds = new Set<string>()
+  for (const u of rows) {
+    if ((await superadminEmailStatus(c.env, u.email)) === 'yes') superadminIds.add(u.id)
+  }
+
   return c.json(
     rows.map((u) => ({
       id: u.id,
@@ -150,6 +160,8 @@ adminApiRouter.get('/members', async (c) => {
       roles: rolesByUser.get(u.id) ?? [],
       loginTrouble: troubleByUser.get(u.id) ?? false,
       emailBounce: bounceByUser.get(u.id) ?? null,
+      profileManaged: u.superadminProvisioned === 1 || superadminIds.has(u.id),
+      superadmin: superadminIds.has(u.id),
     })),
   )
 })
