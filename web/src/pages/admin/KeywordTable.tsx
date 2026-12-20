@@ -12,6 +12,8 @@ type Props = {
   idPrefix: string
   /** Read-only, as in demo mode. */
   disabled?: boolean
+  /** Passed to EditableTable: the height past which the rows scroll. */
+  maxHeight?: number
 }
 
 const COLUMNS: EditableColumn<KeywordRow>[] = [
@@ -19,7 +21,7 @@ const COLUMNS: EditableColumn<KeywordRow>[] = [
 ]
 
 /** The keyword editor: one keyword per row, sortable, reorderable, with problems named on their row. */
-export default function KeywordTable({ rows, onChange, onSort, saved, idPrefix, disabled }: Props) {
+export default function KeywordTable({ rows, onChange, onSort, saved, idPrefix, disabled, maxHeight }: Props) {
   const problems = useMemo(() => keywordProblems(saved), [saved])
   return (
     <EditableTable<KeywordRow>
@@ -34,6 +36,7 @@ export default function KeywordTable({ rows, onChange, onSort, saved, idPrefix, 
       reorderable
       sortable
       disabled={disabled}
+      maxHeight={maxHeight}
     />
   )
 }

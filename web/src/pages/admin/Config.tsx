@@ -18,6 +18,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { useDemo } from '../../context/DemoContext'
 import { ResizableTextarea } from '../../components/ResizableTextarea'
 import { HintText } from '../../components/HintText'
+import { Fold } from '../../components/Fold'
 import { DropIndicator, ReorderLiveRegion, useDragReorder } from '../../components/dragReorder'
 import { inlineEditSaveStyle, inlineEditCancelStyle } from '../../lib/inlineEditStyles'
 import { ReprocessScopeModal, type ReprocessScope } from '../../components/ReprocessScopeModal'
@@ -111,6 +112,18 @@ const CLAIM_LINKS_SCOPE_COPY = {
   intro: 'New bill summaries will include citations. Existing summaries get them only when the AI is re-run on them. Do you want to re-run it on existing bills?',
 }
 
+/** How many saved keywords the collapsed keyword card lists before "+N more". */
+const KEYWORD_PREVIEW_COUNT = 12
+
+/** The open keyword table's height cap, about eight rows, past which it scrolls. */
+const KEYWORD_TABLE_MAX_HEIGHT = 320
+
+const keywordChipStyle: React.CSSProperties = {
+  fontSize: fontSize.sm, color: color.textSlate, background: color.surfaceSubtle,
+  border: `1px solid ${color.borderDefault}`, borderRadius: radius.sm, padding: '2px 8px',
+  maxWidth: '100%', overflowWrap: 'anywhere', listStyle: 'none',
+}
+
 export function Config() {
   usePageTitle('Settings')
   const later = useDelayedReset()
@@ -151,6 +164,22 @@ export function Config() {
   const tagTaxonomy = serializeTaxonomy(rowsToTaxonomy(taxonomyRows))
 
   const savedKeywordList = useMemo(() => (savedKeywordsText ? savedKeywordsText.split('\n') : []), [savedKeywordsText])
+  // The keyword card is a set-and-forget setting, so once keywords are saved it
+  // shows them as a short list and opens the table only on Edit. With none
+  // saved it stays open, since there is nothing to show and something to do.
+  const [editingKeywords, setEditingKeywords] = useState(false)
+  const editKeywordsBtnRef = useRef<HTMLButtonElement>(null)
+  const keywordGroupRef = useRef<HTMLDivElement>(null)
+  // Where focus goes once the card has opened or closed: the first keyword
+  // when it opens from Edit, the Edit button when it closes, so a keyboard
+  // user is never dropped on the page body when their button disappears.
+  const keywordFocusAfterToggle = useRef<'table' | 'edit' | null>(null)
+  useEffect(() => {
+    const target = keywordFocusAfterToggle.current
+    keywordFocusAfterToggle.current = null
+    if (target === 'edit') editKeywordsBtnRef.current?.focus()
+    if (target === 'table') keywordGroupRef.current?.querySelector<HTMLElement>('input, textarea')?.focus()
+  }, [editingKeywords])
   const [savingKeywords, setSavingKeywords] = useState(false)
   const [savedKeywords, setSavedKeywords] = useState(false)
   const [saveKeywordsError, setSaveKeywordsError] = useState<string | null>(null)
@@ -279,6 +308,7 @@ export function Config() {
         const keywordsString = rowsToKeywords(loadedKeywordRows).join('\n')
         setKeywordRows(loadedKeywordRows)
         setSavedKeywordsText(keywordsString)
+        setEditingKeywords(keywordsString === '')
         const associationNameValue = data.association_name ?? ''
         setAssociationName(associationNameValue)
         const noun = data.org_noun ?? 'team'
@@ -472,6 +502,11 @@ export function Config() {
       updateSnapshot({ keywords })
       setSavedKeywordsText(keywords)
       setSavedKeywords(true)
+      // Saving an empty list leaves the card open: there is nothing to collapse to.
+      if (newKeywords.length > 0) {
+        keywordFocusAfterToggle.current = 'edit'
+        setEditingKeywords(false)
+      }
       later('savedKeywords', () => { setSavedKeywords(false); setSyncKeywordsResult(null) }, 4000)
     } catch (err) {
       setSaveKeywordsError(err instanceof ApiError ? err.message : 'Failed to save.')
@@ -783,6 +818,7 @@ export function Config() {
       const snap = configSnapshot.current
       if (!snap) return
       setKeywordRows(rowsFromKeywords(snap.keywords ? snap.keywords.split('\n') : []))
+      setEditingKeywords(!snap.keywords)
       setAiContext(snap.aiContext)
       setRelevanceQuestion(snap.relevanceQuestion)
       setTaxonomyRows(savedTaxonomyRows.current)
@@ -796,6 +832,43 @@ export function Config() {
       setUndoValues({})
     },
   })
+
+  function openKeywordEditor() {
+    keywordFocusAfterToggle.current = 'table'
+    setEditingKeywords(true)
+  }
+
+  // Drops unsaved keyword edits (a pending Clear's Undo included) and collapses.
+  function cancelKeywordEdit() {
+    setKeywordRows(rowsFromKeywords(savedKeywordList))
+    clearUndoValue('keywords')
+    setSaveKeywordsError(null)
+    keywordFocusAfterToggle.current = 'edit'
+    setEditingKeywords(false)
+  }
+
+  // The save result beside the button, in both the open card and the
+  // collapsed one, since a successful save collapses the card.
+  const keywordSaveStatus = (
+    <>
+      {savedKeywords && (
+        <span style={{ fontSize: fontSize.sm, color: color.textSuccess, flexShrink: 0 }}>
+          {syncKeywordsResult && (syncKeywordsResult.queued > 0 || syncKeywordsResult.demoted > 0)
+            ? `Saved — ${[
+                syncKeywordsResult.queued > 0 ? `${syncKeywordsResult.queued} bill${syncKeywordsResult.queued !== 1 ? 's' : ''} queued for analysis` : '',
+                syncKeywordsResult.demoted > 0 ? `${syncKeywordsResult.demoted} downgraded to status monitoring` : '',
+              ].filter(Boolean).join(', ')}`
+            : 'Saved'}
+        </span>
+      )}
+      {savedKeywords && syncKeywordsResult && centralSyncWarning(syncKeywordsResult) && (
+        <span style={{ fontSize: fontSize.sm, color: color.textErrorRed, flexShrink: 1 }}>
+          {centralSyncWarning(syncKeywordsResult)}
+        </span>
+      )}
+      {saveKeywordsError && <span style={{ fontSize: fontSize.sm, color: color.textErrorRed }}>{saveKeywordsError}</span>}
+    </>
+  )
 
   const labelStyle: React.CSSProperties = FORM_LABEL
   const hintStyle: React.CSSProperties = { ...HELPER_TEXT, marginTop: 4 }
@@ -872,56 +945,82 @@ export function Config() {
               </div>
             )}
 
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
-                <span id="config-keywords-label" style={{ ...labelStyle, marginBottom: 0 }}>Keywords</span>
-                {renderResetControl('keywords', !!keywords.trim(), 'Clear')}
+            {!editingKeywords ? (
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
+                  <span id="config-keywords-label" style={{ ...labelStyle, marginBottom: 0 }}>Keywords</span>
+                  <span style={{ fontSize: fontSize.sm, color: color.textMuted }}>
+                    {savedKeywordList.length === 1 ? '1 keyword' : `${savedKeywordList.length.toLocaleString('en-US')} keywords`}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                  {/* display: contents lets "+N more" sit right after the last chip; the
+                      explicit role keeps it a list where Safari would drop that. */}
+                  {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- not redundant under display: contents in Safari */}
+                  <ul role="list" aria-labelledby="config-keywords-label" style={{ display: 'contents' }}>
+                    {savedKeywordList.slice(0, KEYWORD_PREVIEW_COUNT).map((k, i) => (
+                      <li key={i} style={keywordChipStyle}>{k}</li>
+                    ))}
+                  </ul>
+                  {savedKeywordList.length > KEYWORD_PREVIEW_COUNT && (
+                    <span style={{ fontSize: fontSize.sm, color: color.textMuted }}>+{savedKeywordList.length - KEYWORD_PREVIEW_COUNT} more</span>
+                  )}
+                </div>
+                <KeywordMatchSummary keywords={keywords} savedKeywords={savedKeywordsText} />
+                <div style={actionRowStyle}>
+                  {/* Not disabled in demo mode: there it opens the read-only table, and says so. */}
+                  <button ref={editKeywordsBtnRef} type="button" onClick={openKeywordEditor} aria-expanded={false} style={{ ...inlineEditCancelStyle(), padding: '8px 14px' }}>
+                    {demoLocked ? 'Show all keywords' : 'Edit keywords'}
+                  </button>
+                  {keywordSaveStatus}
+                </div>
               </div>
-              <div role="group" aria-labelledby="config-keywords-label">
-                <KeywordTable
-                  rows={keywordRows}
-                  saved={savedKeywordList}
-                  idPrefix="config-keywords"
-                  disabled={demoLocked}
-                  onChange={rows => { setKeywordRows(rows); clearUndoValue('keywords') }}
-                  onSort={rows => {
-                    // Same capture-once rule as the tag table's sort: Undo
-                    // returns to the order before sorting began.
-                    setUndoValues(prev => 'keywords' in prev ? prev : { ...prev, keywords: keywordRows })
-                    setKeywordRows(rows)
-                  }}
-                />
-              </div>
-              <KeywordMatchSummary keywords={keywords} savedKeywords={savedKeywordsText} />
-              <div style={hintStyle}>
-                <HintText text={'One keyword or phrase per row. Paste a list, one per line, to add many at once. Matching is case-insensitive and checks bill titles, descriptions, and bill numbers. A keyword on its own matches a whole word: `election` matches "election" but not "elections" or "selection". Add `*` to widen it — `election*` also matches "elections". `*corporat*` matches "corporations" and "incorporated". Multi-word phrases work the same way: `board of canvassers` matches that exact phrase. Use `#` for a single digit: `5.#*` matches "5.02" and "5.35" but not "115.385" — useful when a keyword is a number, like a statute section. A new keyword can be at most 60 characters with at most 3 wildcards (`*` or `#`). Keywords already saved keep working.'} />
-              </div>
-            </div>
+            ) : (
+              <>
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
+                    <span id="config-keywords-label" style={{ ...labelStyle, marginBottom: 0 }}>Keywords</span>
+                    {renderResetControl('keywords', !!keywords.trim(), 'Clear')}
+                  </div>
+                  <div ref={keywordGroupRef} role="group" aria-labelledby="config-keywords-label">
+                    <KeywordTable
+                      rows={keywordRows}
+                      saved={savedKeywordList}
+                      idPrefix="config-keywords"
+                      disabled={demoLocked}
+                      maxHeight={KEYWORD_TABLE_MAX_HEIGHT}
+                      onChange={rows => { setKeywordRows(rows); clearUndoValue('keywords') }}
+                      onSort={rows => {
+                        // Same capture-once rule as the tag table's sort: Undo
+                        // returns to the order before sorting began.
+                        setUndoValues(prev => 'keywords' in prev ? prev : { ...prev, keywords: keywordRows })
+                        setKeywordRows(rows)
+                      }}
+                    />
+                  </div>
+                  <KeywordMatchSummary keywords={keywords} savedKeywords={savedKeywordsText} />
+                  <Fold collapsed={{ lines: 2 }} style={HELPER_TEXT} wrapperStyle={{ marginTop: 4 }}>
+                    <HintText text={'One keyword or phrase per row. Paste a list, one per line, to add many at once. Matching is case-insensitive and checks bill titles, descriptions, and bill numbers. A keyword on its own matches a whole word: `election` matches "election" but not "elections" or "selection". Add `*` to widen it — `election*` also matches "elections". `*corporat*` matches "corporations" and "incorporated". Multi-word phrases work the same way: `board of canvassers` matches that exact phrase. Use `#` for a single digit: `5.#*` matches "5.02" and "5.35" but not "115.385" — useful when a keyword is a number, like a statute section. A new keyword can be at most 60 characters with at most 3 wildcards (`*` or `#`). Keywords already saved keep working.'} />
+                  </Fold>
+                </div>
 
-            <div style={actionRowStyle}>
-              <button onClick={handleSaveKeywords} disabled={savingKeywords || demoLocked} style={actionBtnRed(savingKeywords || demoLocked)}>
-                {savingKeywords ? 'Saving…' : 'Save keywords and sync'}
-              </button>
-              <span style={{ fontSize: fontSize.sm, color: color.textMuted, flexShrink: 1 }}>
-                Saves keywords, queues new matches for <em>analysis</em>, and downgrades bills that no longer match to <em>monitoring</em>. (Bills with existing interactions, positions, or that admins have manually selected for analysis are not downgraded.)
-              </span>
-              {savedKeywords && (
-                <span style={{ fontSize: fontSize.sm, color: color.textSuccess, flexShrink: 0 }}>
-                  {syncKeywordsResult && (syncKeywordsResult.queued > 0 || syncKeywordsResult.demoted > 0)
-                    ? `Saved — ${[
-                        syncKeywordsResult.queued > 0 ? `${syncKeywordsResult.queued} bill${syncKeywordsResult.queued !== 1 ? 's' : ''} queued for analysis` : '',
-                        syncKeywordsResult.demoted > 0 ? `${syncKeywordsResult.demoted} downgraded to status monitoring` : '',
-                      ].filter(Boolean).join(', ')}`
-                    : 'Saved'}
-                </span>
-              )}
-              {savedKeywords && syncKeywordsResult && centralSyncWarning(syncKeywordsResult) && (
-                <span style={{ fontSize: fontSize.sm, color: color.textErrorRed, flexShrink: 1 }}>
-                  {centralSyncWarning(syncKeywordsResult)}
-                </span>
-              )}
-              {saveKeywordsError && <span style={{ fontSize: fontSize.sm, color: color.textErrorRed }}>{saveKeywordsError}</span>}
-            </div>
+                <div style={actionRowStyle}>
+                  <button onClick={handleSaveKeywords} disabled={savingKeywords || demoLocked} style={actionBtnRed(savingKeywords || demoLocked)}>
+                    {savingKeywords ? 'Saving…' : 'Save keywords and sync'}
+                  </button>
+                  {/* In demo mode nothing can be edited, so there is nothing to cancel. */}
+                  {savedKeywordList.length > 0 && (
+                    <button type="button" onClick={cancelKeywordEdit} disabled={savingKeywords} style={{ ...inlineEditCancelStyle(), padding: '8px 14px' }}>
+                      {demoLocked ? 'Hide keywords' : 'Cancel'}
+                    </button>
+                  )}
+                  {keywordSaveStatus}
+                  <span style={{ fontSize: fontSize.sm, color: color.textMuted, flexBasis: '100%' }}>
+                    Saves keywords, queues new matches for <em>analysis</em>, and downgrades bills that no longer match to <em>monitoring</em>. (Bills with existing interactions, positions, or that admins have manually selected for analysis are not downgraded.)
+                  </span>
+                </div>
+              </>
+            )}
           </>
         )}
       </div>

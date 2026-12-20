@@ -55,6 +55,11 @@ type Props<R extends EditableRow> = {
    * blank row or grip, and the sort header and delete buttons do nothing.
    */
   disabled?: boolean
+  /**
+   * The tallest the table may grow, in px. Past it the rows scroll inside the
+   * frame and the header row stays pinned at the top. Omit to show every row.
+   */
+  maxHeight?: number
 }
 
 /** Which editable column an interaction came from, so a move can return to it. */
@@ -86,7 +91,7 @@ const hasLineOrColumnBreak = (text: string) => text.includes('\n') || text.inclu
 
 export default function EditableTable<R extends EditableRow>({
   columns, rows, onChange, onSort, idPrefix, itemLabel, parsePaste, shouldInterceptPaste = hasLineOrColumnBreak, rowProblems,
-  reorderable: reorderableProp = false, sortable = false, disabled = false,
+  reorderable: reorderableProp = false, sortable = false, disabled = false, maxHeight,
 }: Props<R>) {
   const reorderable = reorderableProp && !disabled
   const primary = columns[0]
@@ -226,8 +231,15 @@ export default function EditableTable<R extends EditableRow>({
           before the table it describes. Not a live region and not per row. */}
       {reorderable && <span id={hintId} style={SR_ONLY}>{`To reorder this ${itemLabel}: ${REORDER_KEY_HINT}`}</span>}
 
-      <div className="tag-table" data-reorderable={reorderable ? 'true' : 'false'} style={{ ...TABLE_FRAME, overflow: 'hidden' }}>
-        <div className="tag-table-row" style={{ display: 'grid', gridTemplateColumns, ...TABLE_HEADER_ROW }}>
+      <div
+        className="tag-table"
+        data-reorderable={reorderable ? 'true' : 'false'}
+        style={maxHeight === undefined
+          ? { ...TABLE_FRAME, overflow: 'hidden' }
+          : { ...TABLE_FRAME, overflowX: 'hidden', overflowY: 'auto', maxHeight }}
+      >
+        {/* Sticky only inside a capped frame, which is then the scroll box it pins to. */}
+        <div className="tag-table-row" style={{ display: 'grid', gridTemplateColumns, ...TABLE_HEADER_ROW, ...(maxHeight === undefined ? undefined : { position: 'sticky', top: 0, zIndex: 1 }) }}>
           {/* Shares the grip cell's class hook so the narrow-width rule removes
               this placeholder from grid placement too. */}
           {reorderable && <span className="tag-table-reorder" style={headStyle} />}

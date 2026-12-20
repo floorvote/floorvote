@@ -32,6 +32,7 @@ function Harness(props: {
   disabled?: boolean
   shouldInterceptPaste?: (text: string) => boolean
   onRows?: (r: Person[]) => void
+  maxHeight?: number
 }) {
   const [rows, setRows] = useState<Person[]>(props.initial)
   return (
@@ -47,6 +48,7 @@ function Harness(props: {
       sortable={props.sortable}
       disabled={props.disabled}
       shouldInterceptPaste={props.shouldInterceptPaste}
+      maxHeight={props.maxHeight}
     />
   )
 }
@@ -179,5 +181,25 @@ describe('EditableTable', () => {
       paste('Ann, ann@example.org\nBob')
       expect(screen.getByLabelText('Person name, row 1')).toHaveValue('')
     })
+  })
+})
+
+describe('EditableTable maxHeight', () => {
+  const frame = () => document.querySelector('.tag-table') as HTMLElement
+  const header = () => frame().firstElementChild as HTMLElement
+
+  it('scrolls inside the frame past the cap, with the header pinned', () => {
+    render(<Harness initial={INITIAL} maxHeight={320} />)
+    expect(frame().style.maxHeight).toBe('320px')
+    expect(frame().style.overflowY).toBe('auto')
+    expect(header().style.position).toBe('sticky')
+    expect(header().style.top).toBe('0px')
+  })
+
+  it('grows to fit every row when no cap is given', () => {
+    render(<Harness initial={INITIAL} />)
+    expect(frame().style.maxHeight).toBe('')
+    expect(frame().style.overflow).toBe('hidden')
+    expect(header().style.position).toBe('')
   })
 })
