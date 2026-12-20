@@ -1665,7 +1665,6 @@ describe('Config — the keyword card collapses once keywords are saved', () => 
     loadKeywords(['zoning', 'housing'])
     render(<Config />)
     const edit = await screen.findByRole('button', { name: 'Edit keywords' })
-    expect(edit).toHaveAttribute('aria-expanded', 'false')
     expect(chips()).toEqual(['zoning', 'housing'])
     expect(screen.queryByLabelText('Keyword, row 1')).toBeNull()
     expect(within(card()).queryByRole('button', { name: /save keywords and sync/i })).toBeNull()
@@ -1719,6 +1718,38 @@ describe('Config — the keyword card collapses once keywords are saved', () => 
     expect(within(card()).getByRole('button', { name: /save keywords and sync/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit keywords' })).toBeNull()
     expect(chips()).toEqual([])
+  })
+
+  it('folds the matching rules to two lines', async () => {
+    loadKeywords(['zoning'])
+    render(<Config />)
+    await openKeywordEditor()
+    const rules = within(card()).getByText(/Matching is case-insensitive/)
+    const clamp = rules.closest('div') as HTMLElement
+    expect(clamp.style.webkitLineClamp).toBe('2')
+  })
+
+  it('leaves focus alone after a save if the admin has moved to another field', async () => {
+    let finishSave: (v: unknown) => void = () => {}
+    loadKeywords(['zoning'], (path, init) => {
+      if (path === '/admin/config' && init?.method === 'PUT') return new Promise(r => { finishSave = r })
+      if (path === '/admin/keyword-resync') return { queued: 0, demoted: 0 }
+      return undefined
+    })
+    render(<Config />)
+    await replaceKeywords('election')
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    try {
+      fireEvent.click(screen.getByRole('button', { name: /save keywords and sync/i }))
+      await waitFor(() => expect(mockFetch.mock.calls.some(([p, o]) => p === '/admin/config' && (o as RequestInit | undefined)?.method === 'PUT')).toBe(true))
+      const other = screen.getByLabelText('Group name')
+      other.focus()
+      await act(async () => { finishSave({}) })
+      await screen.findByRole('button', { name: 'Edit keywords' })
+      expect(other).toHaveFocus()
+    } finally {
+      confirmSpy.mockRestore()
+    }
   })
 
   it('caps the open table at a scrolling height', async () => {

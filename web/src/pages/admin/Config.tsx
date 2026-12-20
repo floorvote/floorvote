@@ -170,6 +170,7 @@ export function Config() {
   const [editingKeywords, setEditingKeywords] = useState(false)
   const editKeywordsBtnRef = useRef<HTMLButtonElement>(null)
   const keywordGroupRef = useRef<HTMLDivElement>(null)
+  const keywordCardRef = useRef<HTMLDivElement>(null)
   // Where focus goes once the card has opened or closed: the first keyword
   // when it opens from Edit, the Edit button when it closes, so a keyboard
   // user is never dropped on the page body when their button disappears.
@@ -504,7 +505,12 @@ export function Config() {
       setSavedKeywords(true)
       // Saving an empty list leaves the card open: there is nothing to collapse to.
       if (newKeywords.length > 0) {
-        keywordFocusAfterToggle.current = 'edit'
+        // The save awaits several requests; if the admin has moved on to
+        // another field meanwhile, leave their focus where it is.
+        const active = document.activeElement
+        if (!active || active === document.body || keywordCardRef.current?.contains(active)) {
+          keywordFocusAfterToggle.current = 'edit'
+        }
         setEditingKeywords(false)
       }
       later('savedKeywords', () => { setSavedKeywords(false); setSyncKeywordsResult(null) }, 4000)
@@ -929,7 +935,7 @@ export function Config() {
       <>
 
       {/* Bill keywords */}
-      <div style={sectionCard}>
+      <div ref={keywordCardRef} style={sectionCard}>
         <h2 style={sectionTitle}>Bill keywords</h2>
         <div style={sectionIntro}>
           All bills from the sessions you follow are monitored and searchable, with their status and latest action kept current. Bills that match the keywords below are analyzed: they have full bill text available — processed through AI for a summary, tags, and relevance score. (Admins can also manually select bills to be analyzed even if those bills don't match keywords.)
@@ -969,7 +975,7 @@ export function Config() {
                 <KeywordMatchSummary keywords={keywords} savedKeywords={savedKeywordsText} />
                 <div style={actionRowStyle}>
                   {/* Not disabled in demo mode: there it opens the read-only table, and says so. */}
-                  <button ref={editKeywordsBtnRef} type="button" onClick={openKeywordEditor} aria-expanded={false} style={{ ...inlineEditCancelStyle(), padding: '8px 14px' }}>
+                  <button ref={editKeywordsBtnRef} type="button" onClick={openKeywordEditor} style={{ ...inlineEditCancelStyle(), padding: '8px 14px' }}>
                     {demoLocked ? 'Show all keywords' : 'Edit keywords'}
                   </button>
                   {keywordSaveStatus}
