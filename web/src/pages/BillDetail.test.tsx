@@ -199,6 +199,19 @@ afterEach(() => {
 describe('BillDetail org noun labels', () => {
   beforeEach(() => vi.restoreAllMocks())
 
+  // The demo tour's stops on the bill page (#1284).
+  it('marks its summary, position, and comments as demo tour anchors', async () => {
+    makeMockApiFetch()
+    render(<MemoryRouter><BillDetail /></MemoryRouter>)
+    await screen.findByText('Association position')
+    const anchor = (name: string) => document.querySelectorAll(`[data-tour="${name}"]`)
+    expect(anchor('bill-position')).toHaveLength(1)
+    expect(anchor('bill-position')[0]).toHaveTextContent('Association position')
+    expect(anchor('bill-comments')).toHaveLength(1)
+    expect(anchor('bill-comments')[0]).toHaveTextContent('Comments')
+    expect(anchor('bill-summary')).toHaveLength(1)
+  })
+
   it('renders the position section header using orgPositionLabel', async () => {
     makeMockApiFetch()
     render(<MemoryRouter><BillDetail /></MemoryRouter>)

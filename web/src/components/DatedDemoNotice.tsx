@@ -8,9 +8,11 @@ import { useIsBreakpoint } from '../hooks/use-is-breakpoint'
 import { formatLongDate, formatShortDate } from '../lib/calendarDate'
 import { demoOrgName } from '../lib/demoDate'
 import { demoBootstrap } from '../lib/demoBootstrap'
+import { demoGuideNow } from '../lib/demoGuide'
 import { demoSnapshotKey, rememberWelcomeClosed, welcomeSeenRecently } from '../lib/demoWelcomeSeen'
 import { Dialog } from './ui/Dialog'
 import { Wordmark } from './Wordmark'
+import { DemoTour } from './DemoTour'
 
 // What a dated demo (#1132) shows in place of the dismissible banner: a welcome
 // screen and a marker that stays. The welcome opens on a first visit, again 7
@@ -30,18 +32,33 @@ export function DatedDemoNotice({ demoDate }: { demoDate: string }) {
   const snapshot = demoSnapshotKey(demoDate, { associationName: associationNameNow(config) })
   // Read once, when the page loads. Date.now(), not the display clock: see lib/demoWelcomeSeen.ts.
   const [open, setOpen] = useState(() => !welcomeSeenRecently(snapshot, Date.now()))
+  const [touring, setTouring] = useState(false)
   const date = formatLongDate(demoDate)
+  const guide = demoGuideNow(config)
 
   function closeWelcome() {
     rememberWelcomeClosed(snapshot, Date.now())
     setOpen(false)
   }
 
+  // Finishing, skipping, Escape, and leaving by hand all end the tour, and any of them counts as closing the welcome.
+  function endTour() {
+    closeWelcome()
+    setTouring(false)
+  }
+
+  // "Show me around" closes the welcome without recording it: the tour's end does that.
+  function startTour() {
+    setOpen(false)
+    setTouring(true)
+  }
+
   return (
     <>
       <DemoMarker demoDate={demoDate} onOpenWelcome={() => setOpen(true)} />
       {/* Waits for the signed-in member, so the welcome never opens without a name. */}
-      {open && user && <DemoWelcome name={user.name} title={user.title} date={date} onClose={closeWelcome} />}
+      {open && user && <DemoWelcome name={user.name} title={user.title} date={date} orgDescription={guide.welcome.orgDescription} stopCount={guide.tour.length} onClose={closeWelcome} onTour={startTour} />}
+      {touring && guide.tour.length > 0 && <DemoTour stops={guide.tour} onEnd={endTour} />}
     </>
   )
 }
@@ -100,15 +117,25 @@ function DemoMarker({ demoDate, onOpenWelcome }: { demoDate: string; onOpenWelco
  * the app shows above it. The strip and the icons are decoration, hidden from
  * screen readers: the heading names the dialog and the three lines describe it.
  */
-function DemoWelcome({ name, title, date, onClose }: { name: string; title: string | null; date: string; onClose: () => void }) {
+function DemoWelcome({ name, title, date, orgDescription, stopCount, onClose, onTour }: {
+  name: string; title: string | null; date: string
+  /** The seed's line about the organization, said after its name. Absent: nothing follows the name. */
+  orgDescription?: string
+  /** How many stops the seed's tour has. Zero: no tour, and the one button reads "Start exploring". */
+  stopCount: number
+  onClose: () => void
+  onTour: () => void
+}) {
   const { config } = useConfig()
+  // The primary button: the tour when there is one, else "Start exploring".
   const startRef = useRef<HTMLButtonElement>(null)
+  const hasTour = stopCount > 0
   const org = demoOrgName(associationNameNow(config))
   const sheet = useIsBreakpoint('max', 768)
   const gutter = sheet ? 20 : 28
   const lines: { icon: string; text: ReactNode }[] = [
-    { icon: 'groups', text: <>You're exploring the demo as <strong style={{ fontWeight: fontWeight.semibold }}>{name}</strong>{title ? `, ${title}` : ''} at the fictional {org}.</> },
-    { icon: 'gavel', text: <>The bills are real, with histories frozen at <strong style={{ fontWeight: fontWeight.semibold }}>{date}</strong>.</> },
+    { icon: 'groups', text: <>You're <strong style={{ fontWeight: fontWeight.semibold }}>{name}</strong>{title ? `, ${title}` : ''} at the fictional {org}{orgDescription ? `, ${orgDescription}` : ''}.</> },
+    { icon: 'gavel', text: <>The bills are real, frozen at <strong style={{ fontWeight: fontWeight.semibold }}>{date}</strong>.</> },
     { icon: 'autorenew', text: <>Click anything. Changes reset every few hours.</> },
   ]
 
@@ -116,7 +143,7 @@ function DemoWelcome({ name, title, date, onClose }: { name: string; title: stri
     <Dialog
       onClose={onClose}
       labelledBy="demo-welcome-title"
-      describedBy="demo-welcome-lines"
+      describedBy="demo-welcome-description"
       initialFocus={startRef}
       align={sheet ? 'bottom' : 'center'}
       // A short screen scrolls inside the card, so the button is always
@@ -159,8 +186,12 @@ function DemoWelcome({ name, title, date, onClose }: { name: string; title: stri
           id="demo-welcome-title"
           style={{ fontFamily: BRAND_FONT, fontSize: sheet ? fontSize.xxxl : 24, fontWeight: fontWeight.heavy, letterSpacing: '-0.01em', lineHeight: 1.2, color: color.textPrimary, margin: '0 0 18px' }}
         >
-          Welcome to {PRODUCT_NAME}
+          Welcome to {PRODUCT_NAME}, your team's platform for legislative action.
         </h2>
+        <div id="demo-welcome-description">
+        <p style={{ margin: '0 0 18px', fontSize: fontSize.base, lineHeight: 1.55, color: color.textPrimary }}>
+          {PRODUCT_NAME} watches state legislatures and Congress for advocacy groups, associations, and government-affairs teams. It finds the bills that matter to you, summarizes them in plain English, and gives your team a place to discuss and prioritize them.
+        </p>
         <ul id="demo-welcome-lines" style={{ listStyle: 'none', margin: '0 0 24px', padding: 0, display: 'grid', gap: 14 }}>
           {lines.map((line) => (
             <li key={line.icon} style={{ display: 'flex', gap: 14, alignItems: 'flex-start', fontSize: fontSize.base, lineHeight: 1.5, color: color.textPrimary }}>
@@ -174,10 +205,25 @@ function DemoWelcome({ name, title, date, onClose }: { name: string; title: stri
             </li>
           ))}
         </ul>
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        </div>
+        <div style={{ display: 'flex', flexDirection: sheet ? 'column-reverse' : 'row', justifyContent: 'flex-end', alignItems: sheet ? 'stretch' : 'center', gap: 10 }}>
+          {hasTour && (
+            <button
+              type="button"
+              onClick={onClose}
+              style={{
+                background: 'none', color: color.billBadgeNavy, width: sheet ? '100%' : undefined,
+                border: `1px solid ${color.borderStrong}`, borderRadius: radius.lg, padding: sheet ? '15px 20px' : '12px 18px',
+                fontSize: sheet ? fontSize.lg : fontSize.base, fontWeight: fontWeight.semibold, fontFamily: 'inherit', cursor: 'pointer',
+              }}
+            >
+              Explore on my own
+            </button>
+          )}
           <button
             ref={startRef}
-            onClick={onClose}
+            type="button"
+            onClick={hasTour ? onTour : onClose}
             style={{
               background: color.billBadgeNavy, color: color.textOnFill,
               width: sheet ? '100%' : undefined,
@@ -186,7 +232,7 @@ function DemoWelcome({ name, title, date, onClose }: { name: string; title: stri
               fontSize: sheet ? fontSize.lg : fontSize.base, fontWeight: fontWeight.semibold, fontFamily: 'inherit', cursor: 'pointer',
             }}
           >
-            Start exploring
+            {hasTour ? <><span>Show me around</span>{' '}<span style={{ fontWeight: fontWeight.normal, opacity: 0.85, fontSize: fontSize.sm }}>{stopCount === 1 ? '1 stop' : `${stopCount} stops`}</span></> : 'Start exploring'}
             <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: fontSize.xl }}>arrow_forward</span>
           </button>
         </div>

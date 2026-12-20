@@ -2818,7 +2818,7 @@ export function BillDetail() {
 
         {/* AI summary / tags / relevance — shown when there is content to display (not for drafts) */}
         {!bill.isDraft && hasAnalysis && (
-          <AnalysisBox running={regenerating} error={regenerateError} notice={regenerateNotice}>
+          <AnalysisBox running={regenerating} error={regenerateError} notice={regenerateNotice} tourAnchor="bill-summary">
             {/* Hoisted out of the summary block on purpose: hasAnalysis is also
                 satisfied by tags or a relevance score alone, and nesting the chip
                 under bill.tenantSummary left those bills animating and dimmed with
@@ -3351,7 +3351,7 @@ export function BillDetail() {
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16 }}>
 
           {/* Comments */}
-          <div id="section-comments" style={{ ...CARD, padding: 16, boxShadow: flashedSectionId === 'section-comments' ? `0 0 0 3px ${color.borderAmber}` : (CARD.boxShadow as string | undefined), transition: 'box-shadow 0.6s ease' }}>
+          <div id="section-comments" data-tour="bill-comments" style={{ ...CARD, padding: 16, boxShadow: flashedSectionId === 'section-comments' ? `0 0 0 3px ${color.borderAmber}` : (CARD.boxShadow as string | undefined), transition: 'box-shadow 0.6s ease' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, marginBottom: 14 }}>
               <div style={SECTION_LABEL}>
                 {hasActivity ? 'Comments and activity' : 'Comments'}{comments.length > 0 && <span style={{ ...COUNT_BADGE, textTransform: 'none', letterSpacing: 0, marginLeft: 6 }}>{comments.length}</span>}
@@ -3586,7 +3586,7 @@ export function BillDetail() {
         <div className="bill-detail-right-col" style={{ width: 272, display: 'flex', flexDirection: 'column', gap: 16, flexShrink: 0 }}>
 
           {/* Association position */}
-          <div style={{ ...CARD, padding: 16 }}>
+          <div data-tour="bill-position" style={{ ...CARD, padding: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <span style={SECTION_LABEL}>{orgPositionLabel(config?.orgNoun ?? DEFAULT_ORG_NOUN)}</span>
               <InfoTooltip text="Only admins can set this position." />

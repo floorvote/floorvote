@@ -1,5 +1,8 @@
 import { DEMO_SEEDS, DEFAULT_DEMO_SEED } from './demoSeeds'
 import { toDbTs } from './dbTime'
+import type { DemoTourStop, DemoWelcomeFacts } from '../../../shared/demoGuide'
+
+export type DemoGuide = { welcome?: DemoWelcomeFacts; tour?: DemoTourStop[] }
 
 /**
  * The demo clock: what "now" is on a demo whose seed declares a date (its "Demo date").
@@ -19,7 +22,7 @@ const DAY = 86400_000
 /** Where a seed's "today" is read when it names no zone. The demo's audience is in the US Midwest. */
 export const DEFAULT_DEMO_TIME_ZONE = 'America/Chicago'
 
-type SeedDate = { date?: string; timeZone?: string; feedEvents?: ReadonlyArray<{ daysAgo: number; minutesLater?: number }> }
+type SeedDate = { date?: string; welcome?: DemoWelcomeFacts; tour?: DemoTourStop[]; timeZone?: string; feedEvents?: ReadonlyArray<{ daysAgo: number; minutesLater?: number }> }
 export type DemoEnv = { DEMO_MODE?: string; DEMO_SEED?: string }
 
 const zoneOf = (seed: SeedDate) => seed.timeZone ?? DEFAULT_DEMO_TIME_ZONE
@@ -68,6 +71,13 @@ export function seedAnchorMs(seed: SeedDate): number | null {
 function seedOf(env: DemoEnv): (SeedDate & { slug: string }) | null {
   if (env.DEMO_MODE !== 'true') return null
   return DEMO_SEEDS[env.DEMO_SEED ?? DEFAULT_DEMO_SEED] ?? null
+}
+
+/** What a dated demo's welcome and tour say (#1284), from its seed. Empty on every other instance, and for a seed that declares neither. */
+export function datedDemoGuide(env: DemoEnv): DemoGuide {
+  const seed = seedOf(env)
+  if (!seed?.date) return {}
+  return { ...(seed.welcome ? { welcome: seed.welcome } : {}), ...(seed.tour?.length ? { tour: seed.tour } : {}) }
 }
 
 /** The demo date and its offset, for an instance running a seed that declares a date. Null on every other instance. */

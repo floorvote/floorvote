@@ -7,6 +7,7 @@ import { env } from 'cloudflare:test'
 import { associationConfig, customFieldDefinitions } from '../../src/db/schema'
 import { computeMultiState } from '../../src/routes/configApi'
 import { app } from '../../src/index'
+import { DEMO_SEEDS } from '../../src/lib/demoSeeds'
 import { operatorSignIn } from '../operatorSignIn'
 import { _resetSuperadminAllowlistCache } from '../../src/lib/superadminCentral'
 
@@ -256,6 +257,19 @@ describe('GET /config', () => {
       const expected = Math.round((Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date())) - Date.parse('2026-03-06')) / 86400_000)
       expect(body.demoDate).toBe('2026-03-06')
       expect(body.demoOffsetDays).toBe(expected)
+    })
+
+    it('carries the seed\'s welcome line and tour stops on a dated demo, and neither anywhere else (#1284)', async () => {
+      const dated = await configOf({ ...env, DEMO_MODE: 'true', DEMO_SEED: 'lake-michigan-2026-03' }) as Record<string, any>
+      const seed = DEMO_SEEDS['lake-michigan-2026-03']
+      expect(dated.demoWelcome).toEqual(seed.welcome)
+      expect(dated.demoTour).toEqual(seed.tour)
+      expect(dated.demoTour).toHaveLength(5)
+      for (const bindings of [{ ...env, DEMO_MODE: 'true', DEMO_SEED: 'lake-michigan' }, { ...env, DEMO_MODE: 'true' }, { ...env, DEMO_SEED: 'lake-michigan-2026-03' }]) {
+        const body = await configOf(bindings)
+        expect(body).not.toHaveProperty('demoWelcome')
+        expect(body).not.toHaveProperty('demoTour')
+      }
     })
 
     it('is left out on a demo whose seed declares none', async () => {

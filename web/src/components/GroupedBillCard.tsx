@@ -125,6 +125,7 @@ export function GroupedBillCard({ group, seenAt = null, currentUserId = null, is
   return (
     <div>
       <div
+        data-tour="feed-card"
         onClick={(e) => goTo(billUrl, e)}
         onAuxClick={(e) => { if (e.button === 1) window.open(billUrl, '_blank') }}
       onMouseEnter={() => setHovered(true)}

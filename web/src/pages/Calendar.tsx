@@ -364,7 +364,7 @@ export function Calendar() {
         </div>
       </div>
 
-      <div style={{ maxWidth: contentMaxWidth, margin: '0 auto', padding: '12px 20px 0' }}>
+      <div data-tour="calendar" style={{ maxWidth: contentMaxWidth, margin: '0 auto', padding: '12px 20px 0' }}>
         {effectiveView === 'agenda'
           ? (
             <AgendaView

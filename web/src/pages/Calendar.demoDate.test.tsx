@@ -53,6 +53,16 @@ describe('the calendar page and the demo date', () => {
     expect(muted('past')).toBe(true)
   })
 
+  // The demo tour's last stop (#1284) points at the calendar's events.
+  it('marks its events as the demo tour anchor in both views', async () => {
+    renderCalendar()
+    expect(await screen.findByText('March hearing')).toBeInTheDocument()
+    expect(document.querySelectorAll('[data-tour="calendar"]')).toHaveLength(1)
+    expect(document.querySelector('[data-tour="calendar"]')).toHaveTextContent('March hearing')
+    fireEvent.click(screen.getByRole('button', { name: 'Month' }))
+    expect(document.querySelectorAll('[data-tour="calendar"]')).toHaveLength(1)
+  })
+
   it('opens the month view on the demo date month', async () => {
     setDemoDate('2026-03-06')
     renderCalendar()

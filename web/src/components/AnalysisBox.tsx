@@ -16,8 +16,10 @@ import { color, fontSize } from '../styles/tokens'
 // `error` is a run that failed, announced as an alert. `notice` is a run that
 // ended without failing but has something to say, such as which other bill it
 // re-analyzed. It is announced politely and drawn in the body text color.
-export function AnalysisBox({ running, hatched = false, error, notice, children }: {
+export function AnalysisBox({ running, hatched = false, error, notice, tourAnchor, children }: {
   running: boolean
+  /** The demo tour's anchor (#1284) this box is, as the `data-tour` attribute names it. */
+  tourAnchor?: string
   hatched?: boolean
   error?: string | null
   notice?: string | null
@@ -27,6 +29,7 @@ export function AnalysisBox({ running, hatched = false, error, notice, children 
   return (
     <div
       className="analyzing-box"
+      data-tour={tourAnchor}
       style={{
         background: showStripes ? color.white : color.surfaceSubtle,
         border: `1px solid ${color.borderDefault}`,

@@ -1,0 +1,544 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { createMemoryRouter, Outlet, RouterProvider } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { color } from './styles/tokens'
+import { contrast, resolveColor } from './test/colorTokens'
+
+// The dated demo's welcome copy and its opt-in tour (#1284). Names and dates are unlike the real
+// seed's, so a literal in the component fails.
+const { demo, auth } = vi.hoisted(() => ({
+  demo: { demoMode: true, demoLocked: true, settled: true },
+  auth: { user: { name: 'Ada Quill', title: 'Research Lead' } as { name: string; title: string | null } | null },
+}))
+vi.mock('./context/DemoContext', () => ({ useDemo: () => demo }))
+vi.mock('./hooks/useAuth', () => ({ useAuth: () => auth }))
+
+import { DemoBanner } from './App'
+import { ConfigContext, type AppConfig } from './context/ConfigContext'
+import { ANCHOR_WAIT_MS } from './components/DemoTour'
+
+const SEEN_KEY = 'floorvote:demo:welcomeSeen'
+const SNAPSHOT = '2025-11-20|Demo — Great Plains Compact'
+const NOW = Date.parse('2026-12-03T15:00:00Z')
+
+const STOPS = [
+  { anchor: 'feed-card', heading: 'First heading', body: 'First body.', path: '/' },
+  { anchor: 'bill-summary', heading: 'Second heading', body: 'Second body.', path: '/bills/b1' },
+  { anchor: 'bills-list', heading: 'Third heading', body: 'Third body.', path: '/bills' },
+  { anchor: 'calendar', heading: 'Fourth heading', body: 'Fourth body.', path: '/calendar' },
+]
+const BASE = { associationName: 'Demo — Great Plains Compact', orgNoun: 'compact', demoBanner: 'This is a demo.', demoDate: '2025-11-20' }
+const WITH_TOUR = { ...BASE, demoWelcome: { orgDescription: 'a compact that tracks river bills' }, demoTour: STOPS }
+
+/** An anchor that renders after `after` ms, as a page does once its data has loaded. */
+function Anchor({ name, after = 0 }: { name: string; after?: number }) {
+  const [on, setOn] = useState(after === 0)
+  useEffect(() => { if (after > 0) { const t = setTimeout(() => setOn(true), after); return () => clearTimeout(t) } }, [after])
+  return on ? <div data-tour={name}>{name}</div> : null
+}
+
+let router: ReturnType<typeof createMemoryRouter>
+function renderApp(config: Record<string, unknown> | null, opts: { at?: string; missing?: string[]; late?: Record<string, number> } = {}) {
+  const has = (n: string) => !(opts.missing ?? []).includes(n)
+  const page = (name: string) => has(name) ? <Anchor key={name} name={name} after={opts.late?.[name]} /> : <p>no {name}</p>
+  router = createMemoryRouter([{
+    element: <><DemoBanner /><Outlet /></>,
+    children: [
+      { path: '/', element: page('feed-card') },
+      { path: '/bills', element: page('bills-list') },
+      { path: '/bills/:id', element: <>{page('bill-summary')}</> },
+      { path: '/calendar', element: page('calendar') },
+      { path: '/account', element: <p>account</p> },
+    ],
+  }], { initialEntries: [opts.at ?? '/'] })
+  const value = { config: config as AppConfig | null, multiState: false, loading: false }
+  return render(<ConfigContext.Provider value={value}><RouterProvider router={router} /></ConfigContext.Provider>)
+}
+
+// In steps, so React flushes the effects each timer's update schedules before the next one fires.
+const settle = async (ms = 50) => {
+  for (let left = ms; left > 0; left -= 100) await act(async () => { await vi.advanceTimersByTimeAsync(Math.min(100, left)) })
+}
+const dialog = () => screen.getByRole('dialog')
+/** The coach mark on screen: it stays mounted but hidden while a stop waits for its anchor. */
+const coach = () => {
+  const c = screen.queryByTestId('demo-tour-coach')
+  return c && !c.hidden ? c : null
+}
+const here = () => router.state.location.pathname
+const stored = () => JSON.parse(localStorage.getItem(SEEN_KEY) ?? 'null')
+const narrowScreen = (run: () => Promise<void>) => async () => {
+  const wide = window.matchMedia
+  window.matchMedia = ((q: string) => ({ ...wide(q), matches: true })) as typeof window.matchMedia
+  try { await run() } finally { window.matchMedia = wide }
+}
+async function startTour(config: Record<string, unknown> = WITH_TOUR, opts: Parameters<typeof renderApp>[1] = {}) {
+  renderApp(config, opts)
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: /Show me around/ }))
+  await settle()
+}
+const next = async () => { fireEvent.click(screen.getByRole('button', { name: /^(Next|Done)/ })); await settle() }
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW })
+  localStorage.clear()
+  sessionStorage.clear()
+  demo.demoMode = true
+  auth.user = { name: 'Ada Quill', title: 'Research Lead' }
+  // jsdom measures nothing: every anchor is 300 x 120 at (40, 60).
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const on = this.hasAttribute('data-tour')
+    return { x: 40, y: 60, left: 40, top: 60, width: on ? 300 : 0, height: on ? 120 : 0, right: on ? 340 : 40, bottom: on ? 180 : 60, toJSON() {} } as DOMRect
+  })
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+  cleanup()
+  document.getElementById('root')?.remove()
+})
+
+describe('demo welcome: the new copy', () => {
+  it('opens with the heading and the lead that say what FloorVote is for', async () => {
+    renderApp(BASE)
+    await settle()
+    expect(dialog()).toHaveAccessibleName("Welcome to FloorVote, your team's platform for legislative action.")
+    expect(within(dialog()).getByRole('heading', { level: 2 })).toHaveTextContent("Welcome to FloorVote, your team's platform for legislative action.")
+    expect(dialog()).toHaveTextContent('FloorVote watches state legislatures and Congress for advocacy groups, associations, and government-affairs teams. It finds the bills that matter to you, summarizes them in plain English, and gives your team a place to discuss and prioritize them.')
+  })
+
+  it("adds the seed's organization description after the organization's name", async () => {
+    renderApp(WITH_TOUR)
+    await settle()
+    const items = within(dialog()).getAllByRole('listitem').map((li) => li.lastElementChild!.textContent)
+    expect(items).toEqual([
+      "You're Ada Quill, Research Lead at the fictional Great Plains Compact, a compact that tracks river bills.",
+      'The bills are real, frozen at November 20, 2025.',
+      'Click anything. Changes reset every few hours.',
+    ])
+  })
+
+  it('reads whole without a description or a title', async () => {
+    auth.user = { name: 'Ada Quill', title: null }
+    renderApp(BASE)
+    await settle()
+    expect(within(dialog()).getAllByRole('listitem')[0]).toHaveTextContent("You're Ada Quill at the fictional Great Plains Compact.")
+  })
+
+  it('ignores a blank description', async () => {
+    renderApp({ ...BASE, demoWelcome: { orgDescription: '  ' } })
+    await settle()
+    expect(within(dialog()).getAllByRole('listitem')[0]).toHaveTextContent(/Great Plains Compact\.$/)
+  })
+
+  it("is whole in the first paint from the page's own tag, before /config answers", async () => {
+    const tags: Record<string, string> = {
+      'fv-demo-date': '2025-11-20', 'fv-demo-offset-days': '378', 'fv-demo-org': 'Demo — Great Plains Compact',
+      'fv-demo-guide': JSON.stringify({ welcome: { orgDescription: 'a compact that tracks river bills' }, tour: STOPS }),
+    }
+    for (const [name, content] of Object.entries(tags)) {
+      const m = document.createElement('meta'); m.name = name; m.content = content; document.head.append(m)
+    }
+    try {
+      renderApp(null)
+      await settle()
+      expect(within(dialog()).getAllByRole('listitem')[0]).toHaveTextContent('a compact that tracks river bills.')
+      expect(screen.getByRole('button', { name: /Show me around/ })).toBeInTheDocument()
+    } finally {
+      document.head.querySelectorAll('meta[name^="fv-demo"]').forEach((m) => m.remove())
+    }
+  })
+})
+
+describe('demo welcome: its buttons', () => {
+  it('offers "Explore on my own" and "Show me around" with a "5 stops" subtitle derived from the tour', async () => {
+    renderApp({ ...WITH_TOUR, demoTour: [...STOPS, { ...STOPS[0], heading: 'Fifth heading' }] })
+    await settle()
+    const buttons = within(dialog()).getAllByRole('button')
+    expect(buttons).toHaveLength(2)
+    expect(buttons[0]).toHaveAccessibleName('Explore on my own')
+    expect(buttons[1]).toHaveAccessibleName('Show me around 5 stops')
+    expect(screen.getByRole('button', { name: /Show me around/ })).toHaveTextContent('5 stops')
+    expect(screen.queryByRole('button', { name: 'Start exploring' })).toBeNull()
+  })
+
+  it('says "1 stop" for a one-stop tour', async () => {
+    renderApp({ ...WITH_TOUR, demoTour: [STOPS[0]] })
+    await settle()
+    expect(screen.getByRole('button', { name: /Show me around/ })).toHaveTextContent('1 stop')
+    expect(screen.getByRole('button', { name: /Show me around/ })).not.toHaveTextContent('1 stops')
+  })
+
+  it('makes "Show me around" primary and "Explore on my own" secondary, with focus on the primary', async () => {
+    renderApp(WITH_TOUR)
+    await settle()
+    const show = screen.getByRole('button', { name: /Show me around/ })
+    const own = screen.getByRole('button', { name: 'Explore on my own' })
+    expect(show.style.background).toBe(color.billBadgeNavy)
+    expect(show.style.color).toBe(color.textOnFill)
+    expect(own.style.background).not.toBe(color.billBadgeNavy)
+    expect(show).toHaveFocus()
+    for (const mode of ['light', 'dark'] as const) {
+      expect(contrast(resolveColor(show.style.color, mode), resolveColor(show.style.background, mode)), mode).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(resolveColor(own.style.color, mode), resolveColor(color.white, mode)), mode).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('"Explore on my own" closes the welcome as "Start exploring" does, and starts no tour', async () => {
+    renderApp(WITH_TOUR)
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: 'Explore on my own' }))
+    await settle()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(coach()).toBeNull()
+    expect(stored()).toEqual({ snapshot: SNAPSHOT, closedAt: expect.any(Number) })
+  })
+
+  it('keeps today\'s single "Start exploring" button when the seed has no tour', async () => {
+    renderApp({ ...BASE, demoWelcome: { orgDescription: 'a compact' }, demoTour: [] })
+    await settle()
+    expect(within(dialog()).getAllByRole('button')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Start exploring' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Show me around/ })).toBeNull()
+  })
+
+  it('drops a stop the build does not know, and offers no tour when none is left', async () => {
+    renderApp({ ...WITH_TOUR, demoTour: [{ anchor: 'nowhere', heading: 'h', body: 'b' }] })
+    await settle()
+    expect(screen.queryByRole('button', { name: /Show me around/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Start exploring' })).toBeInTheDocument()
+  })
+
+  it('stacks full width on a phone', narrowScreen(async () => {
+    renderApp(WITH_TOUR)
+    await settle()
+    expect(screen.getByRole('button', { name: /Show me around/ }).style.width).toBe('100%')
+    expect(screen.getByRole('button', { name: 'Explore on my own' }).style.width).toBe('100%')
+  }))
+
+  it('starts no tour by itself', async () => {
+    renderApp(WITH_TOUR)
+    await settle(ANCHOR_WAIT_MS * 2)
+    expect(coach()).toBeNull()
+    expect(dialog()).toBeInTheDocument()
+  })
+
+  it('offers the tour again when the demo marker reopens the welcome', async () => {
+    localStorage.setItem(SEEN_KEY, JSON.stringify({ snapshot: SNAPSHOT, closedAt: Date.now() }))
+    renderApp(WITH_TOUR)
+    await settle()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByTestId('demo-marker-about'))
+    expect(screen.getByRole('button', { name: /Show me around/ })).toBeInTheDocument()
+  })
+})
+
+describe('demo tour: the stops', () => {
+  it('shows the first stop on its page, with its count, heading, text, dots, and buttons', async () => {
+    await startTour()
+    expect(screen.queryByText('Welcome to FloorVote, your team\'s platform for legislative action.')).toBeNull()
+    const c = screen.getByTestId('demo-tour-coach')
+    expect(c).toHaveTextContent('Stop 1 of 4')
+    expect(within(c).getByRole('heading')).toHaveTextContent('First heading')
+    expect(c).toHaveTextContent('First body.')
+    expect(within(c).getByRole('button', { name: 'Skip tour' })).toBeInTheDocument()
+    expect(within(c).getByRole('button', { name: /^Next/ })).toBeInTheDocument()
+    const dots = within(screen.getByTestId('demo-tour-dots')).getAllByTestId('demo-tour-dot')
+    expect(dots).toHaveLength(4)
+    expect(dots.map((d) => d.getAttribute('data-current'))).toEqual(['true', 'false', 'false', 'false'])
+  })
+
+  it('draws a spotlight on the anchor and keeps the anchor itself in the page', async () => {
+    await startTour()
+    const spot = screen.getByTestId('demo-tour-spotlight')
+    expect(spot.style.left).toBe('36px')
+    expect(spot.style.top).toBe('56px')
+    expect(spot.style.width).toBe('308px')
+    expect(spot.style.height).toBe('128px')
+    expect(spot.style.boxShadow).toContain(color.accentAmber)
+    expect(document.querySelector('[data-tour="feed-card"]')).not.toBeNull()
+  })
+
+  it('advances with Next, across pages, and ends on Done after the last stop', async () => {
+    await startTour()
+    await next()
+    expect(here()).toBe('/bills/b1')
+    expect(screen.getByTestId('demo-tour-coach')).toHaveTextContent('Stop 2 of 4')
+    expect(screen.getByTestId('demo-tour-coach')).toHaveTextContent('Second heading')
+    await next()
+    expect(here()).toBe('/bills')
+    expect(coach()).toHaveTextContent('Third heading')
+    await next()
+    expect(here()).toBe('/calendar')
+    expect(coach()).toHaveTextContent('Stop 4 of 4')
+    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Next/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    await settle()
+    expect(coach()).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(stored()).toEqual({ snapshot: SNAPSHOT, closedAt: expect.any(Number) })
+  })
+
+  it('moves the dots along with the stops', async () => {
+    await startTour()
+    await next()
+    const dots = within(screen.getByTestId('demo-tour-dots')).getAllByTestId('demo-tour-dot')
+    expect(dots.map((d) => d.getAttribute('data-current'))).toEqual(['false', 'true', 'false', 'false'])
+  })
+
+  it('stays on the page for a stop with no path', async () => {
+    await startTour({ ...WITH_TOUR, demoTour: [{ anchor: 'feed-card', heading: 'Here', body: 'Here.' }, { anchor: 'feed-card', heading: 'Still here', body: 'Still.' }] })
+    await next()
+    expect(here()).toBe('/')
+    expect(coach()).toHaveTextContent('Still here')
+  })
+
+  it('goes to the first stop\'s page when the welcome was opened elsewhere', async () => {
+    await startTour(WITH_TOUR, { at: '/account' })
+    expect(here()).toBe('/')
+    expect(coach()).toHaveTextContent('First heading')
+  })
+
+  it('waits for the anchor of a stop on another page to render after the navigation', async () => {
+    await startTour(WITH_TOUR, { late: { 'bill-summary': 1500 } })
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+    await settle(300)
+    expect(here()).toBe('/bills/b1')
+    // Navigated
+    expect(coach()).toBeNull()
+    expect(screen.queryByTestId('demo-tour-spotlight')).toBeNull()
+    await settle(1500)
+    expect(coach()).toHaveTextContent('Second heading')
+    expect(screen.getByTestId('demo-tour-spotlight')).toBeInTheDocument()
+  })
+
+  it('skips a stop whose anchor never appears, after a bounded wait, and shows the next', async () => {
+    await startTour(WITH_TOUR, { missing: ['bill-summary'] })
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+    await settle(ANCHOR_WAIT_MS - 100)
+    expect(coach()).toBeNull()
+    await settle(200)
+    expect(coach()).toHaveTextContent('Stop 3 of 4')
+    expect(coach()).toHaveTextContent('Third heading')
+    expect(here()).toBe('/bills')
+  })
+
+  it('ends the tour when the stops left all have no anchor, as a finish', async () => {
+    await startTour(WITH_TOUR, { missing: ['bill-summary', 'bills-list', 'calendar'] })
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+    await settle(ANCHOR_WAIT_MS * 4)
+    expect(coach()).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(stored().snapshot).toBe(SNAPSHOT)
+  })
+
+  it('skips a first stop whose anchor never appears', async () => {
+    await startTour(WITH_TOUR, { missing: ['feed-card'] })
+    await settle(ANCHOR_WAIT_MS + 100)
+    expect(coach()).toHaveTextContent('Second heading')
+  })
+
+  it('follows its anchor when the page resizes', async () => {
+    await startTour()
+    ;(Element.prototype.getBoundingClientRect as ReturnType<typeof vi.fn>).mockImplementation(function (this: Element) {
+      const on = this.hasAttribute('data-tour')
+      return { x: 10, y: 20, left: 10, top: 20, width: on ? 200 : 0, height: on ? 90 : 0, right: 210, bottom: 110, toJSON() {} } as DOMRect
+    })
+    act(() => { window.dispatchEvent(new Event('resize')) })
+    await settle(100)
+    const spot = screen.getByTestId('demo-tour-spotlight')
+    expect(spot.style.left).toBe('6px')
+    expect(spot.style.top).toBe('16px')
+    expect(spot.style.width).toBe('208px')
+  })
+
+  it('follows its anchor when the page scrolls', async () => {
+    await startTour()
+    ;(Element.prototype.getBoundingClientRect as ReturnType<typeof vi.fn>).mockImplementation(function (this: Element) {
+      const on = this.hasAttribute('data-tour')
+      return { x: 40, y: 10, left: 40, top: 10, width: on ? 300 : 0, height: on ? 120 : 0, right: 340, bottom: 130, toJSON() {} } as DOMRect
+    })
+    act(() => { document.dispatchEvent(new Event('scroll', { bubbles: true })) })
+    await settle(100)
+    expect(screen.getByTestId('demo-tour-spotlight').style.top).toBe('6px')
+  })
+})
+
+describe('demo tour: ending it', () => {
+  it('ends on "Skip tour", records the welcome as closed, and leaves the page where it is', async () => {
+    await startTour()
+    await next()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))
+    await settle()
+    expect(coach()).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(here()).toBe('/bills/b1')
+    expect(stored()).toEqual({ snapshot: SNAPSHOT, closedAt: expect.any(Number) })
+    expect(screen.getByTestId('demo-marker')).toBeInTheDocument()
+  })
+
+  it('ends on Escape', async () => {
+    await startTour()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await settle()
+    expect(coach()).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(stored()).toEqual({ snapshot: SNAPSHOT, closedAt: expect.any(Number) })
+  })
+
+  it('ends when the visitor navigates by hand, and does not pull them back', async () => {
+    await startTour()
+    await next()
+    expect(coach()).toBeInTheDocument()
+    await act(async () => { await router.navigate('/account') })
+    await settle()
+    expect(coach()).toBeNull()
+    expect(here()).toBe('/account')
+    expect(stored().snapshot).toBe(SNAPSHOT)
+  })
+
+  it('ends when the visitor navigates by hand while a stop is still waiting for its anchor', async () => {
+    await startTour(WITH_TOUR, { late: { 'bill-summary': 3000 } })
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+    await settle(200)
+    await act(async () => { await router.navigate('/account') })
+    await settle(ANCHOR_WAIT_MS * 2)
+    expect(coach()).toBeNull()
+    expect(here()).toBe('/account')
+  })
+
+  it('does not come back after the visitor reloads the page, for a week', async () => {
+    await startTour()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))
+    await settle()
+    cleanup()
+    renderApp(WITH_TOUR)
+    await settle()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(coach()).toBeNull()
+  })
+})
+
+describe('demo tour: keyboard and screen readers', () => {
+  it('moves focus into each coach mark, named by its heading and described by its text', async () => {
+    await startTour()
+    const c = screen.getByTestId('demo-tour-coach')
+    expect(c).toHaveAttribute('role', 'dialog')
+    expect(c).toHaveAttribute('aria-modal', 'true')
+    expect(c).toHaveAccessibleName('First heading')
+    expect(c).toHaveAccessibleDescription('First body.')
+    expect(c).toHaveFocus()
+    await next()
+    const c2 = screen.getByTestId('demo-tour-coach')
+    expect(c2).toHaveAccessibleName('Second heading')
+    expect(c2).toHaveAccessibleDescription('Second body.')
+    expect(c2).toHaveFocus()
+  })
+
+  it('traps focus by making the page behind it inert, and frees the page when it ends', async () => {
+    const root = document.createElement('div')
+    root.id = 'root'
+    document.body.appendChild(root)
+    const value = { config: WITH_TOUR as unknown as AppConfig, multiState: false, loading: false }
+    router = createMemoryRouter([{ element: <DemoBanner />, path: '/' }, { path: '/bills', element: <p /> }])
+    render(<ConfigContext.Provider value={value}><RouterProvider router={router} /></ConfigContext.Provider>, { container: root })
+    await settle()
+    // No page anchors here: only checking the trap, so the first stop waits.
+    fireEvent.click(screen.getByRole('button', { name: /Show me around/ }))
+    await settle()
+    expect(root).toHaveAttribute('inert')
+    expect(root).not.toContainElement(screen.getByTestId('demo-tour-layer'))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await settle()
+    expect(root).not.toHaveAttribute('inert')
+  })
+
+  it('keeps the page inert between stops, while a navigation is in flight', async () => {
+    const root = document.createElement('div')
+    root.id = 'root'
+    document.body.appendChild(root)
+    router = createMemoryRouter([{
+      element: <><DemoBanner /><Outlet /></>,
+      children: [
+        { path: '/', element: <Anchor key="a" name="feed-card" /> },
+        { path: '/bills/:id', element: <Anchor key="b" name="bill-summary" after={1000} /> },
+      ],
+    }])
+    const value = { config: WITH_TOUR as unknown as AppConfig, multiState: false, loading: false }
+    render(<ConfigContext.Provider value={value}><RouterProvider router={router} /></ConfigContext.Provider>, { container: root })
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: /Show me around/ }))
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+    await settle(200)
+    expect(coach()).toBeNull()
+    expect(root).toHaveAttribute('inert')
+  })
+})
+
+describe('demo tour: look', () => {
+  it('is a floating card on a desktop, not a sheet, with an arrow', async () => {
+    await startTour()
+    const c = screen.getByTestId('demo-tour-coach')
+    expect(c).not.toHaveClass('demo-tour-sheet')
+    expect(c.style.position).toBe('absolute')
+    expect(within(c).getByTestId('demo-tour-arrow')).toBeInTheDocument()
+  })
+
+  it('docks to the bottom as a sheet on a phone, and the spotlight still marks the target', narrowScreen(async () => {
+    await startTour()
+    const c = screen.getByTestId('demo-tour-coach')
+    expect(c).toHaveClass('demo-tour-sheet')
+    expect(c.style.position).toBe('fixed')
+    expect(c.style.bottom).toBe('0px')
+    expect(c.style.width).toBe('100%')
+    expect(c.style.borderRadius).toBe('20px 20px 0 0')
+    expect(within(c).queryByTestId('demo-tour-arrow')).toBeNull()
+    expect(screen.getByTestId('demo-tour-spotlight').style.width).toBe('308px')
+  }))
+
+  it('keeps the sheet clear of a phone\'s home indicator', () => {
+    const css = readFileSync(resolve(__dirname, 'styles/mobile.css'), 'utf8')
+    expect(css).toMatch(/\.demo-tour-sheet\s*\{[^}]*env\(safe-area-inset-bottom\)/)
+  })
+
+  it('uses tokens only and reads at contrast in both color modes', async () => {
+    await startTour()
+    const c = screen.getByTestId('demo-tour-coach')
+    const next = within(c).getByRole('button', { name: /^Next/ })
+    const skip = within(c).getByRole('button', { name: 'Skip tour' })
+    const count = within(c).getByText('Stop 1 of 4')
+    for (const mode of ['light', 'dark'] as const) {
+      expect(contrast(resolveColor(next.style.color, mode), resolveColor(next.style.background, mode)), `${mode} next`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(resolveColor(skip.style.color, mode), resolveColor(c.style.background, mode)), `${mode} skip`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(resolveColor(count.style.color, mode), resolveColor(c.style.background, mode)), `${mode} count`).toBeGreaterThanOrEqual(4.5)
+    }
+    expect(c.style.background).toBe(color.white)
+  })
+})
+
+describe('demo tour: nothing changes elsewhere', () => {
+  it('an undated demo shows its dismissible banner and no welcome or tour, even with tour fields in its config', async () => {
+    const { demoDate: _d, ...undated } = WITH_TOUR
+    renderApp(undated)
+    await settle()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByTestId('demo-marker')).toBeNull()
+    expect(screen.getByText('This is a demo.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Show me around/ })).toBeNull()
+  })
+
+  it('an instance that is not a demo shows nothing', async () => {
+    demo.demoMode = false
+    renderApp(WITH_TOUR)
+    await settle()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByTestId('demo-marker')).toBeNull()
+    expect(screen.queryByText('This is a demo.')).toBeNull()
+  })
+})

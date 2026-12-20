@@ -73,23 +73,25 @@ describe('dated demo: the welcome screen', () => {
   it('opens on a first visit and names the persona, their title, the organization, and the demo date from config', () => {
     renderSlot(DATED)
     const dialog = screen.getByRole('dialog')
-    expect(dialog).toHaveAccessibleName('Welcome to FloorVote')
+    expect(dialog).toHaveAccessibleName("Welcome to FloorVote, your team's platform for legislative action.")
     expect(dialog).toHaveAttribute('aria-modal', 'true')
     const items = within(dialog).getAllByRole('listitem')
     expect(items.map((li) => li.lastElementChild!.textContent)).toEqual([
-      "You're exploring the demo as Ada Quill, Research Lead at the fictional Great Plains Compact.",
-      'The bills are real, with histories frozen at November 20, 2025.',
+      "You're Ada Quill, Research Lead at the fictional Great Plains Compact.",
+      'The bills are real, frozen at November 20, 2025.',
       'Click anything. Changes reset every few hours.',
     ])
     expect(dialog.querySelector('dl, table')).toBeNull()
   })
 
-  it('describes itself to a screen reader with its three lines, without the icon names', () => {
+  it('describes itself to a screen reader with its lead and three lines, without the icon names', () => {
     renderSlot(DATED)
     const dialog = screen.getByRole('dialog')
     expect(dialog).toHaveAccessibleDescription(
-      "You're exploring the demo as Ada Quill, Research Lead at the fictional Great Plains Compact. " +
-      'The bills are real, with histories frozen at November 20, 2025. ' +
+      'FloorVote watches state legislatures and Congress for advocacy groups, associations, and government-affairs teams. ' +
+      'It finds the bills that matter to you, summarizes them in plain English, and gives your team a place to discuss and prioritize them. ' +
+      "You're Ada Quill, Research Lead at the fictional Great Plains Compact. " +
+      'The bills are real, frozen at November 20, 2025. ' +
       'Click anything. Changes reset every few hours.',
     )
   })
@@ -197,7 +199,7 @@ describe('dated demo: the welcome screen', () => {
   it('leaves the title out when the persona has none', () => {
     auth.user = { name: 'Ada Quill', title: null }
     renderSlot(DATED)
-    expect(screen.getByRole('dialog')).toHaveTextContent("You're exploring the demo as Ada Quill at the fictional Great Plains Compact.")
+    expect(screen.getByRole('dialog')).toHaveTextContent("You're Ada Quill at the fictional Great Plains Compact.")
   })
 
   it('does not open again in this browser once closed, across sessions', () => {
@@ -459,7 +461,7 @@ describe('dated demo: the marker', () => {
     renderSlot(DATED)
     expect(welcome()).not.toBeInTheDocument()
     fireEvent.click(screen.getByTestId('demo-marker-about'))
-    expect(screen.getByRole('dialog')).toHaveAccessibleName('Welcome to FloorVote')
+    expect(screen.getByRole('dialog')).toHaveAccessibleName("Welcome to FloorVote, your team's platform for legislative action.")
     fireEvent.click(screen.getByRole('button', { name: 'Start exploring' }))
     expect(welcome()).not.toBeInTheDocument()
     expect(marker()).toBeInTheDocument()

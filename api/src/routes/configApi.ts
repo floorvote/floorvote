@@ -14,7 +14,7 @@ import { resolveOrgNoun } from '../../../shared/orgNoun'
 import { parseEmailList } from '../../../shared/operator'
 import type { AppEnv } from '../types'
 import { errorText } from '../../../shared/errorText'
-import { datedDemo } from '../lib/demoClock'
+import { datedDemo, datedDemoGuide } from '../lib/demoClock'
 
 export const configRouter = new Hono<AppEnv>()
 
@@ -237,8 +237,10 @@ configRouter.get('/', async (c) => {
   // client measures its relative times from the real clock minus the offset; every other
   // instance leaves both out and reads the real clock.
   const dated = datedDemo(c.env)
+  // What the welcome and the tour of a dated demo say (#1284); a seed with neither sends neither.
+  const guide = datedDemoGuide(c.env)
 
-  return c.json({ associationName, positionVocabulary, state: c.env.STATE ?? '', states, multiState, sessions, orgNoun, instanceDomains, demoMode, demoLocked, demoResetAt, ...(dated ? { demoDate: dated.date, demoOffsetDays: dated.offsetDays } : {}), modules, operator, attribution, centralDashboardUrl: centralDashboardUrl ?? undefined, accountDeletionEnabled, notificationEmailsEnabled: emailsOn, weekAheadDay, sidebarLinks, tagTaxonomy, demoBanner, capabilities,
+  return c.json({ associationName, positionVocabulary, state: c.env.STATE ?? '', states, multiState, sessions, orgNoun, instanceDomains, demoMode, demoLocked, demoResetAt, ...(dated ? { demoDate: dated.date, demoOffsetDays: dated.offsetDays } : {}), ...(dated ? { demoWelcome: guide.welcome, demoTour: guide.tour } : {}), modules, operator, attribution, centralDashboardUrl: centralDashboardUrl ?? undefined, accountDeletionEnabled, notificationEmailsEnabled: emailsOn, weekAheadDay, sidebarLinks, tagTaxonomy, demoBanner, capabilities,
     // Comment attachments (#465): their limits, or null while they are off.
     attachments: attachmentsEnabled(c.env) ? { maxBytes: MAX_ATTACHMENT_BYTES, maxPerComment: MAX_ATTACHMENTS_PER_COMMENT } : null,
   })

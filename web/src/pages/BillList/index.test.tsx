@@ -2679,3 +2679,14 @@ describe('BillList scrolls to the top when the list changes', { timeout: 20000 }
     expect(mainEl().scrollTop).toBe(ROW * 7 - 30)
   })
 })
+
+// The demo tour's Bills page stop (#1284) points at the list of bills.
+describe('BillList demo tour anchor', () => {
+  it('marks the bill rows\' container, and only it', async () => {
+    render(<BillList />, { wrapper: Wrapper })
+    await screen.findByText('Early Voting Centers')
+    const anchors = document.querySelectorAll('[data-tour="bills-list"]')
+    expect(anchors).toHaveLength(1)
+    expect(anchors[0]).toHaveTextContent('Early Voting Centers')
+  })
+})

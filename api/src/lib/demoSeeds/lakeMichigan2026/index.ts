@@ -16,6 +16,7 @@ import {
 } from './bills'
 import { LM26_COMMENTS, LM26_MENTIONS, LM26_NOTES, LM26_REACTIONS, LM26_VOTES } from './discussion'
 import { LAKE_MICHIGAN_2026_03_DATE } from './dates'
+import type { DemoTourStop } from '../../../../../shared/demoGuide'
 
 export { LAKE_MICHIGAN_2026_03_DATE }
 
@@ -58,6 +59,43 @@ const voteMilestones: DemoSeedFeedEvent[] = Object.entries(
   })
 
 /**
+ * The page of the bill the feed opens on, WI AB131: the newest card on the demo date, with a real
+ * committee action that morning and the team's comment on it. Central names Wisconsin's session
+ * "2025-2026 Regular Session", which slugs to "2025-2026" (a test builds this path from the seed's
+ * data to keep it honest).
+ */
+const TOUR_BILL_PATH = '/WI/2025-2026/AB131'
+
+/** The demo tour (#1284), in the maintainer's words. Stops 1 to 3 are about the bill the feed opens on. */
+const LM26_TOUR: DemoTourStop[] = [
+  {
+    anchor: 'feed-card', path: '/',
+    heading: "The Feed shows you at a glance what's happening with the bills you care about.",
+    body: 'You see what the legislature is doing, and what your team is saying about it. (These updates also get emailed to you in a daily or weekly digest.)',
+  },
+  {
+    anchor: 'bill-summary', path: TOUR_BILL_PATH,
+    heading: 'Each bill gets summarized specifically for your team.',
+    body: 'FloorVote reads and summarizes the full text of every bill you track, highlighting the provisions that your team cares about most. Each bill also gets scored for team relevance and tagged.',
+  },
+  {
+    anchor: 'bill-comments', path: TOUR_BILL_PATH,
+    heading: 'A dedicated area for your team to discuss specific bills.',
+    body: "Comment with your thoughts on a bill. @-mention a colleague, and they'll get notified. You can vote on the position you think the team should take; admins can set the position and priority level.",
+  },
+  {
+    anchor: 'bills-list', path: '/bills',
+    heading: 'You can find thousands more bills over here.',
+    body: "The Bills page has every single bill in the legislative sessions you're tracking. The bills you care most about are right at the top.",
+  },
+  {
+    anchor: 'calendar', path: '/calendar',
+    heading: 'Never miss a hearing.',
+    body: 'Hearings for the bills you follow land here, and you can subscribe from your own calendar app. You can also add custom team events, like coalition calls.',
+  },
+]
+
+/**
  * The Lake Michigan demo set on one real day, 2026-03-06.
  *
  * The undated `lake-michigan` seed moves real bills' activity to wherever "today" is. This
@@ -73,6 +111,8 @@ export const LAKE_MICHIGAN_2026_03_SEED: DemoSeed = {
   ...LM_ORG,
   slug: 'lake-michigan-2026-03',
   date: LAKE_MICHIGAN_2026_03_DATE,
+  welcome: { orgDescription: 'a coalition that tracks water-related bills in the states around Lake Michigan' },
+  tour: LM26_TOUR,
   bannerText:
     'This is a demo set on March 6, 2026. The bills, their actions, and their hearings are real, as they stood ' +
     'that day in Michigan, Wisconsin, Illinois, Indiana, and Congress. The organization, its staff, and their ' +
