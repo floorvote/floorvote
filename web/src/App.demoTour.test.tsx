@@ -295,8 +295,8 @@ describe('demo tour: the stops', () => {
   it('stays on the page for a stop with no path', async () => {
     await startTour({ ...WITH_TOUR, demoTour: [{ anchor: 'feed-card', heading: 'Here', body: 'Here.' }, { anchor: 'feed-card', heading: 'Still here', body: 'Still.' }] })
     await next()
-    // A stop on the same page scrolls to its anchor smoothly, and shows once the scroll has settled.
-    await settle(300)
+    // A stop on the same page glides there, and shows once the move has ended.
+    await settle(800)
     expect(here()).toBe('/')
     expect(coach()).toHaveTextContent('Still here')
   })
@@ -922,136 +922,218 @@ const SAME_PAGE = [
   { anchor: 'bill-discussion', heading: 'Discussion stop', body: 'Discussion.', path: '/bills/b1' },
   { anchor: 'bills-list', heading: 'List stop', body: 'List.', path: '/bills' },
 ]
+/** Both stops' anchors sit in a scroll container 40px from the top, 700px tall, 1500px of content; an anchor's top is its place in the content less the scroll. */
+const SCROLLER = { top: 40, client: 700, content: 1500 }
 const SAME_PAGES = {
-  '/bills/b1': <><div data-testid="summary" data-tour="bill-summary">s</div><div data-testid="discussion" data-tour="bill-discussion">d</div></>,
+  '/bills/b1': (
+    <div data-testid="scroller" style={{ overflowY: 'auto' }}>
+      <div data-testid="summary" data-tour="bill-summary">s</div>
+      <div data-testid="discussion" data-tour="bill-discussion">d</div>
+    </div>
+  ),
   '/bills': <div data-testid="list" data-tour="bills-list">l</div>,
 }
-const SAME_BOXES = { summary: box(40, 80, 600, 200), discussion: box(40, 400, 600, 300), list: box(40, 80, 600, 200) }
-function spyScroll() {
-  const scrollIntoView = vi.fn()
-  Element.prototype.scrollIntoView = scrollIntoView as unknown as typeof Element.prototype.scrollIntoView
-  return scrollIntoView
+let scrollTop = 0
+const scrollTops: number[] = []
+function stubScroller() {
+  scrollTop = 0
+  scrollTops.length = 0
+  const scrollerOf = (el: Element) => el.getAttribute('data-testid') === 'scroller'
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) { return scrollerOf(this) ? SCROLLER.content : 0 })
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) { return scrollerOf(this) ? SCROLLER.client : 0 })
+  Object.defineProperty(HTMLElement.prototype, 'scrollTop', {
+    configurable: true,
+    get(this: HTMLElement) { return scrollerOf(this) ? scrollTop : 0 },
+    set(this: HTMLElement, v: number) { if (scrollerOf(this)) { scrollTop = v; scrollTops.push(v) } },
+  })
+  ;(Element.prototype.getBoundingClientRect as ReturnType<typeof vi.fn>).mockImplementation(function (this: Element) {
+    switch (this.getAttribute('data-testid')) {
+      case 'scroller': return box(40, SCROLLER.top, 700, SCROLLER.client)
+      case 'summary': return box(40, 80 - scrollTop, 600, 200)
+      case 'discussion': return box(40, 400 - scrollTop, 600, 300)
+      case 'list': return box(40, 80, 600, 200)
+      default: return ZERO
+    }
+  })
 }
-const unspyScroll = () => { delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView }
-const behaviors = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.map((c) => (c[0] as ScrollIntoViewOptions).behavior)
+/** requestAnimationFrame held in a queue, so a test steps the move one frame at a time. */
+function frames() {
+  const queue = new Map<number, FrameRequestCallback>()
+  let id = 0
+  const raf = vi.fn((cb: FrameRequestCallback) => { queue.set(++id, cb); return id })
+  const cancel = vi.fn((h: number) => { queue.delete(h) })
+  vi.stubGlobal('requestAnimationFrame', raf)
+  vi.stubGlobal('cancelAnimationFrame', cancel)
+  return {
+    pending: () => queue.size,
+    step: (t: number) => act(() => { const due = [...queue.values()]; queue.clear(); due.forEach((cb) => cb(t)) }),
+  }
+}
+const MOVE = 550
+const SPOT_OLD = { left: 36, top: 76, width: 608, height: 208 }
 
-describe('demo tour: Next to a stop on the same page scrolls smoothly', () => {
-  afterEach(unspyScroll)
+describe('demo tour: Next to a stop on the same page scrolls the page itself, frame by frame', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    delete (HTMLElement.prototype as { scrollTop?: unknown }).scrollTop
+  })
 
-  async function atSecondStopStart() {
-    const scroll = spyScroll()
-    stubBoxes(SAME_BOXES)
+  async function atSecondStop() {
+    stubScroller()
+    const f = frames()
     renderPages(SAME_PAGE, SAME_PAGES, '/bills/b1')
     await startPagesTour()
-    scroll.mockClear()
+    scrollTops.length = 0
     fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
-    await settle(50)
-    return scroll
+    await settle(0)
+    return f
   }
 
-  it('asks for a smooth scroll to the new anchor', async () => {
-    const scroll = await atSecondStopStart()
-    expect(scroll).toHaveBeenCalledTimes(1)
-    expect(scroll.mock.calls[0][0]).toMatchObject({ block: 'start', behavior: 'smooth' })
-    expect(scroll.mock.instances[0]).toBe(screen.getByTestId('discussion'))
+  it('scrolls the anchor\'s own scroll container, easing monotonically to where scrollIntoView would put the anchor, and ends there', async () => {
+    const f = await atSecondStop()
+    await f.step(1000)
+    for (const t of [1050, 1100, 1200, 1300, 1400, 1500, 1600]) await f.step(t)
+    expect(scrollTops.length).toBeGreaterThan(3)
+    for (let i = 1; i < scrollTops.length; i++) expect(scrollTops[i]).toBeGreaterThanOrEqual(scrollTops[i - 1])
+    // The anchor's top (400) ends at the container's top (40) plus the 60px margin the page keeps below its header: 300 further down.
+    expect(scrollTop).toBe(300)
   })
 
-  it('hides the coach mark while the page scrolls, and shows it at the new stop once the scroll ends', async () => {
-    await atSecondStopStart()
-    act(() => { document.dispatchEvent(new Event('scroll')) })
-    await settle(200)
+  it('eases: slower at both ends than in the middle', async () => {
+    const f = await atSecondStop()
+    await f.step(1000)
+    await f.step(1000 + MOVE * 0.1)
+    const early = scrollTop
+    await f.step(1000 + MOVE * 0.5)
+    expect(early).toBeLessThan(300 * 0.1)
+    expect(scrollTop).toBeCloseTo(150, 0)
+  })
+
+  it('has no smooth scroll of the browser\'s own: it never calls scrollIntoView for the move', async () => {
+    const spy = vi.fn()
+    Element.prototype.scrollIntoView = spy as unknown as typeof Element.prototype.scrollIntoView
+    try {
+      const f = await atSecondStop()
+      await f.step(1000)
+      await f.step(1000 + MOVE)
+      expect(spy.mock.calls.filter((c) => (c[0] as ScrollIntoViewOptions).behavior === 'smooth')).toEqual([])
+    } finally { delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView }
+  })
+
+  it('moves the spotlight between the old box and the new anchor\'s live box each frame, with no collapse', async () => {
+    const f = await atSecondStop()
+    await f.step(1000)
+    expect(spotBox()).toEqual(SPOT_OLD)
+    await f.step(1000 + MOVE * 0.5)
+    // Halfway: the page has scrolled 150, so the discussion is at top 250, 300 tall. The box is halfway from the summary's (80, 200 tall) to that.
+    const mid = spotBox()
+    expect(mid.top).toBeCloseTo(76 + ((250 - 4) - 76) / 2, 0)
+    expect(mid.height).toBeCloseTo(208 + (308 - 208) / 2, 0)
+    expect(mid.width).toBe(608)
+    expect(screen.queryByTestId('demo-tour-spotlight')!.style.transition).toBe('')
+  })
+
+  it('ends exactly on the new anchor\'s box, and the page is whole again there', async () => {
+    const f = await atSecondStop()
+    await f.step(1000)
+    await f.step(1000 + MOVE)
+    // The discussion now sits at top 100, 300 tall.
+    expect(spotBox()).toEqual({ left: 36, top: 96, width: 608, height: 308 })
+    expect(f.pending()).toBe(0)
+  })
+
+  it('hides the coach mark until the last frame, then shows it at the new stop', async () => {
+    const f = await atSecondStop()
     expect(coach()).toBeNull()
-    act(() => { document.dispatchEvent(new Event('scroll')) })
-    await settle(100)
+    await f.step(1000)
+    await f.step(1000 + MOVE * 0.6)
     expect(coach()).toBeNull()
-    act(() => { document.dispatchEvent(new Event('scrollend')) })
-    await settle(50)
+    await f.step(1000 + MOVE)
     expect(coach()).toHaveTextContent('Discussion stop')
   })
 
-  it('shows the coach mark anyway when no scrollend arrives (a browser without it), after a fallback wait', async () => {
-    await atSecondStopStart()
-    act(() => { document.dispatchEvent(new Event('scroll')) })
-    await settle(300)
-    expect(coach()).toBeNull()
-    await settle(1200)
+  it('keeps the page blocked from the pointer for the whole move', async () => {
+    const f = await atSecondStop()
+    await f.step(1000)
+    await f.step(1000 + MOVE * 0.3)
+    expect(screen.getByTestId('demo-tour-motion-shield').style.pointerEvents).toBe('auto')
+    await f.step(1000 + MOVE)
+    expect(screen.queryByTestId('demo-tour-motion-shield')).toBeNull()
+  })
+
+  it('does not depend on scrollend or scroll events: none arrive and the move still ends', async () => {
+    const f = await atSecondStop()
+    await f.step(1000)
+    await f.step(1000 + MOVE)
     expect(coach()).toHaveTextContent('Discussion stop')
   })
 
-  it('does not wait for a scroll that never starts: the anchor was already in place', async () => {
-    await atSecondStopStart()
-    await settle(400)
+  it('jumps, with no frames and no easing, under reduced motion', reducedMotion(true, async () => {
+    const f = await atSecondStop()
+    expect(f.pending()).toBe(0)
     expect(coach()).toHaveTextContent('Discussion stop')
-  })
-
-  it('keeps every part of the page blocked from the pointer while it moves', async () => {
-    await atSecondStopStart()
-    act(() => { document.dispatchEvent(new Event('scroll')) })
-    await settle(100)
-    const panels = screen.getAllByTestId('demo-tour-blocker')
-    // The spotlight has closed: the four panels leave no hole.
-    const area = panels.reduce((sum, p) => sum + parseFloat(p.style.width) * parseFloat(p.style.height), 0)
-    expect(area).toBe(window.innerWidth * window.innerHeight)
-  })
-
-  it('eases the spotlight and panels to the new stop, then stops easing so later scrolls are followed without lag', async () => {
-    await atSecondStopStart()
-    act(() => { document.dispatchEvent(new Event('scroll')) })
-    await settle(100)
-    act(() => { document.dispatchEvent(new Event('scrollend')) })
-    await settle(50)
-    expect(screen.getByTestId('demo-tour-spotlight').style.transition).toMatch(/left .*top .*width .*height/)
-    expect(screen.getAllByTestId('demo-tour-blocker')[0].style.transition).toMatch(/top/)
-    await settle(800)
     expect(screen.getByTestId('demo-tour-spotlight').style.transition).toBe('')
-  })
-
-  it('puts the spotlight on the new anchor once settled', async () => {
-    await atSecondStopStart()
-    act(() => { document.dispatchEvent(new Event('scroll')) })
-    await settle(100)
-    act(() => { document.dispatchEvent(new Event('scrollend')) })
-    await settle(50)
-    expect(spotBox()).toEqual({ left: 36, top: 396, width: 608, height: 308 })
-  })
-
-  it('jumps, with no easing and no hiding, under reduced motion', reducedMotion(true, async () => {
-    const scroll = await atSecondStopStart()
-    expect(behaviors(scroll)).toEqual(['auto'])
-    expect(coach()).toHaveTextContent('Discussion stop')
-    expect(screen.getByTestId('demo-tour-spotlight').style.transition).toBe('')
-    expect(spotBox()).toEqual({ left: 36, top: 396, width: 608, height: 308 })
+    expect(spotBox().height).toBe(308)
   }))
 
   it('scrolls instantly when the next stop is on another page', async () => {
-    const scroll = spyScroll()
-    stubBoxes(SAME_BOXES)
-    renderPages(SAME_PAGE, SAME_PAGES, '/bills/b1')
-    await startPagesTour()
-    await next()
-    act(() => { document.dispatchEvent(new Event('scrollend')) })
-    await settle(1300)
-    scroll.mockClear()
-    await next()
-    expect(here()).toBe('/bills')
-    expect(behaviors(scroll)).toEqual(['auto'])
-    expect(coach()).toHaveTextContent('List stop')
+    stubScroller()
+    const f = frames()
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll as unknown as typeof Element.prototype.scrollIntoView
+    try {
+      renderPages(SAME_PAGE, SAME_PAGES, '/bills/b1')
+      await startPagesTour()
+      await next()
+      await f.step(1000); await f.step(1000 + MOVE)
+      await settle(100)
+      scroll.mockClear()
+      await next()
+      expect(here()).toBe('/bills')
+      expect(scroll.mock.calls.map((c) => (c[0] as ScrollIntoViewOptions).behavior)).toEqual(['auto'])
+      expect(coach()).toHaveTextContent('List stop')
+    } finally { delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView }
   })
 
-  it('opens the first stop with an instant scroll', async () => {
-    const scroll = spyScroll()
-    stubBoxes(SAME_BOXES)
-    renderPages(SAME_PAGE, SAME_PAGES, '/bills/b1')
-    await startPagesTour()
-    expect(behaviors(scroll)).toEqual(['auto'])
+  it('opens the first stop with an instant scroll, not a move', async () => {
+    stubScroller()
+    const f = frames()
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll as unknown as typeof Element.prototype.scrollIntoView
+    try {
+      renderPages(SAME_PAGE, SAME_PAGES, '/bills/b1')
+      await startPagesTour()
+      expect(scroll.mock.calls.map((c) => (c[0] as ScrollIntoViewOptions).behavior)).toEqual(['auto'])
+      expect(f.pending()).toBe(0)
+    } finally { delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView }
   })
 
-  it('ends cleanly on Escape in the middle of the scroll', async () => {
-    await atSecondStopStart()
-    act(() => { document.dispatchEvent(new Event('scroll')) })
+  it('stops the loop on Escape in the middle of the move: no more frames, no more scrolling', async () => {
+    const f = await atSecondStop()
+    await f.step(1000)
+    await f.step(1000 + MOVE * 0.4)
+    const at = scrollTop
     fireEvent.keyDown(document, { key: 'Escape' })
-    await settle(1500)
+    await settle(100)
     expect(screen.queryByTestId('demo-tour-layer')).toBeNull()
+    expect(f.pending()).toBe(0)
+    await f.step(1000 + MOVE)
+    expect(scrollTop).toBe(at)
+  })
+
+  it('scrolls the window when no ancestor scrolls', async () => {
+    stubScroller()
+    const f = frames()
+    const to = vi.fn()
+    vi.stubGlobal('scrollTo', to)
+    window.scrollTo = to as unknown as typeof window.scrollTo
+    renderPages(SAME_PAGE, { ...SAME_PAGES, '/bills/b1': <><div data-testid="summary" data-tour="bill-summary">s</div><div data-testid="discussion" data-tour="bill-discussion">d</div></> }, '/bills/b1')
+    await startPagesTour()
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+    await settle(0)
+    await f.step(1000)
+    await f.step(1000 + MOVE)
+    expect(to).toHaveBeenCalled()
   })
 })
 
@@ -1162,6 +1244,26 @@ describe('demo tour: a visible click before it changes pages', () => {
     expect(center(screen.getByTestId('demo-tour-ripple'))).toEqual({ x: 20 + 60, y: 300 + 20 })
     await settle(500)
     expect(here()).toBe('/bills/b1')
+  })
+
+  it('clicks a sidebar link that lies outside <main>, as on a real desktop', async () => {
+    const main = document.createElement('main')
+    document.body.append(main)
+    try {
+      await toFirstNext(sidebarLink, {})
+      const real = Element.prototype.getBoundingClientRect as ReturnType<typeof vi.fn>
+      const was = real.getMockImplementation()!
+      real.mockImplementation(function (this: Element) {
+        if (this === main) return box(240, 40, 784, 728)
+        return (was as (this: Element) => DOMRect).call(this)
+      })
+      await settle(900)
+      // The link is at x 20..140, wholly left of <main> (starts at 240): it still gets its click, ring and all, in viewport coordinates.
+      expect(center(screen.getByTestId('demo-tour-ripple'))).toEqual({ x: 80, y: 320 })
+      expect(spotBox()).toEqual({ left: 16, top: 296, width: 128, height: 48 })
+      await settle(400)
+      expect(here()).toBe('/bills')
+    } finally { main.remove() }
   })
 
   it('navigates at once, with no cursor, when no link to the page is there', async () => {
