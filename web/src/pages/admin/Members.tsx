@@ -290,6 +290,10 @@ export function Members() {
   const [openRoleDropdown, setOpenRoleDropdown] = useState<string | null>(null)
   const [dropdownAnchor, setDropdownAnchor] = useState<{ top: number; left: number; openUp: boolean } | null>(null)
   const [rolesLabel, setRolesLabel] = useState('Team roles')
+  // With no roles defined, there is nothing to add: "Add role" is disabled and
+  // a note says why, rather than a menu reading "All roles assigned".
+  const noRolesDefined = orgRoles.length === 0
+  const noRolesNote = `No ${rolesLabel.toLowerCase()} yet`
 
   // Actions dropdown state
   const [openActionsMenu, setOpenActionsMenu] = useState<string | null>(null)
@@ -1281,15 +1285,16 @@ export function Members() {
                         <button
                           type="button"
                           ref={(el) => { roleTriggerRefs.current[member.id] = el }}
-                          disabled={demoLocked}
+                          disabled={demoLocked || noRolesDefined}
                           aria-haspopup="menu"
                           aria-expanded={openRoleDropdown === member.id}
+                          aria-describedby={noRolesDefined ? `no-roles-${member.id}` : undefined}
                           style={{
-                            ...(demoLocked ? { ...chipAddRole, opacity: 0.4, cursor: 'not-allowed' } : chipAddRole),
+                            ...(demoLocked || noRolesDefined ? { ...chipAddRole, opacity: 0.4, cursor: 'not-allowed' } : chipAddRole),
                             margin: 0,
                             fontFamily: 'inherit',
                           }}
-                          onClick={demoLocked ? undefined : (e) => {
+                          onClick={demoLocked || noRolesDefined ? undefined : (e) => {
                             if (openRoleDropdown === member.id) {
                               setOpenRoleDropdown(null)
                               setDropdownAnchor(null)
@@ -1305,6 +1310,11 @@ export function Members() {
                         >
                           Add role
                         </button>
+                        {noRolesDefined && (
+                          <span id={`no-roles-${member.id}`} style={{ fontSize: fontSize.xs, color: color.textMuted }}>
+                            {noRolesNote}
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td data-label="Last active" style={{ padding: '10px 12px', color: color.textMuted }}>
