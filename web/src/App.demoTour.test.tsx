@@ -526,6 +526,20 @@ describe('demo tour: the spotlighted part of the page is live, the rest is block
     expect(panels.map((p) => area(box(p))).reduce((a, b) => a + b, 0) + area(hole)).toBe(window.innerWidth * window.innerHeight)
   })
 
+  it('dims everything outside the spotlight with the panels themselves, so the backdrop does not depend on a shadow', async () => {
+    await startTour()
+    for (const p of blockers()) expect(p.style.background, 'a panel with no dimming layer').toMatch(/^rgba\(0, 0, 0, 0\.\d+\)$/)
+    // The spotlight draws the ring only: a spread shadow wide enough to dim the page would double the dim.
+    expect(screen.getByTestId('demo-tour-spotlight').style.boxShadow).not.toContain('9999px')
+  })
+
+  it('dims the whole screen while a stop is waiting for its anchor', async () => {
+    await startTour(WITH_TOUR, { late: { 'bill-summary': 1500 } })
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+    await settle(300)
+    expect(blockers()[0].style.background).toMatch(/^rgba\(0, 0, 0, 0\.\d+\)$/)
+  })
+
   it('blocks the whole screen while a stop is waiting for its anchor', async () => {
     await startTour(WITH_TOUR, { late: { 'bill-summary': 1500 } })
     fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
@@ -675,6 +689,57 @@ describe('demo tour: the coach mark stays on screen', () => {
     } finally {
       delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
     }
+  })
+})
+
+describe('demo tour: an anchor that leaves the screen', () => {
+  const rectAt = (top: number, height: number) => ({ x: 40, y: top, left: 40, top, width: 300, height: height, right: 340, bottom: top + height, toJSON() {} }) as DOMRect
+  const setAnchor = (top: number, height: number) => {
+    ;(Element.prototype.getBoundingClientRect as ReturnType<typeof vi.fn>).mockImplementation(function (this: Element) {
+      return this.hasAttribute('data-tour') ? rectAt(top, height) : ({ x: 0, y: 0, left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0, toJSON() {} } as DOMRect)
+    })
+  }
+
+  it('drops the blockers once a scroll takes the anchor off screen, so the page can be scrolled again, and keeps the coach mark', async () => {
+    await startTour()
+    expect(screen.getAllByTestId('demo-tour-blocker')).toHaveLength(4)
+    setAnchor(-900, 120)
+    act(() => { document.dispatchEvent(new Event('scroll', { bubbles: true })) })
+    await settle(100)
+    expect(screen.queryAllByTestId('demo-tour-blocker')).toHaveLength(0)
+    expect(screen.queryByTestId('demo-tour-spotlight')).toBeNull()
+    expect(coach()).toHaveTextContent('First heading')
+    expect(coach()).not.toBeNull()
+  })
+
+  it('puts the blockers and the spotlight back when the anchor scrolls into view again', async () => {
+    await startTour()
+    setAnchor(-900, 120)
+    act(() => { document.dispatchEvent(new Event('scroll', { bubbles: true })) })
+    await settle(100)
+    setAnchor(200, 120)
+    act(() => { document.dispatchEvent(new Event('scroll', { bubbles: true })) })
+    await settle(100)
+    expect(screen.getAllByTestId('demo-tour-blocker')).toHaveLength(4)
+    expect(screen.getByTestId('demo-tour-spotlight')).toBeInTheDocument()
+  })
+
+  it('lets Next carry on from a stop whose anchor is off screen', async () => {
+    await startTour()
+    setAnchor(-900, 120)
+    act(() => { document.dispatchEvent(new Event('scroll', { bubbles: true })) })
+    await settle(100)
+    setAnchor(100, 120)
+    await next()
+    expect(coach()).toHaveTextContent('Second heading')
+  })
+
+  it('drops the blockers when the anchor is zero-size', async () => {
+    await startTour()
+    setAnchor(100, 0)
+    act(() => { window.dispatchEvent(new Event('resize')) })
+    await settle(100)
+    expect(screen.queryAllByTestId('demo-tour-blocker')).toHaveLength(0)
   })
 })
 

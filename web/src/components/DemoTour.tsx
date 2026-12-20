@@ -19,6 +19,9 @@ import { useIsBreakpoint } from '../hooks/use-is-breakpoint'
 /** How long a stop waits for its anchor to render before the tour skips it. */
 export const ANCHOR_WAIT_MS = 4000
 
+/** The dim over everything outside the spotlight. Black at 55% reads on the light and the dark page alike. */
+const SCRIM = 'rgba(0, 0, 0, 0.55)'
+
 /** Space between the spotlight's edge and the anchor. */
 const SPOT_PAD = 4
 /** The coach mark's gap from the spotlight, and its margin from the viewport edge. */
@@ -198,7 +201,10 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   // be hovered or clicked. While a stop waits for its anchor, one panel covers the screen.
   const vw = window.innerWidth
   const vh = window.innerHeight
-  const hole = rect && showing
+  // An anchor that has left the screen (a click opened the bill text and scrolled the page) or has no size leaves
+  // nothing to spotlight: the panels go, so the page can be scrolled to it again, and the coach mark stays.
+  const live = showing && rect.width > 0 && rect.height > 0
+  const hole = rect && live
     ? {
         l: Math.max(rect.left - SPOT_PAD, 0), t: Math.max(rect.top - SPOT_PAD, 0),
         r: Math.min(rect.left + rect.width + SPOT_PAD, vw), b: Math.min(rect.top + rect.height + SPOT_PAD, vh),
@@ -211,7 +217,7 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
         { left: 0, top: hole.t, width: hole.l, height: hole.b - hole.t },
         { left: hole.r, top: hole.t, width: vw - hole.r, height: hole.b - hole.t },
       ]
-    : [{ left: 0, top: 0, width: vw, height: vh }]
+    : target === null ? [{ left: 0, top: 0, width: vw, height: vh }] : []
 
   const side = placement.split('-')[0]
   const arrowSide = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' }[side] ?? 'top'
@@ -236,10 +242,11 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
           key={i}
           data-testid="demo-tour-blocker"
           aria-hidden="true"
-          style={{ position: 'fixed', left: p.left, top: p.top, width: p.width, height: p.height, pointerEvents: 'auto' }}
+          // The panels carry the dim, so the backdrop is the panels' own and needs no shadow.
+          style={{ position: 'fixed', left: p.left, top: p.top, width: p.width, height: p.height, pointerEvents: 'auto', background: SCRIM }}
         />
       ))}
-      {showing && (
+      {live && (
         <div
           data-testid="demo-tour-spotlight"
           aria-hidden="true"
@@ -247,8 +254,8 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
             position: 'fixed', pointerEvents: 'none',
             left: rect.left - SPOT_PAD, top: rect.top - SPOT_PAD, width: rect.width + 2 * SPOT_PAD, height: rect.height + 2 * SPOT_PAD,
             borderRadius: radius.xl,
-            // The dimmed page is the shadow around the hole, and the ring is Honey.
-            boxShadow: `0 0 0 4px ${color.accentAmber}, 0 0 0 9999px rgba(0, 0, 0, 0.55)`,
+            // The ring is Honey. The dim around it is the blocker panels'.
+            boxShadow: `0 0 0 4px ${color.accentAmber}`,
           }}
         />
       )}

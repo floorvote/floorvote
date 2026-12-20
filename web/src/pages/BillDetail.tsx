@@ -1684,7 +1684,9 @@ export function BillDetail() {
   const headerCompanions = (bill.groupBills ?? []).filter(g => g.billId !== bill.id)
   // The demo tour's third stop (#1284) points at the first comment with an @-mention, showing how
   // mentioning a colleague reads. The editor writes a mention as a span with this data-type.
-  const firstMentionCommentId = comments.find(c => c.content.includes('data-type="mention"'))?.id
+  // Taken in the order the thread renders, so it is the first mention a visitor sees.
+  const firstMentionCommentId = threadItems(comments, thread).flatMap(i => (i.kind === 'comment' ? [i.comment] : []))
+    .find(c => c.content.includes('data-type="mention"'))?.id
   return (
     <div className="bill-detail-outer" style={{ padding: '24px 32px', maxWidth: 1100, margin: '0 auto' }}>
       <style>{`
