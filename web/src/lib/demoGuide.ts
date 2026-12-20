@@ -19,7 +19,13 @@ function parseStop(raw: unknown): DemoTourStop | null {
   if (typeof anchor !== 'string' || !(TOUR_ANCHORS as readonly string[]).includes(anchor)) return null
   if (!text(heading) || !text(body)) return null
   if (path !== undefined && !(typeof path === 'string' && path.startsWith('/'))) return null
-  return { anchor: anchor as DemoTourStop['anchor'], heading, body, ...(path !== undefined ? { path } : {}) }
+  const { hoverNote, touchNote } = raw
+  return {
+    anchor: anchor as DemoTourStop['anchor'], heading, body,
+    ...(text(hoverNote) ? { hoverNote } : {}),
+    ...(text(touchNote) ? { touchNote } : {}),
+    ...(path !== undefined ? { path } : {}),
+  }
 }
 
 /** The welcome line and tour stops in `raw` (`{ welcome, tour }`), or none of either. Never throws. */

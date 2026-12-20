@@ -77,9 +77,10 @@ const LM26_TOUR: DemoTourStop[] = [
     anchor: 'bill-summary', path: TOUR_BILL_PATH,
     heading: 'Each bill gets summarized specifically for your team.',
     body: 'FloorVote reads and summarizes the full text of every bill you track, highlighting the provisions that your team cares about most. Each bill also gets scored for team relevance and tagged.',
+    hoverNote: 'Hover your mouse over a claim in the summary and you can see that passage of the bill text exactly.',
   },
   {
-    anchor: 'bill-comments', path: TOUR_BILL_PATH,
+    anchor: 'bill-comment-mention', path: TOUR_BILL_PATH,
     heading: 'A dedicated area for your team to discuss specific bills.',
     body: "Comment with your thoughts on a bill. @-mention a colleague, and they'll get notified. You can vote on the position you think the team should take; admins can set the position and priority level.",
   },

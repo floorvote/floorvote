@@ -8,7 +8,7 @@
  * so a seed names a place and never a CSS selector. A new anchor is a new value here and a
  * `data-tour` attribute on the component.
  */
-export const TOUR_ANCHORS = ['feed-card', 'bill-summary', 'bill-position', 'bill-comments', 'bills-list', 'calendar'] as const
+export const TOUR_ANCHORS = ['feed-card', 'bill-summary', 'bill-position', 'bill-comments', 'bill-comment-mention', 'bills-list', 'calendar'] as const
 export type TourAnchor = (typeof TOUR_ANCHORS)[number]
 
 export type DemoTourStop = {
@@ -16,6 +16,10 @@ export type DemoTourStop = {
   /** The stop's heading: what it is for the visitor's fictional organization, not what the control is called. */
   heading: string
   body: string
+  /** Said after `body` on a device that can hover (a mouse), where a hover does something the stop points out. */
+  hoverNote?: string
+  /** Said after `body` on a device that cannot hover (a touch screen). */
+  touchNote?: string
   /** The page the anchor is on (a path, as the router takes it). Omitted: the page the tour is already on. */
   path?: string
 }
@@ -25,3 +29,9 @@ export type DemoWelcomeFacts = {
   /** Said after the organization's name in the welcome's first line ("a coalition that tracks ..."), with no closing period. */
   orgDescription?: string
 }
+
+/**
+ * An anchor that may not be on the page (the first comment with an @-mention, when no comment has
+ * one) and the anchor a stop falls back to, so the stop still points at the comments.
+ */
+export const TOUR_ANCHOR_FALLBACK: Partial<Record<TourAnchor, TourAnchor>> = { 'bill-comment-mention': 'bill-comments' }

@@ -19,13 +19,32 @@ describe('lake-michigan-2026-03: the demo welcome and tour', () => {
         "You see what the legislature is doing, and what your team is saying about it. (These updates also get emailed to you in a daily or weekly digest.)"],
       ['bill-summary', 'Each bill gets summarized specifically for your team.',
         'FloorVote reads and summarizes the full text of every bill you track, highlighting the provisions that your team cares about most. Each bill also gets scored for team relevance and tagged.'],
-      ['bill-comments', 'A dedicated area for your team to discuss specific bills.',
+      ['bill-comment-mention', 'A dedicated area for your team to discuss specific bills.',
         "Comment with your thoughts on a bill. @-mention a colleague, and they'll get notified. You can vote on the position you think the team should take; admins can set the position and priority level."],
       ['bills-list', 'You can find thousands more bills over here.',
         "The Bills page has every single bill in the legislative sessions you're tracking. The bills you care most about are right at the top."],
       ['calendar', 'Never miss a hearing.',
         'Hearings for the bills you follow land here, and you can subscribe from your own calendar app. You can also add custom team events, like coalition calls.'],
     ])
+  })
+
+  it('tells a visitor with a mouse to hover a claim, in the maintainer\'s words, and says nothing extra on touch', () => {
+    expect(seed.tour![1].hoverNote).toBe('Hover your mouse over a claim in the summary and you can see that passage of the bill text exactly.')
+    // A tap on a claim opens the bill text panel and scrolls the page away from the stop, so there is no touch sentence.
+    for (const s of seed.tour!) expect(s.touchNote).toBeUndefined()
+  })
+
+  it('points stop 3 at the comment with an @-mention: Sofia\'s on the demo date, opening with Karen', () => {
+    const c = seed.comments.find(c => c.id === 'lm26-c-wi-ab131-8')!
+    expect(c.content).toBe('<p><span data-type="mention" data-id="user:lm-user-ed" data-label="Karen Waters">@Karen Waters</span> the Senate committee recommended concurrence, 5 to 0. I will take it to the coalition call.</p>')
+  })
+
+  it('notifies Karen of that mention, and the feed card names her', () => {
+    const m = seed.mentions.filter(m => m.commentId === 'lm26-c-wi-ab131-8')
+    expect(m.map(x => [x.userId, x.sourceType, x.sourceId])).toEqual([['lm-user-ed', 'user', 'lm-user-ed']])
+    const event = seed.feedEvents.find(e => e.id === 'lm26-fe-c-wi-ab131-8')!
+    expect(event.metadata).toMatchObject({ mentionedUserIds: ['lm-user-ed'] })
+    expect((event.metadata as { preview: string }).preview).toMatch(/^@Karen Waters the Senate committee/)
   })
 
   it('names only anchors the app knows', () => {

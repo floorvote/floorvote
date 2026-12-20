@@ -25,6 +25,13 @@ describe('parseDemoGuide', () => {
     const tour = parseDemoGuide({ tour: [stop({ anchor: 'nope' }), stop({ heading: '' }), stop({ body: 3 }), stop({ path: 'bills' }), stop({ path: 5 }), stop({ heading: 'Kept' }), null, 'x'] }).tour
     expect(tour.map(s => s.heading)).toEqual(['Kept'])
   })
+  it('keeps a stop\'s hover and touch notes, and drops one that is blank or not text', () => {
+    const [a, b, c] = parseDemoGuide({ tour: [stop({ hoverNote: 'Hover.', touchNote: 'Tap.' }), stop({ hoverNote: ' ', touchNote: 5 }), stop()] }).tour
+    expect(a).toMatchObject({ hoverNote: 'Hover.', touchNote: 'Tap.' })
+    expect(b).not.toHaveProperty('hoverNote')
+    expect(b).not.toHaveProperty('touchNote')
+    expect(c).not.toHaveProperty('hoverNote')
+  })
   it('accepts every anchor the shared list names', () => {
     expect(parseDemoGuide({ tour: TOUR_ANCHORS.map(anchor => stop({ anchor })) }).tour).toHaveLength(TOUR_ANCHORS.length)
   })

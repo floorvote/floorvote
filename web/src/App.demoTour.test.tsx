@@ -37,7 +37,7 @@ const WITH_TOUR = { ...BASE, demoWelcome: { orgDescription: 'a compact that trac
 function Anchor({ name, after = 0 }: { name: string; after?: number }) {
   const [on, setOn] = useState(after === 0)
   useEffect(() => { if (after > 0) { const t = setTimeout(() => setOn(true), after); return () => clearTimeout(t) } }, [after])
-  return on ? <div data-tour={name}>{name}</div> : null
+  return on ? <div data-tour={name}>{name} <button type="button">inside {name}</button></div> : null
 }
 
 let router: ReturnType<typeof createMemoryRouter>
@@ -429,7 +429,8 @@ describe('demo tour: keyboard and screen readers', () => {
     await startTour()
     const c = screen.getByTestId('demo-tour-coach')
     expect(c).toHaveAttribute('role', 'dialog')
-    expect(c).toHaveAttribute('aria-modal', 'true')
+    // Not modal: the spotlighted part of the page stays reachable, so a screen reader can read it.
+    expect(c).not.toHaveAttribute('aria-modal', 'true')
     expect(c).toHaveAccessibleName('First heading')
     expect(c).toHaveAccessibleDescription('First body.')
     expect(c).toHaveFocus()
@@ -440,7 +441,7 @@ describe('demo tour: keyboard and screen readers', () => {
     expect(c2).toHaveFocus()
   })
 
-  it('traps focus by making the page behind it inert, and frees the page when it ends', async () => {
+  it('keeps the page reachable instead of inert, and frees nothing when it ends because it held nothing', async () => {
     const root = document.createElement('div')
     root.id = 'root'
     document.body.appendChild(root)
@@ -448,36 +449,138 @@ describe('demo tour: keyboard and screen readers', () => {
     router = createMemoryRouter([{ element: <DemoBanner />, path: '/' }, { path: '/bills', element: <p /> }])
     render(<ConfigContext.Provider value={value}><RouterProvider router={router} /></ConfigContext.Provider>, { container: root })
     await settle()
-    // No page anchors here: only checking the trap, so the first stop waits.
     fireEvent.click(screen.getByRole('button', { name: /Show me around/ }))
     await settle()
-    expect(root).toHaveAttribute('inert')
+    expect(root).not.toHaveAttribute('inert')
     expect(root).not.toContainElement(screen.getByTestId('demo-tour-layer'))
     fireEvent.keyDown(document, { key: 'Escape' })
     await settle()
-    expect(root).not.toHaveAttribute('inert')
+    expect(screen.queryByTestId('demo-tour-layer')).toBeNull()
   })
 
-  it('keeps the page inert between stops, while a navigation is in flight', async () => {
-    const root = document.createElement('div')
-    root.id = 'root'
-    document.body.appendChild(root)
+  it('wraps Tab and Shift+Tab around the coach mark and the spotlighted part of the page', async () => {
+    await startTour()
+    const skip = screen.getByRole('button', { name: 'Skip tour' })
+    const inside = screen.getByRole('button', { name: 'inside feed-card' })
+    const nextButton = screen.getByRole('button', { name: /^Next/ })
+    // Order: the coach mark's buttons, then what the stop points at.
+    nextButton.focus()
+    fireEvent.keyDown(nextButton, { key: 'Tab' })
+    expect(inside).toHaveFocus()
+    fireEvent.keyDown(inside, { key: 'Tab' })
+    expect(skip).toHaveFocus()
+    fireEvent.keyDown(skip, { key: 'Tab', shiftKey: true })
+    expect(inside).toHaveFocus()
+  })
+
+  it('brings focus back to the coach mark when it lands somewhere else on the page', async () => {
+    await startTour()
+    const outside = document.createElement('button')
+    document.body.append(outside)
+    try {
+      act(() => { outside.focus() })
+      await settle()
+      expect(screen.getByTestId('demo-tour-coach')).toHaveFocus()
+    } finally {
+      outside.remove()
+    }
+  })
+
+  it('leaves focus on the spotlighted part of the page alone', async () => {
+    await startTour()
+    const inside = screen.getByRole('button', { name: 'inside feed-card' })
+    act(() => { inside.focus() })
+    await settle()
+    expect(inside).toHaveFocus()
+  })
+})
+
+describe('demo tour: the spotlighted part of the page is live, the rest is blocked', () => {
+  type Box = { left: number; top: number; width: number; height: number }
+  const box = (el: HTMLElement): Box => ({ left: parseFloat(el.style.left), top: parseFloat(el.style.top), width: parseFloat(el.style.width), height: parseFloat(el.style.height) })
+  const overlap = (a: Box, b: Box) => a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height
+  const blockers = () => screen.queryAllByTestId('demo-tour-blocker')
+
+  it('lets pointer events through the layer and the spotlight, so a hover or a click reaches the anchor', async () => {
+    await startTour()
+    expect(screen.getByTestId('demo-tour-layer').style.pointerEvents).toBe('none')
+    expect(screen.getByTestId('demo-tour-spotlight').style.pointerEvents).toBe('none')
+  })
+
+  it('sits under the claim quote preview (z-index 9000), so a hovered claim\'s passage shows above the scrim', async () => {
+    await startTour()
+    expect(Number(screen.getByTestId('demo-tour-layer').style.zIndex)).toBeLessThan(9000)
+  })
+
+  it('blocks pointer events everywhere outside the spotlight with four panels that leave a hole exactly the spotlight\'s size', async () => {
+    await startTour()
+    const hole = box(screen.getByTestId('demo-tour-spotlight'))
+    const panels = blockers()
+    expect(panels).toHaveLength(4)
+    for (const p of panels) {
+      expect(p.style.pointerEvents).toBe('auto')
+      expect(overlap(box(p), hole), 'a panel covers the spotlight').toBe(false)
+    }
+    // Together with the hole they cover the viewport: the areas add up to it.
+    const area = (b: Box) => b.width * b.height
+    expect(panels.map((p) => area(box(p))).reduce((a, b) => a + b, 0) + area(hole)).toBe(window.innerWidth * window.innerHeight)
+  })
+
+  it('blocks the whole screen while a stop is waiting for its anchor', async () => {
+    await startTour(WITH_TOUR, { late: { 'bill-summary': 1500 } })
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+    await settle(300)
+    expect(coach()).toBeNull()
+    const panels = blockers()
+    expect(panels).toHaveLength(1)
+    expect(box(panels[0])).toEqual({ left: 0, top: 0, width: window.innerWidth, height: window.innerHeight })
+  })
+})
+
+describe('demo tour: what a stop says on a device with and without hover', () => {
+  const withNotes = (over: Record<string, unknown>) => ({ ...WITH_TOUR, demoTour: [{ ...STOPS[0], ...over }, ...STOPS.slice(1)] })
+  const hoverMedia = (hover: boolean, run: () => Promise<void>) => async () => {
+    const was = window.matchMedia
+    window.matchMedia = ((q: string) => ({ ...was(q), matches: q.includes('hover: none') ? !hover : q.includes('hover: hover') ? hover : false })) as typeof window.matchMedia
+    try { await run() } finally { window.matchMedia = was }
+  }
+
+  it('adds the hover note after the body on a device that can hover', hoverMedia(true, async () => {
+    await startTour(withNotes({ hoverNote: 'Hover it.', touchNote: 'Tap it.' }))
+    expect(screen.getByTestId('demo-tour-coach')).toHaveAccessibleDescription('First body. Hover it.')
+  }))
+
+  it('adds the touch note instead on a device that cannot', hoverMedia(false, async () => {
+    await startTour(withNotes({ hoverNote: 'Hover it.', touchNote: 'Tap it.' }))
+    expect(screen.getByTestId('demo-tour-coach')).toHaveAccessibleDescription('First body. Tap it.')
+  }))
+
+  it('adds nothing on a device that cannot hover when the stop has only a hover note', hoverMedia(false, async () => {
+    await startTour(withNotes({ hoverNote: 'Hover it.' }))
+    expect(screen.getByTestId('demo-tour-coach')).toHaveAccessibleDescription('First body.')
+  }))
+
+  it('adds nothing on a device that can hover when the stop has only a touch note', hoverMedia(true, async () => {
+    await startTour(withNotes({ touchNote: 'Tap it.' }))
+    expect(screen.getByTestId('demo-tour-coach')).toHaveAccessibleDescription('First body.')
+  }))
+})
+
+describe('demo tour: an anchor that may be missing falls back', () => {
+  it('points at the first comment with a mention when the page has one, else at the comments card', async () => {
+    const stops = [{ anchor: 'bill-comment-mention', heading: 'Mention', body: 'Body.', path: '/bills/b1' }]
     router = createMemoryRouter([{
       element: <><DemoBanner /><Outlet /></>,
-      children: [
-        { path: '/', element: <Anchor key="a" name="feed-card" /> },
-        { path: '/bills/:id', element: <Anchor key="b" name="bill-summary" after={1000} /> },
-      ],
-    }])
-    const value = { config: WITH_TOUR as unknown as AppConfig, multiState: false, loading: false }
-    render(<ConfigContext.Provider value={value}><RouterProvider router={router} /></ConfigContext.Provider>, { container: root })
+      children: [{ path: '/bills/:id', element: <><div data-tour="bill-comments" id="card">card</div></> }],
+    }], { initialEntries: ['/bills/b1'] })
+    const value = { config: { ...BASE, demoTour: stops } as unknown as AppConfig, multiState: false, loading: false }
+    render(<ConfigContext.Provider value={value}><RouterProvider router={router} /></ConfigContext.Provider>)
     await settle()
     fireEvent.click(screen.getByRole('button', { name: /Show me around/ }))
     await settle()
-    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
-    await settle(200)
-    expect(coach()).toBeNull()
-    expect(root).toHaveAttribute('inert')
+    // No comment has a mention: the stop shows, around the comments card.
+    expect(coach()).toHaveTextContent('Mention')
+    expect(screen.getByTestId('demo-tour-spotlight')).toBeInTheDocument()
   })
 })
 

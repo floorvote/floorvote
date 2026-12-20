@@ -122,7 +122,7 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [KAREN, '2026-02-19', LATE + 20, '93 to 0. Moving this to High, and I will set our position in the morning.'],
     [KAREN, '2026-02-20', 0, 'Support, officially. Trevor, please read Substitute Amendment 2 against our rulemaking concerns.'],
     [TREVOR, '2026-02-27', LATE, 'Referred in the Senate to Natural Resources, Veteran and Military Affairs.'],
-    [SOFIA, '2026-03-06', 20, 'The Senate committee recommended concurrence, 5 to 0. I will take it to the coalition call.'],
+    [SOFIA, '2026-03-06', 20, `${at(KAREN)} the Senate committee recommended concurrence, 5 to 0. I will take it to the coalition call.`],
     // Nobody has reacted to the March 6 committee report yet. Sofia's comment is on the report's own day, stamped
     // 9:20 and saying nothing that depends on the visitor's hour. Joint Finance is not mentioned: the bill was
     // not referred there until March 10.
