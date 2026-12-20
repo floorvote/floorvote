@@ -605,6 +605,7 @@ describe('Config — empty keyword list confirm copy', () => {
     })
 
     render(<Config />)
+    await openKeywordEditor()
     fireEvent.click(await screen.findByRole('button', { name: 'Delete row 2' }))
 
     const saveBtn = await screen.findByRole('button', { name: /save keywords and sync/i })
@@ -618,10 +619,22 @@ describe('Config — empty keyword list confirm copy', () => {
   })
 })
 
+/**
+ * Opens the keyword editor if the card is collapsed (it starts collapsed when
+ * keywords are saved, and open when there are none), then waits for its first row.
+ */
+async function openKeywordEditor() {
+  await screen.findByText('Bill keywords')
+  await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull())
+  const open = screen.queryByRole('button', { name: /^(Edit keywords|Show all keywords)$/ })
+  if (open) fireEvent.click(open)
+  return screen.findByLabelText('Keyword, row 1')
+}
+
 /** Empties the keyword table with its Clear link, then pastes `text` into the blank row. */
 async function replaceKeywords(text: string) {
   const user = userEvent.setup()
-  await screen.findByLabelText('Keyword, row 1')
+  await openKeywordEditor()
   const clear = screen.queryByRole('button', { name: 'Clear' })
   if (clear) await user.click(clear)
   await user.click(await screen.findByLabelText('Keyword, row 1'))
@@ -643,14 +656,14 @@ describe('Config — keyword table', () => {
   it('shows one keyword per row', async () => {
     loadKeywords(['zoning', 'housing'])
     render(<Config />)
-    await screen.findByLabelText('Keyword, row 1')
+    await openKeywordEditor()
     expect(rowValues()).toEqual(['zoning', 'housing', ''])
   })
 
   it('sorts A to Z from the header', async () => {
     loadKeywords(['zoning', 'Election', 'housing'])
     render(<Config />)
-    await screen.findByLabelText('Keyword, row 1')
+    await openKeywordEditor()
     fireEvent.click(screen.getByRole('button', { name: /^Keyword/ }))
     expect(rowValues()).toEqual(['Election', 'housing', 'zoning', ''])
   })
@@ -658,14 +671,14 @@ describe('Config — keyword table', () => {
   it('flags a duplicate on its row, ignoring case', async () => {
     loadKeywords(['zoning', 'Zoning'])
     render(<Config />)
-    await screen.findByLabelText('Keyword, row 1')
+    await openKeywordEditor()
     expect(screen.getAllByText('Duplicate')).toHaveLength(2)
   })
 
   it('flags a keyword over the wildcard rules, but not a saved one', async () => {
     loadKeywords(['a*b*c*d*e'])
     render(<Config />)
-    await screen.findByLabelText('Keyword, row 1')
+    await openKeywordEditor()
     expect(screen.queryByText(/too many wildcards/i)).toBeNull()
     const user = userEvent.setup()
     await user.click(screen.getAllByLabelText('Keyword, row 2')[0])
@@ -690,7 +703,7 @@ describe('Config — keyword table', () => {
   it('lets Clear be undone, restoring the rows', async () => {
     loadKeywords(['zoning', 'housing'])
     render(<Config />)
-    await screen.findByLabelText('Keyword, row 1')
+    await openKeywordEditor()
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
     expect(rowValues()).toEqual([''])
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
@@ -702,7 +715,7 @@ describe('Config — keyword table', () => {
     demo.demoLocked = true
     try {
       render(<Config />)
-      await screen.findByLabelText('Keyword, row 1')
+      await openKeywordEditor()
       expect(screen.getAllByLabelText(/^Keyword, row \d+$/)).toHaveLength(2)
       screen.getAllByLabelText(/^Keyword, row \d+$/).forEach(c => expect(c).toHaveAttribute('readonly'))
       const keywordGroup = screen.getByRole('group', { name: 'Keywords' })
@@ -716,7 +729,7 @@ describe('Config — keyword table', () => {
   it('sorts Z to A on a second click of the header', async () => {
     loadKeywords(['zoning', 'Election', 'housing'])
     render(<Config />)
-    await screen.findByLabelText('Keyword, row 1')
+    await openKeywordEditor()
     fireEvent.click(screen.getByRole('button', { name: /^Keyword/ }))
     fireEvent.click(screen.getByRole('button', { name: /^Keyword/ }))
     expect(rowValues()).toEqual(['zoning', 'housing', 'Election', ''])
@@ -727,7 +740,7 @@ describe('Config — keyword table', () => {
     demo.demoLocked = true
     try {
       render(<Config />)
-      await screen.findByLabelText('Keyword, row 1')
+      await openKeywordEditor()
       expect(screen.getByRole('button', { name: /save keywords and sync/i })).toBeDisabled()
     } finally {
       demo.demoLocked = false
@@ -1630,5 +1643,230 @@ describe('Config — "Saved" flag timers', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('Config — the keyword card collapses once keywords are saved', () => {
+  function loadKeywords(keywords: string[], extra?: (path: string, init?: RequestInit) => unknown) {
+    mockFetch.mockImplementation(async (path: string, init?: RequestInit) => {
+      const handled = extra?.(path, init)
+      if (handled !== undefined) return handled
+      if (path === '/admin/config') return { ...BASE_CONFIG, keywords }
+      if (path === '/admin/custom-fields') return []
+      if (path === '/admin/keyword-match-summary') return { total: 60, matched: 22, newlyMatched: 0, unmatched: 0 }
+      if (path === '/admin/keyword-resync-preview') return { wouldAdd: 0, wouldDemote: 0, wouldProtect: 0 }
+      return {}
+    })
+  }
+  const card = () => screen.getByRole('heading', { name: 'Bill keywords' }).parentElement as HTMLElement
+  const chips = () => within(card()).queryAllByRole('listitem').map(li => li.textContent)
+
+  it('shows the saved keywords as a short list with an Edit button, and no table', async () => {
+    loadKeywords(['zoning', 'housing'])
+    render(<Config />)
+    await screen.findByRole('button', { name: 'Edit keywords' })
+    expect(chips()).toEqual(['zoning', 'housing'])
+    expect(screen.queryByLabelText('Keyword, row 1')).toBeNull()
+    expect(within(card()).queryByRole('button', { name: /save keywords and sync/i })).toBeNull()
+    expect(within(card()).queryByRole('button', { name: 'Clear' })).toBeNull()
+    // The match count still shows while collapsed.
+    expect(await screen.findByText('22 of 60 bills (37%)')).toBeInTheDocument()
+  })
+
+  it('names the keywords past the first twelve as a count', async () => {
+    const many = Array.from({ length: 15 }, (_, i) => `term${i + 1}`)
+    loadKeywords(many)
+    render(<Config />)
+    await screen.findByRole('button', { name: 'Edit keywords' })
+    expect(chips()).toEqual(many.slice(0, 12))
+    expect(within(card()).getByText('+3 more')).toBeInTheDocument()
+    expect(within(card()).getByText(/15 keywords/)).toBeInTheDocument()
+  })
+
+  it('shows every keyword and no count when there are twelve or fewer', async () => {
+    const twelve = Array.from({ length: 12 }, (_, i) => `term${i + 1}`)
+    loadKeywords(twelve)
+    render(<Config />)
+    await screen.findByRole('button', { name: 'Edit keywords' })
+    expect(chips()).toEqual(twelve)
+    expect(within(card()).queryByText(/more$/)).toBeNull()
+  })
+
+  it('says "1 keyword" in the singular', async () => {
+    loadKeywords(['zoning'])
+    render(<Config />)
+    await screen.findByRole('button', { name: 'Edit keywords' })
+    expect(within(card()).getByText(/^1 keyword$/)).toBeInTheDocument()
+  })
+
+  it('starts open, with no Edit or Cancel, when no keywords are saved', async () => {
+    loadKeywords([])
+    render(<Config />)
+    expect(await screen.findByLabelText('Keyword, row 1')).toBeInTheDocument()
+    expect(screen.getByText(/No keywords configured/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit keywords' })).toBeNull()
+    expect(within(card()).queryByRole('button', { name: 'Cancel' })).toBeNull()
+  })
+
+  it('opens the table on Edit with every row and the save button, focusing the first keyword', async () => {
+    loadKeywords(['zoning', 'housing'])
+    render(<Config />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit keywords' }))
+    const first = await screen.findByLabelText('Keyword, row 1')
+    expect(screen.getAllByLabelText(/^Keyword, row \d+$/).map(el => (el as HTMLInputElement).value)).toEqual(['zoning', 'housing', ''])
+    await waitFor(() => expect(first).toHaveFocus())
+    expect(within(card()).getByRole('button', { name: /save keywords and sync/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit keywords' })).toBeNull()
+    expect(chips()).toEqual([])
+  })
+
+  it('folds the matching rules to two lines', async () => {
+    loadKeywords(['zoning'])
+    render(<Config />)
+    await openKeywordEditor()
+    const rules = within(card()).getByText(/Matching is case-insensitive/)
+    const clamp = rules.closest('div') as HTMLElement
+    expect(clamp.style.webkitLineClamp).toBe('2')
+  })
+
+  it('leaves focus alone after a save if the admin has moved to another field', async () => {
+    let finishSave: (v: unknown) => void = () => {}
+    loadKeywords(['zoning'], (path, init) => {
+      if (path === '/admin/config' && init?.method === 'PUT') return new Promise(r => { finishSave = r })
+      if (path === '/admin/keyword-resync') return { queued: 0, demoted: 0 }
+      return undefined
+    })
+    render(<Config />)
+    await replaceKeywords('election')
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    try {
+      fireEvent.click(screen.getByRole('button', { name: /save keywords and sync/i }))
+      await waitFor(() => expect(mockFetch.mock.calls.some(([p, o]) => p === '/admin/config' && (o as RequestInit | undefined)?.method === 'PUT')).toBe(true))
+      const other = screen.getByLabelText('Group name')
+      other.focus()
+      await act(async () => { finishSave({}) })
+      await screen.findByRole('button', { name: 'Edit keywords' })
+      expect(other).toHaveFocus()
+    } finally {
+      confirmSpy.mockRestore()
+    }
+  })
+
+  it('caps the open table at a scrolling height', async () => {
+    loadKeywords(['zoning', 'housing'])
+    render(<Config />)
+    await openKeywordEditor()
+    const frame = within(card()).getByRole('group', { name: 'Keywords' }).querySelector('.tag-table') as HTMLElement
+    expect(frame.style.overflowY).toBe('auto')
+    expect(frame.style.maxHeight).not.toBe('')
+  })
+
+  it('Cancel drops unsaved edits, collapses, and returns focus to Edit', async () => {
+    loadKeywords(['zoning', 'housing'])
+    render(<Config />)
+    await openKeywordEditor()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete row 2' }))
+    fireEvent.click(within(card()).getByRole('button', { name: 'Cancel' }))
+    const edit = await screen.findByRole('button', { name: 'Edit keywords' })
+    expect(chips()).toEqual(['zoning', 'housing'])
+    expect(edit).toHaveFocus()
+    // Reopening shows the saved list, not the abandoned edit.
+    fireEvent.click(edit)
+    await screen.findByLabelText('Keyword, row 1')
+    expect(screen.getAllByLabelText(/^Keyword, row \d+$/).map(el => (el as HTMLInputElement).value)).toEqual(['zoning', 'housing', ''])
+  })
+
+  it('Cancel also drops a pending Clear and its Undo', async () => {
+    loadKeywords(['zoning'])
+    render(<Config />)
+    await openKeywordEditor()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    fireEvent.click(within(card()).getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit keywords' }))
+    await screen.findByLabelText('Keyword, row 1')
+    expect(screen.getByRole('button', { name: 'Clear' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+
+  it('collapses after a save and lists the saved keywords', async () => {
+    loadKeywords(['zoning'], (path) => (path === '/admin/keyword-resync' ? { queued: 0, demoted: 0 } : undefined))
+    render(<Config />)
+    await replaceKeywords('election\nhealth care')
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    try {
+      fireEvent.click(screen.getByRole('button', { name: /save keywords and sync/i }))
+      const edit = await screen.findByRole('button', { name: 'Edit keywords' })
+      expect(chips()).toEqual(['election', 'health care'])
+      expect(edit).toHaveFocus()
+      // The "Saved" note stays visible after the card collapses.
+      expect(within(card()).getByText('Saved')).toBeInTheDocument()
+    } finally {
+      confirmSpy.mockRestore()
+    }
+  })
+
+  it('stays open when the save fails', async () => {
+    loadKeywords(['zoning'], (path, init) => {
+      if (path === '/admin/config' && init?.method === 'PUT') throw new Error('network')
+      return undefined
+    })
+    render(<Config />)
+    await replaceKeywords('election')
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    try {
+      fireEvent.click(screen.getByRole('button', { name: /save keywords and sync/i }))
+      expect(await within(card()).findByText('Failed to save.')).toBeInTheDocument()
+      expect(screen.getByLabelText('Keyword, row 1')).toHaveValue('election')
+      expect(screen.queryByRole('button', { name: 'Edit keywords' })).toBeNull()
+    } finally {
+      confirmSpy.mockRestore()
+    }
+  })
+
+  it('stays open after saving an empty list', async () => {
+    loadKeywords(['zoning'], (path) => (path === '/admin/keyword-resync' ? { queued: 0, demoted: 0 } : undefined))
+    render(<Config />)
+    await openKeywordEditor()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    try {
+      fireEvent.click(screen.getByRole('button', { name: /save keywords and sync/i }))
+      await waitFor(() => expect(within(card()).getByText('Saved')).toBeInTheDocument())
+      expect(screen.getByLabelText('Keyword, row 1')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Edit keywords' })).toBeNull()
+      expect(within(card()).queryByRole('button', { name: 'Cancel' })).toBeNull()
+    } finally {
+      confirmSpy.mockRestore()
+    }
+  })
+
+  it('offers "Show all keywords" in demo mode and opens a read-only table with no Cancel', async () => {
+    loadKeywords(['zoning', 'housing'])
+    demo.demoLocked = true
+    try {
+      render(<Config />)
+      expect(await screen.findByRole('button', { name: 'Show all keywords' })).toBeEnabled()
+      expect(screen.queryByRole('button', { name: 'Edit keywords' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Show all keywords' }))
+      expect(await screen.findByLabelText('Keyword, row 1')).toHaveAttribute('readonly')
+      expect(within(card()).getByRole('button', { name: 'Hide keywords' })).toBeInTheDocument()
+      fireEvent.click(within(card()).getByRole('button', { name: 'Hide keywords' }))
+      expect(await screen.findByRole('button', { name: 'Show all keywords' })).toBeInTheDocument()
+    } finally {
+      demo.demoLocked = false
+    }
+  })
+
+  it('collapses again when the unsaved-changes guard discards the edits', async () => {
+    // Discarding goes through the registration's reset(), which reverts to the
+    // saved keywords. The card should not be left open on a list nobody is editing.
+    loadKeywords(['zoning', 'housing'])
+    const reg = renderInRegistry(<Config />)
+    await openKeywordEditor()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete row 2' }))
+    expect(reg.hasUnsaved()).toBe(true)
+    act(() => { reg.resetAll() })
+    expect(await screen.findByRole('button', { name: 'Edit keywords' })).toBeInTheDocument()
+    expect(chips()).toEqual(['zoning', 'housing'])
   })
 })
