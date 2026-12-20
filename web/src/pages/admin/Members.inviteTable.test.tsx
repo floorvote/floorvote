@@ -114,14 +114,14 @@ describe('Members invite table', () => {
     expect(await screen.findByText('1 invited')).toBeInTheDocument()
   })
 
-  it('saves a CSV with Name, Title, and Email headers on "Download template"', async () => {
+  it('saves a CSV with Name, Title, and Email headers on "Download CSV template"', async () => {
     let saved: Blob | undefined
     let fileName = ''
     URL.createObjectURL = vi.fn((b: Blob) => { saved = b; return 'blob:x' })
     URL.revokeObjectURL = vi.fn()
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { fileName = this.download })
     await renderMembers()
-    await userEvent.click(screen.getByRole('button', { name: 'Download template' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Download CSV template' }))
     expect(click).toHaveBeenCalled()
     expect(fileName).toMatch(/\.csv$/)
     const text = await new Promise<string>(resolve => {
@@ -145,11 +145,11 @@ describe('Members invite table', () => {
     expect(screen.getByRole('button', { name: 'Send 2 invites' })).toBeInTheDocument()
   })
 
-  it('opens the file picker from "Choose CSV…"', async () => {
+  it('opens the file picker from "Upload completed CSV…"', async () => {
     await renderMembers()
     const input = screen.getByLabelText('Choose a CSV file of invitees') as HTMLInputElement
     const open = vi.spyOn(input, 'click')
-    await userEvent.click(screen.getByRole('button', { name: 'Choose CSV…' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Upload completed CSV…' }))
     expect(open).toHaveBeenCalled()
   })
 
@@ -166,8 +166,8 @@ describe('Members invite table', () => {
     await renderMembers()
     expect(within(document.querySelector('.tag-table') as HTMLElement).queryAllByRole('textbox')).toHaveLength(0)
     expect(screen.getByRole('button', { name: 'Send invites' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Download template' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Choose CSV…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Download CSV template' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Upload completed CSV…' })).toBeDisabled()
   })
 
   it('puts the position classes on all three columns and no grip, which the narrow-screen collapse keys on', async () => {

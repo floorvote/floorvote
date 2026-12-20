@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, Fragment } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { apiFetch, ApiError } from '../../lib/api'
 import InviteTable from './InviteTable'
+import { CsvTemplateButtons } from '../../components/CsvTemplateButtons'
 import { downloadInviteTemplate, inviteProblems, parseInvitePaste, validInvitees, type InviteRow } from './inviteRows'
 import { isBlankRow } from '../../components/editableRows'
 import { useAuth } from '../../hooks/useAuth'
@@ -51,6 +52,8 @@ type Member = {
   emailBounce?: { reason: string | null } | null
   /** Set for a superadmin or superadmin-provisioned account, whose name and title come from central. */
   profileManaged?: boolean
+  /** Set for a superadmin, whose address the server never lets an instance change. */
+  superadmin?: boolean
 }
 
 // The count line: members and pending invites, counted apart the way the
@@ -242,7 +245,6 @@ export function Members() {
 
   // Invite form state
   const [inviteRows, setInviteRows] = useState<InviteRow[]>([])
-  const inviteFileRef = useRef<HTMLInputElement>(null)
   const [inviteRole, setInviteRole] = useState<'member' | 'admin'>('member')
   const [inviteLoading, setInviteLoading] = useState(false)
   const [inviteError, setInviteError] = useState<string | null>(null)
@@ -718,7 +720,7 @@ export function Members() {
     if (!isSelf && isPendingInvite(member)) {
       items.push({ kind: 'action', label: 'Resend invite', disabled: demoLocked, onClick: () => { close(); handleResendInvite(member) } })
       // Only an Owner may change a pending Owner's address (the server refuses it too).
-      if (canManageThisMember) {
+      if (canManageThisMember && !member.superadmin) {
         items.push({ kind: 'action', label: 'Change email…', disabled: demoLocked, onClick: () => { close(); dispatchEmailChange(member.id, { type: 'open', value: member.email }) } })
       }
     }
@@ -726,7 +728,7 @@ export function Members() {
     // An active member's change is asked for, and confirmed from the new
     // address. Owners may ask for anyone and admins for Standard members (the
     // server refuses the rest, and every superadmin account).
-    if (!isSelf && !isDeactivated && !isPendingInvite(member) && (currentUserIsOwner || member.role === 'member')) {
+    if (!isSelf && !isDeactivated && !isPendingInvite(member) && !member.superadmin && (currentUserIsOwner || member.role === 'member')) {
       items.push({ kind: 'action', label: 'Change email…', disabled: demoLocked, onClick: () => { close(); dispatchEmailChange(member.id, { type: 'open', value: member.email }) } })
     }
 
@@ -887,17 +889,16 @@ export function Members() {
               onChange={rows => { setInviteRows(rows); setInviteResult(null) }}
               disabled={demoLocked}
             />
-            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-              <button type="button" onClick={downloadInviteTemplate} disabled={demoLocked} style={{ ...btnSmall, ...(demoLocked ? { cursor: 'not-allowed', opacity: 0.5 } : undefined) }}>
-                Download template
-              </button>
-              <button type="button" onClick={() => inviteFileRef.current?.click()} disabled={demoLocked} style={{ ...btnSmall, ...(demoLocked ? { cursor: 'not-allowed', opacity: 0.5 } : undefined) }}>
-                Choose CSV…
-              </button>
-              <input ref={inviteFileRef} type="file" accept=".csv,text/csv" aria-label="Choose a CSV file of invitees" onChange={handleInviteFile} disabled={demoLocked} style={{ display: 'none' }} />
-            </div>
+            <CsvTemplateButtons
+              onDownload={downloadInviteTemplate}
+              onFile={handleInviteFile}
+              accept=".csv,text/csv"
+              inputLabel="Choose a CSV file of invitees"
+              disabled={demoLocked}
+              style={{ marginTop: 8 }}
+            />
             <div style={{ ...HELPER_TEXT, marginTop: 6 }}>
-              Paste a list into any cell: the To line from an email keeps each person's name, and a spreadsheet with Name, Title, and Email columns fills the rows. Rows with a problem are left out.
+              You can paste a list of emails, or a spreadsheet with name, title, and email, into any cell. You can also download a spreadsheet template, fill it out, and upload it.
             </div>
           </div>
           <div style={{ marginBottom: 16 }}>

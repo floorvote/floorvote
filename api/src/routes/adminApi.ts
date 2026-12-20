@@ -137,9 +137,10 @@ adminApiRouter.get('/members', async (c) => {
   // A superadmin's and a superadmin-provisioned account's name and title come
   // from central, so the members page offers no editor for them. When central
   // can't say, the row is not marked, and PATCH /members/:id still refuses.
-  const profileManaged = new Map<string, boolean>()
+  // A superadmin's address can't be changed here either, though a provisioned account's can.
+  const superadminIds = new Set<string>()
   for (const u of rows) {
-    profileManaged.set(u.id, u.superadminProvisioned === 1 || (await superadminEmailStatus(c.env, u.email)) === 'yes')
+    if ((await superadminEmailStatus(c.env, u.email)) === 'yes') superadminIds.add(u.id)
   }
 
   return c.json(
@@ -159,7 +160,8 @@ adminApiRouter.get('/members', async (c) => {
       roles: rolesByUser.get(u.id) ?? [],
       loginTrouble: troubleByUser.get(u.id) ?? false,
       emailBounce: bounceByUser.get(u.id) ?? null,
-      profileManaged: profileManaged.get(u.id) ?? false,
+      profileManaged: u.superadminProvisioned === 1 || superadminIds.has(u.id),
+      superadmin: superadminIds.has(u.id),
     })),
   )
 })

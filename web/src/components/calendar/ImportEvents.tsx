@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import Papa from 'papaparse'
 import { apiFetch } from '../../lib/api'
 import { color, radius, fontSize, fontWeight, shadow } from '../../styles/tokens'
@@ -6,6 +6,7 @@ import { primaryButtonColors } from '../../styles/primaryButton'
 import { matchHeaders, rowToImport, type ImportRowPreview, type RawRow } from '../../lib/calendarImportParse'
 import { parseIcs, isIcs } from '../../lib/icsImportParse'
 import { useDemo } from '../../context/DemoContext'
+import { CsvTemplateButtons } from '../CsvTemplateButtons'
 import { useConfig } from '../../context/ConfigContext'
 import { tzidForState } from '../../../../shared/stateTimezones'
 
@@ -53,7 +54,6 @@ export function ImportEvents({ onClose, onImported }: Props) {
   const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState<ImportResult | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const { demoLocked } = useDemo()
   const { config } = useConfig()
 
@@ -221,35 +221,18 @@ export function ImportEvents({ onClose, onImported }: Props) {
           >×</button>
         </div>
 
-        {/* Instructions + template download */}
+        {/* Instructions */}
         <div style={{ fontSize: fontSize.sm, color: color.textSecondary, marginBottom: 12, lineHeight: 1.5 }}>
           Upload a <strong>CSV</strong> or an <strong>.ics</strong> calendar file. For CSV, <strong>Title</strong> and <strong>Date</strong> are required; <strong>Time</strong>, <strong>Location</strong>, <strong>Description</strong>, and <strong>Link</strong> are optional, and any extra columns are appended to the event description. An .ics file is read directly — no column matching needed.
         </div>
-        <button
-          type="button"
-          onClick={downloadTemplate}
+        <CsvTemplateButtons
+          onDownload={downloadTemplate}
+          onFile={handleFileChange}
+          accept=".csv,.ics,text/csv,text/calendar"
+          inputLabel="Upload a CSV or ICS file"
           disabled={demoLocked}
-          style={{
-            background: 'none', border: `1px solid ${color.borderDefault}`, borderRadius: radius.md,
-            padding: '5px 12px', fontSize: fontSize.sm, color: color.textSlate, marginBottom: 16,
-            cursor: demoLocked ? 'not-allowed' : 'pointer', opacity: demoLocked ? 0.5 : 1,
-          }}
-        >
-          Download template
-        </button>
-
-        {/* File input */}
-        <div style={{ marginBottom: 16 }}>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".csv,.ics,text/csv,text/calendar"
-            aria-label="Upload a CSV or ICS file"
-            onChange={handleFileChange}
-            disabled={demoLocked}
-            style={{ fontSize: fontSize.sm, color: color.textPrimary, cursor: demoLocked ? 'not-allowed' : undefined, opacity: demoLocked ? 0.5 : 1 }}
-          />
-        </div>
+          style={{ marginBottom: 16 }}
+        />
 
         {/* Error */}
         {error && (

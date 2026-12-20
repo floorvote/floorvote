@@ -156,4 +156,17 @@ describe('GET /admin/members marks the accounts whose name and title are managed
       'ada@org.org': false,
     })
   })
+
+  it('marks only a superadmin as one, since a provisioned account can still change its address', async () => {
+    await seedUser({ email: 'root@operator.example' })
+    const provisioned = await seedUser({ email: 'prov@org.org' })
+    await getDb(env.DB).update(users).set({ superadminProvisioned: 1 }).where(eq(users.id, provisioned))
+    const res = await appFetch('/api/admin/members', { headers: { Cookie: adminCookie } }, bindings)
+    const rows = await res.json() as { email: string; superadmin: boolean }[]
+    expect(Object.fromEntries(rows.map(r => [r.email, r.superadmin]))).toMatchObject({
+      'root@operator.example': true,
+      'prov@org.org': false,
+      'jane@org.org': false,
+    })
+  })
 })
