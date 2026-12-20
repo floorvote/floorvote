@@ -272,6 +272,8 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
         style={{
           ...card,
           display: showing ? undefined : 'none',
+          // The layer lets pointer events through, and the coach mark would inherit that: its buttons take them back.
+          pointerEvents: 'auto',
           background: color.white, color: color.textPrimary, boxShadow: shadow.lg, outline: 'none',
         }}
       >

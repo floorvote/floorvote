@@ -507,6 +507,18 @@ describe('demo tour: the spotlighted part of the page is live, the rest is block
     expect(screen.getByTestId('demo-tour-spotlight').style.pointerEvents).toBe('none')
   })
 
+  it('takes pointer events on the coach mark, so its buttons are clickable above the panels', async () => {
+    await startTour()
+    // jsdom does no hit-testing: find the pointer-events the Next button inherits, from the nearest element that sets it.
+    const effective = (el: HTMLElement | null): string => {
+      for (let n = el; n; n = n.parentElement) if (n.style.pointerEvents) return n.style.pointerEvents
+      return 'auto'
+    }
+    const next = within(screen.getByTestId('demo-tour-coach')).getByRole('button', { name: /^Next/ })
+    expect(effective(next)).toBe('auto')
+    expect(effective(within(screen.getByTestId('demo-tour-coach')).getByRole('button', { name: 'Skip tour' }))).toBe('auto')
+  })
+
   it('sits under the claim quote preview (z-index 9000), so a hovered claim\'s passage shows above the scrim', async () => {
     await startTour()
     expect(Number(screen.getByTestId('demo-tour-layer').style.zIndex)).toBeLessThan(9000)
