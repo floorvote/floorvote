@@ -1664,7 +1664,7 @@ describe('Config — the keyword card collapses once keywords are saved', () => 
   it('shows the saved keywords as a short list with an Edit button, and no table', async () => {
     loadKeywords(['zoning', 'housing'])
     render(<Config />)
-    const edit = await screen.findByRole('button', { name: 'Edit keywords' })
+    await screen.findByRole('button', { name: 'Edit keywords' })
     expect(chips()).toEqual(['zoning', 'housing'])
     expect(screen.queryByLabelText('Keyword, row 1')).toBeNull()
     expect(within(card()).queryByRole('button', { name: /save keywords and sync/i })).toBeNull()
