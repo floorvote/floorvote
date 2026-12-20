@@ -29,13 +29,15 @@ type Rect = { left: number; top: number; width: number; height: number }
 
 const pathnameOf = (path: string) => new URL(path, 'http://tour.invalid').pathname
 
-/** The anchor's box, cut to what is on screen, so a tall anchor (the Bills list) spotlights what the visitor sees. */
+/** The anchor's box, cut to the app area (what the page scrolls in, below the demo marker), so a tall anchor spotlights what the visitor sees and the ring never covers the marker. */
 function visibleRect(el: Element): Rect {
   const r = el.getBoundingClientRect()
-  const left = Math.max(r.left, 0)
-  const top = Math.max(r.top, 0)
-  const right = Math.min(r.right, window.innerWidth)
-  const bottom = Math.min(r.bottom, window.innerHeight)
+  const area = document.querySelector('main')?.getBoundingClientRect()
+  // Inset by the ring's width, so the ring itself stays inside the area too.
+  const left = Math.max(r.left, area ? area.left + SPOT_PAD : 0, 0)
+  const top = Math.max(r.top, area ? area.top + SPOT_PAD : 0, 0)
+  const right = Math.min(r.right, area ? area.right - SPOT_PAD : Infinity, window.innerWidth)
+  const bottom = Math.min(r.bottom, area ? area.bottom - SPOT_PAD : Infinity, window.innerHeight)
   return { left, top, width: Math.max(right - left, 0), height: Math.max(bottom - top, 0) }
 }
 
@@ -103,12 +105,16 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   // Bring the anchor on screen, then follow it as the page scrolls or resizes.
   useEffect(() => {
     if (!target || !coachRef.current) return
-    const tall = target.getBoundingClientRect().height > window.innerHeight * 0.7
-    target.scrollIntoView?.({ block: sheet || tall ? 'start' : 'center', behavior: 'auto' })
+    // The anchor's top edge comes into view, below any sticky header the page keeps at the top of the app area.
+    const sticky = document.querySelector<HTMLElement>('.agenda-sticky-header, .bill-list-sticky-header')
+    const htmlTarget = target as HTMLElement
+    const before = htmlTarget.style?.scrollMarginTop
+    if (htmlTarget.style) htmlTarget.style.scrollMarginTop = `${(sticky?.offsetHeight ?? 48) + 12}px`
+    target.scrollIntoView?.({ block: 'start', behavior: 'auto' })
+    if (htmlTarget.style) htmlTarget.style.scrollMarginTop = before ?? ''
     const update = () => setRect(visibleRect(target))
     update()
     return autoUpdate(target, coachRef.current, update)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target, index])
 
   const reference = useMemo(() => rect && {
@@ -120,7 +126,14 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   }, [rect])
   const { floatingStyles, middlewareData, placement, refs } = useFloating({
     placement: 'bottom',
-    middleware: [offset(GAP), flip({ padding: MARGIN, fallbackStrategy: 'bestFit' }), shift({ padding: MARGIN }), arrow({ element: arrowRef })],
+    // Below, else above, else beside. Where nothing fits (an anchor as tall as the screen) the card
+    // overlaps it: shift on both axes, with no limiter, so the card is always whole on screen.
+    middleware: [
+      offset(GAP),
+      flip({ padding: MARGIN, fallbackPlacements: ['top', 'right', 'left'], fallbackStrategy: 'bestFit' }),
+      shift({ padding: MARGIN, crossAxis: true, limiter: { fn: ({ x, y }) => ({ x, y }) } }),
+      arrow({ element: arrowRef }),
+    ],
   })
 
   // The spotlight's box is the reference: a virtual element, since the anchor itself may be taller than the screen.

@@ -481,6 +481,100 @@ describe('demo tour: keyboard and screen readers', () => {
   })
 })
 
+describe('demo tour: the coach mark stays on screen', () => {
+  const COACH_W = 380
+  const COACH_H = 220
+  const VIEW = { w: window.innerWidth, h: window.innerHeight }
+
+  /** Every anchor is the given box (the viewport's own size is jsdom's 1024 x 768); the coach mark is 380 x 220. */
+  function geometry(anchor: { top: number; height: number; left?: number; width?: number }) {
+    const left = anchor.left ?? 40
+    const width = anchor.width ?? 700
+    ;(Element.prototype.getBoundingClientRect as ReturnType<typeof vi.fn>).mockImplementation(function (this: Element) {
+      if (this.getAttribute('data-testid') === 'demo-tour-coach') return { x: 0, y: 0, left: 0, top: 0, width: COACH_W, height: COACH_H, right: COACH_W, bottom: COACH_H, toJSON() {} } as DOMRect
+      const on = this.hasAttribute('data-tour')
+      return on
+        ? { x: left, y: anchor.top, left, top: anchor.top, width, height: anchor.height, right: left + width, bottom: anchor.top + anchor.height, toJSON() {} } as DOMRect
+        : { x: 0, y: 0, left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0, toJSON() {} } as DOMRect
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('data-testid') === 'demo-tour-coach' ? COACH_W : 0 })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('data-testid') === 'demo-tour-coach' ? COACH_H : 0 })
+  }
+  /** Where the coach mark sits, from its translate(x, y) (floating-ui positions with a transform). */
+  function place() {
+    const c = screen.getByTestId('demo-tour-coach')
+    const m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(c.style.transform)
+    expect(m, `a transform on "${c.getAttribute('style')}"`).not.toBeNull()
+    return { x: Number(m![1]), y: Number(m![2]) }
+  }
+  function expectOnScreen() {
+    const { x, y } = place()
+    expect(x, 'left edge').toBeGreaterThanOrEqual(0)
+    expect(y, 'top edge').toBeGreaterThanOrEqual(0)
+    expect(x + COACH_W, 'right edge').toBeLessThanOrEqual(VIEW.w)
+    expect(y + COACH_H, 'bottom edge (the buttons)').toBeLessThanOrEqual(VIEW.h)
+  }
+  async function showAt(anchor: Parameters<typeof geometry>[0]) {
+    geometry(anchor)
+    await startTour()
+    await settle(100)
+  }
+
+  it('with room below the anchor', async () => {
+    await showAt({ top: 100, height: 120 })
+    expectOnScreen()
+  })
+  it('for an anchor taller than the viewport', async () => {
+    await showAt({ top: 0, height: 1500 })
+    expectOnScreen()
+  })
+  it('for an anchor scrolled above the viewport', async () => {
+    await showAt({ top: -500, height: 300 })
+    expectOnScreen()
+  })
+  it('for an anchor near the bottom of the viewport', async () => {
+    await showAt({ top: 700, height: 60 })
+    expectOnScreen()
+  })
+  it('for an anchor at the right edge', async () => {
+    await showAt({ top: 300, height: 100, left: 900, width: 124 })
+    expectOnScreen()
+  })
+
+  it('clips the spotlight to the app area, so it never covers the demo marker above it', async () => {
+    const main = document.createElement('main')
+    document.body.append(main)
+    geometry({ top: 0, height: 1500 })
+    const real = Element.prototype.getBoundingClientRect as ReturnType<typeof vi.fn>
+    const geo = real.getMockImplementation()!
+    real.mockImplementation(function (this: Element) {
+      if (this === main) return { x: 0, y: 40, left: 0, top: 40, width: 1024, height: 728, right: 1024, bottom: 768, toJSON() {} } as DOMRect
+      return (geo as (this: Element) => DOMRect).call(this)
+    })
+    try {
+      await startTour()
+      await settle(100)
+      const spot = screen.getByTestId('demo-tour-spotlight')
+      // The marker is the top 40px: the spotlight's ring starts at or below the app area's top edge.
+      expect(parseFloat(spot.style.top)).toBeGreaterThanOrEqual(40)
+    } finally {
+      main.remove()
+    }
+  })
+
+  it('opens each stop with the anchor\'s top edge in view: scrolled to the top of the app area', async () => {
+    const scrollTo = vi.fn()
+    Element.prototype.scrollIntoView = scrollTo as unknown as typeof Element.prototype.scrollIntoView
+    try {
+      await showAt({ top: 300, height: 100 })
+      expect(scrollTo).toHaveBeenCalled()
+      expect(scrollTo.mock.calls[0][0]).toMatchObject({ block: 'start' })
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
+})
+
 describe('demo tour: look', () => {
   it('is a floating card on a desktop, not a sheet, with an arrow', async () => {
     await startTour()
