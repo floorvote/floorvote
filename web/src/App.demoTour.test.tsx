@@ -19,6 +19,7 @@ vi.mock('./hooks/useAuth', () => ({ useAuth: () => auth }))
 import { DemoBanner } from './App'
 import { ConfigContext, type AppConfig } from './context/ConfigContext'
 import { ANCHOR_WAIT_MS } from './components/DemoTour'
+import type { ReactNode } from 'react'
 
 const SEEN_KEY = 'floorvote:demo:welcomeSeen'
 const SNAPSHOT = '2025-11-20|Demo — Great Plains Compact'
@@ -294,6 +295,8 @@ describe('demo tour: the stops', () => {
   it('stays on the page for a stop with no path', async () => {
     await startTour({ ...WITH_TOUR, demoTour: [{ anchor: 'feed-card', heading: 'Here', body: 'Here.' }, { anchor: 'feed-card', heading: 'Still here', body: 'Still.' }] })
     await next()
+    // A stop on the same page scrolls to its anchor smoothly, and shows once the scroll has settled.
+    await settle(300)
     expect(here()).toBe('/')
     expect(coach()).toHaveTextContent('Still here')
   })
@@ -592,24 +595,6 @@ describe('demo tour: what a stop says on a device with and without hover', () =>
   }))
 })
 
-describe('demo tour: an anchor that may be missing falls back', () => {
-  it('points at the first comment with a mention when the page has one, else at the comments card', async () => {
-    const stops = [{ anchor: 'bill-comment-mention', heading: 'Mention', body: 'Body.', path: '/bills/b1' }]
-    router = createMemoryRouter([{
-      element: <><DemoBanner /><Outlet /></>,
-      children: [{ path: '/bills/:id', element: <><div data-tour="bill-comments" id="card">card</div></> }],
-    }], { initialEntries: ['/bills/b1'] })
-    const value = { config: { ...BASE, demoTour: stops } as unknown as AppConfig, multiState: false, loading: false }
-    render(<ConfigContext.Provider value={value}><RouterProvider router={router} /></ConfigContext.Provider>)
-    await settle()
-    fireEvent.click(screen.getByRole('button', { name: /Show me around/ }))
-    await settle()
-    // No comment has a mention: the stop shows, around the comments card.
-    expect(coach()).toHaveTextContent('Mention')
-    expect(screen.getByTestId('demo-tour-spotlight')).toBeInTheDocument()
-  })
-})
-
 describe('demo tour: the coach mark stays on screen', () => {
   const COACH_W = 380
   const COACH_H = 220
@@ -814,5 +799,426 @@ describe('demo tour: nothing changes elsewhere', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByTestId('demo-marker')).toBeNull()
     expect(screen.queryByText('This is a demo.')).toBeNull()
+  })
+})
+
+
+// ── Several elements, one anchor (#1284, round 5) ────────────────────────────────────────────────────
+// A stop can spotlight more than one element: they share a `data-tour` token, and the spotlight is the
+// union of their visible boxes.
+const ZERO = { x: 0, y: 0, left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0, toJSON() {} } as DOMRect
+const box = (left: number, top: number, width: number, height: number) =>
+  ({ x: left, y: top, left, top, width, height, right: left + width, bottom: top + height, toJSON() {} }) as DOMRect
+/** Stubs every element's box by a lookup on its `data-testid` (or its `data-tour` token list); anything else has none. */
+function stubBoxes(boxes: Record<string, DOMRect>) {
+  ;(Element.prototype.getBoundingClientRect as ReturnType<typeof vi.fn>).mockImplementation(function (this: Element) {
+    return boxes[this.getAttribute('data-testid') ?? ''] ?? ZERO
+  })
+}
+/** A router with the given pages, under the demo banner, and a tour of the given stops. */
+function renderPages(stops: Array<Record<string, unknown>>, pages: Record<string, ReactNode>, at: string) {
+  router = createMemoryRouter([{
+    element: <><DemoBanner /><Outlet /></>,
+    children: Object.entries(pages).map(([path, element]) => ({ path, element })),
+  }], { initialEntries: [at] })
+  const value = { config: { ...BASE, demoWelcome: {}, demoTour: stops } as unknown as AppConfig, multiState: false, loading: false }
+  return render(<ConfigContext.Provider value={value}><RouterProvider router={router} /></ConfigContext.Provider>)
+}
+async function startPagesTour() {
+  await settle()
+  fireEvent.click(screen.getByRole('button', { name: /Show me around/ }))
+  await settle()
+}
+const spotBox = () => {
+  const s = screen.getByTestId('demo-tour-spotlight')
+  return { left: parseFloat(s.style.left), top: parseFloat(s.style.top), width: parseFloat(s.style.width), height: parseFloat(s.style.height) }
+}
+const DISCUSSION = [{ anchor: 'bill-discussion', heading: 'Discuss', body: 'Talk.', path: '/bills/b1' }]
+const discussionPage = (parts: Array<{ id: string; token: string }>) => (
+  <>{parts.map((p) => <div key={p.id} data-testid={p.id} data-tour={p.token}>{p.id}</div>)}<div data-testid="custom-fields">custom fields</div></>
+)
+
+describe('demo tour: a stop that spotlights several elements', () => {
+  const PARTS = [
+    { id: 'comments', token: 'bill-comments bill-discussion' },
+    { id: 'position', token: 'bill-position bill-discussion' },
+    { id: 'votes', token: 'bill-discussion' },
+    { id: 'note', token: 'bill-discussion' },
+  ]
+
+  it('spotlights the union of the boxes that share the anchor', async () => {
+    stubBoxes({ comments: box(40, 60, 500, 600), position: box(560, 60, 240, 90), votes: box(560, 166, 240, 150), note: box(560, 332, 240, 120) })
+    renderPages(DISCUSSION, { '/bills/b1': discussionPage(PARTS) }, '/bills/b1')
+    await startPagesTour()
+    // 40..800 across, 60..660 down, plus the 4px ring on every side.
+    expect(spotBox()).toEqual({ left: 36, top: 56, width: 768, height: 608 })
+  })
+
+  it('leaves out an element the page lacks, and one that has no size, and spotlights the rest', async () => {
+    stubBoxes({ comments: box(40, 60, 500, 600), position: box(560, 60, 240, 90), note: ZERO })
+    renderPages(DISCUSSION, { '/bills/b1': discussionPage([PARTS[0], PARTS[1], PARTS[3]]) }, '/bills/b1')
+    await startPagesTour()
+    expect(spotBox()).toEqual({ left: 36, top: 56, width: 768, height: 608 })
+  })
+
+  it('counts the stop as found with a single element, without skipping it', async () => {
+    stubBoxes({ comments: box(40, 60, 500, 300) })
+    renderPages(DISCUSSION, { '/bills/b1': discussionPage([PARTS[0]]) }, '/bills/b1')
+    await startPagesTour()
+    await settle(ANCHOR_WAIT_MS + 500)
+    expect(coach()).toHaveTextContent('Discuss')
+    expect(spotBox()).toEqual({ left: 36, top: 56, width: 508, height: 308 })
+  })
+
+  it('keeps the custom fields card out when it is not marked, however big it is', async () => {
+    stubBoxes({ comments: box(40, 60, 500, 1369), position: box(560, 60, 240, 426), 'custom-fields': box(40, 1500, 500, 242) })
+    renderPages(DISCUSSION, { '/bills/b1': discussionPage([PARTS[0], PARTS[1]]) }, '/bills/b1')
+    await startPagesTour()
+    const spot = spotBox()
+    // Cut to the viewport (768 tall), nowhere near the custom fields at 1500.
+    expect(spot.top + spot.height).toBeLessThanOrEqual(window.innerHeight + 4)
+    expect(spot.left + spot.width).toBe(804)
+  })
+
+  it('matches a name as a whole token, not a prefix of another', async () => {
+    stubBoxes({ other: box(40, 60, 300, 120) })
+    renderPages(DISCUSSION, { '/bills/b1': <div data-testid="other" data-tour="bill-discussion-extra">x</div>, '/bills': <p>list</p> }, '/bills/b1')
+    await startPagesTour()
+    await settle(ANCHOR_WAIT_MS + 500)
+    // Nothing matched, so the only stop was skipped and the tour ended.
+    expect(screen.queryByTestId('demo-tour-coach')).toBeNull()
+  })
+
+  it('follows the union as the page scrolls', async () => {
+    stubBoxes({ comments: box(40, 60, 500, 600), position: box(560, 60, 240, 90) })
+    renderPages(DISCUSSION, { '/bills/b1': discussionPage(PARTS.slice(0, 2)) }, '/bills/b1')
+    await startPagesTour()
+    stubBoxes({ comments: box(40, 20, 500, 600), position: box(560, 20, 240, 90) })
+    act(() => { document.dispatchEvent(new Event('scroll', { bubbles: true })) })
+    await settle(100)
+    expect(spotBox()).toEqual({ left: 36, top: 16, width: 768, height: 608 })
+  })
+
+  it('drops the panels when every part is off screen', async () => {
+    stubBoxes({ comments: box(40, 60, 500, 600), position: box(560, 60, 240, 90) })
+    renderPages(DISCUSSION, { '/bills/b1': discussionPage(PARTS.slice(0, 2)) }, '/bills/b1')
+    await startPagesTour()
+    stubBoxes({ comments: box(40, -900, 500, 600), position: box(560, -900, 240, 90) })
+    act(() => { document.dispatchEvent(new Event('scroll', { bubbles: true })) })
+    await settle(100)
+    expect(screen.queryAllByTestId('demo-tour-blocker')).toHaveLength(0)
+    expect(screen.queryByTestId('demo-tour-spotlight')).toBeNull()
+  })
+})
+
+// ── Scrolling between stops on one page ──────────────────────────────────────────────────────────────
+const reducedMotion = (on: boolean, run: () => Promise<void>) => async () => {
+  const was = window.matchMedia
+  window.matchMedia = ((q: string) => ({ ...was(q), matches: q.includes('prefers-reduced-motion') ? on : was(q).matches })) as typeof window.matchMedia
+  try { await run() } finally { window.matchMedia = was }
+}
+const SAME_PAGE = [
+  { anchor: 'bill-summary', heading: 'Summary stop', body: 'Summary.', path: '/bills/b1' },
+  { anchor: 'bill-discussion', heading: 'Discussion stop', body: 'Discussion.', path: '/bills/b1' },
+  { anchor: 'bills-list', heading: 'List stop', body: 'List.', path: '/bills' },
+]
+const SAME_PAGES = {
+  '/bills/b1': <><div data-testid="summary" data-tour="bill-summary">s</div><div data-testid="discussion" data-tour="bill-discussion">d</div></>,
+  '/bills': <div data-testid="list" data-tour="bills-list">l</div>,
+}
+const SAME_BOXES = { summary: box(40, 80, 600, 200), discussion: box(40, 400, 600, 300), list: box(40, 80, 600, 200) }
+function spyScroll() {
+  const scrollIntoView = vi.fn()
+  Element.prototype.scrollIntoView = scrollIntoView as unknown as typeof Element.prototype.scrollIntoView
+  return scrollIntoView
+}
+const unspyScroll = () => { delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView }
+const behaviors = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.map((c) => (c[0] as ScrollIntoViewOptions).behavior)
+
+describe('demo tour: Next to a stop on the same page scrolls smoothly', () => {
+  afterEach(unspyScroll)
+
+  async function atSecondStopStart() {
+    const scroll = spyScroll()
+    stubBoxes(SAME_BOXES)
+    renderPages(SAME_PAGE, SAME_PAGES, '/bills/b1')
+    await startPagesTour()
+    scroll.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+    await settle(50)
+    return scroll
+  }
+
+  it('asks for a smooth scroll to the new anchor', async () => {
+    const scroll = await atSecondStopStart()
+    expect(scroll).toHaveBeenCalledTimes(1)
+    expect(scroll.mock.calls[0][0]).toMatchObject({ block: 'start', behavior: 'smooth' })
+    expect(scroll.mock.instances[0]).toBe(screen.getByTestId('discussion'))
+  })
+
+  it('hides the coach mark while the page scrolls, and shows it at the new stop once the scroll ends', async () => {
+    await atSecondStopStart()
+    act(() => { document.dispatchEvent(new Event('scroll')) })
+    await settle(200)
+    expect(coach()).toBeNull()
+    act(() => { document.dispatchEvent(new Event('scroll')) })
+    await settle(100)
+    expect(coach()).toBeNull()
+    act(() => { document.dispatchEvent(new Event('scrollend')) })
+    await settle(50)
+    expect(coach()).toHaveTextContent('Discussion stop')
+  })
+
+  it('shows the coach mark anyway when no scrollend arrives (a browser without it), after a fallback wait', async () => {
+    await atSecondStopStart()
+    act(() => { document.dispatchEvent(new Event('scroll')) })
+    await settle(300)
+    expect(coach()).toBeNull()
+    await settle(1200)
+    expect(coach()).toHaveTextContent('Discussion stop')
+  })
+
+  it('does not wait for a scroll that never starts: the anchor was already in place', async () => {
+    await atSecondStopStart()
+    await settle(400)
+    expect(coach()).toHaveTextContent('Discussion stop')
+  })
+
+  it('keeps every part of the page blocked from the pointer while it moves', async () => {
+    await atSecondStopStart()
+    act(() => { document.dispatchEvent(new Event('scroll')) })
+    await settle(100)
+    const panels = screen.getAllByTestId('demo-tour-blocker')
+    // The spotlight has closed: the four panels leave no hole.
+    const area = panels.reduce((sum, p) => sum + parseFloat(p.style.width) * parseFloat(p.style.height), 0)
+    expect(area).toBe(window.innerWidth * window.innerHeight)
+  })
+
+  it('eases the spotlight and panels to the new stop, then stops easing so later scrolls are followed without lag', async () => {
+    await atSecondStopStart()
+    act(() => { document.dispatchEvent(new Event('scroll')) })
+    await settle(100)
+    act(() => { document.dispatchEvent(new Event('scrollend')) })
+    await settle(50)
+    expect(screen.getByTestId('demo-tour-spotlight').style.transition).toMatch(/left .*top .*width .*height/)
+    expect(screen.getAllByTestId('demo-tour-blocker')[0].style.transition).toMatch(/top/)
+    await settle(800)
+    expect(screen.getByTestId('demo-tour-spotlight').style.transition).toBe('')
+  })
+
+  it('puts the spotlight on the new anchor once settled', async () => {
+    await atSecondStopStart()
+    act(() => { document.dispatchEvent(new Event('scroll')) })
+    await settle(100)
+    act(() => { document.dispatchEvent(new Event('scrollend')) })
+    await settle(50)
+    expect(spotBox()).toEqual({ left: 36, top: 396, width: 608, height: 308 })
+  })
+
+  it('jumps, with no easing and no hiding, under reduced motion', reducedMotion(true, async () => {
+    const scroll = await atSecondStopStart()
+    expect(behaviors(scroll)).toEqual(['auto'])
+    expect(coach()).toHaveTextContent('Discussion stop')
+    expect(screen.getByTestId('demo-tour-spotlight').style.transition).toBe('')
+    expect(spotBox()).toEqual({ left: 36, top: 396, width: 608, height: 308 })
+  }))
+
+  it('scrolls instantly when the next stop is on another page', async () => {
+    const scroll = spyScroll()
+    stubBoxes(SAME_BOXES)
+    renderPages(SAME_PAGE, SAME_PAGES, '/bills/b1')
+    await startPagesTour()
+    await next()
+    act(() => { document.dispatchEvent(new Event('scrollend')) })
+    await settle(1300)
+    scroll.mockClear()
+    await next()
+    expect(here()).toBe('/bills')
+    expect(behaviors(scroll)).toEqual(['auto'])
+    expect(coach()).toHaveTextContent('List stop')
+  })
+
+  it('opens the first stop with an instant scroll', async () => {
+    const scroll = spyScroll()
+    stubBoxes(SAME_BOXES)
+    renderPages(SAME_PAGE, SAME_PAGES, '/bills/b1')
+    await startPagesTour()
+    expect(behaviors(scroll)).toEqual(['auto'])
+  })
+
+  it('ends cleanly on Escape in the middle of the scroll', async () => {
+    await atSecondStopStart()
+    act(() => { document.dispatchEvent(new Event('scroll')) })
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await settle(1500)
+    expect(screen.queryByTestId('demo-tour-layer')).toBeNull()
+  })
+})
+
+// ── A visible click before the page changes ──────────────────────────────────────────────────────────
+const CLICK_STOPS = [
+  { anchor: 'feed-card', heading: 'Feed stop', body: 'Feed.', path: '/' },
+  { anchor: 'bills-list', heading: 'Bills stop', body: 'Bills.', path: '/bills' },
+  { anchor: 'calendar', heading: 'Calendar stop', body: 'Calendar.', path: '/calendar' },
+]
+const clickPages = (links: ReactNode) => ({
+  '/': <><div data-testid="card" data-tour="feed-card">card</div>{links}</>,
+  '/bills': <><div data-testid="list" data-tour="bills-list">list</div><a href="/calendar" data-testid="cal-link">Calendar</a></>,
+  '/calendar': <div data-testid="cal" data-tour="calendar">cal</div>,
+})
+const CLICK_BOXES = {
+  card: box(40, 80, 600, 200), list: box(40, 80, 600, 200), cal: box(40, 80, 600, 200),
+  'bills-link': box(20, 300, 120, 40), 'cal-link': box(20, 360, 120, 40),
+}
+const center = (el: HTMLElement) => ({ x: parseFloat(el.style.left), y: parseFloat(el.style.top) })
+/** The Next button sits at (800, 600), 100 x 40. */
+function stubClickBoxes(extra: Record<string, DOMRect> = {}) {
+  ;(Element.prototype.getBoundingClientRect as ReturnType<typeof vi.fn>).mockImplementation(function (this: Element) {
+    if (this.tagName === 'BUTTON' && /^Next/.test(this.textContent ?? '')) return box(750, 580, 100, 40)
+    return { ...CLICK_BOXES, ...extra }[this.getAttribute('data-testid') ?? ''] ?? ZERO
+  })
+}
+const sidebarLink = <a href="/bills" data-testid="bills-link">Bills</a>
+
+describe('demo tour: a visible click before it changes pages', () => {
+  async function toFirstNext(links: ReactNode = sidebarLink, extra: Record<string, DOMRect> = {}) {
+    stubClickBoxes(extra)
+    renderPages(CLICK_STOPS, clickPages(links), '/')
+    await startPagesTour()
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+  }
+
+  it('moves a cursor from the Next button to the link, pulses a ripple there, then navigates', async () => {
+    await toFirstNext()
+    await act(async () => {})
+    expect(here()).toBe('/')
+    const cursor = screen.getByTestId('demo-tour-cursor')
+    expect(center(cursor)).toEqual({ x: 800, y: 600 })
+    await settle(100)
+    expect(center(cursor)).toEqual({ x: 80, y: 320 })
+    expect(screen.queryByTestId('demo-tour-ripple')).toBeNull()
+    await settle(700)
+    const ripple = screen.getByTestId('demo-tour-ripple')
+    expect(center(ripple)).toEqual({ x: 80, y: 320 })
+    expect((ripple.firstElementChild as HTMLElement).style.border).toContain(color.accentAmber)
+    expect(here()).toBe('/')
+    await settle(400)
+    expect(here()).toBe('/bills')
+    expect(screen.queryByTestId('demo-tour-cursor')).toBeNull()
+    expect(screen.queryByTestId('demo-tour-ripple')).toBeNull()
+    // The tour carried on: the navigation was its own.
+    expect(coach()).toHaveTextContent('Bills stop')
+  })
+
+  it('finishes the whole sequence in under 1.3 seconds', async () => {
+    await toFirstNext()
+    await settle(1300)
+    expect(here()).toBe('/bills')
+  })
+
+  it('glides the spotlight to the link, so it shows undimmed, and hides the coach mark', async () => {
+    await toFirstNext()
+    await settle(100)
+    expect(coach()).toBeNull()
+    expect(spotBox()).toEqual({ left: 16, top: 296, width: 128, height: 48 })
+  })
+
+  it('blocks the pointer over the link and the page for the whole motion', async () => {
+    await toFirstNext()
+    await settle(100)
+    const shield = screen.getByTestId('demo-tour-motion-shield')
+    expect(shield.style.pointerEvents).toBe('auto')
+    expect(shield.style.width).toBe('100%')
+    expect(shield.style.height).toBe('100%')
+  })
+
+  it('hides the cursor and the ripple from assistive technology, and sets their colors by token, not by attribute', async () => {
+    await toFirstNext()
+    await settle(100)
+    const cursor = screen.getByTestId('demo-tour-cursor')
+    expect(cursor).toHaveAttribute('aria-hidden', 'true')
+    expect(cursor.querySelector('svg')).not.toBeNull()
+    expect(cursor.querySelector('[fill], [stroke]')).toBeNull()
+    expect(cursor.querySelector('path')!.style.fill).toBe(color.textPrimary)
+    expect(cursor.querySelector('path')!.style.stroke).toBe(color.white)
+    await settle(700)
+    expect(screen.getByTestId('demo-tour-ripple')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('goes to the link by its address, even with a query or hash, and passes over links to other pages and other sites', async () => {
+    const links = <><a href="/calendar" data-testid="cal-link">Calendar</a><a href="https://elsewhere.example/bills" data-testid="ext-link">x</a><a href="/bills?tab=1#top" data-testid="bills-link">Bills</a></>
+    await toFirstNext(links, { 'ext-link': box(500, 500, 50, 20) })
+    await settle(900)
+    expect(center(screen.getByTestId('demo-tour-ripple'))).toEqual({ x: 80, y: 320 })
+  })
+
+  it('clicks a bill card that opens its page without a link, when it says where it goes', async () => {
+    const stops = [CLICK_STOPS[0], { ...CLICK_STOPS[1], path: '/bills/b1' }]
+    stubClickBoxes()
+    renderPages(stops, { '/': <div data-testid="bills-link" data-tour="feed-card" data-tour-href="/bills/b1">card</div>, '/bills/b1': <div data-tour="bills-list">l</div> }, '/')
+    await startPagesTour()
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+    await settle(900)
+    expect(center(screen.getByTestId('demo-tour-ripple'))).toEqual({ x: 20 + 60, y: 300 + 20 })
+    await settle(500)
+    expect(here()).toBe('/bills/b1')
+  })
+
+  it('navigates at once, with no cursor, when no link to the page is there', async () => {
+    await toFirstNext(null)
+    await settle(50)
+    expect(here()).toBe('/bills')
+    expect(screen.queryByTestId('demo-tour-cursor')).toBeNull()
+    expect(coach()).toHaveTextContent('Bills stop')
+  })
+
+  it('navigates at once when the link is below the viewport, to the right of it, or has no size', async () => {
+    for (const where of [box(20, 2000, 120, 40), box(2000, 300, 120, 40), ZERO]) {
+      cleanup()
+      localStorage.clear()
+      await toFirstNext(sidebarLink, { 'bills-link': where })
+      await settle(50)
+      expect(here(), JSON.stringify(where)).toBe('/bills')
+      expect(screen.queryByTestId('demo-tour-cursor')).toBeNull()
+    }
+  })
+
+  it('navigates at once, with no cursor, under reduced motion', reducedMotion(true, async () => {
+    await toFirstNext()
+    await settle(50)
+    expect(here()).toBe('/bills')
+    expect(screen.queryByTestId('demo-tour-cursor')).toBeNull()
+    expect(screen.queryByTestId('demo-tour-motion-shield')).toBeNull()
+  }))
+
+  it('ends the tour on Escape in the middle of the motion, and never navigates after', async () => {
+    await toFirstNext()
+    await settle(300)
+    expect(screen.getByTestId('demo-tour-cursor')).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await settle(2000)
+    expect(here()).toBe('/')
+    expect(screen.queryByTestId('demo-tour-layer')).toBeNull()
+    expect(screen.queryByTestId('demo-tour-cursor')).toBeNull()
+    expect(stored()).not.toBeNull()
+  })
+
+  it('does the same between the Bills page and the calendar, on the sidebar\'s own links', async () => {
+    stubClickBoxes()
+    renderPages(CLICK_STOPS, clickPages(sidebarLink), '/bills')
+    await settle()
+    // Start on the Bills page: the first stop's own page is the feed, so go there by the tour, then step on.
+    fireEvent.click(screen.getByRole('button', { name: /Show me around/ }))
+    await settle(50)
+    expect(here()).toBe('/')
+    await next()
+    await settle(1400)
+    expect(here()).toBe('/bills')
+    await next()
+    await settle(200)
+    expect(screen.getByTestId('demo-tour-cursor')).toBeInTheDocument()
+    await settle(1400)
+    expect(here()).toBe('/calendar')
+    expect(coach()).toHaveTextContent('Calendar stop')
   })
 })

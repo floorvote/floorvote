@@ -60,3 +60,12 @@ it('marks each bill card as a demo tour anchor, the first card being the newest'
   expect(anchors[0]).toHaveTextContent('Second Bill')
   expect(anchors[0]).not.toHaveTextContent('First Bill')
 })
+
+// The demo tour's cursor (#1284) clicks the first card before the tour opens its bill: the card is not a link, so it says where it goes.
+it('says where a bill card goes, for the demo tour\'s cursor', () => {
+  renderFeed([
+    { ...base, id: 'e1', type: 'bill_updated', billId: 'b1', billNumber: 'HB 1', billTitle: 'First Bill', billGroupKey: null, metadata: changes('Referred'), createdAt: '2026-02-01 11:00:00' },
+  ])
+  const card = document.querySelector('[data-tour="feed-card"]')!
+  expect(card.getAttribute('data-tour-href')).toMatch(/^\/.*HB 1$/)
+})

@@ -18,10 +18,11 @@ const all = sources(resolve(__dirname, '..')).map((f) => readFileSync(f, 'utf8')
 describe('tour anchors', () => {
   it.each(TOUR_ANCHORS)('%s is a data-tour attribute (or the tourAnchor prop that sets it) in the app', (anchor) => {
     // A plain attribute, the prop, or an expression that picks the anchor: data-tour={cond ? 'name' : undefined}.
-    expect(all).toMatch(new RegExp(`(data-tour|tourAnchor)=("${anchor}"|\\{[^}]*'${anchor}')`))
+    // An anchor may share its element with others: data-tour="bill-position bill-discussion".
+    expect(all).toMatch(new RegExp(`(data-tour|tourAnchor)=("([a-z-]+ )*${anchor}( [a-z-]+)*"|\\{[^}]*'${anchor}')`))
   })
   it('has no data-tour attribute that the shared list does not name', () => {
-    const used = [...all.matchAll(/(?:data-tour|tourAnchor)=(?:"([a-z-]+)"|\{[^}]*'([a-z-]+)')/g)].map((m) => m[1] ?? m[2])
+    const used = [...all.matchAll(/(?:data-tour|tourAnchor)=(?:"([a-z -]+)"|\{[^}]*'([a-z-]+)')/g)].flatMap((m) => (m[1] ?? m[2]).split(' '))
     for (const name of used) expect(TOUR_ANCHORS).toContain(name)
   })
 })

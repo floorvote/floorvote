@@ -1682,11 +1682,6 @@ export function BillDetail() {
   // keeps its own priority and dismissed state, so it can show the change at once.
   const isNewMatch = isUntriagedNewMatch({ ...bill, priority }) && !triageDismissed
   const headerCompanions = (bill.groupBills ?? []).filter(g => g.billId !== bill.id)
-  // The demo tour's third stop (#1284) points at the first comment with an @-mention, showing how
-  // mentioning a colleague reads. The editor writes a mention as a span with this data-type.
-  // Taken in the order the thread renders, so it is the first mention a visitor sees.
-  const firstMentionCommentId = threadItems(comments, thread).flatMap(i => (i.kind === 'comment' ? [i.comment] : []))
-    .find(c => c.content.includes('data-type="mention"'))?.id
   return (
     <div className="bill-detail-outer" style={{ padding: '24px 32px', maxWidth: 1100, margin: '0 auto' }}>
       <style>{`
@@ -3356,7 +3351,7 @@ export function BillDetail() {
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16 }}>
 
           {/* Comments */}
-          <div id="section-comments" data-tour="bill-comments" style={{ ...CARD, padding: 16, boxShadow: flashedSectionId === 'section-comments' ? `0 0 0 3px ${color.borderAmber}` : (CARD.boxShadow as string | undefined), transition: 'box-shadow 0.6s ease' }}>
+          <div id="section-comments" data-tour="bill-comments bill-discussion" style={{ ...CARD, padding: 16, boxShadow: flashedSectionId === 'section-comments' ? `0 0 0 3px ${color.borderAmber}` : (CARD.boxShadow as string | undefined), transition: 'box-shadow 0.6s ease' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, marginBottom: 14 }}>
               <div style={SECTION_LABEL}>
                 {hasActivity ? 'Comments and activity' : 'Comments'}{comments.length > 0 && <span style={{ ...COUNT_BADGE, textTransform: 'none', letterSpacing: 0, marginLeft: 6 }}>{comments.length}</span>}
@@ -3378,7 +3373,7 @@ export function BillDetail() {
               return (
                 <Fragment key={comment.id}>
                 {idx > 0 && <ThreadRule />}
-                <div id={`comment-${comment.id}`} data-tour={comment.id === firstMentionCommentId ? 'bill-comment-mention' : undefined} className={newCommentIds.has(comment.id) ? 'comment-new' : ''} style={{ borderRadius: radius.md, boxShadow: flashedCommentId === comment.id ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
+                <div id={`comment-${comment.id}`} className={newCommentIds.has(comment.id) ? 'comment-new' : ''} style={{ borderRadius: radius.md, boxShadow: flashedCommentId === comment.id ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
                   <div className="comment-header" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                     {/* Comment header (name / title / date) — shared with the
                         @-mention email's card row via COMMENT_STYLE; keep both in sync there.
@@ -3591,7 +3586,7 @@ export function BillDetail() {
         <div className="bill-detail-right-col" style={{ width: 272, display: 'flex', flexDirection: 'column', gap: 16, flexShrink: 0 }}>
 
           {/* Association position */}
-          <div data-tour="bill-position" style={{ ...CARD, padding: 16 }}>
+          <div data-tour="bill-position bill-discussion" style={{ ...CARD, padding: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <span style={SECTION_LABEL}>{orgPositionLabel(config?.orgNoun ?? DEFAULT_ORG_NOUN)}</span>
               <InfoTooltip text="Only admins can set this position." />
@@ -3635,9 +3630,11 @@ export function BillDetail() {
             }
           </div>
 
-          <SentimentBars voteCounts={voteCounts} memberVotes={bill.memberVotes} isAdmin={isAdmin} myVote={myVote} onVote={user?.canVote === true ? handleVote : undefined} canVote={user?.canVote} />
+          <div data-tour="bill-discussion">
+            <SentimentBars voteCounts={voteCounts} memberVotes={bill.memberVotes} isAdmin={isAdmin} myVote={myVote} onVote={user?.canVote === true ? handleVote : undefined} canVote={user?.canVote} />
+          </div>
 
-          <div id="section-note" style={{ borderRadius: radius.lg, boxShadow: flashedSectionId === 'section-note' ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
+          <div id="section-note" data-tour="bill-discussion" style={{ borderRadius: radius.lg, boxShadow: flashedSectionId === 'section-note' ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
             <PersonalNote key={bill.id} billId={bill.id} initialContent={bill.myNote} notes={bill.myNotes} />
           </div>
         </div>

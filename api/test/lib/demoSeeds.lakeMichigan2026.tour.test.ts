@@ -8,6 +8,8 @@ import { LEGISLATIVE_EVENT_TYPES } from '../../../shared/feedUtils'
 
 // The dated seed's welcome line and demo tour (#1284). The wording is the maintainer's, from the
 // ticket, so these assert it word for word.
+const stripTags = (html: string) => html.replace(/<[^>]*>/g, '')
+
 describe('lake-michigan-2026-03: the demo welcome and tour', () => {
   it('describes the organization for the welcome', () => {
     expect(seed.welcome).toEqual({ orgDescription: 'a coalition that tracks water-related bills in the states around Lake Michigan' })
@@ -19,7 +21,7 @@ describe('lake-michigan-2026-03: the demo welcome and tour', () => {
         "You see what the legislature is doing, and what your team is saying about it. (These updates also get emailed to you in a daily or weekly digest.)"],
       ['bill-summary', 'Each bill gets summarized specifically for your team.',
         'FloorVote reads and summarizes the full text of every bill you track, highlighting the provisions that your team cares about most. Each bill also gets scored for team relevance and tagged.'],
-      ['bill-comment-mention', 'A dedicated area for your team to discuss specific bills.',
+      ['bill-discussion', 'A dedicated area for your team to discuss specific bills.',
         "Comment with your thoughts on a bill. @-mention a colleague, and they'll get notified. You can vote on the position you think the team should take; admins can set the position and priority level."],
       ['bills-list', 'You can find thousands more bills over here.',
         "The Bills page has every single bill in the legislative sessions you're tracking. The bills you care most about are right at the top."],
@@ -34,17 +36,30 @@ describe('lake-michigan-2026-03: the demo welcome and tour', () => {
     for (const s of seed.tour!) expect(s.touchNote).toBeUndefined()
   })
 
-  it('points stop 3 at the comment with an @-mention: Sofia\'s on the demo date, opening with Karen', () => {
-    const c = seed.comments.find(c => c.id === 'lm26-c-wi-ab131-8')!
-    expect(c.content).toBe('<p><span data-type="mention" data-id="user:lm-user-ed" data-label="Karen Waters">@Karen Waters</span> the Senate committee recommended concurrence, 5 to 0. I will take it to the coalition call.</p>')
+  it('points stop 3 at the whole discussion area, not one comment', () => {
+    expect(seed.tour![2].anchor).toBe('bill-discussion')
+    expect(TOUR_ANCHORS).not.toContain('bill-comment-mention')
   })
 
-  it('notifies Karen of that mention, and the feed card names her', () => {
-    const m = seed.mentions.filter(m => m.commentId === 'lm26-c-wi-ab131-8')
+  it('keeps WI AB131\'s thread to two comments, so the discussion fits one spotlight', () => {
+    const ab131 = LM26_BILLS.find(b => b.billNumber === 'AB131')!.externalId
+    const thread = seed.comments.filter(c => c.externalId === ab131)
+    expect(thread.map(c => c.id)).toEqual(['lm26-c-wi-ab131-1', 'lm26-c-wi-ab131-2'])
+    expect(thread.map(c => stripTags(c.content))).toEqual([
+      '93 to 0. Moving this to High, and I will set our position in the morning.',
+      '@Karen Waters the Senate committee recommended concurrence, 5 to 0. I will take it to the coalition call.',
+    ])
+  })
+
+  it('still @-mentions Karen in Sofia\'s comment, with her notification and the feed card naming her', () => {
+    const c = seed.comments.find(c => c.id === 'lm26-c-wi-ab131-2')!
+    expect(c.content).toContain('data-type="mention" data-id="user:lm-user-ed"')
+    const m = seed.mentions.filter(m => m.commentId === 'lm26-c-wi-ab131-2')
     expect(m.map(x => [x.userId, x.sourceType, x.sourceId])).toEqual([['lm-user-ed', 'user', 'lm-user-ed']])
-    const event = seed.feedEvents.find(e => e.id === 'lm26-fe-c-wi-ab131-8')!
+    const event = seed.feedEvents.find(e => e.id === 'lm26-fe-c-wi-ab131-2')!
     expect(event.metadata).toMatchObject({ mentionedUserIds: ['lm-user-ed'] })
     expect((event.metadata as { preview: string }).preview).toMatch(/^@Karen Waters the Senate committee/)
+    expect(seed.feedEvents.some(e => e.id === 'lm26-fe-c-wi-ab131-8')).toBe(false)
   })
 
   it('names only anchors the app knows', () => {

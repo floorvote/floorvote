@@ -126,6 +126,8 @@ export function GroupedBillCard({ group, seenAt = null, currentUserId = null, is
     <div>
       <div
         data-tour="feed-card"
+        // Where a click on the card goes: the demo tour's cursor clicks it before the tour opens the bill.
+        data-tour-href={billUrl}
         onClick={(e) => goTo(billUrl, e)}
         onAuxClick={(e) => { if (e.button === 1) window.open(billUrl, '_blank') }}
       onMouseEnter={() => setHovered(true)}

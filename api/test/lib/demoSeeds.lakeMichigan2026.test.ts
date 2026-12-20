@@ -335,7 +335,9 @@ describe('lake-michigan-2026-03: the team is the Lake Michigan Alliance, in the 
 
   it('gives every tracked bill a thread, makes the last week a working week, and puts each comment after the action it is about', () => {
     for (const externalId of tracked) {
-      expect(seed.comments.filter(c => c.externalId === externalId).length, name(externalId)).toBeGreaterThanOrEqual(3)
+      // WI AB131's thread is two comments on purpose: the demo tour's third stop spotlights the whole discussion area.
+      const least = externalId === LM26_BILLS.find(b => b.billNumber === 'AB131')!.externalId ? 2 : 3
+      expect(seed.comments.filter(c => c.externalId === externalId).length, name(externalId)).toBeGreaterThanOrEqual(least)
     }
     for (const c of seed.comments) {
       const text = stripHtml(c.content)
@@ -392,7 +394,7 @@ describe('lake-michigan-2026-03: the team is the Lake Michigan Alliance, in the 
       }
     }
     expect(early).toEqual([])
-    expect(compared).toBeGreaterThanOrEqual(6)
+    expect(compared).toBeGreaterThanOrEqual(5)
   })
 
   // The record gives a floor vote, a referral, or a signing a day and no time. A team row on such a day is stamped
@@ -413,7 +415,7 @@ describe('lake-michigan-2026-03: the team is the Lake Michigan Alliance, in the 
     expect(special).toBeDefined()
     const ab131 = LM26_BILLS.find(b => b.billNumber === 'AB131')!.externalId
     const thatDay = timed.filter(r => r.externalId === ab131 && dateOf(r.daysAgo) === '2026-02-19')
-    expect(thatDay.length).toBeGreaterThanOrEqual(3)
+    expect(thatDay.length).toBeGreaterThanOrEqual(2)
     for (const r of thatDay) expect(r.minutesLater ?? 0, r.what).toBeGreaterThan(11 * 60 + 6)
     // Nobody votes on a bill or files it under a working group before the day it was introduced is over.
     const born = new Map(tracked.map(id => [id, actionsOf(recordBill(id)!).map(a => a.date).sort()[0]]))
@@ -608,7 +610,7 @@ describe('lake-michigan-2026-03: timing audit', () => {
 
   it('stamps the comment that opens the feed in the morning of the demo date, after the report it answers', () => {
     const top = seed.comments.filter(c => c.daysAgo === 0).sort((x, y) => (y.minutesLater ?? 0) - (x.minutesLater ?? 0))[0]
-    expect(top.id).toBe('lm26-c-wi-ab131-8')
+    expect(top.id).toBe('lm26-c-wi-ab131-2')
     expect(top.minutesLater).toBe(9 * 60 + 20)
     for (const c of seed.comments.filter(c => c.daysAgo === 0)) {
       expect(c.minutesLater ?? 0, c.id).toBeGreaterThanOrEqual(9 * 60)

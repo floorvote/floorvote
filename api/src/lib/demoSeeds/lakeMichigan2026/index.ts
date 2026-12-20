@@ -80,7 +80,7 @@ const LM26_TOUR: DemoTourStop[] = [
     hoverNote: 'Hover your mouse over a claim in the summary and you can see that passage of the bill text exactly.',
   },
   {
-    anchor: 'bill-comment-mention', path: TOUR_BILL_PATH,
+    anchor: 'bill-discussion', path: TOUR_BILL_PATH,
     heading: 'A dedicated area for your team to discuss specific bills.',
     body: "Comment with your thoughts on a bill. @-mention a colleague, and they'll get notified. You can vote on the position you think the team should take; admins can set the position and priority level.",
   },

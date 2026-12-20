@@ -204,7 +204,7 @@ describe('BillDetail org noun labels', () => {
     makeMockApiFetch()
     render(<MemoryRouter><BillDetail /></MemoryRouter>)
     await screen.findByText('Association position')
-    const anchor = (name: string) => document.querySelectorAll(`[data-tour="${name}"]`)
+    const anchor = (name: string) => document.querySelectorAll(`[data-tour~="${name}"]`)
     expect(anchor('bill-position')).toHaveLength(1)
     expect(anchor('bill-position')[0]).toHaveTextContent('Association position')
     expect(anchor('bill-comments')).toHaveLength(1)
@@ -212,30 +212,41 @@ describe('BillDetail org noun labels', () => {
     expect(anchor('bill-summary')).toHaveLength(1)
   })
 
-  // The demo tour's third stop (#1284) points at one comment: the first with an @-mention.
-  describe('the demo tour\'s mention anchor', () => {
-    const comment = (id: string, content: string) => ({ id, userId: 'u2', userName: 'Bo', userTitle: null, content, createdAt: '2026-10-11 12:00:00', reactions: [] })
-    const MENTION = '<p><span data-type="mention" data-id="user:u9" data-label="Cy">@Cy</span> take a look</p>'
-
-    it('is on the first comment whose body has a mention, and only that one', async () => {
-      makeMockApiFetch({ comments: [comment('c1', '<p>plain</p>'), comment('c2', MENTION), comment('c3', MENTION.replace('take a look', 'second'))] })
+  // The demo tour's third stop (#1284) spotlights the whole discussion area: the comments, the position,
+  // the member votes, and the personal note. Four elements share the anchor, so the tour can take their union.
+  describe('the demo tour\'s discussion anchor', () => {
+    it('is on the comments card, the position card, the member votes, and the note, and nowhere else', async () => {
+      makeMockApiFetch()
       render(<MemoryRouter><BillDetail /></MemoryRouter>)
       await screen.findByText('Association position')
-      const anchors = document.querySelectorAll('[data-tour="bill-comment-mention"]')
-      expect(anchors).toHaveLength(1)
-      expect(anchors[0]).toHaveAttribute('id', 'comment-c2')
-      expect(anchors[0]).toHaveTextContent('take a look')
-      expect(anchors[0]).not.toHaveTextContent('second')
-      // The card around it still has its own anchor, the stop's fallback.
-      expect(document.querySelector('[data-tour="bill-comments"]')).toContainElement(anchors[0] as HTMLElement)
+      const parts = [...document.querySelectorAll('[data-tour~="bill-discussion"]')]
+      expect(parts).toHaveLength(4)
+      expect(parts.some(el => el.id === 'section-comments')).toBe(true)
+      expect(parts.some(el => el.id === 'section-note')).toBe(true)
+      expect(parts.some(el => el.textContent?.includes('Association position'))).toBe(true)
+      expect(parts.some(el => el.matches('[data-tour~="bill-position"]'))).toBe(true)
+      expect(parts.some(el => el.matches('[data-tour~="bill-comments"]'))).toBe(true)
+      // The member votes (the bars' own card) are one of the four.
+      const votes = parts.filter(el => !el.id && !el.matches('[data-tour~="bill-position"], [data-tour~="bill-comments"]'))
+      expect(votes).toHaveLength(1)
+      expect(votes[0].textContent).toMatch(/support|vote/i)
     })
 
-    it('is nowhere when no comment has a mention, leaving the comments card as the stop\'s fallback', async () => {
-      makeMockApiFetch({ comments: [comment('c1', '<p>plain</p>')] })
+    it('leaves the custom fields card out of the spotlight', async () => {
+      makeMockApiFetch()
       render(<MemoryRouter><BillDetail /></MemoryRouter>)
       await screen.findByText('Association position')
-      expect(document.querySelectorAll('[data-tour="bill-comment-mention"]')).toHaveLength(0)
-      expect(document.querySelectorAll('[data-tour="bill-comments"]')).toHaveLength(1)
+      for (const el of document.querySelectorAll('[data-tour~="bill-discussion"]')) {
+        expect(el.textContent ?? '').not.toMatch(/custom fields/i)
+      }
+    })
+
+    it('no longer marks a single comment as an anchor', async () => {
+      const MENTION = '<p><span data-type="mention" data-id="user:u9" data-label="Cy">@Cy</span> take a look</p>'
+      makeMockApiFetch({ comments: [{ id: 'c2', userId: 'u2', userName: 'Bo', userTitle: null, content: MENTION, createdAt: '2026-10-11 12:00:00', reactions: [] }] })
+      render(<MemoryRouter><BillDetail /></MemoryRouter>)
+      await screen.findByText('Association position')
+      expect(document.querySelector('#comment-c2')).not.toHaveAttribute('data-tour')
     })
   })
 

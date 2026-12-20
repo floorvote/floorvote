@@ -5,10 +5,11 @@
 
 /**
  * The things a tour stop can point at. Each is a `data-tour` attribute on a component of the app,
- * so a seed names a place and never a CSS selector. A new anchor is a new value here and a
+ * so a seed names a place and never a CSS selector. Several elements may carry one anchor (the tour
+ * spotlights their union): the attribute then holds a space-separated list of names. A new anchor is a new value here and a
  * `data-tour` attribute on the component.
  */
-export const TOUR_ANCHORS = ['feed-card', 'bill-summary', 'bill-position', 'bill-comments', 'bill-comment-mention', 'bills-list', 'calendar'] as const
+export const TOUR_ANCHORS = ['feed-card', 'bill-summary', 'bill-position', 'bill-comments', 'bill-discussion', 'bills-list', 'calendar'] as const
 export type TourAnchor = (typeof TOUR_ANCHORS)[number]
 
 export type DemoTourStop = {
@@ -29,9 +30,3 @@ export type DemoWelcomeFacts = {
   /** Said after the organization's name in the welcome's first line ("a coalition that tracks ..."), with no closing period. */
   orgDescription?: string
 }
-
-/**
- * An anchor that may not be on the page (the first comment with an @-mention, when no comment has
- * one) and the anchor a stop falls back to, so the stop still points at the comments.
- */
-export const TOUR_ANCHOR_FALLBACK: Partial<Record<TourAnchor, TourAnchor>> = { 'bill-comment-mention': 'bill-comments' }
