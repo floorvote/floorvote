@@ -168,14 +168,14 @@ export const lis: Provider<'LIS_API_KEY'> = {
     const pdfs = new Map<number, string>()
     const versions = apiKey ? rec.texts ?? [] : []
     const storedLinks = new Map((stored ?? []).flatMap(t => t.stateLink ? [[t.docId, t.stateLink] as const] : []))
-    const docIds = storedLinks.size > 0 ? await ctx.knownIds('doc', versions.map(([textId]) => lisTextDocKey(textId))) : new Map<string, number>()
+    const docIds = storedLinks.size > 0 ? await ctx.knownIds('doc', versions.map(([textId]) => lisTextDocKey(code, textId))) : new Map<string, number>()
     for (const [textId] of versions) {
-      const docId = docIds.get(lisTextDocKey(textId))
+      const docId = docIds.get(lisTextDocKey(code, textId))
       const link = (docId === undefined ? undefined : storedLinks.get(docId))
         ?? await getLisTextPdf(textId, apiKey!, () => ctx.logCall('lis:getlegislationtextbyidasync', { legislationTextID: textId }))
       if (link) pdfs.set(textId, link)
     }
-    const docs = await ctx.ids('doc', [...rec.fiscal.map(f => f[1]), ...[...pdfs.keys()].map(lisTextDocKey)])
+    const docs = await ctx.ids('doc', [...rec.fiscal.map(f => f[1]), ...[...pdfs.keys()].map(textId => lisTextDocKey(code, textId))])
     const committees = await ctx.ids('committee', lisCommitteeKeys(rec))
     // The earlier session's copy of a carried-over bill, if central holds it:
     // never minted here, so a session central never synced links nothing.

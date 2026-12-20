@@ -127,9 +127,16 @@ export function lisTextHash(sessionCode: string, code: string, textId: number): 
   return sha256Hex(`lis-text:${sessionCode}:${code.trim()}:${textId}`)
 }
 
-/** The key a text version has in central's id table (kind 'doc', beside the fiscal impact statements' URLs). */
-export function lisTextDocKey(textId: number): string {
-  return `text:${textId}`
+/**
+ * The key a text version has in central's id table (kind 'doc', beside the
+ * fiscal impact statements' URLs). The session is part of it because a bill
+ * continued to the next session is a new central bill there, and the LIS lists
+ * its earlier versions under both sessions with the same text ids. Central lets
+ * one bill hold a doc id, so a key on the text id alone left whichever copy was
+ * ingested second with no texts. Migration 0056 moved the keys minted before.
+ */
+export function lisTextDocKey(sessionCode: string, textId: number): string {
+  return `text:${sessionCode}:${textId}`
 }
 
 export interface LisMember { id: string; name: string; chamber: 'H' | 'S' }
@@ -794,7 +801,7 @@ export async function buildLisBill(
     const link = pdfs.get(textId)
     if (!link) continue
     texts.push({
-      doc_id: ids.doc(lisTextDocKey(textId)), date, type: version, type_id: TEXT_TYPE_IDS[version] ?? 1,
+      doc_id: ids.doc(lisTextDocKey(sessionCode, textId)), date, type: version, type_id: TEXT_TYPE_IDS[version] ?? 1,
       mime: 'application/pdf', mime_id: 2, url: '', state_link: link,
       text_size: 0, text_hash: await lisTextHash(sessionCode, code, textId),
       alt_bill_text: 0, alt_mime: '', alt_mime_id: 0, alt_state_link: '', alt_text_size: 0, alt_text_hash: '',
