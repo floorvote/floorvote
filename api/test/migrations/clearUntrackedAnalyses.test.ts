@@ -45,6 +45,10 @@ describe('migration 0136: analyses left on bills an instance never tracked', () 
       bill('e_vote', null), bill('e_pos', null), bill('e_com', null), bill('e_note', null),
       // Engagement that does not count: a deleted comment and an empty note.
       bill('n_com', null), bill('n_note', null),
+      // Prioritized: kept like an engaged bill.
+      bill('prio', null, null, 'high'),
+      // Holds only a permanent skip: counts as analyzed, so it is cleared.
+      env.DB.prepare(`INSERT INTO bills (id, bill_number, title, state, status, session, ai_skip_reason) VALUES ('skip', 'SKIP', 't', 'NJ', 'Introduced', 's', 'too_long')`),
       // Unanalyzed and untracked: nothing to clear.
       env.DB.prepare(`INSERT INTO bills (id, bill_number, title, state, status, session) VALUES ('bare', 'BARE', 't', 'NJ', 'Introduced', 's')`),
     ])
@@ -68,6 +72,17 @@ describe('migration 0136: analyses left on bills an instance never tracked', () 
     const after = await rows()
     for (const id of ['e_vote', 'e_pos', 'e_com', 'e_note']) expect(after[id]).toEqual(before[id])
     expect([after.n_com, after.n_note]).toMatchObject([CLEARED, CLEARED])
+  })
+
+  it('leaves a prioritized bill alone', async () => {
+    const before = (await rows()).prio
+    await applyMigrations()
+    expect((await rows()).prio).toEqual(before)
+  })
+
+  it('clears a bill that holds only a permanent skip', async () => {
+    await applyMigrations()
+    expect((await rows()).skip).toMatchObject({ ai_skip_reason: null })
   })
 
   it('clears the summary, score, tags, claim sources, and AI status of an untracked, ungrouped bill', async () => {

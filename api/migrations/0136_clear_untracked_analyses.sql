@@ -6,9 +6,9 @@
 -- bills_group_tags triggers, which fire on the tags, ai_processed_at, and tenant_summary
 -- changes below. Group subjects read the group's lead bill and need no change.
 --
--- A bill is cleared when it has no match type, has an analysis (ai_processed_at,
--- relevance_score, or tenant_summary), and has no tracked bill in its companion group, so a
--- pulled companion of a tracked bill keeps its analysis. A bill with engagement (a vote, an
+-- A bill is cleared when it has no match type, has an analysis or a permanent skip
+-- (ai_processed_at, tenant_summary, or ai_skip_reason, as settleUntrackedCompanions reads it), and has no tracked bill in its companion group, so a
+-- pulled companion of a tracked bill keeps its analysis. A bill with a priority, or with engagement (a vote, an
 -- official position, a comment not deleted, or a note with text, as engagementCondition in
 -- lib/staleKeywordMatch.ts reads it) is left as it is: a migration cannot tell central about a
 -- match type change, so it neither promotes nor clears one, and an admin decides. Keyword and
@@ -33,8 +33,9 @@ UPDATE bills SET
   ai_error = NULL,
   ai_heal_attempts = 0
 WHERE match_type IS NULL
-  AND (ai_processed_at IS NOT NULL OR relevance_score IS NOT NULL OR tenant_summary IS NOT NULL)
+  AND (ai_processed_at IS NOT NULL OR tenant_summary IS NOT NULL OR ai_skip_reason IS NOT NULL)
   AND NOT (group_key IS NOT NULL AND EXISTS (SELECT 1 FROM bills g WHERE g.group_key = bills.group_key AND g.match_type IS NOT NULL))
+  AND priority IS NULL
   AND NOT EXISTS (SELECT 1 FROM member_votes v WHERE v.bill_id = bills.id)
   AND NOT EXISTS (SELECT 1 FROM official_positions o WHERE o.bill_id = bills.id)
   AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.bill_id = bills.id AND c.deleted_at IS NULL)
