@@ -68,7 +68,7 @@ async function renderSidebar(bills: PriorityBill[]) {
   const result = render(
     <MemoryRouter initialEntries={['/bills']}>
       <AuthProvider><ConfigProvider><SidebarRefreshProvider><NotificationsProvider><FeedUnreadProvider>
-        <Sidebar isOpen={false} onClose={() => {}} />
+        <Sidebar onOpen={() => {}} isOpen={false} onClose={() => {}} />
       </FeedUnreadProvider></NotificationsProvider></SidebarRefreshProvider></ConfigProvider></AuthProvider>
     </MemoryRouter>,
   )

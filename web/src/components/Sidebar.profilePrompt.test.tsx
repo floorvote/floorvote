@@ -57,7 +57,7 @@ function renderSidebar() {
           <SidebarRefreshProvider>
             <NotificationsProvider>
               <FeedUnreadProvider>
-                <Sidebar isOpen={false} onClose={() => {}} />
+                <Sidebar onOpen={() => {}} isOpen={false} onClose={() => {}} />
                 <Routes><Route path="*" element={<Where />} /></Routes>
               </FeedUnreadProvider>
             </NotificationsProvider>

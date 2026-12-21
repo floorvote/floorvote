@@ -6,7 +6,7 @@ export interface SidebarProps {
   isOpen: boolean
   onClose: () => void
   /** Opens the mobile drawer from its edge tab (which also closes it, via onClose). */
-  onOpen?: () => void
+  onOpen: () => void
   /** Forwarded to the drawer wrapper around the `<aside>` and its edge tab — lets
       AppLayout focus-trap the mobile drawer with the tab inside the trap. */
   containerRef?: RefObject<HTMLElement | null>

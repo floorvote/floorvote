@@ -139,6 +139,16 @@ describe('Sidebar mobile drawer edge tab', () => {
     expect(aside.contains(tab)).toBe(false)
   })
 
+  // Closed, the off-screen <aside> is still in the tab order and the
+  // accessibility tree, so the toggle must come before it: otherwise keyboard
+  // and screen-reader users reach "Open menu" only after every sidebar link.
+  it('the tab comes before the <aside> in document order', async () => {
+    const { container } = renderSidebar({ isOpen: false })
+    const tab = await screen.findByRole('button', { name: 'Open menu' })
+    const aside = container.querySelector('aside.sidebar')!
+    expect(tab.compareDocumentPosition(aside) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   // The sidebar's 1px light right border used to run down beside the navy
   // brand strip too: a pale seam on desktop, and on mobile a line between the
   // strip and the edge tab. The strip now paints over the border.

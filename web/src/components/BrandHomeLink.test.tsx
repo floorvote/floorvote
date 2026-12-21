@@ -59,7 +59,7 @@ function renderSidebar(onClose: () => void, initialPath = '/bills') {
           <SidebarRefreshProvider>
             <NotificationsProvider>
               <FeedUnreadProvider>
-                <Sidebar isOpen onClose={onClose} />
+                <Sidebar onOpen={() => {}} isOpen onClose={onClose} />
               </FeedUnreadProvider>
             </NotificationsProvider>
           </SidebarRefreshProvider>

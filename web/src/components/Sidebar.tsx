@@ -341,6 +341,28 @@ export function Sidebar({ isOpen, onClose, onOpen, containerRef }: SidebarProps)
       ref={containerRef as React.RefObject<HTMLDivElement | null> | undefined}
       className={`sidebar-drawer${isOpen ? ' drawer-open' : ''}`}
     >
+    {/* Mobile only (display: none on desktop, in mobile.css). Closed, the
+        drawer is off-screen and this tab sits over the top bar's left slot as
+        the hamburger; open, it slides out on the drawer's edge as the close
+        button, well clear of the notifications bell. It comes before the
+        <aside> in the DOM so it is first in the tab order: closed, the
+        off-screen sidebar's links are still focusable. */}
+    <button
+      type="button"
+      className="sidebar-drawer-tab"
+      onClick={isOpen ? onClose : onOpen}
+      aria-label={isOpen ? 'Close menu' : 'Open menu'}
+      aria-expanded={isOpen}
+      aria-controls={SIDEBAR_ID}
+    >
+      {isOpen ? <CloseIcon /> : (
+        <>
+          <span className="sidebar-drawer-tab-bar" />
+          <span className="sidebar-drawer-tab-bar" />
+          <span className="sidebar-drawer-tab-bar" />
+        </>
+      )}
+    </button>
     <aside
       id={SIDEBAR_ID}
       className="sidebar"
@@ -1018,26 +1040,6 @@ export function Sidebar({ isOpen, onClose, onOpen, containerRef }: SidebarProps)
       {/* Operator branding + data attribution (pinned) */}
       <OperatorBranding />
     </aside>
-    {/* Mobile only (display: none on desktop, in mobile.css). Closed, the
-        drawer is off-screen and this tab sits over the top bar's left slot as
-        the hamburger; open, it slides out on the drawer's edge as the close
-        button, well clear of the notifications bell. */}
-    <button
-      type="button"
-      className="sidebar-drawer-tab"
-      onClick={isOpen ? onClose : onOpen}
-      aria-label={isOpen ? 'Close menu' : 'Open menu'}
-      aria-expanded={isOpen}
-      aria-controls={SIDEBAR_ID}
-    >
-      {isOpen ? <CloseIcon /> : (
-        <>
-          <span className="sidebar-drawer-tab-bar" />
-          <span className="sidebar-drawer-tab-bar" />
-          <span className="sidebar-drawer-tab-bar" />
-        </>
-      )}
-    </button>
     </div>
   )
 }

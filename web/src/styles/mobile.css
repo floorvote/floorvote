@@ -542,7 +542,9 @@ body.nav-pending * { cursor: wait !important; }
     top: 0;
     left: 0;
     bottom: 0;
-    width: 280px;
+    /* Leave room for the 56px tab beside the open drawer on screens narrower
+       than 336px, so the close button is never pushed off-screen. */
+    width: min(280px, calc(100vw - 56px));
     z-index: 200;
     transform: translateX(-100%);
     transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
@@ -557,7 +559,7 @@ body.nav-pending * { cursor: wait !important; }
   /* The <aside> fills the drawer and scrolls inside it. No right border: the
      drawer's shadow over the dim overlay marks its edge. */
   .sidebar {
-    width: 280px !important;
+    width: 100% !important;
     height: 100% !important;
     overflow-y: auto;
     border-right: none !important;
@@ -589,6 +591,12 @@ body.nav-pending * { cursor: wait !important; }
 
   .sidebar-drawer.drawer-open .sidebar-drawer-tab {
     box-shadow: 3px 2px 8px rgba(0, 0, 0, 0.25);
+  }
+
+  /* Repeated here because the slide transition above is declared after the
+     global reduce-motion block, so that block alone never turned it off. */
+  @media (prefers-reduced-motion: reduce) {
+    .sidebar-drawer { transition: none; }
   }
 
   .sidebar-drawer-tab-bar {
