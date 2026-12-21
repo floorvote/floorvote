@@ -23,7 +23,13 @@ export const STAGE_HEADING_HINT = 'All statuses in this stage.'
 const MENU_ITEM = 'input[type="radio"], input[type="checkbox"]'
 const isChosen = (el: HTMLElement) => (el as HTMLInputElement).checked === true
 
-export function sortDescription(col: SortColumn, posLabel: string, relLabel: string): ReactNode {
+/** The Session label's hover text in the default order. Drafts sort as current, so it says so where there are any. */
+export function sessionSortHint(hasDrafts: boolean): string {
+  const hint = 'Bills from active legislative sessions are listed first.'
+  return hasDrafts ? `${hint} Draft bills are listed with them.` : hint
+}
+
+export function sortDescription(col: SortColumn, posLabel: string, relLabel: string, hasDrafts = false): ReactNode {
   // The Year column and the session tier share one slot in the API hierarchy.
   const HIERARCHY_LABELS: Array<{ key: string; label: string }> = [
     { key: 'year',       label: 'Year' },
@@ -59,7 +65,7 @@ export function sortDescription(col: SortColumn, posLabel: string, relLabel: str
       {ordered.map((item, i) => {
         const isActive = col !== 'default' && item.key === activeKey
         const label = item.key === 'year' && !isActive
-          ? <HoverTooltip describe text="Current sessions first across all jurisdictions. Previous sessions follow, newest first within each jurisdiction.">Session</HoverTooltip>
+          ? <HoverTooltip describe text={sessionSortHint(hasDrafts)}>Session</HoverTooltip>
           : item.label
         return (
           <React.Fragment key={item.key}>
