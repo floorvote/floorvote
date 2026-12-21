@@ -122,6 +122,21 @@ describe('AgendaView scroll-to-today', () => {
       expect(scrollSpy).toHaveBeenLastCalledWith({ top: 1000 - 107 - SCROLL_MARGIN })
     })
 
+    it('re-lands today SCROLL_MARGIN below it when the calendar stop begins with the agenda already on screen', () => {
+      const { rerender } = render(inDemo(null))
+      expect(scrollSpy).toHaveBeenLastCalledWith({ top: 1000 - 107 - 12 })
+      rerender(inDemo('calendar'))
+      expect(scrollSpy).toHaveBeenLastCalledWith({ top: 1000 - 107 - SCROLL_MARGIN })
+    })
+
+    it('leaves the page alone when the calendar stop begins after the visitor has scrolled', () => {
+      const { rerender, container } = render(inDemo(null))
+      fireEvent.wheel(container.querySelector('main')!)
+      const calls = scrollSpy.mock.calls.length
+      rerender(inDemo('calendar'))
+      expect(scrollSpy.mock.calls.length).toBe(calls)
+    })
+
     it('goes back to 12px for the next pin once the calendar stop is over, without moving the page itself', () => {
       const { rerender } = render(inDemo('calendar'))
       const calls = scrollSpy.mock.calls.length
