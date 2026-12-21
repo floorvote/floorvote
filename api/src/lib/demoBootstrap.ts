@@ -1,4 +1,4 @@
-import { datedDemo } from './demoClock'
+import { datedDemo, datedDemoGuide } from './demoClock'
 import { readAssociationName } from './associationName'
 import { getDb } from '../db/client'
 import type { Env } from '../types'
@@ -13,7 +13,7 @@ import { errorText } from '../../../shared/errorText'
  * Meta tags, not an inline script: the page's CSP is script-src 'self'.
  * Every other instance, and an undated demo, gets the HTML untouched.
  */
-export const DEMO_META = { date: 'fv-demo-date', offsetDays: 'fv-demo-offset-days', org: 'fv-demo-org' } as const
+export const DEMO_META = { date: 'fv-demo-date', offsetDays: 'fv-demo-offset-days', org: 'fv-demo-org', guide: 'fv-demo-guide' } as const
 
 export async function withDemoBootstrap(res: Response, env: Env): Promise<Response> {
   const dated = datedDemo(env)
@@ -26,8 +26,11 @@ export async function withDemoBootstrap(res: Response, env: Env): Promise<Respon
     console.error('[demo-bootstrap] organization name unreadable; page served without the tags', errorText(err), err)
     return res
   }
+  const guide = datedDemoGuide(env)
   const tag = (name: string, content: string) => `<meta name="${name}" content="${escapeAttr(content)}">`
   const tags = tag(DEMO_META.date, dated.date) + tag(DEMO_META.offsetDays, String(dated.offsetDays)) + tag(DEMO_META.org, org)
+    // The welcome line and the tour stops, as JSON (#1284), so the welcome is whole in the first paint.
+    + (guide.welcome || guide.tour ? tag(DEMO_META.guide, JSON.stringify(guide)) : '')
   return new HTMLRewriter()
     .on('head', { element(head) { head.append(tags, { html: true }) } })
     .transform(res)

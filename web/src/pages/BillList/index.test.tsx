@@ -2679,3 +2679,21 @@ describe('BillList scrolls to the top when the list changes', { timeout: 20000 }
     expect(mainEl().scrollTop).toBe(ROW * 7 - 30)
   })
 })
+
+// The demo tour's Bills page stop (#1284) points at the list of bills.
+describe('BillList demo tour anchor', () => {
+  it('marks the search, sort, and filter bar and the bill rows\' container, at most its first two rows', async () => {
+    render(<BillList />, { wrapper: Wrapper })
+    await screen.findByText('Early Voting Centers')
+    const anchors = document.querySelectorAll('[data-tour~="bills-list"]')
+    expect(anchors).toHaveLength(2)
+    expect(anchors[0].querySelector('input[placeholder="Search…"]')).not.toBeNull()
+    expect(anchors[0]).not.toHaveAttribute('data-tour-fit')
+    expect(anchors[1]).toHaveTextContent('Early Voting Centers')
+    // The rows run far past the screen: the tour spotlights the first two at most, each marked as a row.
+    expect(anchors[1].getAttribute('data-tour-fit')).toBe('2')
+    const rows = anchors[1].querySelectorAll('[data-tour-row]')
+    expect(rows.length).toBeGreaterThan(0)
+    expect(rows[0]).toHaveTextContent('Early Voting Centers')
+  })
+})

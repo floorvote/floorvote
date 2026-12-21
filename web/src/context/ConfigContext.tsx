@@ -19,6 +19,8 @@ export interface OperatorConfig {
   sourceUrl?: string
 }
 
+import type { DemoTourStop, DemoWelcomeFacts } from '../../../shared/demoGuide'
+
 export interface AppConfig {
   associationName?: string
   states: string[]
@@ -34,6 +36,10 @@ export interface AppConfig {
   demoDate?: string
   /** Whole days from the demo date to today. Present with `demoDate`, and the web's relative times measure from the real clock minus it (lib/time.ts). */
   demoOffsetDays?: number
+  /** What a dated demo's welcome adds about its organization (#1284). Absent when the seed has none. Read through lib/demoGuide.ts, which validates it. */
+  demoWelcome?: DemoWelcomeFacts
+  /** The stops of a dated demo's tour (#1284). Absent when the seed has none, so the welcome offers no tour. */
+  demoTour?: DemoTourStop[]
   operator?: OperatorConfig
   /**
    * The providers the covered states' data comes from, each with the credit it

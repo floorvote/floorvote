@@ -37,6 +37,16 @@ describe('demo HTML bootstrap meta', () => {
     expect(res.headers.get('cache-control')).toBe('no-store, no-cache')
   })
 
+  it('carries the welcome line and tour stops as one JSON tag, so the welcome needs no /config either (#1284)', async () => {
+    const res = await appFetch('http://x/bills', {}, withAssets(DATED))
+    const body = await res.text()
+    const seed = DEMO_SEEDS['lake-michigan-2026-03']
+    const m = body.match(/<meta name="fv-demo-guide" content="([^"]*)">/)
+    expect(m).not.toBeNull()
+    const json = m![1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&')
+    expect(JSON.parse(json)).toEqual({ welcome: seed.welcome, tour: seed.tour })
+  })
+
   it.each([
     ['a non-demo instance', {}],
     ['an undated demo', { DEMO_MODE: 'true', DEMO_SEED: 'lake-michigan' }],

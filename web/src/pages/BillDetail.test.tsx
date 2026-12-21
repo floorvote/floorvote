@@ -199,6 +199,57 @@ afterEach(() => {
 describe('BillDetail org noun labels', () => {
   beforeEach(() => vi.restoreAllMocks())
 
+  // The demo tour's stops on the bill page (#1284).
+  it('marks its summary, position, and comments as demo tour anchors', async () => {
+    makeMockApiFetch()
+    render(<MemoryRouter><BillDetail /></MemoryRouter>)
+    await screen.findByText('Association position')
+    const anchor = (name: string) => document.querySelectorAll(`[data-tour~="${name}"]`)
+    expect(anchor('bill-position')).toHaveLength(1)
+    expect(anchor('bill-position')[0]).toHaveTextContent('Association position')
+    expect(anchor('bill-comments')).toHaveLength(1)
+    expect(anchor('bill-comments')[0]).toHaveTextContent('Comments')
+    expect(anchor('bill-summary')).toHaveLength(1)
+  })
+
+  // The demo tour's third stop (#1284) spotlights the whole discussion area: the comments, the position,
+  // the member votes, and the personal note. Four elements share the anchor, so the tour can take their union.
+  describe('the demo tour\'s discussion anchor', () => {
+    it('is on the comments card, the position card, the member votes, and the note, and nowhere else', async () => {
+      makeMockApiFetch()
+      render(<MemoryRouter><BillDetail /></MemoryRouter>)
+      await screen.findByText('Association position')
+      const parts = [...document.querySelectorAll('[data-tour~="bill-discussion"]')]
+      expect(parts).toHaveLength(4)
+      expect(parts.some(el => el.id === 'section-comments')).toBe(true)
+      expect(parts.some(el => el.id === 'section-note')).toBe(true)
+      expect(parts.some(el => el.textContent?.includes('Association position'))).toBe(true)
+      expect(parts.some(el => el.matches('[data-tour~="bill-position"]'))).toBe(true)
+      expect(parts.some(el => el.matches('[data-tour~="bill-comments"]'))).toBe(true)
+      // The member votes (the bars' own card) are one of the four.
+      const votes = parts.filter(el => !el.id && !el.matches('[data-tour~="bill-position"], [data-tour~="bill-comments"]'))
+      expect(votes).toHaveLength(1)
+      expect(votes[0].textContent).toMatch(/support|vote/i)
+    })
+
+    it('leaves the custom fields card out of the spotlight', async () => {
+      makeMockApiFetch()
+      render(<MemoryRouter><BillDetail /></MemoryRouter>)
+      await screen.findByText('Association position')
+      for (const el of document.querySelectorAll('[data-tour~="bill-discussion"]')) {
+        expect(el.textContent ?? '').not.toMatch(/custom fields/i)
+      }
+    })
+
+    it('no longer marks a single comment as an anchor', async () => {
+      const MENTION = '<p><span data-type="mention" data-id="user:u9" data-label="Cy">@Cy</span> take a look</p>'
+      makeMockApiFetch({ comments: [{ id: 'c2', userId: 'u2', userName: 'Bo', userTitle: null, content: MENTION, createdAt: '2026-10-11 12:00:00', reactions: [] }] })
+      render(<MemoryRouter><BillDetail /></MemoryRouter>)
+      await screen.findByText('Association position')
+      expect(document.querySelector('#comment-c2')).not.toHaveAttribute('data-tour')
+    })
+  })
+
   it('renders the position section header using orgPositionLabel', async () => {
     makeMockApiFetch()
     render(<MemoryRouter><BillDetail /></MemoryRouter>)

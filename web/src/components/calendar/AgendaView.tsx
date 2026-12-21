@@ -153,10 +153,12 @@ export function AgendaView({ events, isAdmin, onEdit, onDelete, onRestore, loade
 
   return (
     <div ref={rootRef}>
+      {/* The demo tour's calendar stop (#1284) spotlights today's and later days and the footer: what the
+          agenda scrolls to on its own, so the tour's scroll and its own agree. Not past days, not the spacer. */}
       {groups.map(g => {
         const isToday = g.date === today
         return (
-          <div key={g.date} id={`agenda-date-${g.date}`} ref={isToday ? todayRef : undefined} style={{ marginBottom: 8, scrollMarginTop: headerHeight + TOP_GAP }}>
+          <div key={g.date} id={`agenda-date-${g.date}`} ref={isToday ? todayRef : undefined} data-tour={g.date >= today ? 'calendar' : undefined} style={{ marginBottom: 8, scrollMarginTop: headerHeight + TOP_GAP }}>
             <DateDivider label={isToday ? formatTodayHeader(g.date) : formatDateHeader(g.date)} isToday={isToday} stickyTop={headerHeight} />
             {g.items.length === 0
               ? <div style={{ fontSize: fontSize.xs, color: color.textMuted }}>No events.</div>
@@ -179,10 +181,10 @@ export function AgendaView({ events, isAdmin, onEdit, onDelete, onRestore, loade
           </div>
         )
       })}
-      <div ref={footerRef} style={{ textAlign: 'center', fontSize: fontSize.xs, color: color.textMuted, padding: '8px 0' }}>
+      <div ref={footerRef} data-tour="calendar" style={{ textAlign: 'center', fontSize: fontSize.xs, color: color.textMuted, padding: '8px 0' }}>
         {agendaFooterLabel(sorted, today)}
       </div>
-      <div ref={spacerRef} aria-hidden="true" />
+      <div ref={spacerRef} data-testid="agenda-spacer" aria-hidden="true" />
     </div>
   )
 }

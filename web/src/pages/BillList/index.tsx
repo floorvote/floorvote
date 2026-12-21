@@ -964,7 +964,8 @@ export function BillList() {
   return (
     <>
       {/* Full-width sticky block: filter controls + column headers */}
-      <div className="bill-list-sticky-header" style={{ position: 'sticky', top: 0, zIndex: 10, background: color.surfaceMuted }}>
+      {/* The demo tour's Bills stop (#1284) spotlights this bar (search, sort, filters) with the rows below it. */}
+      <div className="bill-list-sticky-header" data-tour="bills-list" style={{ position: 'sticky', top: 0, zIndex: 10, background: color.surfaceMuted }}>
       <div style={{ maxWidth: 1100, margin: '0 auto', padding: '16px 24px 0' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 16px', marginBottom: 12 }}>
         <h1 style={{ fontSize: fontSize.xxl, fontWeight: fontWeight.bold, color: color.textPrimary, margin: 0 }}>Bills</h1>
@@ -1478,7 +1479,8 @@ export function BillList() {
           border shrink the query box by 2px, so column breakpoints fired ~2px out of
           sync with the header and the status header could show while its chip hadn't. */}
       <div style={{ maxWidth: 1100, margin: '0 auto', padding: `0 24px ${isSelectionMode ? 100 : 32}px`, containerType: 'inline-size' } as React.CSSProperties}>
-      <div className="bill-list-container" style={{ ...CARD, overflow: 'hidden', borderTop: 'none', borderRadius: '0 0 8px 8px' }}>
+      {/* data-tour-fit: the tour spotlights the first two rows (data-tour-row) at most, with the bar, not the whole list. */}
+      <div className="bill-list-container" data-tour="bills-list" data-tour-fit="2" style={{ ...CARD, overflow: 'hidden', borderTop: 'none', borderRadius: '0 0 8px 8px' }}>
         {sorted.length === 0 && !loading ? (
           <p style={{ color: color.textMuted, fontSize: fontSize.base, padding: '16px' }}>No bills match the current filters.</p>
         ) : (
@@ -1488,6 +1490,7 @@ export function BillList() {
               <div
                 key={sorted[virtualRow.index].id}
                 data-index={virtualRow.index}
+                data-tour-row=""
                 ref={virtualizer.measureElement}
                 style={{ position: 'absolute', top: virtualRow.start, width: '100%' }}
               >

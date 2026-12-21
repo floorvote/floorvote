@@ -44,8 +44,10 @@ function MaterialIcon({ name, color, size = 14, fill = 0 }: {
 // PRIORITY_COLORS and the priority square; layout/markup here is NOT shared, so
 // structural changes (header, rows, spacing) won't reach the digest unless you
 // update digestEmail too.
-export function GroupedBillCard({ group, seenAt = null, currentUserId = null, isAdmin = false, onPriorityChange, onTriageDismiss }: {
+export function GroupedBillCard({ group, seenAt = null, currentUserId = null, isAdmin = false, onPriorityChange, onTriageDismiss, tourAnchor = false }: {
   group: GroupedBillEvents; seenAt?: string | null; currentUserId?: string | null
+  /** The demo tour's feed stop (#1284) spotlights this card: the Feed marks its first card only, since the tour spotlights every element an anchor names. */
+  tourAnchor?: boolean
   /** An admin gets the priority dropdown at the top right, as a Bills list row does; anyone else the read-only badge. */
   isAdmin?: boolean
   /** Called with the priority the dropdown saved (null when cleared), for the card's owner to show it. */
@@ -125,6 +127,9 @@ export function GroupedBillCard({ group, seenAt = null, currentUserId = null, is
   return (
     <div>
       <div
+        data-tour={tourAnchor ? 'feed-card' : undefined}
+        // Where a click on the card goes: the demo tour's cursor clicks it before the tour opens the bill.
+        data-tour-href={billUrl}
         onClick={(e) => goTo(billUrl, e)}
         onAuxClick={(e) => { if (e.button === 1) window.open(billUrl, '_blank') }}
       onMouseEnter={() => setHovered(true)}
@@ -172,7 +177,8 @@ export function GroupedBillCard({ group, seenAt = null, currentUserId = null, is
         </div>
 
         <div style={{ padding: '4px 14px 10px' }}>
-          <div style={{
+          {/* The demo tour's cursor clicks here, where a person would, before the tour opens the bill. */}
+          <div data-tour-click="" style={{
             fontFamily: CARD_STYLE.titleFontFamily,
             fontSize: fontSize.base, fontWeight: fontWeight.bold, color: color.textPrimary,
             lineHeight: 1.35,

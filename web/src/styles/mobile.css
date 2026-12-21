@@ -953,3 +953,12 @@ body.nav-pending * { cursor: wait !important; }
   .comment-header-date { white-space: nowrap; }
   .comment-header-right > button:first-of-type { margin-left: auto; }
 }
+
+/* The demo tour's coach mark (DemoTour) docks to the bottom edge on a phone, like the welcome.
+   The inline padding is the fallback; this keeps its buttons clear of the home indicator. */
+.demo-tour-sheet {
+  padding-bottom: calc(20px + env(safe-area-inset-bottom)) !important;
+  max-height: 60vh;
+  max-height: 60dvh;
+  overflow-y: auto;
+}

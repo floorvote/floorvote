@@ -403,6 +403,8 @@ export function Feed({ preloaded }: { preloaded: FeedResponse | null }) {
   const isRow = (g: GroupedBillEvents) => g.billId === null && g.events[0].type === NO_PRIORITY_UPDATES
   for (const [day, gs] of groupsByDay) groupsByDay.set(day, [...gs.filter((g) => !isRow(g)), ...gs.filter(isRow)])
   const sortedDays = Array.from(groupsByDay.keys()).sort((a, b) => b.localeCompare(a))
+  // The demo tour's feed stop (#1284) spotlights the first bill card on the page, the newest.
+  const firstCardKey = sortedDays.flatMap((d) => groupsByDay.get(d)!).find((g) => g.billId !== null)?.key
 
   return (
     <div style={{ background: color.surfaceMuted, minHeight: '100vh' }}>
@@ -464,6 +466,7 @@ export function Feed({ preloaded }: { preloaded: FeedResponse | null }) {
               <GroupedBillCard
                 key={group.key} group={group} seenAt={seenAtRef.current} currentUserId={user?.id ?? null}
                 isAdmin={isAdmin}
+                tourAnchor={group.key === firstCardKey}
                 onPriorityChange={(billPriority) => showCardChange(group, { billPriority, billNewMatch: false })}
                 onTriageDismiss={() => showCardChange(group, { billNewMatch: false })}
               />

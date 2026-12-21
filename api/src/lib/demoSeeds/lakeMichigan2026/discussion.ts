@@ -55,7 +55,7 @@ const atTeam = (roleId: string): string => {
 /**
  * One bill's thread, oldest first. Each line is who, the day, the minutes into the working
  * day (which order a comment against a field change or a reply, see `on`), and what they
- * wrote. A comment gets its id from its place in the thread: `lm26-c-wi-ab131-4`.
+ * wrote. A comment gets its id from its place in the thread: `lm26-c-wi-ab131-2`.
  */
 type Line = [userId: string, date: string, minutes: number, text: string]
 const thread = (externalId: string, slug: string, lines: Line[]): DemoSeedComment[] =>
@@ -114,15 +114,12 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
   ]),
 
   // WI AB131: the bill that moved most. Hearing, committee vote, 93 to 0, and a Senate committee, in seven weeks.
+  // The thread is two comments on purpose: the demo tour's third stop spotlights the whole discussion area
+  // (the comments, the position, the member votes, and the note), and that fits on one screen only when the
+  // thread is short. The priority, position, and field changes that fill the rest of the history are not comments.
   ...thread(BILL.wiAb131, 'wi-ab131', [
-    [VARSHA, '2026-01-22', 0, 'Public hearing was yesterday in Assembly Environment. Medium while we read the substitute amendment.'],
-    [TREVOR, '2026-01-22', 15, 'I watched the hearing. I will write up notes on the substitute by Monday.'],
-    [TREVOR, '2026-02-18', LATE, 'Out of committee 4 to 2, and a special order of business on the floor tomorrow.'],
-    [SOFIA, '2026-02-19', LATE, 'Passed the Assembly 93 to 0, as Substitute Amendment 2.'],
     [KAREN, '2026-02-19', LATE + 20, '93 to 0. Moving this to High, and I will set our position in the morning.'],
-    [KAREN, '2026-02-20', 0, 'Support, officially. Trevor, please read Substitute Amendment 2 against our rulemaking concerns.'],
-    [TREVOR, '2026-02-27', LATE, 'Referred in the Senate to Natural Resources, Veteran and Military Affairs.'],
-    [SOFIA, '2026-03-06', 20, 'The Senate committee recommended concurrence, 5 to 0. I will take it to the coalition call.'],
+    [SOFIA, '2026-03-06', 20, `${at(KAREN)} the Senate committee recommended concurrence, 5 to 0. I will take it to the coalition call.`],
     // Nobody has reacted to the March 6 committee report yet. Sofia's comment is on the report's own day, stamped
     // 9:20 and saying nothing that depends on the visitor's hour. Joint Finance is not mentioned: the bill was
     // not referred there until March 10.
@@ -277,8 +274,7 @@ export const LM26_REACTIONS: DemoSeedReaction[] = [
   // The signing, and the 93 to 0 vote: the two stacked rows.
   ...reactions('in-sb0006-7', [[KAREN, '🎉'], [JOSH, '🎉'], [MIGUEL, '🎉'], [MARCUS, '🎉'], [VARSHA, '👍']]),
   ...reactions('in-sb0006-8', [[GRACE, '🙏']]),
-  ...reactions('wi-ab131-4', [[TREVOR, '🎉'], [VARSHA, '🎉'], [NINA, '🎉'], [JOSH, '👍']]),
-  ...reactions('wi-ab131-5', [[SOFIA, '👍']]),
+  ...reactions('wi-ab131-1', [[SOFIA, '👍']]),
   ...reactions('mi-sb0771-5', [[KAREN, '👍'], [DEVON, '👍'], [SOFIA, '👍'], [VARSHA, '👍']]),
   ...reactions('mi-sb0771-6', [[JOSH, '❤️']]),
   ...reactions('mi-hb5308-3', [[DEVON, '👍'], [KAREN, '👍']]),

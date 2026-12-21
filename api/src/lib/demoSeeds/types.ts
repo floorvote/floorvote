@@ -1,5 +1,6 @@
 import type { TaxonomyItem } from '../taxonomy'
 import type { Attribution } from '../../../../shared/dataAttribution'
+import type { DemoTourStop, DemoWelcomeFacts } from '../../../../shared/demoGuide'
 
 /**
  * The data half of a demo reset. Everything here is inert description — all
@@ -164,6 +165,10 @@ export type DemoSeed = {
   date?: string
   /** The IANA zone the demo date is read in (default America/Chicago). Only meaningful with `date`. */
   timeZone?: string
+  /** What the demo welcome adds about this seed's organization. Only a dated seed has a welcome, so only meaningful with `date`. */
+  welcome?: DemoWelcomeFacts
+  /** The stops of the demo tour the welcome offers. Omit for a welcome with no tour. Only meaningful with `date`. */
+  tour?: DemoTourStop[]
   /** Rendered with the `Demo — ` prefix applied by the machinery, except on a dated seed (demoAssociationName). */
   associationName: string
   /** Rendered verbatim in the dismissible demo banner (App.tsx's DemoBanner). */
