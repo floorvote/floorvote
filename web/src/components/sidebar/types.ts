@@ -5,7 +5,10 @@ export type User = { name?: string; email?: string; title?: string } | null
 export interface SidebarProps {
   isOpen: boolean
   onClose: () => void
-  /** Forwarded to the root `<aside>` — lets AppLayout focus-trap the mobile drawer. */
+  /** Opens the mobile drawer from its edge tab (which also closes it, via onClose). */
+  onOpen: () => void
+  /** Forwarded to the drawer wrapper around the `<aside>` and its edge tab — lets
+      AppLayout focus-trap the mobile drawer with the tab inside the trap. */
   containerRef?: RefObject<HTMLElement | null>
 }
 

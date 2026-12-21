@@ -51,7 +51,7 @@ function renderSidebar() {
           <SidebarRefreshProvider>
             <NotificationsProvider>
               <FeedUnreadProvider>
-                <Sidebar isOpen={false} onClose={() => {}} />
+                <Sidebar onOpen={() => {}} isOpen={false} onClose={() => {}} />
               </FeedUnreadProvider>
             </NotificationsProvider>
           </SidebarRefreshProvider>

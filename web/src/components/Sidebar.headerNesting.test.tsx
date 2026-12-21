@@ -80,7 +80,7 @@ function renderSidebar(onLocation: (loc: Location) => void = () => {}) {
           <SidebarRefreshProvider>
             <NotificationsProvider>
               <FeedUnreadProvider>
-                <Sidebar isOpen={false} onClose={() => {}} />
+                <Sidebar onOpen={() => {}} isOpen={false} onClose={() => {}} />
                 <LocationCapture onLocation={onLocation} />
               </FeedUnreadProvider>
             </NotificationsProvider>

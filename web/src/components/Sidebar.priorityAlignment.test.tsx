@@ -72,7 +72,7 @@ async function renderSidebar() {
   const result = render(
     <MemoryRouter initialEntries={['/bills']}>
       <AuthProvider><ConfigProvider><SidebarRefreshProvider><NotificationsProvider><FeedUnreadProvider>
-        <Sidebar isOpen={false} onClose={() => {}} />
+        <Sidebar onOpen={() => {}} isOpen={false} onClose={() => {}} />
         <Routes><Route path="*" element={<LocationProbe />} /></Routes>
       </FeedUnreadProvider></NotificationsProvider></SidebarRefreshProvider></ConfigProvider></AuthProvider>
     </MemoryRouter>,

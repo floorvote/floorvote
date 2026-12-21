@@ -59,7 +59,7 @@ function renderSidebar(onClose: () => void, initialPath = '/bills') {
           <SidebarRefreshProvider>
             <NotificationsProvider>
               <FeedUnreadProvider>
-                <Sidebar isOpen onClose={onClose} />
+                <Sidebar onOpen={() => {}} isOpen onClose={onClose} />
               </FeedUnreadProvider>
             </NotificationsProvider>
           </SidebarRefreshProvider>
@@ -73,7 +73,7 @@ describe('mobile top bar lockup', () => {
   it('links to the feed at /', () => {
     render(
       <MemoryRouter>
-        <MobileTopBar onHamburgerClick={() => {}} />
+        <MobileTopBar />
       </MemoryRouter>,
     )
     const link = screen.getByRole('link', { name: /floorvote home/i })
@@ -83,7 +83,7 @@ describe('mobile top bar lockup', () => {
   it('renders the lockup at the larger xxl size, not the old 14px', () => {
     render(
       <MemoryRouter>
-        <MobileTopBar onHamburgerClick={() => {}} />
+        <MobileTopBar />
       </MemoryRouter>,
     )
     const link = screen.getByRole('link', { name: /floorvote home/i })
@@ -94,15 +94,16 @@ describe('mobile top bar lockup', () => {
     expect(lockup.style.fontSize).not.toBe(`${fontSize.base}px`)
   })
 
-  it('keeps the hamburger a separate control, not nested in the link', () => {
-    render(
+  // The menu toggle is the Sidebar's edge tab, which sits over this slot while
+  // the drawer is closed; a second button here would double it up.
+  it('has no menu button of its own, and leaves a slot so the lockup does not shift', () => {
+    const { container } = render(
       <MemoryRouter>
-        <MobileTopBar onHamburgerClick={() => {}} />
+        <MobileTopBar />
       </MemoryRouter>,
     )
-    const link = screen.getByRole('link', { name: /floorvote home/i })
-    const menu = screen.getByRole('button', { name: /open menu/i })
-    expect(link.contains(menu)).toBe(false)
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(container.querySelector('.mobile-topbar-tab-slot')).not.toBeNull()
   })
 })
 
