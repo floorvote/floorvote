@@ -602,6 +602,10 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   const showing = held !== null && spot !== null
   // An anchor with no size leaves nothing to spotlight: no dim, no panels, and the coach mark stays.
   const live = showing && spot.box.width > 0 && spot.box.height > 0
+  // The coach mark shows, and is placed, only for its own stop's spotlight: when a click ends, the next stop's text
+  // is rendered while the spotlight is still the click's (fixed at the link) and the last stop's elements are held,
+  // and for that commit the coach mark would show at the last stop's place, or be placed at the link.
+  const coachOn = showing && held.index === index && spot.host.kind !== 'fixed' && !busy
 
   // The coach mark's height at a width, laid out at that width (its text wraps): an estimate ran short, and a card
   // placed by it sat on the screen's bottom edge.
@@ -618,35 +622,54 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
     const h = s.host.el
     const r = h.getBoundingClientRect()
     const frame = { left: r.left + h.clientLeft, top: r.top + h.clientTop, width: h.clientWidth, height: h.clientHeight }
-    // Beside the spotlight but outside what scrolls it (over the sidebar): fixed, as a docked card is.
+    // Beside the spotlight but not wholly inside what scrolls it (over the sidebar, or a pane left of <main>):
+    // <main> would clip it, so it stays fixed with no arrow, as a docked card does, and does not follow the
+    // spotlight as the page scrolls. A decision (#1284, round 6e), not a fallback to fix.
     if (!inside(card, frame)) return { p, at: null }
     return { p, at: { host: h, left: p.left - frame.left + h.scrollLeft, top: p.top - frame.top + h.scrollTop } }
   }
   const sideOf = (pl: Placed | null): Side | undefined => (pl?.p.kind === 'beside' ? pl.p.side : undefined)
 
-  // Place the coach mark once its stop shows, before paint, and again when the spotlight changes (its size, the
-  // content around it, or the window).
+  // The coach mark is always rendered into one element, its home, which moves between the fixed layer and the
+  // content it is attached to: the coach mark itself never remounts (its Next button and focus stay). The home is
+  // static, so an attached card's `position: absolute` is in <main>'s content, and a fixed card's is the screen's.
+  // It is the tour's own, never counted as the page's content.
+  const [home] = useState(() => {
+    const d = document.createElement('div')
+    d.setAttribute(OWN, '')
+    return d
+  })
   useLayoutEffect(() => {
-    if (!showing || busy) return
+    const where = place?.at?.host ?? layerRef.current
+    if (where && home.parentElement !== where) where.appendChild(home)
+  })
+  useEffect(() => () => home.remove(), [home])
+
+  // Place the coach mark once its stop shows, before paint, and again when the spotlight changes: its size, the
+  // window, or the content around it (the anchor's and <main>'s content ResizeObservers, so a late image or more
+  // of the feed loading re-places it as a resize does). Never while the spotlight is still the click's, fixed at
+  // the link the last stop clicked (see coachOn).
+  useLayoutEffect(() => {
+    if (!coachOn) return
     setPlace(placeNow(sideOf(placeRef.current)))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showing, busy, index, spot, sheet])
+  }, [coachOn, index, spot, sheet])
 
   // A resize places it again even where the spotlight has not changed (a sheet, or no spotlight).
   useEffect(() => {
-    if (!showing || busy) return
+    if (!coachOn) return
     const onResize = () => setPlace(placeNow(sideOf(placeRef.current)))
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showing, busy, index, sheet])
+  }, [coachOn, index, sheet])
 
-  // Focus moves into each coach mark once it is on screen (a hidden element cannot take focus), and again when it
-  // moves between the screen and the page's content (it is a new element there).
+  // Focus moves into each coach mark once it is on screen (a hidden element cannot take focus), and again when its
+  // home moves between the screen and the page's content (moving an element out of the page takes its focus).
   const attachedTo = place?.at?.host ?? null
   useEffect(() => {
-    if (showing && !busy) coachRef.current?.focus({ preventScroll: true })
-  }, [showing, busy, index, attachedTo])
+    if (coachOn) coachRef.current?.focus({ preventScroll: true })
+  }, [coachOn, index, attachedTo])
   // A device that cannot hover (a touch screen) gets the stop's touch note, one that can gets its hover note.
   const noHover = typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches
   const note = noHover ? stop.touchNote : stop.hoverNote
@@ -745,17 +768,16 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
           <div
             ref={coachRef}
             data-testid="demo-tour-coach"
-            {...(place?.at ? { [OWN]: '' } : {})}
             className={sheet ? 'demo-tour-sheet' : undefined}
             role="dialog"
             aria-labelledby={titleId}
             aria-describedby={bodyId}
             tabIndex={-1}
             // Stays mounted between stops so the trap keeps its place, and hidden until its anchor is found.
-            hidden={!showing || busy}
+            hidden={!coachOn}
             style={{
               ...card,
-              display: showing && !busy ? undefined : 'none',
+              display: coachOn ? undefined : 'none',
               // The layer lets pointer events through, and the coach mark would inherit that: its buttons take them back.
               pointerEvents: 'auto',
               background: color.white, color: color.textPrimary, boxShadow: shadow.lg, outline: 'none',
@@ -812,7 +834,7 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   return (
     <>
       {inHost && createPortal(inHost, spot.host.kind === 'scroll' ? spot.host.el : document.body)}
-      {place?.at && createPortal(coachEl, place.at.host)}
+      {createPortal(coachEl, home)}
       {createPortal(
         <div
           ref={layerRef}
@@ -841,7 +863,6 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
               {click.phase === 'ripple' && click.to && <Ripple at={click.to} />}
             </>
           )}
-          {!place?.at && coachEl}
         </div>,
         document.body,
       )}

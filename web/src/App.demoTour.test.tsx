@@ -1486,10 +1486,12 @@ describe('demo tour: a coach mark attached to the page', () => {
     await startPagesTour()
   }
   const c = () => screen.getByTestId('demo-tour-coach')
+  /** What the coach mark is drawn in: <main>'s content, or the fixed layer. */
+  const where = () => (screen.getByTestId('main').contains(c()) ? 'main' : screen.getByTestId('demo-tour-layer').contains(c()) ? 'layer' : 'elsewhere')
 
   it('is drawn inside <main>, in its content, below the card, so the browser scrolls it with the spotlight', async () => {
     await open()
-    expect(c().parentElement).toBe(screen.getByTestId('main'))
+    expect(where()).toBe('main')
     expect(c().style.position).toBe('absolute')
     // The card is 192..408 on screen with its padding: the coach mark 18 below, at 426 on screen, 386 in the content.
     expect(parseFloat(c().style.top)).toBe(386)
@@ -1544,14 +1546,114 @@ describe('demo tour: a coach mark attached to the page', () => {
     await open()
     scrollMain(80)
     await settle(400)
-    expect(c().parentElement).toBe(screen.getByTestId('main'))
+    expect(where()).toBe('main')
     expect(c().style.transition).toBe('')
   }))
+
+  it('attaches beside a spotlight taller than the screen when the card lies inside <main>, left of it', async () => {
+    // <main> is 240..1024 across. The card at 650..1000, 2000 tall: no room above, below, or right; 380 to its left, inside <main>.
+    await open((scroll) => ({ card: box(658, 68 - scroll, 334, 2000) }))
+    expect(where()).toBe('main')
+    expect(c().style.position).toBe('absolute')
+    // Left of the spotlight (650 on screen), 18 off: 252 on screen, 12 into <main>.
+    expect(parseFloat(c().style.left)).toBe(12)
+    expect(screen.getByTestId('demo-tour-arrow')).toBeInTheDocument()
+    const before = c().getAttribute('style')
+    scrollMain(150)
+    await settle(500)
+    expect(c().getAttribute('style')).toBe(before)
+  })
+
+  // Beside the spotlight but over the sidebar (or a pane left of <main>), the card cannot be drawn in <main>, which
+  // would clip it: it stays fixed with no arrow, like a docked card, and does not follow the spotlight as it scrolls.
+  it('stays fixed beside a spotlight when the card would lie partly outside <main> (over a pane left of it)', async () => {
+    // The card at 450..1000: the coach mark's 380 to its left starts at 52, left of <main>'s 240.
+    await open((scroll) => ({ card: box(458, 68 - scroll, 534, 2000) }))
+    expect(where()).toBe('layer')
+    expect(c().style.position).toBe('fixed')
+    expect(screen.queryByTestId('demo-tour-arrow')).toBeNull()
+    const before = c().getAttribute('style')
+    scrollMain(150)
+    await settle(500)
+    expect(c().getAttribute('style')).toBe(before)
+  })
+
+  it('stays fixed with no arrow when the card beside the spotlight lies wholly over the sidebar', async () => {
+    // A spotlight 680..1000 inside <main> from 300: 340 to its left reaches over the sidebar (0..240).
+    await open((scroll) => ({ card: box(308, 68 - scroll, 684, 2000) }))
+    const left = parseFloat(c().style.left)
+    expect(where()).toBe('layer')
+    expect(c().style.position).toBe('fixed')
+    expect(left + parseFloat(c().style.width)).toBeLessThanOrEqual(300)
+    expect(screen.queryByTestId('demo-tour-arrow')).toBeNull()
+  })
+
+  it('is the same element when it moves between <main> and the screen: nothing remounts', async () => {
+    let tall = false
+    await open((scroll) => ({ card: tall ? box(MAIN.left + 4, 60 - scroll, MAIN.width - 8, 2000) : box(300, 200 - scroll, 600, 200) }))
+    const first = c()
+    expect(where()).toBe('main')
+    tall = true
+    act(() => { window.dispatchEvent(new Event('resize')) })
+    await settle(100)
+    expect(where()).toBe('layer')
+    expect(c()).toBe(first)
+  })
+
+  it('keeps 16px from every edge of the screen when it is drawn in <main>', async () => {
+    for (const top of [100, 200, 420]) {
+      cleanup()
+      await open((scroll) => ({ card: box(300, top - scroll, 600, 120) }))
+      expect(where(), `card at ${top}`).toBe('main')
+      const x = parseFloat(c().style.left) + MAIN.left
+      const y = parseFloat(c().style.top) + MAIN.top - mainScroll
+      expect(x, `card at ${top}: left`).toBeGreaterThanOrEqual(16)
+      expect(y, `card at ${top}: top`).toBeGreaterThanOrEqual(16)
+      expect(x + parseFloat(c().style.width), `card at ${top}: right`).toBeLessThanOrEqual(window.innerWidth - 16)
+      expect(y + 220, `card at ${top}: bottom`).toBeLessThanOrEqual(window.innerHeight - 16)
+    }
+  })
+
+  it('keeps Tab inside it and ends on Escape while it is drawn in <main>', async () => {
+    await open()
+    expect(where()).toBe('main')
+    expect(document.activeElement).toBe(c())
+    const buttons = within(c()).getAllByRole('button')
+    for (let i = 0; i < buttons.length + 1; i++) {
+      fireEvent.keyDown(document, { key: 'Tab' })
+      expect(c().contains(document.activeElement) || document.activeElement?.closest('[data-tour]'), `Tab ${i + 1}`).toBeTruthy()
+    }
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await settle()
+    expect(coach()).toBeNull()
+  })
+
+  it('never shows at the link\'s place for a frame when the click ends', async () => {
+    const stops = [CLICK_STOPS[0], { ...CLICK_STOPS[1], path: '/bills/b1' }]
+    await open((scroll) => ({ card: box(300, 200 - scroll, 600, 200), side: box(20, 300, 180, 30), list: box(300, 100 - scroll, 600, 200) }), stops, {
+      '/': <><a data-testid="side" href="/bills/b1">Bills</a>{inMain(<div data-testid="card" data-tour="feed-card">card</div>)}</>,
+      '/bills/b1': inMain(<div data-testid="list" data-tour="bills-list">l</div>),
+    })
+    // Every state the coach mark's style goes through, from the click on.
+    const seen: string[] = []
+    const watch = new MutationObserver((records) => { for (const r of records) if ((r.target as Element).getAttribute?.('data-testid') === 'demo-tour-coach') seen.push(r.oldValue ?? '') })
+    watch.observe(document.body, { attributes: true, attributeFilter: ['style'], attributeOldValue: true, subtree: true })
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+    await settle(2500)
+    watch.disconnect()
+    expect(here()).toBe('/bills/b1')
+    const final = c().getAttribute('style') ?? ''
+    const topOf = (st: string) => st.match(/(?:^|; )top: ([-\d.]+)px/)?.[1]
+    const afterHide = seen.slice(seen.findIndex((st) => st.includes('display: none')))
+    // Shown, that is: not display: none, and not visibility: hidden (placed yet, or measured while hidden).
+    const shown = afterHide.filter((st) => !st.includes('display: none') && !st.includes('visibility: hidden'))
+    for (const st of shown) expect(topOf(st), st).toBe(topOf(final))
+  })
 
   it('stays fixed to the screen, with no arrow, when it docks because no side of the spotlight has room', async () => {
     // A card taller than <main>, filling its width: nothing fits beside it.
     await open((scroll) => ({ card: box(MAIN.left + 4, 60 - scroll, MAIN.width - 8, 2000) }))
-    expect(c().parentElement).toBe(screen.getByTestId('demo-tour-layer'))
+    expect(where()).toBe('layer')
     expect(c().style.position).toBe('fixed')
     expect(screen.queryByTestId('demo-tour-arrow')).toBeNull()
     const before = c().getAttribute('style')
@@ -1562,7 +1664,7 @@ describe('demo tour: a coach mark attached to the page', () => {
 
   it('stays a fixed sheet on a phone', narrowScreen(async () => {
     await open()
-    expect(c().parentElement).toBe(screen.getByTestId('demo-tour-layer'))
+    expect(where()).toBe('layer')
     expect(c().style.position).toBe('fixed')
     expect(c().style.bottom).toBe('0px')
   }))
