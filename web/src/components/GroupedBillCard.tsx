@@ -39,6 +39,9 @@ function MaterialIcon({ name, color, size = 14, fill = 0 }: {
   )
 }
 
+/** A rows list that overflows its cap by no more than this (about a row) is shown whole. */
+export const NEAR_FIT_PX = 60
+
 // ⚠️ Email twin: api/src/lib/digestEmail.ts (renderBillCard) re-implements this
 // card in email HTML. Shared bits flow through buildBillCardModel, CARD_STYLE,
 // PRIORITY_COLORS and the priority square; layout/markup here is NOT shared, so
@@ -70,10 +73,27 @@ export function GroupedBillCard({ group, seenAt = null, currentUserId = null, is
   // A companion group's card holds events from several bills: each badge and each row opens its own.
   const cardBills = group.bills ?? [{ billId, billNumber, billState, billSessionSlug, billIsDraft: billIsDraft ?? false }]
 
+  // The rows are capped at `height` and scroll inside the card, unless they overflow it by no more than about a
+  // row: then they show whole. A list capped a few pixels short (six two-line rows on a phone) was a scroll box
+  // that scrolled those pixels, and a swipe on it scrolled the list instead of the page. A list the reader resized
+  // keeps their height. Measured again when the rows rewrap (the card's width changed) or change in number.
+  const [whole, setWhole] = useState(false)
   useLayoutEffect(() => {
     const el = scrollRef.current
-    if (el) setHasOverflow(el.scrollHeight > el.clientHeight)
-  }, [height, rows.length])
+    if (!el) return
+    const measure = () => {
+      // scrollHeight is the rows' full height, capped or not.
+      const fits = !hasResized && el.scrollHeight <= height + NEAR_FIT_PX
+      setWhole(fits)
+      setHasOverflow(!fits && el.scrollHeight > Math.min(el.clientHeight, height))
+    }
+    measure()
+    if (typeof ResizeObserver !== 'function') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    for (const row of el.children) ro.observe(row)
+    return () => ro.disconnect()
+  }, [height, hasResized, rows.length])
 
   // A bill-less group never reaches this card (Feed renders it as a FeedActivityRow).
   const billUrl = buildBillUrl({ id: billId ?? undefined, state: billState, sessionSlug: billSessionSlug, billNumber })
@@ -203,7 +223,7 @@ export function GroupedBillCard({ group, seenAt = null, currentUserId = null, is
       </div>
 
       {/* Rows — bill_updated rows share gray bg with title/summary; user rows are white */}
-      <div ref={scrollRef} style={{ maxHeight: height, overflowY: 'auto' }}>
+      <div ref={scrollRef} data-card-rows="" style={whole ? undefined : { maxHeight: height, overflowY: 'auto' }}>
         {rows.map(row => {
           const isMuted = row.bg === CARD_STYLE.headerBg
           const baseBg = isMuted ? CARD_STYLE.headerBg : color.white
