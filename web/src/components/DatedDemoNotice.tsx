@@ -13,6 +13,7 @@ import { demoSnapshotKey, rememberWelcomeClosed, welcomeSeenRecently } from '../
 import { Dialog } from './ui/Dialog'
 import { Wordmark } from './Wordmark'
 import { DemoTour } from './DemoTour'
+import { DemoTourClosing } from './DemoTourClosing'
 
 // What a dated demo (#1132) shows in place of the dismissible banner: a welcome
 // screen and a marker that stays. The welcome opens on a first visit, again 7
@@ -33,6 +34,8 @@ export function DatedDemoNotice({ demoDate }: { demoDate: string }) {
   // Read once, when the page loads. Date.now(), not the display clock: see lib/demoWelcomeSeen.ts.
   const [open, setOpen] = useState(() => !welcomeSeenRecently(snapshot, Date.now()))
   const [touring, setTouring] = useState(false)
+  // The card after the tour's last stop (the seed's `tourClosing`).
+  const [closingOpen, setClosingOpen] = useState(false)
   const date = formatLongDate(demoDate)
   const guide = demoGuideNow(config)
 
@@ -47,6 +50,12 @@ export function DatedDemoNotice({ demoDate }: { demoDate: string }) {
     setTouring(false)
   }
 
+  // Done on the last stop ends the tour as finished, and the closing card (when the seed has one) takes the visitor to the Feed.
+  function finishTour() {
+    endTour()
+    setClosingOpen(true)
+  }
+
   // "Show me around" closes the welcome without recording it: the tour's end does that.
   function startTour() {
     setOpen(false)
@@ -58,7 +67,8 @@ export function DatedDemoNotice({ demoDate }: { demoDate: string }) {
       <DemoMarker demoDate={demoDate} onOpenWelcome={() => setOpen(true)} />
       {/* Waits for the signed-in member, so the welcome never opens without a name. */}
       {open && user && <DemoWelcome name={user.name} title={user.title} date={date} orgDescription={guide.welcome.orgDescription} stopCount={guide.tour.length} onClose={closeWelcome} onTour={startTour} />}
-      {touring && guide.tour.length > 0 && <DemoTour stops={guide.tour} onEnd={endTour} />}
+      {touring && guide.tour.length > 0 && <DemoTour stops={guide.tour} onEnd={endTour} onDone={guide.closing ? finishTour : undefined} />}
+      {closingOpen && guide.closing && <DemoTourClosing closing={guide.closing} onClose={() => setClosingOpen(false)} />}
     </>
   )
 }

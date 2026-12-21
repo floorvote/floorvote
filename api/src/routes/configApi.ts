@@ -240,7 +240,7 @@ configRouter.get('/', async (c) => {
   // What the welcome and the tour of a dated demo say (#1284); a seed with neither sends neither.
   const guide = datedDemoGuide(c.env)
 
-  return c.json({ associationName, positionVocabulary, state: c.env.STATE ?? '', states, multiState, sessions, orgNoun, instanceDomains, demoMode, demoLocked, demoResetAt, ...(dated ? { demoDate: dated.date, demoOffsetDays: dated.offsetDays } : {}), ...(dated ? { demoWelcome: guide.welcome, demoTour: guide.tour } : {}), modules, operator, attribution, centralDashboardUrl: centralDashboardUrl ?? undefined, accountDeletionEnabled, notificationEmailsEnabled: emailsOn, weekAheadDay, sidebarLinks, tagTaxonomy, demoBanner, capabilities,
+  return c.json({ associationName, positionVocabulary, state: c.env.STATE ?? '', states, multiState, sessions, orgNoun, instanceDomains, demoMode, demoLocked, demoResetAt, ...(dated ? { demoDate: dated.date, demoOffsetDays: dated.offsetDays } : {}), ...(dated ? { demoWelcome: guide.welcome, demoTour: guide.tour, demoTourClosing: guide.tourClosing } : {}), modules, operator, attribution, centralDashboardUrl: centralDashboardUrl ?? undefined, accountDeletionEnabled, notificationEmailsEnabled: emailsOn, weekAheadDay, sidebarLinks, tagTaxonomy, demoBanner, capabilities,
     // Comment attachments (#465): their limits, or null while they are off.
     attachments: attachmentsEnabled(c.env) ? { maxBytes: MAX_ATTACHMENT_BYTES, maxPerComment: MAX_ATTACHMENTS_PER_COMMENT } : null,
   })

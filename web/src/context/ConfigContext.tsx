@@ -19,7 +19,7 @@ export interface OperatorConfig {
   sourceUrl?: string
 }
 
-import type { DemoTourStop, DemoWelcomeFacts } from '../../../shared/demoGuide'
+import type { DemoTourClosing, DemoTourStop, DemoWelcomeFacts } from '../../../shared/demoGuide'
 
 export interface AppConfig {
   associationName?: string
@@ -40,6 +40,8 @@ export interface AppConfig {
   demoWelcome?: DemoWelcomeFacts
   /** The stops of a dated demo's tour (#1284). Absent when the seed has none, so the welcome offers no tour. */
   demoTour?: DemoTourStop[]
+  /** The card after a dated demo's tour (#1284). Absent when the seed has none, so Done just ends the tour. */
+  demoTourClosing?: DemoTourClosing
   operator?: OperatorConfig
   /**
    * The providers the covered states' data comes from, each with the credit it

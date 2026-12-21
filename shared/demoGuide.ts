@@ -30,6 +30,19 @@ export type DemoTourStop = {
   spotlight?: false
 }
 
+/**
+ * The card that closes a tour (#1284): after Done on the last stop the tour returns to the Feed, dims it,
+ * and shows this. The URLs live here with the copy, so no component hard-codes where the links lead.
+ */
+export type DemoTourClosing = {
+  heading: string
+  body: string
+  /** The primary button, which closes the card. */
+  button: string
+  learnMore: { label: string; url: string }
+  contact: { label: string; url: string }
+}
+
 /** What a seed adds to the demo welcome. */
 export type DemoWelcomeFacts = {
   /** Said after the organization's name in the welcome's first line ("a coalition that tracks ..."), with no closing period. */
