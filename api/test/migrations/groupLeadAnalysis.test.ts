@@ -64,7 +64,8 @@ describe('migration 0113: a group\'s tags follow its lead bill', () => {
       ] satisfies Fixture[]) await insert(f)
       // What this migration changes: 0106 gave the most recent tracked bill's tags.
       expect((await groupTags()).q1b).toEqual(['q1a'])
-      await applyMigrations()
+      // Stops before 0136, which clears the untracked solo bill's analysis this test reads.
+      await applyMigrations({ before: '0136_clear_untracked_analyses' })
     })
 
     it('stores the lead\'s tags, the bill with the newer text, over a more recent tracked analysis', async () => {
