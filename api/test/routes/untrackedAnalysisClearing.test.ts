@@ -122,7 +122,7 @@ describe('POST /admin/keyword-resync clears the analysis of a bill it stops trac
   it("drops the cleared bill's tags from its group's tags", async () => {
     // The stale bill leads its group (further along), so the group's tags are its own.
     const stale = await seedAnalyzed({ id: 'a190', billNumber: 'A190', state: 'NJ', externalId: 'legiscan:190', title: 'Ballot Counting Act', matchType: 'keyword', statusRank: 300 })
-    const other = await seedBill({ id: 'b1713', billNumber: 'S1713', state: 'NJ', externalId: 'legiscan:1713', title: 'Tax Credit Act', matchType: 'manual' })
+    const other = await seedAnalyzed({ id: 'b1713', billNumber: 'S1713', state: 'NJ', externalId: 'legiscan:1713', title: 'Ballot Counting Act Too', matchType: null, tags: ['Taxes'] })
     await syncIdenticalCompanions(db(), 'legiscan:1713', [{ sastBillId: 190, kind: 'identical' }])
     expect((await row(other))!.groupTags).toBe('["Elections"]')
 
@@ -131,6 +131,28 @@ describe('POST /admin/keyword-resync clears the analysis of a bill it stops trac
     expect((await row(stale))!.matchType).toBeNull()
     expect((await row(other))!.groupTags).toBe('[]')
     expect((await row(stale))!.groupTags).toBe('[]')
+  })
+
+  it('keeps the analysis of a stale bill still grouped with another tracked bill, which now holds it as a pulled companion', async () => {
+    const stale = await seedAnalyzed({ id: 'a190', billNumber: 'A190', state: 'NJ', externalId: 'legiscan:190', title: 'Ballot Counting Act', matchType: 'keyword' })
+    await seedBill({ id: 'b1713', billNumber: 'S1713', state: 'NJ', externalId: 'legiscan:1713', title: 'Tax Credit Act', matchType: 'keyword' })
+    await syncIdenticalCompanions(db(), 'legiscan:1713', [{ sastBillId: 190, kind: 'identical' }])
+    const before = analysisOf((await row(stale))!)
+
+    await resync()
+
+    expect(analysisOf((await row(stale))!)).toEqual({ ...before, matchType: null })
+  })
+
+  it('clears a pulled companion left with no tracked bill when the last tracked bill in its group goes stale', async () => {
+    const stale = await seedAnalyzed({ id: 'a190', billNumber: 'A190', state: 'NJ', externalId: 'legiscan:190', title: 'Ballot Counting Act', matchType: 'keyword' })
+    const pulled = await seedAnalyzed({ id: 'b1713', billNumber: 'S1713', state: 'NJ', externalId: 'legiscan:1713', title: 'Ballot Counting Act Too', matchType: null })
+    await syncIdenticalCompanions(db(), 'legiscan:1713', [{ sastBillId: 190, kind: 'identical' }])
+
+    await resync()
+
+    expect(analysisOf((await row(stale))!)).toEqual({ matchType: null, ...CLEARED })
+    expect(analysisOf((await row(pulled))!)).toEqual({ matchType: null, ...CLEARED })
   })
 
   it('sorts a cleared bill as unscored in the relevance sort', async () => {
@@ -177,6 +199,23 @@ describe('a group split clears a pulled companion left with no tracked bill', ()
     expect(analysisOf((await row('b1713'))!)).toEqual({ matchType: null, ...CLEARED })
     expect(analysisOf((await row('c1714'))!)).toEqual({ matchType: null, ...CLEARED })
     expect(analysisOf((await row('a190'))!)).toEqual(tracked)
+  })
+
+  it('makes an engaged pulled companion manual with its analysis, tells central, and clears an unengaged one', async () => {
+    const { centralFetch } = await import('../../src/lib/centralFetch')
+    vi.mocked(centralFetch).mockClear()
+    const userId = await seedUser({ email: 'voter@example.com' })
+    await db().insert(memberVotes).values({ id: crypto.randomUUID(), billId: 'b1713', userId, position: 'support' })
+    const engaged = analysisOf((await row('b1713'))!)
+
+    const opts = { env: { ...env, TENANT_ID: 'test-org' } as never }
+    await syncIdenticalCompanions(db(), 'legiscan:1713', [], opts)
+    await syncIdenticalCompanions(db(), 'legiscan:1714', [], opts)
+
+    expect(analysisOf((await row('b1713'))!)).toEqual({ ...engaged, matchType: 'manual' })
+    expect(analysisOf((await row('c1714'))!)).toEqual({ matchType: null, ...CLEARED })
+    const calls = vi.mocked(centralFetch).mock.calls.filter(c => String(c[1]).includes('update-bill-match-types'))
+    expect(calls.map(c => JSON.parse(String((c[2] as RequestInit).body)).updates)).toEqual([[{ externalId: 'legiscan:1713', matchType: 'manual' }]])
   })
 
   it("follows the cleared analysis in the group's tags and records no event", async () => {

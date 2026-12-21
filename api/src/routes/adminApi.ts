@@ -1,5 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { engagedKeywordBillIds, staleKeywordOutcome, settleStaleKeywordBill, tellCentralMatchTypes } from '../lib/staleKeywordMatch'
+import { groupsOf, settleUntrackedCompanions } from '../lib/untrackedAnalysis'
+import { chunk } from '../lib/chunk'
 import { eq, desc, sql, and, or, isNull, isNotNull, inArray, ne, gt, like } from 'drizzle-orm'
 import { requireAuth, requireAdmin, requireOwner } from '../middleware/auth'
 import { getDb } from '../db/client'
@@ -1130,6 +1132,13 @@ adminApiRouter.post('/keyword-resync', async (c) => {
       centralUpdates.push({ externalId: legacyHandle(staleById.get(r.id)!.externalId!), matchType: r.matchType as 'manual' | null })
       if (r.matchType === 'manual') protectedAsManual++
       else demoted++
+    }
+    // A pulled companion whose group has no tracked bill left is settled by the same rule: cleared, or
+    // made manual when engaged. Chunked so the ids stay under D1's statement size limit.
+    for (const ids of chunk(settled.filter(r => r.matchType === null).map(r => r.id), 500)) {
+      for (const r of await settleUntrackedCompanions(db, groupsOf(ids))) {
+        if (r.matchType === 'manual' && r.externalId) centralUpdates.push({ externalId: legacyHandle(r.externalId), matchType: 'manual' })
+      }
     }
     if (centralUpdates.length > 0) await tellCentralMatchTypes(c.env, centralUpdates, 'keyword-resync')
   }

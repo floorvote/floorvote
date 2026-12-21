@@ -5,11 +5,12 @@ import { rowidOf } from '../db/rowid'
 import { nowDb } from './dbTime'
 import { filedSlug } from './sessionSlug'
 import { chunk } from './chunk'
-import { handleForms, isHandle, normalizeHandle, parseHandle, toHandle } from '../../../shared/billHandle'
+import { handleForms, isHandle, legacyHandle, normalizeHandle, parseHandle, toHandle } from '../../../shared/billHandle'
 import type { GroupAction, GroupActionSource, GroupBill, GroupBillLink, GroupingEventMetadata, GroupingEventType, GroupNote, ReplacedTeamValue } from '../../../shared/companionGroups'
-import { clearUntrackedCompanions } from './staleKeywordMatch'
+import { billsIn, settleUntrackedCompanions } from './untrackedAnalysis'
+import { tellCentralMatchTypes } from './staleKeywordMatch'
 import { loadFieldDefs, readTeamValueRows, replacedTeamValues, teamValuesUnchanged } from './teamFields'
-import type { AppDb } from '../types'
+import type { AppDb, Env } from '../types'
 
 /**
  * Companion groups (see **Companion group** in CONTEXT.md). Bills linked by
@@ -245,9 +246,14 @@ const RECOMPUTE_ATTEMPTS = 5
 
 /**
  * `actorUserId`: who grouped or split the bills, when an admin did. `undoneSplits`: the splits that admin's
- * grouping undid, recorded on each `grouped` event it writes.
+ * grouping undid, recorded on each `grouped` event it writes. `env`: lets it tell central (see below).
  */
-export type RecomputeOptions = { actorUserId?: string | null; undoneSplits?: ReadonlyArray<readonly [GroupBill, GroupBill]> }
+export type RecomputeOptions = {
+  actorUserId?: string | null
+  undoneSplits?: ReadonlyArray<readonly [GroupBill, GroupBill]>
+  /** Where central is told of a pulled companion a split made manual. Without it central isn't told, and a delivery still treats the bill as manual. */
+  env?: Env
+}
 
 /**
  * Recompute the groups of these bills and of every bill grouped with them
@@ -433,7 +439,10 @@ async function tryRecomputeGroups(
       WHERE o.bill_id = json_extract(r.value, '$[0]') AND o.other_bill_id = json_extract(r.value, '$[1]')
         AND o.kind = json_extract(r.value, '$[2]')) = ${overrides.length}
     AND ${valueRows ? teamValuesUnchanged(valueBillIds, valueRows) : sql`1`}`
-  const [inserted, updated] = await db.batch([
+  // A pulled companion a split left with no tracked bill is settled in the same batch, after the keys
+  // move (its statement reads them), so a failure can't strand it (#1296): cleared, or made manual when engaged.
+  const leftIds = moves.filter(m => m.left.length > 0).map(m => m.node.id)
+  const [inserted, updated, settled] = await db.batch([
     // Events first: the key update below changes what the guard reads.
     // Columns in team_events' order: id, bill_id, type, actor_user_id, metadata, created_at.
     db.insert(teamEvents).select(sql`SELECT json_extract(e.value, '$.id'), json_extract(e.value, '$.billId'), json_extract(e.value, '$.type'),
@@ -445,6 +454,7 @@ async function tryRecomputeGroups(
       .set({ groupKey: sql`(SELECT json_extract(k.value, '$[1]') FROM json_each(${JSON.stringify(rekeyed)}) k WHERE json_extract(k.value, '$[0]') = bills.id)` })
       .where(and(sql`${bills.id} IN (SELECT json_extract(k.value, '$[0]') FROM json_each(${JSON.stringify(rekeyed)}) k)`, unchanged))
       .returning({ id: bills.id }),
+    settleUntrackedCompanions(db, billsIn(leftIds)),
   ])
   // A membership change always moves at least one key, so an update that set
   // none means the guard failed. The keys are counted from the rows the update
@@ -452,8 +462,8 @@ async function tryRecomputeGroups(
   // other bills whose group tags they rewrite in the same statement. Every key
   // or none: a partial write would count short and retry.
   const written = rekeyed.length > 0 ? updated.length === rekeyed.length : changesOf(inserted) === events.length
-  // A pulled companion a split left with no tracked bill is analyzed no more (#1296).
-  if (written) await clearUntrackedCompanions(db, moves.filter(m => m.left.length > 0).map(m => m.node.id))
+  const manual = settled.filter(r => r.matchType === 'manual' && r.externalId).map(r => ({ externalId: legacyHandle(r.externalId!), matchType: 'manual' as const }))
+  if (written && manual.length > 0 && opts.env) await tellCentralMatchTypes(opts.env, manual, 'recompute-groups')
   return written
 }
 
@@ -654,7 +664,7 @@ export async function planGroupByHand(db: AppDb, billId: string, withBillId: str
  * When a split is undone, the pair's split becomes the link in the same batch
  * that removes the others, and the `grouped` events record the splits undone.
  */
-export async function groupByHand(db: AppDb, billId: string, withBillId: string, actorUserId: string): Promise<{ conflict: SplitConflict } | { undoneSplits: SplitPair[] }> {
+export async function groupByHand(db: AppDb, billId: string, withBillId: string, actorUserId: string, env?: Env): Promise<{ conflict: SplitConflict } | { undoneSplits: SplitPair[] }> {
   const plan = await planGroupByHand(db, billId, withBillId)
   if ('conflict' in plan) return plan
   const others = plan.stored.filter(o => pairKey(o.billId, o.otherBillId) !== pairKey(billId, withBillId))
@@ -663,7 +673,7 @@ export async function groupByHand(db: AppDb, billId: string, withBillId: string,
     ...others.map(o => db.delete(billGroupOverrides).where(and(
       eq(billGroupOverrides.billId, o.billId), eq(billGroupOverrides.otherBillId, o.otherBillId), eq(billGroupOverrides.kind, 'split')))),
   ])
-  await recomputeGroups(db, [billId, withBillId], { actorUserId, undoneSplits: plan.undoneSplits })
+  await recomputeGroups(db, [billId, withBillId], { actorUserId, undoneSplits: plan.undoneSplits, env })
   return { undoneSplits: plan.undoneSplits }
 }
 
@@ -683,7 +693,7 @@ export async function groupByHand(db: AppDb, billId: string, withBillId: string,
  * links: whichever recompute writes last read every link and override as they
  * stand.
  */
-export async function splitFromGroup(db: AppDb, billId: string, actorUserId: string): Promise<boolean> {
+export async function splitFromGroup(db: AppDb, billId: string, actorUserId: string, env?: Env): Promise<boolean> {
   const now = nowDb()
   // The smaller id first, as the table stores a pair. `min` and `max` of two values compare as bills.id does.
   const stored = await db.insert(billGroupOverrides)
@@ -692,7 +702,7 @@ export async function splitFromGroup(db: AppDb, billId: string, actorUserId: str
     .onConflictDoUpdate({ target: [billGroupOverrides.billId, billGroupOverrides.otherBillId], set: { kind: 'split', actorUserId, createdAt: now } })
     .returning({ billId: billGroupOverrides.billId, otherBillId: billGroupOverrides.otherBillId })
   if (stored.length === 0) return false
-  await recomputeGroups(db, [...new Set([billId, ...stored.flatMap(p => [p.billId, p.otherBillId])])], { actorUserId })
+  await recomputeGroups(db, [...new Set([billId, ...stored.flatMap(p => [p.billId, p.otherBillId])])], { actorUserId, env })
   return true
 }
 
