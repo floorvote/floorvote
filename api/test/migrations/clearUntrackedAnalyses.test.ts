@@ -49,6 +49,8 @@ describe('migration 0136: analyses left on bills an instance never tracked', () 
       bill('prio', null, null, 'high'),
       // Holds only a permanent skip: counts as analyzed, so it is cleared.
       env.DB.prepare(`INSERT INTO bills (id, bill_number, title, state, status, session, ai_skip_reason) VALUES ('skip', 'SKIP', 't', 'NJ', 'Introduced', 's', 'too_long')`),
+      // Holds only a leftover score: cleared too.
+      env.DB.prepare(`INSERT INTO bills (id, bill_number, title, state, status, session, relevance_score) VALUES ('score', 'SCORE', 't', 'NJ', 'Introduced', 's', 4)`),
       // Unanalyzed and untracked: nothing to clear.
       env.DB.prepare(`INSERT INTO bills (id, bill_number, title, state, status, session) VALUES ('bare', 'BARE', 't', 'NJ', 'Introduced', 's')`),
     ])
@@ -83,6 +85,11 @@ describe('migration 0136: analyses left on bills an instance never tracked', () 
   it('clears a bill that holds only a permanent skip', async () => {
     await applyMigrations()
     expect((await rows()).skip).toMatchObject({ ai_skip_reason: null })
+  })
+
+  it('clears a bill that holds only a relevance score', async () => {
+    await applyMigrations()
+    expect((await rows()).score).toMatchObject({ relevance_score: null })
   })
 
   it('clears the summary, score, tags, claim sources, and AI status of an untracked, ungrouped bill', async () => {

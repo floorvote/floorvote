@@ -7,7 +7,7 @@
 -- changes below. Group subjects read the group's lead bill and need no change.
 --
 -- A bill is cleared when it has no match type, has an analysis or a permanent skip
--- (ai_processed_at, tenant_summary, or ai_skip_reason, as settleUntrackedCompanions reads it), and has no tracked bill in its companion group, so a
+-- (ai_processed_at, tenant_summary, ai_skip_reason, or a leftover relevance_score), and has no tracked bill in its companion group, so a
 -- pulled companion of a tracked bill keeps its analysis. A bill with a priority, or with engagement (a vote, an
 -- official position, a comment not deleted, or a note with text, as engagementCondition in
 -- lib/staleKeywordMatch.ts reads it) is left as it is: a migration cannot tell central about a
@@ -33,7 +33,7 @@ UPDATE bills SET
   ai_error = NULL,
   ai_heal_attempts = 0
 WHERE match_type IS NULL
-  AND (ai_processed_at IS NOT NULL OR tenant_summary IS NOT NULL OR ai_skip_reason IS NOT NULL)
+  AND (ai_processed_at IS NOT NULL OR tenant_summary IS NOT NULL OR ai_skip_reason IS NOT NULL OR relevance_score IS NOT NULL)
   AND NOT (group_key IS NOT NULL AND EXISTS (SELECT 1 FROM bills g WHERE g.group_key = bills.group_key AND g.match_type IS NOT NULL))
   AND priority IS NULL
   AND NOT EXISTS (SELECT 1 FROM member_votes v WHERE v.bill_id = bills.id)
