@@ -488,7 +488,7 @@ describe('demo tour: the closing card', () => {
 
   describe.each([
     ['"Explore the Feed"', () => fireEvent.click(screen.getByRole('button', { name: 'Explore the Feed' }))],
-    ['a click on the dimmed area', () => fireEvent.click(screen.getByTestId('demo-tour-closing-scrim'))],
+    ['a click on the dimmed area', () => { const scrim = screen.getByTestId('demo-tour-closing-scrim'); fireEvent.mouseDown(scrim); fireEvent.click(scrim) }],
     ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
   ])('dismissed with %s', (_name, dismiss) => {
     it('closes the card, ends the tour, and leaves the Feed interactive', async () => {
@@ -616,16 +616,49 @@ describe('demo tour: the closing card', () => {
     expect(screen.getByRole('button', { name: 'Explore the Feed' })).toHaveStyle({ background: color.billBadgeNavy, color: color.textOnFill })
   })
 
-  it('has no ripple or cursor, and no motion, where the visitor prefers reduced motion', async () => {
-    const was = window.matchMedia
-    window.matchMedia = ((q: string) => ({ ...was(q), matches: q.includes('prefers-reduced-motion') })) as typeof window.matchMedia
-    try {
-      await finish()
-      expect(here()).toBe('/')
-      expect(card()).toBeInTheDocument()
-      expect(screen.queryByTestId('demo-tour-cursor')).toBeNull()
-      expect(screen.getByTestId('demo-tour-closing-scrim').style.transition).toBe('')
-    } finally { window.matchMedia = was }
+  it('does not close when a drag starts in the card and is released on the dimmed area', async () => {
+    await finish()
+    const scrim = screen.getByTestId('demo-tour-closing-scrim')
+    fireEvent.mouseDown(within(card()).getByRole('heading'))
+    fireEvent.mouseUp(scrim)
+    // Browsers report the click on the common ancestor of the press and the release: the scrim.
+    fireEvent.click(scrim)
+    await settle()
+    expect(card()).toBeInTheDocument()
+    // A press and release on the dim still closes it.
+    fireEvent.mouseDown(scrim)
+    fireEvent.mouseUp(scrim)
+    fireEvent.click(scrim)
+    await settle()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('closes when the visitor leaves the Feed with the Back button', async () => {
+    await finish()
+    expect(here()).toBe('/')
+    await act(async () => { await router.navigate(-1) })
+    await settle()
+    expect(here()).toBe('/calendar')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByTestId('demo-tour-closing-scrim')).toBeNull()
+  })
+
+  it('shows the card too when the last stop\'s anchor never appears and the tour gives up on it', async () => {
+    await startTour(WITH_CLOSING, { missing: ['calendar'] })
+    for (let i = 0; i < STOPS.length - 1; i++) await next()
+    await settle(ANCHOR_WAIT_MS + 500)
+    expect(here()).toBe('/')
+    expect(card()).toBeInTheDocument()
+    expect(coach()).toBeNull()
+  })
+
+  it('has no motion of its own to turn off: no transition or animation on the scrim, card, or button', async () => {
+    await finish()
+    for (const el of [screen.getByTestId('demo-tour-closing-scrim'), card(), screen.getByRole('button', { name: 'Explore the Feed' })]) {
+      expect(el.style.transition).toBe('')
+      expect(el.style.animation).toBe('')
+    }
+    expect(screen.queryByTestId('demo-tour-cursor')).toBeNull()
   })
 })
 

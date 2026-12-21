@@ -15,6 +15,7 @@ import { SHEET_BELOW } from './demoTourGeometry'
 
 /** The dim over the Feed: the tour's own, black at 55%, which reads on the light and the dark page alike. */
 const SCRIM = 'rgba(0, 0, 0, 0.55)'
+/** What Tab visits in the card: its button and links only. Add to this if the card gains another kind of control. */
 const FOCUSABLE = 'a[href], button:not([disabled])'
 const FEED = '/'
 
@@ -37,6 +38,8 @@ export function DemoTourClosing({ closing, onClose }: { closing: Closing; onClos
   const sheet = useIsBreakpoint('max', SHEET_BELOW)
   const cardRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
+  // A drag that starts in the card (selecting text) and ends on the dim reports its click on the dim: only a press that began there closes.
+  const pressedOnScrim = useRef(false)
   const titleId = useId()
   const bodyId = useId()
 
@@ -82,7 +85,8 @@ export function DemoTourClosing({ closing, onClose }: { closing: Closing; onClos
     <div
       data-testid="demo-tour-closing-scrim"
       role="presentation"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
+      onMouseDown={(e) => { pressedOnScrim.current = e.target === e.currentTarget }}
+      onClick={(e) => { if (pressedOnScrim.current && e.target === e.currentTarget) onClose(); pressedOnScrim.current = false }}
       style={{ position: 'fixed', inset: 0, zIndex: 1100, background: SCRIM, display: 'flex', alignItems: sheet ? 'flex-end' : 'center', justifyContent: 'center' }}
     >
       <div
