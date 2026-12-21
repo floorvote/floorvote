@@ -18,8 +18,9 @@ import { clampBox, fitLine, placeCoach, scrollTopFor, COACH_WIDTH, GAP, MARGIN, 
 // on an elastic overscroll. It is one element: a Honey outline drawn inside its box, and a spread
 // shadow that dims everything around it, so the hole has exactly the outline's rounded shape. What
 // lies outside the scroll container (the sidebar, the demo marker) is dimmed by fixed panels, which
-// never move while the page scrolls. The coach mark is fixed to the screen and placed by a pure
-// function (demoTourGeometry.ts); it holds still while the page scrolls and moves once it stops.
+// never move while the page scrolls. The coach mark is placed by a pure function (demoTourGeometry.ts):
+// beside the spotlight in the same content, or docked and fixed to the screen. A stop about a whole page
+// (`spotlight: false`) draws no spotlight and no dim, and blocks the page with clear panels.
 
 /** How long a stop waits for its anchor to render before the tour skips it. */
 export const ANCHOR_WAIT_MS = 4000
@@ -363,8 +364,13 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
 
   // The line in the content a `data-tour-fit` element is cut at, set when the stop opens.
   const fitRef = useRef<number | null>(null)
+  // A stop about a whole page spotlights nothing (`spotlight: false`): no hole, no dim, only the coach mark.
+  const bare = stop.spotlight === false
   const targetsRef = useRef<Element[]>([])
-  targetsRef.current = held?.els ?? []
+  // Tab visits the spotlighted part of the page: on a bare stop, none of it.
+  targetsRef.current = bare ? [] : held?.els ?? []
+  const bareRef = useRef(bare)
+  bareRef.current = bare
   // Only the current stop's elements: while the tour moves to a stop on the same page, `held` still has the last stop's.
   const targets = held && held.index === index ? held.els : null
 
@@ -451,8 +457,9 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
     if (click.phase === 'start') {
       // The spotlight leaves the page for the screen, where it is now, so it can glide to a link anywhere (the sidebar lies outside <main>).
       // It starts as the part that shows (inside <main>), so a card half under the top never pops out over the headers.
+      // A stop that spotlit nothing has no hole to glide from: it appears at the link.
       const now = spotRef.current
-      setSpot(now ? fixedSpot(onScreen(now).seen) : null)
+      setSpot(bareRef.current ? fixedSpot(pad(rectOf(click.link))) : now ? fixedSpot(onScreen(now).seen) : null)
       const to = clickPointOf(click.link)
       const timer = setTimeout(() => {
         setSpot(fixedSpot(pad(rectOf(click.link))))
@@ -624,6 +631,8 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   const showing = held !== null && spot !== null
   // An anchor with no size leaves nothing to spotlight: no dim, no panels, and the coach mark stays.
   const live = showing && spot.box.width > 0 && spot.box.height > 0
+  // What is drawn: a spotlight and its dim, except on a bare stop (until its click, which spotlights the link).
+  const plain = bare && click === null
   // The coach mark shows, and is placed, only for its own stop's spotlight: when a click ends, the next stop's text
   // is rendered while the spotlight is still the click's (fixed at the link) and the last stop's elements are held,
   // and for that commit the coach mark would show at the last stop's place, or be placed at the link.
@@ -637,7 +646,12 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   const placeNow = (prefer?: Side): Placed => {
     const s = spotRef.current
     const seen = s ? onScreen(s).seen : null
-    const p = placeCoach({ viewport: viewport(), spot: sheet ? null : seen && seen.width > 0 && seen.height > 0 ? seen : null, heightAt, prefer: sheet ? undefined : prefer })
+    const visible = seen && seen.width > 0 && seen.height > 0 ? seen : null
+    // A bare stop docks the card clear of what the anchor names (the Bills page's bar and first rows), fixed, with no arrow.
+    const p = placeCoach({
+      viewport: viewport(), spot: sheet || bareRef.current ? null : visible, avoid: bareRef.current ? visible : null,
+      heightAt, prefer: sheet ? undefined : prefer,
+    })
     if (p.kind !== 'beside' || !s || s.host.kind === 'fixed') return { p, at: null }
     const card = { left: p.left, top: p.top, width: p.width, height: heightAt(p.width) }
     if (s.host.kind === 'page') return { p, at: { host: document.body, left: p.left + window.scrollX, top: p.top + window.scrollY } }
@@ -706,7 +720,7 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   // The spotlight: the outline inside its box, and a spread that dims everything around it, out to past the farthest
   // edge of what it is drawn in (and the screen, for an elastic overscroll), so the hole is the outline's own shape.
   const spread = spot ? Math.ceil(Math.max(spot.bounds.width, spot.bounds.height) + Math.max(vw, vh)) : 0
-  const spotlight = live && (
+  const spotlight = live && !plain && (
     <div
       data-testid="demo-tour-spotlight"
       {...{ [OWN]: '' }}
@@ -722,7 +736,10 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   )
   // Four transparent panels around the hole take the pointer, in the same coordinates as the spotlight and never
   // past what it is drawn in: in a scroll container they scroll with it, and a wheel over them still scrolls it.
-  const blockers: Rect[] = live && spot.host.kind !== 'fixed'
+  const blockers: Rect[] = live && spot.host.kind !== 'fixed' && plain
+    // A bare stop: one panel over all of the content, with no hole.
+    ? [{ left: 0, top: 0, width: spot.bounds.width, height: spot.bounds.height }]
+    : live && spot.host.kind !== 'fixed'
     ? ((b: Rect, w: number, h: number) => [
         { left: 0, top: 0, width: w, height: b.top },
         { left: 0, top: b.top + b.height, width: w, height: h - (b.top + b.height) },
@@ -770,12 +787,13 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   const pl = place && place.p.kind !== 'sheet' ? place.p : null
   const card: React.CSSProperties = sheet
     ? {
-        position: 'fixed', left: 0, right: 0, bottom: 0, width: '100%', boxSizing: 'border-box',
+        position: 'fixed', zIndex: 1, left: 0, right: 0, bottom: 0, width: '100%', boxSizing: 'border-box',
         borderRadius: '20px 20px 0 0', padding: '18px 20px 20px',
       }
     : {
         // In the page's content beside its spotlight (above the blockers there), else fixed to the screen.
-        position: place?.at ? 'absolute' : 'fixed', zIndex: place?.at ? 1101 : undefined,
+        // Fixed, it is in the layer with the panels that block the page (some drawn after it): above them.
+        position: place?.at ? 'absolute' : 'fixed', zIndex: place?.at ? 1101 : 1,
         boxSizing: 'border-box', borderRadius: radius.xl, padding: '18px 20px 16px',
         left: place?.at ? place.at.left : pl ? pl.left : 0,
         top: place?.at ? place.at.top : pl ? pl.top : 0,
@@ -873,7 +891,7 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
               key={i}
               data-testid="demo-tour-outside"
               aria-hidden="true"
-              style={{ position: 'fixed', left: p.left, top: p.top, width: p.width, height: p.height, pointerEvents: 'auto', background: SCRIM }}
+              style={{ position: 'fixed', left: p.left, top: p.top, width: p.width, height: p.height, pointerEvents: 'auto', background: plain ? undefined : SCRIM }}
             />
           ))}
           {live && spot.host.kind === 'fixed' && spotlight}

@@ -2148,3 +2148,121 @@ describe('demo tour: the click\'s first frame', () => {
     expect(parseFloat(s.style.left)).toBe(292)
   })
 })
+
+// ── A stop about a whole page (#1284 m1) ──────────────────────────────────────────────────────────────
+// The Bills page stop spotlights nothing: no hole, no dim, only the coach mark. The page stays blocked from
+// the pointer as at any stop, and the coach mark docks clear of its search bar and first rows.
+describe('demo tour: a stop that spotlights nothing', () => {
+  const BARE = [
+    { anchor: 'bills-list', heading: 'Bills stop', body: 'Every bill.', path: '/', spotlight: false },
+    { anchor: 'calendar', heading: 'Calendar stop', body: 'Hearings.', path: '/' },
+  ]
+  // The bar and the first rows, 300 tall, at the top of <main>; the calendar below them.
+  const boxes = (scroll: number) => ({ bills: box(252, 52 - scroll, 760, 300), cal: box(252, 400 - scroll, 760, 200) })
+  const page = inMain(
+    <>
+      <div data-testid="bills" data-tour="bills-list">bills <button type="button">inside bills</button></div>
+      <div data-testid="cal" data-tour="calendar">calendar</div>
+    </>,
+  )
+  function coachSize(w = 380, h = 220) {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('data-testid') === 'demo-tour-coach' ? w : 0 })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('data-testid') === 'demo-tour-coach' ? h : 0 })
+  }
+  async function open() {
+    stubMain(boxes)
+    coachSize()
+    renderPages(BARE, { '/': page }, '/')
+    await startPagesTour()
+  }
+  const c = () => screen.getByTestId('demo-tour-coach')
+  const styleBox = (el: HTMLElement) => ({ left: parseFloat(el.style.left), top: parseFloat(el.style.top), width: parseFloat(el.style.width), height: parseFloat(el.style.height) })
+
+  it('draws no spotlight and dims nothing', async () => {
+    await open()
+    expect(coach()).not.toBeNull()
+    expect(screen.queryByTestId('demo-tour-spotlight')).toBeNull()
+    for (const p of [...screen.queryAllByTestId('demo-tour-blocker'), ...screen.queryAllByTestId('demo-tour-outside')]) {
+      expect(p.style.background).toBe('')
+    }
+  })
+
+  it('still blocks the whole page from the pointer, with a panel in <main> over all its content so a wheel still scrolls it', async () => {
+    await open()
+    const panels = screen.getAllByTestId('demo-tour-blocker')
+    expect(panels).toHaveLength(1)
+    expect(screen.getByTestId('main')).toContainElement(panels[0])
+    expect(panels[0].style.pointerEvents).toBe('auto')
+    expect(styleBox(panels[0])).toEqual({ left: 0, top: 0, width: MAIN.width, height: MAIN.content })
+    // Outside <main> (the sidebar, the demo marker): fixed, clear panels that block.
+    let sum = 0
+    for (const p of screen.getAllByTestId('demo-tour-outside')) {
+      expect(p.style.pointerEvents).toBe('auto')
+      const b = styleBox(p)
+      sum += b.width * b.height
+    }
+    expect(sum).toBe(window.innerWidth * window.innerHeight - MAIN.width * MAIN.height)
+  })
+
+  it('docks the coach mark on the screen, with no arrow, clear of the bar and the first rows', async () => {
+    await open()
+    expect(screen.getByTestId('demo-tour-layer')).toContainElement(c())
+    expect(c().style.position).toBe('fixed')
+    expect(screen.queryByTestId('demo-tour-arrow')).toBeNull()
+    const b = { left: parseFloat(c().style.left), top: parseFloat(c().style.top), width: parseFloat(c().style.width), height: 220 }
+    const bills = { left: 252, top: 52, width: 760, height: 300 }
+    const overlaps = b.left < bills.left + bills.width && bills.left < b.left + b.width && b.top < bills.top + bills.height && bills.top < b.top + b.height
+    expect(overlaps).toBe(false)
+    expect(b.left + b.width).toBeLessThanOrEqual(window.innerWidth - 16)
+    expect(b.top + b.height).toBeLessThanOrEqual(window.innerHeight - 16)
+    // Above the panels that block the page, so its buttons take the pointer.
+    expect(Number(c().style.zIndex)).toBeGreaterThan(0)
+  })
+
+  it('keeps Tab in the coach mark: the page behind it is not part of the stop', async () => {
+    await open()
+    const skip = screen.getByRole('button', { name: 'Skip tour' })
+    const nextButton = screen.getByRole('button', { name: /^Next/ })
+    nextButton.focus()
+    fireEvent.keyDown(nextButton, { key: 'Tab' })
+    expect(skip).toHaveFocus()
+    fireEvent.keyDown(skip, { key: 'Tab' })
+    expect(nextButton).toHaveFocus()
+    // Focus that lands in the page goes back to the coach mark.
+    act(() => { screen.getByRole('button', { name: 'inside bills' }).focus() })
+    await settle()
+    expect(c()).toHaveFocus()
+  })
+
+  it('goes on with Next to a stop that spotlights its anchor again', async () => {
+    await open()
+    expect(c()).toHaveFocus()
+    await next()
+    await settle(2000)
+    expect(screen.getByRole('heading', { name: 'Calendar stop' })).toBeInTheDocument()
+    expect(screen.getByTestId('demo-tour-spotlight')).toBeInTheDocument()
+    expect(screen.getAllByTestId('demo-tour-blocker')).toHaveLength(4)
+    await next()
+    expect(coach()).toBeNull()
+  })
+})
+
+describe('demo tour: the click that leaves a stop that spotlights nothing', () => {
+  it('spotlights the link at once, with nothing to glide from, then goes on to the next page', async () => {
+    stubClickBoxes({ 'cal-link': box(20, 360, 120, 40) })
+    const stops = CLICK_STOPS.map((s) => (s.anchor === 'bills-list' ? { ...s, spotlight: false } : s))
+    renderPages(stops, clickPages(sidebarLink), '/')
+    await startPagesTour()
+    await next()
+    await settle(1300)
+    expect(coach()).toHaveTextContent('Bills stop')
+    expect(screen.queryByTestId('demo-tour-spotlight')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+    await act(async () => {})
+    // The link, 8px out on every side, from the first frame.
+    expect(spotBox()).toEqual({ left: 12, top: 352, width: 136, height: 56 })
+    await settle(1300)
+    expect(here()).toBe('/calendar')
+    expect(coach()).toHaveTextContent('Calendar stop')
+  })
+})

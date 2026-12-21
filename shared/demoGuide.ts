@@ -23,6 +23,11 @@ export type DemoTourStop = {
   touchNote?: string
   /** The page the anchor is on (a path, as the router takes it). Omitted: the page the tour is already on. */
   path?: string
+  /**
+   * `false` for a stop about a whole page (the Bills page): nothing is spotlit or dimmed, and only the coach mark
+   * shows, the page behind it blocked from the pointer as at any stop. The anchor still says the page is ready.
+   */
+  spotlight?: false
 }
 
 /** What a seed adds to the demo welcome. */

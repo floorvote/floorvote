@@ -41,6 +41,7 @@ const area = (a: Box, b: Box) =>
  * sidebar, narrowed down to MIN_BESIDE_WIDTH); else docked at the bottom of a free strip of the screen
  * beside the spotlight (narrowed down to MIN_DOCK_WIDTH, with no arrow); else docked in the corner that
  * covers the least of the spotlight, bottom corners first, so the top of a stop taller than the screen shows.
+ * With no spotlight it docks the same way, in the corner that covers the least of `avoid`.
  * `heightAt` gives the card's height at a width (its text wraps). `prefer`, the side it is on now, is
  * tried first: the card keeps its side while that side fits, so it never alternates between two.
  */
@@ -49,6 +50,11 @@ export function placeCoach(o: {
   spot: Box | null
   heightAt: (width: number) => number
   prefer?: Side
+  /**
+   * With no spotlight (a stop about a whole page): what the docked card should keep clear of, such as a page's
+   * search bar and first rows. It docks in the corner that covers the least of it.
+   */
+  avoid?: Box | null
 }): CoachPlacement {
   const { width: vw, height: vh } = o.viewport
   if (vw < SHEET_BELOW) return { kind: 'sheet' }
@@ -84,10 +90,11 @@ export function placeCoach(o: {
     { left: MARGIN, top: MARGIN },
   ]
   let best = corners[0]
-  if (spot) {
+  const shun = spot ?? o.avoid ?? null
+  if (shun) {
     let least = Infinity
     for (const c of corners) {
-      const covered = area({ ...c, width, height: h }, spot)
+      const covered = area({ ...c, width, height: h }, shun)
       if (covered < least) { least = covered; best = c }
     }
   }

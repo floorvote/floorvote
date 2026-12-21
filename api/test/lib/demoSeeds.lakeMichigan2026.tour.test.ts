@@ -78,6 +78,10 @@ describe('lake-michigan-2026-03: the demo welcome and tour', () => {
     expect(seed.feedEvents.some(e => e.id === 'lm26-fe-c-wi-ab131-8')).toBe(false)
   })
 
+  it('spotlights nothing at the Bills page stop, which is about the whole page, and something at every other', () => {
+    expect(seed.tour!.map(s => s.spotlight)).toEqual([undefined, undefined, undefined, false, undefined])
+  })
+
   it('names only anchors the app knows', () => {
     for (const s of seed.tour!) expect(TOUR_ANCHORS).toContain(s.anchor)
   })
