@@ -15,7 +15,9 @@ type Props = {
 
 export function BillTextChip({ billNumber, type, date, selected, onClick, title }: Props) {
   const label = normalizeVersionNote(type)
-  const safe = safeDate(date)
+  // LegiScan also supplies this placeholder for undated document versions.
+  // Keep the raw date for version ordering and leave calendar events alone.
+  const safe = date === '1969-12-31' ? null : safeDate(date)
   return (
     <button
       type="button"
