@@ -2682,11 +2682,15 @@ describe('BillList scrolls to the top when the list changes', { timeout: 20000 }
 
 // The demo tour's Bills page stop (#1284) points at the list of bills.
 describe('BillList demo tour anchor', () => {
-  it('marks the bill rows\' container, and only it', async () => {
+  it('marks the search, sort, and filter bar and the bill rows\' container, the rows only as far as fits on screen', async () => {
     render(<BillList />, { wrapper: Wrapper })
     await screen.findByText('Early Voting Centers')
-    const anchors = document.querySelectorAll('[data-tour="bills-list"]')
-    expect(anchors).toHaveLength(1)
-    expect(anchors[0]).toHaveTextContent('Early Voting Centers')
+    const anchors = document.querySelectorAll('[data-tour~="bills-list"]')
+    expect(anchors).toHaveLength(2)
+    expect(anchors[0].querySelector('input[placeholder="Search…"]')).not.toBeNull()
+    expect(anchors[0]).not.toHaveAttribute('data-tour-fit')
+    expect(anchors[1]).toHaveTextContent('Early Voting Centers')
+    // The rows run far past the screen: the tour spotlights only what shows when the stop opens.
+    expect(anchors[1]).toHaveAttribute('data-tour-fit')
   })
 })

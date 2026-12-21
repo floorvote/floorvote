@@ -53,12 +53,17 @@ describe('the calendar page and the demo date', () => {
     expect(muted('past')).toBe(true)
   })
 
-  // The demo tour's last stop (#1284) points at the calendar's events.
-  it('marks its events as the demo tour anchor in both views', async () => {
+  // The demo tour's last stop (#1284) points at the calendar's events: in the agenda, today's and later
+  // days and the footer, where the agenda scrolls itself to, so the tour's scroll and the agenda's agree.
+  it('marks today\'s and later days in the agenda as the demo tour anchor, not past ones, and the month view whole', async () => {
+    setDemoDate('2026-03-06')
     renderCalendar()
     expect(await screen.findByText('March hearing')).toBeInTheDocument()
-    expect(document.querySelectorAll('[data-tour="calendar"]')).toHaveLength(1)
-    expect(document.querySelector('[data-tour="calendar"]')).toHaveTextContent('March hearing')
+    const anchors = [...document.querySelectorAll('[data-tour="calendar"]')]
+    expect(anchors.some((a) => a.textContent!.includes('March hearing'))).toBe(true)
+    expect(anchors.some((a) => a.textContent!.includes('February briefing'))).toBe(false)
+    // The first of them is today's day, the top of what the agenda scrolls to.
+    expect(anchors[0]).toHaveTextContent('TODAY, MAR 6')
     fireEvent.click(screen.getByRole('button', { name: 'Month' }))
     expect(document.querySelectorAll('[data-tour="calendar"]')).toHaveLength(1)
   })
@@ -66,11 +71,11 @@ describe('the calendar page and the demo date', () => {
   it('keeps the agenda\'s trailing spacer out of the tour anchor, so the spotlight ends at the last event (#1284)', async () => {
     renderCalendar()
     expect(await screen.findByText('March hearing')).toBeInTheDocument()
-    const anchor = document.querySelector('[data-tour="calendar"]')!
+    const anchors = [...document.querySelectorAll('[data-tour="calendar"]')]
     const spacer = screen.getByTestId('agenda-spacer')
-    expect(anchor.contains(spacer)).toBe(false)
-    // The footer under the last day is still in it.
-    expect(anchor.lastElementChild).not.toBe(spacer)
+    for (const a of anchors) expect(a.contains(spacer)).toBe(false)
+    // The footer under the last day is still marked.
+    expect(anchors[anchors.length - 1]).toHaveTextContent(/agenda|upcoming|event/i)
   })
 
   it('opens the month view on the demo date month', async () => {

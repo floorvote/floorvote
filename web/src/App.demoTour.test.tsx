@@ -19,6 +19,8 @@ vi.mock('./hooks/useAuth', () => ({ useAuth: () => auth }))
 import { DemoBanner } from './App'
 import { ConfigContext, type AppConfig } from './context/ConfigContext'
 import { ANCHOR_WAIT_MS } from './components/DemoTour'
+import { AgendaView } from './components/calendar/AgendaView'
+import { setDemoDate, type CalendarEvent } from './lib/calendarGrid'
 import type { ReactNode } from 'react'
 
 const SEEN_KEY = 'floorvote:demo:welcomeSeen'
@@ -1322,7 +1324,7 @@ function stubMain(boxes: (scroll: number) => Record<string, DOMRect>) {
   ;(Element.prototype.getBoundingClientRect as ReturnType<typeof vi.fn>).mockImplementation(function (this: Element) {
     if (isMain(this)) return box(MAIN.left, MAIN.top, MAIN.width, MAIN.height)
     if (this.tagName === 'BUTTON' && /^Next/.test(this.textContent ?? '')) return box(750, 580, 100, 40)
-    return boxes(mainScroll)[this.getAttribute('data-testid') ?? ''] ?? ZERO
+    return boxes(mainScroll)[this.getAttribute('data-testid') ?? this.id] ?? ZERO
   })
 }
 const inMain = (children: ReactNode) => <main data-testid="main" style={{ overflowY: 'auto', position: 'relative' }}>{children}</main>
@@ -1632,3 +1634,143 @@ describe('demo tour: a move with no frames', () => {
     expect(scrollTop).toBe(20)
   })
 })
+
+// ── Round 6b: the Bills bar and the top rows; the calendar and the agenda's own scroll ──────────────
+describe('demo tour: a stop cut to what fits on screen', () => {
+  const STOP = [{ anchor: 'bills-list', heading: 'Bills stop', body: 'Bills.', path: '/bills' }]
+  // The bar (search, sort, filters) sticks at the top of <main>, 150 tall; the rows run 5000 below it.
+  const page = inMain(
+    <div>
+      <div data-testid="bar" data-tour="bills-list" style={{ position: 'sticky', top: 0 }}>bar</div>
+      <div data-testid="rows" data-tour="bills-list" data-tour-fit="">rows</div>
+    </div>,
+  )
+  const boxes = (scroll: number) => ({ bar: box(260, MAIN.top + Math.max(0, -scroll) , 744, 150), rows: box(264, MAIN.top + 150 - scroll, 736, 5000) })
+
+  it('spotlights the bar and the rows that show, never taller than the scroll container', async () => {
+    stubMain(boxes)
+    renderPages(STOP, { '/bills': page }, '/bills')
+    await startPagesTour()
+    const s = spotBox()
+    // The bar's top is the content's top: the box starts there (cut to it), so its outline shows whole.
+    expect(s.top).toBe(0)
+    expect(s.height).toBeLessThanOrEqual(MAIN.height)
+    // The rows end 12px above the scroll container's bottom.
+    expect(s.top + s.height).toBe(MAIN.height - 12)
+    // The bar at 260 on screen is 20 into <main>, 4px out.
+    expect(s.left).toBe(16)
+  })
+
+  it('keeps that box in the content once the visitor scrolls, the bar sticking or not', async () => {
+    stubMain(boxes)
+    renderPages(STOP, { '/bills': page }, '/bills')
+    await startPagesTour()
+    const before = screen.getByTestId('demo-tour-spotlight').getAttribute('style')
+    scrollMain(400)
+    await settle(400)
+    expect(screen.getByTestId('demo-tour-spotlight').getAttribute('style')).toBe(before)
+  })
+})
+
+describe('demo tour: the calendar stop and the agenda\'s own scroll to today', () => {
+  const STOP = [{ anchor: 'calendar', heading: 'Calendar stop', body: 'Cal.', path: '/calendar' }]
+  const HEADER = 80
+  const TODAY = 1500
+  // Like the agenda: a sticky header, past days, then today's and later days (the anchor), and a footer.
+  // On mount it scrolls <main> to put today just below the header, `pinAfter` ms in.
+  function Agenda({ pinAfter }: { pinAfter: number }) {
+    useEffect(() => {
+      const pin = () => { const m = document.querySelector<HTMLElement>('[data-testid="main"]')!; m.scrollTop = TODAY - HEADER - 12; m.dispatchEvent(new Event('scroll')) }
+      if (pinAfter === 0) { pin(); return }
+      const t = setTimeout(pin, pinAfter)
+      return () => clearTimeout(t)
+    }, [pinAfter])
+    return (
+      <div>
+        <div data-testid="cal-header" style={{ position: 'sticky', top: 0 }}>Calendar</div>
+        <div>
+          <div data-testid="past">past</div>
+          <div data-testid="today" data-tour="calendar">today</div>
+          <div data-testid="footer" data-tour="calendar">End of agenda</div>
+        </div>
+      </div>
+    )
+  }
+  const boxes = (scroll: number) => ({
+    'cal-header': box(240, MAIN.top, 784, HEADER), past: box(264, MAIN.top + HEADER + 20 - scroll, 640, TODAY - HEADER - 20),
+    today: box(264, MAIN.top + TODAY - scroll, 640, 400), footer: box(264, MAIN.top + TODAY + 400 - scroll, 640, 40),
+  })
+  /** The spotlight on screen now, from its place in <main>'s content. */
+  const onScreenSpot = () => { const s = spotBox(); return { top: s.top + MAIN.top - mainScroll, bottom: s.top + s.height + MAIN.top - mainScroll } }
+  function expectTopEdgeBelowHeader() {
+    const s = onScreenSpot()
+    expect(s.top, 'the top edge below the sticky header').toBeGreaterThanOrEqual(MAIN.top + HEADER)
+    expect(s.top, 'the top edge on screen').toBeLessThan(window.innerHeight)
+  }
+
+  for (const [when, pinAfter] of [['before the stop opens', 0], ['after the stop opens', 600], ['long after the tour scrolled', 2500]] as const) {
+    it(`agrees with the agenda when it scrolls to today ${when}`, async () => {
+      stubMain(boxes)
+      renderPages(STOP, { '/calendar': inMain(<Agenda pinAfter={pinAfter} />) }, '/calendar')
+      await startPagesTour()
+      await settle(3000)
+      expect(mainScroll).toBe(TODAY - HEADER - 12)
+      expectTopEdgeBelowHeader()
+      // No past day in the hole: it starts at today.
+      expect(spotBox().top).toBe(TODAY - 4)
+    })
+  }
+
+  it('starts at today even when the agenda never scrolls itself', async () => {
+    stubMain(boxes)
+    renderPages(STOP, { '/calendar': inMain(<Agenda pinAfter={999999} />) }, '/calendar')
+    await startPagesTour()
+    expectTopEdgeBelowHeader()
+  })
+})
+
+describe('demo tour: the calendar stop with the real agenda', () => {
+  const STOP = [{ anchor: 'calendar', heading: 'Calendar stop', body: 'Cal.', path: '/calendar' }]
+  const HEADER = 80
+  const ev = (id: string, date: string) => ({ id, uid: `uid-${id}`, source: 'custom' as const, description: id, date, time: null, location: null, details: null, url: null, billId: null, bills: [], status: 'confirmed' as const }) as CalendarEvent
+  const EVENTS = [ev('past1', '2026-02-10'), ev('past2', '2026-02-17'), ev('today', '2026-03-06'), ev('ahead', '2026-03-11')]
+  // Days sit 500 apart in <main>'s content, the first at 100; today is the third.
+  const boxes = (scroll: number) => ({
+    'cal-header': box(240, MAIN.top, 784, HEADER),
+    'agenda-date-2026-02-10': box(264, MAIN.top + 100 - scroll, 640, 480),
+    'agenda-date-2026-02-17': box(264, MAIN.top + 600 - scroll, 640, 480),
+    'agenda-date-2026-03-06': box(264, MAIN.top + 1100 - scroll, 640, 480),
+    'agenda-date-2026-03-11': box(264, MAIN.top + 1600 - scroll, 640, 480),
+  })
+  const page = inMain(
+    <div>
+      <div data-testid="cal-header" style={{ position: 'sticky', top: 0 }}>Calendar</div>
+      <AgendaView events={EVENTS} loaded headerHeight={HEADER} isAdmin={false} onEdit={() => {}} onDelete={() => {}} onRestore={() => {}} billOptions={[]} editingId={null} onEditSave={() => {}} onEditCancel={() => {}} />
+    </div>,
+  )
+  let wasScrollTo: typeof Element.prototype.scrollTo
+  beforeEach(() => {
+    setDemoDate('2026-03-06')
+    wasScrollTo = Element.prototype.scrollTo
+    // The agenda pins today with main.scrollTo({ top }).
+    Element.prototype.scrollTo = function (this: Element, o?: ScrollToOptions | number) {
+      if (this.getAttribute('data-testid') === 'main' && typeof o === 'object') { mainScroll = o.top ?? mainScroll; this.dispatchEvent(new Event('scroll')) }
+    } as typeof Element.prototype.scrollTo
+  })
+  afterEach(() => { setDemoDate(undefined); Element.prototype.scrollTo = wasScrollTo })
+
+  it('opens with the spotlight\'s top edge on screen, below the sticky header, at today, whoever scrolled last', async () => {
+    stubMain(boxes)
+    renderPages(STOP, { '/calendar': page }, '/calendar')
+    await startPagesTour()
+    await settle(1000)
+    expect(screen.queryByTestId('demo-tour-spotlight'), 'a spotlight on the agenda').not.toBeNull()
+    const s = spotBox()
+    const top = s.top + MAIN.top - mainScroll
+    expect(top, 'below the sticky header').toBeGreaterThanOrEqual(MAIN.top + HEADER)
+    expect(top, 'on screen').toBeLessThan(window.innerHeight)
+    // The hole starts at today's day: no past day, and so no sticky header over a past day, shows in it.
+    expect(s.top).toBe(1100 - 4)
+  })
+})
+

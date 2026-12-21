@@ -79,9 +79,10 @@ const intersect = (a: Rect, b: Rect): Rect => {
 }
 const sameBox = (a: Rect, b: Rect) => a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height
 
-/** The elements' boxes as they are, off screen or not, joined into one. An element with no size adds nothing. */
-function boundsOf(els: Element[]): Rect | null {
-  const all = els.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0)
+type Edges = { left: number; top: number; right: number; bottom: number; width: number; height: number }
+/** Boxes as they are, off screen or not, joined into one. A box with no size adds nothing. */
+function boundsOf(rects: Edges[]): Rect | null {
+  const all = rects.filter((r) => r.width > 0 && r.height > 0)
   if (all.length === 0) return null
   const left = Math.min(...all.map((r) => r.left))
   const top = Math.min(...all.map((r) => r.top))
@@ -135,22 +136,35 @@ function stickyCover(target: Element, scroller: Element | null): number {
 /** The topmost of the elements: the one a stop is scrolled to. */
 const topmost = (els: Element[]) => els.reduce((a, b) => (b.getBoundingClientRect().top < a.getBoundingClientRect().top ? b : a))
 
-/** The spotlight for the elements, in the coordinates of whatever scrolls them, so the browser keeps it on them. */
-function measureSpot(els: Element[]): Spot | null {
-  const raw = boundsOf(els)
+/**
+ * The spotlight for the elements, in the coordinates of whatever scrolls them, so the browser keeps it on them.
+ * An element marked `data-tour-fit` (a long list) counts only down to `fitBottom`, a line in the content set when
+ * the stop opens: the rows that show then, not the whole list.
+ */
+function measureSpot(els: Element[], fitBottom: number | null = null): Spot | null {
+  const host = els.length > 0 ? hostScroller(topmost(els)) : null
+  const r = host?.getBoundingClientRect()
+  const frame = host && r
+    ? { left: r.left + host.clientLeft, top: r.top + host.clientTop, width: host.clientWidth, height: host.clientHeight }
+    : { left: 0, top: 0, ...viewport() }
+  // The fit line on screen now: in the content, less what has scrolled.
+  const cap = fitBottom === null ? Infinity : host ? fitBottom - host.scrollTop + frame.top - SPOT_PAD : fitBottom - window.scrollY - SPOT_PAD
+  const rects = els.map((e) => {
+    const b = e.getBoundingClientRect()
+    const bottom = e.hasAttribute('data-tour-fit') ? Math.min(b.bottom, cap) : b.bottom
+    return { left: b.left, top: b.top, right: b.right, bottom, width: b.width, height: bottom - b.top }
+  })
+  const raw = boundsOf(rects)
   if (!raw) return null
-  const host = hostScroller(topmost(els))
   const box = pad(raw)
   if (host) {
-    const r = host.getBoundingClientRect()
-    const frame = { left: r.left + host.clientLeft, top: r.top + host.clientTop, width: host.clientWidth, height: host.clientHeight }
     const bounds = { width: host.clientWidth, height: Math.max(host.scrollHeight, host.clientHeight) }
     const inContent = { ...box, left: box.left - frame.left + host.scrollLeft, top: box.top - frame.top + host.scrollTop }
     return { host: { kind: 'scroll', el: host }, box: clampBox(inContent, bounds), bounds, frame }
   }
   const de = document.documentElement
   const bounds = { width: Math.max(de.scrollWidth, window.innerWidth), height: Math.max(de.scrollHeight, window.innerHeight) }
-  return { host: { kind: 'page' }, box: clampBox({ ...box, left: box.left + window.scrollX, top: box.top + window.scrollY }, bounds), bounds, frame: { left: 0, top: 0, ...viewport() } }
+  return { host: { kind: 'page' }, box: clampBox({ ...box, left: box.left + window.scrollX, top: box.top + window.scrollY }, bounds), bounds, frame }
 }
 
 /** A box on screen as a spotlight fixed to the screen, cut to it so its outline shows whole. */
@@ -298,6 +312,8 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   const onEndRef = useRef(onEnd)
   onEndRef.current = onEnd
 
+  // The line in the content a `data-tour-fit` element is cut at, set when the stop opens.
+  const fitRef = useRef<number | null>(null)
   const targetsRef = useRef<Element[]>([])
   targetsRef.current = held?.els ?? []
   // Only the current stop's elements: while the tour moves to a stop on the same page, `held` still has the last stop's.
@@ -443,7 +459,7 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
     // The spotlight is what the anchor names now, so an element the page adds or drops is followed.
     const live = () => {
       const els = anchorElements(stop.anchor)
-      return measureSpot(els.length > 0 ? els : targets)
+      return measureSpot(els.length > 0 ? els : targets, fitRef.current)
     }
     const update = () => {
       if (movingRef.current || clickRef.current) return
@@ -469,6 +485,8 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
       },
     )
     const scrollTo = (top: number) => { if (sc) sc.scrollTop = top; else window.scrollTo(0, top) }
+    // A long list is spotlit down to what shows once the stop has scrolled into place, 12px above the bottom.
+    fitRef.current = endTop + (sc ? sc.clientHeight : window.innerHeight) - sheetHeight - SCROLL_MARGIN
     const cleanups: Array<() => void> = []
     if (typeof ResizeObserver === 'function') {
       const ro = new ResizeObserver(update)
@@ -512,8 +530,9 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
       const fallback = setTimeout(() => { cancelAnimationFrame(frame); began ??= 0; step(began + MOVE_MS) }, MOVE_MS + 1000)
       cleanups.push(() => { cancelAnimationFrame(frame); clearTimeout(fallback) })
     }
-    // In a scroll container a scroll measures the same box (the content moved with the anchor), and nothing is set.
-    const stopFollowing = autoUpdate(first, coachRef.current, update)
+    // In a scroll container the spotlight is in the content and needs nothing when the page scrolls; measuring
+    // then would also drag it after a header that sticks (the Bills bar). On a page the document scrolls, it is measured.
+    const stopFollowing = autoUpdate(first, coachRef.current, update, { ancestorScroll: !hostScroller(first) })
     return () => { stopFollowing(); cleanups.forEach((c) => c()) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targets, index])
