@@ -17,8 +17,11 @@ export const MIN_BESIDE_WIDTH = 260
 export const DOCK_WIDTH = 320
 /** The narrowest a docked card may be, in a free strip of the screen beside the spotlight. */
 export const MIN_DOCK_WIDTH = 220
-/** Below this width the coach mark is a bottom sheet. */
-export const SHEET_BELOW = 768
+/**
+ * Below this width the coach mark is a bottom sheet. A tablet's tall stops (the discussion, the Bills list)
+ * leave no side free, and a card docked in a corner would cover them; a sheet sits below the stop's top instead.
+ */
+export const SHEET_BELOW = 1024
 /** The coach mark's gap from the spotlight (room for the arrow), and its margin from the screen's edge. */
 export const GAP = 18
 export const MARGIN = 16
@@ -141,4 +144,21 @@ export function clampBox(b: Box, bounds: { width: number; height: number }): Box
   const right = clamp(b.left + b.width, 0, bounds.width)
   const bottom = clamp(b.top + b.height, 0, bounds.height)
   return { left, top, width: Math.max(right - left, 0), height: Math.max(bottom - top, 0) }
+}
+
+/**
+ * Where a long list (a `data-tour-fit` element) is cut, in any one set of coordinates: at the bottom of the
+ * last of its first `maxRows` rows that ends by `limit`, so the spotlight holds whole rows and leaves room
+ * below for the coach mark. No row fits: at the first row's top (the list adds nothing). No rows marked
+ * yet (still loading): at the limit.
+ */
+export function fitLine(o: { rows: Array<{ top: number; bottom: number }>; maxRows: number; limit: number }): number {
+  if (o.rows.length === 0) return o.limit
+  const rows = [...o.rows].sort((a, b) => a.top - b.top)
+  let line = rows[0].top
+  for (const r of rows.slice(0, o.maxRows)) {
+    if (r.bottom > o.limit) break
+    line = r.bottom
+  }
+  return line
 }

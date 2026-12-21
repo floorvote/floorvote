@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { clampBox, placeCoach, scrollTopFor, COACH_WIDTH, MIN_BESIDE_WIDTH, type Box, type CoachPlacement } from './demoTourGeometry'
+import { clampBox, fitLine, placeCoach, scrollTopFor, COACH_WIDTH, GAP, MARGIN, MIN_BESIDE_WIDTH, SCROLL_MARGIN, SHEET_BELOW, type Box, type CoachPlacement } from './demoTourGeometry'
 
 // The demo tour's geometry (#1284, round 6), as pure functions over rects: where the coach mark goes
 // for a spotlight, how far a scroller scrolls to show a stop, and how a spotlight is kept inside what
@@ -27,13 +27,14 @@ function stops(vw: number, vh: number): Record<string, Box> {
     feed: cut({ left: colLeft + 16, top: 110, width: col - 32, height: 236 }),
     summary: cut({ left: side + 20, top: 136, width: wide + 8, height: 388 }),
     discussion: cut({ left: side + 20, top: 52, width: wide + 8, height: 1400 }),
-    bills: cut({ left: side + 20, top: 206, width: mainW - 40, height: 4000 }),
+    // The bar and the first two rows (round 6c), not the whole list.
+    bills: cut({ left: side + 12, top: 32, width: mainW - 24, height: 318 }),
     calendar: cut({ left: colLeft + 16, top: 126, width: col - 32, height: 528 }),
     tallerThanScreen: cut({ left: side + 20, top: 36, width: Math.min(mainW - 40, 700), height: 3000 }),
   }
 }
 
-const DESKTOPS: Array<[number, number]> = [[1024, 768], [1280, 800], [1366, 768], [1440, 900], [1920, 1080], [768, 1024]]
+const DESKTOPS: Array<[number, number]> = [[1024, 768], [1280, 800], [1366, 768], [1440, 900], [1920, 1080]]
 
 describe('placeCoach: every stop at every size', () => {
   for (const [vw, vh] of DESKTOPS) {
@@ -41,10 +42,11 @@ describe('placeCoach: every stop at every size', () => {
       it(`${vw}x${vh}, ${name}: whole on screen, and clear of the spotlight unless nothing is`, () => {
         const p = placeCoach({ viewport: { width: vw, height: vh }, spot, heightAt })
         const c = coachBox(p)
-        expect(c.left, 'left edge').toBeGreaterThanOrEqual(0)
-        expect(c.top, 'top edge').toBeGreaterThanOrEqual(0)
-        expect(c.left + c.width, 'right edge').toBeLessThanOrEqual(vw)
-        expect(c.top + c.height, 'bottom edge').toBeLessThanOrEqual(vh)
+        // At least MARGIN (16px) from every edge of the screen.
+        expect(c.left, 'left edge').toBeGreaterThanOrEqual(MARGIN)
+        expect(c.top, 'top edge').toBeGreaterThanOrEqual(MARGIN)
+        expect(c.left + c.width, 'right edge').toBeLessThanOrEqual(vw - MARGIN)
+        expect(c.top + c.height, 'bottom edge').toBeLessThanOrEqual(vh - MARGIN)
         if (p.kind === 'beside') expect(overlap(c, spot), 'covers the spotlight').toBe(0)
         if (p.kind === 'dock') {
           // Docked only when no side had room; then in the corner that covers the least of it.
@@ -110,6 +112,14 @@ describe('placeCoach: every stop at every size', () => {
     expect(p.kind).toBe('dock')
   })
 
+  it('is a bottom sheet on a tablet and anything narrower than 1024, where a tall stop leaves no side free', () => {
+    expect(SHEET_BELOW).toBe(1024)
+    for (const [vw, vh] of [[768, 1024], [820, 1180], [1023, 768]] as const) {
+      expect(placeCoach({ viewport: { width: vw, height: vh }, spot: { left: 8, top: 88, width: vw - 23, height: 1281 }, heightAt }).kind, `${vw}x${vh}`).toBe('sheet')
+    }
+    expect(placeCoach({ viewport: { width: 1024, height: 768 }, spot: stops(1024, 768).feed, heightAt }).kind).not.toBe('sheet')
+  })
+
   it('is a bottom sheet on a phone', () => {
     expect(placeCoach({ viewport: { width: 375, height: 812 }, spot: { left: 16, top: 120, width: 343, height: 240 }, heightAt })).toEqual({ kind: 'sheet' })
     expect(placeCoach({ viewport: { width: 767, height: 1024 }, spot: null, heightAt }).kind).toBe('sheet')
@@ -149,6 +159,54 @@ describe('placeCoach: steady while the page moves under it', () => {
     const off = placeCoach({ viewport: vp, spot: { left: 1300, top: 300, width: 40, height: 40 }, heightAt })
     if (off.kind === 'beside') expect(off.arrow).toBeLessThanOrEqual(COACH_WIDTH - 24)
   })
+})
+
+// Stop 4: the Bills page's search, sort, and filter bar and the top of its list. The live list is
+// thousands of rows; the spotlight takes the bar and at most the first two rows, fewer where that is
+// what leaves room for the coach mark below it.
+describe('fitLine: where a long list is cut', () => {
+  const rows = (top: number, n: number, h = 76) => Array.from({ length: n }, (_, i) => ({ top: top + i * h, bottom: top + (i + 1) * h }))
+
+  it('ends at the last of the first rows that fit above the limit, whole rows only', () => {
+    expect(fitLine({ rows: rows(200, 50), maxRows: 2, limit: 1000 })).toBe(352)
+    expect(fitLine({ rows: rows(200, 50), maxRows: 2, limit: 351 })).toBe(276)
+    expect(fitLine({ rows: rows(200, 50), maxRows: Infinity, limit: 500 })).toBe(428)
+  })
+  it('takes no row when the first does not fit: the list is cut at its top', () => {
+    expect(fitLine({ rows: rows(200, 50), maxRows: 2, limit: 250 })).toBe(200)
+  })
+  it('falls back to the limit itself for a list with no rows marked (still loading)', () => {
+    expect(fitLine({ rows: [], maxRows: 2, limit: 640 })).toBe(640)
+  })
+  it('reads rows in any order', () => {
+    expect(fitLine({ rows: rows(200, 3).reverse(), maxRows: 2, limit: 1000 })).toBe(352)
+  })
+
+  // The Bills page as the live demo draws it: <main> from 40 to the screen's bottom, 240px of sidebar,
+  // the bar 150 tall, rows 76 tall. The coach mark as the app measures it.
+  for (const [vw, vh] of DESKTOPS) {
+    it(`${vw}x${vh}: the bar and at most two rows, the coach mark below them, covering neither`, () => {
+      const left = 240 + 20
+      const width = vw - 240 - 40
+      const bar = { left, top: 40, width, height: 150 }
+      const list = rows(bar.top + bar.height, 60)
+      const h = heightAt(COACH_WIDTH)
+      const PAD = 8
+      // What the component asks: whole rows, ending where the padded box leaves room for the coach mark and its gap.
+      const limit = Math.min(vh - SCROLL_MARGIN, vh - MARGIN - h - GAP) - PAD
+      const cut = fitLine({ rows: list, maxRows: 2, limit })
+      const shown = list.filter((r) => r.bottom <= cut).length
+      expect(shown, 'rows in the spotlight').toBeGreaterThanOrEqual(1)
+      expect(shown, 'rows in the spotlight').toBeLessThanOrEqual(2)
+      const spot = { left: left - PAD, top: bar.top - PAD, width: width + 2 * PAD, height: cut - bar.top + 2 * PAD }
+      expect(spot.height, 'never taller than the screen').toBeLessThan(vh)
+      const p = placeCoach({ viewport: { width: vw, height: vh }, spot, heightAt })
+      expect(p.kind === 'beside' && p.side, 'below the box').toBe('bottom')
+      const c = coachBox(p)
+      expect(overlap(c, spot), 'covers the box').toBe(0)
+      expect(c.top + c.height, 'bottom margin').toBeLessThanOrEqual(vh - MARGIN)
+    })
+  }
 })
 
 describe('scrollTopFor: how far a scroller scrolls to show a stop', () => {

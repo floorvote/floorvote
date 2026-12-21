@@ -258,10 +258,10 @@ describe('demo tour: the stops', () => {
   it('draws a spotlight on the anchor and keeps the anchor itself in the page', async () => {
     await startTour()
     const spot = screen.getByTestId('demo-tour-spotlight')
-    expect(spot.style.left).toBe('36px')
-    expect(spot.style.top).toBe('56px')
-    expect(spot.style.width).toBe('308px')
-    expect(spot.style.height).toBe('128px')
+    expect(spot.style.left).toBe('32px')
+    expect(spot.style.top).toBe('52px')
+    expect(spot.style.width).toBe('316px')
+    expect(spot.style.height).toBe('136px')
     expect(spot.style.border).toContain(color.accentAmber)
     expect(document.querySelector('[data-tour="feed-card"]')).not.toBeNull()
   })
@@ -357,9 +357,9 @@ describe('demo tour: the stops', () => {
     act(() => { window.dispatchEvent(new Event('resize')) })
     await settle(100)
     const spot = screen.getByTestId('demo-tour-spotlight')
-    expect(spot.style.left).toBe('6px')
-    expect(spot.style.top).toBe('16px')
-    expect(spot.style.width).toBe('208px')
+    expect(spot.style.left).toBe('2px')
+    expect(spot.style.top).toBe('12px')
+    expect(spot.style.width).toBe('216px')
   })
 
   it('follows its anchor when the page scrolls', async () => {
@@ -370,7 +370,7 @@ describe('demo tour: the stops', () => {
     })
     act(() => { document.dispatchEvent(new Event('scroll', { bubbles: true })) })
     await settle(100)
-    expect(screen.getByTestId('demo-tour-spotlight').style.top).toBe('6px')
+    expect(screen.getByTestId('demo-tour-spotlight').style.top).toBe('2px')
   })
 })
 
@@ -617,9 +617,12 @@ describe('demo tour: the coach mark stays on screen', () => {
         ? { x: left, y: anchor.top, left, top: anchor.top, width, height: anchor.height, right: left + width, bottom: anchor.top + anchor.height, toJSON() {} } as DOMRect
         : { x: 0, y: 0, left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0, toJSON() {} } as DOMRect
     })
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('data-testid') === 'demo-tour-coach' ? COACH_W : 0 })
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('data-testid') === 'demo-tour-coach' ? COACH_H : 0 })
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('data-testid') === 'demo-tour-coach' ? widthOf(this) : 0 })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('data-testid') === 'demo-tour-coach' ? heightAt(widthOf(this)) : 0 })
   }
+  const widthOf = (el: HTMLElement) => parseFloat(el.style.width) || COACH_W
+  /** Its text wraps: narrower, it is taller, a line (24px) for every 40px it loses. */
+  const heightAt = (w: number) => COACH_H + 24 * Math.ceil(Math.max(0, COACH_W - w) / 40)
   /** Where the coach mark sits: fixed to the screen, at its left and top. */
   function place() {
     const c = screen.getByTestId('demo-tour-coach')
@@ -632,10 +635,11 @@ describe('demo tour: the coach mark stays on screen', () => {
     // Its width is its own: narrower when it docks beside a spotlight with little room.
     const w = parseFloat(screen.getByTestId('demo-tour-coach').style.width)
     expect(w).toBeLessThanOrEqual(COACH_W)
-    expect(x, 'left edge').toBeGreaterThanOrEqual(0)
-    expect(y, 'top edge').toBeGreaterThanOrEqual(0)
-    expect(x + w, 'right edge').toBeLessThanOrEqual(VIEW.w)
-    expect(y + COACH_H, 'bottom edge (the buttons)').toBeLessThanOrEqual(VIEW.h)
+    // At least 16px from every edge of the screen, at the height it has at its width.
+    expect(x, 'left edge').toBeGreaterThanOrEqual(16)
+    expect(y, 'top edge').toBeGreaterThanOrEqual(16)
+    expect(x + w, 'right edge').toBeLessThanOrEqual(VIEW.w - 16)
+    expect(y + heightAt(w), 'bottom edge (the buttons)').toBeLessThanOrEqual(VIEW.h - 16)
   }
   async function showAt(anchor: Parameters<typeof geometry>[0]) {
     geometry(anchor)
@@ -742,7 +746,7 @@ describe('demo tour: look', () => {
     expect(c.style.width).toBe('100%')
     expect(c.style.borderRadius).toBe('20px 20px 0 0')
     expect(within(c).queryByTestId('demo-tour-arrow')).toBeNull()
-    expect(screen.getByTestId('demo-tour-spotlight').style.width).toBe('308px')
+    expect(screen.getByTestId('demo-tour-spotlight').style.width).toBe('316px')
   }))
 
   it('keeps the sheet clear of a phone\'s home indicator', () => {
@@ -834,15 +838,15 @@ describe('demo tour: a stop that spotlights several elements', () => {
     stubBoxes({ comments: box(40, 60, 500, 600), position: box(560, 60, 240, 90), votes: box(560, 166, 240, 150), note: box(560, 332, 240, 120) })
     renderPages(DISCUSSION, { '/bills/b1': discussionPage(PARTS) }, '/bills/b1')
     await startPagesTour()
-    // 40..800 across, 60..660 down, plus the 4px ring on every side.
-    expect(spotBox()).toEqual({ left: 36, top: 56, width: 768, height: 608 })
+    // 40..800 across, 60..660 down, plus the 8px ring on every side.
+    expect(spotBox()).toEqual({ left: 32, top: 52, width: 776, height: 616 })
   })
 
   it('leaves out an element the page lacks, and one that has no size, and spotlights the rest', async () => {
     stubBoxes({ comments: box(40, 60, 500, 600), position: box(560, 60, 240, 90), note: ZERO })
     renderPages(DISCUSSION, { '/bills/b1': discussionPage([PARTS[0], PARTS[1], PARTS[3]]) }, '/bills/b1')
     await startPagesTour()
-    expect(spotBox()).toEqual({ left: 36, top: 56, width: 768, height: 608 })
+    expect(spotBox()).toEqual({ left: 32, top: 52, width: 776, height: 616 })
   })
 
   it('counts the stop as found with a single element, without skipping it', async () => {
@@ -851,7 +855,7 @@ describe('demo tour: a stop that spotlights several elements', () => {
     await startPagesTour()
     await settle(ANCHOR_WAIT_MS + 500)
     expect(coach()).toHaveTextContent('Discuss')
-    expect(spotBox()).toEqual({ left: 36, top: 56, width: 508, height: 308 })
+    expect(spotBox()).toEqual({ left: 32, top: 52, width: 516, height: 316 })
   })
 
   it('keeps the custom fields card out when it is not marked, however big it is', async () => {
@@ -861,7 +865,7 @@ describe('demo tour: a stop that spotlights several elements', () => {
     const spot = spotBox()
     // The comments end at 1429 and the position at 486: nowhere near the custom fields at 1500.
     expect(spot.top + spot.height).toBeLessThan(1500)
-    expect(spot.left + spot.width).toBe(804)
+    expect(spot.left + spot.width).toBe(808)
   })
 
   it('matches a name as a whole token, not a prefix of another', async () => {
@@ -880,7 +884,7 @@ describe('demo tour: a stop that spotlights several elements', () => {
     stubBoxes({ comments: box(40, 20, 500, 600), position: box(560, 20, 240, 90) })
     act(() => { document.dispatchEvent(new Event('scroll', { bubbles: true })) })
     await settle(100)
-    expect(spotBox()).toEqual({ left: 36, top: 16, width: 768, height: 608 })
+    expect(spotBox()).toEqual({ left: 32, top: 12, width: 776, height: 616 })
   })
 
   it('drops the panels when every part is off screen', async () => {
@@ -955,9 +959,9 @@ function frames() {
   }
 }
 const MOVE = 550
-/** In the scroller's content: the summary at (40, 40), 600 x 200, and the discussion at (40, 360), 600 x 400, each 4px out on every side. */
-const SPOT_OLD = { left: 36, top: 36, width: 608, height: 208 }
-const SPOT_NEW = { left: 36, top: 356, width: 608, height: 408 }
+/** In the scroller's content: the summary at (40, 40), 600 x 200, and the discussion at (40, 360), 600 x 400, each 8px out on every side. */
+const SPOT_OLD = { left: 32, top: 32, width: 616, height: 216 }
+const SPOT_NEW = { left: 32, top: 352, width: 616, height: 416 }
 /** Where the move scrolls to: the discussion's top (360 in the content) 12px below the scroller's top. */
 const END_TOP = 348
 
@@ -1017,7 +1021,7 @@ describe('demo tour: Next to a stop on the same page scrolls the page itself, fr
     const mid = spotBox()
     expect(mid.top).toBeCloseTo((SPOT_OLD.top + SPOT_NEW.top) / 2, 0)
     expect(mid.height).toBeCloseTo((SPOT_OLD.height + SPOT_NEW.height) / 2, 0)
-    expect(mid.width).toBe(608)
+    expect(mid.width).toBe(616)
     expect(screen.queryByTestId('demo-tour-spotlight')!.style.transition).toBe('')
   })
 
@@ -1181,7 +1185,7 @@ describe('demo tour: a visible click before it changes pages', () => {
     await toFirstNext()
     await settle(100)
     expect(coach()).toBeNull()
-    expect(spotBox()).toEqual({ left: 16, top: 296, width: 128, height: 48 })
+    expect(spotBox()).toEqual({ left: 12, top: 292, width: 136, height: 56 })
   })
 
   it('blocks the pointer over the link and the page for the whole motion', async () => {
@@ -1239,7 +1243,7 @@ describe('demo tour: a visible click before it changes pages', () => {
       await settle(900)
       // The link is at x 20..140, wholly left of <main> (starts at 240): it still gets its click, ring and all, in viewport coordinates.
       expect(center(screen.getByTestId('demo-tour-ripple'))).toEqual({ x: 80, y: 320 })
-      expect(spotBox()).toEqual({ left: 16, top: 296, width: 128, height: 48 })
+      expect(spotBox()).toEqual({ left: 12, top: 292, width: 136, height: 56 })
       await settle(400)
       expect(here()).toBe('/bills')
     } finally { main.remove() }
@@ -1366,8 +1370,8 @@ describe('demo tour: locked to the page as it scrolls', () => {
     const spot = screen.getByTestId('demo-tour-spotlight')
     expect(screen.getByTestId('main')).toContainElement(spot)
     expect(spot.style.position).toBe('absolute')
-    // The card is at (300, 200) on screen: (60, 160) in <main>'s content, 4px out on every side.
-    expect(spotBox()).toEqual({ left: 56, top: 156, width: 608, height: 208 })
+    // The card is at (300, 200) on screen: (60, 160) in <main>'s content, 8px out on every side.
+    expect(spotBox()).toEqual({ left: 52, top: 152, width: 616, height: 216 })
   })
 
   it('does not move the spotlight when the page scrolls: it is already where the content is', async () => {
@@ -1592,7 +1596,7 @@ describe('demo tour: edges', () => {
     stubMain((scroll) => ({ card: box(260, 200 - scroll, 500, 260) }))
     act(() => { window.dispatchEvent(new Event('resize')) })
     await settle(100)
-    expect(spotBox()).toEqual({ left: 16, top: 156, width: 508, height: 268 })
+    expect(spotBox()).toEqual({ left: 12, top: 152, width: 516, height: 276 })
   })
 
   it('on a phone, scrolls a stop up from behind the bottom sheet', narrowScreen(async () => {
@@ -1636,33 +1640,66 @@ describe('demo tour: a move with no frames', () => {
 })
 
 // ── Round 6b: the Bills bar and the top rows; the calendar and the agenda's own scroll ──────────────
-describe('demo tour: a stop cut to what fits on screen', () => {
+describe('demo tour: the Bills stop, the bar and the first rows', () => {
   const STOP = [{ anchor: 'bills-list', heading: 'Bills stop', body: 'Bills.', path: '/bills' }]
-  // The bar (search, sort, filters) sticks at the top of <main>, 150 tall; the rows run 5000 below it.
+  const BAR = 150
+  const ROW = 76
+  // The bar (search, sort, filters) sticks at the top of <main>; the list below it runs thousands of rows.
   const page = inMain(
     <div>
       <div data-testid="bar" data-tour="bills-list" style={{ position: 'sticky', top: 0 }}>bar</div>
-      <div data-testid="rows" data-tour="bills-list" data-tour-fit="">rows</div>
+      <div data-testid="rows" data-tour="bills-list" data-tour-fit="2">
+        {Array.from({ length: 8 }, (_, i) => <div key={i} data-testid={`row${i}`} data-tour-row="">row {i}</div>)}
+      </div>
     </div>,
   )
-  const boxes = (scroll: number) => ({ bar: box(260, MAIN.top + Math.max(0, -scroll) , 744, 150), rows: box(264, MAIN.top + 150 - scroll, 736, 5000) })
+  // Stuck, the bar is at <main>'s top whatever the scroll; made static (as the tour measures a sticky element) it is where it sits in the content.
+  const boxes = (scroll: number) => {
+    const bar = document.querySelector<HTMLElement>('[data-testid="bar"]')
+    const top = bar?.style.position === 'static' ? MAIN.top - scroll : MAIN.top + Math.max(0, -scroll)
+    const r: Record<string, DOMRect> = { bar: box(260, top, 744, BAR), rows: box(264, MAIN.top + BAR - scroll, 736, 5000) }
+    for (let i = 0; i < 8; i++) r[`row${i}`] = box(264, MAIN.top + BAR + i * ROW - scroll, 736, ROW)
+    return r
+  }
+  /** The coach mark, `h` tall wherever it shows; like a browser, a coach mark with display: none measures 0. */
+  function coachHeight(h: number) {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('data-testid') === 'demo-tour-coach' && this.style.display !== 'none' ? 380 : 0 })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('data-testid') === 'demo-tour-coach' && this.style.display !== 'none' ? h : 0 })
+  }
+  const coachOnScreen = () => { const c = screen.getByTestId('demo-tour-coach'); return { top: parseFloat(c.style.top), left: parseFloat(c.style.left), width: parseFloat(c.style.width) } }
 
-  it('spotlights the bar and the rows that show, never taller than the scroll container', async () => {
+  it('spotlights the bar and the first two rows, with the coach mark below them covering neither', async () => {
     stubMain(boxes)
+    coachHeight(220)
     renderPages(STOP, { '/bills': page }, '/bills')
     await startPagesTour()
     const s = spotBox()
     // The bar's top is the content's top: the box starts there (cut to it), so its outline shows whole.
     expect(s.top).toBe(0)
-    expect(s.height).toBeLessThanOrEqual(MAIN.height)
-    // The rows end 12px above the scroll container's bottom.
-    expect(s.top + s.height).toBe(MAIN.height - 12)
-    // The bar at 260 on screen is 20 into <main>, 4px out.
-    expect(s.left).toBe(16)
+    // Two whole rows, 8px out.
+    expect(s.top + s.height).toBe(BAR + 2 * ROW + 8)
+    // The bar at 260 on screen is 20 into <main>, 8px out.
+    expect(s.left).toBe(12)
+    const c = coachOnScreen()
+    expect(c.top, 'below the box').toBeGreaterThanOrEqual(MAIN.top + s.top + s.height)
+    expect(c.top + 220, 'clear of the screen\'s bottom').toBeLessThanOrEqual(window.innerHeight - 16)
+  })
+
+  it('takes fewer rows when two would leave the coach mark no room below', async () => {
+    stubMain(boxes)
+    coachHeight(400)
+    renderPages(STOP, { '/bills': page }, '/bills')
+    await startPagesTour()
+    const s = spotBox()
+    expect(s.top + s.height).toBe(BAR + ROW + 8)
+    const c = coachOnScreen()
+    expect(c.top).toBeGreaterThanOrEqual(MAIN.top + s.top + s.height)
+    expect(c.top + 400).toBeLessThanOrEqual(window.innerHeight - 16)
   })
 
   it('keeps that box in the content once the visitor scrolls, the bar sticking or not', async () => {
     stubMain(boxes)
+    coachHeight(220)
     renderPages(STOP, { '/bills': page }, '/bills')
     await startPagesTour()
     const before = screen.getByTestId('demo-tour-spotlight').getAttribute('style')
@@ -1670,6 +1707,29 @@ describe('demo tour: a stop cut to what fits on screen', () => {
     await settle(400)
     expect(screen.getByTestId('demo-tour-spotlight').getAttribute('style')).toBe(before)
   })
+
+  it('measures the stuck bar where it sits in the content when the window resizes after a scroll', async () => {
+    stubMain(boxes)
+    coachHeight(220)
+    renderPages(STOP, { '/bills': page }, '/bills')
+    await startPagesTour()
+    const before = spotBox()
+    scrollMain(400)
+    await settle(400)
+    act(() => { window.dispatchEvent(new Event('resize')) })
+    await settle(400)
+    expect(spotBox()).toEqual(before)
+  })
+
+  it('cuts the list above a phone\'s bottom sheet, measured as it is, not guessed', narrowScreen(async () => {
+    stubMain(boxes)
+    // A sheet 450 tall: two rows (to 342 on screen) would run under it, one (to 266) does not.
+    coachHeight(450)
+    renderPages(STOP, { '/bills': page }, '/bills')
+    await startPagesTour()
+    const s = spotBox()
+    expect(s.top + s.height).toBe(BAR + ROW + 8)
+  }))
 })
 
 describe('demo tour: the calendar stop and the agenda\'s own scroll to today', () => {
@@ -1717,7 +1777,7 @@ describe('demo tour: the calendar stop and the agenda\'s own scroll to today', (
       expect(mainScroll).toBe(TODAY - HEADER - 12)
       expectTopEdgeBelowHeader()
       // No past day in the hole: it starts at today.
-      expect(spotBox().top).toBe(TODAY - 4)
+      expect(spotBox().top).toBe(TODAY - 8)
     })
   }
 
@@ -1770,7 +1830,90 @@ describe('demo tour: the calendar stop with the real agenda', () => {
     expect(top, 'below the sticky header').toBeGreaterThanOrEqual(MAIN.top + HEADER)
     expect(top, 'on screen').toBeLessThan(window.innerHeight)
     // The hole starts at today's day: no past day, and so no sticky header over a past day, shows in it.
-    expect(s.top).toBe(1100 - 4)
+    expect(s.top).toBe(1100 - 8)
   })
 })
 
+
+// ── Round 6c: padding, blockers that follow the content, the click's first frame ─────────────────────
+describe('demo tour: the spotlight\'s padding', () => {
+  it('sits 8px outside its content on every side, so its outline never touches text', async () => {
+    // jsdom's anchor: 300 x 120 at (40, 60), on the page.
+    await startTour()
+    expect(spotBox()).toEqual({ left: 32, top: 52, width: 316, height: 136 })
+  })
+})
+
+describe('demo tour: the blockers follow the content\'s height', () => {
+  let content = MAIN.content
+  const observed: Element[] = []
+  const callbacks = new Set<() => void>()
+  beforeEach(() => {
+    content = MAIN.content
+    observed.length = 0
+    callbacks.clear()
+    vi.stubGlobal('ResizeObserver', class {
+      private run: () => void
+      constructor(cb: ResizeObserverCallback) { this.run = () => cb([], this as unknown as ResizeObserver); callbacks.add(this.run) }
+      observe(el: Element) { observed.push(el) }
+      unobserve() {}
+      disconnect() { callbacks.delete(this.run) }
+    })
+  })
+  afterEach(() => { vi.unstubAllGlobals() })
+  const resized = () => act(() => { [...callbacks].forEach((run) => run()) })
+  /** <main>'s scroll height, like a browser's: its content, or anything drawn in it that reaches lower (a blocker the tour sized). */
+  function stubHeights() {
+    stubMain((scroll) => ({ card: box(300, 200 - scroll, 600, 200) }))
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('data-testid') !== 'main') return 0
+      const ours = [...this.querySelectorAll<HTMLElement>('[data-testid="demo-tour-blocker"]')].filter((b) => b.style.display !== 'none')
+      return Math.max(content, ...ours.map((b) => parseFloat(b.style.top) + parseFloat(b.style.height)))
+    })
+  }
+  const lowest = () => Math.max(...screen.getAllByTestId('demo-tour-blocker').map((b) => parseFloat(b.style.top) + parseFloat(b.style.height)))
+  const page = { '/': inMain(<div data-testid="content"><div data-testid="card" data-tour="feed-card">card</div></div>) }
+
+  it('end where the content ends, and shrink with it, never holding its old height up', async () => {
+    stubHeights()
+    renderPages(ONE_STOP, page, '/')
+    await startPagesTour()
+    expect(lowest()).toBe(3000)
+    content = 2000
+    resized()
+    await settle()
+    expect(lowest()).toBe(2000)
+  })
+
+  it('grow with content added below (more of the feed loading), so it is blocked too', async () => {
+    stubHeights()
+    renderPages(ONE_STOP, page, '/')
+    await startPagesTour()
+    content = 4000
+    resized()
+    await settle()
+    expect(lowest()).toBe(4000)
+    // What it watches: the page's own content in <main>, not only the anchor.
+    expect(observed).toContain(screen.getByTestId('content'))
+  })
+})
+
+describe('demo tour: the click\'s first frame', () => {
+  const STOPS2 = [CLICK_STOPS[0], { ...CLICK_STOPS[1], path: '/bills/b1' }]
+  it('cuts the spotlight to <main> when it leaves for the screen, so a card half under the top never shows past it', async () => {
+    stubMain((scroll) => ({ card: box(300, 200 - scroll, 600, 300), side: box(20, 300, 180, 30) }))
+    renderPages(STOPS2, {
+      '/': <><a data-testid="side" href="/bills/b1">Bills</a>{inMain(<div data-testid="card" data-tour="feed-card">card</div>)}</>,
+      '/bills/b1': <div data-tour="bills-list">l</div>,
+    }, '/')
+    await startPagesTour()
+    // The card's top goes 20px above <main>'s top.
+    scrollMain(220)
+    await settle(300)
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+    const s = screen.getByTestId('demo-tour-spotlight')
+    expect(s.style.position).toBe('fixed')
+    expect(parseFloat(s.style.top), 'not above <main>').toBeGreaterThanOrEqual(MAIN.top)
+    expect(parseFloat(s.style.left)).toBe(292)
+  })
+})

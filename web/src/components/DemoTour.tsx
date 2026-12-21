@@ -5,7 +5,7 @@ import { autoUpdate } from '@floating-ui/react'
 import type { DemoTourStop } from '../../../shared/demoGuide'
 import { color, fontSize, fontWeight, radius, shadow, BRAND_FONT } from '../styles/tokens'
 import { useIsBreakpoint } from '../hooks/use-is-breakpoint'
-import { clampBox, placeCoach, scrollTopFor, COACH_WIDTH, SCROLL_MARGIN, type Box, type CoachPlacement, type Side } from './demoTourGeometry'
+import { clampBox, fitLine, placeCoach, scrollTopFor, COACH_WIDTH, GAP, MARGIN, SCROLL_MARGIN, SHEET_BELOW, type Box, type CoachPlacement, type Side } from './demoTourGeometry'
 
 // The demo tour (#1284): coach marks the demo welcome offers, one per stop. Each spotlights one
 // thing in the app (a `data-tour` anchor, named by the stop) and says why it matters to the
@@ -42,11 +42,11 @@ const LINK_SCROLL_MS = 350
 const SCROLL_SETTLE_MS = 150
 const COACH_GLIDE_MS = 200
 
-/** Space between the spotlight's edge and the anchor. */
-const SPOT_PAD = 4
+/** Space between the spotlight's edge and the anchor: with the outline inside it, text stays 5px clear of the line. */
+const SPOT_PAD = 8
 /** The Honey outline's width, drawn inside the spotlight's box so it is never cut by an edge. */
 const STROKE = 3
-/** The spotlight's corners: a card's (radius.lg) seen 4px out reads as the same curve, and the anchor's corners stay inside. */
+/** The spotlight's corners: a card's (radius.lg) seen 8px out reads as the same curve, and the anchor's corners stay inside. */
 const SPOT_RADIUS = radius.lg
 
 type Rect = Box
@@ -95,6 +95,43 @@ const lerpBox = (a: Rect, b: Rect, t: number): Rect => ({ left: lerp(a.left, b.l
 
 const scrolls = (n: Element) => { const o = getComputedStyle(n).overflowY; return o === 'auto' || o === 'scroll' || o === 'overlay' }
 
+/**
+ * An element's box where it sits in the page's flow. A sticky header (the Bills bar) is measured as if it did
+ * not stick, so a spotlight measured after a scroll stays where the bar is in the content, not where it is stuck.
+ */
+function flowRect(e: Element): DOMRect {
+  if (!(e instanceof HTMLElement) || getComputedStyle(e).position !== 'sticky') return e.getBoundingClientRect()
+  const was = e.style.position
+  e.style.position = 'static'
+  const r = e.getBoundingClientRect()
+  e.style.position = was
+  return r
+}
+
+/** What the tour draws inside a scroll container: the spotlight and its blockers. Never counted as the page's content. */
+const OWN = 'data-tour-own'
+
+/** How tall a scroll container's content is, without what the tour draws in it (which would hold its old height up). */
+function contentHeight(host: HTMLElement): number {
+  const own = [...host.querySelectorAll<HTMLElement>(`:scope > [${OWN}]`)]
+  const was = own.map((o) => o.style.display)
+  own.forEach((o) => { o.style.display = 'none' })
+  const h = host.scrollHeight
+  own.forEach((o, i) => { o.style.display = was[i] })
+  return h
+}
+
+/** An element's height as it would lay out (at `width`, if given), even while it is hidden: measured for real, never guessed. */
+function heightOf(el: HTMLElement, width?: number): number {
+  const st = el.style
+  const was = { display: st.display, visibility: st.visibility, width: st.width, hidden: el.hidden }
+  if (el.hidden || st.display === 'none') { el.hidden = false; st.display = 'block'; st.visibility = 'hidden' }
+  if (width !== undefined) st.width = `${width}px`
+  const h = el.offsetHeight
+  st.display = was.display; st.visibility = was.visibility; st.width = was.width; el.hidden = was.hidden
+  return h
+}
+
 /** The scroll container a spotlight is drawn in: the nearest ancestor that scrolls and is positioned (the app's <main>), else none. */
 function hostScroller(el: Element): HTMLElement | null {
   for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
@@ -138,27 +175,37 @@ const topmost = (els: Element[]) => els.reduce((a, b) => (b.getBoundingClientRec
 
 /**
  * The spotlight for the elements, in the coordinates of whatever scrolls them, so the browser keeps it on them.
- * An element marked `data-tour-fit` (a long list) counts only down to `fitBottom`, a line in the content set when
- * the stop opens: the rows that show then, not the whole list.
+ * An element marked `data-tour-fit` (a long list) counts only its first rows (`data-tour-row`; as many as the
+ * attribute's number at most) that end by `fitLimit`, a line in the content set when the stop opens that leaves
+ * room for the coach mark below: the top of the list, not all of it.
  */
-function measureSpot(els: Element[], fitBottom: number | null = null): Spot | null {
+function measureSpot(els: Element[], fitLimit: number | null = null): Spot | null {
   const host = els.length > 0 ? hostScroller(topmost(els)) : null
   const r = host?.getBoundingClientRect()
   const frame = host && r
     ? { left: r.left + host.clientLeft, top: r.top + host.clientTop, width: host.clientWidth, height: host.clientHeight }
     : { left: 0, top: 0, ...viewport() }
-  // The fit line on screen now: in the content, less what has scrolled.
-  const cap = fitBottom === null ? Infinity : host ? fitBottom - host.scrollTop + frame.top - SPOT_PAD : fitBottom - window.scrollY - SPOT_PAD
+  // Content and screen: content y `scrolled` is at screen y `origin`.
+  const scrolled = host ? host.scrollTop : window.scrollY
+  const origin = host ? frame.top : 0
   const rects = els.map((e) => {
-    const b = e.getBoundingClientRect()
-    const bottom = e.hasAttribute('data-tour-fit') ? Math.min(b.bottom, cap) : b.bottom
+    const b = flowRect(e)
+    let bottom = b.bottom
+    if (fitLimit !== null && e.hasAttribute('data-tour-fit')) {
+      const most = parseInt(e.getAttribute('data-tour-fit') ?? '', 10)
+      const rows = [...e.querySelectorAll('[data-tour-row]')]
+        .map((row) => { const rr = row.getBoundingClientRect(); return { top: rr.top - origin + scrolled, bottom: rr.bottom - origin + scrolled } })
+        .filter((row) => row.bottom > row.top)
+      const line = fitLine({ rows, maxRows: Number.isNaN(most) ? Infinity : most, limit: fitLimit - SPOT_PAD })
+      bottom = Math.min(b.bottom, line - scrolled + origin)
+    }
     return { left: b.left, top: b.top, right: b.right, bottom, width: b.width, height: bottom - b.top }
   })
   const raw = boundsOf(rects)
   if (!raw) return null
   const box = pad(raw)
   if (host) {
-    const bounds = { width: host.clientWidth, height: Math.max(host.scrollHeight, host.clientHeight) }
+    const bounds = { width: host.clientWidth, height: Math.max(contentHeight(host), host.clientHeight) }
     const inContent = { ...box, left: box.left - frame.left + host.scrollLeft, top: box.top - frame.top + host.scrollTop }
     return { host: { kind: 'scroll', el: host }, box: clampBox(inContent, bounds), bounds, frame }
   }
@@ -277,7 +324,7 @@ type Click = { link: Element; from: Point; to: Point | null; nextIndex: number; 
 export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () => void }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const sheet = useIsBreakpoint('max', 768)
+  const sheet = useIsBreakpoint('max', SHEET_BELOW)
   const [index, setIndex] = useState(0)
   // The elements the stop spotlights (the anchor's elements, found once the page has them), and its spotlight.
   const [held, setHeld] = useState<{ els: Element[]; index: number } | null>(null)
@@ -301,7 +348,6 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   const reducedMotion = prefersReducedMotion()
   const layerRef = useRef<HTMLDivElement>(null)
   const coachRef = useRef<HTMLDivElement | null>(null)
-  const textRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const bodyId = useId()
   const stop = stops[index]
@@ -401,8 +447,9 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
     }
     if (click.phase === 'start') {
       // The spotlight leaves the page for the screen, where it is now, so it can glide to a link anywhere (the sidebar lies outside <main>).
+      // It starts as the part that shows (inside <main>), so a card half under the top never pops out over the headers.
       const now = spotRef.current
-      setSpot(now ? fixedSpot(onScreen(now).box) : null)
+      setSpot(now ? fixedSpot(onScreen(now).seen) : null)
       const to = clickPointOf(click.link)
       const timer = setTimeout(() => {
         setSpot(fixedSpot(pad(rectOf(click.link))))
@@ -465,7 +512,8 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
       if (movingRef.current || clickRef.current) return
       const next = live()
       const was = spotRef.current
-      if (next && was && next.host.kind === was.host.kind && sameBox(next.box, was.box) && sameBox(next.frame, was.frame)) return
+      if (next && was && next.host.kind === was.host.kind && sameBox(next.box, was.box) && sameBox(next.frame, was.frame) &&
+        next.bounds.width === was.bounds.width && next.bounds.height === was.bounds.height) return
       setSpot(next)
     }
     // Where the stop's top lands: below the headers that stick over it, or the page's top for one near it.
@@ -473,7 +521,8 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
     const r = first.getBoundingClientRect()
     const scTop = sc ? sc.getBoundingClientRect().top + sc.clientTop : 0
     const fromTop = sc ? sc.scrollTop : window.scrollY
-    const sheetHeight = sheet ? Math.min(coachRef.current.offsetHeight || window.innerHeight * 0.45, window.innerHeight * 0.6) : 0
+    // The coach mark is hidden until the stop shows: measured as it will lay out (a sheet's own height, at most its 60vh).
+    const sheetHeight = sheet ? Math.min(heightOf(coachRef.current), window.innerHeight * 0.6) : 0
     const endTop = scrollTopFor(
       { top: r.top - scTop + fromTop, height: r.height },
       {
@@ -485,12 +534,21 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
       },
     )
     const scrollTo = (top: number) => { if (sc) sc.scrollTop = top; else window.scrollTo(0, top) }
-    // A long list is spotlit down to what shows once the stop has scrolled into place, 12px above the bottom.
-    fitRef.current = endTop + (sc ? sc.clientHeight : window.innerHeight) - sheetHeight - SCROLL_MARGIN
+    // A long list is spotlit only as far as leaves room, once the stop has scrolled into place: above a sheet, or
+    // above the coach mark below it (its gap and the screen's margin), and 12px above the scroller's bottom.
+    const frameBottom = sc ? scTop + sc.clientHeight : window.innerHeight
+    const lowest = sheet
+      ? frameBottom - sheetHeight - SCROLL_MARGIN
+      : Math.min(frameBottom - SCROLL_MARGIN, window.innerHeight - MARGIN - heightOf(coachRef.current, COACH_WIDTH) - GAP)
+    fitRef.current = lowest - scTop + endTop
     const cleanups: Array<() => void> = []
     if (typeof ResizeObserver === 'function') {
+      // The anchor's size, and the page's own content in the scroll container: content added below (more of the
+      // feed) or taken away changes how far the blockers reach.
       const ro = new ResizeObserver(update)
       targets.forEach((t) => ro.observe(t))
+      const host = hostScroller(first)
+      if (host) for (const c of host.children) if (!c.hasAttribute(OWN)) ro.observe(c)
       cleanups.push(() => ro.disconnect())
     }
     const from = moveFrom.current
@@ -542,15 +600,9 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   // An anchor with no size leaves nothing to spotlight: no dim, no panels, and the coach mark stays.
   const live = showing && spot.box.width > 0 && spot.box.height > 0
 
-  // The coach mark's height at a width: its text wraps, the rest does not.
-  const heightAt = (w: number) => {
-    const c = coachRef.current
-    if (!c) return 0
-    const cw = c.offsetWidth || COACH_WIDTH
-    const text = textRef.current?.offsetHeight ?? 0
-    const inner = 40
-    return c.offsetHeight - text + (text * Math.max(cw - inner, 1)) / Math.max(w - inner, 1)
-  }
+  // The coach mark's height at a width, laid out at that width (its text wraps): an estimate ran short, and a card
+  // placed by it sat on the screen's bottom edge.
+  const heightAt = (w: number) => (coachRef.current ? heightOf(coachRef.current, w) : 0)
   const placeNow = (prefer?: Side) => {
     const s = spotRef.current
     const seen = s ? onScreen(s).seen : null
@@ -609,6 +661,7 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   const spotlight = live && (
     <div
       data-testid="demo-tour-spotlight"
+      {...{ [OWN]: '' }}
       aria-hidden="true"
       style={{
         position: spot.host.kind === 'fixed' ? 'fixed' : 'absolute', pointerEvents: 'none', zIndex: 1100, boxSizing: 'border-box',
@@ -636,6 +689,7 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
         <div
           key={i}
           data-testid="demo-tour-blocker"
+          {...{ [OWN]: '' }}
           aria-hidden="true"
           style={{ position: 'absolute', left: p.left, top: p.top, width: p.width, height: p.height, pointerEvents: 'auto', zIndex: 1100 }}
         />
@@ -735,7 +789,7 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
               <div style={{ fontSize: fontSize.sm, fontWeight: fontWeight.bold, letterSpacing: '0.06em', textTransform: 'uppercase', color: color.textAmberDark, marginBottom: 6 }}>
                 Stop {index + 1} of {stops.length}
               </div>
-              <div ref={textRef}>
+              <div>
                 <h2 id={titleId} style={{ fontFamily: BRAND_FONT, fontSize: fontSize.xl, fontWeight: fontWeight.bold, lineHeight: 1.25, color: color.textPrimary, margin: '0 0 6px' }}>
                   {stop.heading}
                 </h2>

@@ -1479,8 +1479,8 @@ export function BillList() {
           border shrink the query box by 2px, so column breakpoints fired ~2px out of
           sync with the header and the status header could show while its chip hadn't. */}
       <div style={{ maxWidth: 1100, margin: '0 auto', padding: `0 24px ${isSelectionMode ? 100 : 32}px`, containerType: 'inline-size' } as React.CSSProperties}>
-      {/* data-tour-fit: the tour spotlights only the rows that show when the stop opens, not the whole list. */}
-      <div className="bill-list-container" data-tour="bills-list" data-tour-fit="" style={{ ...CARD, overflow: 'hidden', borderTop: 'none', borderRadius: '0 0 8px 8px' }}>
+      {/* data-tour-fit: the tour spotlights the first two rows (data-tour-row) at most, with the bar, not the whole list. */}
+      <div className="bill-list-container" data-tour="bills-list" data-tour-fit="2" style={{ ...CARD, overflow: 'hidden', borderTop: 'none', borderRadius: '0 0 8px 8px' }}>
         {sorted.length === 0 && !loading ? (
           <p style={{ color: color.textMuted, fontSize: fontSize.base, padding: '16px' }}>No bills match the current filters.</p>
         ) : (
@@ -1490,6 +1490,7 @@ export function BillList() {
               <div
                 key={sorted[virtualRow.index].id}
                 data-index={virtualRow.index}
+                data-tour-row=""
                 ref={virtualizer.measureElement}
                 style={{ position: 'absolute', top: virtualRow.start, width: '100%' }}
               >
