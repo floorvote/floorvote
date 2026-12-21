@@ -355,12 +355,12 @@ const LM26_FIELD_CHANGE_ROWS: FieldChangeRow[] = [
   field(BILL.wiAb129, KAREN, GROUP, 'Infrastructure', '2026-01-05', 4),
   pos(BILL.wiAb129, KAREN, 'Support', '2026-01-05', 5),
   prio(BILL.wiAb129, VARSHA, 'low', 'medium', '2026-02-09', 3),
-  // WI AB131: Medium the day after its public hearing, High the day the Assembly passed it 93 to 0.
+  // WI AB131: Medium the day after its public hearing, High the day the Assembly passed it 93 to 0. Three lines
+  // only: the demo tour's third stop shows this bill's comments and activity, and more field changes drowned the
+  // comments out. Its working group and fiscal impact are set with no activity line (LM26_OTHER_FIELD_VALUES).
   prio(BILL.wiAb131, VARSHA, null, 'medium', '2026-01-22', 3),
-  field(BILL.wiAb131, VARSHA, GROUP, 'Contaminants', '2026-01-22', 4),
   prio(BILL.wiAb131, KAREN, 'medium', 'high', '2026-02-19', AFTER_THE_DAY + 23),
   pos(BILL.wiAb131, KAREN, 'Support', '2026-02-20', 3),
-  field(BILL.wiAb131, KAREN, FISCAL, 'Significant (>$100K)', '2026-02-20', 4),
   // WI SB56: law since July, so the work is getting utilities to the money.
   prio(BILL.wiSb56, VARSHA, null, 'medium', '2025-12-23', 3),
   pos(BILL.wiSb56, VARSHA, 'Support', '2025-12-23', 4),
@@ -442,6 +442,11 @@ const LM26_OTHER_FIELD_VALUES: DemoSeed['customFieldValues'] = [
     value: '<p>Assessments and evaluations of onsite wastewater systems would be a meaningful step for septic oversight in the basin. We are watching how the evaluation cost would be split between property owners and counties, and stay at Monitor until that is answered.</p>' },
   { externalId: BILL.ilSb4025, fieldId: POLICY, setBy: VARSHA, daysAgo: daysBefore('2026-03-05'),
     value: '<p>Lead service line replacement, re-assigned from Appropriations to Senate Local Government on March 4. Our concerns are whether disadvantaged communities get first access to replacement funds, and how quickly utilities can staff up to do the work.</p>' },
+
+  // WI AB131's working group and fiscal impact, on the days the team set them, with no activity line: the bill's
+  // history keeps to its priority and position (see its field changes above).
+  { externalId: BILL.wiAb131, fieldId: GROUP, value: 'Contaminants', setBy: VARSHA, daysAgo: daysBefore('2026-01-22') },
+  { externalId: BILL.wiAb131, fieldId: FISCAL, value: 'Significant (>$100K)', setBy: KAREN, daysAgo: daysBefore('2026-02-20') },
 
   // Compliance Deadline: the one enacted bill whose history states its effective date.
   { externalId: BILL.ilHb2516, fieldId: DEADLINE, value: '2025-08-15', setBy: VARSHA, daysAgo: daysBefore('2025-12-15') },

@@ -76,7 +76,7 @@ const LM26_TOUR: DemoTourStop[] = [
   {
     anchor: 'bill-summary', path: TOUR_BILL_PATH,
     heading: 'Each bill gets summarized specifically for your team.',
-    body: 'FloorVote reads and summarizes the full text of every bill you track, highlighting the provisions that your team cares about most. Each bill also gets scored for team relevance and tagged.',
+    body: 'FloorVote reads and summarizes the full text of every bill you track, highlighting the provisions that your team cares about most. Each bill also gets scored for team relevance and tagged with topics from a list your team chooses.',
     hoverNote: 'Hover your mouse over a claim in the summary and you can see that passage of the bill text exactly.',
   },
   {

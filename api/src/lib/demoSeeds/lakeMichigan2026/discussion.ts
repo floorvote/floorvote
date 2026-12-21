@@ -116,7 +116,7 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
   // WI AB131: the bill that moved most. Hearing, committee vote, 93 to 0, and a Senate committee, in seven weeks.
   // The thread is two comments on purpose: the demo tour's third stop spotlights the whole discussion area
   // (the comments, the position, the member votes, and the note), and that fits on one screen only when the
-  // thread is short. The priority, position, and field changes that fill the rest of the history are not comments.
+  // thread is short. Its three priority and position changes (bills.ts) fill out the history, and are not comments.
   ...thread(BILL.wiAb131, 'wi-ab131', [
     [KAREN, '2026-02-19', LATE + 20, '93 to 0. Moving this to High, and I will set our position in the morning.'],
     [SOFIA, '2026-03-06', 20, `${at(KAREN)} the Senate committee recommended concurrence, 5 to 0. I will take it to the coalition call.`],
