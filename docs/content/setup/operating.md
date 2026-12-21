@@ -46,6 +46,16 @@ cd ../api && npm run deploy:tenant -- org-nj
 > Deactivate, from the instance's **Members** page, any account in that list that shouldn't be there.
 
 > [!NOTE]
+> **Analyses on bills an instance never tracked.** Before an older release, one instance asking central to analyze a bill made every other instance linked to that bill analyze it too, so an instance could hold a summary, relevance score, and tags on bills that match none of its keywords. This upgrade clears them once, on each instance: a bill with an analysis, no keyword or manual match, no tracked bill in its companion group, no priority, and no engagement goes back to reading as an unanalyzed bill. A bill pulled in beside a tracked one keeps its analysis, and tracked bills are not touched. A bill with a priority, a vote, an official position, a comment, or a note is left as it is, because the upgrade can't change what central knows about its match type. An admin can track it or leave it. To see the counts on an instance, run this before you deploy. It only reads:
+>
+> ```bash
+> npx wrangler d1 execute floorvote-[slug] --remote --env [slug] \
+>   --command "WITH a AS (SELECT id, (priority IS NOT NULL OR EXISTS (SELECT 1 FROM member_votes v WHERE v.bill_id = bills.id) OR EXISTS (SELECT 1 FROM official_positions o WHERE o.bill_id = bills.id) OR EXISTS (SELECT 1 FROM comments c WHERE c.bill_id = bills.id AND c.deleted_at IS NULL) OR EXISTS (SELECT 1 FROM notes n WHERE n.bill_id = bills.id AND n.content <> '')) AS engaged FROM bills WHERE match_type IS NULL AND (ai_processed_at IS NOT NULL OR tenant_summary IS NOT NULL OR ai_skip_reason IS NOT NULL OR relevance_score IS NOT NULL) AND NOT (group_key IS NOT NULL AND EXISTS (SELECT 1 FROM bills g WHERE g.group_key = bills.group_key AND g.match_type IS NOT NULL))) SELECT COALESCE(SUM(engaged = 0), 0) AS bills_to_clear, COALESCE(SUM(engaged), 0) AS kept_bills_left FROM a"
+> ```
+>
+> After upgrading, the first count is zero. The second stays until an admin tracks those bills or removes their priority and engagement.
+
+> [!NOTE]
 > **Check where your central settings live.** Older versions of `central/wrangler.example.toml` put a few optional settings only in the top-level block, outside `[env.legiscan]`: `DEAD_LETTER_QUEUE`, `EMAIL_FROM`, `ALERT_EMAILS`, and the dead-letter `[[queues.consumers]]` entry. Wrangler doesn't carry top-level vars or queue consumers into an environment, so if you filled any of these in at the top level, your central never used them. Job-failure alerts went nowhere and email used the default sender. Move them into `[env.legiscan.vars]` and `[[env.legiscan.queues.consumers]]`, then redeploy. Keep the top-level `name` and compatibility settings, which the `legiscan` environment inherits. The rest of the old top-level block (its `main`, D1, R2, queue, cron, and `[vars]` entries) is unused and can be deleted.
 
 ## Monitoring

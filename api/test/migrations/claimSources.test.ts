@@ -24,7 +24,8 @@ describe('migration 0108_claim_sources', () => {
 
   it('leaves every existing bill with no claim sources', async () => {
     await env.DB.prepare(`INSERT INTO bills (id, bill_number, title, state, tenant_summary) VALUES ('b1', 'HB 1', 'T', 'ZZ', 'A summary.')`).run()
-    await applyMigrations()
+    // Stops before 0136, which clears the untracked bill's summary this test keeps an eye on.
+    await applyMigrations({ before: '0136_clear_untracked_analyses' })
     const row = await env.DB.prepare(`SELECT * FROM bills WHERE id = 'b1'`).first()
     expect(row).toMatchObject({ claim_sources: null, claim_sources_doc_id: null, claim_sources_text_hash: null, tenant_summary: 'A summary.' })
   })
