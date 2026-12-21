@@ -929,3 +929,51 @@ describe('fetchMeasure with the texts central already stores', () => {
     expect(again.texts).toEqual([])
   })
 })
+
+describe('fetchMeasure for a bill carried over to the next session', () => {
+  // A bill continued to the next session is a new central bill there, and the
+  // LIS lists its earlier versions under both sessions with the same text ids.
+  // Central lets one bill hold a doc id, so each copy needs ids of its own, or
+  // whichever copy is ingested second gets no texts.
+  async function carriedMeasure(number: string, rows3: LisTextRow[]) {
+    const m = await storedMeasure(number, rows3)
+    return {
+      ...m, billId: m.billId + 1, sessionId: 3000000002, nativeKey: m.nativeKey.replace(/^20261\//, '20271/'),
+      session: { sessionId: 3000000002, sessionName: '2027 Regular Session', yearStart: 2027, yearEnd: 2027 } as any,
+    }
+  }
+
+  it('gives the carried-over copy doc ids of its own for the versions both sessions list', async () => {
+    const earlier = (await lis.fetchMeasure(await storedMeasure('HB1', threeVersions), makeCtx('k').ctx)) as any
+    const carried = (await lis.fetchMeasure(await carriedMeasure('HB1', threeVersions), makeCtx('k').ctx)) as any
+    expect(carried.texts).toHaveLength(3)
+    const earlierIds = earlier.texts.map((t: any) => t.doc_id)
+    expect(carried.texts.map((t: any) => t.doc_id).filter((id: number) => earlierIds.includes(id))).toEqual([])
+    expect(carried.texts.map((t: any) => t.state_link)).toEqual(earlier.texts.map((t: any) => t.state_link))
+  })
+
+  it('keeps each copy\'s doc ids the same on every ingest', async () => {
+    const a = (await lis.fetchMeasure(await carriedMeasure('HB1', threeVersions), makeCtx('k').ctx)) as any
+    const b = (await lis.fetchMeasure(await carriedMeasure('HB1', threeVersions), makeCtx('k').ctx)) as any
+    expect(b.texts.map((t: any) => t.doc_id)).toEqual(a.texts.map((t: any) => t.doc_id))
+  })
+
+  it('finds the carried-over copy\'s own stored texts, so re-ingesting it makes no by-id call', async () => {
+    const measure = await carriedMeasure('HB1', threeVersions)
+    const first = (await lis.fetchMeasure(measure, makeCtx('k').ctx)) as any
+    requests = []
+    const stored = first.texts.map((t: any) => ({ docId: t.doc_id, stateLink: t.state_link }))
+    const again = (await lis.fetchMeasure({ ...measure, texts: stored }, makeCtx('k').ctx)) as any
+    expect(byIds()).toEqual([])
+    expect(again.texts.map((t: any) => t.doc_id)).toEqual(first.texts.map((t: any) => t.doc_id))
+  })
+
+  it('does not take the earlier copy\'s stored texts as its own', async () => {
+    const earlier = (await lis.fetchMeasure(await storedMeasure('HB1', threeVersions), makeCtx('k').ctx)) as any
+    requests = []
+    const stolen = earlier.texts.map((t: any) => ({ docId: t.doc_id, stateLink: t.state_link }))
+    const carried = (await lis.fetchMeasure({ ...(await carriedMeasure('HB1', threeVersions)), texts: stolen }, makeCtx('k').ctx)) as any
+    expect(byIds()).toHaveLength(3)
+    expect(carried.texts.map((t: any) => t.doc_id).filter((id: number) => stolen.some((s: any) => s.docId === id))).toEqual([])
+  })
+})
