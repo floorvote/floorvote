@@ -326,19 +326,25 @@ function trackedPrefix(col: string): SQL {
     WHERE b.priority IS NOT NULL AND ${omitted})`
   const noScore = sql`NOT EXISTS (SELECT 1 FROM bills b INDEXED BY idx_bills_relevance_score
     WHERE b.relevance_score IS NOT NULL AND ${omitted})`
-  if (col === 'priority') return sql`k_priority > 0 AND ${noPriority}`
   if (col === 'relevance') return sql`k_relevance IS NOT NULL AND ${noScore}`
-  if (col !== 'default') return sql`0`
+  if (col !== 'default' && col !== 'priority') return sql`0`
 
-  // Current sessions tie at the top. Before the session copy arrives only a
-  // pre-filed draft can outrank this year's capped end year. Don't rely on
-  // last action or group key to break a tie with an omitted group.
-  return sql`k_year >= CASE WHEN EXISTS (SELECT 1 FROM legislative_sessions)
+  // The default order's tiers after priority. Current sessions tie at the top.
+  // Before the session copy arrives only a pre-filed draft can outrank this
+  // year's capped end year. Don't rely on last action or group key to break a
+  // tie with an omitted group.
+  const afterPriority = (standing: SQL) => sql`k_year >= CASE WHEN EXISTS (SELECT 1 FROM legislative_sessions)
       THEN ${sql.raw(String(CURRENT_TIER))} ELSE ${CURRENT_YEAR} END
-    AND (k_priority > 0 OR k_position > 0 OR k_relevance IS NOT NULL)
+    AND (${standing})
     AND ${noPriority} AND ${noScore}
     AND NOT EXISTS (SELECT 1 FROM bills b INDEXED BY idx_bills_drafts WHERE b.is_draft = 1 AND ${omitted})
     AND NOT EXISTS (SELECT 1 FROM official_positions p CROSS JOIN bills b WHERE b.id = p.bill_id AND ${omitted})`
+  if (col === 'default') return afterPriority(sql`k_priority > 0 OR k_position > 0 OR k_relevance IS NOT NULL`)
+  // Priority desc leads with priority, then follows the default order. No omitted group has a
+  // priority, so a last row with none ties with them on the lead tier, and the tiers after it
+  // are the default's: the last row must outrank them there.
+  return sql`(k_priority > 0 AND ${noPriority})
+    OR (k_priority = 0 AND (${afterPriority(sql`k_position > 0 OR k_relevance IS NOT NULL`)}))`
 }
 
 /** The keys of the groups on a page, in order. */
