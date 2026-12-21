@@ -19,7 +19,8 @@ vi.mock('./hooks/useAuth', () => ({ useAuth: () => auth }))
 import { DemoBanner } from './App'
 import { ConfigContext, type AppConfig } from './context/ConfigContext'
 import { ANCHOR_WAIT_MS } from './components/DemoTour'
-import { SCROLL_MARGIN } from './components/demoTourGeometry'
+import { SCROLL_MARGIN, SPOT_PAD } from './components/demoTourGeometry'
+import { DemoTourStopProvider } from './context/DemoTourStopContext'
 import { AgendaView } from './components/calendar/AgendaView'
 import { setDemoDate, type CalendarEvent } from './lib/calendarGrid'
 import type { ReactNode } from 'react'
@@ -813,7 +814,8 @@ function renderPages(stops: Array<Record<string, unknown>>, pages: Record<string
     children: Object.entries(pages).map(([path, element]) => ({ path, element })),
   }], { initialEntries: [at] })
   const value = { config: { ...BASE, demoWelcome: {}, demoTour: stops } as unknown as AppConfig, multiState: false, loading: false }
-  return render(<ConfigContext.Provider value={value}><RouterProvider router={router} /></ConfigContext.Provider>)
+  // As in App: the tour and the pages share the tour's current stop.
+  return render(<ConfigContext.Provider value={value}><DemoTourStopProvider><RouterProvider router={router} /></DemoTourStopProvider></ConfigContext.Provider>)
 }
 async function startPagesTour() {
   await settle()
@@ -2315,5 +2317,178 @@ describe('demo tour: the click that leaves a stop that spotlights nothing, from 
     for (const p of [...screen.queryAllByTestId('demo-tour-blocker'), ...screen.queryAllByTestId('demo-tour-outside')]) expect(p.style.background).toBe('')
     await settle(3000)
     expect(here()).toBe('/calendar')
+  })
+})
+
+// ── Round 3 (#1284 m1): the agenda's gap below its header is 12px, and SCROLL_MARGIN only during the tour's calendar stop ──
+describe('demo tour: the agenda\'s jump to today, with and without the tour', () => {
+  const HEADER = 80
+  const TODAY = 1100
+  const AT_12 = TODAY - HEADER - 12
+  const AT_TOUR = TODAY - HEADER - SCROLL_MARGIN
+  const ev = (id: string, date: string) => ({ id, uid: `uid-${id}`, source: 'custom' as const, description: id, date, time: null, location: null, details: null, url: null, billId: null, bills: [], status: 'confirmed' as const }) as CalendarEvent
+  const EVENTS = [ev('past1', '2026-02-10'), ev('past2', '2026-02-17'), ev('today', '2026-03-06'), ev('ahead', '2026-03-11')]
+  /** Content below the header moved down this far by a late layout shift (a web font arriving). */
+  let shift = 0
+  const boxes = (scroll: number) => ({
+    'cal-header': box(240, MAIN.top, 784, HEADER),
+    'agenda-date-2026-02-10': box(264, MAIN.top + 100 + shift - scroll, 640, 480),
+    'agenda-date-2026-02-17': box(264, MAIN.top + 600 + shift - scroll, 640, 480),
+    'agenda-date-2026-03-06': box(264, MAIN.top + TODAY + shift - scroll, 640, 480),
+    'agenda-date-2026-03-11': box(264, MAIN.top + 1600 + shift - scroll, 640, 480),
+    card: box(300, MAIN.top + 100 - scroll, 600, 200),
+  })
+  /** stubMain(boxes), with the agenda's footer (an anchor of the stop, with no id) below the last day. */
+  function stubCalendar() {
+    stubMain(boxes)
+    ;(Element.prototype.getBoundingClientRect as ReturnType<typeof vi.fn>).mockImplementation(function (this: Element) {
+      if (this.getAttribute('data-testid') === 'main') return box(MAIN.left, MAIN.top, MAIN.width, MAIN.height)
+      if (this.tagName === 'BUTTON' && /^Next/.test(this.textContent ?? '')) return box(750, 580, 100, 40)
+      if (this.getAttribute('data-tour') === 'calendar' && !this.id) return box(264, MAIN.top + 2080 + shift - mainScroll, 640, 30)
+      return (boxes(mainScroll) as Record<string, DOMRect>)[this.getAttribute('data-testid') ?? this.id] ?? ZERO
+    })
+  }
+  /** The calendar page: the real agenda, its events loaded `loadAfter` ms after it mounts (0: at once). */
+  function Calendar({ loadAfter = 0 }: { loadAfter?: number }) {
+    const [loaded, setLoaded] = useState(loadAfter === 0)
+    useEffect(() => { if (loadAfter > 0) { const t = setTimeout(() => setLoaded(true), loadAfter); return () => clearTimeout(t) } }, [loadAfter])
+    return (
+      <div>
+        <div data-testid="cal-header" style={{ position: 'sticky', top: 0 }}>Calendar</div>
+        <AgendaView events={EVENTS} loaded={loaded} headerHeight={HEADER} isAdmin={false} onEdit={() => {}} onDelete={() => {}} onRestore={() => {}} billOptions={[]} editingId={null} onEditSave={() => {}} onEditCancel={() => {}} />
+      </div>
+    )
+  }
+  const pages = (loadAfter = 0) => ({
+    '/': inMain(<div data-testid="card" data-tour="feed-card">card</div>),
+    '/calendar': inMain(<Calendar loadAfter={loadAfter} />),
+    '/other': inMain(<p>other</p>),
+  })
+  const FEED_THEN_CALENDAR = [
+    { anchor: 'feed-card', heading: 'Feed stop', body: 'Feed.', path: '/' },
+    { anchor: 'calendar', heading: 'Calendar stop', body: 'Cal.', path: '/calendar' },
+  ]
+  const CALENDAR_ONLY = [FEED_THEN_CALENDAR[1]]
+  let wasScrollTo: typeof Element.prototype.scrollTo
+  beforeEach(() => {
+    setDemoDate('2026-03-06')
+    shift = 0
+    wasScrollTo = Element.prototype.scrollTo
+    Element.prototype.scrollTo = function (this: Element, o?: ScrollToOptions | number) {
+      if (this.getAttribute('data-testid') === 'main' && typeof o === 'object') { mainScroll = o.top ?? mainScroll; mainScrolls.push(mainScroll); this.dispatchEvent(new Event('scroll')) }
+    } as typeof Element.prototype.scrollTo
+  })
+  afterEach(() => { setDemoDate(undefined); Element.prototype.scrollTo = wasScrollTo })
+  /** The spotlight's top on screen, less the header's bottom. */
+  const outlineBelowHeader = () => spotBox().top + MAIN.top - mainScroll - (MAIN.top + HEADER)
+  /** Goes to the calendar again, as a later visit does: the agenda mounts and jumps to today. */
+  async function revisitCalendar() {
+    await act(async () => { await router.navigate('/other') })
+    await settle()
+    mainScroll = 0
+    await act(async () => { await router.navigate('/calendar') })
+    await settle(500)
+  }
+
+  it('(a) lands today 12px below the header in a demo with no tour', async () => {
+    stubCalendar()
+    renderPages(CALENDAR_ONLY, pages(), '/calendar')
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: /Explore on my own/ }))
+    await settle(500)
+    expect(mainScroll).toBe(AT_12)
+  })
+
+  it('(b) lands today SCROLL_MARGIN below the header during the calendar stop, agenda and tour alike, the outline clear of it', async () => {
+    stubCalendar()
+    renderPages(FEED_THEN_CALENDAR, pages(), '/')
+    await startPagesTour()
+    mainScrolls.length = 0
+    await next()
+    await settle(3000)
+    expect(coach()).toHaveTextContent('Calendar stop')
+    expect(mainScroll).toBe(AT_TOUR)
+    // Every scroll on the way there went to the same place: no tug of war.
+    expect(new Set(mainScrolls.filter((v) => v !== 0))).toEqual(new Set([AT_TOUR]))
+    expect(outlineBelowHeader()).toBeGreaterThanOrEqual(SCROLL_MARGIN - 2 * SPOT_PAD)
+  })
+
+  it('(c) lands at SCROLL_MARGIN when the agenda\'s data arrives after the stop opens, with no second scroll elsewhere', async () => {
+    stubCalendar()
+    renderPages(FEED_THEN_CALENDAR, pages(1500), '/')
+    await startPagesTour()
+    mainScrolls.length = 0
+    await next()
+    await settle(4000)
+    expect(mainScroll).toBe(AT_TOUR)
+    expect(new Set(mainScrolls.filter((v) => v !== 0))).toEqual(new Set([AT_TOUR]))
+  })
+
+  for (const how of ['Done', 'Skip tour'] as const) {
+    it(`(d) uses 12px again for a later jump to today after ${how} on the calendar stop`, async () => {
+      stubCalendar()
+      renderPages(FEED_THEN_CALENDAR, pages(), '/')
+      await startPagesTour()
+      await next()
+      await settle(3000)
+      expect(mainScroll).toBe(AT_TOUR)
+      fireEvent.click(screen.getByRole('button', { name: how === 'Done' ? /^Done/ : 'Skip tour' }))
+      await settle()
+      // Ending the tour does not move the page.
+      expect(mainScroll).toBe(AT_TOUR)
+      await revisitCalendar()
+      expect(mainScroll).toBe(AT_12)
+    })
+  }
+
+  it('(d) uses 12px after the tour is skipped on an earlier stop', async () => {
+    stubCalendar()
+    renderPages(FEED_THEN_CALENDAR, pages(), '/')
+    await startPagesTour()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))
+    await settle()
+    await revisitCalendar()
+    expect(mainScroll).toBe(AT_12)
+  })
+
+  it('(e) pulls back neither way once the visitor scrolls during the calendar stop', async () => {
+    const callbacks = new Set<() => void>()
+    vi.stubGlobal('ResizeObserver', class {
+      private run: () => void
+      constructor(cb: ResizeObserverCallback) { this.run = () => cb([], this as unknown as ResizeObserver); callbacks.add(this.run) }
+      observe() {}
+      unobserve() {}
+      disconnect() { callbacks.delete(this.run) }
+    })
+    try {
+      stubCalendar()
+      renderPages(FEED_THEN_CALENDAR, pages(), '/')
+      await startPagesTour()
+      await next()
+      await settle(3000)
+      expect(mainScroll).toBe(AT_TOUR)
+      // The visitor scrolls the agenda (a wheel, as the agenda listens for) to an earlier day.
+      fireEvent.wheel(screen.getByTestId('main'))
+      scrollMain(400)
+      await settle()
+      // The page shifts under them (a late font) and settles: the tour re-measures, and nothing scrolls them back
+      // or follows the shift.
+      shift = 30
+      act(() => { [...callbacks].forEach((run) => run()) })
+      await settle(1000)
+      expect(mainScroll).toBe(400)
+    } finally { vi.unstubAllGlobals() }
+  })
+
+  it('(f) uses 12px when the visitor leaves the tour on an earlier stop for the calendar', async () => {
+    stubCalendar()
+    renderPages(FEED_THEN_CALENDAR, pages(), '/')
+    await startPagesTour()
+    expect(coach()).toHaveTextContent('Feed stop')
+    // By hand, which ends the tour.
+    await act(async () => { await router.navigate('/calendar') })
+    await settle(500)
+    expect(coach()).toBeNull()
+    expect(mainScroll).toBe(AT_12)
   })
 })

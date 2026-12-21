@@ -5,6 +5,7 @@ import { autoUpdate } from '@floating-ui/react'
 import type { DemoTourStop } from '../../../shared/demoGuide'
 import { color, fontSize, fontWeight, radius, shadow, BRAND_FONT } from '../styles/tokens'
 import { useIsBreakpoint } from '../hooks/use-is-breakpoint'
+import { useSetDemoTourStop } from '../context/DemoTourStopContext'
 import { clampBox, fitLine, placeCoach, scrollTopFor, COACH_WIDTH, GAP, MARGIN, SCROLL_MARGIN, SHEET_BELOW, SPOT_PAD, type Box, type CoachPlacement, type Side } from './demoTourGeometry'
 
 // The demo tour (#1284): coach marks the demo welcome offers, one per stop. Each spotlights one
@@ -472,6 +473,12 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
     const timer = setTimeout(() => { setClick(null); setIndex(click.nextIndex) }, RIPPLE_MS)
     return () => clearTimeout(timer)
   }, [click])
+
+  // The page can tell which anchor the current stop points at (the agenda lands today where the calendar stop does),
+  // from the moment the stop begins, before its page loads, until the tour ends.
+  const setTourStop = useSetDemoTourStop()
+  useEffect(() => { setTourStop(stop.anchor) }, [stop.anchor, setTourStop])
+  useEffect(() => () => setTourStop(null), [setTourStop])
 
   // A navigation the tour did not make ends it.
   useEffect(() => {
