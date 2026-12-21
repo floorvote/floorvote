@@ -75,7 +75,7 @@ describe('migration 0132: bills.view_new_at', () => {
       .bind('v-tx', 'Everything', 'state=TX', 'everything', userId).run()
     await env.DB.prepare('INSERT INTO saved_view_subscriptions (user_id, view_id) VALUES (?, ?)').bind(userId, 'v-tx').run()
     const listed = async (since: string, now: string) => {
-      const sections = await buildViewSections(getDb(env.DB), { userIds: [userId], since, now, shownKeys: () => new Set() })
+      const sections = await buildViewSections(env, getDb(env.DB), { userIds: [userId], since, now, shownKeys: () => new Set() })
       return (sections.get(userId)?.[0]?.newBills ?? []).map(b => b.billId).sort()
     }
     expect(await listed('2026-03-02 00:00:00', '2026-03-03 00:00:00')).toEqual(['k-analyzed', 'k-skipped'])

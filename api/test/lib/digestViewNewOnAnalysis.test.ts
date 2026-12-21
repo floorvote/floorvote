@@ -45,7 +45,7 @@ async function makeView(id: string, query: string) {
 
 /** The bills a view lists as new for Ada in the window (since, now], by bill number, with their summaries. */
 async function newIn(viewId: string, since: string, now: string): Promise<Array<{ billNumber: string; summary: string | null }>> {
-  const sections = await buildViewSections(db(), { userIds: [ada], since, now, shownKeys: () => new Set() })
+  const sections = await buildViewSections(env, db(), { userIds: [ada], since, now, shownKeys: () => new Set() })
   const section = (sections.get(ada) ?? []).find(s => s.viewId === viewId)
   return (section?.newBills ?? []).map(b => ({ billNumber: b.billNumber, summary: b.summary ?? null })).sort((a, b) => a.billNumber.localeCompare(b.billNumber))
 }
