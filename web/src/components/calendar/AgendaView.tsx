@@ -7,9 +7,11 @@ import { EventItem } from './EventItem'
 import type { BillOption } from '../BillPicker'
 import type { EventFormValues } from './EventFormFields'
 import { formatDateHeader, formatTodayHeader } from '../../lib/calendarDate'
+import { SCROLL_MARGIN } from '../demoTourGeometry'
 
-// Breathing room between the sticky header and today's row when scrolled to top.
-const TOP_GAP = 12
+// Today lands this far below the sticky header: the demo tour's own margin (#1284), so its calendar stop and this
+// scroll put today in the same place, whichever runs last, with the tour's outline clear of the header.
+const TOP_GAP = SCROLL_MARGIN
 
 // ⚠️ Email twin: api/src/lib/weekAheadEmail.ts renders the same date-grouped
 // agenda (days → event cards) in email HTML, and event cards here are the
@@ -154,7 +156,8 @@ export function AgendaView({ events, isAdmin, onEdit, onDelete, onRestore, loade
   return (
     <div ref={rootRef}>
       {/* The demo tour's calendar stop (#1284) spotlights today's and later days and the footer: what the
-          agenda scrolls to on its own, so the tour's scroll and its own agree. Not past days, not the spacer. */}
+          agenda scrolls to on its own, and it lands today TOP_GAP (the tour's SCROLL_MARGIN) below the header,
+          as the tour does, so the two scrolls agree. Not past days, not the spacer. */}
       {groups.map(g => {
         const isToday = g.date === today
         return (

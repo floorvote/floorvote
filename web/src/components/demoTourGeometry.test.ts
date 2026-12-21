@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { clampBox, fitLine, placeCoach, scrollTopFor, COACH_WIDTH, GAP, MARGIN, MIN_BESIDE_WIDTH, SCROLL_MARGIN, SHEET_BELOW, type Box, type CoachPlacement } from './demoTourGeometry'
+import { clampBox, fitLine, placeCoach, scrollTopFor, COACH_WIDTH, GAP, MARGIN, MIN_BESIDE_WIDTH, SCROLL_MARGIN, SHEET_BELOW, SPOT_PAD, type Box, type CoachPlacement } from './demoTourGeometry'
 
 // The demo tour's geometry (#1284, round 6), as pure functions over rects: where the coach mark goes
 // for a spotlight, how far a scroller scrolls to show a stop, and how a spotlight is kept inside what
@@ -227,6 +227,19 @@ describe('scrollTopFor: how far a scroller scrolls to show a stop', () => {
 
   it('does not scroll when the target already shows whole below the headers', () => {
     expect(scrollTopFor({ top: 1200, height: 300 }, { ...scroller, scrollTop: 1000, cover: 100 })).toBe(1000)
+  })
+
+  it('scrolls a target that shows, but with its outline (SPOT_PAD out) under or against the sticky header', () => {
+    // Its top 4px below a 100px header (as the agenda used to pin today): the outline would sit under the header.
+    expect(scrollTopFor({ top: 1104, height: 300 }, { ...scroller, scrollTop: 1000, cover: 100 })).toBe(1104 - 100 - SCROLL_MARGIN)
+    // Just short of clearing it by SCROLL_MARGIN - SPOT_PAD.
+    const short = 1000 + 100 + SCROLL_MARGIN - SPOT_PAD - 1
+    expect(scrollTopFor({ top: short, height: 300 }, { ...scroller, scrollTop: 1000, cover: 100 })).toBe(short - 100 - SCROLL_MARGIN)
+  })
+
+  it('leaves a target that shows with its outline clear of the header by SCROLL_MARGIN - SPOT_PAD', () => {
+    const clear = 1000 + 100 + SCROLL_MARGIN - SPOT_PAD
+    expect(scrollTopFor({ top: clear, height: 300 }, { ...scroller, scrollTop: 1000, cover: 100 })).toBe(1000)
   })
 
   it('scrolls when the target\'s top is under a sticky header, though it is inside the scroller', () => {

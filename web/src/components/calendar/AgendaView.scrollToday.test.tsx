@@ -17,6 +17,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { AgendaView } from './AgendaView'
+import { SCROLL_MARGIN } from '../demoTourGeometry'
 
 const noop = () => {}
 const baseProps = {
@@ -76,6 +77,19 @@ describe('AgendaView scroll-to-today', () => {
     expect(scrollSpy).toHaveBeenCalledTimes(1)
     rerender(tree(107)) // header shrank after the font loaded
     expect(scrollSpy).toHaveBeenCalledTimes(2)
+  })
+
+  // The demo tour's calendar stop lands on the same spot (#1284): today SCROLL_MARGIN below the sticky header, so
+  // the spotlight's outline clears the header and the two scrolls agree, whichever runs last.
+  it('lands today SCROLL_MARGIN below the sticky header, where the demo tour lands it', () => {
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const top = this.id.startsWith('agenda-date-') ? 1000 : 0
+      return { x: 0, y: top, left: 0, top, width: 600, height: 40, right: 600, bottom: top + 40, toJSON() {} } as DOMRect
+    })
+    try {
+      render(tree(107))
+      expect(scrollSpy).toHaveBeenCalledWith({ top: 1000 - 107 - SCROLL_MARGIN })
+    } finally { rect.mockRestore() }
   })
 
   it('does not re-pin on a re-render that leaves the header height unchanged', () => {

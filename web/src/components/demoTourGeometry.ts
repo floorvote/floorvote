@@ -27,6 +27,8 @@ export const GAP = 18
 export const MARGIN = 16
 /** The arrow keeps this far from the card's corners. */
 const ARROW_INSET = 24
+/** Space between the spotlight's edge and the anchor: with the outline inside it, text stays 5px clear of the line. */
+export const SPOT_PAD = 8
 /** A stop scrolled into view lands this far below whatever sticks at the top of its scroller, so its outline (8px of padding out) clears it by 16px. */
 export const SCROLL_MARGIN = 24
 
@@ -127,7 +129,8 @@ function beside(side: Side, spot: Box, vw: number, vh: number, heightAt: (w: num
 /**
  * The scrollTop that shows a target, all in the scroller's content coordinates. A target near the top of
  * the page is shown from the page's top (the first feed card is never pushed under the headers). A
- * target that already shows (whole, or its top in the upper part of the screen) stays where it is.
+ * target that already shows (whole, or its top in the upper part of the screen), with its outline clear of the
+ * headers, stays where it is.
  * Anything else is brought up to just below whatever sticks at the top (`cover`, measured from the
  * scroller's top), never past the end of the page. `bottomInset` is a bottom sheet's height.
  */
@@ -140,7 +143,10 @@ export function scrollTopFor(
   if (t.top + SCROLL_MARGIN <= seen * 0.4) return 0
   const viewTop = s.scrollTop + s.cover
   const viewBottom = s.scrollTop + seen
-  if (t.top >= viewTop && (t.top + t.height <= viewBottom || t.top <= viewTop + (viewBottom - viewTop) * 0.4)) return s.scrollTop
+  // Shows already only with its outline (SPOT_PAD out) clear of the headers by at least SCROLL_MARGIN - 2 * SPOT_PAD:
+  // a top just under a header (or against it) is brought down to where a scrolled stop lands.
+  const clearTop = viewTop + SCROLL_MARGIN - SPOT_PAD
+  if (t.top >= clearTop && (t.top + t.height <= viewBottom || t.top <= viewTop + (viewBottom - viewTop) * 0.4)) return s.scrollTop
   return clamp(t.top - s.cover - SCROLL_MARGIN, 0, max)
 }
 

@@ -5,7 +5,7 @@ import { autoUpdate } from '@floating-ui/react'
 import type { DemoTourStop } from '../../../shared/demoGuide'
 import { color, fontSize, fontWeight, radius, shadow, BRAND_FONT } from '../styles/tokens'
 import { useIsBreakpoint } from '../hooks/use-is-breakpoint'
-import { clampBox, fitLine, placeCoach, scrollTopFor, COACH_WIDTH, GAP, MARGIN, SCROLL_MARGIN, SHEET_BELOW, type Box, type CoachPlacement, type Side } from './demoTourGeometry'
+import { clampBox, fitLine, placeCoach, scrollTopFor, COACH_WIDTH, GAP, MARGIN, SCROLL_MARGIN, SHEET_BELOW, SPOT_PAD, type Box, type CoachPlacement, type Side } from './demoTourGeometry'
 
 // The demo tour (#1284): coach marks the demo welcome offers, one per stop. Each spotlights one
 // thing in the app (a `data-tour` anchor, named by the stop) and says why it matters to the
@@ -40,8 +40,6 @@ const CURSOR_LAG_MS = 30
 /** Bringing a link the visitor scrolled away back into view, before the cursor moves to it. */
 const LINK_SCROLL_MS = 350
 
-/** Space between the spotlight's edge and the anchor: with the outline inside it, text stays 5px clear of the line. */
-const SPOT_PAD = 8
 /** The Honey outline's width, drawn inside the spotlight's box so it is never cut by an edge. */
 const STROKE = 3
 /** The spotlight's corners: a card's (radius.lg) seen 8px out reads as the same curve, and the anchor's corners stay inside. */

@@ -19,6 +19,7 @@ vi.mock('./hooks/useAuth', () => ({ useAuth: () => auth }))
 import { DemoBanner } from './App'
 import { ConfigContext, type AppConfig } from './context/ConfigContext'
 import { ANCHOR_WAIT_MS } from './components/DemoTour'
+import { SCROLL_MARGIN } from './components/demoTourGeometry'
 import { AgendaView } from './components/calendar/AgendaView'
 import { setDemoDate, type CalendarEvent } from './lib/calendarGrid'
 import type { ReactNode } from 'react'
@@ -964,8 +965,8 @@ const MOVE = 550
 /** In the scroller's content: the summary at (40, 40), 600 x 200, and the discussion at (40, 360), 600 x 400, each 8px out on every side. */
 const SPOT_OLD = { left: 32, top: 32, width: 616, height: 216 }
 const SPOT_NEW = { left: 32, top: 352, width: 616, height: 416 }
-/** Where the move scrolls to: the discussion's top (360 in the content) 12px below the scroller's top. */
-const END_TOP = 348
+/** Where the move scrolls to: the discussion's top (360 in the content) SCROLL_MARGIN below the scroller's top. */
+const END_TOP = 360 - SCROLL_MARGIN
 
 describe('demo tour: Next to a stop on the same page scrolls the page itself, frame by frame', () => {
   afterEach(() => {
@@ -1451,8 +1452,8 @@ describe('demo tour: sticky headers', () => {
     stubMain(boxes(1200))
     renderPages(ONE_STOP, { '/': feed(1200) }, '/')
     await startPagesTour()
-    // 1200 in the content, less the page header (60) and the day header (40), less a 12px margin.
-    expect(mainScroll).toBe(1200 - 100 - 12)
+    // 1200 in the content, less the page header (60) and the day header (40), less SCROLL_MARGIN.
+    expect(mainScroll).toBe(1200 - 100 - SCROLL_MARGIN)
   })
 
   it('leaves the first card at the top of the page, with its chips clear of the headers', async () => {
@@ -1504,9 +1505,9 @@ describe('demo tour: a stop keeps its place while the page settles', () => {
     stubMain(boxes)
     renderPages(ONE_STOP, { '/': page }, '/')
     await startPagesTour()
-    expect(mainScroll).toBe(1200 - 60 - 12)
+    expect(mainScroll).toBe(1200 - 60 - SCROLL_MARGIN)
     await relayout(-40)
-    expect(mainScroll).toBe(1160 - 60 - 12)
+    expect(mainScroll).toBe(1160 - 60 - SCROLL_MARGIN)
     // The spotlight is measured again in the content, where the card now is.
     expect(spotBox().top).toBe(1160 - 8)
   })
@@ -1516,7 +1517,7 @@ describe('demo tour: a stop keeps its place while the page settles', () => {
     renderPages(ONE_STOP, { '/': page }, '/')
     await startPagesTour()
     await relayout(30)
-    expect(mainScroll).toBe(1230 - 60 - 12)
+    expect(mainScroll).toBe(1230 - 60 - SCROLL_MARGIN)
   })
 
   it('leaves the page alone once the visitor has scrolled it', async () => {
@@ -1831,7 +1832,7 @@ describe('demo tour: edges', () => {
     renderPages(ONE_STOP, { '/': inMain(<div data-testid="card" data-tour="feed-card">card</div>) }, '/')
     await startPagesTour()
     // Without the sheet the card (500..700) would show whole in the 728px scroller and stay put.
-    expect(mainScroll).toBe(500 - 12)
+    expect(mainScroll).toBe(500 - SCROLL_MARGIN)
   }))
 })
 
@@ -1971,7 +1972,7 @@ describe('demo tour: the calendar stop and the agenda\'s own scroll to today', (
   // On mount it scrolls <main> to put today just below the header, `pinAfter` ms in.
   function Agenda({ pinAfter }: { pinAfter: number }) {
     useEffect(() => {
-      const pin = () => { const m = document.querySelector<HTMLElement>('[data-testid="main"]')!; m.scrollTop = TODAY - HEADER - 12; m.dispatchEvent(new Event('scroll')) }
+      const pin = () => { const m = document.querySelector<HTMLElement>('[data-testid="main"]')!; m.scrollTop = TODAY - HEADER - SCROLL_MARGIN; m.dispatchEvent(new Event('scroll')) }
       if (pinAfter === 0) { pin(); return }
       const t = setTimeout(pin, pinAfter)
       return () => clearTimeout(t)
@@ -2005,7 +2006,7 @@ describe('demo tour: the calendar stop and the agenda\'s own scroll to today', (
       renderPages(STOP, { '/calendar': inMain(<Agenda pinAfter={pinAfter} />) }, '/calendar')
       await startPagesTour()
       await settle(3000)
-      expect(mainScroll).toBe(TODAY - HEADER - 12)
+      expect(mainScroll).toBe(TODAY - HEADER - SCROLL_MARGIN)
       expectTopEdgeBelowHeader()
       // No past day in the hole: it starts at today.
       expect(spotBox().top).toBe(TODAY - 8)
