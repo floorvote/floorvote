@@ -30,7 +30,7 @@ export async function withDemoBootstrap(res: Response, env: Env): Promise<Respon
   const tag = (name: string, content: string) => `<meta name="${name}" content="${escapeAttr(content)}">`
   const tags = tag(DEMO_META.date, dated.date) + tag(DEMO_META.offsetDays, String(dated.offsetDays)) + tag(DEMO_META.org, org)
     // The welcome line and the tour stops, as JSON (#1284), so the welcome is whole in the first paint.
-    + (guide.welcome || guide.tour ? tag(DEMO_META.guide, JSON.stringify(guide)) : '')
+    + (guide.welcome || guide.tour || guide.tourClosing ? tag(DEMO_META.guide, JSON.stringify(guide)) : '')
   return new HTMLRewriter()
     .on('head', { element(head) { head.append(tags, { html: true }) } })
     .transform(res)

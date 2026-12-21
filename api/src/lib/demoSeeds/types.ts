@@ -1,6 +1,6 @@
 import type { TaxonomyItem } from '../taxonomy'
 import type { Attribution } from '../../../../shared/dataAttribution'
-import type { DemoTourStop, DemoWelcomeFacts } from '../../../../shared/demoGuide'
+import type { DemoTourClosing, DemoTourStop, DemoWelcomeFacts } from '../../../../shared/demoGuide'
 
 /**
  * The data half of a demo reset. Everything here is inert description — all
@@ -169,6 +169,8 @@ export type DemoSeed = {
   welcome?: DemoWelcomeFacts
   /** The stops of the demo tour the welcome offers. Omit for a welcome with no tour. Only meaningful with `date`. */
   tour?: DemoTourStop[]
+  /** The card shown after the tour's last stop. Omit for a tour that just ends. Only meaningful with `tour`. */
+  tourClosing?: DemoTourClosing
   /** Rendered with the `Demo — ` prefix applied by the machinery, except on a dated seed (demoAssociationName). */
   associationName: string
   /** Rendered verbatim in the dismissible demo banner (App.tsx's DemoBanner). */

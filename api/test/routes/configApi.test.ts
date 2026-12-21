@@ -265,10 +265,13 @@ describe('GET /config', () => {
       expect(dated.demoWelcome).toEqual(seed.welcome)
       expect(dated.demoTour).toEqual(seed.tour)
       expect(dated.demoTour).toHaveLength(5)
+      expect(dated.demoTourClosing).toEqual(seed.tourClosing)
+      expect(dated.demoTourClosing.button).toBe('Explore the Feed')
       for (const bindings of [{ ...env, DEMO_MODE: 'true', DEMO_SEED: 'lake-michigan' }, { ...env, DEMO_MODE: 'true' }, { ...env, DEMO_SEED: 'lake-michigan-2026-03' }]) {
         const body = await configOf(bindings)
         expect(body).not.toHaveProperty('demoWelcome')
         expect(body).not.toHaveProperty('demoTour')
+        expect(body).not.toHaveProperty('demoTourClosing')
       }
     })
 

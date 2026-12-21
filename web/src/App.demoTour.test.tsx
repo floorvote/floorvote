@@ -431,6 +431,204 @@ describe('demo tour: ending it', () => {
   })
 })
 
+const CLOSING = {
+  heading: 'Now try it yourself.',
+  body: 'Open a thing, then change a thing. Nothing you do here sticks.',
+  button: 'Explore the Feed',
+  learnMore: { label: 'Learn more about the product', url: 'https://example.test/' },
+  contact: { label: 'Contact the team to begin', url: 'https://example.test/#contact' },
+}
+const WITH_CLOSING = { ...WITH_TOUR, demoTourClosing: CLOSING }
+
+describe('demo tour: the closing card', () => {
+  /** Walks the whole tour and presses Done. */
+  async function finish(config: Record<string, unknown> = WITH_CLOSING) {
+    await startTour(config)
+    for (let i = 0; i < STOPS.length; i++) await next()
+  }
+  const card = () => screen.getByRole('dialog', { name: CLOSING.heading })
+  const addMain = () => { const m = document.createElement('main'); m.id = 'main-content'; document.body.append(m); return m }
+
+  it('lands on the Feed after Done and shows one card over the tour\'s dim, with no stop count or dots', async () => {
+    await finish()
+    expect(here()).toBe('/')
+    expect(card()).toHaveAttribute('aria-modal', 'true')
+    expect(card()).toHaveAccessibleName('Now try it yourself.')
+    expect(card()).toHaveTextContent(CLOSING.body)
+    expect(within(card()).getByRole('button', { name: 'Explore the Feed' })).toBeInTheDocument()
+    expect(card()).not.toHaveTextContent(/Stop \d/)
+    expect(screen.queryByTestId('demo-tour-dot')).toBeNull()
+    expect(coach()).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Skip tour' })).toBeNull()
+    expect(screen.getByTestId('demo-tour-closing-scrim')).toHaveStyle({ background: 'rgba(0, 0, 0, 0.55)' })
+  })
+
+  it('still ends on Done where the seed has no closing card', async () => {
+    await finish(WITH_TOUR)
+    expect(here()).toBe('/calendar')
+    expect(screen.queryByTestId('demo-tour-closing-scrim')).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('shows no card when the closing block is malformed', async () => {
+    await finish({ ...WITH_TOUR, demoTourClosing: { ...CLOSING, contact: { label: 'x', url: 'javascript:alert(1)' } } })
+    expect(here()).toBe('/calendar')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('records the welcome as closed as soon as the tour is finished, so a reload with the card open does not offer the tour again', async () => {
+    await finish()
+    expect(stored()).toEqual({ snapshot: SNAPSHOT, closedAt: expect.any(Number) })
+    cleanup()
+    renderApp(WITH_CLOSING)
+    await settle()
+    expect(screen.queryByRole('button', { name: /Show me around/ })).toBeNull()
+    expect(screen.queryByTestId('demo-tour-closing-scrim')).toBeNull()
+  })
+
+  describe.each([
+    ['"Explore the Feed"', () => fireEvent.click(screen.getByRole('button', { name: 'Explore the Feed' }))],
+    ['a click on the dimmed area', () => fireEvent.click(screen.getByTestId('demo-tour-closing-scrim'))],
+    ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
+  ])('dismissed with %s', (_name, dismiss) => {
+    it('closes the card, ends the tour, and leaves the Feed interactive', async () => {
+      const root = document.createElement('div'); root.id = 'root'; document.body.append(root)
+      try {
+        await finish()
+        expect(root).toHaveAttribute('inert')
+        dismiss()
+        await settle()
+        expect(screen.queryByRole('dialog')).toBeNull()
+        expect(screen.queryByTestId('demo-tour-closing-scrim')).toBeNull()
+        expect(screen.queryByTestId('demo-tour-layer')).toBeNull()
+        expect(screen.queryByTestId('demo-tour-blocker')).toBeNull()
+        expect(here()).toBe('/')
+        expect(root).not.toHaveAttribute('inert')
+        expect(stored()).toEqual({ snapshot: SNAPSHOT, closedAt: expect.any(Number) })
+        // The Feed answers: its own button is there and nothing covers it.
+        expect(screen.getByRole('button', { name: 'inside feed-card' })).toBeInTheDocument()
+      } finally { root.remove() }
+    })
+  })
+
+  it('does not close on a click inside the card', async () => {
+    await finish()
+    fireEvent.click(card())
+    fireEvent.click(within(card()).getByRole('heading'))
+    await settle()
+    expect(card()).toBeInTheDocument()
+  })
+
+  it('links to the two addresses in new tabs, and a link click leaves the card open', async () => {
+    await finish()
+    const learn = within(card()).getByRole('link', { name: CLOSING.learnMore.label })
+    const contact = within(card()).getByRole('link', { name: CLOSING.contact.label })
+    for (const [a, url] of [[learn, CLOSING.learnMore.url], [contact, CLOSING.contact.url]] as const) {
+      expect(a).toHaveAttribute('href', url)
+      expect(a).toHaveAttribute('target', '_blank')
+      expect(a.getAttribute('rel')).toMatch(/\bnoopener\b/)
+      // jsdom does not navigate on a link click.
+      fireEvent.click(a)
+    }
+    await settle()
+    expect(card()).toBeInTheDocument()
+  })
+
+  it('shows no card when the visitor skips the tour', async () => {
+    await startTour(WITH_CLOSING)
+    await next()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))
+    await settle()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByTestId('demo-tour-closing-scrim')).toBeNull()
+    expect(here()).toBe('/bills/b1')
+  })
+
+  it('shows no card on Escape at a stop', async () => {
+    await startTour(WITH_CLOSING)
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await settle()
+    expect(screen.queryByTestId('demo-tour-closing-scrim')).toBeNull()
+  })
+
+  it('puts focus on "Explore the Feed" and keeps Tab and Shift+Tab inside the card', async () => {
+    await finish()
+    const button = screen.getByRole('button', { name: 'Explore the Feed' })
+    const learn = screen.getByRole('link', { name: CLOSING.learnMore.label })
+    const contact = screen.getByRole('link', { name: CLOSING.contact.label })
+    expect(button).toHaveFocus()
+    fireEvent.keyDown(button, { key: 'Tab' })
+    expect(learn).toHaveFocus()
+    fireEvent.keyDown(learn, { key: 'Tab' })
+    expect(contact).toHaveFocus()
+    fireEvent.keyDown(contact, { key: 'Tab' })
+    expect(button).toHaveFocus()
+    fireEvent.keyDown(button, { key: 'Tab', shiftKey: true })
+    expect(contact).toHaveFocus()
+  })
+
+  it('pulls focus back into the card if it lands elsewhere', async () => {
+    const outside = document.createElement('button'); document.body.append(outside)
+    await finish()
+    outside.focus()
+    await settle()
+    expect(card().contains(document.activeElement)).toBe(true)
+    outside.remove()
+  })
+
+  it('moves focus to the main content once the card closes', async () => {
+    const main = addMain()
+    await finish()
+    fireEvent.click(screen.getByRole('button', { name: 'Explore the Feed' }))
+    await settle()
+    expect(main).toHaveFocus()
+    main.remove()
+  })
+
+  it('does not bring the tour or the card back after a reload', async () => {
+    await finish()
+    fireEvent.click(screen.getByRole('button', { name: 'Explore the Feed' }))
+    await settle()
+    cleanup()
+    renderApp(WITH_CLOSING)
+    await settle()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByTestId('demo-tour-closing-scrim')).toBeNull()
+    expect(coach()).toBeNull()
+  })
+
+  it('is a centered card on a desktop', async () => {
+    await finish()
+    expect(card()).not.toHaveClass('demo-tour-sheet')
+    expect(card().parentElement).toHaveStyle({ alignItems: 'center' })
+  })
+
+  it('is a bottom sheet below 1024px, like the coach marks', narrowScreen(async () => {
+    await finish()
+    expect(card()).toHaveClass('demo-tour-sheet')
+    expect(card().parentElement).toHaveStyle({ alignItems: 'flex-end' })
+    expect(card()).toHaveStyle({ width: '100%' })
+  }))
+
+  it('uses tokens for its colors, so both modes read', async () => {
+    await finish()
+    expect(card()).toHaveStyle({ background: color.white, color: color.textPrimary })
+    expect(screen.getByRole('button', { name: 'Explore the Feed' })).toHaveStyle({ background: color.billBadgeNavy, color: color.textOnFill })
+  })
+
+  it('has no ripple or cursor, and no motion, where the visitor prefers reduced motion', async () => {
+    const was = window.matchMedia
+    window.matchMedia = ((q: string) => ({ ...was(q), matches: q.includes('prefers-reduced-motion') })) as typeof window.matchMedia
+    try {
+      await finish()
+      expect(here()).toBe('/')
+      expect(card()).toBeInTheDocument()
+      expect(screen.queryByTestId('demo-tour-cursor')).toBeNull()
+      expect(screen.getByTestId('demo-tour-closing-scrim').style.transition).toBe('')
+    } finally { window.matchMedia = was }
+  })
+})
+
 describe('demo tour: keyboard and screen readers', () => {
   it('moves focus into each coach mark, named by its heading and described by its text', async () => {
     await startTour()

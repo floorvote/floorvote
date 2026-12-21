@@ -325,7 +325,12 @@ type Placed = { p: CoachPlacement; at: { host: HTMLElement; left: number; top: n
 
 type Click = { link: Element; from: Point; to: Point | null; nextIndex: number; scroller: HTMLElement | null; scrollTo: number | null; phase: 'scroll' | 'start' | 'glide' | 'ripple' }
 
-export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () => void }) {
+export function DemoTour({ stops, onEnd, onDone }: {
+  stops: DemoTourStop[]
+  onEnd: () => void
+  /** Done on the last stop, when the seed gives the tour a closing card. Absent: Done ends the tour like Skip does. */
+  onDone?: () => void
+}) {
   const navigate = useNavigate()
   const location = useLocation()
   const sheet = useIsBreakpoint('max', SHEET_BELOW)
@@ -408,7 +413,7 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   }, [])
 
   function advance() {
-    if (last) { onEnd(); return }
+    if (last) { (onDone ?? onEnd)(); return }
     if (clickRef.current) return
     const next = stops[index + 1]
     const samePage = !next.path || pathnameOf(next.path) === location.pathname

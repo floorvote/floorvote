@@ -44,7 +44,8 @@ describe('demo HTML bootstrap meta', () => {
     const m = body.match(/<meta name="fv-demo-guide" content="([^"]*)">/)
     expect(m).not.toBeNull()
     const json = m![1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&')
-    expect(JSON.parse(json)).toEqual({ welcome: seed.welcome, tour: seed.tour })
+    expect(seed.tourClosing).toBeDefined()
+    expect(JSON.parse(json)).toEqual({ welcome: seed.welcome, tour: seed.tour, tourClosing: seed.tourClosing })
   })
 
   it.each([

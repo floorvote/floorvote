@@ -16,7 +16,7 @@ import {
 } from './bills'
 import { LM26_COMMENTS, LM26_MENTIONS, LM26_NOTES, LM26_REACTIONS, LM26_VOTES } from './discussion'
 import { LAKE_MICHIGAN_2026_03_DATE } from './dates'
-import type { DemoTourStop } from '../../../../../shared/demoGuide'
+import type { DemoTourClosing, DemoTourStop } from '../../../../../shared/demoGuide'
 
 export { LAKE_MICHIGAN_2026_03_DATE }
 
@@ -97,6 +97,15 @@ const LM26_TOUR: DemoTourStop[] = [
   },
 ]
 
+/** The card after the tour's last stop (#1284): the maintainer's copy, and where its two links lead. */
+const LM26_TOUR_CLOSING: DemoTourClosing = {
+  heading: 'Now try it yourself.',
+  body: 'Open a bill, leave a comment, or change a priority. The demo resets every few hours, so nothing you do here sticks.',
+  button: 'Explore the Feed',
+  learnMore: { label: 'Learn more about FloorVote', url: 'https://floorvote.org/' },
+  contact: { label: 'Contact us to get started', url: 'https://floorvote.org/#contact' },
+}
+
 /**
  * The Lake Michigan demo set on one real day, 2026-03-06.
  *
@@ -115,6 +124,7 @@ export const LAKE_MICHIGAN_2026_03_SEED: DemoSeed = {
   date: LAKE_MICHIGAN_2026_03_DATE,
   welcome: { orgDescription: 'a coalition that tracks water-related bills in the states around Lake Michigan' },
   tour: LM26_TOUR,
+  tourClosing: LM26_TOUR_CLOSING,
   bannerText:
     'This is a demo set on March 6, 2026. The bills, their actions, and their hearings are real, as they stood ' +
     'that day in Michigan, Wisconsin, Illinois, Indiana, and Congress. The organization, its staff, and their ' +

@@ -15,6 +15,16 @@ describe('lake-michigan-2026-03: the demo welcome and tour', () => {
     expect(seed.welcome).toEqual({ orgDescription: 'a coalition that tracks water-related bills in the states around Lake Michigan' })
   })
 
+  it("closes the tour with the maintainer's copy and the two floorvote.org links (#1284)", () => {
+    expect(seed.tourClosing).toEqual({
+      heading: 'Now try it yourself.',
+      body: 'Open a bill, leave a comment, or change a priority. The demo resets every few hours, so nothing you do here sticks.',
+      button: 'Explore the Feed',
+      learnMore: { label: 'Learn more about FloorVote', url: 'https://floorvote.org/' },
+      contact: { label: 'Contact us to get started', url: 'https://floorvote.org/#contact' },
+    })
+  })
+
   it('has the five stops, in order, with the ticket\'s copy', () => {
     expect(seed.tour!.map(s => [s.anchor, s.heading, s.body])).toEqual([
       ['feed-card', "The Feed shows you at a glance what's happening with the bills you care about.",

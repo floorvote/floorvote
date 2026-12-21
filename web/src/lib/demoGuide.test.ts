@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { parseDemoGuide } from './demoGuide'
+import { parseDemoGuide, demoGuideNow } from './demoGuide'
 import { demoBootstrap } from './demoBootstrap'
 import { TOUR_ANCHORS } from '../../../shared/demoGuide'
 
@@ -39,6 +39,42 @@ describe('parseDemoGuide', () => {
   })
   it('accepts every anchor the shared list names', () => {
     expect(parseDemoGuide({ tour: TOUR_ANCHORS.map(anchor => stop({ anchor })) }).tour).toHaveLength(TOUR_ANCHORS.length)
+  })
+})
+
+const closing = (over: Record<string, unknown> = {}) => ({
+  heading: 'Now try it yourself.', body: 'Body.', button: 'Explore the Feed',
+  learnMore: { label: 'Learn more', url: 'https://floorvote.org/' },
+  contact: { label: 'Contact us', url: 'https://floorvote.org/#contact' },
+  ...over,
+})
+
+describe('parseDemoGuide: the closing card', () => {
+  it('reads the closing copy and both links', () => {
+    expect(parseDemoGuide({ tour: [stop()], tourClosing: closing() }).closing).toEqual(closing())
+  })
+  it('has no closing when none is given, so the guide keeps its old shape', () => {
+    expect(parseDemoGuide({ tour: [stop()] })).toEqual({ welcome: {}, tour: [expect.anything()] })
+    expect(parseDemoGuide({ tour: [stop()] })).not.toHaveProperty('closing')
+  })
+  it.each([
+    ['not an object', 'x'], ['null', null], ['an array', []],
+    ['a missing heading', closing({ heading: undefined })], ['a blank body', closing({ body: '  ' })], ['a non-text button', closing({ button: 3 })],
+    ['a missing link', closing({ contact: undefined })], ['a link with no label', closing({ learnMore: { label: '', url: 'https://floorvote.org/' } })],
+    ['a link with no url', closing({ learnMore: { label: 'x' } })], ['a relative url', closing({ contact: { label: 'x', url: '/contact' } })],
+    ['a javascript: url', closing({ contact: { label: 'x', url: 'javascript:alert(1)' } })], ['an unparseable url', closing({ learnMore: { label: 'x', url: 'https://' } })],
+  ])('drops a closing block with %s, leaving the stops alone', (_n, bad) => {
+    const g = parseDemoGuide({ tour: [stop()], tourClosing: bad })
+    expect(g).not.toHaveProperty('closing')
+    expect(g.tour).toHaveLength(1)
+  })
+  it('is read from the page\'s tag and from config', () => {
+    document.head.innerHTML = ''
+    for (const [n, c] of [['fv-demo-date', '2026-03-06'], ['fv-demo-offset-days', '10'], ['fv-demo-org', 'Org'], ['fv-demo-guide', JSON.stringify({ tour: [stop()], tourClosing: closing() })]]) {
+      const m = document.createElement('meta'); m.name = n; m.content = c; document.head.append(m)
+    }
+    expect(demoBootstrap()!.guide.closing).toEqual(closing())
+    expect(demoGuideNow({ demoTour: [stop()], demoTourClosing: closing() } as never).closing).toEqual(closing())
   })
 })
 
