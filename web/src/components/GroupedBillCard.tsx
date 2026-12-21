@@ -76,8 +76,10 @@ export function GroupedBillCard({ group, seenAt = null, currentUserId = null, is
   // The rows are capped at `height` and scroll inside the card, unless they overflow it by no more than about a
   // row: then they show whole. A list capped a few pixels short (six two-line rows on a phone) was a scroll box
   // that scrolled those pixels, and a swipe on it scrolled the list instead of the page. A list the reader resized
-  // keeps their height. Measured again when the rows rewrap (the card's width changed) or change in number.
+  // keeps their height. Measured again when the rows rewrap (the card's width changed) or change, so the rows
+  // watched are always the ones shown (keyed on their keys: one row swapped for another keeps the count).
   const [whole, setWhole] = useState(false)
+  const rowKeys = rows.map(r => r.key).join('|')
   useLayoutEffect(() => {
     const el = scrollRef.current
     if (!el) return
@@ -93,7 +95,7 @@ export function GroupedBillCard({ group, seenAt = null, currentUserId = null, is
     ro.observe(el)
     for (const row of el.children) ro.observe(row)
     return () => ro.disconnect()
-  }, [height, hasResized, rows.length])
+  }, [height, hasResized, rowKeys])
 
   // A bill-less group never reaches this card (Feed renders it as a FeedActivityRow).
   const billUrl = buildBillUrl({ id: billId ?? undefined, state: billState, sessionSlug: billSessionSlug, billNumber })

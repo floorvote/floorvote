@@ -2267,3 +2267,53 @@ describe('demo tour: the click that leaves a stop that spotlights nothing', () =
     expect(coach()).toHaveTextContent('Calendar stop')
   })
 })
+
+// ── Round 2 of the review (#1284 m1) ─────────────────────────────────────────────────────────────────
+describe('demo tour: a stop left at the page\'s top stays there while the page settles', () => {
+  it('keeps the page at its top when the page above the first card grows', async () => {
+    const callbacks = new Set<() => void>()
+    vi.stubGlobal('ResizeObserver', class {
+      private run: () => void
+      constructor(cb: ResizeObserverCallback) { this.run = () => cb([], this as unknown as ResizeObserver); callbacks.add(this.run) }
+      observe() {}
+      unobserve() {}
+      disconnect() { callbacks.delete(this.run) }
+    })
+    try {
+      let shift = 0
+      stubMain((scroll) => ({ card: box(300, MAIN.top + 130 + shift - scroll, 600, 220) }))
+      renderPages(ONE_STOP, { '/': inMain(<div data-testid="card" data-tour="feed-card">card</div>) }, '/')
+      await startPagesTour()
+      expect(mainScroll).toBe(0)
+      shift = 40
+      act(() => { [...callbacks].forEach((run) => run()) })
+      await settle()
+      // Left at the top by the near-top rule, it stays at the top: the page's own top stays in view.
+      expect(mainScroll).toBe(0)
+    } finally { vi.unstubAllGlobals() }
+  })
+})
+
+describe('demo tour: the click that leaves a stop that spotlights nothing, from a link it scrolls into view', () => {
+  it('draws no spotlight while it brings the link into view', async () => {
+    const stops = [
+      { anchor: 'bills-list', heading: 'Bills stop', body: 'Every bill.', path: '/', spotlight: false },
+      { anchor: 'calendar', heading: 'Calendar stop', body: 'Hearings.', path: '/calendar' },
+    ]
+    // The link sits below the scroller's bottom (40 + 728): the click scrolls it into view first.
+    stubMain((scroll) => ({ bills: box(252, 52 - scroll, 760, 300), 'cal-link': box(260, 900 - scroll, 120, 40) }))
+    renderPages(stops, {
+      '/': inMain(<><div data-testid="bills" data-tour="bills-list">bills</div><a href="/calendar" data-testid="cal-link">Calendar</a></>),
+      '/calendar': inMain(<div data-testid="cal" data-tour="calendar">cal</div>),
+    }, '/')
+    await startPagesTour()
+    expect(screen.queryByTestId('demo-tour-spotlight')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+    await act(async () => {})
+    expect(screen.queryByTestId('demo-tour-cursor')).toBeNull()
+    expect(screen.queryByTestId('demo-tour-spotlight')).toBeNull()
+    for (const p of [...screen.queryAllByTestId('demo-tour-blocker'), ...screen.queryAllByTestId('demo-tour-outside')]) expect(p.style.background).toBe('')
+    await settle(3000)
+    expect(here()).toBe('/calendar')
+  })
+})

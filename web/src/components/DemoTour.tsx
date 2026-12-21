@@ -551,8 +551,9 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
     // would slide its top under the headers. Until the visitor scrolls, a change in the page keeps the stop where it
     // landed on screen. Once the scroll is not the tour's (the visitor's, or a page that pins its own place, as the
     // agenda does), it is left alone for the rest of the stop.
+    // A stop left at the page's top (the near-top rule) is not pinned: the page's own top stays in view.
     let pin: { scroll: number; top: number } | null = null
-    const pinHere = () => { pin = { scroll: scrolledNow(), top: contentTop() } }
+    const pinHere = () => { pin = endTop === 0 ? null : { scroll: scrolledNow(), top: contentTop() } }
     const repin = () => {
       if (!pin) return
       if (Math.abs(scrolledNow() - pin.scroll) > 1) { pin = null; return }
@@ -563,7 +564,7 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
       pinHere()
     }
     // A long list is spotlit only as far as leaves room, once the stop has scrolled into place: above a sheet, or
-    // above the coach mark below it (its gap and the screen's margin), and 12px above the scroller's bottom.
+    // above the coach mark below it (its gap and the screen's margin), and SCROLL_MARGIN above the scroller's bottom.
     const frameBottom = sc ? scTop + sc.clientHeight : window.innerHeight
     const lowest = sheet
       ? frameBottom - sheetHeight - SCROLL_MARGIN
@@ -630,7 +631,8 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   // An anchor with no size leaves nothing to spotlight: no dim, no panels, and the coach mark stays.
   const live = showing && spot.box.width > 0 && spot.box.height > 0
   // What is drawn: a spotlight and its dim, except on a bare stop (until its click, which spotlights the link).
-  const plain = bare && click === null
+  // While the click only scrolls its link into view, nothing is spotlit yet either.
+  const plain = bare && (click === null || click.phase === 'scroll')
   // The coach mark shows, and is placed, only for its own stop's spotlight: when a click ends, the next stop's text
   // is rendered while the spotlight is still the click's (fixed at the link) and the last stop's elements are held,
   // and for that commit the coach mark would show at the last stop's place, or be placed at the link.
