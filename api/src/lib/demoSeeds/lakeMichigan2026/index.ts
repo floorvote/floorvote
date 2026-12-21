@@ -82,13 +82,13 @@ const LM26_TOUR: DemoTourStop[] = [
   {
     anchor: 'bill-discussion', path: TOUR_BILL_PATH,
     heading: 'A dedicated area for your team to discuss specific bills.',
-    body: "Comment with your thoughts on a bill. @-mention a colleague, and they'll get notified. You can vote on the position you think the team should take; admins can set the position.",
+    body: "Comment with your thoughts on a bill. Tag a colleague, and they'll get notified. You can vote on the position you think the team should take; admins can set the position.",
   },
   {
     // About the whole page, so nothing is spotlit: only the coach mark shows (#1284 m1).
     anchor: 'bills-list', path: '/bills', spotlight: false,
     heading: 'Tens of thousands of bills, easy to sort, search, and filter.',
-    body: "The Bills page has every bill in the sessions you're tracking. The bills you care most about automatically rise to the top.",
+    body: "The Bills page has every bill in the sessions you're tracking. The bills you care about most rise to the top automatically.",
   },
   {
     anchor: 'calendar', path: '/calendar',

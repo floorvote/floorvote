@@ -118,8 +118,8 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
   // (the comments, the position, the member votes, and the note), and that fits on one screen only when the
   // thread is short. Its three priority and position changes (bills.ts) fill out the history, and are not comments.
   ...thread(BILL.wiAb131, 'wi-ab131', [
-    [KAREN, '2026-02-19', LATE + 20, '93 to 0. Moving this to High, and I will set our position in the morning.'],
-    [SOFIA, '2026-03-06', 20, `${at(KAREN)} the Senate committee recommended concurrence, 5 to 0. I will take it to the coalition call.`],
+    [KAREN, '2026-02-19', LATE + 20, 'The Assembly passed this 93 to 0. I\'m moving it to High priority and setting our position to Support.'],
+    [SOFIA, '2026-03-06', 20, `${at(KAREN)} Senate committee passed it 5 to 0. Full Senate is next. I'll update partners on today's coalition call.`],
     // Nobody has reacted to the March 6 committee report yet. Sofia's comment is on the report's own day, stamped
     // 9:20 and saying nothing that depends on the visitor's hour. Joint Finance is not mentioned: the bill was
     // not referred there until March 10.

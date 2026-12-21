@@ -355,12 +355,12 @@ const LM26_FIELD_CHANGE_ROWS: FieldChangeRow[] = [
   field(BILL.wiAb129, KAREN, GROUP, 'Infrastructure', '2026-01-05', 4),
   pos(BILL.wiAb129, KAREN, 'Support', '2026-01-05', 5),
   prio(BILL.wiAb129, VARSHA, 'low', 'medium', '2026-02-09', 3),
-  // WI AB131: Medium the day after its public hearing, High the day the Assembly passed it 93 to 0. Three lines
+  // WI AB131: Medium the day after its public hearing, High and Support the day the Assembly passed it 93 to 0. Three lines
   // only: the demo tour's third stop shows this bill's comments and activity, and more field changes drowned the
   // comments out. Its working group and fiscal impact are set with no activity line (LM26_OTHER_FIELD_VALUES).
   prio(BILL.wiAb131, VARSHA, null, 'medium', '2026-01-22', 3),
   prio(BILL.wiAb131, KAREN, 'medium', 'high', '2026-02-19', AFTER_THE_DAY + 23),
-  pos(BILL.wiAb131, KAREN, 'Support', '2026-02-20', 3),
+  pos(BILL.wiAb131, KAREN, 'Support', '2026-02-19', AFTER_THE_DAY + 24),
   // WI SB56: law since July, so the work is getting utilities to the money.
   prio(BILL.wiSb56, VARSHA, null, 'medium', '2025-12-23', 3),
   pos(BILL.wiSb56, VARSHA, 'Support', '2025-12-23', 4),
