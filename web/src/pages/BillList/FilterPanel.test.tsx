@@ -941,9 +941,17 @@ describe('Bills sort hint', () => {
     const user = userEvent.setup()
     render(<>{sortDescription('default', 'Position', 'Relevance')}</>)
     const session = screen.getByRole('button', { name: 'Session' })
-    expect(session).toHaveAccessibleDescription(/current sessions first/i)
+    expect(session).toHaveAccessibleDescription('Bills from active legislative sessions are listed first.')
     await user.click(session)
-    expect(screen.getByRole('tooltip')).toHaveTextContent(/previous sessions/i)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Bills from active legislative sessions are listed first.')
+    expect(screen.getByRole('tooltip')).not.toHaveTextContent(/draft/i)
+  })
+
+  it('says drafts sort with active sessions when the instance has drafts', () => {
+    render(<>{sortDescription('default', 'Position', 'Relevance', true)}</>)
+    expect(screen.getByRole('button', { name: 'Session' })).toHaveAccessibleDescription(
+      'Bills from active legislative sessions are listed first. Draft bills are listed with them.',
+    )
   })
 
   it('shows Session after a selected sort column', () => {
