@@ -32,6 +32,11 @@ describe('parseDemoGuide', () => {
     expect(b).not.toHaveProperty('touchNote')
     expect(c).not.toHaveProperty('hoverNote')
   })
+  it('keeps a stop that spotlights nothing (spotlight: false), and reads anything else there as the usual spotlight', () => {
+    const [a, b, c, d] = parseDemoGuide({ tour: [stop({ spotlight: false }), stop({ spotlight: true }), stop({ spotlight: 'no' }), stop()] }).tour
+    expect(a.spotlight).toBe(false)
+    for (const s of [b, c, d]) expect(s).not.toHaveProperty('spotlight')
+  })
   it('accepts every anchor the shared list names', () => {
     expect(parseDemoGuide({ tour: TOUR_ANCHORS.map(anchor => stop({ anchor })) }).tour).toHaveLength(TOUR_ANCHORS.length)
   })

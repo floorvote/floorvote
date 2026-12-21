@@ -7,6 +7,8 @@ import { EventItem } from './EventItem'
 import type { BillOption } from '../BillPicker'
 import type { EventFormValues } from './EventFormFields'
 import { formatDateHeader, formatTodayHeader } from '../../lib/calendarDate'
+import { SCROLL_MARGIN } from '../demoTourGeometry'
+import { useDemoTourStop } from '../../context/DemoTourStopContext'
 
 // Breathing room between the sticky header and today's row when scrolled to top.
 const TOP_GAP = 12
@@ -42,6 +44,12 @@ export function AgendaView({ events, isAdmin, onEdit, onDelete, onRestore, loade
   const [flashId, setFlashId] = useState<string | null>(null)
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const handledFocusRef = useRef<string | null>(null)
+  // While the demo tour's calendar stop shows (#1284), today lands where the tour lands it, SCROLL_MARGIN below the
+  // header, so the spotlight's outline clears the header and the two scrolls agree. Read when a pin runs, not a
+  // reason to pin: the tour starting or ending never moves the page by itself.
+  const gap = useDemoTourStop() === 'calendar' ? SCROLL_MARGIN : TOP_GAP
+  const gapRef = useRef(gap)
+  gapRef.current = gap
 
   const sorted = [...events].filter(e => e.date).sort((a, b) =>
     (a.date! + (a.time ?? '')).localeCompare(b.date! + (b.time ?? '')))
@@ -73,12 +81,12 @@ export function AgendaView({ events, isAdmin, onEdit, onDelete, onRestore, loade
       // Both rects are in viewport coords within the same scroll container, so the
       // difference is scroll-position-invariant (a shared scrollTop cancels out).
       const heightBelowTodaysTop = footerEl.getBoundingClientRect().bottom - todayEl.getBoundingClientRect().top
-      spacerEl.style.height = `${computeSpacerHeight(main.clientHeight, headerHeight + TOP_GAP, heightBelowTodaysTop)}px`
+      spacerEl.style.height = `${computeSpacerHeight(main.clientHeight, headerHeight + gap, heightBelowTodaysTop)}px`
     }
     measure()
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
-  }, [events, headerHeight, loaded])
+  }, [events, headerHeight, loaded, gap])
 
   // Scroll the agenda's OWN scroll container (main) so `el` lands just below the
   // sticky header. Deliberately NOT scrollIntoView: that scrolls every scrollable
@@ -91,7 +99,7 @@ export function AgendaView({ events, isAdmin, onEdit, onDelete, onRestore, loade
     if (!el) return
     const main = rootRef.current?.closest('main') as HTMLElement | null
     if (!main) return
-    const target = main.scrollTop + (el.getBoundingClientRect().top - main.getBoundingClientRect().top) - (headerHeight + TOP_GAP)
+    const target = main.scrollTop + (el.getBoundingClientRect().top - main.getBoundingClientRect().top) - (headerHeight + gapRef.current)
     main.scrollTo({ top: Math.max(0, target) })
   }, [headerHeight])
 
@@ -131,6 +139,18 @@ export function AgendaView({ events, isAdmin, onEdit, onDelete, onRestore, loade
     pinToTop(todayRef.current)
   }, [loaded, focusEventId, headerHeight, pinToTop])
 
+  // The tour's calendar stop arriving while the agenda is already on screen: today moves to the stop's gap, where
+  // the tour puts it too. Its end does not move the page back; the next pin uses 12px again.
+  const lastGapRef = useRef(gap)
+  useLayoutEffect(() => {
+    const arrived = gap !== lastGapRef.current && gap === SCROLL_MARGIN
+    lastGapRef.current = gap
+    if (!arrived || !loaded || focusEventId || headerHeight === 0 || userMovedRef.current) return
+    pinToTop(todayRef.current)
+    // Only on the gap's change: the effect above pins on everything else.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gap])
+
   // Focus a specific hearing (from a sidebar deep-link): scroll its date group to
   // where TODAY normally sits and flash the event. Runs in a layout effect with an
   // instant scroll (like the today-scroll above) so it happens BEFORE paint — the
@@ -154,11 +174,12 @@ export function AgendaView({ events, isAdmin, onEdit, onDelete, onRestore, loade
   return (
     <div ref={rootRef}>
       {/* The demo tour's calendar stop (#1284) spotlights today's and later days and the footer: what the
-          agenda scrolls to on its own, so the tour's scroll and its own agree. Not past days, not the spacer. */}
+          agenda scrolls to on its own (during the stop, `gap` below the header, as the tour lands it), so the
+          tour's scroll and its own agree. Not past days, not the spacer. */}
       {groups.map(g => {
         const isToday = g.date === today
         return (
-          <div key={g.date} id={`agenda-date-${g.date}`} ref={isToday ? todayRef : undefined} data-tour={g.date >= today ? 'calendar' : undefined} style={{ marginBottom: 8, scrollMarginTop: headerHeight + TOP_GAP }}>
+          <div key={g.date} id={`agenda-date-${g.date}`} ref={isToday ? todayRef : undefined} data-tour={g.date >= today ? 'calendar' : undefined} style={{ marginBottom: 8, scrollMarginTop: headerHeight + gap }}>
             <DateDivider label={isToday ? formatTodayHeader(g.date) : formatDateHeader(g.date)} isToday={isToday} stickyTop={headerHeight} />
             {g.items.length === 0
               ? <div style={{ fontSize: fontSize.xs, color: color.textMuted }}>No events.</div>

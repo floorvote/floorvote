@@ -19,6 +19,8 @@ vi.mock('./hooks/useAuth', () => ({ useAuth: () => auth }))
 import { DemoBanner } from './App'
 import { ConfigContext, type AppConfig } from './context/ConfigContext'
 import { ANCHOR_WAIT_MS } from './components/DemoTour'
+import { SCROLL_MARGIN, SPOT_PAD } from './components/demoTourGeometry'
+import { DemoTourStopProvider } from './context/DemoTourStopContext'
 import { AgendaView } from './components/calendar/AgendaView'
 import { setDemoDate, type CalendarEvent } from './lib/calendarGrid'
 import type { ReactNode } from 'react'
@@ -812,7 +814,8 @@ function renderPages(stops: Array<Record<string, unknown>>, pages: Record<string
     children: Object.entries(pages).map(([path, element]) => ({ path, element })),
   }], { initialEntries: [at] })
   const value = { config: { ...BASE, demoWelcome: {}, demoTour: stops } as unknown as AppConfig, multiState: false, loading: false }
-  return render(<ConfigContext.Provider value={value}><RouterProvider router={router} /></ConfigContext.Provider>)
+  // As in App: the tour and the pages share the tour's current stop.
+  return render(<ConfigContext.Provider value={value}><DemoTourStopProvider><RouterProvider router={router} /></DemoTourStopProvider></ConfigContext.Provider>)
 }
 async function startPagesTour() {
   await settle()
@@ -964,8 +967,8 @@ const MOVE = 550
 /** In the scroller's content: the summary at (40, 40), 600 x 200, and the discussion at (40, 360), 600 x 400, each 8px out on every side. */
 const SPOT_OLD = { left: 32, top: 32, width: 616, height: 216 }
 const SPOT_NEW = { left: 32, top: 352, width: 616, height: 416 }
-/** Where the move scrolls to: the discussion's top (360 in the content) 12px below the scroller's top. */
-const END_TOP = 348
+/** Where the move scrolls to: the discussion's top (360 in the content) SCROLL_MARGIN below the scroller's top. */
+const END_TOP = 360 - SCROLL_MARGIN
 
 describe('demo tour: Next to a stop on the same page scrolls the page itself, frame by frame', () => {
   afterEach(() => {
@@ -1451,8 +1454,8 @@ describe('demo tour: sticky headers', () => {
     stubMain(boxes(1200))
     renderPages(ONE_STOP, { '/': feed(1200) }, '/')
     await startPagesTour()
-    // 1200 in the content, less the page header (60) and the day header (40), less a 12px margin.
-    expect(mainScroll).toBe(1200 - 100 - 12)
+    // 1200 in the content, less the page header (60) and the day header (40), less SCROLL_MARGIN.
+    expect(mainScroll).toBe(1200 - 100 - SCROLL_MARGIN)
   })
 
   it('leaves the first card at the top of the page, with its chips clear of the headers', async () => {
@@ -1470,6 +1473,66 @@ describe('demo tour: sticky headers', () => {
     mainScroll = 300
     await startPagesTour()
     expect(mainScroll).toBe(0)
+  })
+})
+
+describe('demo tour: a stop keeps its place while the page settles', () => {
+  // On a phone the page above a stop can change height after the stop has scrolled into place (a font or an
+  // icon arriving, a section loading): the stop's top would slide under the headers. Until the visitor scrolls,
+  // the tour keeps the stop where it landed.
+  const page = inMain(
+    <div>
+      <div data-testid="page-header" style={{ position: 'sticky', top: 0 }}>Bill</div>
+      <div data-testid="card" data-tour="feed-card">card</div>
+    </div>,
+  )
+  let shift = 0
+  const boxes = (scroll: number) => ({ 'page-header': box(240, 40, 784, 60), card: box(300, MAIN.top + 1200 + shift - scroll, 600, 220) })
+  let callbacks: Set<() => void>
+  beforeEach(() => {
+    shift = 0
+    callbacks = new Set()
+    vi.stubGlobal('ResizeObserver', class {
+      private run: () => void
+      constructor(cb: ResizeObserverCallback) { this.run = () => cb([], this as unknown as ResizeObserver); callbacks.add(this.run) }
+      observe() {}
+      unobserve() {}
+      disconnect() { callbacks.delete(this.run) }
+    })
+  })
+  afterEach(() => { vi.unstubAllGlobals() })
+  const relayout = async (by: number) => { shift = by; act(() => { [...callbacks].forEach((run) => run()) }); await settle() }
+
+  it('follows the stop up when the page above it gets shorter, so its top stays below the header', async () => {
+    stubMain(boxes)
+    renderPages(ONE_STOP, { '/': page }, '/')
+    await startPagesTour()
+    expect(mainScroll).toBe(1200 - 60 - SCROLL_MARGIN)
+    await relayout(-40)
+    expect(mainScroll).toBe(1160 - 60 - SCROLL_MARGIN)
+    // The spotlight is measured again in the content, where the card now is.
+    expect(spotBox().top).toBe(1160 - 8)
+  })
+
+  it('follows the stop down when the page above it gets taller', async () => {
+    stubMain(boxes)
+    renderPages(ONE_STOP, { '/': page }, '/')
+    await startPagesTour()
+    await relayout(30)
+    expect(mainScroll).toBe(1230 - 60 - SCROLL_MARGIN)
+  })
+
+  it('leaves the page alone once the visitor has scrolled it', async () => {
+    stubMain(boxes)
+    renderPages(ONE_STOP, { '/': page }, '/')
+    await startPagesTour()
+    scrollMain(900)
+    await settle()
+    await relayout(-40)
+    expect(mainScroll).toBe(900)
+    // And for good: a later change does not pull the page back either.
+    await relayout(-80)
+    expect(mainScroll).toBe(900)
   })
 })
 
@@ -1771,7 +1834,7 @@ describe('demo tour: edges', () => {
     renderPages(ONE_STOP, { '/': inMain(<div data-testid="card" data-tour="feed-card">card</div>) }, '/')
     await startPagesTour()
     // Without the sheet the card (500..700) would show whole in the 728px scroller and stay put.
-    expect(mainScroll).toBe(500 - 12)
+    expect(mainScroll).toBe(500 - SCROLL_MARGIN)
   }))
 })
 
@@ -1911,7 +1974,7 @@ describe('demo tour: the calendar stop and the agenda\'s own scroll to today', (
   // On mount it scrolls <main> to put today just below the header, `pinAfter` ms in.
   function Agenda({ pinAfter }: { pinAfter: number }) {
     useEffect(() => {
-      const pin = () => { const m = document.querySelector<HTMLElement>('[data-testid="main"]')!; m.scrollTop = TODAY - HEADER - 12; m.dispatchEvent(new Event('scroll')) }
+      const pin = () => { const m = document.querySelector<HTMLElement>('[data-testid="main"]')!; m.scrollTop = TODAY - HEADER - SCROLL_MARGIN; m.dispatchEvent(new Event('scroll')) }
       if (pinAfter === 0) { pin(); return }
       const t = setTimeout(pin, pinAfter)
       return () => clearTimeout(t)
@@ -1945,7 +2008,7 @@ describe('demo tour: the calendar stop and the agenda\'s own scroll to today', (
       renderPages(STOP, { '/calendar': inMain(<Agenda pinAfter={pinAfter} />) }, '/calendar')
       await startPagesTour()
       await settle(3000)
-      expect(mainScroll).toBe(TODAY - HEADER - 12)
+      expect(mainScroll).toBe(TODAY - HEADER - SCROLL_MARGIN)
       expectTopEdgeBelowHeader()
       // No past day in the hole: it starts at today.
       expect(spotBox().top).toBe(TODAY - 8)
@@ -2086,5 +2149,346 @@ describe('demo tour: the click\'s first frame', () => {
     expect(s.style.position).toBe('fixed')
     expect(parseFloat(s.style.top), 'not above <main>').toBeGreaterThanOrEqual(MAIN.top)
     expect(parseFloat(s.style.left)).toBe(292)
+  })
+})
+
+// ── A stop about a whole page (#1284 m1) ──────────────────────────────────────────────────────────────
+// The Bills page stop spotlights nothing: no hole, no dim, only the coach mark. The page stays blocked from
+// the pointer as at any stop, and the coach mark docks clear of its search bar and first rows.
+describe('demo tour: a stop that spotlights nothing', () => {
+  const BARE = [
+    { anchor: 'bills-list', heading: 'Bills stop', body: 'Every bill.', path: '/', spotlight: false },
+    { anchor: 'calendar', heading: 'Calendar stop', body: 'Hearings.', path: '/' },
+  ]
+  // The bar and the first rows, 300 tall, at the top of <main>; the calendar below them.
+  const boxes = (scroll: number) => ({ bills: box(252, 52 - scroll, 760, 300), cal: box(252, 400 - scroll, 760, 200) })
+  const page = inMain(
+    <>
+      <div data-testid="bills" data-tour="bills-list">bills <button type="button">inside bills</button></div>
+      <div data-testid="cal" data-tour="calendar">calendar</div>
+    </>,
+  )
+  function coachSize(w = 380, h = 220) {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('data-testid') === 'demo-tour-coach' ? w : 0 })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('data-testid') === 'demo-tour-coach' ? h : 0 })
+  }
+  async function open() {
+    stubMain(boxes)
+    coachSize()
+    renderPages(BARE, { '/': page }, '/')
+    await startPagesTour()
+  }
+  const c = () => screen.getByTestId('demo-tour-coach')
+  const styleBox = (el: HTMLElement) => ({ left: parseFloat(el.style.left), top: parseFloat(el.style.top), width: parseFloat(el.style.width), height: parseFloat(el.style.height) })
+
+  it('draws no spotlight and dims nothing', async () => {
+    await open()
+    expect(coach()).not.toBeNull()
+    expect(screen.queryByTestId('demo-tour-spotlight')).toBeNull()
+    for (const p of [...screen.queryAllByTestId('demo-tour-blocker'), ...screen.queryAllByTestId('demo-tour-outside')]) {
+      expect(p.style.background).toBe('')
+    }
+  })
+
+  it('still blocks the whole page from the pointer, with a panel in <main> over all its content so a wheel still scrolls it', async () => {
+    await open()
+    const panels = screen.getAllByTestId('demo-tour-blocker')
+    expect(panels).toHaveLength(1)
+    expect(screen.getByTestId('main')).toContainElement(panels[0])
+    expect(panels[0].style.pointerEvents).toBe('auto')
+    expect(styleBox(panels[0])).toEqual({ left: 0, top: 0, width: MAIN.width, height: MAIN.content })
+    // Outside <main> (the sidebar, the demo marker): fixed, clear panels that block.
+    let sum = 0
+    for (const p of screen.getAllByTestId('demo-tour-outside')) {
+      expect(p.style.pointerEvents).toBe('auto')
+      const b = styleBox(p)
+      sum += b.width * b.height
+    }
+    expect(sum).toBe(window.innerWidth * window.innerHeight - MAIN.width * MAIN.height)
+  })
+
+  it('docks the coach mark on the screen, with no arrow, clear of the bar and the first rows', async () => {
+    await open()
+    expect(screen.getByTestId('demo-tour-layer')).toContainElement(c())
+    expect(c().style.position).toBe('fixed')
+    expect(screen.queryByTestId('demo-tour-arrow')).toBeNull()
+    const b = { left: parseFloat(c().style.left), top: parseFloat(c().style.top), width: parseFloat(c().style.width), height: 220 }
+    const bills = { left: 252, top: 52, width: 760, height: 300 }
+    const overlaps = b.left < bills.left + bills.width && bills.left < b.left + b.width && b.top < bills.top + bills.height && bills.top < b.top + b.height
+    expect(overlaps).toBe(false)
+    expect(b.left + b.width).toBeLessThanOrEqual(window.innerWidth - 16)
+    expect(b.top + b.height).toBeLessThanOrEqual(window.innerHeight - 16)
+    // Above the panels that block the page, so its buttons take the pointer.
+    expect(Number(c().style.zIndex)).toBeGreaterThan(0)
+  })
+
+  it('keeps Tab in the coach mark: the page behind it is not part of the stop', async () => {
+    await open()
+    const skip = screen.getByRole('button', { name: 'Skip tour' })
+    const nextButton = screen.getByRole('button', { name: /^Next/ })
+    nextButton.focus()
+    fireEvent.keyDown(nextButton, { key: 'Tab' })
+    expect(skip).toHaveFocus()
+    fireEvent.keyDown(skip, { key: 'Tab' })
+    expect(nextButton).toHaveFocus()
+    // Focus that lands in the page goes back to the coach mark.
+    act(() => { screen.getByRole('button', { name: 'inside bills' }).focus() })
+    await settle()
+    expect(c()).toHaveFocus()
+  })
+
+  it('goes on with Next to a stop that spotlights its anchor again', async () => {
+    await open()
+    expect(c()).toHaveFocus()
+    await next()
+    await settle(2000)
+    expect(screen.getByRole('heading', { name: 'Calendar stop' })).toBeInTheDocument()
+    expect(screen.getByTestId('demo-tour-spotlight')).toBeInTheDocument()
+    expect(screen.getAllByTestId('demo-tour-blocker')).toHaveLength(4)
+    await next()
+    expect(coach()).toBeNull()
+  })
+})
+
+describe('demo tour: the click that leaves a stop that spotlights nothing', () => {
+  it('spotlights the link at once, with nothing to glide from, then goes on to the next page', async () => {
+    stubClickBoxes({ 'cal-link': box(20, 360, 120, 40) })
+    const stops = CLICK_STOPS.map((s) => (s.anchor === 'bills-list' ? { ...s, spotlight: false } : s))
+    renderPages(stops, clickPages(sidebarLink), '/')
+    await startPagesTour()
+    await next()
+    await settle(1300)
+    expect(coach()).toHaveTextContent('Bills stop')
+    expect(screen.queryByTestId('demo-tour-spotlight')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+    await act(async () => {})
+    // The link, 8px out on every side, from the first frame.
+    expect(spotBox()).toEqual({ left: 12, top: 352, width: 136, height: 56 })
+    await settle(1300)
+    expect(here()).toBe('/calendar')
+    expect(coach()).toHaveTextContent('Calendar stop')
+  })
+})
+
+// ── Round 2 of the review (#1284 m1) ─────────────────────────────────────────────────────────────────
+describe('demo tour: a stop left at the page\'s top stays there while the page settles', () => {
+  it('keeps the page at its top when the page above the first card grows', async () => {
+    const callbacks = new Set<() => void>()
+    vi.stubGlobal('ResizeObserver', class {
+      private run: () => void
+      constructor(cb: ResizeObserverCallback) { this.run = () => cb([], this as unknown as ResizeObserver); callbacks.add(this.run) }
+      observe() {}
+      unobserve() {}
+      disconnect() { callbacks.delete(this.run) }
+    })
+    try {
+      let shift = 0
+      stubMain((scroll) => ({ card: box(300, MAIN.top + 130 + shift - scroll, 600, 220) }))
+      renderPages(ONE_STOP, { '/': inMain(<div data-testid="card" data-tour="feed-card">card</div>) }, '/')
+      await startPagesTour()
+      expect(mainScroll).toBe(0)
+      shift = 40
+      act(() => { [...callbacks].forEach((run) => run()) })
+      await settle()
+      // Left at the top by the near-top rule, it stays at the top: the page's own top stays in view.
+      expect(mainScroll).toBe(0)
+    } finally { vi.unstubAllGlobals() }
+  })
+})
+
+describe('demo tour: the click that leaves a stop that spotlights nothing, from a link it scrolls into view', () => {
+  it('draws no spotlight while it brings the link into view', async () => {
+    const stops = [
+      { anchor: 'bills-list', heading: 'Bills stop', body: 'Every bill.', path: '/', spotlight: false },
+      { anchor: 'calendar', heading: 'Calendar stop', body: 'Hearings.', path: '/calendar' },
+    ]
+    // The link sits below the scroller's bottom (40 + 728): the click scrolls it into view first.
+    stubMain((scroll) => ({ bills: box(252, 52 - scroll, 760, 300), 'cal-link': box(260, 900 - scroll, 120, 40) }))
+    renderPages(stops, {
+      '/': inMain(<><div data-testid="bills" data-tour="bills-list">bills</div><a href="/calendar" data-testid="cal-link">Calendar</a></>),
+      '/calendar': inMain(<div data-testid="cal" data-tour="calendar">cal</div>),
+    }, '/')
+    await startPagesTour()
+    expect(screen.queryByTestId('demo-tour-spotlight')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+    await act(async () => {})
+    expect(screen.queryByTestId('demo-tour-cursor')).toBeNull()
+    expect(screen.queryByTestId('demo-tour-spotlight')).toBeNull()
+    for (const p of [...screen.queryAllByTestId('demo-tour-blocker'), ...screen.queryAllByTestId('demo-tour-outside')]) expect(p.style.background).toBe('')
+    await settle(3000)
+    expect(here()).toBe('/calendar')
+  })
+})
+
+// ── Round 3 (#1284 m1): the agenda's gap below its header is 12px, and SCROLL_MARGIN only during the tour's calendar stop ──
+describe('demo tour: the agenda\'s jump to today, with and without the tour', () => {
+  const HEADER = 80
+  const TODAY = 1100
+  const AT_12 = TODAY - HEADER - 12
+  const AT_TOUR = TODAY - HEADER - SCROLL_MARGIN
+  const ev = (id: string, date: string) => ({ id, uid: `uid-${id}`, source: 'custom' as const, description: id, date, time: null, location: null, details: null, url: null, billId: null, bills: [], status: 'confirmed' as const }) as CalendarEvent
+  const EVENTS = [ev('past1', '2026-02-10'), ev('past2', '2026-02-17'), ev('today', '2026-03-06'), ev('ahead', '2026-03-11')]
+  /** Content below the header moved down this far by a late layout shift (a web font arriving). */
+  let shift = 0
+  const boxes = (scroll: number) => ({
+    'cal-header': box(240, MAIN.top, 784, HEADER),
+    'agenda-date-2026-02-10': box(264, MAIN.top + 100 + shift - scroll, 640, 480),
+    'agenda-date-2026-02-17': box(264, MAIN.top + 600 + shift - scroll, 640, 480),
+    'agenda-date-2026-03-06': box(264, MAIN.top + TODAY + shift - scroll, 640, 480),
+    'agenda-date-2026-03-11': box(264, MAIN.top + 1600 + shift - scroll, 640, 480),
+    card: box(300, MAIN.top + 100 - scroll, 600, 200),
+  })
+  /** stubMain(boxes), with the agenda's footer (an anchor of the stop, with no id) below the last day. */
+  function stubCalendar() {
+    stubMain(boxes)
+    ;(Element.prototype.getBoundingClientRect as ReturnType<typeof vi.fn>).mockImplementation(function (this: Element) {
+      if (this.getAttribute('data-testid') === 'main') return box(MAIN.left, MAIN.top, MAIN.width, MAIN.height)
+      if (this.tagName === 'BUTTON' && /^Next/.test(this.textContent ?? '')) return box(750, 580, 100, 40)
+      if (this.getAttribute('data-tour') === 'calendar' && !this.id) return box(264, MAIN.top + 2080 + shift - mainScroll, 640, 30)
+      return (boxes(mainScroll) as Record<string, DOMRect>)[this.getAttribute('data-testid') ?? this.id] ?? ZERO
+    })
+  }
+  /** The calendar page: the real agenda, its events loaded `loadAfter` ms after it mounts (0: at once). */
+  function Calendar({ loadAfter = 0 }: { loadAfter?: number }) {
+    const [loaded, setLoaded] = useState(loadAfter === 0)
+    useEffect(() => { if (loadAfter > 0) { const t = setTimeout(() => setLoaded(true), loadAfter); return () => clearTimeout(t) } }, [loadAfter])
+    return (
+      <div>
+        <div data-testid="cal-header" style={{ position: 'sticky', top: 0 }}>Calendar</div>
+        <AgendaView events={EVENTS} loaded={loaded} headerHeight={HEADER} isAdmin={false} onEdit={() => {}} onDelete={() => {}} onRestore={() => {}} billOptions={[]} editingId={null} onEditSave={() => {}} onEditCancel={() => {}} />
+      </div>
+    )
+  }
+  const pages = (loadAfter = 0) => ({
+    '/': inMain(<div data-testid="card" data-tour="feed-card">card</div>),
+    '/calendar': inMain(<Calendar loadAfter={loadAfter} />),
+    '/other': inMain(<p>other</p>),
+  })
+  const FEED_THEN_CALENDAR = [
+    { anchor: 'feed-card', heading: 'Feed stop', body: 'Feed.', path: '/' },
+    { anchor: 'calendar', heading: 'Calendar stop', body: 'Cal.', path: '/calendar' },
+  ]
+  const CALENDAR_ONLY = [FEED_THEN_CALENDAR[1]]
+  let wasScrollTo: typeof Element.prototype.scrollTo
+  beforeEach(() => {
+    setDemoDate('2026-03-06')
+    shift = 0
+    wasScrollTo = Element.prototype.scrollTo
+    Element.prototype.scrollTo = function (this: Element, o?: ScrollToOptions | number) {
+      if (this.getAttribute('data-testid') === 'main' && typeof o === 'object') { mainScroll = o.top ?? mainScroll; mainScrolls.push(mainScroll); this.dispatchEvent(new Event('scroll')) }
+    } as typeof Element.prototype.scrollTo
+  })
+  afterEach(() => { setDemoDate(undefined); Element.prototype.scrollTo = wasScrollTo })
+  /** The spotlight's top on screen, less the header's bottom. */
+  const outlineBelowHeader = () => spotBox().top + MAIN.top - mainScroll - (MAIN.top + HEADER)
+  /** Goes to the calendar again, as a later visit does: the agenda mounts and jumps to today. */
+  async function revisitCalendar() {
+    await act(async () => { await router.navigate('/other') })
+    await settle()
+    mainScroll = 0
+    await act(async () => { await router.navigate('/calendar') })
+    await settle(500)
+  }
+
+  it('(a) lands today 12px below the header in a demo with no tour', async () => {
+    stubCalendar()
+    renderPages(CALENDAR_ONLY, pages(), '/calendar')
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: /Explore on my own/ }))
+    await settle(500)
+    expect(mainScroll).toBe(AT_12)
+  })
+
+  it('(b) lands today SCROLL_MARGIN below the header during the calendar stop, agenda and tour alike, the outline clear of it', async () => {
+    stubCalendar()
+    renderPages(FEED_THEN_CALENDAR, pages(), '/')
+    await startPagesTour()
+    mainScrolls.length = 0
+    await next()
+    await settle(3000)
+    expect(coach()).toHaveTextContent('Calendar stop')
+    expect(mainScroll).toBe(AT_TOUR)
+    // Every scroll on the way there went to the same place: no tug of war.
+    expect(new Set(mainScrolls.filter((v) => v !== 0))).toEqual(new Set([AT_TOUR]))
+    expect(outlineBelowHeader()).toBeGreaterThanOrEqual(SCROLL_MARGIN - 2 * SPOT_PAD)
+  })
+
+  it('(c) lands at SCROLL_MARGIN when the agenda\'s data arrives after the stop opens, with no second scroll elsewhere', async () => {
+    stubCalendar()
+    renderPages(FEED_THEN_CALENDAR, pages(1500), '/')
+    await startPagesTour()
+    mainScrolls.length = 0
+    await next()
+    await settle(4000)
+    expect(mainScroll).toBe(AT_TOUR)
+    expect(new Set(mainScrolls.filter((v) => v !== 0))).toEqual(new Set([AT_TOUR]))
+  })
+
+  for (const how of ['Done', 'Skip tour'] as const) {
+    it(`(d) uses 12px again for a later jump to today after ${how} on the calendar stop`, async () => {
+      stubCalendar()
+      renderPages(FEED_THEN_CALENDAR, pages(), '/')
+      await startPagesTour()
+      await next()
+      await settle(3000)
+      expect(mainScroll).toBe(AT_TOUR)
+      fireEvent.click(screen.getByRole('button', { name: how === 'Done' ? /^Done/ : 'Skip tour' }))
+      await settle()
+      // Ending the tour does not move the page.
+      expect(mainScroll).toBe(AT_TOUR)
+      await revisitCalendar()
+      expect(mainScroll).toBe(AT_12)
+    })
+  }
+
+  it('(d) uses 12px after the tour is skipped on an earlier stop', async () => {
+    stubCalendar()
+    renderPages(FEED_THEN_CALENDAR, pages(), '/')
+    await startPagesTour()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))
+    await settle()
+    await revisitCalendar()
+    expect(mainScroll).toBe(AT_12)
+  })
+
+  it('(e) pulls back neither way once the visitor scrolls during the calendar stop', async () => {
+    const callbacks = new Set<() => void>()
+    vi.stubGlobal('ResizeObserver', class {
+      private run: () => void
+      constructor(cb: ResizeObserverCallback) { this.run = () => cb([], this as unknown as ResizeObserver); callbacks.add(this.run) }
+      observe() {}
+      unobserve() {}
+      disconnect() { callbacks.delete(this.run) }
+    })
+    try {
+      stubCalendar()
+      renderPages(FEED_THEN_CALENDAR, pages(), '/')
+      await startPagesTour()
+      await next()
+      await settle(3000)
+      expect(mainScroll).toBe(AT_TOUR)
+      // The visitor scrolls the agenda (a wheel, as the agenda listens for) to an earlier day.
+      fireEvent.wheel(screen.getByTestId('main'))
+      scrollMain(400)
+      await settle()
+      // The page shifts under them (a late font) and settles: the tour re-measures, and nothing scrolls them back
+      // or follows the shift.
+      shift = 30
+      act(() => { [...callbacks].forEach((run) => run()) })
+      await settle(1000)
+      expect(mainScroll).toBe(400)
+    } finally { vi.unstubAllGlobals() }
+  })
+
+  it('(f) uses 12px when the visitor leaves the tour on an earlier stop for the calendar', async () => {
+    stubCalendar()
+    renderPages(FEED_THEN_CALENDAR, pages(), '/')
+    await startPagesTour()
+    expect(coach()).toHaveTextContent('Feed stop')
+    // By hand, which ends the tour.
+    await act(async () => { await router.navigate('/calendar') })
+    await settle(500)
+    expect(coach()).toBeNull()
+    expect(mainScroll).toBe(AT_12)
   })
 })

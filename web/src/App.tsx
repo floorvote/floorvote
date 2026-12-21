@@ -37,6 +37,7 @@ import { useFocusTrap } from './lib/useFocusTrap'
 import { demoDateOf } from './lib/demoDate'
 import { demoBootstrap } from './lib/demoBootstrap'
 import { DatedDemoNotice } from './components/DatedDemoNotice'
+import { DemoTourStopProvider } from './context/DemoTourStopContext'
 import { billsListPath } from '../../shared/billFilter'
 import { useState, useRef, useContext, lazy, Suspense } from 'react'
 
@@ -145,6 +146,8 @@ function AppLayout() {
         <SidebarRefreshProvider>
           <NotificationsProvider>
             <FeedUnreadProvider>
+            {/* The demo tour (in the banner) and the page it shows share which stop is showing. */}
+            <DemoTourStopProvider>
               {/* height comes from the .app-layout CSS rule (100vh → 100dvh) so
                   the shell fits the *visual* viewport on mobile (accounting for
                   the dynamic URL bar) and the document itself never scrolls —
@@ -183,6 +186,7 @@ function AppLayout() {
                   <main ref={mainRef} id="main-content" className="app-main" style={{ flex: 1, position: 'relative', overflowY: 'auto', overflowX: 'hidden', scrollbarGutter: 'stable' }}><DemoClockOutlet /></main>
                 </div>
               </div>
+            </DemoTourStopProvider>
             </FeedUnreadProvider>
           </NotificationsProvider>
         </SidebarRefreshProvider>

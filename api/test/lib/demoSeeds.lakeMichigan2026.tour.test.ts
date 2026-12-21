@@ -20,11 +20,11 @@ describe('lake-michigan-2026-03: the demo welcome and tour', () => {
       ['feed-card', "The Feed shows you at a glance what's happening with the bills you care about.",
         "You see what the legislature is doing, and what your team is saying about it. (These updates also get emailed to you in a daily or weekly digest.)"],
       ['bill-summary', 'Each bill gets summarized specifically for your team.',
-        'FloorVote reads and summarizes the full text of every bill you track, highlighting the provisions that your team cares about most. Each bill also gets scored for team relevance and tagged.'],
+        'FloorVote reads and summarizes the full text of every bill you track, highlighting the provisions that your team cares about most. Each bill also gets scored for team relevance and tagged with topics from a list your team chooses.'],
       ['bill-discussion', 'A dedicated area for your team to discuss specific bills.',
-        "Comment with your thoughts on a bill. @-mention a colleague, and they'll get notified. You can vote on the position you think the team should take; admins can set the position."],
+        "Comment with your thoughts on a bill. Tag a colleague, and they'll get notified. You can vote on the position you think the team should take; admins can set the position."],
       ['bills-list', 'Tens of thousands of bills, easy to sort, search, and filter.',
-        "The Bills page has every bill in the sessions you're tracking. The bills you care most about automatically rise to the top."],
+        "The Bills page has every bill in the sessions you're tracking. The bills you care about most rise to the top automatically."],
       ['calendar', 'Never miss a hearing.',
         'Hearings for the bills you follow go into a shared calendar that you can add to your own calendar app. You can also add custom team events, like coalition calls.'],
     ])
@@ -46,9 +46,25 @@ describe('lake-michigan-2026-03: the demo welcome and tour', () => {
     const thread = seed.comments.filter(c => c.externalId === ab131)
     expect(thread.map(c => c.id)).toEqual(['lm26-c-wi-ab131-1', 'lm26-c-wi-ab131-2'])
     expect(thread.map(c => stripTags(c.content))).toEqual([
-      '93 to 0. Moving this to High, and I will set our position in the morning.',
-      '@Karen Waters the Senate committee recommended concurrence, 5 to 0. I will take it to the coalition call.',
+      "The Assembly passed this 93 to 0. I'm moving it to High priority and setting our position to Support.",
+      "@Karen Waters Senate committee passed it 5 to 0. Full Senate is next. I'll update partners on today's coalition call.",
     ])
+  })
+
+  // Stop 3's activity log is the comments and these three lines, so the comments are not lost among field changes.
+  it('keeps WI AB131\'s activity to three changes: Medium, Medium to High, and Support', () => {
+    const ab131 = LM26_BILLS.find(b => b.billNumber === 'AB131')!.externalId
+    expect(seed.teamFieldChanges.filter(c => c.externalId === ab131).map(c => [c.field, c.old, c.new])).toEqual([
+      ['priority', null, 'medium'],
+      ['priority', 'medium', 'high'],
+      ['position', null, 'Support'],
+    ])
+  })
+
+  it('still holds WI AB131\'s working group and fiscal impact, with no activity line for either', () => {
+    const ab131 = LM26_BILLS.find(b => b.billNumber === 'AB131')!.externalId
+    const values = seed.customFieldValues.filter(v => v.externalId === ab131).map(v => [v.fieldId, v.value])
+    expect(values).toEqual(expect.arrayContaining([['lm-cf-2', 'Contaminants'], ['lm-cf-1', 'Significant (>$100K)']]))
   })
 
   it('still @-mentions Karen in Sofia\'s comment, with her notification and the feed card naming her', () => {
@@ -58,8 +74,12 @@ describe('lake-michigan-2026-03: the demo welcome and tour', () => {
     expect(m.map(x => [x.userId, x.sourceType, x.sourceId])).toEqual([['lm-user-ed', 'user', 'lm-user-ed']])
     const event = seed.feedEvents.find(e => e.id === 'lm26-fe-c-wi-ab131-2')!
     expect(event.metadata).toMatchObject({ mentionedUserIds: ['lm-user-ed'] })
-    expect((event.metadata as { preview: string }).preview).toMatch(/^@Karen Waters the Senate committee/)
+    expect((event.metadata as { preview: string }).preview).toMatch(/^@Karen Waters Senate committee/)
     expect(seed.feedEvents.some(e => e.id === 'lm26-fe-c-wi-ab131-8')).toBe(false)
+  })
+
+  it('spotlights nothing at the Bills page stop, which is about the whole page, and something at every other', () => {
+    expect(seed.tour!.map(s => s.spotlight)).toEqual([undefined, undefined, undefined, false, undefined])
   })
 
   it('names only anchors the app knows', () => {

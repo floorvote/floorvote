@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { clampBox, fitLine, placeCoach, scrollTopFor, COACH_WIDTH, GAP, MARGIN, MIN_BESIDE_WIDTH, SCROLL_MARGIN, SHEET_BELOW, type Box, type CoachPlacement } from './demoTourGeometry'
+import { clampBox, fitLine, placeCoach, scrollTopFor, COACH_WIDTH, GAP, MARGIN, MIN_BESIDE_WIDTH, SCROLL_MARGIN, SHEET_BELOW, SPOT_PAD, type Box, type CoachPlacement } from './demoTourGeometry'
 
 // The demo tour's geometry (#1284, round 6), as pure functions over rects: where the coach mark goes
 // for a spotlight, how far a scroller scrolls to show a stop, and how a spotlight is kept inside what
@@ -221,16 +221,29 @@ describe('scrollTopFor: how far a scroller scrolls to show a stop', () => {
   })
 
   it('brings a target lower down to the top, below the sticky headers that cover it, with a margin', () => {
-    // A page header (60) and a day header (40) stick at the top: the target's top lands 12px below them.
-    expect(scrollTopFor({ top: 1200, height: 300 }, { ...scroller, cover: 100 })).toBe(1200 - 100 - 12)
+    // A page header (60) and a day header (40) stick at the top: the target's top lands SCROLL_MARGIN below them.
+    expect(scrollTopFor({ top: 1200, height: 300 }, { ...scroller, cover: 100 })).toBe(1200 - 100 - SCROLL_MARGIN)
   })
 
   it('does not scroll when the target already shows whole below the headers', () => {
     expect(scrollTopFor({ top: 1200, height: 300 }, { ...scroller, scrollTop: 1000, cover: 100 })).toBe(1000)
   })
 
+  it('scrolls a target that shows, but with its outline (SPOT_PAD out) under or against the sticky header', () => {
+    // Its top 4px below a 100px header (as the agenda used to pin today): the outline would sit under the header.
+    expect(scrollTopFor({ top: 1104, height: 300 }, { ...scroller, scrollTop: 1000, cover: 100 })).toBe(1104 - 100 - SCROLL_MARGIN)
+    // Just short of clearing it by SCROLL_MARGIN - SPOT_PAD.
+    const short = 1000 + 100 + SCROLL_MARGIN - SPOT_PAD - 1
+    expect(scrollTopFor({ top: short, height: 300 }, { ...scroller, scrollTop: 1000, cover: 100 })).toBe(short - 100 - SCROLL_MARGIN)
+  })
+
+  it('leaves a target that shows with its outline clear of the header by SCROLL_MARGIN - SPOT_PAD', () => {
+    const clear = 1000 + 100 + SCROLL_MARGIN - SPOT_PAD
+    expect(scrollTopFor({ top: clear, height: 300 }, { ...scroller, scrollTop: 1000, cover: 100 })).toBe(1000)
+  })
+
   it('scrolls when the target\'s top is under a sticky header, though it is inside the scroller', () => {
-    expect(scrollTopFor({ top: 1050, height: 300 }, { ...scroller, scrollTop: 1000, cover: 100 })).toBe(1050 - 100 - 12)
+    expect(scrollTopFor({ top: 1050, height: 300 }, { ...scroller, scrollTop: 1000, cover: 100 })).toBe(1050 - 100 - SCROLL_MARGIN)
   })
 
   it('stops at the end of the page', () => {
@@ -238,7 +251,7 @@ describe('scrollTopFor: how far a scroller scrolls to show a stop', () => {
   })
 
   it('leaves room for a bottom sheet: a target hidden behind it is brought up', () => {
-    expect(scrollTopFor({ top: 500, height: 200 }, { ...scroller, clientHeight: 800, bottomInset: 420 })).toBe(500 - 12)
+    expect(scrollTopFor({ top: 500, height: 200 }, { ...scroller, clientHeight: 800, bottomInset: 420 })).toBe(500 - SCROLL_MARGIN)
   })
 })
 
@@ -252,5 +265,45 @@ describe('clampBox: a spotlight kept inside what shows it', () => {
   it('gives an empty box for one wholly outside', () => {
     const b = clampBox({ left: 10, top: 900, width: 100, height: 50 }, { width: 1024, height: 768 })
     expect(b.width * b.height).toBe(0)
+  })
+})
+
+// A stop about a whole page (the Bills page, #1284 m1) spotlights nothing: the coach mark docks, clear of
+// the part of the page it must not cover (the search and filter bar, and the first rows), passed as `avoid`.
+describe('placeCoach: a stop with no spotlight', () => {
+  for (const [vw, vh] of DESKTOPS) {
+    it(`${vw}x${vh}: docks on screen, clear of the Bills page's bar and first rows`, () => {
+      const avoid = stops(vw, vh).bills
+      const p = placeCoach({ viewport: { width: vw, height: vh }, spot: null, avoid, heightAt })
+      expect(p.kind).toBe('dock')
+      const c = coachBox(p)
+      expect(c.left).toBeGreaterThanOrEqual(MARGIN)
+      expect(c.top).toBeGreaterThanOrEqual(MARGIN)
+      expect(c.left + c.width).toBeLessThanOrEqual(vw - MARGIN)
+      expect(c.top + c.height).toBeLessThanOrEqual(vh - MARGIN)
+      expect(overlap(c, avoid)).toBe(0)
+    })
+  }
+
+  it('docks in the corner that covers the least of what it avoids', () => {
+    // Something to keep clear across the bottom of the screen: the card goes to a top corner.
+    const avoid = { left: 0, top: 500, width: 1280, height: 300 }
+    const p = placeCoach({ viewport: { width: 1280, height: 800 }, spot: null, avoid, heightAt })
+    expect(p.kind).toBe('dock')
+    expect(coachBox(p).top).toBe(MARGIN)
+    expect(overlap(coachBox(p), avoid)).toBe(0)
+  })
+
+  it('docks at the bottom right with nothing to avoid', () => {
+    const p = placeCoach({ viewport: { width: 1280, height: 800 }, spot: null, heightAt })
+    const c = coachBox(p)
+    expect(c.left + c.width).toBe(1280 - MARGIN)
+    expect(c.top + c.height).toBe(800 - MARGIN)
+  })
+
+  it('is a sheet below 1024 wide, as every stop is', () => {
+    for (const [vw, vh] of [[375, 812], [390, 844], [430, 932], [768, 1024]]) {
+      expect(placeCoach({ viewport: { width: vw, height: vh }, spot: null, avoid: { left: 0, top: 0, width: vw, height: 300 }, heightAt })).toEqual({ kind: 'sheet' })
+    }
   })
 })
