@@ -626,7 +626,8 @@ describe('demo tour: the coach mark stays on screen', () => {
   /** Where the coach mark sits: fixed to the screen, at its left and top. */
   function place() {
     const c = screen.getByTestId('demo-tour-coach')
-    expect(c.style.position).toBe('fixed')
+    // Beside its spotlight it is in the page (the document is not scrolled here), else fixed: the same numbers.
+    expect(['fixed', 'absolute']).toContain(c.style.position)
     expect(c.style.left, `a left on "${c.getAttribute('style')}"`).toMatch(/px$/)
     return { x: parseFloat(c.style.left), y: parseFloat(c.style.top) }
   }
@@ -733,7 +734,8 @@ describe('demo tour: look', () => {
     await startTour()
     const c = screen.getByTestId('demo-tour-coach')
     expect(c).not.toHaveClass('demo-tour-sheet')
-    expect(c.style.position).toBe('fixed')
+    // In the page beside its spotlight, so it scrolls with it.
+    expect(c.style.position).toBe('absolute')
     expect(within(c).getByTestId('demo-tour-arrow')).toBeInTheDocument()
   })
 
@@ -1471,56 +1473,118 @@ describe('demo tour: sticky headers', () => {
   })
 })
 
-describe('demo tour: a steady coach mark', () => {
+describe('demo tour: a coach mark attached to the page', () => {
   const card = (scroll: number) => ({ card: box(300, 200 - scroll, 600, 200) })
-  async function open() {
-    stubMain(card)
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('data-testid') === 'demo-tour-coach' ? 380 : 0 })
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('data-testid') === 'demo-tour-coach' ? 220 : 0 })
-    renderPages(ONE_STOP, { '/': inMain(<div data-testid="card" data-tour="feed-card">card</div>) }, '/')
+  function coachSize(w = 380, h = 220) {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('data-testid') === 'demo-tour-coach' ? w : 0 })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('data-testid') === 'demo-tour-coach' ? h : 0 })
+  }
+  async function open(boxes: (scroll: number) => Record<string, DOMRect> = card, stops: Array<Record<string, unknown>> = ONE_STOP, pages?: Record<string, ReactNode>) {
+    stubMain(boxes)
+    coachSize()
+    renderPages(stops, pages ?? { '/': inMain(<div data-testid="card" data-tour="feed-card">card</div>) }, '/')
     await startPagesTour()
   }
-  const at = () => { const c = screen.getByTestId('demo-tour-coach'); return { left: c.style.left, top: c.style.top } }
+  const c = () => screen.getByTestId('demo-tour-coach')
 
-  it('sits below the card, clear of it', async () => {
+  it('is drawn inside <main>, in its content, below the card, so the browser scrolls it with the spotlight', async () => {
     await open()
-    // The card's box on screen is 196..404 down: the coach mark starts below it.
-    expect(parseFloat(at().top)).toBeGreaterThanOrEqual(404)
+    expect(c().parentElement).toBe(screen.getByTestId('main'))
+    expect(c().style.position).toBe('absolute')
+    // The card is 192..408 on screen with its padding: the coach mark 18 below, at 426 on screen, 386 in the content.
+    expect(parseFloat(c().style.top)).toBe(386)
+    // Centered under the card (600 on screen), 380 wide: 410 on screen, 170 into <main>.
+    expect(parseFloat(c().style.left)).toBe(170)
+    expect(screen.getByTestId('demo-tour-arrow')).toBeInTheDocument()
   })
 
-  it('holds still while the page scrolls, instead of chasing the spotlight frame by frame', async () => {
+  it('keeps its style while the page scrolls and after it stops: nothing waits to catch up', async () => {
     await open()
-    const before = at()
-    for (const y of [20, 40, 60, 80]) { scrollMain(y); await settle(30) }
-    expect(at()).toEqual(before)
+    const before = c().getAttribute('style')
+    for (const y of [20, 40, 60, 80, 400]) { scrollMain(y); await settle(30) }
+    expect(c().getAttribute('style')).toBe(before)
+    await settle(500)
+    expect(c().getAttribute('style')).toBe(before)
+    expect(c().style.transition).toBe('')
   })
-
-  it('moves next to the spotlight once the scrolling stops, gliding there', async () => {
-    await open()
-    const before = at()
-    scrollMain(80)
-    await settle(400)
-    expect(parseFloat(at().top)).toBe(parseFloat(before.top) - 80)
-    expect(screen.getByTestId('demo-tour-coach').style.transition).toContain('top')
-  })
-
-  it('does not glide under reduced motion', reducedMotion(true, async () => {
-    await open()
-    scrollMain(80)
-    await settle(400)
-    expect(screen.getByTestId('demo-tour-coach').style.transition).toBe('')
-  }))
 
   it('places itself again when the window resizes', async () => {
     await open()
-    const before = at()
+    const before = c().getAttribute('style')
     ;(Element.prototype.getBoundingClientRect as ReturnType<typeof vi.fn>).mockImplementation(function (this: Element) {
       if (this.getAttribute('data-testid') === 'main') return box(MAIN.left, MAIN.top, MAIN.width, MAIN.height)
       return this.getAttribute('data-testid') === 'card' ? box(300, 100, 600, 200) : ZERO
     })
     act(() => { window.dispatchEvent(new Event('resize')) })
     await settle(100)
-    expect(at()).not.toEqual(before)
+    expect(c().getAttribute('style')).not.toBe(before)
+    expect(parseFloat(c().style.top)).toBe(286)
+  })
+
+  it('places itself again when the page\'s content changes size under the card', async () => {
+    const callbacks = new Set<() => void>()
+    vi.stubGlobal('ResizeObserver', class {
+      private run: () => void
+      constructor(cb: ResizeObserverCallback) { this.run = () => cb([], this as unknown as ResizeObserver); callbacks.add(this.run) }
+      observe() {}
+      unobserve() {}
+      disconnect() { callbacks.delete(this.run) }
+    })
+    try {
+      let shift = 0
+      await open((scroll) => ({ card: box(300, 200 + shift - scroll, 600, 200) }))
+      shift = 100
+      act(() => { [...callbacks].forEach((run) => run()) })
+      await settle()
+      expect(parseFloat(c().style.top)).toBe(486)
+    } finally { vi.unstubAllGlobals() }
+  })
+
+  it('has no transition under reduced motion either', reducedMotion(true, async () => {
+    await open()
+    scrollMain(80)
+    await settle(400)
+    expect(c().parentElement).toBe(screen.getByTestId('main'))
+    expect(c().style.transition).toBe('')
+  }))
+
+  it('stays fixed to the screen, with no arrow, when it docks because no side of the spotlight has room', async () => {
+    // A card taller than <main>, filling its width: nothing fits beside it.
+    await open((scroll) => ({ card: box(MAIN.left + 4, 60 - scroll, MAIN.width - 8, 2000) }))
+    expect(c().parentElement).toBe(screen.getByTestId('demo-tour-layer'))
+    expect(c().style.position).toBe('fixed')
+    expect(screen.queryByTestId('demo-tour-arrow')).toBeNull()
+    const before = c().getAttribute('style')
+    scrollMain(300)
+    await settle(500)
+    expect(c().getAttribute('style')).toBe(before)
+  })
+
+  it('stays a fixed sheet on a phone', narrowScreen(async () => {
+    await open()
+    expect(c().parentElement).toBe(screen.getByTestId('demo-tour-layer'))
+    expect(c().style.position).toBe('fixed')
+    expect(c().style.bottom).toBe('0px')
+  }))
+
+  it('hides during the click before a page change, and never jumps there', async () => {
+    const stops = [CLICK_STOPS[0], { ...CLICK_STOPS[1], path: '/bills/b1' }]
+    await open((scroll) => ({ card: box(300, 200 - scroll, 600, 200), side: box(20, 300, 180, 30) }), stops, {
+      '/': <><a data-testid="side" href="/bills/b1">Bills</a>{inMain(<div data-testid="card" data-tour="feed-card">card</div>)}</>,
+      '/bills/b1': <div data-tour="bills-list">l</div>,
+    })
+    const before = c().getAttribute('style')
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+    for (let t = 0; t < 900; t += 100) {
+      await settle(100)
+      const now = screen.getByTestId('demo-tour-coach')
+      if (here() !== '/') break
+      expect(now.hidden, `hidden ${t}ms into the click`).toBe(true)
+      // Hidden where it was: no move while it is out of sight.
+      expect(now.style.top).toBe(parseFloat(before?.match(/top: ([\d.]+)px/)?.[1] ?? 'NaN') + 'px')
+    }
+    await settle(1000)
+    expect(here()).toBe('/bills/b1')
   })
 })
 
@@ -1666,7 +1730,12 @@ describe('demo tour: the Bills stop, the bar and the first rows', () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('data-testid') === 'demo-tour-coach' && this.style.display !== 'none' ? 380 : 0 })
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.getAttribute('data-testid') === 'demo-tour-coach' && this.style.display !== 'none' ? h : 0 })
   }
-  const coachOnScreen = () => { const c = screen.getByTestId('demo-tour-coach'); return { top: parseFloat(c.style.top), left: parseFloat(c.style.left), width: parseFloat(c.style.width) } }
+  /** The coach mark on screen: in <main>'s content when it is attached there, else fixed. */
+  const coachOnScreen = () => {
+    const c = screen.getByTestId('demo-tour-coach')
+    const inMainContent = c.style.position === 'absolute'
+    return { top: parseFloat(c.style.top) + (inMainContent ? MAIN.top - mainScroll : 0), left: parseFloat(c.style.left) + (inMainContent ? MAIN.left : 0), width: parseFloat(c.style.width) }
+  }
 
   it('spotlights the bar and the first two rows, with the coach mark below them covering neither', async () => {
     stubMain(boxes)

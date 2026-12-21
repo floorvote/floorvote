@@ -38,9 +38,6 @@ const RIPPLE_MS = 300
 const CURSOR_LAG_MS = 30
 /** Bringing a link the visitor scrolled away back into view, before the cursor moves to it. */
 const LINK_SCROLL_MS = 350
-/** The coach mark waits for the page to stop scrolling this long before it moves next to the spotlight again. */
-const SCROLL_SETTLE_MS = 150
-const COACH_GLIDE_MS = 200
 
 /** Space between the spotlight's edge and the anchor: with the outline inside it, text stays 5px clear of the line. */
 const SPOT_PAD = 8
@@ -319,6 +316,13 @@ function Ripple({ at }: { at: Point }) {
   )
 }
 
+/**
+ * A placed coach mark. Beside a spotlight that scrolls with the page, and wholly inside what scrolls it, it is
+ * `at` a place in that content (the app's <main>, or the document), so the browser scrolls it with the spotlight
+ * and it never trails it. Anywhere else (docked, over the sidebar, a sheet) it is fixed to the screen.
+ */
+type Placed = { p: CoachPlacement; at: { host: HTMLElement; left: number; top: number } | null }
+
 type Click = { link: Element; from: Point; to: Point | null; nextIndex: number; scroller: HTMLElement | null; scrollTo: number | null; phase: 'scroll' | 'start' | 'glide' | 'ripple' }
 
 export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () => void }) {
@@ -339,11 +343,10 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   const [click, setClick] = useState<Click | null>(null)
   const clickRef = useRef(false)
   clickRef.current = click !== null
-  // Where the coach mark is, and whether its last move came after a scroll (it glides then).
-  const [place, setPlace] = useState<CoachPlacement | null>(null)
-  const placeRef = useRef<CoachPlacement | null>(null)
+  // Where the coach mark is: its placement, and, beside a spotlight in scrolled content, the content it is drawn in.
+  const [place, setPlace] = useState<Placed | null>(null)
+  const placeRef = useRef<Placed | null>(null)
   placeRef.current = place
-  const [coachGlide, setCoachGlide] = useState(false)
   const nextButtonRef = useRef<HTMLButtonElement>(null)
   const reducedMotion = prefersReducedMotion()
   const layerRef = useRef<HTMLDivElement>(null)
@@ -603,47 +606,47 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   // The coach mark's height at a width, laid out at that width (its text wraps): an estimate ran short, and a card
   // placed by it sat on the screen's bottom edge.
   const heightAt = (w: number) => (coachRef.current ? heightOf(coachRef.current, w) : 0)
-  const placeNow = (prefer?: Side) => {
+  // Placed once per stop, resize, or change in the spotlight's size, never while the page scrolls: beside a
+  // spotlight it is drawn in the same content, so the scroll carries both, with no lag and no jitter.
+  const placeNow = (prefer?: Side): Placed => {
     const s = spotRef.current
     const seen = s ? onScreen(s).seen : null
-    return placeCoach({ viewport: viewport(), spot: sheet ? null : seen && seen.width > 0 && seen.height > 0 ? seen : null, heightAt, prefer: sheet ? undefined : prefer })
+    const p = placeCoach({ viewport: viewport(), spot: sheet ? null : seen && seen.width > 0 && seen.height > 0 ? seen : null, heightAt, prefer: sheet ? undefined : prefer })
+    if (p.kind !== 'beside' || !s || s.host.kind === 'fixed') return { p, at: null }
+    const card = { left: p.left, top: p.top, width: p.width, height: heightAt(p.width) }
+    if (s.host.kind === 'page') return { p, at: { host: document.body, left: p.left + window.scrollX, top: p.top + window.scrollY } }
+    const h = s.host.el
+    const r = h.getBoundingClientRect()
+    const frame = { left: r.left + h.clientLeft, top: r.top + h.clientTop, width: h.clientWidth, height: h.clientHeight }
+    // Beside the spotlight but outside what scrolls it (over the sidebar): fixed, as a docked card is.
+    if (!inside(card, frame)) return { p, at: null }
+    return { p, at: { host: h, left: p.left - frame.left + h.scrollLeft, top: p.top - frame.top + h.scrollTop } }
   }
-  const sideOf = (p: CoachPlacement | null): Side | undefined => (p?.kind === 'beside' ? p.side : undefined)
+  const sideOf = (pl: Placed | null): Side | undefined => (pl?.p.kind === 'beside' ? pl.p.side : undefined)
 
-  // Place the coach mark once its stop shows, before paint, and again when the spotlight changes size or the window resizes.
+  // Place the coach mark once its stop shows, before paint, and again when the spotlight changes (its size, the
+  // content around it, or the window).
   useLayoutEffect(() => {
     if (!showing || busy) return
-    setCoachGlide(false)
     setPlace(placeNow(sideOf(placeRef.current)))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showing, busy, index, spot, sheet])
 
-  // While the page scrolls the coach mark holds still (following the spotlight frame by frame would trail it and
-  // jitter). Once the scrolling stops it goes next to the spotlight again, keeping its side while that side fits.
+  // A resize places it again even where the spotlight has not changed (a sheet, or no spotlight).
   useEffect(() => {
     if (!showing || busy) return
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const onScroll = () => {
-      clearTimeout(timer)
-      timer = setTimeout(() => {
-        const p = placeNow(sideOf(placeRef.current))
-        const was = placeRef.current
-        if (was && JSON.stringify(was) === JSON.stringify(p)) return
-        setCoachGlide(true)
-        setPlace(p)
-      }, SCROLL_SETTLE_MS)
-    }
-    const onResize = () => { setCoachGlide(false); setPlace(placeNow(sideOf(placeRef.current))) }
-    document.addEventListener('scroll', onScroll, true)
+    const onResize = () => setPlace(placeNow(sideOf(placeRef.current)))
     window.addEventListener('resize', onResize)
-    return () => { clearTimeout(timer); document.removeEventListener('scroll', onScroll, true); window.removeEventListener('resize', onResize) }
+    return () => window.removeEventListener('resize', onResize)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showing, busy, index, sheet])
 
-  // Focus moves into each coach mark once it is on screen (a hidden element cannot take focus).
+  // Focus moves into each coach mark once it is on screen (a hidden element cannot take focus), and again when it
+  // moves between the screen and the page's content (it is a new element there).
+  const attachedTo = place?.at?.host ?? null
   useEffect(() => {
     if (showing && !busy) coachRef.current?.focus({ preventScroll: true })
-  }, [showing, busy, index])
+  }, [showing, busy, index, attachedTo])
   // A device that cannot hover (a touch screen) gets the stop's touch note, one that can gets its hover note.
   const noHover = typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches
   const note = noHover ? stop.touchNote : stop.hoverNote
@@ -719,56 +722,30 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
     return { ...base, right: -9, top: at }
   }
 
+  const pl = place && place.p.kind !== 'sheet' ? place.p : null
   const card: React.CSSProperties = sheet
     ? {
         position: 'fixed', left: 0, right: 0, bottom: 0, width: '100%', boxSizing: 'border-box',
         borderRadius: '20px 20px 0 0', padding: '18px 20px 20px',
       }
     : {
-        position: 'fixed', boxSizing: 'border-box', borderRadius: radius.xl, padding: '18px 20px 16px',
-        left: place && place.kind !== 'sheet' ? place.left : 0,
-        top: place && place.kind !== 'sheet' ? place.top : 0,
-        width: place && place.kind !== 'sheet' ? place.width : COACH_WIDTH,
+        // In the page's content beside its spotlight (above the blockers there), else fixed to the screen.
+        position: place?.at ? 'absolute' : 'fixed', zIndex: place?.at ? 1101 : undefined,
+        boxSizing: 'border-box', borderRadius: radius.xl, padding: '18px 20px 16px',
+        left: place?.at ? place.at.left : pl ? pl.left : 0,
+        top: place?.at ? place.at.top : pl ? pl.top : 0,
+        width: pl ? pl.width : COACH_WIDTH,
         maxWidth: `calc(100vw - 32px)`,
         visibility: place ? undefined : 'hidden',
-        transition: coachGlide && !reducedMotion ? `left ${COACH_GLIDE_MS}ms ease, top ${COACH_GLIDE_MS}ms ease` : undefined,
       }
-  const arrow = !sheet && place ? arrowStyle(place) : null
+  // The arrow points at the spotlight only from a card that scrolls with it: a fixed card would point at where it was.
+  const arrow = !sheet && place?.at ? arrowStyle(place.p) : null
 
-  return (
-    <>
-      {inHost && createPortal(inHost, spot.host.kind === 'scroll' ? spot.host.el : document.body)}
-      {createPortal(
-        <div
-          ref={layerRef}
-          data-testid="demo-tour-layer"
-          tabIndex={-1}
-          // Pointer events pass through it; its panels take them where the page is not spotlighted.
-          style={{ position: 'fixed', inset: 0, zIndex: 1100, outline: 'none', pointerEvents: 'none' }}
-        >
-          {waiting && (
-            <div data-testid="demo-tour-blocker" aria-hidden="true" style={{ position: 'fixed', left: 0, top: 0, width: vw, height: vh, pointerEvents: 'auto', background: SCRIM }} />
-          )}
-          {outside.map((p, i) => (
-            <div
-              key={i}
-              data-testid="demo-tour-outside"
-              aria-hidden="true"
-              style={{ position: 'fixed', left: p.left, top: p.top, width: p.width, height: p.height, pointerEvents: 'auto', background: SCRIM }}
-            />
-          ))}
-          {live && spot.host.kind === 'fixed' && spotlight}
-          {busy && <div data-testid="demo-tour-motion-shield" aria-hidden="true" style={{ position: 'fixed', left: 0, top: 0, width: '100%', height: '100%', pointerEvents: 'auto' }} />}
-          {click && click.phase !== 'scroll' && (
-            <>
-              <style>{`@keyframes demo-tour-ripple { from { transform: scale(0.3); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }`}</style>
-              <GhostCursor at={click.phase === 'start' || !click.to ? click.from : click.to} glide={click.phase === 'glide'} />
-              {click.phase === 'ripple' && click.to && <Ripple at={click.to} />}
-            </>
-          )}
+  const coachEl = (
           <div
             ref={coachRef}
             data-testid="demo-tour-coach"
+            {...(place?.at ? { [OWN]: '' } : {})}
             className={sheet ? 'demo-tour-sheet' : undefined}
             role="dialog"
             aria-labelledby={titleId}
@@ -830,6 +807,41 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
               </div>
             </div>
           </div>
+  )
+
+  return (
+    <>
+      {inHost && createPortal(inHost, spot.host.kind === 'scroll' ? spot.host.el : document.body)}
+      {place?.at && createPortal(coachEl, place.at.host)}
+      {createPortal(
+        <div
+          ref={layerRef}
+          data-testid="demo-tour-layer"
+          tabIndex={-1}
+          // Pointer events pass through it; its panels take them where the page is not spotlighted.
+          style={{ position: 'fixed', inset: 0, zIndex: 1100, outline: 'none', pointerEvents: 'none' }}
+        >
+          {waiting && (
+            <div data-testid="demo-tour-blocker" aria-hidden="true" style={{ position: 'fixed', left: 0, top: 0, width: vw, height: vh, pointerEvents: 'auto', background: SCRIM }} />
+          )}
+          {outside.map((p, i) => (
+            <div
+              key={i}
+              data-testid="demo-tour-outside"
+              aria-hidden="true"
+              style={{ position: 'fixed', left: p.left, top: p.top, width: p.width, height: p.height, pointerEvents: 'auto', background: SCRIM }}
+            />
+          ))}
+          {live && spot.host.kind === 'fixed' && spotlight}
+          {busy && <div data-testid="demo-tour-motion-shield" aria-hidden="true" style={{ position: 'fixed', left: 0, top: 0, width: '100%', height: '100%', pointerEvents: 'auto' }} />}
+          {click && click.phase !== 'scroll' && (
+            <>
+              <style>{`@keyframes demo-tour-ripple { from { transform: scale(0.3); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }`}</style>
+              <GhostCursor at={click.phase === 'start' || !click.to ? click.from : click.to} glide={click.phase === 'glide'} />
+              {click.phase === 'ripple' && click.to && <Ripple at={click.to} />}
+            </>
+          )}
+          {!place?.at && coachEl}
         </div>,
         document.body,
       )}
