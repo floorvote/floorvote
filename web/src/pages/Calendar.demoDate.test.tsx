@@ -63,6 +63,16 @@ describe('the calendar page and the demo date', () => {
     expect(document.querySelectorAll('[data-tour="calendar"]')).toHaveLength(1)
   })
 
+  it('keeps the agenda\'s trailing spacer out of the tour anchor, so the spotlight ends at the last event (#1284)', async () => {
+    renderCalendar()
+    expect(await screen.findByText('March hearing')).toBeInTheDocument()
+    const anchor = document.querySelector('[data-tour="calendar"]')!
+    const spacer = screen.getByTestId('agenda-spacer')
+    expect(anchor.contains(spacer)).toBe(false)
+    // The footer under the last day is still in it.
+    expect(anchor.lastElementChild).not.toBe(spacer)
+  })
+
   it('opens the month view on the demo date month', async () => {
     setDemoDate('2026-03-06')
     renderCalendar()

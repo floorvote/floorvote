@@ -364,7 +364,8 @@ export function Calendar() {
         </div>
       </div>
 
-      <div data-tour="calendar" style={{ maxWidth: contentMaxWidth, margin: '0 auto', padding: '12px 20px 0' }}>
+      {/* The agenda marks its own days as the tour's calendar anchor, leaving out its trailing spacer. */}
+      <div data-tour={effectiveView === 'month' ? 'calendar' : undefined} style={{ maxWidth: contentMaxWidth, margin: '0 auto', padding: '12px 20px 0' }}>
         {effectiveView === 'agenda'
           ? (
             <AgendaView

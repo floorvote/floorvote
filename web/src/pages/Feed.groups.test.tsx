@@ -69,3 +69,14 @@ it('says where a bill card goes, for the demo tour\'s cursor', () => {
   const card = document.querySelector('[data-tour="feed-card"]')!
   expect(card.getAttribute('data-tour-href')).toMatch(/^\/.*HB 1$/)
 })
+
+// The cursor clicks where a person would: the bill's title, not the middle of the card (#1284, round 6).
+it('marks the bill\'s title as the place the demo tour\'s cursor clicks', () => {
+  renderFeed([
+    { ...base, id: 'e1', type: 'bill_updated', billId: 'b1', billNumber: 'HB 1', billTitle: 'First Bill', billGroupKey: null, metadata: changes('Referred'), createdAt: '2026-02-01 11:00:00' },
+  ])
+  const card = document.querySelector('[data-tour="feed-card"]')!
+  const target = card.querySelectorAll('[data-tour-click]')
+  expect(target).toHaveLength(1)
+  expect(target[0]).toHaveTextContent(/^First Bill$/)
+})

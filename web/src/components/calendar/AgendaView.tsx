@@ -153,6 +153,8 @@ export function AgendaView({ events, isAdmin, onEdit, onDelete, onRestore, loade
 
   return (
     <div ref={rootRef}>
+      {/* The demo tour's calendar stop (#1284) spotlights the days and the footer, not the spacer below them. */}
+      <div data-tour="calendar">
       {groups.map(g => {
         const isToday = g.date === today
         return (
@@ -182,7 +184,8 @@ export function AgendaView({ events, isAdmin, onEdit, onDelete, onRestore, loade
       <div ref={footerRef} style={{ textAlign: 'center', fontSize: fontSize.xs, color: color.textMuted, padding: '8px 0' }}>
         {agendaFooterLabel(sorted, today)}
       </div>
-      <div ref={spacerRef} aria-hidden="true" />
+      </div>
+      <div ref={spacerRef} data-testid="agenda-spacer" aria-hidden="true" />
     </div>
   )
 }

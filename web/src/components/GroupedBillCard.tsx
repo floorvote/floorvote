@@ -175,7 +175,8 @@ export function GroupedBillCard({ group, seenAt = null, currentUserId = null, is
         </div>
 
         <div style={{ padding: '4px 14px 10px' }}>
-          <div style={{
+          {/* The demo tour's cursor clicks here, where a person would, before the tour opens the bill. */}
+          <div data-tour-click="" style={{
             fontFamily: CARD_STYLE.titleFontFamily,
             fontSize: fontSize.base, fontWeight: fontWeight.bold, color: color.textPrimary,
             lineHeight: 1.35,
