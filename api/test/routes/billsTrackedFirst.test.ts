@@ -53,6 +53,27 @@ describe('Tracked-first query optimization', () => {
     expect(data.bills[1].billNumber).toBe('B200')
   })
 
+  it.each(['default', 'priority', 'relevance'])('paginates %s in the same order as a single page', async sort => {
+    const cy = new Date().getUTCFullYear()
+    await seedBill({ billNumber: 'T1', matchType: 'keyword', priority: 'high', relevanceScore: 9, yearEnd: cy })
+    await seedBill({ billNumber: 'T2', matchType: 'manual', yearEnd: cy - 1 })
+    await seedBill({ billNumber: 'S1', matchType: null, yearEnd: cy })
+    const query = 'sort=' + sort + '&dir=desc'
+    const whole = await fetchBills(query + '&pageSize=3')
+    const first = await fetchBills(query + '&pageSize=2')
+    const second = await fetchBills(query + '&pageSize=2&page=2')
+    expect(whole.bills.map(b => b.billNumber)).toEqual(['T1', 'S1', 'T2'])
+    expect([...first.bills, ...second.bills].map(b => b.id)).toEqual(whole.bills.map(b => b.id))
+  })
+
+  it.each(['default', 'priority', 'relevance'])('respects retained values on an untracked bill for %s', async sort => {
+    const yearEnd = new Date().getUTCFullYear()
+    await seedBill({ billNumber: 'T', matchType: 'manual', priority: 'low', relevanceScore: 3, yearEnd })
+    await seedBill({ billNumber: 'S', matchType: null, priority: 'high', relevanceScore: 8, yearEnd })
+    const page = await fetchBills('sort=' + sort + '&dir=desc&pageSize=1')
+    expect(page.bills.map(b => b.billNumber)).toEqual(['S'])
+  })
+
   it('boundary page falls back to normal path', async () => {
     const cy = new Date().getUTCFullYear()
     // 3 tracked + 2 stubs, pageSize=2 → page 2 spans the boundary

@@ -52,6 +52,14 @@ const RI = [
 const NJ = [{ id: 'nj2627', start: 2026, end: 2027, current: true }]
 
 describe('the default order with a copy of central\'s session order', () => {
+  it('keeps a current untracked bill ahead of a scored prior session across pages', async () => {
+    await copyOf('RI', RI)
+    await bill({ n: 'OLD', sid: 'ri26', start: 2026, priority: 'high', relevance: 10 })
+    await seedBill({ billNumber: 'NEW', state: 'RI', sessionId: 'ri27', matchType: null })
+    expect(await list('?pageSize=1')).toEqual(['NEW'])
+    expect(await list('?pageSize=1&page=2')).toEqual(['OLD'])
+  })
+
   it('lists every bill of the pre-filed next session before any bill of the ended one, whatever the priorities', async () => {
     await copyOf('RI', RI)
     await bill({ n: 'OLD-HIGH-1', sid: 'ri26', start: 2026, priority: 'high' })

@@ -120,7 +120,7 @@ export function sessionCurrentFlag(v: number | null | undefined): boolean | null
 }
 
 /** Sorts above every session's position, so current sessions tie at the top. */
-const CURRENT_TIER = 1_000_000
+export const CURRENT_TIER = 1_000_000
 /** A session that is over starts here, less its position in its state's order. */
 const ENDED_TIER = 100_000
 

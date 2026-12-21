@@ -457,6 +457,18 @@ describe('bill list: one row per companion group', () => {
   })
 
   describe('the tracked-first fast path', () => {
+    it('keeps a position on an untracked companion group ahead of a scored match', async () => {
+      const yearEnd = new Date().getUTCFullYear()
+      await seedBill({ id: 'a1', billNumber: 'A1', matchType: null, yearEnd })
+      await seedBill({ id: 'b1', billNumber: 'S1', matchType: null, yearEnd })
+      await group('a1', 'b1')
+      await position('b1', 'Support', '2026-02-03 10:00:00')
+      await seedBill({ billNumber: 'HB 1', matchType: 'keyword', relevanceScore: 9, yearEnd })
+      const first = await list('pageSize=1')
+      expect(first.bills[0].position).toBe('Support')
+      expect(numbers(await list('pageSize=1&page=2'))).toEqual(['HB 1'])
+    })
+
     it('counts a group as tracked when any bill in it is', async () => {
       const cy = new Date().getUTCFullYear()
       // Three tracked rows (one a group whose tracked bill isn't the key bill), and stubs after.
