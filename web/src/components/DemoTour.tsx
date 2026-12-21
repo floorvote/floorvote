@@ -513,6 +513,7 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
     }
     const update = () => {
       if (movingRef.current || clickRef.current) return
+      repin()
       const next = live()
       const was = spotRef.current
       if (next && was && next.host.kind === was.host.kind && sameBox(next.box, was.box) && sameBox(next.frame, was.frame) &&
@@ -537,6 +538,25 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
       },
     )
     const scrollTo = (top: number) => { if (sc) sc.scrollTop = top; else window.scrollTo(0, top) }
+    const scrolledNow = () => (sc ? sc.scrollTop : window.scrollY)
+    // The stop's top in the scroller's content, measured now.
+    const contentTop = () => first.getBoundingClientRect().top - (sc ? sc.getBoundingClientRect().top + sc.clientTop : 0) + scrolledNow()
+    // Where the stop landed: the scroll the tour set and the stop's top in the content then. The page above a stop can
+    // change height after it lands (a font or an icon font arriving, a section loading, slower on a phone), which
+    // would slide its top under the headers. Until the visitor scrolls, a change in the page keeps the stop where it
+    // landed on screen. Once the scroll is not the tour's (the visitor's, or a page that pins its own place, as the
+    // agenda does), it is left alone for the rest of the stop.
+    let pin: { scroll: number; top: number } | null = null
+    const pinHere = () => { pin = { scroll: scrolledNow(), top: contentTop() } }
+    const repin = () => {
+      if (!pin) return
+      if (Math.abs(scrolledNow() - pin.scroll) > 1) { pin = null; return }
+      const delta = contentTop() - pin.top
+      if (Math.abs(delta) < 1) return
+      const max = Math.max(0, (sc ? sc.scrollHeight - sc.clientHeight : document.documentElement.scrollHeight - window.innerHeight))
+      scrollTo(Math.max(0, Math.min(pin.scroll + delta, max)))
+      pinHere()
+    }
     // A long list is spotlit only as far as leaves room, once the stop has scrolled into place: above a sheet, or
     // above the coach mark below it (its gap and the screen's margin), and 12px above the scroller's bottom.
     const frameBottom = sc ? scTop + sc.clientHeight : window.innerHeight
@@ -559,6 +579,7 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
       movingRef.current = false
       setMoving(false)
       if (endTop !== fromTop) scrollTo(endTop)
+      pinHere()
       update()
     } else {
       // The move: scroll the page ourselves, easing over MOVE_MS, and on every frame put the spotlight between where
@@ -578,6 +599,7 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
           clearTimeout(fallback)
           movingRef.current = false
           setMoving(false)
+          pinHere()
           setSpot(live())
           return
         }

@@ -1473,6 +1473,66 @@ describe('demo tour: sticky headers', () => {
   })
 })
 
+describe('demo tour: a stop keeps its place while the page settles', () => {
+  // On a phone the page above a stop can change height after the stop has scrolled into place (a font or an
+  // icon arriving, a section loading): the stop's top would slide under the headers. Until the visitor scrolls,
+  // the tour keeps the stop where it landed.
+  const page = inMain(
+    <div>
+      <div data-testid="page-header" style={{ position: 'sticky', top: 0 }}>Bill</div>
+      <div data-testid="card" data-tour="feed-card">card</div>
+    </div>,
+  )
+  let shift = 0
+  const boxes = (scroll: number) => ({ 'page-header': box(240, 40, 784, 60), card: box(300, MAIN.top + 1200 + shift - scroll, 600, 220) })
+  let callbacks: Set<() => void>
+  beforeEach(() => {
+    shift = 0
+    callbacks = new Set()
+    vi.stubGlobal('ResizeObserver', class {
+      private run: () => void
+      constructor(cb: ResizeObserverCallback) { this.run = () => cb([], this as unknown as ResizeObserver); callbacks.add(this.run) }
+      observe() {}
+      unobserve() {}
+      disconnect() { callbacks.delete(this.run) }
+    })
+  })
+  afterEach(() => { vi.unstubAllGlobals() })
+  const relayout = async (by: number) => { shift = by; act(() => { [...callbacks].forEach((run) => run()) }); await settle() }
+
+  it('follows the stop up when the page above it gets shorter, so its top stays below the header', async () => {
+    stubMain(boxes)
+    renderPages(ONE_STOP, { '/': page }, '/')
+    await startPagesTour()
+    expect(mainScroll).toBe(1200 - 60 - 12)
+    await relayout(-40)
+    expect(mainScroll).toBe(1160 - 60 - 12)
+    // The spotlight is measured again in the content, where the card now is.
+    expect(spotBox().top).toBe(1160 - 8)
+  })
+
+  it('follows the stop down when the page above it gets taller', async () => {
+    stubMain(boxes)
+    renderPages(ONE_STOP, { '/': page }, '/')
+    await startPagesTour()
+    await relayout(30)
+    expect(mainScroll).toBe(1230 - 60 - 12)
+  })
+
+  it('leaves the page alone once the visitor has scrolled it', async () => {
+    stubMain(boxes)
+    renderPages(ONE_STOP, { '/': page }, '/')
+    await startPagesTour()
+    scrollMain(900)
+    await settle()
+    await relayout(-40)
+    expect(mainScroll).toBe(900)
+    // And for good: a later change does not pull the page back either.
+    await relayout(-80)
+    expect(mainScroll).toBe(900)
+  })
+})
+
 describe('demo tour: a coach mark attached to the page', () => {
   const card = (scroll: number) => ({ card: box(300, 200 - scroll, 600, 200) })
   function coachSize(w = 380, h = 220) {
