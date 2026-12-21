@@ -22,11 +22,11 @@ describe('lake-michigan-2026-03: the demo welcome and tour', () => {
       ['bill-summary', 'Each bill gets summarized specifically for your team.',
         'FloorVote reads and summarizes the full text of every bill you track, highlighting the provisions that your team cares about most. Each bill also gets scored for team relevance and tagged.'],
       ['bill-discussion', 'A dedicated area for your team to discuss specific bills.',
-        "Comment with your thoughts on a bill. @-mention a colleague, and they'll get notified. You can vote on the position you think the team should take; admins can set the position and priority level."],
-      ['bills-list', 'You can find thousands more bills over here.',
-        "The Bills page has every single bill in the legislative sessions you're tracking. The bills you care most about are right at the top."],
+        "Comment with your thoughts on a bill. @-mention a colleague, and they'll get notified. You can vote on the position you think the team should take; admins can set the position."],
+      ['bills-list', 'Tens of thousands of bills, easy to sort, search, and filter.',
+        "The Bills page has every bill in the sessions you're tracking. The bills you care most about automatically rise to the top."],
       ['calendar', 'Never miss a hearing.',
-        'Hearings for the bills you follow land here, and you can subscribe from your own calendar app. You can also add custom team events, like coalition calls.'],
+        'Hearings for the bills you follow go into a shared calendar that you can add to your own calendar app. You can also add custom team events, like coalition calls.'],
     ])
   })
 

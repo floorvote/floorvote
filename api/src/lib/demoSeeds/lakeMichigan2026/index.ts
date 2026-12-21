@@ -82,17 +82,17 @@ const LM26_TOUR: DemoTourStop[] = [
   {
     anchor: 'bill-discussion', path: TOUR_BILL_PATH,
     heading: 'A dedicated area for your team to discuss specific bills.',
-    body: "Comment with your thoughts on a bill. @-mention a colleague, and they'll get notified. You can vote on the position you think the team should take; admins can set the position and priority level.",
+    body: "Comment with your thoughts on a bill. @-mention a colleague, and they'll get notified. You can vote on the position you think the team should take; admins can set the position.",
   },
   {
     anchor: 'bills-list', path: '/bills',
-    heading: 'You can find thousands more bills over here.',
-    body: "The Bills page has every single bill in the legislative sessions you're tracking. The bills you care most about are right at the top.",
+    heading: 'Tens of thousands of bills, easy to sort, search, and filter.',
+    body: "The Bills page has every bill in the sessions you're tracking. The bills you care most about automatically rise to the top.",
   },
   {
     anchor: 'calendar', path: '/calendar',
     heading: 'Never miss a hearing.',
-    body: 'Hearings for the bills you follow land here, and you can subscribe from your own calendar app. You can also add custom team events, like coalition calls.',
+    body: 'Hearings for the bills you follow go into a shared calendar that you can add to your own calendar app. You can also add custom team events, like coalition calls.',
   },
 ]
 
