@@ -49,14 +49,15 @@ it('keeps two ungrouped bills\' cards apart and unlabeled', () => {
   expect(screen.queryByText(/^HB \d:/)).toBeNull()
 })
 
-// The demo tour's first stop (#1284) points at the card of the bill that moved.
-it('marks each bill card as a demo tour anchor, the first card being the newest', () => {
+// The demo tour's first stop (#1284) points at the card of the bill that moved: the newest card, alone.
+// The tour spotlights every element an anchor names, so marking every card spotlit the whole feed.
+it('marks only the first bill card, the newest, as the demo tour anchor', () => {
   renderFeed([
     { ...base, id: 'e2', type: 'bill_updated', billId: 'b2', billNumber: 'HB 2', billTitle: 'Second Bill', billGroupKey: null, metadata: changes('Referred'), createdAt: '2026-02-02 12:00:00' },
     { ...base, id: 'e1', type: 'bill_updated', billId: 'b1', billNumber: 'HB 1', billTitle: 'First Bill', billGroupKey: null, metadata: changes('Referred'), createdAt: '2026-02-01 11:00:00' },
   ])
   const anchors = document.querySelectorAll('[data-tour="feed-card"]')
-  expect(anchors).toHaveLength(2)
+  expect(anchors).toHaveLength(1)
   expect(anchors[0]).toHaveTextContent('Second Bill')
   expect(anchors[0]).not.toHaveTextContent('First Bill')
 })

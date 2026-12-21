@@ -1,10 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { arrow, autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/react'
+import { autoUpdate } from '@floating-ui/react'
 import type { DemoTourStop } from '../../../shared/demoGuide'
 import { color, fontSize, fontWeight, radius, shadow, BRAND_FONT } from '../styles/tokens'
 import { useIsBreakpoint } from '../hooks/use-is-breakpoint'
+import { clampBox, placeCoach, scrollTopFor, COACH_WIDTH, SCROLL_MARGIN, type Box, type CoachPlacement, type Side } from './demoTourGeometry'
 
 // The demo tour (#1284): coach marks the demo welcome offers, one per stop. Each spotlights one
 // thing in the app (a `data-tour` anchor, named by the stop) and says why it matters to the
@@ -12,8 +13,13 @@ import { useIsBreakpoint } from '../hooks/use-is-breakpoint'
 // waits for the anchor to render, and skips the stop when it never does (the visitor may have
 // changed the data). Nothing starts it but the welcome's "Show me around".
 //
-// Built on @floating-ui/react for placement, flipping, and the arrow. No tour library: the stops
-// cross routes, which those handle poorly, and their styling would fight the tokens.
+// The spotlight is drawn inside the page's own scroll container (the app's <main>), in its content
+// coordinates, so the browser scrolls it with the page: it never lags, and it bounces with the page
+// on an elastic overscroll. It is one element: a Honey outline drawn inside its box, and a spread
+// shadow that dims everything around it, so the hole has exactly the outline's rounded shape. What
+// lies outside the scroll container (the sidebar, the demo marker) is dimmed by fixed panels, which
+// never move while the page scrolls. The coach mark is fixed to the screen and placed by a pure
+// function (demoTourGeometry.ts); it holds still while the page scrolls and moves once it stops.
 
 /** How long a stop waits for its anchor to render before the tour skips it. */
 export const ANCHOR_WAIT_MS = 4000
@@ -30,15 +36,25 @@ const CURSOR_MS = 700
 const RIPPLE_MS = 300
 /** The cursor starts a moment after the sequence does, so it is drawn at the Next button first. */
 const CURSOR_LAG_MS = 30
+/** Bringing a link the visitor scrolled away back into view, before the cursor moves to it. */
+const LINK_SCROLL_MS = 350
+/** The coach mark waits for the page to stop scrolling this long before it moves next to the spotlight again. */
+const SCROLL_SETTLE_MS = 150
+const COACH_GLIDE_MS = 200
 
 /** Space between the spotlight's edge and the anchor. */
 const SPOT_PAD = 4
-/** The coach mark's gap from the spotlight, and its margin from the viewport edge. */
-const GAP = 18
-const MARGIN = 16
+/** The Honey outline's width, drawn inside the spotlight's box so it is never cut by an edge. */
+const STROKE = 3
+/** The spotlight's corners: a card's (radius.lg) seen 4px out reads as the same curve, and the anchor's corners stay inside. */
+const SPOT_RADIUS = radius.lg
 
-type Rect = { left: number; top: number; width: number; height: number }
+type Rect = Box
 type Point = { x: number; y: number }
+/** Where a spotlight is drawn: in a scroll container's content, on the page (the document scrolls it), or fixed to the screen. */
+type Host = { kind: 'scroll'; el: HTMLElement } | { kind: 'page' } | { kind: 'fixed' }
+/** A spotlight: its box in its host's coordinates, the extent it may cover there, and the host's frame on screen. */
+type Spot = { host: Host; box: Rect; bounds: { width: number; height: number }; frame: Rect }
 
 const prefersReducedMotion = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -54,30 +70,16 @@ function focusRing(coach: HTMLElement | null, anchors: Element[]): HTMLElement[]
 }
 
 const pathnameOf = (path: string) => new URL(path, 'http://tour.invalid').pathname
-
-/** A box cut to the app area (what the page scrolls in, below the demo marker), so a tall anchor spotlights what the visitor sees and the ring never covers the marker. */
-function clipToApp(r: { left: number; top: number; right: number; bottom: number }): Rect {
-  const area = document.querySelector('main')?.getBoundingClientRect()
-  // Inset by the ring's width, so the ring itself stays inside the area too.
-  const left = Math.max(r.left, area ? area.left + SPOT_PAD : 0, 0)
-  const top = Math.max(r.top, area ? area.top + SPOT_PAD : 0, 0)
-  const right = Math.min(r.right, area ? area.right - SPOT_PAD : Infinity, window.innerWidth)
-  const bottom = Math.min(r.bottom, area ? area.bottom - SPOT_PAD : Infinity, window.innerHeight)
-  return { left, top, width: Math.max(right - left, 0), height: Math.max(bottom - top, 0) }
+const viewport = () => ({ width: window.innerWidth, height: window.innerHeight })
+const pad = (r: Rect): Rect => ({ left: r.left - SPOT_PAD, top: r.top - SPOT_PAD, width: r.width + 2 * SPOT_PAD, height: r.height + 2 * SPOT_PAD })
+const intersect = (a: Rect, b: Rect): Rect => {
+  const left = Math.max(a.left, b.left)
+  const top = Math.max(a.top, b.top)
+  return { left, top, width: Math.max(Math.min(a.left + a.width, b.left + b.width) - left, 0), height: Math.max(Math.min(a.top + a.height, b.top + b.height) - top, 0) }
 }
-const visibleRect = (el: Element): Rect => clipToApp(el.getBoundingClientRect())
+const sameBox = (a: Rect, b: Rect) => a.left === b.left && a.top === b.top && a.width === b.width && a.height === b.height
 
-/** A box cut to the viewport only: what is on screen, wherever on the screen it is (the sidebar lies outside <main>). */
-function onScreenRect(el: Element): Rect {
-  const r = el.getBoundingClientRect()
-  const left = Math.max(r.left, 0)
-  const top = Math.max(r.top, 0)
-  const right = Math.min(r.right, window.innerWidth)
-  const bottom = Math.min(r.bottom, window.innerHeight)
-  return { left, top, width: Math.max(right - left, 0), height: Math.max(bottom - top, 0) }
-}
-
-/** The elements' boxes as they are, off screen or not, joined into one. */
+/** The elements' boxes as they are, off screen or not, joined into one. An element with no size adds nothing. */
 function boundsOf(els: Element[]): Rect | null {
   const all = els.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0)
   if (all.length === 0) return null
@@ -88,44 +90,136 @@ function boundsOf(els: Element[]): Rect | null {
 
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+const lerpBox = (a: Rect, b: Rect, t: number): Rect => ({ left: lerp(a.left, b.left, t), top: lerp(a.top, b.top, t), width: lerp(a.width, b.width, t), height: lerp(a.height, b.height, t) })
 
-/** What scrolls the page around an element: its nearest ancestor that scrolls, else the window. */
-function scrollerOf(el: Element): HTMLElement | null {
-  for (let n = el.parentElement; n; n = n.parentElement) {
-    const overflow = getComputedStyle(n).overflowY
-    if ((overflow === 'auto' || overflow === 'scroll' || overflow === 'overlay') && n.scrollHeight > n.clientHeight) return n
+const scrolls = (n: Element) => { const o = getComputedStyle(n).overflowY; return o === 'auto' || o === 'scroll' || o === 'overlay' }
+
+/** The scroll container a spotlight is drawn in: the nearest ancestor that scrolls and is positioned (the app's <main>), else none. */
+function hostScroller(el: Element): HTMLElement | null {
+  for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+    if (scrolls(n) && getComputedStyle(n).position !== 'static') return n
   }
   return null
 }
 
-/** What a stop spotlights: the union of its elements' visible boxes. An element with nothing visible (off screen, no size) adds nothing. */
-function unionRect(els: Element[]): Rect {
-  const seen = els.map(visibleRect).filter((r) => r.width > 0 && r.height > 0)
-  if (seen.length === 0) return { left: 0, top: 0, width: 0, height: 0 }
-  const left = Math.min(...seen.map((r) => r.left))
-  const top = Math.min(...seen.map((r) => r.top))
-  const right = Math.max(...seen.map((r) => r.left + r.width))
-  const bottom = Math.max(...seen.map((r) => r.top + r.height))
-  return { left, top, width: right - left, height: bottom - top }
+/** What scrolls the page around an element: its nearest ancestor that scrolls with room to, else the window. */
+function scrollerOf(el: Element): HTMLElement | null {
+  for (let n = el.parentElement; n; n = n.parentElement) {
+    if (scrolls(n) && n.scrollHeight > n.clientHeight) return n
+  }
+  return null
+}
+
+/**
+ * How much of the top of a scroller is covered by headers that stick there while `target` is at the top:
+ * a sticky element sticks only inside its parent, so only those whose parent holds the target (and that
+ * come before it) count. Their stuck `top` plus their height, the largest of them.
+ */
+function stickyCover(target: Element, scroller: Element | null): number {
+  let cover = 0
+  let child: Element = target
+  for (let parent = target.parentElement; parent; child = parent, parent = parent.parentElement) {
+    for (const s of parent.children) {
+      if (s === child) break
+      const cs = getComputedStyle(s)
+      if (cs.position !== 'sticky') continue
+      const top = parseFloat(cs.top)
+      if (Number.isNaN(top)) continue
+      cover = Math.max(cover, top + s.getBoundingClientRect().height)
+    }
+    if (parent === scroller || parent === document.body) break
+  }
+  return cover
+}
+
+/** The topmost of the elements: the one a stop is scrolled to. */
+const topmost = (els: Element[]) => els.reduce((a, b) => (b.getBoundingClientRect().top < a.getBoundingClientRect().top ? b : a))
+
+/** The spotlight for the elements, in the coordinates of whatever scrolls them, so the browser keeps it on them. */
+function measureSpot(els: Element[]): Spot | null {
+  const raw = boundsOf(els)
+  if (!raw) return null
+  const host = hostScroller(topmost(els))
+  const box = pad(raw)
+  if (host) {
+    const r = host.getBoundingClientRect()
+    const frame = { left: r.left + host.clientLeft, top: r.top + host.clientTop, width: host.clientWidth, height: host.clientHeight }
+    const bounds = { width: host.clientWidth, height: Math.max(host.scrollHeight, host.clientHeight) }
+    const inContent = { ...box, left: box.left - frame.left + host.scrollLeft, top: box.top - frame.top + host.scrollTop }
+    return { host: { kind: 'scroll', el: host }, box: clampBox(inContent, bounds), bounds, frame }
+  }
+  const de = document.documentElement
+  const bounds = { width: Math.max(de.scrollWidth, window.innerWidth), height: Math.max(de.scrollHeight, window.innerHeight) }
+  return { host: { kind: 'page' }, box: clampBox({ ...box, left: box.left + window.scrollX, top: box.top + window.scrollY }, bounds), bounds, frame: { left: 0, top: 0, ...viewport() } }
+}
+
+/** A box on screen as a spotlight fixed to the screen, cut to it so its outline shows whole. */
+function fixedSpot(onScreen: Rect): Spot {
+  const v = viewport()
+  return { host: { kind: 'fixed' }, box: clampBox(onScreen, v), bounds: v, frame: { left: 0, top: 0, ...v } }
+}
+
+/** Where a spotlight is on screen now, and the part of it that shows (inside its scroll container and the screen). */
+function onScreen(s: Spot): { box: Rect; seen: Rect } {
+  let box = s.box
+  if (s.host.kind === 'scroll') {
+    const h = s.host.el
+    const r = h.getBoundingClientRect()
+    box = { ...box, left: box.left + r.left + h.clientLeft - h.scrollLeft, top: box.top + r.top + h.clientTop - h.scrollTop }
+    return { box, seen: intersect(intersect(box, { left: r.left + h.clientLeft, top: r.top + h.clientTop, width: h.clientWidth, height: h.clientHeight }), { left: 0, top: 0, ...viewport() }) }
+  }
+  if (s.host.kind === 'page') box = { ...box, left: box.left - window.scrollX, top: box.top - window.scrollY }
+  return { box, seen: intersect(box, { left: 0, top: 0, ...viewport() }) }
 }
 
 const centerOf = (r: Rect): Point => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 })
+const rectOf = (el: Element): Rect => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height } }
+const inside = (r: Rect, area: Rect) => r.left >= area.left && r.top >= area.top && r.left + r.width <= area.left + area.width && r.top + r.height <= area.top + area.height
 
-/** A link to the stop's page the visitor could click right now: in the viewport, with a size, and not part of the tour. */
-function visibleLinkTo(path: string): { rect: Rect; point: Point } | null {
+/** Where a person would click a link: its `data-tour-click` part (a bill card's title), at the middle of its first line of text. */
+function clickPointOf(link: Element): Point {
+  const part = link.querySelector('[data-tour-click]') ?? link
+  if (typeof document.createRange === 'function') {
+    const range = document.createRange()
+    range.selectNodeContents(part)
+    const first = typeof range.getClientRects === 'function' ? [...range.getClientRects()].find((r) => r.width > 0 && r.height > 0) : undefined
+    if (first) return centerOf(first)
+  }
+  return centerOf(rectOf(part))
+}
+
+/**
+ * A link to the stop's page the visitor could click: an `a[href]` or a `[data-tour-href]` (a bill card) on this
+ * site with that pathname, not part of the tour. One that shows whole is clicked where it is. Failing that,
+ * one in a scroll container that fits in it is scrolled into view first (`scrollTo`). Failing both, none.
+ */
+function linkTo(path: string): { el: Element; scroller: HTMLElement | null; scrollTo: number | null } | null {
   const wanted = pathnameOf(path)
+  let fallback: { el: Element; scroller: HTMLElement; scrollTo: number } | null = null
   for (const el of document.querySelectorAll<HTMLElement>('a[href], [data-tour-href]')) {
     if (el.closest('[data-testid="demo-tour-layer"]')) continue
     const href = el.getAttribute('data-tour-href') ?? el.getAttribute('href') ?? ''
     let url: URL
     try { url = new URL(href, window.location.href) } catch { continue }
     if (url.origin !== window.location.origin || url.pathname !== wanted) continue
-    const r = onScreenRect(el)
+    const r = rectOf(el)
     if (r.width <= 0 || r.height <= 0) continue
-    // Cut to the viewport only, so a link that is wholly outside it has nothing left.
-    return { rect: r, point: centerOf(r) }
+    const host = hostScroller(el)
+    const area = host ? intersect(rectOf(host), { left: 0, top: 0, ...viewport() }) : { left: 0, top: 0, ...viewport() }
+    if (inside(r, area)) return { el, scroller: null, scrollTo: null }
+    if (fallback || !host) continue
+    const cover = stickyCover(el, host)
+    const room = area.height - cover - 2 * SCROLL_MARGIN
+    if (r.height > room || r.left < area.left || r.left + r.width > area.left + area.width) continue
+    // Up: its top just below the headers. Down: its bottom just above the scroller's bottom.
+    const delta = r.top < area.top + cover + SCROLL_MARGIN ? r.top - (area.top + cover + SCROLL_MARGIN) : r.top + r.height - (area.top + area.height - SCROLL_MARGIN)
+    const max = Math.max(0, host.scrollHeight - host.clientHeight)
+    const to = Math.max(0, Math.min(host.scrollTop + delta, max))
+    // A link the scroller cannot bring whole into view (past its end) is not clicked.
+    if (Math.abs(to - (host.scrollTop + delta)) > 1) continue
+    fallback = { el, scroller: host, scrollTo: to }
   }
-  return null
+  return fallback
 }
 
 /** The visitor's pointer: a plain arrow. Its colors are tokens, set in `style` so both color modes read. */
@@ -164,31 +258,36 @@ function Ripple({ at }: { at: Point }) {
   )
 }
 
+type Click = { link: Element; from: Point; to: Point | null; nextIndex: number; scroller: HTMLElement | null; scrollTo: number | null; phase: 'scroll' | 'start' | 'glide' | 'ripple' }
+
 export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () => void }) {
   const navigate = useNavigate()
   const location = useLocation()
   const sheet = useIsBreakpoint('max', 768)
   const [index, setIndex] = useState(0)
-  // The elements the stop spotlights (the anchor's elements, found once the page has them), and their union's box.
+  // The elements the stop spotlights (the anchor's elements, found once the page has them), and its spotlight.
   const [held, setHeld] = useState<{ els: Element[]; index: number } | null>(null)
-  const [rect, setRect] = useState<Rect | null>(null)
+  const [spot, setSpot] = useState<Spot | null>(null)
+  const spotRef = useRef<Spot | null>(null)
+  spotRef.current = spot
   // Between two stops on one page the tour scrolls the page itself and glides the spotlight from the old stop to the new, the coach mark waiting.
   const [moving, setMoving] = useState(false)
   const movingRef = useRef(false)
-  // Where the spotlight was when the move began.
-  const rectRef = useRef<Rect | null>(null)
-  rectRef.current = rect
-  const moveFrom = useRef<Rect | null>(null)
-  // The click before a page change: where the cursor starts and ends, and how far along it is.
-  const [click, setClick] = useState<{ from: Point; to: Point; nextIndex: number } | null>(null)
-  const [clickPhase, setClickPhase] = useState<'start' | 'glide' | 'ripple'>('start')
+  const moveFrom = useRef<Spot | null>(null)
+  // The click before a page change.
+  const [click, setClick] = useState<Click | null>(null)
   const clickRef = useRef(false)
   clickRef.current = click !== null
+  // Where the coach mark is, and whether its last move came after a scroll (it glides then).
+  const [place, setPlace] = useState<CoachPlacement | null>(null)
+  const placeRef = useRef<CoachPlacement | null>(null)
+  placeRef.current = place
+  const [coachGlide, setCoachGlide] = useState(false)
   const nextButtonRef = useRef<HTMLButtonElement>(null)
   const reducedMotion = prefersReducedMotion()
   const layerRef = useRef<HTMLDivElement>(null)
-  const coachRef = useRef<HTMLDivElement>(null)
-  const arrowRef = useRef<HTMLDivElement>(null)
+  const coachRef = useRef<HTMLDivElement | null>(null)
+  const textRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const bodyId = useId()
   const stop = stops[index]
@@ -244,33 +343,63 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
     const next = stops[index + 1]
     const samePage = !next.path || pathnameOf(next.path) === location.pathname
     // Another page: if the visitor could click a link there, show the click first.
-    const link = !samePage && !reducedMotion && next.path ? visibleLinkTo(next.path) : null
-    const nextBox = nextButtonRef.current?.getBoundingClientRect()
+    const link = !samePage && !reducedMotion && next.path ? linkTo(next.path) : null
     if (link) {
       movingRef.current = false
       setMoving(false)
+      const nextBox = nextButtonRef.current?.getBoundingClientRect()
       const from = nextBox && nextBox.width > 0 ? { x: nextBox.left + nextBox.width / 2, y: nextBox.top + nextBox.height / 2 } : { x: window.innerWidth / 2, y: window.innerHeight / 2 }
-      setRect(link.rect)
-      setClickPhase('start')
-      setClick({ from, to: link.point, nextIndex: index + 1 })
+      setClick({ link: link.el, from, to: null, nextIndex: index + 1, scroller: link.scroller, scrollTo: link.scrollTo, phase: link.scrollTo === null ? 'start' : 'scroll' })
       return
     }
     // The same page: the tour scrolls there itself, the spotlight gliding along.
     movingRef.current = samePage && !reducedMotion
-    moveFrom.current = rectRef.current
+    moveFrom.current = spotRef.current
     setMoving(movingRef.current)
     setIndex(index + 1)
   }
 
-  // The click: the cursor leaves the Next button for the link, a ripple pulses there, and the tour goes on to the next stop.
+  // The click: bring the link into view if the visitor scrolled it away, then the cursor leaves the Next
+  // button for where a person would click it, a ripple pulses there, and the tour goes on to the next stop.
   useEffect(() => {
     if (!click) return
-    const timers = [
-      setTimeout(() => setClickPhase('glide'), CURSOR_LAG_MS),
-      setTimeout(() => setClickPhase('ripple'), CURSOR_LAG_MS + CURSOR_MS),
-      setTimeout(() => { setClick(null); setIndex(click.nextIndex) }, CURSOR_LAG_MS + CURSOR_MS + RIPPLE_MS),
-    ]
-    return () => timers.forEach(clearTimeout)
+    if (click.phase === 'scroll') {
+      const sc = click.scroller!
+      const startTop = sc.scrollTop
+      const endTop = click.scrollTo!
+      let began: number | null = null
+      let frame = 0
+      let done = false
+      const step = (now: number) => {
+        if (done) return
+        began ??= now
+        const t = Math.min((now - began) / LINK_SCROLL_MS, 1)
+        sc.scrollTop = lerp(startTop, endTop, easeInOutCubic(t))
+        if (t >= 1) { done = true; clearTimeout(fallback); setClick((c) => c && { ...c, phase: 'start' }); return }
+        frame = requestAnimationFrame(step)
+      }
+      frame = requestAnimationFrame(step)
+      // With no frames (a hidden tab), finish by the clock.
+      const fallback = setTimeout(() => { cancelAnimationFrame(frame); began ??= 0; step(began + LINK_SCROLL_MS) }, LINK_SCROLL_MS + 1000)
+      return () => { cancelAnimationFrame(frame); clearTimeout(fallback) }
+    }
+    if (click.phase === 'start') {
+      // The spotlight leaves the page for the screen, where it is now, so it can glide to a link anywhere (the sidebar lies outside <main>).
+      const now = spotRef.current
+      setSpot(now ? fixedSpot(onScreen(now).box) : null)
+      const to = clickPointOf(click.link)
+      const timer = setTimeout(() => {
+        setSpot(fixedSpot(pad(rectOf(click.link))))
+        setClick((c) => c && { ...c, to, phase: 'glide' })
+      }, CURSOR_LAG_MS)
+      return () => clearTimeout(timer)
+    }
+    if (click.phase === 'glide') {
+      const timer = setTimeout(() => setClick((c) => c && { ...c, phase: 'ripple' }), CURSOR_MS)
+      return () => clearTimeout(timer)
+    }
+    const timer = setTimeout(() => { setClick(null); setIndex(click.nextIndex) }, RIPPLE_MS)
+    return () => clearTimeout(timer)
   }, [click])
 
   // A navigation the tour did not make ends it.
@@ -281,7 +410,8 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   // Go to the stop's page.
   useEffect(() => {
     // A stop on the page the tour is already on keeps the old spotlight until the page has scrolled to the new one.
-    if (!movingRef.current) { setHeld(null); setRect(null) }
+    if (!movingRef.current) { setHeld(null); setSpot(null) }
+    setPlace(null)
     if (!stop.path) return
     const wanted = pathnameOf(stop.path)
     ownPath.current = wanted
@@ -305,22 +435,40 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, location.pathname])
 
-  // Bring the anchor on screen, then follow it as the page scrolls or resizes.
+  // Bring the anchor on screen, then keep the spotlight on it as the page resizes or the anchor changes size.
+  // Scrolling moves it with no help: the spotlight is in the content that scrolls.
   useEffect(() => {
     if (!targets || !coachRef.current) return
-    // The part of the anchor that comes into view is its top edge, below any sticky header the page keeps at the top of the app area.
-    const first = targets.reduce((a, b) => (b.getBoundingClientRect().top < a.getBoundingClientRect().top ? b : a))
-    const sticky = document.querySelector<HTMLElement>('.agenda-sticky-header, .bill-list-sticky-header')
-    const margin = (sticky?.offsetHeight ?? 48) + 12
-    // The spotlight is the union of what the anchor names now, so an element the page adds or drops is followed.
+    const first = topmost(targets)
+    // The spotlight is what the anchor names now, so an element the page adds or drops is followed.
     const live = () => {
       const els = anchorElements(stop.anchor)
-      return unionRect(els.length > 0 ? els : targets)
+      return measureSpot(els.length > 0 ? els : targets)
     }
     const update = () => {
       if (movingRef.current || clickRef.current) return
-      setRect(live())
+      const next = live()
+      const was = spotRef.current
+      if (next && was && next.host.kind === was.host.kind && sameBox(next.box, was.box) && sameBox(next.frame, was.frame)) return
+      setSpot(next)
     }
+    // Where the stop's top lands: below the headers that stick over it, or the page's top for one near it.
+    const sc = scrollerOf(first)
+    const r = first.getBoundingClientRect()
+    const scTop = sc ? sc.getBoundingClientRect().top + sc.clientTop : 0
+    const fromTop = sc ? sc.scrollTop : window.scrollY
+    const sheetHeight = sheet ? Math.min(coachRef.current.offsetHeight || window.innerHeight * 0.45, window.innerHeight * 0.6) : 0
+    const endTop = scrollTopFor(
+      { top: r.top - scTop + fromTop, height: r.height },
+      {
+        scrollTop: fromTop,
+        clientHeight: sc ? sc.clientHeight : window.innerHeight,
+        scrollHeight: sc ? sc.scrollHeight : document.documentElement.scrollHeight,
+        cover: stickyCover(first, sc),
+        bottomInset: sheetHeight,
+      },
+    )
+    const scrollTo = (top: number) => { if (sc) sc.scrollTop = top; else window.scrollTo(0, top) }
     const cleanups: Array<() => void> = []
     if (typeof ResizeObserver === 'function') {
       const ro = new ResizeObserver(update)
@@ -331,77 +479,95 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
     if (!movingRef.current || !from) {
       movingRef.current = false
       setMoving(false)
-      const htmlTarget = first as HTMLElement
-      const before = htmlTarget.style?.scrollMarginTop
-      if (htmlTarget.style) htmlTarget.style.scrollMarginTop = `${margin}px`
-      first.scrollIntoView?.({ block: 'start', behavior: 'auto' })
-      if (htmlTarget.style) htmlTarget.style.scrollMarginTop = before ?? ''
+      if (endTop !== fromTop) scrollTo(endTop)
       update()
     } else {
-      // The move: scroll the page ourselves to where scrollIntoView({ block: 'start' }) would leave the anchor, easing over MOVE_MS, and
-      // on every frame put the spotlight between where it was and where the new anchor is at that moment. The last frame lands on the anchor.
-      const scroller = scrollerOf(first)
-      const startTop = scroller ? scroller.scrollTop : window.scrollY
-      const areaTop = scroller ? scroller.getBoundingClientRect().top : 0
-      const room = scroller ? scroller.scrollHeight - scroller.clientHeight : Infinity
-      const endTop = Math.max(0, Math.min(startTop + first.getBoundingClientRect().top - (areaTop + margin), room))
+      // The move: scroll the page ourselves, easing over MOVE_MS, and on every frame put the spotlight between where
+      // it was and where the new anchor is, both in the content (where neither moves as the page scrolls). The last frame lands on the anchor.
+      const to = live()
       let began: number | null = null
       let frame = 0
+      let done = false
       const step = (now: number) => {
+        if (done) return
         began ??= now
         const t = Math.min((now - began) / MOVE_MS, 1)
-        const top = lerp(startTop, endTop, easeInOutCubic(t))
-        if (scroller) scroller.scrollTop = top
-        else window.scrollTo(0, top)
+        const e = easeInOutCubic(t)
+        scrollTo(lerp(fromTop, endTop, e))
         if (t >= 1) {
+          done = true
+          clearTimeout(fallback)
           movingRef.current = false
           setMoving(false)
-          setRect(live())
+          setSpot(live())
           return
         }
-        const to = boundsOf(anchorElements(stop.anchor))
-        if (to) {
-          const e = easeInOutCubic(t)
-          const cut = clipToApp({
-            left: lerp(from.left, to.left, e), top: lerp(from.top, to.top, e),
-            right: lerp(from.left + from.width, to.left + to.width, e), bottom: lerp(from.top + from.height, to.top + to.height, e),
-          })
-          if (cut.width > 0 && cut.height > 0) setRect(cut)
+        if (to && from.host.kind === to.host.kind && (from.host.kind !== 'scroll' || (to.host.kind === 'scroll' && from.host.el === to.host.el))) {
+          setSpot({ ...to, box: lerpBox(from.box, to.box, e) })
         }
         frame = requestAnimationFrame(step)
       }
       frame = requestAnimationFrame(step)
-      cleanups.push(() => cancelAnimationFrame(frame))
+      // A browser that runs no frames (a hidden tab) would leave the tour mid-move: end it by the clock instead.
+      const fallback = setTimeout(() => { cancelAnimationFrame(frame); began ??= 0; step(began + MOVE_MS) }, MOVE_MS + 1000)
+      cleanups.push(() => { cancelAnimationFrame(frame); clearTimeout(fallback) })
     }
+    // In a scroll container a scroll measures the same box (the content moved with the anchor), and nothing is set.
     const stopFollowing = autoUpdate(first, coachRef.current, update)
     return () => { stopFollowing(); cleanups.forEach((c) => c()) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targets, index])
 
-  const reference = useMemo(() => rect && {
-    getBoundingClientRect: () => ({
-      x: rect.left - SPOT_PAD, y: rect.top - SPOT_PAD, left: rect.left - SPOT_PAD, top: rect.top - SPOT_PAD,
-      width: rect.width + 2 * SPOT_PAD, height: rect.height + 2 * SPOT_PAD,
-      right: rect.left + rect.width + SPOT_PAD, bottom: rect.top + rect.height + SPOT_PAD,
-    }),
-  }, [rect])
-  const { floatingStyles, middlewareData, placement, refs } = useFloating({
-    placement: 'bottom',
-    // Below, else above, else beside. Where nothing fits (an anchor as tall as the screen) the card
-    // overlaps it: shift on both axes, with no limiter, so the card is always whole on screen.
-    middleware: [
-      offset(GAP),
-      flip({ padding: MARGIN, fallbackPlacements: ['top', 'right', 'left'], fallbackStrategy: 'bestFit' }),
-      shift({ padding: MARGIN, crossAxis: true, limiter: { fn: ({ x, y }) => ({ x, y }) } }),
-      arrow({ element: arrowRef }),
-    ],
-  })
-
-  // The spotlight's box is the reference: a virtual element, since the anchor itself may be taller than the screen.
-  useLayoutEffect(() => { refs.setPositionReference(reference) }, [reference, refs])
-
   const busy = moving || click !== null
-  const showing = held !== null && rect !== null
+  const showing = held !== null && spot !== null
+  // An anchor with no size leaves nothing to spotlight: no dim, no panels, and the coach mark stays.
+  const live = showing && spot.box.width > 0 && spot.box.height > 0
+
+  // The coach mark's height at a width: its text wraps, the rest does not.
+  const heightAt = (w: number) => {
+    const c = coachRef.current
+    if (!c) return 0
+    const cw = c.offsetWidth || COACH_WIDTH
+    const text = textRef.current?.offsetHeight ?? 0
+    const inner = 40
+    return c.offsetHeight - text + (text * Math.max(cw - inner, 1)) / Math.max(w - inner, 1)
+  }
+  const placeNow = (prefer?: Side) => {
+    const s = spotRef.current
+    const seen = s ? onScreen(s).seen : null
+    return placeCoach({ viewport: viewport(), spot: sheet ? null : seen && seen.width > 0 && seen.height > 0 ? seen : null, heightAt, prefer: sheet ? undefined : prefer })
+  }
+  const sideOf = (p: CoachPlacement | null): Side | undefined => (p?.kind === 'beside' ? p.side : undefined)
+
+  // Place the coach mark once its stop shows, before paint, and again when the spotlight changes size or the window resizes.
+  useLayoutEffect(() => {
+    if (!showing || busy) return
+    setCoachGlide(false)
+    setPlace(placeNow(sideOf(placeRef.current)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showing, busy, index, spot, sheet])
+
+  // While the page scrolls the coach mark holds still (following the spotlight frame by frame would trail it and
+  // jitter). Once the scrolling stops it goes next to the spotlight again, keeping its side while that side fits.
+  useEffect(() => {
+    if (!showing || busy) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const onScroll = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        const p = placeNow(sideOf(placeRef.current))
+        const was = placeRef.current
+        if (was && JSON.stringify(was) === JSON.stringify(p)) return
+        setCoachGlide(true)
+        setPlace(p)
+      }, SCROLL_SETTLE_MS)
+    }
+    const onResize = () => { setCoachGlide(false); setPlace(placeNow(sideOf(placeRef.current))) }
+    document.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', onResize)
+    return () => { clearTimeout(timer); document.removeEventListener('scroll', onScroll, true); window.removeEventListener('resize', onResize) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showing, busy, index, sheet])
 
   // Focus moves into each coach mark once it is on screen (a hidden element cannot take focus).
   useEffect(() => {
@@ -412,155 +578,188 @@ export function DemoTour({ stops, onEnd }: { stops: DemoTourStop[]; onEnd: () =>
   const note = noHover ? stop.touchNote : stop.hoverNote
   const bodyText = note ? `${stop.body} ${note}` : stop.body
 
-  // Four panels around the spotlight take the pointer, so only the spotlighted part of the page can
-  // be hovered or clicked. While a stop waits for its anchor, one panel covers the screen.
   const vw = window.innerWidth
   const vh = window.innerHeight
-  // An anchor that has left the screen (a click opened the bill text and scrolled the page) or has no size leaves
-  // nothing to spotlight: the panels go, so the page can be scrolled to it again, and the coach mark stays.
-  const live = showing && rect.width > 0 && rect.height > 0
-  const hole = rect && live
-    ? {
-        l: Math.max(rect.left - SPOT_PAD, 0), t: Math.max(rect.top - SPOT_PAD, 0),
-        r: Math.min(rect.left + rect.width + SPOT_PAD, vw), b: Math.min(rect.top + rect.height + SPOT_PAD, vh),
-      }
-    : null
-  const panels: Rect[] = hole
-    ? [
-        { left: 0, top: 0, width: vw, height: hole.t },
-        { left: 0, top: hole.b, width: vw, height: vh - hole.b },
-        { left: 0, top: hole.t, width: hole.l, height: hole.b - hole.t },
-        { left: hole.r, top: hole.t, width: vw - hole.r, height: hole.b - hole.t },
-      ]
-    : held === null ? [{ left: 0, top: 0, width: vw, height: vh }] : []
   // The spotlight and the dim ease to the link before the click, and never under reduced motion. A move sets them every frame itself.
-  const ease = click !== null && !reducedMotion
+  const ease = click !== null && click.phase !== 'start' && click.phase !== 'scroll' && !reducedMotion
   const easeIn = (props: string[]) => (ease ? props.map((p) => `${p} ${GLIDE_MS}ms ease`).join(', ') : undefined)
 
-  const side = placement.split('-')[0]
-  const arrowSide = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' }[side] ?? 'top'
+  // The spotlight: the outline inside its box, and a spread that dims everything around it, out to past the farthest
+  // edge of what it is drawn in (and the screen, for an elastic overscroll), so the hole is the outline's own shape.
+  const spread = spot ? Math.ceil(Math.max(spot.bounds.width, spot.bounds.height) + Math.max(vw, vh)) : 0
+  const spotlight = live && (
+    <div
+      data-testid="demo-tour-spotlight"
+      aria-hidden="true"
+      style={{
+        position: spot.host.kind === 'fixed' ? 'fixed' : 'absolute', pointerEvents: 'none', zIndex: 1100, boxSizing: 'border-box',
+        left: spot.box.left, top: spot.box.top, width: spot.box.width, height: spot.box.height,
+        border: `${STROKE}px solid ${color.accentAmber}`, borderRadius: SPOT_RADIUS,
+        boxShadow: `0 0 0 ${spread}px ${SCRIM}`,
+        transition: easeIn(['left', 'top', 'width', 'height']),
+      }}
+    />
+  )
+  // Four transparent panels around the hole take the pointer, in the same coordinates as the spotlight and never
+  // past what it is drawn in: in a scroll container they scroll with it, and a wheel over them still scrolls it.
+  const blockers: Rect[] = live && spot.host.kind !== 'fixed'
+    ? ((b: Rect, w: number, h: number) => [
+        { left: 0, top: 0, width: w, height: b.top },
+        { left: 0, top: b.top + b.height, width: w, height: h - (b.top + b.height) },
+        { left: 0, top: b.top, width: b.left, height: b.height },
+        { left: b.left + b.width, top: b.top, width: w - (b.left + b.width), height: b.height },
+      ])(spot.box, spot.bounds.width, spot.bounds.height)
+    : []
+  const inHost = live && spot.host.kind !== 'fixed' && (
+    <>
+      {spotlight}
+      {blockers.map((p, i) => (
+        <div
+          key={i}
+          data-testid="demo-tour-blocker"
+          aria-hidden="true"
+          style={{ position: 'absolute', left: p.left, top: p.top, width: p.width, height: p.height, pointerEvents: 'auto', zIndex: 1100 }}
+        />
+      ))}
+    </>
+  )
+  // Outside a scroll container (the sidebar, the demo marker): fixed panels that dim and block. They never move while the page scrolls.
+  const f = live && spot.host.kind === 'scroll' ? spot.frame : null
+  const outside: Rect[] = f
+    ? [
+        { left: 0, top: 0, width: vw, height: f.top },
+        { left: 0, top: f.top + f.height, width: vw, height: vh - (f.top + f.height) },
+        { left: 0, top: f.top, width: f.left, height: f.height },
+        { left: f.left + f.width, top: f.top, width: vw - (f.left + f.width), height: f.height },
+      ].filter((p) => p.width > 0 && p.height > 0)
+    : []
+  // While a stop waits for its anchor, one panel dims and blocks the whole screen.
+  const waiting = held === null
+
+  const arrowStyle = (p: CoachPlacement): React.CSSProperties | null => {
+    if (p.kind !== 'beside') return null
+    const base: React.CSSProperties = { position: 'absolute', width: 18, height: 18, background: color.white, transform: 'rotate(45deg)' }
+    const at = p.arrow - 9
+    if (p.side === 'bottom') return { ...base, top: -9, left: at }
+    if (p.side === 'top') return { ...base, bottom: -9, left: at }
+    if (p.side === 'right') return { ...base, left: -9, top: at }
+    return { ...base, right: -9, top: at }
+  }
 
   const card: React.CSSProperties = sheet
     ? {
         position: 'fixed', left: 0, right: 0, bottom: 0, width: '100%', boxSizing: 'border-box',
         borderRadius: '20px 20px 0 0', padding: '18px 20px 20px',
       }
-    : { ...floatingStyles, position: 'absolute', width: 380, maxWidth: `calc(100vw - ${2 * MARGIN}px)`, boxSizing: 'border-box', borderRadius: radius.xl, padding: '18px 20px 16px' }
+    : {
+        position: 'fixed', boxSizing: 'border-box', borderRadius: radius.xl, padding: '18px 20px 16px',
+        left: place && place.kind !== 'sheet' ? place.left : 0,
+        top: place && place.kind !== 'sheet' ? place.top : 0,
+        width: place && place.kind !== 'sheet' ? place.width : COACH_WIDTH,
+        maxWidth: `calc(100vw - 32px)`,
+        visibility: place ? undefined : 'hidden',
+        transition: coachGlide && !reducedMotion ? `left ${COACH_GLIDE_MS}ms ease, top ${COACH_GLIDE_MS}ms ease` : undefined,
+      }
+  const arrow = !sheet && place ? arrowStyle(place) : null
 
-  return createPortal(
-    <div
-      ref={layerRef}
-      data-testid="demo-tour-layer"
-      tabIndex={-1}
-      // Pointer events pass through it; its panels take them where the page is not spotlighted.
-      style={{ position: 'fixed', inset: 0, zIndex: 1100, outline: 'none', pointerEvents: 'none' }}
-    >
-      {panels.map((p, i) => (
+  return (
+    <>
+      {inHost && createPortal(inHost, spot.host.kind === 'scroll' ? spot.host.el : document.body)}
+      {createPortal(
         <div
-          key={i}
-          data-testid="demo-tour-blocker"
-          aria-hidden="true"
-          // The panels carry the dim, so the backdrop is the panels' own and needs no shadow.
-          style={{ position: 'fixed', left: p.left, top: p.top, width: p.width, height: p.height, pointerEvents: 'auto', background: SCRIM, transition: easeIn(['left', 'top', 'width', 'height']) }}
-        />
-      ))}
-      {live && (
-        <div
-          data-testid="demo-tour-spotlight"
-          aria-hidden="true"
-          style={{
-            position: 'fixed', pointerEvents: 'none',
-            left: rect.left - SPOT_PAD, top: rect.top - SPOT_PAD, width: rect.width + 2 * SPOT_PAD, height: rect.height + 2 * SPOT_PAD,
-            borderRadius: radius.xl,
-            transition: easeIn(['left', 'top', 'width', 'height']),
-            // The ring is Honey. The dim around it is the blocker panels'.
-            boxShadow: `0 0 0 4px ${color.accentAmber}`,
-          }}
-        />
-      )}
-      {busy && <div data-testid="demo-tour-motion-shield" aria-hidden="true" style={{ position: 'fixed', left: 0, top: 0, width: '100%', height: '100%', pointerEvents: 'auto' }} />}
-      {click && (
-        <>
-          <style>{`@keyframes demo-tour-ripple { from { transform: scale(0.3); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }`}</style>
-          <GhostCursor at={clickPhase === 'start' ? click.from : click.to} glide={clickPhase === 'glide'} />
-          {clickPhase === 'ripple' && <Ripple at={click.to} />}
-        </>
-      )}
-      <div
-        ref={(el) => { coachRef.current = el; refs.setFloating(el) }}
-        data-testid="demo-tour-coach"
-        className={sheet ? 'demo-tour-sheet' : undefined}
-        role="dialog"
-        aria-labelledby={titleId}
-        aria-describedby={bodyId}
-        tabIndex={-1}
-        // Stays mounted between stops so the trap keeps its place, and hidden until its anchor is found.
-        hidden={!showing || busy}
-        style={{
-          ...card,
-          display: showing && !busy ? undefined : 'none',
-          // The layer lets pointer events through, and the coach mark would inherit that: its buttons take them back.
-          pointerEvents: 'auto',
-          background: color.white, color: color.textPrimary, boxShadow: shadow.lg, outline: 'none',
-        }}
-      >
-        {!sheet && (
+          ref={layerRef}
+          data-testid="demo-tour-layer"
+          tabIndex={-1}
+          // Pointer events pass through it; its panels take them where the page is not spotlighted.
+          style={{ position: 'fixed', inset: 0, zIndex: 1100, outline: 'none', pointerEvents: 'none' }}
+        >
+          {waiting && (
+            <div data-testid="demo-tour-blocker" aria-hidden="true" style={{ position: 'fixed', left: 0, top: 0, width: vw, height: vh, pointerEvents: 'auto', background: SCRIM }} />
+          )}
+          {outside.map((p, i) => (
+            <div
+              key={i}
+              data-testid="demo-tour-outside"
+              aria-hidden="true"
+              style={{ position: 'fixed', left: p.left, top: p.top, width: p.width, height: p.height, pointerEvents: 'auto', background: SCRIM }}
+            />
+          ))}
+          {live && spot.host.kind === 'fixed' && spotlight}
+          {busy && <div data-testid="demo-tour-motion-shield" aria-hidden="true" style={{ position: 'fixed', left: 0, top: 0, width: '100%', height: '100%', pointerEvents: 'auto' }} />}
+          {click && click.phase !== 'scroll' && (
+            <>
+              <style>{`@keyframes demo-tour-ripple { from { transform: scale(0.3); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }`}</style>
+              <GhostCursor at={click.phase === 'start' || !click.to ? click.from : click.to} glide={click.phase === 'glide'} />
+              {click.phase === 'ripple' && click.to && <Ripple at={click.to} />}
+            </>
+          )}
           <div
-            ref={arrowRef}
-            data-testid="demo-tour-arrow"
-            aria-hidden="true"
+            ref={coachRef}
+            data-testid="demo-tour-coach"
+            className={sheet ? 'demo-tour-sheet' : undefined}
+            role="dialog"
+            aria-labelledby={titleId}
+            aria-describedby={bodyId}
+            tabIndex={-1}
+            // Stays mounted between stops so the trap keeps its place, and hidden until its anchor is found.
+            hidden={!showing || busy}
             style={{
-              position: 'absolute', width: 18, height: 18, background: color.white, transform: 'rotate(45deg)',
-              left: middlewareData.arrow?.x != null ? middlewareData.arrow.x : undefined,
-              top: middlewareData.arrow?.y != null ? middlewareData.arrow.y : undefined,
-              [arrowSide]: -9,
+              ...card,
+              display: showing && !busy ? undefined : 'none',
+              // The layer lets pointer events through, and the coach mark would inherit that: its buttons take them back.
+              pointerEvents: 'auto',
+              background: color.white, color: color.textPrimary, boxShadow: shadow.lg, outline: 'none',
             }}
-          />
-        )}
-        <div style={{ position: 'relative' }}>
-          <div style={{ fontSize: fontSize.sm, fontWeight: fontWeight.bold, letterSpacing: '0.06em', textTransform: 'uppercase', color: color.textAmberDark, marginBottom: 6 }}>
-            Stop {index + 1} of {stops.length}
-          </div>
-          <h2 id={titleId} style={{ fontFamily: BRAND_FONT, fontSize: fontSize.xl, fontWeight: fontWeight.bold, lineHeight: 1.25, color: color.textPrimary, margin: '0 0 6px' }}>
-            {stop.heading}
-          </h2>
-          <p id={bodyId} style={{ fontSize: fontSize.base, lineHeight: 1.5, color: color.textPrimary, margin: '0 0 14px' }}>{bodyText}</p>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <div data-testid="demo-tour-dots" aria-hidden="true" style={{ display: 'flex', gap: 6 }}>
-              {stops.map((s, i) => (
-                <span
-                  key={i}
-                  data-testid="demo-tour-dot"
-                  data-current={i === index ? 'true' : 'false'}
-                  style={{ width: 7, height: 7, borderRadius: '50%', background: i === index ? color.billBadgeNavy : color.borderStrong }}
-                />
-              ))}
+          >
+            {arrow && <div data-testid="demo-tour-arrow" aria-hidden="true" style={arrow} />}
+            <div style={{ position: 'relative' }}>
+              <div style={{ fontSize: fontSize.sm, fontWeight: fontWeight.bold, letterSpacing: '0.06em', textTransform: 'uppercase', color: color.textAmberDark, marginBottom: 6 }}>
+                Stop {index + 1} of {stops.length}
+              </div>
+              <div ref={textRef}>
+                <h2 id={titleId} style={{ fontFamily: BRAND_FONT, fontSize: fontSize.xl, fontWeight: fontWeight.bold, lineHeight: 1.25, color: color.textPrimary, margin: '0 0 6px' }}>
+                  {stop.heading}
+                </h2>
+                <p id={bodyId} style={{ fontSize: fontSize.base, lineHeight: 1.5, color: color.textPrimary, margin: '0 0 14px' }}>{bodyText}</p>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <div data-testid="demo-tour-dots" aria-hidden="true" style={{ display: 'flex', gap: 6 }}>
+                  {stops.map((s, i) => (
+                    <span
+                      key={i}
+                      data-testid="demo-tour-dot"
+                      data-current={i === index ? 'true' : 'false'}
+                      style={{ width: 7, height: 7, borderRadius: '50%', background: i === index ? color.billBadgeNavy : color.borderStrong }}
+                    />
+                  ))}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <button
+                    type="button"
+                    onClick={onEnd}
+                    style={{ background: 'none', border: 'none', color: color.textSecondary, fontSize: fontSize.sm, fontFamily: 'inherit', cursor: 'pointer', padding: '8px 6px' }}
+                  >
+                    Skip tour
+                  </button>
+                  <button
+                    ref={nextButtonRef}
+                    type="button"
+                    onClick={advance}
+                    style={{
+                      background: color.billBadgeNavy, color: color.textOnFill, border: 'none', borderRadius: radius.lg, padding: '9px 14px',
+                      display: 'inline-flex', alignItems: 'center', gap: 6,
+                      fontSize: fontSize.base, fontWeight: fontWeight.semibold, fontFamily: 'inherit', cursor: 'pointer',
+                    }}
+                  >
+                    {last ? 'Done' : <>Next<span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: fontSize.xl }}>arrow_forward</span></>}
+                  </button>
+                </div>
+              </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <button
-                type="button"
-                onClick={onEnd}
-                style={{ background: 'none', border: 'none', color: color.textSecondary, fontSize: fontSize.sm, fontFamily: 'inherit', cursor: 'pointer', padding: '8px 6px' }}
-              >
-                Skip tour
-              </button>
-              <button
-                ref={nextButtonRef}
-                type="button"
-                onClick={advance}
-                style={{
-                  background: color.billBadgeNavy, color: color.textOnFill, border: 'none', borderRadius: radius.lg, padding: '9px 14px',
-                  display: 'inline-flex', alignItems: 'center', gap: 6,
-                  fontSize: fontSize.base, fontWeight: fontWeight.semibold, fontFamily: 'inherit', cursor: 'pointer',
-                }}
-              >
-                {last ? 'Done' : <>Next<span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: fontSize.xl }}>arrow_forward</span></>}
-              </button>
-            </div>
           </div>
-        </div>
-      </div>
-    </div>,
-    document.body,
+        </div>,
+        document.body,
+      )}
+    </>
   )
 }
