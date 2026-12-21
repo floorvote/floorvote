@@ -7,6 +7,7 @@ import { filedSlug } from './sessionSlug'
 import { chunk } from './chunk'
 import { handleForms, isHandle, normalizeHandle, parseHandle, toHandle } from '../../../shared/billHandle'
 import type { GroupAction, GroupActionSource, GroupBill, GroupBillLink, GroupingEventMetadata, GroupingEventType, GroupNote, ReplacedTeamValue } from '../../../shared/companionGroups'
+import { clearUntrackedCompanions } from './staleKeywordMatch'
 import { loadFieldDefs, readTeamValueRows, replacedTeamValues, teamValuesUnchanged } from './teamFields'
 import type { AppDb } from '../types'
 
@@ -450,7 +451,10 @@ async function tryRecomputeGroups(
   // returns, not from `meta.changes`, which 0103's triggers inflate with the
   // other bills whose group tags they rewrite in the same statement. Every key
   // or none: a partial write would count short and retry.
-  return rekeyed.length > 0 ? updated.length === rekeyed.length : changesOf(inserted) === events.length
+  const written = rekeyed.length > 0 ? updated.length === rekeyed.length : changesOf(inserted) === events.length
+  // A pulled companion a split left with no tracked bill is analyzed no more (#1296).
+  if (written) await clearUntrackedCompanions(db, moves.filter(m => m.left.length > 0).map(m => m.node.id))
+  return written
 }
 
 function changesOf(result: unknown): number {

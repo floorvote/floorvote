@@ -344,8 +344,8 @@ function storedIsNewer(incoming: SQL | string): SQL<number> {
 /**
  * A bill held as a keyword match that central has stopped matching: the admin keyword resync's rule
  * (lib/staleKeywordMatch.ts). With no engagement and no priority it goes to null (monitored only);
- * with either it becomes 'manual', and central is told so it keeps the bill. Its analysis is left as
- * it is: AI never re-runs for a bill with no match type, and a manual bill keeps the one it had.
+ * with either it becomes 'manual', and central is told so it keeps the bill. A bill that goes to null
+ * loses its analysis (AI never re-runs for a bill with no match type), and a manual bill keeps the one it had.
  * Returns the match type now stored.
  */
 async function settleStaleKeywordMatch(

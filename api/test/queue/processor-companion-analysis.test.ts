@@ -590,15 +590,15 @@ describe('companions that didn\'t match are analyzed through their group', () =>
       expect(events.filter(e => (JSON.parse(e.metadata!) as { field: string }).field === 'tags')).toEqual([])
     })
 
-    it('gives each bill its own analysis back when the group splits', async () => {
+    it('shows the tracked bill\'s analysis alone when the group splits, the companion\'s cleared (#1296)', async () => {
       expect(await page('b1713')).toMatchObject({ tenantSummary: 'A190 summary', tags: ['Labor'] })
       central.set('legiscan:190', { number: 'A190', text: true, relatedBills: [], updatedAt: '2026-10-02T00:00:00Z' })
       central.set('legiscan:1713', { number: 'S1713', text: true, relatedBills: [], updatedAt: '2026-10-02T00:00:00Z' })
       await deliver('legiscan:190')
       await deliver('legiscan:1713')
       expect(await page('a190')).toMatchObject({ tenantSummary: 'A190 summary', tags: ['Labor'] })
-      expect(await page('b1713')).toMatchObject({ tenantSummary: 'S1713 summary', tags: ['Energy'] })
-      expect((await list('tag=Energy')).pagination.total).toBe(1)
+      expect(await page('b1713')).toMatchObject({ tenantSummary: null, tags: [] })
+      expect((await list('tag=Energy')).pagination.total).toBe(0)
       expect((await list('tag=Labor')).pagination.total).toBe(1)
     })
 
@@ -637,14 +637,14 @@ describe('companions that didn\'t match are analyzed through their group', () =>
     })
   })
 
-  describe('a split companion stays analyzed and untracked unless it matches on its own', () => {
+  describe('a split companion is cleared and untracked unless it matches on its own', () => {
     beforeEach(async () => {
       await getDb(env.DB).update(bills).set({ textR2Key: 'bills/legiscan:1713.html' }).where(eq(bills.id, 'b1713'))
       await deliver('legiscan:190')
       await drain()
     })
 
-    it('keeps its analysis and isn\'t tracked once the group splits', async () => {
+    it('clears its analysis and isn\'t tracked once the group splits with no tracked bill left', async () => {
       await expectCompanionAnalyzed()
       central.set('legiscan:190', { number: 'A190', text: true, relatedBills: [], updatedAt: '2026-10-02T00:00:00Z' })
       central.set('legiscan:1713', { number: 'S1713', text: true, relatedBills: [], updatedAt: '2026-10-02T00:00:00Z' })
@@ -652,8 +652,8 @@ describe('companions that didn\'t match are analyzed through their group', () =>
       await deliver('legiscan:1713', { metadataOnly: true })
       const split = await billRow('b1713')
       expect(split.groupKey).toBeNull()
-      expect(split.aiProcessedAt).not.toBeNull()
-      expect(split.tenantSummary).toBe('AI summary')
+      expect(split.aiProcessedAt).toBeNull()
+      expect(split.tenantSummary).toBeNull()
       expect(split.matchType).toBeNull()
       expect((await billRow('a190')).matchType).toBe('keyword')
     })

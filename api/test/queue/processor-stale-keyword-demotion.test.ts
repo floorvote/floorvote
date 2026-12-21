@@ -2,7 +2,7 @@
 // for this tenant. The tenant used to keep the stored 'keyword' label, so the bill stayed listed as
 // tracked, with an analysis that never re-ran (AI is gated on the derived match type). The processor
 // now applies the same rule as the admin keyword resync: a stale keyword bill with no engagement and
-// no priority goes to null (monitored only); one with engagement or a priority becomes 'manual', and
+// no priority goes to null (monitored only) and loses its analysis; one with engagement or a priority becomes 'manual', and
 // central is told.
 //
 // `matchType: undefined` (a tenant-side re-queue), a group analysis, and a 'manual' bill are never
@@ -14,7 +14,7 @@ import { eq } from 'drizzle-orm'
 import { clearDb, seedBill, seedUser, seedComment, stubFetch } from '../helpers'
 import { getDb } from '../../src/db/client'
 import { processCentralNotification } from '../../src/queue/processor'
-import { bills, memberVotes, officialPositions, comments, notes } from '../../src/db/schema'
+import { bills, feedEvents, memberVotes, officialPositions, comments, notes } from '../../src/db/schema'
 import { legacyHandle } from '../../../shared/billHandle'
 import type { TenantQueueMessage } from '../../src/types'
 
@@ -153,16 +153,27 @@ describe('a delivery with matchType null for a bill held as keyword', () => {
       expect((await row(id))?.matchType).toBeNull()
     })
 
-    it('leaves the stored analysis in place and does not run AI again', async () => {
-      const id = await seedHeldBill()
-      stubCentral()
+    it('clears its analysis and does not run AI again', async () => {
+      const id = await seedHeldBill({ tags: ['Parking'], relevanceScore: 8 })
+      await getDb(env.DB).update(bills).set({
+        claimSources: '[{"claim":"c","quote":"q","status":"exact"}]', claimSourcesDocId: 'doc-1', claimSourcesTextHash: 'hash-1',
+        lastAiTextHash: 'hash-1', lastAiTextDocId: 'doc-1', aiSkipReason: 'too_large', aiAttemptedAt: '2026-05-22 00:00:00',
+        aiError: 'outage', aiHealAttempts: 2,
+      }).where(eq(bills.id, id))
+      const { calls } = stubCentral()
 
       await deliver({ matchType: null })
 
       const after = await row(id)
-      expect(after?.tenantSummary).toBe(STALE_SUMMARY)
+      expect(after).toMatchObject({
+        matchType: null, tenantSummary: null, relevanceScore: null, tags: '[]', claimSources: null, claimSourcesDocId: null,
+        claimSourcesTextHash: null, aiProcessedAt: null, lastAiTextHash: null, lastAiTextDocId: null, aiSkipReason: null,
+        aiAttemptedAt: null, aiError: null, aiHealAttempts: 0,
+      })
       const { processBill } = await import('../../src/lib/llm')
       expect(processBill).not.toHaveBeenCalled()
+      expect(calls).toHaveLength(0)
+      expect(await getDb(env.DB).select().from(feedEvents).all()).toEqual([])
     })
 
     it('demotes it on a demo tenant too', async () => {
@@ -397,7 +408,7 @@ describe('a delivery with matchType null for a bill held as keyword', () => {
 
       const after = await row(id)
       expect(after?.matchType).toBeNull()
-      expect(after?.tenantSummary).toBe(STALE_SUMMARY)
+      expect(after?.tenantSummary).toBeNull()
       const { processBill } = await import('../../src/lib/llm')
       expect(processBill).not.toHaveBeenCalled()
     })
