@@ -27,8 +27,8 @@ export const GAP = 18
 export const MARGIN = 16
 /** The arrow keeps this far from the card's corners. */
 const ARROW_INSET = 24
-/** A stop scrolled into view lands this far below whatever sticks at the top of its scroller. */
-export const SCROLL_MARGIN = 12
+/** A stop scrolled into view lands this far below whatever sticks at the top of its scroller, so its outline (8px of padding out) clears it by 16px. */
+export const SCROLL_MARGIN = 24
 
 const ORDER: Side[] = ['bottom', 'top', 'right', 'left']
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi))

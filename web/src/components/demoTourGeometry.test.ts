@@ -221,8 +221,8 @@ describe('scrollTopFor: how far a scroller scrolls to show a stop', () => {
   })
 
   it('brings a target lower down to the top, below the sticky headers that cover it, with a margin', () => {
-    // A page header (60) and a day header (40) stick at the top: the target's top lands 12px below them.
-    expect(scrollTopFor({ top: 1200, height: 300 }, { ...scroller, cover: 100 })).toBe(1200 - 100 - 12)
+    // A page header (60) and a day header (40) stick at the top: the target's top lands SCROLL_MARGIN below them.
+    expect(scrollTopFor({ top: 1200, height: 300 }, { ...scroller, cover: 100 })).toBe(1200 - 100 - SCROLL_MARGIN)
   })
 
   it('does not scroll when the target already shows whole below the headers', () => {
@@ -230,7 +230,7 @@ describe('scrollTopFor: how far a scroller scrolls to show a stop', () => {
   })
 
   it('scrolls when the target\'s top is under a sticky header, though it is inside the scroller', () => {
-    expect(scrollTopFor({ top: 1050, height: 300 }, { ...scroller, scrollTop: 1000, cover: 100 })).toBe(1050 - 100 - 12)
+    expect(scrollTopFor({ top: 1050, height: 300 }, { ...scroller, scrollTop: 1000, cover: 100 })).toBe(1050 - 100 - SCROLL_MARGIN)
   })
 
   it('stops at the end of the page', () => {
@@ -238,7 +238,7 @@ describe('scrollTopFor: how far a scroller scrolls to show a stop', () => {
   })
 
   it('leaves room for a bottom sheet: a target hidden behind it is brought up', () => {
-    expect(scrollTopFor({ top: 500, height: 200 }, { ...scroller, clientHeight: 800, bottomInset: 420 })).toBe(500 - 12)
+    expect(scrollTopFor({ top: 500, height: 200 }, { ...scroller, clientHeight: 800, bottomInset: 420 })).toBe(500 - SCROLL_MARGIN)
   })
 })
 
