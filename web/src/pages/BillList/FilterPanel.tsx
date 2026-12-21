@@ -13,6 +13,7 @@ import { useGroupsOrderedAtOpen } from '../../hooks/useGroupsOrderedAtOpen'
 import type { SortColumn, SortDir } from './types'
 import { FILTER_ANY } from '../../../../shared/billFilter'
 import { stageCheckState, toggleStageSelection, type StatusStageGroup } from '../../lib/statusGroups'
+import { HoverTooltip } from '../../components/HoverTooltip'
 import { TriStateCheckbox } from '../../components/TriStateCheckbox'
 
 /** What a heading of the grouped Status control says on hover: it selects the whole stage. */
@@ -23,7 +24,7 @@ const MENU_ITEM = 'input[type="radio"], input[type="checkbox"]'
 const isChosen = (el: HTMLElement) => (el as HTMLInputElement).checked === true
 
 export function sortDescription(col: SortColumn, posLabel: string, relLabel: string): ReactNode {
-  // Hierarchy slots in display order, matching SORT_HIERARCHY in the API
+  // The Year column and the session tier share one slot in the API hierarchy.
   const HIERARCHY_LABELS: Array<{ key: string; label: string }> = [
     { key: 'year',       label: 'Year' },
     { key: 'priority',   label: 'Priority' },
@@ -37,7 +38,7 @@ export function sortDescription(col: SortColumn, posLabel: string, relLabel: str
   }
 
   // Build display order: active column first (if not default), rest follow
-  const activeKey = col === 'session' ? 'year' : col  // session and year share a slot
+  const activeKey = col === 'session' ? 'year' : col
   let ordered = [...HIERARCHY_LABELS]
 
   if (col !== 'default') {
@@ -57,12 +58,15 @@ export function sortDescription(col: SortColumn, posLabel: string, relLabel: str
       {'Sorted by: '}
       {ordered.map((item, i) => {
         const isActive = col !== 'default' && item.key === activeKey
+        const label = item.key === 'year' && !isActive
+          ? <HoverTooltip describe text="Current sessions first across all jurisdictions. Previous sessions follow, newest first within each jurisdiction.">Session</HoverTooltip>
+          : item.label
         return (
           <React.Fragment key={item.key}>
             {i > 0 && ' → '}
             {isActive
-              ? <span style={{ color: color.linkBlue }}>{item.label}</span>
-              : item.label}
+              ? <span style={{ color: color.linkBlue }}>{label}</span>
+              : label}
           </React.Fragment>
         )
       })}

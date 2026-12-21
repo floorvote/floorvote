@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
-import { FilterDropdown, ActiveChip, SubjectFilterDropdown, type SubjectGroup } from './FilterPanel'
+import { sortDescription, FilterDropdown, ActiveChip, SubjectFilterDropdown, type SubjectGroup } from './FilterPanel'
 import { FILTER_ANY } from '../../../../shared/billFilter'
 import { MAX_SUBJECT_FILTERS } from '../../../../shared/limits'
 
@@ -933,5 +933,27 @@ describe('SubjectFilterDropdown — stops at the subject limit', () => {
     rerenderWith(everyOther('UT', MAX_SUBJECT_FILTERS))
     expect(screen.getByText(HINT)).toBeInTheDocument()
     expect(screen.queryByText(/This filter has/)).not.toBeInTheDocument()
+  })
+})
+
+describe('Bills sort hint', () => {
+  it('explains which sessions come first in the default order', async () => {
+    const user = userEvent.setup()
+    render(<>{sortDescription('default', 'Position', 'Relevance')}</>)
+    const session = screen.getByRole('button', { name: 'Session' })
+    expect(session).toHaveAccessibleDescription(/current sessions first/i)
+    await user.click(session)
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/previous sessions/i)
+  })
+
+  it('shows Session after a selected sort column', () => {
+    const { container } = render(<>{sortDescription('priority', 'Position', 'Relevance')}</>)
+    expect(container).toHaveTextContent('Priority → Session')
+  })
+
+  it.each(['year', 'session'] as const)('keeps the Year heading for the explicit %s sort', col => {
+    const { container } = render(<>{sortDescription(col, 'Position', 'Relevance')}</>)
+    expect(container).toHaveTextContent('Year → Priority')
+    expect(screen.queryByRole('button', { name: 'Session' })).toBeNull()
   })
 })
