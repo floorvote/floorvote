@@ -3,7 +3,7 @@ import { color, fontSize, fontWeight } from '../styles/tokens'
 import { HoverTooltip } from './HoverTooltip'
 import { CHANGE_ICONS } from '../lib/billCardModel'
 import { formatBillUpdateDetail } from '../lib/feedUtils'
-import { formatMonthDay } from '../lib/calendarDate'
+import { formatMonthDay, formatShortMonthDay } from '../lib/calendarDate'
 import { feedTsToEpoch } from '../lib/time'
 
 export type ChangeRecord = {
@@ -99,7 +99,7 @@ export function ChangeHistoryTooltip({ changes, lastActionDate, relativeTime }: 
             {CHANGE_ICONS[record.changeType] ?? 'autorenew'}
           </span>
           <span style={{ color: color.textSlate500, flex: 1, minWidth: 0 }}>{changeLogText(record)}</span>
-          <span style={{ color: color.textMuted, flexShrink: 0 }}>{formatMonthDay(record.detectedAt)}</span>
+          <span style={{ color: color.textMuted, flexShrink: 0 }}>{formatShortMonthDay(record.detectedAt)}</span>
         </div>
       ))}
     </div>

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { ChangeHistoryTooltip, resolveUpdatedTs, type ChangeRecord } from './ChangeHistoryTooltip'
@@ -37,6 +37,17 @@ describe('resolveUpdatedTs', () => {
 })
 
 describe('ChangeHistoryTooltip', () => {
+  it('shows the local day of detection without shifting the action date', () => {
+    vi.stubEnv('TZ', 'America/New_York')
+    try {
+      open([{ ...actionChange, detectedAt: '2026-06-05 01:15:00' }])
+      expect(screen.getByText('Jun 4')).toBeInTheDocument()
+      expect(screen.getByText(/Passed committee/)).toHaveTextContent('Jun 3')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('drives the headline off the latest detected change, not the row write time', () => {
     // relativeTime echoes its input so we can assert WHICH timestamp was used.
     render(<ChangeHistoryTooltip changes={[statusChange, actionChange]} lastActionDate={null} relativeTime={(ts) => ts} />)
