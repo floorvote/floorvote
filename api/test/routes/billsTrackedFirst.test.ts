@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { SELF } from 'cloudflare:test'
+import { env } from 'cloudflare:test'
 import { clearDb, seedUser, seedSession, seedBill } from '../helpers'
+import { getDb } from '../../src/db/client'
+import { pageOfGroups } from '../../src/routes/billsApi/groupList'
+import { officialPositions } from '../../src/db/schema'
 
 describe('Tracked-first query optimization', () => {
   let token: string
@@ -51,6 +55,68 @@ describe('Tracked-first query optimization', () => {
     expect(data.pagination.total).toBe(2)
     expect(data.bills[0].billNumber).toBe('A100')
     expect(data.bills[1].billNumber).toBe('B200')
+  })
+
+  it.each(['default', 'priority', 'relevance'])('paginates %s in the same order as a single page', async sort => {
+    const cy = new Date().getUTCFullYear()
+    await seedBill({ billNumber: 'T1', matchType: 'keyword', priority: 'high', relevanceScore: 9, yearEnd: cy })
+    await seedBill({ billNumber: 'T2', matchType: 'manual', yearEnd: cy - 1 })
+    await seedBill({ billNumber: 'S1', matchType: null, yearEnd: cy })
+    const query = 'sort=' + sort + '&dir=desc'
+    const whole = await fetchBills(query + '&pageSize=3')
+    const first = await fetchBills(query + '&pageSize=2')
+    const second = await fetchBills(query + '&pageSize=2&page=2')
+    expect(whole.bills.map(b => b.billNumber)).toEqual(['T1', 'S1', 'T2'])
+    expect([...first.bills, ...second.bills].map(b => b.id)).toEqual(whole.bills.map(b => b.id))
+  })
+
+  it.each(['default', 'priority', 'relevance'])('respects retained values on an untracked bill for %s', async sort => {
+    const yearEnd = new Date().getUTCFullYear()
+    await seedBill({ billNumber: 'T', matchType: 'manual', priority: 'low', relevanceScore: 3, yearEnd })
+    await seedBill({ billNumber: 'S', matchType: null, priority: 'high', relevanceScore: 8, yearEnd })
+    const page = await fetchBills('sort=' + sort + '&dir=desc&pageSize=1')
+    expect(page.bills.map(b => b.billNumber)).toEqual(['S'])
+  })
+
+  // pageOfGroups with `tracked` is the fast path alone: it returns the page when the shortcut is
+  // proven safe and nothing when the route must fall back to the full query.
+  const fastPage = (limit: number) => pageOfGroups(getDb(env.DB), {
+    filter: undefined, tracked: true, col: 'priority', dir: 'desc', search: undefined, limit, offset: 0,
+  })
+
+  it('priority desc takes the fast path when no bill has a priority and the tracked bills outrank the rest by score', async () => {
+    const cy = new Date().getUTCFullYear()
+    await seedBill({ billNumber: 'T1', matchType: 'keyword', relevanceScore: 9, yearEnd: cy })
+    await seedBill({ billNumber: 'T2', matchType: 'keyword', relevanceScore: 7, yearEnd: cy })
+    await seedBill({ billNumber: 'S1', matchType: null, yearEnd: cy })
+    expect(await fastPage(2)).toHaveLength(2)
+    const whole = await fetchBills('sort=priority&dir=desc&pageSize=3')
+    const first = await fetchBills('sort=priority&dir=desc&pageSize=2')
+    const second = await fetchBills('sort=priority&dir=desc&pageSize=2&page=2')
+    expect(whole.bills.map(b => b.billNumber)).toEqual(['T1', 'T2', 'S1'])
+    expect([...first.bills, ...second.bills].map(b => b.id)).toEqual(whole.bills.map(b => b.id))
+  })
+
+  it('priority desc falls back when an untracked bill keeps a score the unprioritized last row lacks', async () => {
+    const cy = new Date().getUTCFullYear()
+    await seedBill({ billNumber: 'T1', matchType: 'keyword', relevanceScore: 3, yearEnd: cy })
+    await seedBill({ billNumber: 'T2', matchType: 'keyword', relevanceScore: 2, yearEnd: cy })
+    await seedBill({ billNumber: 'S', matchType: null, relevanceScore: 8, yearEnd: cy })
+    expect(await fastPage(2)).toEqual([])
+    const page = await fetchBills('sort=priority&dir=desc&pageSize=2')
+    expect(page.bills.map(b => b.billNumber)).toEqual(['S', 'T1'])
+  })
+
+  it('priority desc falls back when an untracked bill has an official position', async () => {
+    const cy = new Date().getUTCFullYear()
+    const adminId = await seedUser({ role: 'admin' })
+    await seedBill({ billNumber: 'T1', matchType: 'keyword', relevanceScore: 3, yearEnd: cy })
+    await seedBill({ billNumber: 'T2', matchType: 'keyword', relevanceScore: 2, yearEnd: cy })
+    const withPos = await seedBill({ billNumber: 'S', matchType: null, yearEnd: cy })
+    await getDb(env.DB).insert(officialPositions).values({ id: crypto.randomUUID(), billId: withPos, position: 'Support', setBy: adminId })
+    expect(await fastPage(2)).toEqual([])
+    const page = await fetchBills('sort=priority&dir=desc&pageSize=2')
+    expect(page.bills.map(b => b.billNumber)).toEqual(['S', 'T1'])
   })
 
   it('boundary page falls back to normal path', async () => {

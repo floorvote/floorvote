@@ -76,21 +76,17 @@ export function registerListRoutes(router: Hono<AppEnv>) {
       const optimize = canOptimize(sortCol, sortDir) && !search
 
       // ── Pagination fast path via matchType ────────────────────────────────
-      // A group counts as tracked if any bill in it is. total counts every group
-      // that meets the filter, tracked or not. trackedCount is: "how many tracked
-      // bills sort ahead of the rest" (a count of bills, which groupList.ts says
-      // gates the fast path without being the number of tracked groups). Misreading
-      // it as a scope filter produces wrong conclusions about the visible set.
-      // Phase 1: counts — always get total; get the tracked count when optimizing
+      // Use the count of matching tracked bills only to decide whether to
+      // try the shortcut. Several can belong to the same group, and an
+      // untracked group can outrank them.
       const [totalGroups, trackedCount] = await Promise.all([
         countGroups(db, filtered, bf.newMatches || bf.drafts || bf.myBills),
         optimize ? trackedBills(db, filter(billsAs('m'), { trackedCount: true })) : 0,
       ])
       total = totalGroups
 
-      // Phase 2: the page of groups — fast path or normal path. The tracked-first
-      // page is only good when it fills: tracked groups that reach this far make a
-      // full page of the list's first groups, and a short page means they don't.
+      // Phase 2: pageOfGroups rejects the shortcut if an omitted group could
+      // rank on or before this page. A short page also needs the full query.
       const sortArgs: Omit<PageOptions, 'tracked'> = { filter: hasFilter ? filter : undefined, twice, cheapFilter, col: sortCol, dir: sortDir, search, limit: pageSize, offset }
       const tryFastPath = optimize && trackedCount > 0 && offset + pageSize <= trackedCount
       const fast = tryFastPath ? await pageOfGroups(db, { ...sortArgs, tracked: true }) : null

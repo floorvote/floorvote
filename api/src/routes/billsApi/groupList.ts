@@ -8,7 +8,7 @@ import { filterTagsToTaxonomy } from '../../lib/taxonomy'
 import type { AppDb } from '../../types'
 import { billsAs, buildBillNumberBoost, type BillsFilter } from './query'
 import { newMatchWhere } from '../../lib/newMatch'
-import { billsSessionCurrent, sessionCurrentFlag, sessionYearTier } from '../../lib/legislativeSessions'
+import { CURRENT_TIER, billsSessionCurrent, sessionCurrentFlag, sessionYearTier } from '../../lib/legislativeSessions'
 import { billNum, billPrefix, compareLead, groupedNewestTextDate, leadOrder } from '../../lib/groupLead'
 
 /**
@@ -309,6 +309,44 @@ async function firstStatesCut(db: AppDb, o: PageOptions, order: Order): Promise<
   return rows.length === 0 ? null : { op: asc ? '<=' : '>=', state: rows[0].state }
 }
 
+/**
+ * A full tracked page alone proves nothing about the groups left out. Require
+ * a strict lead over every untracked group, including those outside the filter
+ * (a conservative check). The uncorrelated probes run once, against the sparse
+ * values rather than the many rows with a null match type. A former match can
+ * still have a score, priority or position.
+ */
+function trackedPrefix(col: string): SQL {
+  // A scored companion can have no match type of its own. Its tracked
+  // sibling already brings the whole group into the candidate set.
+  const omitted = sql`b.match_type IS NULL AND (b.group_key IS NULL OR NOT EXISTS (
+    SELECT 1 FROM bills sibling WHERE sibling.group_key = b.group_key AND sibling.match_type IS NOT NULL
+  ))`
+  const noPriority = sql`NOT EXISTS (SELECT 1 FROM bills b INDEXED BY idx_bills_prioritized
+    WHERE b.priority IS NOT NULL AND ${omitted})`
+  const noScore = sql`NOT EXISTS (SELECT 1 FROM bills b INDEXED BY idx_bills_relevance_score
+    WHERE b.relevance_score IS NOT NULL AND ${omitted})`
+  if (col === 'relevance') return sql`k_relevance IS NOT NULL AND ${noScore}`
+  if (col !== 'default' && col !== 'priority') return sql`0`
+
+  // The default order's tiers after priority. Current sessions tie at the top.
+  // Before the session copy arrives only a pre-filed draft can outrank this
+  // year's capped end year. Don't rely on last action or group key to break a
+  // tie with an omitted group.
+  const afterPriority = (standing: SQL) => sql`k_year >= CASE WHEN EXISTS (SELECT 1 FROM legislative_sessions)
+      THEN ${sql.raw(String(CURRENT_TIER))} ELSE ${CURRENT_YEAR} END
+    AND (${standing})
+    AND ${noPriority} AND ${noScore}
+    AND NOT EXISTS (SELECT 1 FROM bills b INDEXED BY idx_bills_drafts WHERE b.is_draft = 1 AND ${omitted})
+    AND NOT EXISTS (SELECT 1 FROM official_positions p CROSS JOIN bills b WHERE b.id = p.bill_id AND ${omitted})`
+  if (col === 'default') return afterPriority(sql`k_priority > 0 OR k_position > 0 OR k_relevance IS NOT NULL`)
+  // Priority desc leads with priority, then follows the default order. No omitted group has a
+  // priority, so a last row with none ties with them on the lead tier, and the tiers after it
+  // are the default's: the last row must outrank them there.
+  return sql`(k_priority > 0 AND ${noPriority})
+    OR (k_priority = 0 AND (${afterPriority(sql`k_position > 0 OR k_relevance IS NOT NULL`)}))`
+}
+
 /** The keys of the groups on a page, in order. */
 export async function pageOfGroups(db: AppDb, o: PageOptions): Promise<string[]> {
   const order = orderOf(o.col, o.dir, o.search)
@@ -353,6 +391,12 @@ export async function pageOfGroups(db: AppDb, o: PageOptions): Promise<string[]>
     : o.cheapFilter && !o.tracked && o.filter
       ? sql`SELECT gk FROM (${inner}) ${tail}`
       : sql`${inner} ${tail}`
+  // Test the last row after LIMIT. If it beats every omitted group then so
+  // does the whole prefix through this page, including the skipped offset.
+  if (o.tracked) {
+    const rows = await db.all(sql`SELECT gk, ${trackedPrefix(o.col)} AS safe FROM (${statement})`) as { gk: string; safe: number }[]
+    return rows.at(-1)?.safe ? rows.map(r => r.gk) : []
+  }
   const rows = await db.all(statement) as { gk: string }[]
   return rows.map(r => r.gk)
 }
