@@ -60,7 +60,7 @@ export function registerGroupRoutes(router: Hono<AppEnv>) {
     if ('refusal' in pair) return pair.refusal
     const { billId, withBillId, found } = pair
 
-    const grouped = await groupByHand(db, billId, withBillId, c.get('user').id)
+    const grouped = await groupByHand(db, billId, withBillId, c.get('user').id, c.env)
     if ('conflict' in grouped) return splitRefusal(c, grouped.conflict, billId, found)
 
     // A bill that didn't match, now grouped with a tracked one, is analyzed as
@@ -117,7 +117,7 @@ export function registerGroupRoutes(router: Hono<AppEnv>) {
     const billId = c.req.param('id')
     const bill = await db.select({ id: bills.id }).from(bills).where(eq(bills.id, billId)).get()
     if (!bill) return c.json({ error: 'Not found' }, 404)
-    if (!await splitFromGroup(db, billId, c.get('user').id)) return c.json({ error: 'This bill is in no group' }, 409)
+    if (!await splitFromGroup(db, billId, c.get('user').id, c.env)) return c.json({ error: 'This bill is in no group' }, 409)
     return c.json({ groupBills: await loadGroupBills(db, billId) })
   })
 }

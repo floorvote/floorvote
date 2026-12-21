@@ -590,15 +590,15 @@ describe('companions that didn\'t match are analyzed through their group', () =>
       expect(events.filter(e => (JSON.parse(e.metadata!) as { field: string }).field === 'tags')).toEqual([])
     })
 
-    it('gives each bill its own analysis back when the group splits', async () => {
+    it('shows the tracked bill\'s analysis alone when the group splits, the companion\'s cleared (#1296)', async () => {
       expect(await page('b1713')).toMatchObject({ tenantSummary: 'A190 summary', tags: ['Labor'] })
       central.set('legiscan:190', { number: 'A190', text: true, relatedBills: [], updatedAt: '2026-10-02T00:00:00Z' })
       central.set('legiscan:1713', { number: 'S1713', text: true, relatedBills: [], updatedAt: '2026-10-02T00:00:00Z' })
       await deliver('legiscan:190')
       await deliver('legiscan:1713')
       expect(await page('a190')).toMatchObject({ tenantSummary: 'A190 summary', tags: ['Labor'] })
-      expect(await page('b1713')).toMatchObject({ tenantSummary: 'S1713 summary', tags: ['Energy'] })
-      expect((await list('tag=Energy')).pagination.total).toBe(1)
+      expect(await page('b1713')).toMatchObject({ tenantSummary: null, tags: [] })
+      expect((await list('tag=Energy')).pagination.total).toBe(0)
       expect((await list('tag=Labor')).pagination.total).toBe(1)
     })
 
@@ -637,14 +637,14 @@ describe('companions that didn\'t match are analyzed through their group', () =>
     })
   })
 
-  describe('a split companion stays analyzed and untracked unless it matches on its own', () => {
+  describe('a split companion is cleared and untracked unless it matches on its own', () => {
     beforeEach(async () => {
       await getDb(env.DB).update(bills).set({ textR2Key: 'bills/legiscan:1713.html' }).where(eq(bills.id, 'b1713'))
       await deliver('legiscan:190')
       await drain()
     })
 
-    it('keeps its analysis and isn\'t tracked once the group splits', async () => {
+    it('clears its analysis and isn\'t tracked once the group splits with no tracked bill left', async () => {
       await expectCompanionAnalyzed()
       central.set('legiscan:190', { number: 'A190', text: true, relatedBills: [], updatedAt: '2026-10-02T00:00:00Z' })
       central.set('legiscan:1713', { number: 'S1713', text: true, relatedBills: [], updatedAt: '2026-10-02T00:00:00Z' })
@@ -652,10 +652,43 @@ describe('companions that didn\'t match are analyzed through their group', () =>
       await deliver('legiscan:1713', { metadataOnly: true })
       const split = await billRow('b1713')
       expect(split.groupKey).toBeNull()
-      expect(split.aiProcessedAt).not.toBeNull()
-      expect(split.tenantSummary).toBe('AI summary')
+      expect(split.aiProcessedAt).toBeNull()
+      expect(split.tenantSummary).toBeNull()
       expect(split.matchType).toBeNull()
       expect((await billRow('a190')).matchType).toBe('keyword')
+    })
+
+    it('runs no analysis for a group analysis claimed before the split, and leaves the bill cleared', async () => {
+      await expectCompanionAnalyzed()
+      const llm = await import('../../src/lib/llm')
+      central.set('legiscan:190', { number: 'A190', text: true, relatedBills: [], updatedAt: '2026-10-02T00:00:00Z' })
+      central.set('legiscan:1713', { number: 'S1713', text: true, relatedBills: [], updatedAt: '2026-10-02T00:00:00Z' })
+      await deliver('legiscan:190')
+      await deliver('legiscan:1713', { metadataOnly: true })
+      expect((await billRow('b1713')).tenantSummary).toBeNull()
+      const analyses = vi.mocked(llm.processBill).mock.calls.length
+      // The message queued before the split, claimed by `ai_attempted_at`, arrives now.
+      await getDb(env.DB).update(bills).set({ aiAttemptedAt: '2026-10-02 00:00:00' }).where(eq(bills.id, 'b1713'))
+      await deliver('legiscan:1713', { groupAnalysis: true })
+      const after = await billRow('b1713')
+      expect(vi.mocked(llm.processBill).mock.calls.length).toBe(analyses)
+      expect(after).toMatchObject({ tenantSummary: null, aiProcessedAt: null, aiAttemptedAt: null, matchType: null })
+    })
+
+    it('discards a group analysis whose model call outlasted a split, leaving the bill cleared', async () => {
+      const llm = await import('../../src/lib/llm')
+      const { syncIdenticalCompanions } = await import('../../src/lib/companionGroups')
+      await getDb(env.DB).update(bills).set({ tenantSummary: null, aiProcessedAt: null, lastAiTextHash: null, lastAiTextDocId: null }).where(eq(bills.id, 'b1713'))
+      // Central no longer lists the pair as identical when the model call returns, as when an admin split them.
+      central.set('legiscan:1713', { number: 'S1713', text: true, relatedBills: [], updatedAt: '2026-10-02T00:00:00Z' })
+      vi.mocked(llm.processBill).mockImplementationOnce(async () => {
+        await syncIdenticalCompanions(getDb(env.DB), 'legiscan:190', [])
+        await syncIdenticalCompanions(getDb(env.DB), 'legiscan:1713', [])
+        return { summary: 'Late summary', tags: ['Late'], relevanceScore: 5, affectedCitations: [] }
+      })
+      await deliver('legiscan:1713', { groupAnalysis: true })
+      expect(vi.mocked(llm.processBill)).toHaveBeenCalled()
+      expect(await billRow('b1713')).toMatchObject({ groupKey: null, tenantSummary: null, aiProcessedAt: null, tags: '[]', matchType: null })
     })
 
     it('is tracked once central says it matches on its own', async () => {

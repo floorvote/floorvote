@@ -2,27 +2,15 @@
 // monitored only (match_type null), and one a member or admin has engaged with, or marked with a
 // priority, is kept as 'manual' so their work doesn't vanish. Shared by the admin keyword resync
 // (which decides from the tenant's own keyword list) and the queue processor (which decides from
-// central's `matchType: null`), so the two can't drift.
+// central's `matchType: null`), so the two can't drift. A bill that goes back to monitored only also
+// loses its analysis (clearedAnalysis), so it reads as unanalyzed and doesn't sort by an old score.
 
-import { and, eq, isNotNull, sql, type SQL } from 'drizzle-orm'
-import { bills, memberVotes, officialPositions, comments, notes } from '../db/schema'
+import { and, eq, isNotNull, sql } from 'drizzle-orm'
+import { bills } from '../db/schema'
+import { clearedAnalysis, engagementCondition, hasTrackedGroupMate } from './untrackedAnalysis'
 import { centralFetch } from './centralFetch'
 import { errorText } from '../../../shared/errorText'
 import type { AppDb, Env } from '../types'
-
-/**
- * Engagement with the bill row being selected or updated: any member vote, official position,
- * non-deleted comment, or non-empty note. The one definition: the in-memory lookup
- * (engagedKeywordBillIds) and the atomic statement (settleStaleKeywordBill) both use it.
- */
-function engagementCondition(): SQL {
-  return sql`(
-    EXISTS (SELECT 1 FROM ${memberVotes} WHERE ${memberVotes.billId} = ${bills.id})
-    OR EXISTS (SELECT 1 FROM ${officialPositions} WHERE ${officialPositions.billId} = ${bills.id})
-    OR EXISTS (SELECT 1 FROM ${comments} WHERE ${comments.billId} = ${bills.id} AND ${comments.deletedAt} IS NULL)
-    OR EXISTS (SELECT 1 FROM ${notes} WHERE ${notes.billId} = ${bills.id} AND ${notes.content} <> '')
-  )`
-}
 
 /**
  * The ids of keyword-matched bills with engagement. Pass `billId` to look at one bill.
@@ -55,11 +43,19 @@ export function staleKeywordOutcome(
  * The rule as one statement: a bill still held as 'keyword' becomes 'manual' when it has
  * engagement or a priority, else null, and the returned row says which. Deciding and writing in
  * one statement means engagement that lands in between can't be missed, and a bill promoted to
- * manual meanwhile (no longer 'keyword') is left alone and returns no row.
+ * manual meanwhile (no longer 'keyword') is left alone and returns no row. A bill that becomes null
+ * loses its analysis in that statement too (unless a tracked bill is grouped with it), and one that becomes 'manual' keeps it.
+ * A caller then settles the companions it leaves behind (settleUntrackedCompanions).
  */
 export function settleStaleKeywordBill(db: AppDb, billId: string) {
+  const keep = sql`(${engagementCondition()} OR ${isNotNull(bills.priority)})`
   return db.update(bills)
-    .set({ matchType: sql`CASE WHEN ${engagementCondition()} OR ${isNotNull(bills.priority)} THEN 'manual' ELSE NULL END` })
+    .set({
+      matchType: sql`CASE WHEN ${keep} THEN 'manual' ELSE NULL END`,
+      // A bill going back to monitored only loses its analysis, in the same statement, unless it is
+      // still grouped with a tracked bill: it is a pulled companion then, which holds one.
+      ...clearedAnalysis(sql`(${keep} OR ${hasTrackedGroupMate()})`),
+    })
     .where(and(eq(bills.id, billId), eq(bills.matchType, 'keyword')))
     .returning({ id: bills.id, matchType: bills.matchType })
 }

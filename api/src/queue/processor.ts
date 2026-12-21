@@ -26,6 +26,7 @@ import type { AppDb, Env, TenantQueueMessage } from '../types'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { errorText } from '../../../shared/errorText'
 import { settleStaleKeywordBill, tellCentralMatchTypes } from '../lib/staleKeywordMatch'
+import { groupsOf, hasTrackedGroupMate, settleUntrackedCompanions } from '../lib/untrackedAnalysis'
 
 class AiShedError extends Error {
   constructor(
@@ -325,7 +326,7 @@ export async function processCentralNotification(
   // After every path above, including the ones that skip an unchanged bill:
   // a bill's identical companions can change without its provider data
   // changing (a vocabulary edit), and this is cheap when nothing did.
-  await syncIdenticalCompanions(db, msg.billId, centralBill.relatedBills)
+  await syncIdenticalCompanions(db, msg.billId, centralBill.relatedBills, { env })
   if (msg.stubOnly || msg.metadataOnly) await syncGroupedBillTexts(db, msg.billId, centralBill, fetchedAt)
   await pullCompanions(env, db, msg)
 }
@@ -344,8 +345,8 @@ function storedIsNewer(incoming: SQL | string): SQL<number> {
 /**
  * A bill held as a keyword match that central has stopped matching: the admin keyword resync's rule
  * (lib/staleKeywordMatch.ts). With no engagement and no priority it goes to null (monitored only);
- * with either it becomes 'manual', and central is told so it keeps the bill. Its analysis is left as
- * it is: AI never re-runs for a bill with no match type, and a manual bill keeps the one it had.
+ * with either it becomes 'manual', and central is told so it keeps the bill. A bill that goes to null
+ * loses its analysis (AI never re-runs for a bill with no match type), and a manual bill keeps the one it had.
  * Returns the match type now stored.
  */
 async function settleStaleKeywordMatch(
@@ -361,9 +362,14 @@ async function settleStaleKeywordMatch(
   }
   // Central is told only of a protect; its own decision already says null. A failure is logged,
   // not thrown: it must not fail the delivery, which would retry the whole bill.
-  if (settled.matchType === 'manual') {
-    await tellCentralMatchTypes(env, [{ externalId: legacyHandle(bill.externalId), matchType: 'manual' }], 'processor')
+  const manual = settled.matchType === 'manual' ? [{ externalId: legacyHandle(bill.externalId), matchType: 'manual' as const }] : []
+  // A pulled companion left with no tracked bill in its group is settled by the same rule.
+  if (settled.matchType === null) {
+    for (const r of await settleUntrackedCompanions(db, groupsOf([bill.id]))) {
+      if (r.matchType === 'manual' && r.externalId) manual.push({ externalId: legacyHandle(r.externalId), matchType: 'manual' })
+    }
   }
+  if (manual.length > 0) await tellCentralMatchTypes(env, manual, 'processor')
   return settled.matchType
 }
 
@@ -405,6 +411,14 @@ async function applyCentralBill(
   // central's decision, not a change in the bill.
   if (existing && msg.matchType === null && !msg.groupAnalysis && existing.matchType === 'keyword') {
     existing.matchType = await settleStaleKeywordMatch(env, db, { id: existing.id, externalId: msg.billId })
+  }
+
+  // A group analysis is for a pulled companion, which is analyzed only while its group has a tracked bill
+  // (#1296). One claimed before a split left it none arrives for a bill already cleared: release the claim
+  // and run nothing. The write below holds the same condition, for a split during the model call.
+  if (existing && msg.groupAnalysis && existing.matchType === null && !await inTrackedGroup(db, existing.id)) {
+    await db.update(bills).set({ aiAttemptedAt: null }).where(eq(bills.id, existing.id))
+    return
   }
 
   // A bill stored as manual is tracked whatever central says of its keywords, so a delivery that
@@ -1027,7 +1041,7 @@ async function applyCentralBill(
   // and the companion and title-key syncs in processCentralNotification) runs on the skip path too, so a
   // redelivery after the commit still does it.
   const isNew = !existing
-  const { id: billInternalId, statement: billStatement } = await billWrite(db, msg.billId, upsertData, existing?.id)
+  const { id: billInternalId, statement: billStatement } = await billWrite(db, msg.billId, upsertData, existing?.id, !!msg.groupAnalysis && existing?.matchType === null)
 
   // Feed events: the change records central detected, for the bills and through the gate billUpdateChanges
   // decides (a #945 pulled companion's included, less a stub's movement). A recordStaleDelivery uses the same.
@@ -1498,10 +1512,11 @@ async function billWrite(
   externalId: string,
   data: Record<string, unknown>,
   existingId: string | undefined,
+  needsTrackedGroup = false,
 ): Promise<{ id: string; statement: BatchItem<'sqlite'> }> {
   data = await storedSpelling(db, externalId, data)
   const now = nowDb()
-  if (existingId !== undefined) return { id: existingId, statement: billUpsert(db, existingId, data, now) }
+  if (existingId !== undefined) return { id: existingId, statement: billUpsert(db, existingId, data, now, needsTrackedGroup) }
   const id = crypto.randomUUID()
   return { id, statement: db.insert(bills).values({ id, ...data as any, ...insertedViewNewAt(data, now), createdAt: now, updatedAt: now }) }
 }
@@ -1530,7 +1545,7 @@ async function storedSpelling(
 }
 
 /** Insert the bill under `id`, or update the row its handle names. */
-function billUpsert(db: AppDb, id: string, data: Record<string, unknown>, now: string) {
+function billUpsert(db: AppDb, id: string, data: Record<string, unknown>, now: string, needsTrackedGroup = false) {
   // Exclude externalId from the update set (it's the conflict target) and handle matchType separately
   // to preserve matchType='manual' for manually-added bills.
   // The view stamp is set once (#1222): an update writes one only when the delivery brings one, and keeps any already there.
@@ -1539,6 +1554,8 @@ function billUpsert(db: AppDb, id: string, data: Record<string, unknown>, now: s
     .values({ id, ...data as any, ...insertedViewNewAt(data, now), createdAt: now, updatedAt: now })
     .onConflictDoUpdate({
       target: bills.externalId,
+      // A group analysis lands only while the bill's group still has a tracked bill (#1296): a split during the model call clears it.
+      ...(needsTrackedGroup ? { setWhere: hasTrackedGroupMate() } : {}),
       set: {
         ...updateFields,
         ...(data.viewNewAt !== undefined ? { viewNewAt: sql`COALESCE(${bills.viewNewAt}, excluded.view_new_at)` } : {}),

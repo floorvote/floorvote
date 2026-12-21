@@ -27,8 +27,8 @@ export const MAX_COMPANION_ANALYSES_PER_DELIVERY = 10
  * didn't match the instance's keywords, so every bill in a group has its own
  * summary and text. It is pulled in by group membership and nothing else: its
  * `match_type` stays null, so it is never tracked, never a new match, and
- * after a split it is an analyzed bill that doesn't match, as a bill the
- * keywords later dropped is.
+ * after a split that leaves it no tracked bill it is settled as a bill the
+ * keywords later drop is: cleared, or manual when engaged (settleUntrackedCompanions).
  *
  * Nothing here stores anything. A bill is waiting when it is unanalyzed, has
  * no match type and no permanent skip, and its group has a tracked bill, so

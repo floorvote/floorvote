@@ -55,8 +55,8 @@ const SAFE_USER_COLUMNS = ['id', 'email', 'name', 'role', 'title', 'invitedBy', 
 // multi-state tenant this is ~97% of rows). The export only includes
 // "meaningful" bills: anything the tenant tracks, has analyzed, has prioritized,
 // or has engaged with. (match_type alone is insufficient — a bill can be
-// demoted to a null match_type by a keyword resync yet keep its AI summary or
-// engagement.) Applied to the `bills` and `billTexts` dumps and the /rich path.
+// demoted to a null match_type by a keyword resync yet keep its
+// engagement or an analysis from before it was cleared.) Applied to the `bills` and `billTexts` dumps and the /rich path.
 const MEANINGFUL_BILLS = sql`(
   ${bills.matchType} IS NOT NULL
   OR ${bills.aiProcessedAt} IS NOT NULL
