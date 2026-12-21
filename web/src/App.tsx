@@ -115,7 +115,7 @@ function AppLayout() {
   const sidebarRef = useRef<HTMLElement>(null)
   const mainRef = useRef<HTMLElement>(null)
   // Covers everything above the inner flex row (skip-link, nav progress bar,
-  // mobile hamburger, demo banner) — see the wrapping div below.
+  // mobile top bar, demo banner) — see the wrapping div below.
   const topRef = useRef<HTMLDivElement>(null)
   useNavPendingCursor()
   // Bill routes carry `handle.billListPane`. On a wide viewport they get the
@@ -163,14 +163,14 @@ function AppLayout() {
                   {/* MobileTopBar lives in the column flow (hidden on desktop via
                       `.mobile-topbar { display:none }`) so it sits above the demo
                       banner rather than overlaying it as a fixed/absolute element. */}
-                  <MobileTopBar onHamburgerClick={() => setSidebarOpen(true)} />
+                  <MobileTopBar />
                   <DemoBanner />
                 </div>
                 <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
                   {sidebarOpen && (
                     <div className="sidebar-overlay" role="presentation" onClick={() => setSidebarOpen(false)} />
                   )}
-                  <Sidebar containerRef={sidebarRef} isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+                  <Sidebar containerRef={sidebarRef} isOpen={sidebarOpen} onOpen={() => setSidebarOpen(true)} onClose={() => setSidebarOpen(false)} />
                   {onBillRoute && wide && <BillListPane />}
                   {/* overflowX: 'hidden' — the scroll container is never meant to
                       pan horizontally. Decorative full-bleed elements (e.g. the

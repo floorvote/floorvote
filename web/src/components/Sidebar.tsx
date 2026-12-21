@@ -55,7 +55,19 @@ const DEFAULT_WIDTH = 230
 const MIN_WIDTH = 230
 const MAX_WIDTH = 400
 
-export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
+/** The `<aside>`'s id, named by the mobile drawer tab's aria-controls. */
+const SIDEBAR_ID = 'app-sidebar'
+
+/** Stroke icon for the drawer tab's open state. */
+function CloseIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  )
+}
+
+export function Sidebar({ isOpen, onClose, onOpen, containerRef }: SidebarProps) {
   const { user, clearUser } = useAuth()
   const { demoMode } = useDemo()
   const { hasUnread, visitHadUnread } = useFeedUnread()
@@ -319,9 +331,19 @@ export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
   }
 
   return (
+    // The drawer wrapper holds the <aside> and its edge tab. On desktop it is
+    // display: contents (no box, tab hidden), so the <aside> stays a flex item
+    // of the app row. On mobile it is the fixed, sliding drawer: the <aside>
+    // scrolls inside it (overflow-y: auto, which would clip the tab), and the
+    // tab hangs off the wrapper's right edge. The focus trap's containerRef is
+    // the wrapper, so the tab, now the drawer's only close button, is in the trap.
+    <div
+      ref={containerRef as React.RefObject<HTMLDivElement | null> | undefined}
+      className={`sidebar-drawer${isOpen ? ' drawer-open' : ''}`}
+    >
     <aside
-      ref={containerRef}
-      className={`sidebar${isOpen ? ' drawer-open' : ''}`}
+      id={SIDEBAR_ID}
+      className="sidebar"
       style={{
         position: 'relative',
         width: sidebarWidth,
@@ -368,7 +390,10 @@ export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
 
       {/* Pinned top: brand + nav (does not scroll) */}
       <div style={{ flexShrink: 0 }}>
-      <div className="sidebar-brand" style={{ background: color.brandNavy, padding: '16px 20px' }}>
+      {/* marginRight -1 + position: relative paint the strip over the aside's
+          1px light right border, which otherwise runs down beside the navy as
+          a pale seam (and, on mobile, between the strip and the edge tab). */}
+      <div className="sidebar-brand" style={{ position: 'relative', marginRight: -1, background: color.brandNavy, padding: '16px 20px' }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
             {/* The lockup navigates home, per the near-universal convention. onClose
@@ -416,22 +441,6 @@ export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
-            </button>
-            <button
-              className="sidebar-close-btn"
-              onClick={onClose}
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                color: 'rgba(255,255,255,0.7)',
-                fontSize: fontSize.xxl,
-                lineHeight: 1,
-                padding: 0,
-              }}
-              aria-label="Close menu"
-            >
-              ×
             </button>
           </div>
         </div>
@@ -1009,5 +1018,26 @@ export function Sidebar({ isOpen, onClose, containerRef }: SidebarProps) {
       {/* Operator branding + data attribution (pinned) */}
       <OperatorBranding />
     </aside>
+    {/* Mobile only (display: none on desktop, in mobile.css). Closed, the
+        drawer is off-screen and this tab sits over the top bar's left slot as
+        the hamburger; open, it slides out on the drawer's edge as the close
+        button, well clear of the notifications bell. */}
+    <button
+      type="button"
+      className="sidebar-drawer-tab"
+      onClick={isOpen ? onClose : onOpen}
+      aria-label={isOpen ? 'Close menu' : 'Open menu'}
+      aria-expanded={isOpen}
+      aria-controls={SIDEBAR_ID}
+    >
+      {isOpen ? <CloseIcon /> : (
+        <>
+          <span className="sidebar-drawer-tab-bar" />
+          <span className="sidebar-drawer-tab-bar" />
+          <span className="sidebar-drawer-tab-bar" />
+        </>
+      )}
+    </button>
+    </div>
   )
 }

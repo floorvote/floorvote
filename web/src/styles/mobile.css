@@ -102,7 +102,7 @@
   .analyzing-box__stripes--animated { animation: none; }
   .ai-progress-label__icon { animation: none; }
   .nav-progress { transition: none; }
-  .sidebar { transition: none; }
+  .sidebar-drawer { transition: none; }
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; }
 }
 
@@ -263,8 +263,12 @@ body.nav-pending * { cursor: wait !important; }
   display: contents;
 }
 
-/* Sidebar close button: hidden on desktop */
-.sidebar-close-btn {
+/* Sidebar drawer wrapper: no box on desktop, so the <aside> stays a flex item
+   of the app row; its edge tab is mobile-only. */
+.sidebar-drawer {
+  display: contents;
+}
+.sidebar-drawer-tab {
   display: none;
 }
 
@@ -530,23 +534,69 @@ body.nav-pending * { cursor: wait !important; }
     width: 100%;
   }
 
-  /* Sidebar becomes a fixed off-screen drawer */
-  .sidebar {
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    bottom: 0 !important;
-    width: 280px !important;
+  /* The drawer wrapper becomes a fixed off-screen drawer. It does not clip,
+     so the edge tab can hang off its right edge. */
+  .sidebar-drawer {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 280px;
     z-index: 200;
     transform: translateX(-100%);
     transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    overflow-y: auto;
-    height: 100vh !important;
-    height: 100dvh !important;
+    height: 100vh;
+    height: 100dvh;
   }
 
-  .sidebar.drawer-open {
+  .sidebar-drawer.drawer-open {
     transform: translateX(0);
+  }
+
+  /* The <aside> fills the drawer and scrolls inside it. No right border: the
+     drawer's shadow over the dim overlay marks its edge. */
+  .sidebar {
+    width: 280px !important;
+    height: 100% !important;
+    overflow-y: auto;
+    border-right: none !important;
+  }
+
+  /* The drawer's open/close tab. Closed, the drawer's right edge is the
+     viewport's left edge, so the tab sits over the top bar's left slot
+     (.mobile-topbar-tab-slot), navy on navy, as the hamburger. Open, it rides
+     out on the drawer's edge beside the brand strip as the close button. */
+  .sidebar-drawer-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    position: absolute;
+    top: 0;
+    left: 100%;
+    width: 56px;
+    height: 48px;
+    padding: 0 0 0 10px;
+    border: none;
+    border-radius: 0 12px 12px 0;
+    background: var(--fv-brand-navy);
+    color: var(--fv-text-on-brand);
+    cursor: pointer;
+    --fv-focus-ring: var(--fv-text-on-brand);
+  }
+
+  .sidebar-drawer.drawer-open .sidebar-drawer-tab {
+    box-shadow: 3px 2px 8px rgba(0, 0, 0, 0.25);
+  }
+
+  .sidebar-drawer-tab-bar {
+    display: block;
+    width: 22px;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
   }
 
   /* Dim overlay behind open drawer */
@@ -556,11 +606,6 @@ body.nav-pending * { cursor: wait !important; }
     inset: 0;
     background: rgba(0, 0, 0, 0.4);
     z-index: 150;
-  }
-
-  /* Sidebar close button visible on mobile */
-  .sidebar-close-btn {
-    display: block !important;
   }
 
   /* Bill list: hide desktop-only columns */

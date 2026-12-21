@@ -7,18 +7,23 @@ import { useEffect } from 'react'
 // the old per-route layout remounts it when crossing the admin boundary.
 const hoisted = vi.hoisted(() => ({ sidebarMounts: 0 }))
 
+// The mobile drawer's open/close control is the edge tab the Sidebar renders,
+// so the mock renders a real toggle (rather than nothing) and the drawer tests
+// below can open and close the drawer the same way a user would.
 vi.mock('./components/Sidebar', () => ({
-  Sidebar: function MockSidebar({ containerRef }: { containerRef: { current: HTMLElement | null } }) {
+  Sidebar: function MockSidebar({ containerRef, isOpen, onOpen, onClose }: {
+    containerRef: { current: HTMLElement | null }; isOpen: boolean; onOpen: () => void; onClose: () => void
+  }) {
     useEffect(() => { hoisted.sidebarMounts += 1 }, [])
-    return <nav data-testid="sidebar" ref={containerRef} />
+    return (
+      <nav data-testid="sidebar" ref={containerRef}>
+        <button aria-label={isOpen ? 'Close menu' : 'Open menu'} onClick={isOpen ? onClose : onOpen}>tab</button>
+      </nav>
+    )
   },
 }))
-// Renders a real hamburger button (rather than null) so the drawer-focus-trap
-// tests below can open the mobile drawer the same way a user would.
 vi.mock('./components/MobileTopBar', () => ({
-  MobileTopBar: ({ onHamburgerClick }: { onHamburgerClick: () => void }) => (
-    <button aria-label="Open menu" onClick={onHamburgerClick}>menu</button>
-  ),
+  MobileTopBar: () => <div data-testid="mobile-topbar" />,
 }))
 
 // Light page stubs so the test exercises routing, not page internals.
@@ -133,5 +138,22 @@ describe('AppLayout mobile drawer focus trap', () => {
     expect(sidebar.hasAttribute('aria-hidden')).toBe(false)
     expect(document.querySelector('.sidebar-overlay')).not.toBeNull()
     expect(document.querySelector('.sidebar-overlay')?.hasAttribute('inert')).toBe(false)
+  })
+})
+
+describe('AppLayout mobile drawer edge tab', () => {
+  it('opens the drawer from the Sidebar\'s tab and closes it from the same tab', async () => {
+    const router = createMemoryRouter(routes, { initialEntries: ['/bills'] })
+    render(<AuthProvider><RouterProvider router={router} /></AuthProvider>)
+    await screen.findByText('bills page')
+    const main = document.getElementById('main-content') as HTMLElement
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    expect(document.querySelector('.sidebar-overlay')).not.toBeNull()
+    expect(main.hasAttribute('inert')).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close menu' }))
+    expect(document.querySelector('.sidebar-overlay')).toBeNull()
+    expect(main.hasAttribute('inert')).toBe(false)
   })
 })

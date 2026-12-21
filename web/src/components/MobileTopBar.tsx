@@ -1,34 +1,15 @@
 import { Link } from 'react-router-dom'
-import { color, fontSize, radius } from '../styles/tokens'
+import { fontSize } from '../styles/tokens'
 import { PRODUCT_NAME } from '../../../shared/brand'
 import { Wordmark } from './Wordmark'
 
-interface MobileTopBarProps {
-  onHamburgerClick: () => void
-}
-
-export function MobileTopBar({ onHamburgerClick }: MobileTopBarProps) {
+export function MobileTopBar() {
   return (
     <div className="mobile-topbar">
-      <button
-        onClick={onHamburgerClick}
-        style={{
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-          color: color.textOnBrand,
-          padding: '4px 6px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 5,
-          flexShrink: 0,
-        }}
-        aria-label="Open menu"
-      >
-        <span style={{ display: 'block', width: 22, height: 2, background: color.textOnBrand, borderRadius: radius.xs }} />
-        <span style={{ display: 'block', width: 22, height: 2, background: color.textOnBrand, borderRadius: radius.xs }} />
-        <span style={{ display: 'block', width: 22, height: 2, background: color.textOnBrand, borderRadius: radius.xs }} />
-      </button>
+      {/* The menu toggle is the Sidebar's drawer tab (see .sidebar-drawer-tab),
+          which sits over this slot while the drawer is closed. The slot keeps
+          the lockup where it was when the hamburger lived here. */}
+      <span className="mobile-topbar-tab-slot" aria-hidden="true" style={{ width: 34, flexShrink: 0 }} />
       {/* xxl, not base: at 14px the lockup read as subordinate to the 22px-wide
           hamburger beside it. The whole lockup scales from `size` (mark height and
           mark→name gap are em-based), and the bar is 48px tall, so there's headroom.
