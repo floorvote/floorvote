@@ -7,6 +7,38 @@ description: "Day-to-day operation of a running FloorVote deployment: adding sta
 
 Once your central service and at least one team are running, this page covers day-to-day operations: growing your deployment, keeping it up to date, and tuning team instances. For optional add-ons like the superadmin dashboard or GitHub Actions deploys, see [Optional features](/setup/optional).
 
+## Legal documents
+
+Each instance stores its own Markdown in D1. The login page links only to documents you explicitly publish as public. Signed-in members can read both documents before accepting them and from the sidebar afterward. Demos show neither. If you don't supply documents, leave `LEGAL_TERMS_UPDATED` unset.
+
+### Upgrade an existing instance
+
+Work from `api/`. Check the account, environment, database and files for **one instance at a time**. Back up the database and keep the exact documents from the deployed build. Leave the existing `LEGAL_TERMS_UPDATED` unchanged, including an empty or unset value. Using today's date would prompt members again.
+
+1. Check pending migrations and apply them through migration 0137 before switching Workers. Review other pending migrations for any separate rollout requirements.
+2. Publish the two files in order, Terms first. The example uses the old file locations. The command reads the chosen environment's date and D1 binding from `wrangler.toml`. It prints hashes and visibility flags after checking the saved publication.
+3. Compare the hashes with the approved files after converting CRLF and CR line endings to LF. Run the deployment check, then deploy. Automated deployments need the same initial publication. The deploy script stops before changing an armed instance if the pair for its date is missing.
+
+```sh
+npx wrangler d1 migrations list DB --env example --remote
+npx wrangler d1 migrations apply DB --env example --remote
+node legal.mjs publish example --remote "members=../docs/legal/TERMS OF USE.md" "members=../docs/legal/PRIVACY POLICY.md"
+node legal.mjs check example --remote
+npm run deploy:tenant -- example
+```
+
+Use `--local` instead of `--remote` for local migration and publication tests. Skip the deployment step locally. A plain path defaults to members only. To retain signed-out access to either document, use `public=path.md` for that file on **every** publication. With acceptance disabled, use `off` in either position to omit that document. If a checkout still contains legacy files, explicitly publish `off off` for an instance that should use neither.
+
+Verify both URLs signed out and signed in. Check that a member who already accepted continues straight into the app and that someone who still needs to accept can open both links. A tab left open across the upgrade may need a reload. Previously distributed JavaScript can still contain old text. Switching to members-only delivery cannot recall copies.
+
+### Publish edits
+
+For a correction, keep the same date and run the publish command with both files. The pair takes effect together without rebuilding the app. Each publication selects two SHA-256 hashes and records its publication time. An identical revision reuses the stored text. Earlier acceptance rows retain their dates and timestamps with unknown hashes. New acceptances record the pair presented. A stale form asks the member to review again.
+
+For a material change, set a **later** `LEGAL_TERMS_UPDATED` in the local environment configuration, publish both files under that date, then deploy the configuration. The running Worker continues to serve the pair for its own date until the switch. The date identifies a version and takes effect on deployment, even if it is in the future. Use a distinct date for each required acceptance. Clearing the setting selects the separate set of documents published with acceptance disabled.
+
+To correct a mistaken publication, republish the approved files with the intended visibility for that date. Retain the history. Before rolling back a Worker, check which date and visibility it will serve. A build from before this upgrade may expose bundled documents again.
+
 ## Choosing the first year of bill coverage
 
 By default an instance can receive bills from every session central syncs for its states. To start with a particular cycle, set a fixed first year on that instance in central's D1 database. For example, 2027 includes a 2026–27 session and all later sessions. It skips a session ending in 2026 even if that session is still marked active. Central uses the session end year recorded by the provider. A bill filed in 2026 can therefore qualify.

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { apiFetch } from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { useDemo } from '../context/DemoContext'
-import { legalDocsVisible } from '../lib/legalVisibility'
+import { useLegalDocuments } from '../lib/legalVisibility'
 import { Wordmark } from './Wordmark'
 import { PRODUCT_NAME } from '../../../shared/brand'
 import { color, fontSize, fontWeight, radius, shadow } from '../styles/tokens'
@@ -17,7 +17,7 @@ import { color, fontSize, fontWeight, radius, shadow } from '../styles/tokens'
  * wordmark-over-a-card furniture rather than looking like something broke.
  *
  * It cannot be a modal over the live app, tempting as that is. requireAuth
- * refuses every route but POST /auth/accept-terms while acceptance is
+ * allows reading and accepting the documents while acceptance is
  * outstanding, so the "app" behind such a modal would be an empty sidebar and a
  * failed bill list -- and each failed call would re-fire the terms-not-accepted
  * event. Showing the product's own chrome instead is the honest version of the
@@ -39,7 +39,9 @@ export function AcceptTerms({ onAccepted }: {
 } = {}) {
   const { user, setTermsAccepted, clearUser } = useAuth()
   const { demoMode } = useDemo()
-  const { showTerms, showPrivacy } = legalDocsVisible(!!demoMode)
+  const { publication, showTerms, showPrivacy } = useLegalDocuments(!!demoMode)
+  const ready = !!(showTerms && showPrivacy && publication?.termsUpdated)
+  const [failed, setFailed] = useState(false)
   const navigate = useNavigate()
   const [checked, setChecked] = useState(false)
   const [blocked, setBlocked] = useState(false)
@@ -51,10 +53,10 @@ export function AcceptTerms({ onAccepted }: {
   // links underneath -- three sightings of "Terms of Use and Privacy Policy" on
   // one short screen read as boilerplate rather than as something to read.
   const terms = showTerms
-    ? <Link to="/terms" target="_blank" rel="noopener noreferrer" style={linkStyle}>Terms of Use</Link>
+    ? <Link to={`/terms?revision=${publication?.termsHash}`} target="_blank" rel="noopener noreferrer" style={linkStyle}>Terms of Use</Link>
     : <>Terms of Use</>
   const privacy = showPrivacy
-    ? <Link to="/privacy" target="_blank" rel="noopener noreferrer" style={linkStyle}>Privacy Policy</Link>
+    ? <Link to={`/privacy?revision=${publication?.privacyHash}`} target="_blank" rel="noopener noreferrer" style={linkStyle}>Privacy Policy</Link>
     : <>Privacy Policy</>
   const both: ReactNode = <>{terms} and {privacy}</>
 
@@ -81,9 +83,12 @@ export function AcceptTerms({ onAccepted }: {
     if (!checked) { setBlocked(true); return }
     setBusy(true)
     try {
-      await apiFetch('/auth/accept-terms', { method: 'POST' })
+      await apiFetch('/auth/accept-terms', { method: 'POST', body: JSON.stringify(publication) })
       setTermsAccepted()
       onAccepted?.()
+    } catch {
+      setFailed(true)
+      setChecked(false)
     } finally {
       setBusy(false)
     }
@@ -110,6 +115,7 @@ export function AcceptTerms({ onAccepted }: {
         <label style={styles.checkRow}>
           <input
             type="checkbox"
+            disabled={!ready || failed || busy}
             checked={checked}
             onChange={(e) => { setChecked(e.target.checked); if (e.target.checked) setBlocked(false) }}
             style={{ marginTop: 2, cursor: 'pointer' }}
@@ -117,12 +123,17 @@ export function AcceptTerms({ onAccepted }: {
           <span>I have read and agree to the {both}.</span>
         </label>
 
+        {(failed || (publication !== undefined && !ready)) && (
+          <p role="alert" style={styles.error}>
+            We couldn’t confirm the current documents. <button type="button" style={styles.signOut} onClick={() => window.location.reload()}>Reload to review them.</button>
+          </p>
+        )}
         {blocked && (
           <p role="alert" style={styles.error}>Please confirm you agree to continue.</p>
         )}
 
         <div style={styles.actions}>
-          <button type="button" onClick={handleContinue} disabled={busy} style={{ ...styles.button, cursor: busy ? 'wait' : 'pointer' }}>
+          <button type="button" onClick={handleContinue} disabled={busy || !ready || failed} style={{ ...styles.button, cursor: busy ? 'wait' : 'pointer' }}>
             Continue
           </button>
           <button type="button" onClick={handleSignOut} style={styles.signOut}>Sign out</button>

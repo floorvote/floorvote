@@ -128,9 +128,8 @@ SUPERADMIN_JWT_PUBLIC_KEY = "{...ES256 public JWK JSON...}"
 # hand. Do NOT derive it from their "Last updated" line -- that moves for typo
 # fixes, and every move re-prompts your entire membership.
 #
-# Requires both docs/legal/TERMS OF USE.md and docs/legal/PRIVACY POLICY.md to be
-# installed: the interstitial links to /terms and /privacy, which render from
-# them. api/deploy.sh refuses to deploy an armed env without both.
+# Publish both documents to this instance's D1 before arming the gate.
+# See the Legal documents section of setup/operating.
 #
 # Never arm a DEMO_MODE tenant -- demo visitors share one account, so there is no
 # one to bind and nothing to record.

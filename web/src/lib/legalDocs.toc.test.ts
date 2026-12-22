@@ -1,6 +1,11 @@
-import { describe, it, expect } from 'vitest'
-import { legalDocs } from './legalDocs'
 import { headingSlug } from './legalMarkdown'
+import { describe, it, expect } from 'vitest'
+import { existsSync, readFileSync } from 'node:fs'
+
+function localDraft(name: string) {
+  const path = '../docs/legal/' + name + '.md'
+  return existsSync(path) ? readFileSync(path, 'utf8') : null
+}
 
 /**
  * Each legal document carries its own TABLE OF CONTENTS. Word's hand-maintained
@@ -30,8 +35,8 @@ function tocEntries(md: string) {
 }
 
 describe.each([
-  ['terms', legalDocs.terms],
-  ['privacy', legalDocs.privacy],
+  ['terms', localDraft('TERMS OF USE')],
+  ['privacy', localDraft('PRIVACY POLICY')],
 ])('%s table of contents', (_name, md) => {
   it('lists every section heading, in order, with resolvable anchors', () => {
     if (md === null) return // absent in CI; nothing to check

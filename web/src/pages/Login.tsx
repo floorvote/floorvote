@@ -5,7 +5,7 @@ import { Wordmark as BrandWordmark } from '../components/Wordmark'
 import { Turnstile } from '../components/Turnstile'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { color, radius, fontSize, fontWeight, shadow } from '../styles/tokens'
-import { legalDocsVisible } from '../lib/legalVisibility'
+import { useLegalDocuments } from '../lib/legalVisibility'
 import { useAuth } from '../hooks/useAuth'
 
 const AUTH_ERRORS: Record<string, string> = {
@@ -206,7 +206,7 @@ function Wordmark() {
 // Opened alongside, not navigated to: sending someone to the Terms mid-login
 // would discard the email they had typed and the pending code.
 function LegalLinks({ demoMode }: { demoMode: boolean }) {
-  const { showTerms, showPrivacy } = legalDocsVisible(demoMode)
+  const { showTerms, showPrivacy } = useLegalDocuments(demoMode, 'public')
   if (!showTerms && !showPrivacy) return null
   return (
     <div style={{ marginTop: 20, fontSize: fontSize.sm, color: color.textMuted }}>

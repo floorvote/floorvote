@@ -32,7 +32,6 @@ import { ConfigProvider, ConfigContext } from './context/ConfigContext'
 import { NavProgressBar } from './components/NavProgressBar'
 import { useNavPendingCursor } from './hooks/useNavPendingCursor'
 import { UnsavedTextProvider } from './lib/unsavedText'
-import { legalDocs, hasTerms, hasPrivacy } from './lib/legalDocs'
 import { useFocusTrap } from './lib/useFocusTrap'
 import { demoDateOf } from './lib/demoDate'
 import { demoBootstrap } from './lib/demoBootstrap'
@@ -249,16 +248,12 @@ export const routes = createRoutesFromElements(
     <Route path="/mute-bill" element={<MuteBillLink />} />
     <Route path="/auth/confirm-email" element={<ConfirmEmailChange />} />
     <Route path="/auth/not-me" element={<EmailChangeNotMe />} />
-    {hasTerms && (
-      <Route path="/terms" element={
-        <Suspense fallback={null}><LegalPage title="Terms of Use" content={legalDocs.terms!} /></Suspense>
-      } />
-    )}
-    {hasPrivacy && (
-      <Route path="/privacy" element={
-        <Suspense fallback={null}><LegalPage title="Privacy Policy" content={legalDocs.privacy!} /></Suspense>
-      } />
-    )}
+    <Route path="/terms" element={
+      <Suspense fallback={null}><LegalPage title="Terms of Use" document="terms" /></Suspense>
+    } />
+    <Route path="/privacy" element={
+      <Suspense fallback={null}><LegalPage title="Privacy Policy" document="privacy" /></Suspense>
+    } />
     <Route element={<RequireAuth />} errorElement={<RootErrorBoundary />}>
       <Route element={<AppLayout />}>
         <Route index element={<FeedPane />} loader={feedLoader} />

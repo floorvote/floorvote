@@ -732,7 +732,7 @@ EMAIL_FROM_BULK = "${EMAIL_FROM_BULK:-}"
 ALERT_EMAILS = "${ALERT_EMAILS:-}"
 OPERATOR_NAME = "${OPERATOR_NAME:-}"
 # Terms-acceptance gate: unset means off. Set it to the date of the last
-# material change to docs/legal/ only when hosting under your own documents,
+# material change after publishing both documents to instance D1,
 # and never on a demo tenant. See api/wrangler.example.toml.
 # LEGAL_TERMS_UPDATED = ""
 OPERATOR_URL = "${OPERATOR_URL:-}"
