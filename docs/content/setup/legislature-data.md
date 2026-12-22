@@ -17,6 +17,7 @@ This table lists every provider FloorVote has. It doesn't say which one your dep
 | GovInfo Bill Status | [`govinfo`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/govinfo) | United States (Congress) (US) | Optional: [`CONGRESS_API_KEY`](https://api.congress.gov/sign-up/) adds committee hearings and markups | [@wtadler](https://github.com/wtadler) |
 | DC Council | [`lims`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lims) | District of Columbia (DC) | [`LIMS_API_KEY`](https://lims.dccouncil.gov/api/help/index.html) | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Maryland General Assembly | [`mga`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mga) | Maryland (MD) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
+| Pennsylvania General Assembly | [`palegis`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/palegis) | Pennsylvania (PA) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Virginia General Assembly | [`lis`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lis) | Virginia (VA) | Optional: [`LIS_API_KEY`](https://lis.virginia.gov/developers) adds bill text and current bill history (non-commercial use only) | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 
 \* For bills that don't match any team's keywords and that no admin has picked to analyze, LegiScan keeps only the title, status, and latest action. Other providers keep every bill's history, sponsors, votes, and text.
@@ -45,7 +46,7 @@ curl -X POST "$CENTRAL/api/admin/state-providers/VA" \
 The state syncs from its new provider at the next pass. The dashboard's States page shows it as "Claimed". If instances already track bills from the state, central refuses and names them.
 
 > [!TIP]
-> **Bind the provider's ingest queue first** (`MGA_INGESTOR_QUEUE`, `LIS_INGESTOR_QUEUE`, `LIMS_INGESTOR_QUEUE`, or `GOVINFO_INGESTOR_QUEUE`). Create the queue (`wrangler queues create central-govinfo-ingestor`, for example), uncomment its producer and consumer in `central/wrangler.toml` as in `wrangler.example.toml`, and deploy central. Without it the provider still works, but its bills share a queue with every other state's and arrive more slowly.
+> **Bind the provider's ingest queue first** (`MGA_INGESTOR_QUEUE`, `LIS_INGESTOR_QUEUE`, `LIMS_INGESTOR_QUEUE`, `PALEGIS_INGESTOR_QUEUE`, or `GOVINFO_INGESTOR_QUEUE`). Create the queue (`wrangler queues create central-govinfo-ingestor`, for example), uncomment its producer and consumer in `central/wrangler.toml` as in `wrangler.example.toml`, and deploy central. Without it the provider still works, but its bills share a queue with every other state's and arrive more slowly.
 
 ## Congress
 
@@ -54,6 +55,14 @@ GovInfo's Bill Status data comes from the Government Publishing Office and the L
 - **Bills and votes need no key.** Committee hearings and markups need the optional `CONGRESS_API_KEY`. Without it, Congress's calendars stay empty.
 - **Bill text** is formatted from the XML GovInfo publishes beside each PDF. When the XML can't be used, as for public laws, central stores the PDF instead.
 - **Instances credit "Congress.gov"** for Congress in the footer's "Data:" line, in place of LegiScan.
+
+## Pennsylvania
+
+Bills, votes, amendments, and fiscal notes come from the General Assembly's [bill history export](https://www.palegis.us/data), which is rebuilt every hour and needs no key.
+
+- **Votes are totals only.** The export doesn't say how each member voted.
+- **Hearings aren't included,** so Pennsylvania bills have no calendar entries.
+- **Sponsors are listed by surname,** as the General Assembly lists them, with an initial where two members share one.
 
 ## Virginia
 

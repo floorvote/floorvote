@@ -1,5 +1,4 @@
-import { parseXml, XmlError, type XmlNode } from './xml'
-import { anyMarkPattern, markSelector, renderMark, type MarkName } from '../sdk'
+import { anyMarkPattern, markSelector, parseXml, renderMark, XmlError, type MarkName, type XmlNode } from '../sdk'
 
 /**
  * Renders a GovInfo text version, which GovInfo publishes as XML in Congress's

@@ -1,4 +1,4 @@
-import type { XmlNode } from './xml'
+import type { XmlNode } from '../sdk'
 import { GOVINFO_STATUS_BASE } from './vocabulary'
 
 /**

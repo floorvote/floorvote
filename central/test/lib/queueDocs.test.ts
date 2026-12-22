@@ -15,7 +15,7 @@ describe('the queue docs', () => {
   })
 
   it('names every provider queue binding in the runbook', () => {
-    for (const binding of ['LIMS_INGESTOR_QUEUE', 'MGA_INGESTOR_QUEUE', 'LIS_INGESTOR_QUEUE', 'GOVINFO_INGESTOR_QUEUE']) expect(syncPipeline).toContain(binding)
+    for (const binding of ['LIMS_INGESTOR_QUEUE', 'MGA_INGESTOR_QUEUE', 'LIS_INGESTOR_QUEUE', 'GOVINFO_INGESTOR_QUEUE', 'PALEGIS_INGESTOR_QUEUE']) expect(syncPipeline).toContain(binding)
   })
 
   it('no longer says MGA and LIS declare no queue', () => {
@@ -25,7 +25,7 @@ describe('the queue docs', () => {
   // #1082: GovInfo has its own queue now, which the operator page's cutover
   // section tells an operator to bind first.
   it('tells an operator to bind each provider queue, GOVINFO_INGESTOR_QUEUE included, before a cutover', () => {
-    for (const binding of ['LIMS_INGESTOR_QUEUE', 'MGA_INGESTOR_QUEUE', 'LIS_INGESTOR_QUEUE', 'GOVINFO_INGESTOR_QUEUE']) expect(legislatureData).toContain(binding)
+    for (const binding of ['LIMS_INGESTOR_QUEUE', 'MGA_INGESTOR_QUEUE', 'LIS_INGESTOR_QUEUE', 'GOVINFO_INGESTOR_QUEUE', 'PALEGIS_INGESTOR_QUEUE']) expect(legislatureData).toContain(binding)
     expect(legislatureData).toMatch(/bind the provider's ingest queue first\*\* \([^)]*GOVINFO_INGESTOR_QUEUE/i)
     expect(legislatureData).not.toMatch(/GovInfo has no ingest queue of its own/)
   })

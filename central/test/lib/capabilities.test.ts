@@ -11,12 +11,13 @@ const PINNED = {
   lims: { bodyEvents: true, deadlines: true, bodyName: 'Council' },
   mga: { bodyEvents: false, deadlines: false },
   lis: { bodyEvents: false, deadlines: false },
+  palegis: { bodyEvents: false, deadlines: false },
 } as const
 
 describe('what tenants receive for a state', () => {
   const owned = (state: string, provider: string) => new Map([[state, provider]])
 
-  it.each([['DC', 'lims'], ['MD', 'mga'], ['VA', 'lis'], ['TX', 'legiscan']])('has the capabilities shape for %s on %s', (state, provider) => {
+  it.each([['DC', 'lims'], ['MD', 'mga'], ['VA', 'lis'], ['PA', 'palegis'], ['TX', 'legiscan']])('has the capabilities shape for %s on %s', (state, provider) => {
     const caps = stateCapabilities(owned(state, provider), state)
     expect(Object.keys(caps).sort()).toEqual(provider === 'lims' ? ['bodyEvents', 'bodyName', 'deadlines'] : ['bodyEvents', 'deadlines'])
     expect(caps).toEqual(PINNED[provider as keyof typeof PINNED])

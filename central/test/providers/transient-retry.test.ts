@@ -14,6 +14,7 @@ vi.mock('../../src/lib/rateLimitedFetch', () => ({
 
 import { getMgaSession } from '../../src/providers/mga/client'
 import { getBulkData } from '../../src/providers/lims/client'
+import { getPaSession } from '../../src/providers/palegis/client'
 import { getLisFile } from '../../src/providers/lis/client'
 
 beforeEach(() => { seen.length = 0 })
@@ -23,6 +24,7 @@ describe('a provider snapshot read', () => {
     ['MGA', () => getMgaSession('2026RS')],
     ['LIMS', () => getBulkData(1, 26, 'key')],
     ['LIS', () => getLisFile('20261', 'bills').catch(() => null)],
+    ['Pennsylvania', () => getPaSession('2025_0').catch(() => null)],
   ])('%s retries a transient failure once', async (_name, read) => {
     await read()
     expect(seen.length).toBeGreaterThan(0)

@@ -5,6 +5,7 @@ import { EXTRA_DISPLAYS, EXTRA_PLACEMENTS } from '../../../shared/providerExtras
 import { CALENDAR_KINDS } from '../../../shared/calendarKinds'
 import { RELATIONSHIP_KINDS } from '../../../shared/relationshipKinds'
 import { limsStatusCode } from '../../src/providers/lims/map'
+import { PA_STATUS } from '../../src/providers/palegis/map'
 import { example } from './example'
 import { LEGACY_STATUS_ORDER, LEGISCAN_CODE_WORDS } from '../../../shared/legacyStatusOrder'
 
@@ -89,6 +90,11 @@ describe('the codes each provider writes', () => {
   it('covers every code the Maryland and Virginia mappings derive', () => {
     expect(codes('mga')).toEqual([201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216])
     expect(codes('lis')).toEqual([301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312])
+  })
+
+  it('covers every code the Pennsylvania mapping derives, in the 500s', () => {
+    expect(codes('palegis')).toEqual(Object.values(PA_STATUS).sort((a, b) => a - b))
+    expect(codes('palegis')).toEqual([501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511, 512, 513, 514, 515, 516])
   })
 
   it('covers the eleven statuses the GovInfo derivation writes, in the 400s', () => {
@@ -224,6 +230,10 @@ describe('where each provider\'s extras go on the bill page', () => {
       meta: ['lawNumber', 'actNumber', 'resolutionNumber', 'requestedBy', 'lawEffective', 'withdrawnBy'],
       detail: ['commentCommittees'], flag: [], panel: [],
     })
+  })
+
+  it('declares Pennsylvania\'s act number as meta, its co-sponsorship memo\'s title as detail, and the memo\'s link in the panel', () => {
+    expect(placements('palegis')).toEqual({ meta: ['act'], detail: ['memo'], flag: [], panel: ['memoLink'] })
   })
 
   it('declares GovInfo\'s public law number and policy area as meta, and its CRS summary in the panel', () => {

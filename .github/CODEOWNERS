@@ -28,3 +28,6 @@
 # mga: Maryland General Assembly (Maryland)
 /central/src/providers/mga/                  @anotherpanacea-eng @wtadler
 /central/test/providers/mga/                 @anotherpanacea-eng @wtadler
+# palegis: Pennsylvania General Assembly (Pennsylvania)
+/central/src/providers/palegis/              @anotherpanacea-eng @wtadler
+/central/test/providers/palegis/             @anotherpanacea-eng @wtadler

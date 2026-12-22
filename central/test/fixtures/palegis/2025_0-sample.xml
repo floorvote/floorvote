@@ -1,0 +1,944 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<historyExport exportDate="December 22, 2026 1:30:18 PM EST" totalDocuments="9">
+	<session year="2025" session="0">
+		<bill id="20250HB1866" lastUpdate="June 5, 2026 12:05:00 PM EDT">
+			<sessionYear>2025</sessionYear>
+			<session>0</session>
+			<body>H</body>
+			<type description="House Bill">B</type>
+			<subType>B</subType>
+			<number>1866</number>
+			<shortTitle>An Act amending Title 18 &#x28;Crimes and Offenses&#x29; of the Pennsylvania Consolidated Statutes, in inchoate crimes, further providing for prohibited offensive weapons.</shortTitle>
+			<cosponsorshipMemo memoUrl="https://www.palegis.us/house/co-sponsorship/memo?memoID=47304&amp;document=HB1866">Ban on Machine Gun Conversion Devices</cosponsorshipMemo>
+			<sponsors>
+				<sponsor sequenceNumber="01" fillSequence="0" party="D" body="H" districtNumber="33">STEELE</sponsor>
+				<sponsor sequenceNumber="02" fillSequence="0" party="D" body="H" districtNumber="153">SANCHEZ</sponsor>
+				<sponsor sequenceNumber="03" fillSequence="0" party="D" body="H" districtNumber="129">CEPEDA-FREYTIZ</sponsor>
+				<sponsor sequenceNumber="04" fillSequence="0" party="D" body="H" districtNumber="133">McNEILL</sponsor>
+			</sponsors>
+			<printersNumberHistory>
+				<number sequence="01" billTextPdfUrl="https://www.palegis.us/legislation/bills/text/PDF/2025/0/HB1866/PN2315">2315</number>
+			</printersNumberHistory>
+			<actionHistory>
+				<action sequence="01" actionChamber="H">
+					<verb>Referred to</verb>
+					<committee>JUDICIARY</committee>
+					<date>09/17/25</date>
+					<printersNumber>2315</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Referred to JUDICIARY,  Sept. 17, 2025</fullAction>
+				</action>
+				<action sequence="02" actionChamber="H">
+					<verb>Reported as committed,</verb>
+					<committee>JUDICIARY</committee>
+					<date>09/23/25</date>
+					<printersNumber>2315</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Reported as committed, Sept. 23, 2025</fullAction>
+				</action>
+				<action sequence="03" actionChamber="H">
+					<verb>First consideration,</verb>
+					<committee></committee>
+					<date>09/23/25</date>
+					<printersNumber>2315</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>First consideration, Sept. 23, 2025</fullAction>
+				</action>
+				<action sequence="04" actionChamber="H">
+					<verb>Laid on the table,</verb>
+					<committee></committee>
+					<date>09/23/25</date>
+					<printersNumber>2315</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Laid on the table, Sept. 23, 2025</fullAction>
+				</action>
+				<action sequence="05" actionChamber="H">
+					<verb>Removed from table,</verb>
+					<committee></committee>
+					<date>09/23/25</date>
+					<printersNumber>2315</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Removed from table, Sept. 23, 2025</fullAction>
+				</action>
+				<action sequence="06" actionChamber="H">
+					<verb>Second consideration,</verb>
+					<committee></committee>
+					<date>09/30/25</date>
+					<printersNumber>2315</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Second consideration, Sept. 30, 2025</fullAction>
+				</action>
+				<action sequence="07" actionChamber="H">
+					<verb>Re-committed to</verb>
+					<committee>APPROPRIATIONS</committee>
+					<date>09/30/25</date>
+					<printersNumber>2315</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Re-committed to APPROPRIATIONS,  Sept. 30, 2025</fullAction>
+				</action>
+				<action sequence="08" actionChamber="H">
+					<verb>Re-reported as committed,</verb>
+					<committee>APPROPRIATIONS</committee>
+					<date>10/01/25</date>
+					<printersNumber>2315</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Re-reported as committed, Oct. 1, 2025</fullAction>
+				</action>
+				<action sequence="09" actionChamber="H">
+					<verb>Third consideration and defeated on final passage,</verb>
+					<committee></committee>
+					<date>10/01/25</date>
+					<printersNumber>2315</printersNumber>
+					<rollCallVote>(101-102)</rollCallVote>
+					<fullAction>Third consideration and defeated on final passage, Oct. 1, 2025 (101-102)</fullAction>
+				</action>
+				<action sequence="10" actionChamber="H">
+					<verb>Undefined Action</verb>
+					<committee></committee>
+					<date>10/01/25</date>
+					<printersNumber>2315</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Motion to reconsider final passage, Oct. 1, 2025 </fullAction>
+				</action>
+				<action sequence="11" actionChamber="H">
+					<verb>(Remarks see House Journal Page</verb>
+					<committee></committee>
+					<date>06/05/26</date>
+					<printersNumber>2315</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>(Remarks see House Journal Page 1405-1410), Oct. 1, 2025</fullAction>
+				</action>
+			</actionHistory>
+			<amendments/>
+			<supportingDocuments>
+				<pnSupportingDocuments relatedPN="2315">
+					<document documentUrl="https://www.palegis.us/WU01/LI/BI/FN/2025/0/HB1866P2315.pdf">House Fiscal Note</document>
+				</pnSupportingDocuments>
+			</supportingDocuments>
+		</bill>
+		<bill id="20250HB1957" lastUpdate="July 6, 2026 3:05:01 PM EDT">
+			<sessionYear>2025</sessionYear>
+			<session>0</session>
+			<body>H</body>
+			<type description="House Bill">B</type>
+			<subType>J</subType>
+			<number>1957</number>
+			<shortTitle>A Joint Resolution proposing an amendment to the Constitution of the Commonwealth of Pennsylvania, providing for personal reproductive liberty.</shortTitle>
+			<cosponsorshipMemo memoUrl="https://www.palegis.us/house/co-sponsorship/memo?memoID=44708&amp;document=HB1957">Reproductive Rights Amendment</cosponsorshipMemo>
+			<sponsors>
+				<sponsor sequenceNumber="01" fillSequence="0" party="D" body="H" districtNumber="155">OTTEN</sponsor>
+				<sponsor sequenceNumber="02" fillSequence="0" party="D" body="H" districtNumber="61">HANBIDGE</sponsor>
+				<sponsor sequenceNumber="03" fillSequence="0" party="D" body="H" districtNumber="165">O'MARA</sponsor>
+				<sponsor sequenceNumber="04" fillSequence="0" party="D" body="H" districtNumber="190">GREEN</sponsor>
+			</sponsors>
+			<printersNumberHistory>
+				<number sequence="01" billTextPdfUrl="https://www.palegis.us/legislation/bills/text/PDF/2025/0/HB1957/PN2711">2711</number>
+				<number sequence="02" billTextPdfUrl="https://www.palegis.us/legislation/bills/text/PDF/2025/0/HB1957/PN2468">2468</number>
+			</printersNumberHistory>
+			<actionHistory>
+				<action sequence="01" actionChamber="H">
+					<verb>Referred to</verb>
+					<committee>JUDICIARY</committee>
+					<date>10/16/25</date>
+					<printersNumber>2468</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Referred to JUDICIARY,  Oct. 16, 2025</fullAction>
+				</action>
+				<action sequence="02" actionChamber="H">
+					<verb>Reported as committed,</verb>
+					<committee>JUDICIARY</committee>
+					<date>10/27/25</date>
+					<printersNumber>2468</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Reported as committed, Oct. 27, 2025</fullAction>
+				</action>
+				<action sequence="03" actionChamber="H">
+					<verb>First consideration,</verb>
+					<committee></committee>
+					<date>10/27/25</date>
+					<printersNumber>2468</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>First consideration, Oct. 27, 2025</fullAction>
+				</action>
+				<action sequence="04" actionChamber="H">
+					<verb>Laid on the table,</verb>
+					<committee></committee>
+					<date>10/27/25</date>
+					<printersNumber>2468</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Laid on the table, Oct. 27, 2025</fullAction>
+				</action>
+				<action sequence="05" actionChamber="H">
+					<verb>Removed from table,</verb>
+					<committee></committee>
+					<date>10/27/25</date>
+					<printersNumber>2468</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Removed from table, Oct. 27, 2025</fullAction>
+				</action>
+				<action sequence="06" actionChamber="H">
+					<verb>Second consideration, with amendments,</verb>
+					<committee></committee>
+					<date>12/16/25</date>
+					<printersNumber>2711</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Second consideration, with amendments, Dec. 16, 2025</fullAction>
+				</action>
+				<action sequence="07" actionChamber="H">
+					<verb>Re-committed to</verb>
+					<committee>APPROPRIATIONS</committee>
+					<date>12/16/25</date>
+					<printersNumber>2711</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Re-committed to APPROPRIATIONS,  Dec. 16, 2025</fullAction>
+				</action>
+				<action sequence="08" actionChamber="H">
+					<verb>(Remarks see House Journal Page</verb>
+					<committee></committee>
+					<date>07/06/26</date>
+					<printersNumber>2711</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>(Remarks see House Journal Page 1634-1636), Dec. 16, 2025</fullAction>
+				</action>
+				<action sequence="09" actionChamber="H">
+					<verb>Re-reported as committed,</verb>
+					<committee>APPROPRIATIONS</committee>
+					<date>12/17/25</date>
+					<printersNumber>2711</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Re-reported as committed, Dec. 17, 2025</fullAction>
+				</action>
+				<action sequence="10" actionChamber="H">
+					<verb>Third consideration and final passage,</verb>
+					<committee></committee>
+					<date>12/17/25</date>
+					<printersNumber>2711</printersNumber>
+					<rollCallVote>(102-101)</rollCallVote>
+					<fullAction>Third consideration and final passage, Dec. 17, 2025 (102-101)</fullAction>
+				</action>
+				<action sequence="11" actionChamber="H">
+					<verb>(Remarks see House Journal Page</verb>
+					<committee></committee>
+					<date>07/06/26</date>
+					<printersNumber>2711</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>(Remarks see House Journal Page 1679-1692), Dec. 17, 2025</fullAction>
+				</action>
+				<action sequence="12" actionChamber="S">
+					<verb>In the Senate</verb>
+					<committee></committee>
+					<date>12/22/25</date>
+					<printersNumber>2711</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>In the Senate </fullAction>
+				</action>
+				<action sequence="13" actionChamber="S">
+					<verb>Referred to</verb>
+					<committee>STATE GOVERNMENT</committee>
+					<date>12/22/25</date>
+					<printersNumber>2711</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Referred to STATE GOVERNMENT,  Dec. 22, 2025</fullAction>
+				</action>
+			</actionHistory>
+			<amendments/>
+			<supportingDocuments>
+				<pnSupportingDocuments relatedPN="2711">
+					<document documentUrl="https://www.palegis.us/WU01/LI/BI/FN/2025/0/HB1957P2711.pdf">House Fiscal Note</document>
+				</pnSupportingDocuments>
+			</supportingDocuments>
+		</bill>
+		<bill id="20250HB2089" lastUpdate="March 4, 2026 9:26:16 AM EST">
+			<sessionYear>2025</sessionYear>
+			<session>0</session>
+			<body>H</body>
+			<type description="House Bill">B</type>
+			<subType>B</subType>
+			<number>2089</number>
+			<shortTitle>An Act amending the act of November 10, 1999 &#x28;P.L.491, No.45&#x29;, known as the Pennsylvania Construction Code Act, in Uniform Construction Code, further providing for adoption by regulations.</shortTitle>
+			<cosponsorshipMemo memoUrl="https://www.palegis.us/house/co-sponsorship/memo?memoID=44297&amp;document=HB2089">Ending IT&#x2f;Cybersecurity Waste and Provide Greater Oversight</cosponsorshipMemo>
+			<sponsors>
+				<sponsor sequenceNumber="01" fillSequence="1" party="" body="S" districtNumber="600">SPONSORS WITHDRAWN</sponsor>
+			</sponsors>
+			<printersNumberHistory>
+				<number sequence="01" billTextPdfUrl="https://www.palegis.us/legislation/bills/text/PDF/2025/0/HB2089/PN2725">2725</number>
+				<number sequence="02" billTextPdfUrl="https://www.palegis.us/legislation/bills/text/PDF/2025/0/HB2089/PN2686">2686</number>
+			</printersNumberHistory>
+			<actionHistory>
+				<action sequence="01" actionChamber="H">
+					<verb>Referred to</verb>
+					<committee>COMMUNICATIONS AND TECHNOLOGY</committee>
+					<date>12/09/25</date>
+					<printersNumber>2686</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Referred to COMMUNICATIONS AND TECHNOLOGY,  Dec. 9, 2025</fullAction>
+				</action>
+				<action sequence="02" actionChamber="H">
+					<verb>Corrective Reprint, Printer's No.</verb>
+					<committee></committee>
+					<date>12/18/25</date>
+					<printersNumber>2725</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Corrective Reprint, Printer's No.  2725, Dec. 18, 2025</fullAction>
+				</action>
+			</actionHistory>
+			<amendments/>
+			<supportingDocuments/>
+		</bill>
+		<bill id="20250HB2401" lastUpdate="July 12, 2026 6:05:02 PM EDT">
+			<sessionYear>2025</sessionYear>
+			<session>0</session>
+			<body>H</body>
+			<type description="House Bill">B</type>
+			<subType>A</subType>
+			<number>2401</number>
+			<shortTitle>An Act providing for the capital budget for fiscal year 2026-2027.</shortTitle>
+			<cosponsorshipMemo/>
+			<sponsors>
+				<sponsor sequenceNumber="01" fillSequence="0" party="D" body="H" districtNumber="186">J. HARRIS</sponsor>
+				<sponsor sequenceNumber="02" fillSequence="0" party="D" body="H" districtNumber="190">GREEN</sponsor>
+			</sponsors>
+			<printersNumberHistory>
+				<number sequence="01" billTextPdfUrl="https://www.palegis.us/legislation/bills/text/PDF/2025/0/HB2401/PN3077">3077</number>
+			</printersNumberHistory>
+			<actionHistory>
+				<action sequence="01" actionChamber="H">
+					<verb>Referred to</verb>
+					<committee>APPROPRIATIONS</committee>
+					<date>03/24/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Referred to APPROPRIATIONS,  March 24, 2026</fullAction>
+				</action>
+				<action sequence="02" actionChamber="H">
+					<verb>Reported as committed,</verb>
+					<committee>APPROPRIATIONS</committee>
+					<date>03/25/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Reported as committed, March 25, 2026</fullAction>
+				</action>
+				<action sequence="03" actionChamber="H">
+					<verb>First consideration,</verb>
+					<committee></committee>
+					<date>03/25/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>First consideration, March 25, 2026</fullAction>
+				</action>
+				<action sequence="04" actionChamber="H">
+					<verb>Laid on the table,</verb>
+					<committee></committee>
+					<date>03/25/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Laid on the table, March 25, 2026</fullAction>
+				</action>
+				<action sequence="05" actionChamber="H">
+					<verb>Removed from table,</verb>
+					<committee></committee>
+					<date>04/14/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Removed from table, April 14, 2026</fullAction>
+				</action>
+				<action sequence="06" actionChamber="H">
+					<verb>Second consideration,</verb>
+					<committee></committee>
+					<date>04/15/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Second consideration, April 15, 2026</fullAction>
+				</action>
+				<action sequence="07" actionChamber="H">
+					<verb>Re-committed to</verb>
+					<committee>APPROPRIATIONS</committee>
+					<date>04/15/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Re-committed to APPROPRIATIONS,  April 15, 2026</fullAction>
+				</action>
+				<action sequence="08" actionChamber="H">
+					<verb>Re-reported as committed,</verb>
+					<committee>APPROPRIATIONS</committee>
+					<date>04/27/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Re-reported as committed, April 27, 2026</fullAction>
+				</action>
+				<action sequence="09" actionChamber="H">
+					<verb>Third consideration and final passage,</verb>
+					<committee></committee>
+					<date>04/27/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote>(182-18)</rollCallVote>
+					<fullAction>Third consideration and final passage, April 27, 2026 (182-18)</fullAction>
+				</action>
+				<action sequence="10" actionChamber="S">
+					<verb>In the Senate</verb>
+					<committee></committee>
+					<date>05/01/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>In the Senate </fullAction>
+				</action>
+				<action sequence="11" actionChamber="S">
+					<verb>Referred to</verb>
+					<committee>APPROPRIATIONS</committee>
+					<date>05/01/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Referred to APPROPRIATIONS,  May 1, 2026</fullAction>
+				</action>
+				<action sequence="12" actionChamber="S">
+					<verb>Reported as committed,</verb>
+					<committee>APPROPRIATIONS</committee>
+					<date>07/10/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Reported as committed, July 10, 2026</fullAction>
+				</action>
+				<action sequence="13" actionChamber="S">
+					<verb>First consideration,</verb>
+					<committee></committee>
+					<date>07/10/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>First consideration, July 10, 2026</fullAction>
+				</action>
+				<action sequence="14" actionChamber="S">
+					<verb>Second consideration,</verb>
+					<committee></committee>
+					<date>07/11/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Second consideration, July 11, 2026</fullAction>
+				</action>
+				<action sequence="15" actionChamber="S">
+					<verb>Third consideration and final passage,</verb>
+					<committee></committee>
+					<date>07/12/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote>(47-3)</rollCallVote>
+					<fullAction>Third consideration and final passage, July 12, 2026 (47-3)</fullAction>
+				</action>
+				<action sequence="16" actionChamber="H">
+					<verb>Signed in House,</verb>
+					<committee></committee>
+					<date>07/12/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Signed in House, July 12, 2026</fullAction>
+				</action>
+				<action sequence="17" actionChamber="S">
+					<verb>Signed in Senate,</verb>
+					<committee></committee>
+					<date>07/12/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Signed in Senate, July 12, 2026</fullAction>
+				</action>
+				<action sequence="18" actionChamber="E">
+					<verb>Presented to the Governor,</verb>
+					<committee></committee>
+					<date>07/13/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Presented to the Governor, July 12, 2026</fullAction>
+				</action>
+				<action sequence="19" actionChamber="E">
+					<verb>Approved by the Governor,</verb>
+					<committee></committee>
+					<date>07/13/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Approved by the Governor, July 12, 2026</fullAction>
+				</action>
+				<action sequence="20" actionChamber="E">
+					<verb>Act No.</verb>
+					<committee></committee>
+					<date>07/13/26</date>
+					<printersNumber>3077</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Act No. 22 of 2026, July 12, 2026</fullAction>
+				</action>
+			</actionHistory>
+			<amendments/>
+			<supportingDocuments>
+				<pnSupportingDocuments relatedPN="3077">
+					<document documentUrl="https://www.palegis.us/WU01/LI/BI/FN/2025/0/HB2401P3077.pdf">House Fiscal Note</document>
+					<document documentUrl="https://www.palegis.us/WU01/LI/BI/SFN/2025/0/HB2401P3077.pdf">Senate Fiscal Note</document>
+				</pnSupportingDocuments>
+			</supportingDocuments>
+		</bill>
+		<bill id="20250HB2405" lastUpdate="June 12, 2026 12:05:01 PM EDT">
+			<sessionYear>2025</sessionYear>
+			<session>0</session>
+			<body>H</body>
+			<type description="House Bill">B</type>
+			<subType>A</subType>
+			<number>2405</number>
+			<shortTitle>An Act making an appropriation from a restricted revenue account within the General Fund to the Office of Small Business Advocate in the Department of Community and Economic Development.</shortTitle>
+			<cosponsorshipMemo/>
+			<sponsors>
+				<sponsor sequenceNumber="01" fillSequence="0" party="D" body="H" districtNumber="186">J. HARRIS</sponsor>
+				<sponsor sequenceNumber="02" fillSequence="0" party="D" body="H" districtNumber="190">GREEN</sponsor>
+			</sponsors>
+			<printersNumberHistory>
+				<number sequence="01" billTextPdfUrl="https://www.palegis.us/legislation/bills/text/PDF/2025/0/HB2405/PN3489">3489</number>
+				<number sequence="02" billTextPdfUrl="https://www.palegis.us/legislation/bills/text/PDF/2025/0/HB2405/PN3081">3081</number>
+			</printersNumberHistory>
+			<actionHistory>
+				<action sequence="01" actionChamber="H">
+					<verb>Referred to</verb>
+					<committee>APPROPRIATIONS</committee>
+					<date>03/24/26</date>
+					<printersNumber>3081</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Referred to APPROPRIATIONS,  March 24, 2026</fullAction>
+				</action>
+				<action sequence="02" actionChamber="H">
+					<verb>Reported as committed,</verb>
+					<committee>APPROPRIATIONS</committee>
+					<date>03/25/26</date>
+					<printersNumber>3081</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Reported as committed, March 25, 2026</fullAction>
+				</action>
+				<action sequence="03" actionChamber="H">
+					<verb>First consideration,</verb>
+					<committee></committee>
+					<date>03/25/26</date>
+					<printersNumber>3081</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>First consideration, March 25, 2026</fullAction>
+				</action>
+				<action sequence="04" actionChamber="H">
+					<verb>Laid on the table,</verb>
+					<committee></committee>
+					<date>03/25/26</date>
+					<printersNumber>3081</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Laid on the table, March 25, 2026</fullAction>
+				</action>
+				<action sequence="05" actionChamber="H">
+					<verb>Removed from table,</verb>
+					<committee></committee>
+					<date>04/14/26</date>
+					<printersNumber>3081</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Removed from table, April 14, 2026</fullAction>
+				</action>
+				<action sequence="06" actionChamber="H">
+					<verb>Second consideration,</verb>
+					<committee></committee>
+					<date>04/15/26</date>
+					<printersNumber>3081</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Second consideration, April 15, 2026</fullAction>
+				</action>
+				<action sequence="07" actionChamber="H">
+					<verb>Re-committed to</verb>
+					<committee>APPROPRIATIONS</committee>
+					<date>04/15/26</date>
+					<printersNumber>3081</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Re-committed to APPROPRIATIONS,  April 15, 2026</fullAction>
+				</action>
+				<action sequence="08" actionChamber="H">
+					<verb>Re-reported as committed,</verb>
+					<committee>APPROPRIATIONS</committee>
+					<date>04/27/26</date>
+					<printersNumber>3081</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Re-reported as committed, April 27, 2026</fullAction>
+				</action>
+				<action sequence="09" actionChamber="H">
+					<verb>Third consideration and final passage,</verb>
+					<committee></committee>
+					<date>04/27/26</date>
+					<printersNumber>3081</printersNumber>
+					<rollCallVote>(182-18)</rollCallVote>
+					<fullAction>Third consideration and final passage, April 27, 2026 (182-18)</fullAction>
+				</action>
+				<action sequence="10" actionChamber="S">
+					<verb>In the Senate</verb>
+					<committee></committee>
+					<date>05/01/26</date>
+					<printersNumber>3081</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>In the Senate </fullAction>
+				</action>
+				<action sequence="11" actionChamber="S">
+					<verb>Referred to</verb>
+					<committee>APPROPRIATIONS</committee>
+					<date>05/01/26</date>
+					<printersNumber>3081</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Referred to APPROPRIATIONS,  May 1, 2026</fullAction>
+				</action>
+				<action sequence="12" actionChamber="S">
+					<verb>Reported as amended,</verb>
+					<committee>APPROPRIATIONS</committee>
+					<date>06/02/26</date>
+					<printersNumber>3489</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Reported as amended, June 2, 2026</fullAction>
+				</action>
+				<action sequence="13" actionChamber="S">
+					<verb>First consideration,</verb>
+					<committee></committee>
+					<date>06/02/26</date>
+					<printersNumber>3489</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>First consideration, June 2, 2026</fullAction>
+				</action>
+				<action sequence="14" actionChamber="S">
+					<verb>Second consideration,</verb>
+					<committee></committee>
+					<date>06/03/26</date>
+					<printersNumber>3489</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Second consideration, June 3, 2026</fullAction>
+				</action>
+				<action sequence="15" actionChamber="S">
+					<verb>Third consideration and final passage,</verb>
+					<committee></committee>
+					<date>06/09/26</date>
+					<printersNumber>3489</printersNumber>
+					<rollCallVote>(49-0)</rollCallVote>
+					<fullAction>Third consideration and final passage, June 9, 2026 (49-0)</fullAction>
+				</action>
+				<action sequence="16" actionChamber="H">
+					<verb>In the House</verb>
+					<committee></committee>
+					<date>06/10/26</date>
+					<printersNumber>3489</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>In the House </fullAction>
+				</action>
+				<action sequence="17" actionChamber="H">
+					<verb>Referred to</verb>
+					<committee>RULES</committee>
+					<date>06/10/26</date>
+					<printersNumber>3489</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Referred to RULES,  June 10, 2026</fullAction>
+				</action>
+				<action sequence="18" actionChamber="H">
+					<verb>Re-reported on concurrence, as committed,</verb>
+					<committee>RULES</committee>
+					<date>06/10/26</date>
+					<printersNumber>3489</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Re-reported on concurrence, as committed, June 10, 2026</fullAction>
+				</action>
+				<action sequence="19" actionChamber="H">
+					<verb>House concurred in Senate amendments,</verb>
+					<committee></committee>
+					<date>06/10/26</date>
+					<printersNumber>3489</printersNumber>
+					<rollCallVote>(188-14)</rollCallVote>
+					<fullAction>House concurred in Senate amendments, June 10, 2026 (188-14)</fullAction>
+				</action>
+				<action sequence="20" actionChamber="H">
+					<verb>(Remarks see House Journal Page</verb>
+					<committee></committee>
+					<date>06/10/26</date>
+					<printersNumber>3489</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>(Remarks see House Journal Page ), June 10, 2026</fullAction>
+				</action>
+				<action sequence="21" actionChamber="H">
+					<verb>Signed in House,</verb>
+					<committee></committee>
+					<date>06/10/26</date>
+					<printersNumber>3489</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Signed in House, June 10, 2026</fullAction>
+				</action>
+				<action sequence="22" actionChamber="S">
+					<verb>Signed in Senate,</verb>
+					<committee></committee>
+					<date>06/10/26</date>
+					<printersNumber>3489</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Signed in Senate, June 10, 2026</fullAction>
+				</action>
+				<action sequence="23" actionChamber="E">
+					<verb>Presented to the Governor,</verb>
+					<committee></committee>
+					<date>06/11/26</date>
+					<printersNumber>3489</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Presented to the Governor, June 11, 2026</fullAction>
+				</action>
+				<action sequence="24" actionChamber="E">
+					<verb>Approved by the Governor,</verb>
+					<committee></committee>
+					<date>06/12/26</date>
+					<printersNumber>3489</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Approved by the Governor, June 12, 2026</fullAction>
+				</action>
+				<action sequence="25" actionChamber="E">
+					<verb>Act No.</verb>
+					<committee></committee>
+					<date>06/12/26</date>
+					<printersNumber>3489</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Act No. 4A of 2026, June 12, 2026</fullAction>
+				</action>
+			</actionHistory>
+			<amendments>
+				<amendment chamber="S" date="06/02/26" number="03307" amendsPN="3081" amendmentUrl="https://www.palegis.us/legislation/amendments/text/2025/0/A03307" aicUrl="https://www.palegis.us/legislation/amendments/text/2025/0/A03307?amendType=AIC&amp;txtType=HTM">A03307</amendment>
+			</amendments>
+			<supportingDocuments>
+				<pnSupportingDocuments relatedPN="3489">
+					<document documentUrl="https://www.palegis.us/WU01/LI/BI/FN/2025/0/HB2405P3489.pdf">House Fiscal Note</document>
+					<document documentUrl="https://www.palegis.us/WU01/LI/BI/SFN/2025/0/HB2405P3489.pdf">Senate Fiscal Note</document>
+				</pnSupportingDocuments>
+				<pnSupportingDocuments relatedPN="3081">
+					<document documentUrl="https://www.palegis.us/WU01/LI/BI/FN/2025/0/HB2405P3081.pdf">House Fiscal Note</document>
+				</pnSupportingDocuments>
+			</supportingDocuments>
+		</bill>
+		<bill id="20250HR0025" lastUpdate="April 10, 2026 12:05:01 PM EDT">
+			<sessionYear>2025</sessionYear>
+			<session>0</session>
+			<body>H</body>
+			<type description="House Resolution">R</type>
+			<subType>C</subType>
+			<number>0025</number>
+			<shortTitle>A Concurrent Resolution establishing the Pennsylvania State Song Commission to study the history of the State song of the Commonwealth, solicit submissions for a new State song and recommend changes to the State song.</shortTitle>
+			<cosponsorshipMemo memoUrl="https://www.palegis.us/house/co-sponsorship/memo?memoID=44393&amp;document=HR25">Replacing the State Song</cosponsorshipMemo>
+			<sponsors>
+				<sponsor sequenceNumber="01" fillSequence="0" party="D" body="H" districtNumber="146">CIRESI</sponsor>
+				<sponsor sequenceNumber="02" fillSequence="0" party="D" body="H" districtNumber="180">GIRAL</sponsor>
+				<sponsor sequenceNumber="03" fillSequence="0" party="R" body="H" districtNumber="102">DIAMOND</sponsor>
+				<sponsor sequenceNumber="04" fillSequence="0" party="D" body="H" districtNumber="190">GREEN</sponsor>
+			</sponsors>
+			<printersNumberHistory>
+				<number sequence="01" billTextPdfUrl="https://www.palegis.us/legislation/bills/text/PDF/2025/0/HR0025/PN0280">0280</number>
+			</printersNumberHistory>
+			<actionHistory>
+				<action sequence="01" actionChamber="H">
+					<verb>Referred to</verb>
+					<committee>STATE GOVERNMENT</committee>
+					<date>01/27/25</date>
+					<printersNumber>0280</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Referred to STATE GOVERNMENT,  Jan. 27, 2025</fullAction>
+				</action>
+				<action sequence="02" actionChamber="H">
+					<verb>Reported with request to re-refer to</verb>
+					<committee>TOURISM, RECREATION AND ECONOMIC DEVELOPMENT</committee>
+					<date>03/17/25</date>
+					<printersNumber>0280</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Reported with request to re-refer to TOURISM, RECREATION AND ECONOMIC DEVELOPMENT,  March 17, 2025</fullAction>
+				</action>
+				<action sequence="03" actionChamber="H">
+					<verb>Re-referred to</verb>
+					<committee>TOURISM, RECREATION AND ECONOMIC DEVELOPMENT</committee>
+					<date>03/17/25</date>
+					<printersNumber>0280</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Re-referred to TOURISM, RECREATION AND ECONOMIC DEVELOPMENT,  March 17, 2025</fullAction>
+				</action>
+				<action sequence="04" actionChamber="H">
+					<verb>Reported as committed,</verb>
+					<committee>TOURISM, RECREATION AND ECONOMIC DEVELOPMENT</committee>
+					<date>03/19/25</date>
+					<printersNumber>0280</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Reported as committed, March 19, 2025</fullAction>
+				</action>
+				<action sequence="05" actionChamber="H">
+					<verb>Adopted,</verb>
+					<committee></committee>
+					<date>04/22/25</date>
+					<printersNumber>0280</printersNumber>
+					<rollCallVote>(142-61)</rollCallVote>
+					<fullAction>Adopted, April 22, 2025 (142-61)</fullAction>
+				</action>
+				<action sequence="06" actionChamber="H">
+					<verb>(Remarks see House Journal Page</verb>
+					<committee></committee>
+					<date>04/10/26</date>
+					<printersNumber>0280</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>(Remarks see House Journal Page 403-404), April 22, 2025</fullAction>
+				</action>
+				<action sequence="07" actionChamber="S">
+					<verb>In the Senate</verb>
+					<committee></committee>
+					<date>04/28/25</date>
+					<printersNumber>0280</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>In the Senate </fullAction>
+				</action>
+				<action sequence="08" actionChamber="S">
+					<verb>Referred to</verb>
+					<committee>STATE GOVERNMENT</committee>
+					<date>04/28/25</date>
+					<printersNumber>0280</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Referred to STATE GOVERNMENT,  April 28, 2025</fullAction>
+				</action>
+				<action sequence="09" actionChamber="S">
+					<verb>Reported as committed,</verb>
+					<committee>STATE GOVERNMENT</committee>
+					<date>05/06/25</date>
+					<printersNumber>0280</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Reported as committed, May 6, 2025</fullAction>
+				</action>
+				<action sequence="10" actionChamber="S">
+					<verb>Laid on the table (Pursuant to Senate Rule 9),</verb>
+					<committee></committee>
+					<date>06/23/25</date>
+					<printersNumber>0280</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Laid on the table (Pursuant to Senate Rule 9), June 23, 2025</fullAction>
+				</action>
+			</actionHistory>
+			<amendments/>
+			<supportingDocuments/>
+		</bill>
+		<bill id="20250HR0453" lastUpdate="March 19, 2026 5:05:01 PM EDT">
+			<sessionYear>2025</sessionYear>
+			<session>0</session>
+			<body>H</body>
+			<type description="House Resolution">R</type>
+			<subType>R</subType>
+			<number>0453</number>
+			<shortTitle>A Resolution authorizing the sale of property known as the Clearfield Location of Commonwealth University, located at 201 University Drive, in the Borough of Clearfield, Clearfield County.</shortTitle>
+			<cosponsorshipMemo/>
+			<sponsors>
+				<sponsor sequenceNumber="01" fillSequence="0" party="D" body="H" districtNumber="149">BRIGGS</sponsor>
+			</sponsors>
+			<printersNumberHistory>
+				<number sequence="01" billTextPdfUrl="https://www.palegis.us/legislation/bills/text/PDF/2025/0/HR0453/PN3034">3034</number>
+			</printersNumberHistory>
+			<actionHistory>
+				<action sequence="01" actionChamber="H">
+					<verb>Undefined Action</verb>
+					<committee></committee>
+					<date>03/19/26</date>
+					<printersNumber>3034</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Referred to House Calendar, March 19, 2026 </fullAction>
+				</action>
+			</actionHistory>
+			<amendments/>
+			<supportingDocuments/>
+		</bill>
+		<bill id="20250SB1439" lastUpdate="October 19, 2026 4:05:02 PM EDT">
+			<sessionYear>2025</sessionYear>
+			<session>0</session>
+			<body>S</body>
+			<type description="Senate Bill">B</type>
+			<subType>B</subType>
+			<number>1439</number>
+			<shortTitle>An Act amending Title 40 &#x28;Insurance&#x29; of the Pennsylvania Consolidated Statutes,  in State-based exchange, further providing for powers and duties of exchange authority and for reports.</shortTitle>
+			<cosponsorshipMemo memoUrl="https://www.palegis.us/senate/co-sponsorship/memo?memoID=48953&amp;document=SB1439">Reducing Fraudulent Pennie Claims</cosponsorshipMemo>
+			<sponsors>
+				<sponsor sequenceNumber="01" fillSequence="0" party="R" body="S" districtNumber="24">PENNYCUICK</sponsor>
+				<sponsor sequenceNumber="02" fillSequence="0" party="R" body="S" districtNumber="48">GEBHARD</sponsor>
+				<sponsor sequenceNumber="03" fillSequence="0" party="R" body="S" districtNumber="28">PHILLIPS-HILL</sponsor>
+				<sponsor sequenceNumber="04" fillSequence="0" party="R" body="S" districtNumber="30">J. WARD</sponsor>
+			</sponsors>
+			<printersNumberHistory>
+				<number sequence="01" billTextPdfUrl="https://www.palegis.us/legislation/bills/text/PDF/2025/0/SB1439/PN2015">2015</number>
+				<number sequence="02" billTextPdfUrl="https://www.palegis.us/legislation/bills/text/PDF/2025/0/SB1439/PN1907">1907</number>
+			</printersNumberHistory>
+			<actionHistory>
+				<action sequence="01" actionChamber="S">
+					<verb>Referred to</verb>
+					<committee>BANKING AND INSURANCE</committee>
+					<date>08/19/26</date>
+					<printersNumber>1907</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Referred to BANKING AND INSURANCE,  Aug. 19, 2026</fullAction>
+				</action>
+				<action sequence="02" actionChamber="S">
+					<verb>Reported as amended,</verb>
+					<committee>BANKING AND INSURANCE</committee>
+					<date>10/06/26</date>
+					<printersNumber>2015</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Reported as amended, Oct. 6, 2026</fullAction>
+				</action>
+				<action sequence="03" actionChamber="S">
+					<verb>First consideration,</verb>
+					<committee></committee>
+					<date>10/06/26</date>
+					<printersNumber>2015</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>First consideration, Oct. 6, 2026</fullAction>
+				</action>
+				<action sequence="04" actionChamber="S">
+					<verb>Second consideration,</verb>
+					<committee></committee>
+					<date>10/19/26</date>
+					<printersNumber>2015</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Second consideration, Oct. 19, 2026</fullAction>
+				</action>
+				<action sequence="05" actionChamber="S">
+					<verb>Re-referred to</verb>
+					<committee>APPROPRIATIONS</committee>
+					<date>10/19/26</date>
+					<printersNumber>2015</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Re-referred to APPROPRIATIONS,  Oct. 19, 2026</fullAction>
+				</action>
+				<action sequence="06" actionChamber="S">
+					<verb>Re-reported as committed,</verb>
+					<committee>APPROPRIATIONS</committee>
+					<date>10/19/26</date>
+					<printersNumber>2015</printersNumber>
+					<rollCallVote></rollCallVote>
+					<fullAction>Re-reported as committed, Oct. 19, 2026</fullAction>
+				</action>
+			</actionHistory>
+			<amendments>
+				<amendment chamber="S" date="10/06/26" number="04418" amendsPN="1907" amendmentUrl="https://www.palegis.us/legislation/amendments/text/2025/0/A04418" aicUrl="https://www.palegis.us/legislation/amendments/text/2025/0/A04418?amendType=AIC&amp;txtType=HTM">A04418</amendment>
+			</amendments>
+			<supportingDocuments>
+				<pnSupportingDocuments relatedPN="2015">
+					<document documentUrl="https://www.palegis.us/WU01/LI/BI/SFN/2025/0/SB1439P2015.pdf">Senate Fiscal Note</document>
+				</pnSupportingDocuments>
+			</supportingDocuments>
+		</bill>
+		<bill id="20250SR0002" lastUpdate="March 4, 2026 9:26:58 AM EST">
+			<sessionYear>2025</sessionYear>
+			<session>0</session>
+			<body>S</body>
+			<type description="Senate Resolution">R</type>
+			<subType>R</subType>
+			<number>0002</number>
+			<shortTitle>A Resolution adopting Financial Operating Rules of the Senate.</shortTitle>
+			<cosponsorshipMemo/>
+			<sponsors>
+				<sponsor sequenceNumber="01" fillSequence="0" party="R" body="S" districtNumber="41">PITTMAN</sponsor>
+			</sponsors>
+			<printersNumberHistory>
+				<number sequence="01" billTextPdfUrl="https://www.palegis.us/legislation/bills/text/PDF/2025/0/SR0002/PN0002">0002</number>
+			</printersNumberHistory>
+			<actionHistory>
+				<action sequence="01" actionChamber="S">
+					<verb>Introduced and adopted,</verb>
+					<committee></committee>
+					<date>01/21/25</date>
+					<printersNumber>0002</printersNumber>
+					<rollCallVote>(46-2)</rollCallVote>
+					<fullAction>Introduced and adopted, Jan. 7, 2025 (46-2)</fullAction>
+				</action>
+			</actionHistory>
+			<amendments/>
+			<supportingDocuments/>
+		</bill>
+	</session>
+</historyExport>

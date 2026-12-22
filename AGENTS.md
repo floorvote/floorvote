@@ -47,7 +47,7 @@ Central reads legislative data through providers in `central/src/providers/`, wi
 - A provider that publishes the legislature's own calendar implements `listBodyEvents` (body events: hearings, roundtables, and meetings, with or without bills, shown on instances' calendars as each instance's event rules choose; see "Body events" in `docs/internal/sync-pipeline.md`).
 - Instances gate features on each state's capabilities, never its name.
 - Central's `state_providers` table records which provider each state syncs from, and a state with no row is LegiScan's. A cutover (`central/src/lib/cutover.ts`) moves a state instances already track to another provider, keeping every bill's handle and never writing to an instance's database.
-- DC (LIMS), Maryland (MGA), Virginia (LIS), and Congress (GovInfo Bill Status) are opt-in providers, off until an admin claim gives them a state, and synced as snapshots by `cron/sync-snapshots.ts`. Their sections in `docs/internal/sync-pipeline.md` ("DC Council (LIMS)", "Maryland (MGA)", "Virginia (LIS)", "Congress (GovInfo Bill Status)") cover each mapping; DC's also covers its fail-closed rules and the re-ingest a LIMS mapping change needs.
+- DC (LIMS), Maryland (MGA), Virginia (LIS), Pennsylvania (General Assembly), and Congress (GovInfo Bill Status) are opt-in providers, off until an admin claim gives them a state, and synced as snapshots by `cron/sync-snapshots.ts`. Their sections in `docs/internal/sync-pipeline.md` ("DC Council (LIMS)", "Maryland (MGA)", "Virginia (LIS)", "Pennsylvania (General Assembly)", "Congress (GovInfo Bill Status)") cover each mapping; DC's also covers its fail-closed rules and the re-ingest a LIMS mapping change needs.
 
 ## Stack
 
@@ -60,7 +60,7 @@ Central reads legislative data through providers in `central/src/providers/`, wi
 | Frontend | React 19 + React Router 7 + Vite 8 (Workers Assets) |
 | Email | Cloudflare Email Service or Resend, through one purpose-level sender (`shared/emailSender.ts`). With both configured, `EMAIL_PROVIDER` picks the first one tried and the other is the fallback for sign-in, account, notification, and operator email. Digests and week-ahead mail never fall back |
 | AI | Google Gemini 2.5 Flash via Cloudflare AI Gateway. `api/src/lib/llm.ts` holds the default; override per env with the `GEMINI_MODEL` and `GEMINI_THINKING_BUDGET` vars |
-| Legislative data | LegiScan by default, plus opt-in providers for DC (LIMS), Maryland (MGA), Virginia (LIS), and Congress (GovInfo) |
+| Legislative data | LegiScan by default, plus opt-in providers for DC (LIMS), Maryland (MGA), Virginia (LIS), Pennsylvania (General Assembly), and Congress (GovInfo) |
 | Testing | Vitest + @cloudflare/vitest-plugin; Vitest + jsdom |
 
 ---

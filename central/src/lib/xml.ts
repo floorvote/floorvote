@@ -1,15 +1,16 @@
 /**
- * A small, strict XML reader for GovInfo's Bill Status files, which are
+ * A small, strict XML reader for the files legislatures publish (GovInfo's Bill
+ * Status files, Pennsylvania's bill history export), which are
  * machine-written and well-formed. A Worker has no DOM parser, and a
  * dependency would be a lot of code for one file shape, so this reads exactly
  * what those files use: elements, text, attributes, the five predefined
  * entities and numeric references, CDATA, comments, and the declaration.
- * (Bill Status files use no attributes. The House Clerk's roll call files name
+ * (Bill Status files use no attributes. Pennsylvania's export does. The House Clerk's roll call files name
  * each voter in them, and senate.gov's member list gives a senator's LIS id in
  * one.)
  *
- * It is strict, since the provider fails closed on anything that isn't a
- * Bill Status file. Anything else throws an `XmlError`: unclosed or mismatched
+ * It is strict, since a provider fails closed on anything that isn't the
+ * file it expects. Anything else throws an `XmlError`: unclosed or mismatched
  * tags, text or a second element outside the root, an entity it doesn't know,
  * a DOCTYPE (so no entity can be declared), a stray `<`, a bare `&`, an
  * unquoted attribute or one named twice, or nesting past `MAX_DEPTH`.
