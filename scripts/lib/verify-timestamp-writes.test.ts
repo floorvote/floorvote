@@ -44,7 +44,8 @@ function fixtureRepo(files: Record<string, string>): string {
   return repo
 }
 
-describe('verify-timestamp-writes entry point', () => {
+// Each test spawns tsx on fresh copies, a cold compile that can pass vitest's 5s default on a loaded CI runner.
+describe('verify-timestamp-writes entry point', { timeout: 30_000 }, () => {
   it('starts and scans the real repo without crashing', () => {
     const r = run(ENTRY, ROOT)
     expect(r.stderr).not.toMatch(/ReferenceError|Error \[|at file:/)
