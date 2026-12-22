@@ -11,7 +11,7 @@ beforeEach(async () => {
 describe('computeEngagementSnapshot', () => {
   it('returns a snapshot with computedAt, metrics, and resend', async () => {
     const db = getDb(env.DB)
-    const snap = await computeEngagementSnapshot(db)
+    const snap = await computeEngagementSnapshot(env, db)
     expect(typeof snap.computedAt).toBe('string')
     expect(snap.computedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/)
     expect(snap.metrics).toBeDefined()

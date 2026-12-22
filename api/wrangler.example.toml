@@ -134,6 +134,11 @@ SUPERADMIN_JWT_PUBLIC_KEY = "{...ES256 public JWK JSON...}"
 # Never arm a DEMO_MODE tenant -- demo visitors share one account, so there is no
 # one to bind and nothing to record.
 # LEGAL_TERMS_UPDATED = "2026-01-31"
+# Turns team discussion off: comments (with their reactions, attachments, and
+# reply and mention emails) and member votes. Members don't see them, and nothing
+# new is saved. Nothing already stored is deleted, so removing this and
+# redeploying brings it all back. Private notes stay on either way.
+# DISCUSSION_FEATURES = "off"
 # AI_GATEWAY_ENABLED = "true"
 # CF_ACCOUNT_ID = "REPLACE_WITH_ACCOUNT_ID"
 # CF_AIG_GATEWAY = "your-gateway-slug"

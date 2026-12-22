@@ -399,7 +399,7 @@ function NotificationRow({
     ? roles.find(r => r.name === m.sourceLabel)
     : null
 
-  // Phrased as the matching email phrases it (api/src/lib/mentions.ts and
+  // Phrased as the matching email phrases it (api/src/discussion/mentions.ts and
   // replies.ts).
   const action = m.kind === 'reply'
     ? "commented on a bill you've commented on"
@@ -522,7 +522,7 @@ function RowFrame({
       }}
     >
       {/* One sentence, phrased exactly as the mention email phrases it
-          ("{author} mentioned @{role}" — api/src/lib/mentions.ts), so the
+          ("{author} mentioned @{role}" — api/src/discussion/mentions.ts), so the
           panel reads as the same message the recipient already has in
           their inbox. It replaces what used to be two separate lines: an
           author line and a standalone attribution line. The author's

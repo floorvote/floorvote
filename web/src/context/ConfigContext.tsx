@@ -58,6 +58,8 @@ export interface AppConfig {
   weekAheadDay?: number
   /** Comment attachments (#465): their limits, or null while off (no bucket bound, or a demo). */
   attachments?: AttachmentLimits | null
+  /** Comments and member votes (#1172): false when the operator turned them off for this instance. Missing (an older API) reads as on. */
+  discussion?: boolean
   /**
    * What each covered state's data can do, by state, from the provider central
    * reads it from. A state left out has none. Gate features on these, never on

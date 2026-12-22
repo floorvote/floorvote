@@ -210,7 +210,7 @@ const hb4768Reactions: DemoSeedReaction[] = [
 ]
 
 // demo-user is the third Michigan Team member but also wrote lm-c-24, so no row
-// is emitted for them — api/src/lib/mentions.ts filters the author out of a role
+// is emitted for them — api/src/discussion/mentions.ts filters the author out of a role
 // fan-out, and a self-mention row would light the demo visitor's own bell.
 const hb4768Mentions: DemoSeedMention[] = [
   { id: 'lm-m-13', commentId: 'lm-c-24', userId: 'lm-user-la1', sourceType: 'role', sourceId: 'lm-role-mi', daysAgo: 4 },

@@ -187,7 +187,7 @@ export const DEMO_WRITE_ALLOWLIST: ReadonlySet<string> = new Set([
 
   // Additive member actions — a visitor doing these is the demo working.
   'POST /api/bills/:id/comments',
-  'PATCH /api/comments/:id',                // own comment only (commentsApi.ts checks userId)
+  'PATCH /api/comments/:id',                // own comment only (discussion/routes/comments.ts checks userId)
   'POST /api/bills/:id/votes',
   'DELETE /api/bills/:id/votes',            // clearing your own vote
   'POST /api/comments/:id/reactions',

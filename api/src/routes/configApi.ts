@@ -6,7 +6,7 @@ import { associationConfig, customFieldDefinitions } from '../db/schema'
 import { ensureAssociationName, associationNameFrom } from '../lib/associationName'
 import { getAccountDeletionEnabled } from '../lib/accountDeletion'
 import { notificationEmailsEnabled, readWeekAheadDay } from '../lib/notificationEmails'
-import { attachmentsEnabled, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_COMMENT } from '../lib/attachments'
+import { attachmentsEnabled, discussionOn, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_COMMENT } from '../discussion'
 import { loadEffectiveTaxonomy } from '../lib/taxonomy'
 import { centralFetch } from '../lib/centralFetch'
 import { readCentralDashboardUrl, readStateAttribution, readStateCapabilities } from '../lib/bodyEvents'
@@ -241,6 +241,8 @@ configRouter.get('/', async (c) => {
   const guide = datedDemoGuide(c.env)
 
   return c.json({ associationName, positionVocabulary, state: c.env.STATE ?? '', states, multiState, sessions, orgNoun, instanceDomains, demoMode, demoLocked, demoResetAt, ...(dated ? { demoDate: dated.date, demoOffsetDays: dated.offsetDays } : {}), ...(dated ? { demoWelcome: guide.welcome, demoTour: guide.tour, demoTourClosing: guide.tourClosing } : {}), modules, operator, attribution, centralDashboardUrl: centralDashboardUrl ?? undefined, accountDeletionEnabled, notificationEmailsEnabled: emailsOn, weekAheadDay, sidebarLinks, tagTaxonomy, demoBanner, capabilities,
+    // Whether the instance shows team discussion, comments and member votes (#1172). The app hides them when false.
+    discussion: discussionOn(c.env),
     // Comment attachments (#465): their limits, or null while they are off.
     attachments: attachmentsEnabled(c.env) ? { maxBytes: MAX_ATTACHMENT_BYTES, maxPerComment: MAX_ATTACHMENTS_PER_COMMENT } : null,
   })

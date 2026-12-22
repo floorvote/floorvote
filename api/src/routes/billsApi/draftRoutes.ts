@@ -4,9 +4,10 @@ import type { Context } from 'hono'
 import { requireAdmin } from '../../middleware/auth'
 import { getDb } from '../../db/client'
 import {
-  bills, memberVotes, officialPositions, comments, notes, feedEvents, billTexts,
-  billCustomFieldValues, calendarEventBills, notifications, billMutes, teamEvents,
+  bills, officialPositions, notes, feedEvents, billTexts,
+  billCustomFieldValues, calendarEventBills, teamEvents,
 } from '../../db/schema'
+import { discussionOn, moveDiscussionToBill } from '../../discussion'
 import type { AppEnv } from '../../types'
 import { centralFetch } from '../../lib/centralFetch'
 import { backfillCalendar } from '../../lib/calendarBackfill'
@@ -41,12 +42,17 @@ export function registerDraftRoutes(router: Hono<AppEnv>) {
     const { id } = c.req.param()
     const flag = c.req.query('includeEngaged')
     const includeEngaged = flag === '1' || flag === 'true'
-    const { skipped } = await deleteDrafts(db, [id], { includeEngaged, attachments: c.env.ATTACHMENTS_BUCKET })
+    const discussionHidden = !discussionOn(c.env)
+    const { skipped } = await deleteDrafts(db, [id], { includeEngaged, discussionHidden, attachments: c.env.ATTACHMENTS_BUCKET })
     const refusal = skipped[0]?.reason
     if (refusal === 'not_found') return c.json({ error: 'Bill not found' }, 404)
     if (refusal === 'not_draft') return c.json({ error: 'Only draft bills can be deleted' }, 403)
     if (refusal === 'engaged') {
-      return c.json({ error: 'This draft has votes, comments, notes, or a position. Link it to its filed bill instead, or delete it with includeEngaged=1.' }, 409)
+      // While discussion is off every draft is refused this way, so the answer never tells which hold stored comments or votes.
+      const error = discussionHidden
+        ? 'Deleting a draft also deletes any comments and votes stored on it while they are turned off. Link it to its filed bill instead, or delete it with includeEngaged=1.'
+        : 'This draft has votes, comments, notes, or a position. Link it to its filed bill instead, or delete it with includeEngaged=1.'
+      return c.json({ error }, 409)
     }
     // The batch kept the draft for a reason we could not read back: not deleted, and not known to be engaged.
     if (refusal === 'error') return c.json({ error: 'internal_error' }, 500)
@@ -156,20 +162,14 @@ export function registerDraftRoutes(router: Hono<AppEnv>) {
       .from(officialPositions).where(eq(officialPositions.billId, filedBillId)).get()
     const filedNoteUserIds = (await db.select({ userId: notes.userId })
       .from(notes).where(eq(notes.billId, filedBillId)).all()).map(r => r.userId)
-    const filedVoteUserIds = (await db.select({ userId: memberVotes.userId })
-      .from(memberVotes).where(eq(memberVotes.billId, filedBillId)).all()).map(r => r.userId)
     const filedFieldIds = (await db.select({ fieldId: billCustomFieldValues.fieldId })
       .from(billCustomFieldValues).where(eq(billCustomFieldValues.billId, filedBillId)).all()).map(r => r.fieldId)
     const filedEventIds = (await db.select({ eventId: calendarEventBills.eventId })
       .from(calendarEventBills).where(eq(calendarEventBills.billId, filedBillId)).all()).map(r => r.eventId)
-    const filedMuteUserIds = (await db.select({ userId: billMutes.userId })
-      .from(billMutes).where(eq(billMutes.billId, filedBillId)).all()).map(r => r.userId)
 
     // Heterogeneous update/delete queries collected for db.batch(); type as the element array.
     const ops: Parameters<typeof db.batch>[0][number][] = []
-    ops.push(db.update(comments).set({ billId: filedBillId }).where(eq(comments.billId, draftId)))
-    // Notifications name their bill and cascade-delete with it, so they follow their comments.
-    ops.push(db.update(notifications).set({ billId: filedBillId }).where(eq(notifications.billId, draftId)))
+    ops.push(...await moveDiscussionToBill(db, draftId, filedBillId))
     if (filedHasPosition) {
       ops.push(db.delete(officialPositions).where(eq(officialPositions.billId, draftId)))
     } else {
@@ -179,15 +179,6 @@ export function registerDraftRoutes(router: Hono<AppEnv>) {
       ops.push(db.delete(notes).where(and(eq(notes.billId, draftId), inArray(notes.userId, filedNoteUserIds))))
     }
     ops.push(db.update(notes).set({ billId: filedBillId }).where(eq(notes.billId, draftId)))
-    if (filedVoteUserIds.length) {
-      ops.push(db.delete(memberVotes).where(and(eq(memberVotes.billId, draftId), inArray(memberVotes.userId, filedVoteUserIds))))
-    }
-    ops.push(db.update(memberVotes).set({ billId: filedBillId }).where(eq(memberVotes.billId, draftId)))
-    // A member who muted the draft stays muted on the filed bill. Mutes cascade-delete with the draft.
-    if (filedMuteUserIds.length) {
-      ops.push(db.delete(billMutes).where(and(eq(billMutes.billId, draftId), inArray(billMutes.userId, filedMuteUserIds))))
-    }
-    ops.push(db.update(billMutes).set({ billId: filedBillId }).where(eq(billMutes.billId, draftId)))
     // Custom field values cascade-delete with the draft, so they must move first.
     // Filed bill wins on a shared field; set_by/updated_at are kept as-is.
     if (filedFieldIds.length) {

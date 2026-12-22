@@ -3,22 +3,9 @@
 // used by the stale keyword rule (lib/staleKeywordMatch.ts) and by a group split (lib/companionGroups.ts).
 
 import { and, isNull, sql, type SQL } from 'drizzle-orm'
-import { bills, memberVotes, officialPositions, comments, notes } from '../db/schema'
+import { bills } from '../db/schema'
+import { engagementCondition } from '../discussion'
 import type { AppDb } from '../types'
-
-/**
- * Engagement with the bill row being selected or updated: any member vote, official position,
- * non-deleted comment, or non-empty note. The one definition: the in-memory lookup
- * (engagedKeywordBillIds) and the atomic statements (settleStaleKeywordBill, settleUntrackedCompanions) use it.
- */
-export function engagementCondition(): SQL {
-  return sql`(
-    EXISTS (SELECT 1 FROM ${memberVotes} WHERE ${memberVotes.billId} = ${bills.id})
-    OR EXISTS (SELECT 1 FROM ${officialPositions} WHERE ${officialPositions.billId} = ${bills.id})
-    OR EXISTS (SELECT 1 FROM ${comments} WHERE ${comments.billId} = ${bills.id} AND ${comments.deletedAt} IS NULL)
-    OR EXISTS (SELECT 1 FROM ${notes} WHERE ${notes.billId} = ${bills.id} AND ${notes.content} <> '')
-  )`
-}
 
 /**
  * What an analysis leaves on a bill, back to the values of one never analyzed. Everything the

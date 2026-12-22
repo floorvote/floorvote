@@ -4,19 +4,15 @@ import { getCookie } from 'hono/cookie'
 import { bodyLimit } from 'hono/body-limit'
 import { authRoutes } from './routes/auth'
 import { billsApiRouter } from './routes/billsApi'
-import { commentsApiRouter } from './routes/commentsApi'
-import { attachmentsRouter } from './routes/attachmentsApi'
-import { purgeAttachments } from './lib/attachments'
+import { attachmentsRouter, commentsApiRouter, muteLinkRouter, notificationsRouter, purgeAttachments } from './discussion'
 import { feedRouter } from './routes/feed'
 import { usersRouter, rolesRouter } from './routes/users'
 import { statsRouter } from './routes/stats'
 import { feedbackRouter } from './routes/feedback'
 import { adminApiRouter } from './routes/adminApi'
-import { notificationsRouter } from './routes/notificationsApi'
 import { configRouter } from './routes/configApi'
 import { calendarRouter } from './routes/calendarApi'
 import { savedViewsRouter } from './routes/savedViewsApi'
-import { muteLinkRouter } from './routes/muteLink'
 import { registerWithCentral } from './cron/sync'
 import { withDemoBootstrap } from './lib/demoBootstrap'
 import { runDemoReset } from './lib/demoReset'
@@ -136,7 +132,7 @@ app.use('*', async (c, next) => {
 // scripts, and central's internal calls send none. Sign-in links and the
 // operator handoff arrive as GET navigations, which this leaves alone. The
 // one-click mute route is exempt: it acts only on its signed token and never
-// reads the session (routes/muteLink.ts), and a mail client may post it from
+// reads the session (discussion/routes/muteLink.ts), and a mail client may post it from
 // another site.
 const STATE_CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 app.use('/api/*', async (c, next) => {
@@ -173,7 +169,7 @@ app.route('/api/stats', statsRouter)
 app.route('/api/feedback', feedbackRouter)
 app.route('/api/notifications', notificationsRouter)
 app.route('/api/calendar', calendarRouter)
-// No session: a reply email's signed mute link (routes/muteLink.ts).
+// No session: a reply email's signed mute link (discussion/routes/muteLink.ts).
 app.route('/api/mute-link', muteLinkRouter)
 
 app.get('/api/health', (c) => c.json({ ok: true, build: BUILD_SHA }))
@@ -271,7 +267,7 @@ app.get('/api/internal/engagement-stats', async (c) => {
   if (await internalAuthFail(c)) return c.json({ error: 'unauthorized' }, 401)
   const raw = c.req.query('excludeDomains')
   const excludeDomains = raw ? raw.split(',').map(s => s.trim()).filter(Boolean) : undefined
-  const snap = await computeEngagementSnapshot(getDb(c.env.DB), excludeDomains)
+  const snap = await computeEngagementSnapshot(c.env, getDb(c.env.DB), excludeDomains)
   return c.json({ data: snap, meta: { generatedAt: snap.computedAt } })
 })
 
@@ -288,6 +284,7 @@ export { CentralApi } from './centralApi'
 export default {
   fetch: app.fetch,
 
+  // A new scheduled email must also be added to JOBS in test/discussion/leak.test.ts, which checks each for discussion.
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
     const db = getDb(env.DB)
     if (env.DEMO_MODE === 'true') {

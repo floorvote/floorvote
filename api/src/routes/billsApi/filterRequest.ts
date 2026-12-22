@@ -1,5 +1,18 @@
 import { parseBillFilter, type BillFilter } from '../../../../shared/billFilter'
 import { MAX_SUBJECT_FILTERS } from '../../../../shared/limits'
+import { discussionOn, type DiscussionEnv } from '../../discussion'
+
+/**
+ * A bulk request whose filter uses a scope this instance has turned off. Read, the list ignores the
+ * scope (#1172); a write must not, since dropping it would select bills the member chose to leave out.
+ * The member clears the filter and selects again.
+ */
+export function unavailableScopeError(env: DiscussionEnv, f: BillFilter): { error: string } | null {
+  if (f.unvoted && !discussionOn(env)) {
+    return { error: 'Not yet voted is off on this instance. Clear that filter and select the bills again.' }
+  }
+  return null
+}
 
 /** The 400 body for a bulk request whose `filter` is not a query string. */
 export const BULK_FILTER_ERROR = { error: 'filter must be a query string, as GET /bills takes it' }

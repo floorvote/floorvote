@@ -6,6 +6,7 @@ import { decodeStatus } from '../../lib/legislativeStatus'
 import { billUrl } from '../../lib/sessionSlug'
 import { normalizeViewQuery, matchesUrlIdentifier } from '../../lib/savedViews'
 import { useMultiState } from '../../context/ConfigContext'
+import { useDiscussionOn } from '../../hooks/useDiscussionOn'
 import { BillBadge } from '../../components/BillBadge'
 import { DraftChip } from '../../components/DraftChip'
 import { StatusChip } from '../../components/StatusChip'
@@ -374,13 +375,16 @@ export function BillListPane() {
       .catch(() => {})
     return () => { cancelled = true }
   }, [values])
+  // With discussion off, Not yet voted has no control and the server ignores it, so the summary leaves it out (#1172).
+  const discussionOn = useDiscussionOn()
   const summary = useMemo(() => resolved && values && buildListSummary({
     values,
     view: resolved.view,
     customFieldDefs: peekCustomFieldDefs(),
     isMultiState: multiState,
+    hidden: discussionOn ? undefined : ['unvoted'],
     committeeLabels,
-  }), [resolved, values, multiState, committeeLabels])
+  }), [resolved, values, multiState, discussionOn, committeeLabels])
 
   // Bring the current bill into view only when it is off-screen, and only when
   // the bill changes (or the list first arrives) — never when a page

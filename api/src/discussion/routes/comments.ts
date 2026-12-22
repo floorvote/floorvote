@@ -1,17 +1,18 @@
 import { Hono } from 'hono'
 import { and, eq, sql, isNull } from 'drizzle-orm'
-import { requireAuth } from '../middleware/auth'
-import { getDb } from '../db/client'
-import { comments, commentReactions, feedEvents } from '../db/schema'
-import { syncMentionsOnEdit } from '../lib/mentions'
-import { notifyAuthorOfReaction } from '../lib/reactions'
-import { sanitizeCommentHtml } from '../lib/sanitizeHtml'
-import { nowDb } from '../lib/dbTime'
-import { demoNowDb } from '../lib/demoClock'
-import { attachmentSummaryText, loadCommentAttachments, softDeleteCommentAttachments } from '../lib/attachments'
-import { isReactionEmoji } from '../../../shared/reactionEmojis'
-import { COMMENT_PREVIEW_MAX, stripHtml, truncateWithEllipsis } from '../../../shared/feedUtils'
-import type { AppEnv } from '../types'
+import { requireAuth } from '../../middleware/auth'
+import { getDb } from '../../db/client'
+import { comments, commentReactions, feedEvents } from '../../db/schema'
+import { syncMentionsOnEdit } from '../mentions'
+import { notifyAuthorOfReaction } from '../reactions'
+import { sanitizeCommentHtml } from '../../lib/sanitizeHtml'
+import { nowDb } from '../../lib/dbTime'
+import { demoNowDb } from '../../lib/demoClock'
+import { attachmentSummaryText, loadCommentAttachments, softDeleteCommentAttachments } from '../attachments'
+import { isReactionEmoji } from '../../../../shared/reactionEmojis'
+import { COMMENT_PREVIEW_MAX, stripHtml, truncateWithEllipsis } from '../../../../shared/feedUtils'
+import type { AppEnv } from '../../types'
+import { requireDiscussion } from './guard'
 
 export const commentsApiRouter = new Hono<AppEnv>()
 
@@ -30,6 +31,7 @@ export const commentsApiRouter = new Hono<AppEnv>()
 // "emoji" field is a bug on a real tenant too.
 
 commentsApiRouter.use('*', requireAuth)
+commentsApiRouter.use('*', requireDiscussion)
 
 // PATCH /comments/:id — edit own comment
 commentsApiRouter.patch('/:id', async (c) => {
@@ -104,7 +106,7 @@ commentsApiRouter.delete('/:id', async (c) => {
   const now = nowDb()
   await db.update(comments).set({ deletedAt: now, deletedBy: currentUser.id }).where(eq(comments.id, id))
   await db.update(commentReactions).set({ deletedAt: now }).where(eq(commentReactions.commentId, id))
-  // Its files stop downloading now and are purged 30 days on (lib/attachments.ts).
+  // Its files stop downloading now and are purged 30 days on (discussion/attachments.ts).
   await softDeleteCommentAttachments(db, id)
   await db.update(feedEvents)
     .set({ suppressed: true })

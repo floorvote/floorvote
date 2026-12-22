@@ -2,9 +2,10 @@ import { eq, and, or, inArray, sql, desc, isNull } from 'drizzle-orm'
 import { getDb } from '../../db/client'
 import { rowidOf } from '../../db/rowid'
 import {
-  bills, comments, users, commentReactions, feedEvents,
-  billTexts, roles, userRoles, teamEvents, billMutes,
+  bills, users, feedEvents,
+  billTexts, roles, userRoles, teamEvents,
 } from '../../db/schema'
+import { discussionOn, firstCommentTimes, loadBillPageDiscussion } from '../../discussion'
 import type { Env } from '../../types'
 import { centralFetch } from '../../lib/centralFetch'
 import { chunkedForms, isHandle, legacyHandle, normalizeHandle, toHandle } from '../../../../shared/billHandle'
@@ -16,14 +17,12 @@ import { billSlug, filedSlug } from '../../lib/sessionSlug'
 import { sessionCurrentOf } from '../../lib/legislativeSessions'
 import { loadDemoBillCalendar } from '../../lib/demoCalendar'
 import { activeUser } from '../../lib/accountDeletion'
-import { loadCommentAttachments } from '../../lib/attachments'
 import { loadTaxonomyTagNameSet, filterTagsToTaxonomy } from '../../lib/taxonomy'
 import { parseSubjects, loadSuppressedSubjectStates, isSubjectsSuppressedForState } from '../../lib/billSubjects'
 import { displayName, userDisplayNameSql } from '../../lib/displayName'
-import { groupMemberIds, groupVotes, inGroupOf, loadGroupActions, loadGroupBills, loadGroupNotes, mergeGroupNotes } from '../../lib/companionGroups'
+import { groupMemberIds, inGroupOf, loadGroupActions, loadGroupBills, loadGroupNotes, mergeGroupNotes } from '../../lib/companionGroups'
 import { loadCompanionSupplements } from '../../lib/groupSupplements'
 import { loadFieldDefs, loadGroupTeamValues } from '../../lib/teamFields'
-import { isReplyParticipant } from '../../lib/replies'
 import { findCompanionSuggestion } from '../../lib/companionSuggestion'
 import { claimLinksEnabled, readClaimSources } from '../../lib/claimSources'
 import type { GroupBillTexts, GroupingEvent, GroupingEventMetadata, GroupingEventType } from '../../../../shared/companionGroups'
@@ -77,25 +76,6 @@ function shapeVoteSummary(votes: CentralVote[]) {
     // Each voter's profile link as central sent it, if it is an http(s) URL.
     legislatorVotes: (v.legislatorVotes ?? []).map(l => ({ ...l, url: httpUrl(typeof l.url === 'string' ? l.url : null), party: typeof l.party === 'string' && l.party.trim() ? l.party.trim() : null })),
   }))
-}
-
-/**
- * When each of these bills first had a comment the thread would show, as an epoch. A bill with none is absent.
- * Timestamps come in two shapes (see dbTsToEpoch), so the earliest is found here rather than in SQL.
- */
-async function firstCommentTimes(db: ReturnType<typeof getDb>, billIds: string[]): Promise<Map<string, number>> {
-  const first = new Map<string, number>()
-  if (billIds.length === 0) return first
-  const rows = await db.select({ billId: comments.billId, createdAt: comments.createdAt })
-    .from(comments)
-    .innerJoin(users, eq(comments.userId, users.id))
-    .where(and(inArray(comments.billId, [...new Set(billIds)]), isNull(comments.deletedAt), activeUser))
-    .all()
-  for (const r of rows) {
-    const at = dbTsToEpoch(r.createdAt)
-    if (at < (first.get(r.billId) ?? Infinity)) first.set(r.billId, at)
-  }
-  return first
 }
 
 /**
@@ -194,45 +174,14 @@ export async function buildBillDetail(
   // A bill's companion group shares its conversation, votes, and notes, and
   // each read below resolves across the group (lib/companionGroups.ts). For an
   // ungrouped bill the group is the bill alone.
-  const votes = groupVotes(db, billId)
-  const [groupBills, myVoteRow, myNotes, myMuteRow, isParticipant, teamValues, voteRows, commentRows, commentCountRow, textRows, priorityEventRow, threadEventRows, fieldDefs] = await Promise.all([
+  const isAdmin = currentUser.role === 'admin' || currentUser.role === 'owner'
+  const [groupBills, discussion, myNotes, teamValues, textRows, priorityEventRow, threadEventRows, fieldDefs] = await Promise.all([
     groupBillsPromise,
-    db.select({ position: votes.position }).from(votes).where(eq(votes.userId, currentUser.id)).get(),
+    loadBillPageDiscussion(env, db, billId, { id: currentUser.id, isAdmin }),
     loadGroupNotes(db, billId, currentUser.id),
-    // Muting any bill in the group mutes its one conversation.
-    db.select({ userId: billMutes.userId }).from(billMutes)
-      .where(and(inGroupOf(billMutes.billId, billId), eq(billMutes.userId, currentUser.id)))
-      .get(),
-    isReplyParticipant(db, currentUser.id, billId),
     // The team fields (position, priority, custom fields, analysis, triage),
     // each the one set most recently on any member (lib/teamFields.ts).
     loadGroupTeamValues(db, billId),
-    db.select({ position: votes.position })
-      .from(votes)
-      .innerJoin(users, eq(votes.userId, users.id))
-      .where(and(eq(users.canVote, 1), activeUser))
-      .all(),
-    db.select({
-        c: comments,
-        userName: users.name,
-        userEmail: users.email,
-        userTitle: users.title,
-      })
-      .from(comments)
-      .innerJoin(users, eq(comments.userId, users.id))
-      .where(and(inGroupOf(comments.billId, billId), isNull(comments.deletedAt), activeUser))
-      // daysAgoDb truncates to seconds, so seeded comments sharing a daysAgo —
-      // and a visitor's new comment landing the same second — collide on
-      // created_at. rowid follows insert order, which is the intended reading
-      // order for the seed's question/answer pairs.
-      .orderBy(comments.createdAt, rowidOf(comments))
-      .limit(20)
-      .all(),
-    db.select({ count: sql<number>`count(*)` })
-      .from(comments)
-      .innerJoin(users, eq(comments.userId, users.id))
-      .where(and(inGroupOf(comments.billId, billId), isNull(comments.deletedAt), activeUser))
-      .get(),
     db.select().from(billTexts).where(eq(billTexts.billId, billId)).orderBy(desc(billTexts.date)).all(),
     db.select({ setByName: userDisplayNameSql, createdAt: feedEvents.createdAt })
       .from(feedEvents)
@@ -291,7 +240,7 @@ export async function buildBillDetail(
   // automatic grouping or split line only for that: those comments now appear here, or no longer do.
   // A comment counts when the thread would show it, so not a deleted one or a deactivated member's,
   // and a comment at the very second of the event counts as before it, since the thread sets it above the line.
-  const firstComment = await firstCommentTimes(db, groupingMeta.flatMap(m => m.with.map(b => b.billId)))
+  const firstComment = await firstCommentTimes(env, db, groupingMeta.flatMap(m => m.with.map(b => b.billId)))
   const groupingEvents: GroupingEvent[] = groupingRows.map((e, i) => ({
     id: e.id,
     type: e.type as GroupingEventType,
@@ -306,47 +255,10 @@ export async function buildBillDetail(
 
   const fieldEvents = readFieldEvents(threadEventRows.filter(e => e.type === FIELD_CHANGED), billId, billNumberOf, fieldDefs)
 
-  const voteCounts = { support: 0, oppose: 0, neutral: 0, total: 0 }
-  for (const v of voteRows) {
-    voteCounts[v.position]++
-    voteCounts.total++
-  }
-
-  const commentIds = commentRows.map((r) => r.c.id)
-  const reactionRows = commentIds.length > 0
-    ? await db.select({ reaction: commentReactions, user: users })
-        .from(commentReactions)
-        .innerJoin(users, eq(commentReactions.userId, users.id))
-        .where(and(inArray(commentReactions.commentId, commentIds), isNull(commentReactions.deletedAt), activeUser))
-        .all()
-    : []
-  const attachmentsByComment = await loadCommentAttachments(db, commentIds)
-
-  const reactionsByComment = new Map<string, Map<string, { count: number; userReacted: boolean; reactors: { name: string; title: string | null }[] }>>()
-  for (const { reaction: r, user: reactor } of reactionRows) {
-    if (!reactionsByComment.has(r.commentId)) reactionsByComment.set(r.commentId, new Map())
-    const emojiMap = reactionsByComment.get(r.commentId)!
-    if (!emojiMap.has(r.emoji)) emojiMap.set(r.emoji, { count: 0, userReacted: false, reactors: [] })
-    const entry = emojiMap.get(r.emoji)!
-    entry.count++
-    entry.reactors.push({ name: displayName(reactor), title: reactor.title })
-    if (r.userId === currentUser.id) entry.userReacted = true
-  }
-
-  const formattedComments = commentRows.map(({ c: comment, userName, userEmail, userTitle }) => ({
-    id: comment.id,
-    // The bill the comment was posted on, which in a group may be a companion.
-    billId: comment.billId,
-    billNumber: billNumberOf.get(comment.billId) ?? bill.billNumber,
-    userId: comment.userId,
-    userName: userName || userEmail,
-    userTitle,
-    content: comment.content,
-    createdAt: comment.createdAt,
-    reactions: Array.from(reactionsByComment.get(comment.id)?.entries() ?? []).map(
-      ([emoji, data]) => ({ emoji, count: data.count, userReacted: data.userReacted, reactors: data.reactors }),
-    ),
-    attachments: attachmentsByComment.get(comment.id) ?? [],
+  const formattedComments = discussion.comments.map(({ billId: on, ...comment }) => ({
+    ...comment,
+    billId: on,
+    billNumber: billNumberOf.get(on) ?? bill.billNumber,
   }))
 
   const positionRow = teamValues.position
@@ -548,20 +460,23 @@ export async function buildBillDetail(
     // texts. An item is only what a link needs.
     claimSources: claimSourcesForPage,
     textStatus: bill.textStatus ?? null,
-    myVote: myVoteRow?.position ?? null,
+    // Whether the instance shows comments and member votes (#1172). The page reads it on every poll, so a tab left open
+    // across a redeploy that turns them off drops them, though it read /api/config before.
+    discussion: discussionOn(env),
+    myVote: discussion.myVote,
     // The member's notes across the group, and the one note they edit, which
     // holds them all under their bill numbers until the next save merges them.
     myNote: mergeGroupNotes(myNotes),
     myNotes,
-    commentsMuted: !!myMuteRow,
+    commentsMuted: discussion.muted,
     // Whether the member would get reply notifications here (they commented on
     // the bill or its group), decided by the rule the reply emails use. The page
     // offers Mute only to a participant, and Unmute to anyone muted.
-    commentsParticipant: isParticipant,
+    commentsParticipant: discussion.participant,
     position: positionWithName,
-    voteCounts,
+    voteCounts: discussion.voteCounts,
     comments: formattedComments,
-    commentsTotal: commentCountRow?.count ?? 0,
+    commentsTotal: discussion.commentsTotal,
     groupingEvents,
     fieldEvents,
     // The bills in its companion group, this one first: just this one in no group.
@@ -593,12 +508,8 @@ export async function buildBillDetail(
     customFieldValues: {} as Record<string, { value: string; setBy: string | null; updatedAt: string }>,
   }
 
-  if (currentUser.role === 'admin' || currentUser.role === 'owner') {
-    const memberVoteRows = await db
-      .select({ userId: votes.userId, userName: users.name, userEmail: users.email, position: votes.position, votedAt: votes.updatedAt })
-      .from(votes)
-      .innerJoin(users, eq(votes.userId, users.id))
-      .all()
+  if (isAdmin) {
+    const memberVoteRows = discussion.memberVotes
 
     const voterIds = memberVoteRows.map((v) => v.userId)
     const roleRows = voterIds.length > 0

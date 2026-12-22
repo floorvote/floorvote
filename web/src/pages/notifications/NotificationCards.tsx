@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useConfig } from '../../context/ConfigContext'
+import { useDiscussionOn } from '../../hooks/useDiscussionOn'
 import { useDemo } from '../../context/DemoContext'
 import { apiFetch } from '../../lib/api'
 import { digestSentPhrase, weekAheadSentPhrase } from '../../lib/notifications'
@@ -71,6 +72,7 @@ export function NotificationCards({ flashed }: Props) {
   const { user, setEmailDigestEnabled, setEmailDigestMatchesEnabled, setEmailDigestWeeklyDay, setEmailRepliesEnabled, setEmailWeekAheadEnabled } = useAuth()
   const { demoLocked } = useDemo()
   const { config } = useConfig()
+  const discussionOn = useDiscussionOn()
   const orgNoun = config?.orgNoun ?? DEFAULT_ORG_NOUN
   const isAdmin = user?.role === 'admin' || user?.role === 'owner'
   // When the admin turned off email to members, no email here is sent, so the email controls are disabled and their
@@ -147,7 +149,7 @@ export function NotificationCards({ flashed }: Props) {
           <SwitchRow
             title={PRIORITIZED_TITLE}
             titleId="priority-title"
-            description={prioritizedDescription(orgNoun)}
+            description={prioritizedDescription(orgNoun, discussionOn)}
             checked={digest.on}
             disabled={locked}
             busy={digest.busy}
@@ -234,7 +236,8 @@ export function NotificationCards({ flashed }: Props) {
         />
       </SettingCard>
 
-      <SettingCard dimmed={demoLocked}>
+      {/* Nothing to choose while the operator has comments and member votes off (#1172). */}
+      {discussionOn && <SettingCard dimmed={demoLocked}>
         <h2 style={CARD_TITLE}>Comments</h2>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, fontSize: fontSize.sm, color: color.textSlate, lineHeight: 1.5 }}>
           <div>
@@ -262,7 +265,7 @@ export function NotificationCards({ flashed }: Props) {
             onChange={(next) => { void replies.change(next) }}
           />
         </div>
-      </SettingCard>
+      </SettingCard>}
     </>
   )
 }

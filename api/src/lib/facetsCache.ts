@@ -20,6 +20,8 @@
 // Backed by the Workers Cache API (`caches.default`), as lib/listCache.ts is.
 // FACETS_CACHE_TTL sets the seconds kept (default 60); 0 turns it off.
 
+import { discussionOn, type DiscussionEnv } from '../discussion'
+
 export const FACETS_CACHE_TTL_SECONDS = 60
 
 /** The seconds a member's facets are kept: FACETS_CACHE_TTL, else the default; 0 (or a negative or unreadable value read as 0) is off. */
@@ -30,11 +32,15 @@ export function facetsCacheTtl(env: { FACETS_CACHE_TTL?: string }): number {
   return Number.isNaN(n) || n < 0 ? 0 : n
 }
 
-/** The cache key of a member's facets request: the tenant, the member, and the parameters sorted. */
-export function facetsCacheKey(env: { TENANT_ID: string }, userId: string, params: URLSearchParams): Request {
+/**
+ * The cache key of a member's facets request: the tenant, the member, whether discussion is on, and the parameters
+ * sorted. The setting is in the key so counts kept before a redeploy that turns it off are not served after (#1172).
+ */
+export function facetsCacheKey(env: { TENANT_ID: string } & DiscussionEnv, userId: string, params: URLSearchParams): Request {
   const sorted = [...params.entries()].sort(([ak, av], [bk, bv]) => (ak < bk ? -1 : ak > bk ? 1 : av < bv ? -1 : av > bv ? 1 : 0))
   const query = new URLSearchParams(sorted).toString()
-  return new Request(`https://facets-cache.internal/${encodeURIComponent(env.TENANT_ID)}/${encodeURIComponent(userId)}/facets?${query}`)
+  const discussion = discussionOn(env) ? 'on' : 'off'
+  return new Request(`https://facets-cache.internal/${encodeURIComponent(env.TENANT_ID)}/${encodeURIComponent(userId)}/${discussion}/facets?${query}`)
 }
 
 /** Whether the request asks to be counted afresh. */

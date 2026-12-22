@@ -48,6 +48,8 @@ export type Env = {
   INSTANCE_DOMAINS?: string
   CALENDAR_DEFAULT_TZ?: string
   DEMO_MODE?: string
+  // "off" turns team discussion off: comments and member votes are hidden and refused, and nothing is deleted (#1172, src/discussion/setting.ts).
+  DISCUSSION_FEATURES?: string
   DEMO_SEED?: string  // demoSeeds registry key; defaults to lake-michigan
   LIST_CACHE_TTL?: string  // GET /bills page-query cache TTL (seconds); default 0 (off), set per-tenant to enable
   FACETS_CACHE_TTL?: string  // GET /bills/facets per-member cache TTL (seconds); default 60, 0 turns it off (lib/facetsCache.ts)
@@ -60,7 +62,7 @@ export type Env = {
   // Workers Rate Limiting binding for the one-click mute link (#685): 120/60s
   // per IP, since mail providers send many members' unsubscribes from a few
   // IPs. Optional: an instance whose wrangler.toml predates it falls back to
-  // LOGIN_RATE_LIMITER (routes/muteLink.ts); with neither, it fails open.
+  // LOGIN_RATE_LIMITER (discussion/routes/muteLink.ts); with neither, it fails open.
   MUTE_LINK_RATE_LIMITER?: RateLimiter
   // Workers Rate Limiting binding for the additive writes a DEMO_MODE tenant
   // allows. Demo auto-login hands any caller a session with no interaction, so

@@ -3,7 +3,7 @@ import { env } from 'cloudflare:test'
 import { app } from '../../src/index'
 import { clearDb, seedUser, seedSession, seedBill } from '../helpers'
 import { getDb } from '../../src/db/client'
-import { isBillMuted, muteLinkTokens } from '../../src/lib/billMutes'
+import { isBillMuted, muteLinkTokens } from '../../src/discussion/billMutes'
 
 // Rate limit on POST /api/mute-link (#531). The route is unauthenticated and
 // checks an HMAC before it does anything else, so it can be hammered to burn

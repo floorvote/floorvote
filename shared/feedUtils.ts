@@ -22,7 +22,7 @@ export type FeedEvent = {
   // than GET /feed build FeedEvent-shaped objects; absent is read as "no".
   billNewMatch?: boolean
   // Optional because several non-feed producers build FeedEvent-shaped objects
-  // (api/src/lib/digestEmail.ts, api/src/lib/mentions.ts); absent is read as
+  // (api/src/lib/digestEmail.ts, api/src/discussion/mentions.ts); absent is read as
   // "not a draft". The card model reads it to label an untitled draft.
   billIsDraft?: boolean
   // For the priority warning (#1209): whether the bill's session is current (null when the instance does not

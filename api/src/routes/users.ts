@@ -2,7 +2,8 @@ import { Hono } from 'hono'
 import { eq, ne, and, inArray, isNull, exists, desc, sql } from 'drizzle-orm'
 import { requireAuth } from '../middleware/auth'
 import { getDb } from '../db/client'
-import { users, bills, memberVotes, comments, notes, officialPositions, roles, userRoles, userSessions, magicLinks, feedEvents, commentReactions, authEvents } from '../db/schema'
+import { users, bills, notes, officialPositions, roles, userRoles, userSessions, magicLinks, feedEvents, authEvents } from '../db/schema'
+import { deleteMembersDiscussion, membersOwnDiscussion } from '../discussion'
 import type { AppEnv } from '../types'
 import { stripHtml } from '../../../shared/feedUtils'
 import { dbTsToEpoch } from '../../../shared/time'
@@ -119,23 +120,12 @@ usersRouter.delete('/me', async (c) => {
     return c.json({ error: 'Transfer ownership before deactivating or deleting your account.' }, 409)
   }
 
-  const userCommentIds = await db
-    .select({ id: comments.id })
-    .from(comments)
-    .where(eq(comments.userId, currentUser.id))
-    .all()
-  if (userCommentIds.length > 0) {
-    await db.delete(commentReactions).where(
-      inArray(commentReactions.commentId, userCommentIds.map((c) => c.id)),
-    )
-  }
-  await db.delete(commentReactions).where(eq(commentReactions.userId, currentUser.id))
+  const discussionDeletes = await deleteMembersDiscussion(db, currentUser.id)
 
   await db.batch([
     db.delete(userSessions).where(eq(userSessions.userId, currentUser.id)),
     db.delete(magicLinks).where(eq(magicLinks.userId, currentUser.id)),
-    db.delete(comments).where(eq(comments.userId, currentUser.id)),
-    db.delete(memberVotes).where(eq(memberVotes.userId, currentUser.id)),
+    ...discussionDeletes,
     db.delete(notes).where(eq(notes.userId, currentUser.id)),
     db.delete(feedEvents).where(eq(feedEvents.userId, currentUser.id)),
     db.delete(users).where(eq(users.id, currentUser.id)),
@@ -200,11 +190,8 @@ usersRouter.get('/me/bills', async (c) => {
   const db = getDb(c.env.DB)
   const currentUser = c.get('user')
 
-  const [myVoteRows, myCommentRows, myNoteRows] = await Promise.all([
-    db.select({ billId: memberVotes.billId, position: memberVotes.position, updatedAt: memberVotes.updatedAt })
-      .from(memberVotes).where(eq(memberVotes.userId, currentUser.id)).all(),
-    db.select({ billId: comments.billId, content: comments.content, createdAt: comments.createdAt })
-      .from(comments).where(eq(comments.userId, currentUser.id)).all(),
+  const [{ votes: myVoteRows, comments: myCommentRows }, myNoteRows] = await Promise.all([
+    membersOwnDiscussion(c.env, db, currentUser.id),
     db.select({ billId: notes.billId, updatedAt: notes.updatedAt, content: notes.content })
       .from(notes).where(and(eq(notes.userId, currentUser.id), ne(notes.content, ''))).all(),
   ])

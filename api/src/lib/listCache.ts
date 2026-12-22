@@ -1,4 +1,5 @@
 import type { Env } from '../types'
+import { discussionOn, type DiscussionEnv } from '../discussion'
 import { BILL_FILTER_DEFS, encodeSubjectFilter, serializeBillFilter, type BillFilter, type SubjectValue } from '../../../shared/billFilter'
 
 // ── Default-list query cache ──────────────────────────────────────────────
@@ -80,12 +81,14 @@ function serializeParams(p: ListCacheParams): string {
 }
 
 // Build a synthetic Request usable as a Cache API key. Scoped per tenant via
-// the URL path so two tenants never collide in the shared `caches.default`.
-export function cacheKeyFor(env: { TENANT_ID: string }, params: ListCacheParams): Request {
+// the URL path so two tenants never collide in the shared `caches.default`. Whether discussion is on is in the path
+// too, so a page ordered or counted while it was on is not served after a redeploy turns it off (#1172).
+export function cacheKeyFor(env: { TENANT_ID: string } & DiscussionEnv, params: ListCacheParams): Request {
   const tenant = encodeURIComponent(env.TENANT_ID)
+  const discussion = discussionOn(env) ? 'on' : 'off'
   const payload = encodeURIComponent(serializeParams(params))
   // Host is synthetic and never dialed; the Cache API only uses it as a key.
-  return new Request(`https://list-cache.internal/${tenant}/bills?p=${payload}`)
+  return new Request(`https://list-cache.internal/${tenant}/${discussion}/bills?p=${payload}`)
 }
 
 export async function getCachedPage(

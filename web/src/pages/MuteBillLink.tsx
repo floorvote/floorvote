@@ -16,6 +16,8 @@ import { color, radius, fontSize, fontWeight, shadow } from '../styles/tokens'
 // referrer, so the token does not linger in history or leak to another site.
 
 const NOT_VALID = 'This link is not valid.'
+/** The 403 the mute route answers while comments are turned off (#1172): retrying won't change it. */
+const TURNED_OFF = 'Comments are turned off on this instance, so there is nothing to mute.'
 
 type Muted = { billNumber: string; billTitle: string; billPath: string }
 
@@ -51,7 +53,9 @@ export function MuteBillLink() {
     try {
       setMuted(await apiFetch<Muted>('/mute-link', { method: 'POST', body: JSON.stringify({ token }) }))
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 404 ? NOT_VALID : 'Something went wrong. Please try again.')
+      setError(err instanceof ApiError && err.status === 404 ? NOT_VALID
+        : err instanceof ApiError && err.status === 403 ? TURNED_OFF
+          : 'Something went wrong. Please try again.')
     } finally {
       setSubmitting(false)
     }
@@ -65,6 +69,15 @@ export function MuteBillLink() {
         </p>
         <p style={styles.body}>To unmute, open the bill and select “Unmute comments.”</p>
         <a href={muted.billPath} className="blue-link" style={styles.link}>Open the bill</a>
+      </Card>
+    )
+  }
+
+  if (error === TURNED_OFF) {
+    return (
+      <Card title="Comments Are Off">
+        <p style={styles.body}>{TURNED_OFF} You won't get emails about new comments while they're off.</p>
+        <a href="/" className="blue-link" style={styles.link}>Go to {PRODUCT_NAME}</a>
       </Card>
     )
   }

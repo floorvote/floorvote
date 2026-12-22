@@ -14,7 +14,7 @@
 //      runs longer or shorter than declared fails the write, and whatever
 //      landed is deleted at once. The file is never held whole in memory.
 //   2. Posting the comment attaches the uploaded files (attachToComment).
-//   3. Downloads go through GET /api/attachments/:id (routes/attachmentsApi.ts),
+//   3. Downloads go through GET /api/attachments/:id (discussion/routes/attachments.ts),
 //      only for a file on a comment that still shows.
 //
 // Deleting the comment marks its files deleted, and purgeAttachments, hourly,
@@ -27,10 +27,11 @@
 // The feature is off until an operator binds the bucket, and always off on a
 // demo.
 
+import { discussionOn } from './setting'
 import { and, eq, inArray, isNull, isNotNull, lt, sql, or } from 'drizzle-orm'
 import { commentAttachments } from '../db/schema'
-import { checkAttachmentBytes, checkAttachmentName, SNIFF_BYTES } from './attachmentType'
-import { nowDb, toDbTs } from './dbTime'
+import { checkAttachmentBytes, checkAttachmentName, SNIFF_BYTES } from '../lib/attachmentType'
+import { nowDb, toDbTs } from '../lib/dbTime'
 import type { AppDb, Env } from '../types'
 
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
@@ -54,7 +55,7 @@ export const NOT_SET_UP = 'File attachments are not set up.'
 
 /** Whether uploads can work here: the bucket is bound, and it isn't a demo. */
 export function attachmentsEnabled(env: Env): boolean {
-  return env.DEMO_MODE !== 'true' && !!env.ATTACHMENTS_BUCKET
+  return env.DEMO_MODE !== 'true' && !!env.ATTACHMENTS_BUCKET && discussionOn(env)
 }
 
 function keyPrefix(env: Env): string {

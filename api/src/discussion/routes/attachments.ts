@@ -1,4 +1,4 @@
-// Comment attachments over HTTP (#465). See lib/attachments.ts for the flow.
+// Comment attachments over HTTP (#465). See discussion/attachments.ts for the flow.
 //
 //   POST   /api/attachments?name=<file name>  upload: the body is the file, streamed into the bucket
 //   DELETE /api/attachments/:id               remove an upload not yet posted (uploader only)
@@ -6,18 +6,20 @@
 //   GET    /api/attachments/:id               download a posted file
 import { Hono } from 'hono'
 import { and, eq, isNull } from 'drizzle-orm'
-import { requireAuth, requireAdmin } from '../middleware/auth'
-import { getDb } from '../db/client'
-import { commentAttachments, comments, users } from '../db/schema'
-import { activeUser } from '../lib/accountDeletion'
+import { requireAuth, requireAdmin } from '../../middleware/auth'
+import { getDb } from '../../db/client'
+import { commentAttachments, comments, users } from '../../db/schema'
+import { activeUser } from '../../lib/accountDeletion'
 import {
   ATTACHMENT_QUOTA_BYTES, attachmentsEnabled, isOwnKey, removePendingUpload, uploadAttachment, usedBytes,
-} from '../lib/attachments'
-import type { AppEnv } from '../types'
+} from '../attachments'
+import type { AppEnv } from '../../types'
+import { requireDiscussion } from './guard'
 
 export const attachmentsRouter = new Hono<AppEnv>()
 
 attachmentsRouter.use('*', requireAuth)
+attachmentsRouter.use('*', requireDiscussion)
 
 // The name rides in the query string so the body can be the file itself,
 // streamed, with its Content-Length as the declared size.

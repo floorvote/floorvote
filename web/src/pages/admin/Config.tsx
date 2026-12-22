@@ -37,6 +37,7 @@ import { rowsFromKeywords, rowsToKeywords, type KeywordRow } from './keywordRows
 import { KeywordMatchSummary } from './KeywordMatchSummary'
 import { AttachmentStorage } from './AttachmentStorage'
 import { EmailsSection } from './EmailsSection'
+import { useDiscussionOn } from '../../hooks/useDiscussionOn'
 import { rowsFromTaxonomy, rowsToTaxonomy, type TaxonomyRow } from './taxonomyRows'
 
 type ChangedBy = { id: string; name: string | null; email: string } | null
@@ -125,6 +126,8 @@ const keywordChipStyle: React.CSSProperties = {
 }
 
 export function Config() {
+  // Comments and member votes, unless the operator turned them off (#1172): the export leaves them out then.
+  const discussionOn = useDiscussionOn()
   usePageTitle('Settings')
   const later = useDelayedReset()
   const { user } = useAuth()
@@ -1662,7 +1665,9 @@ export function Config() {
             )}
           </div>
           <span style={{ fontSize: fontSize.sm, color: color.textMuted, flexShrink: 1 }}>
-            Downloads a zip of every bill you track, have analyzed with AI, have prioritized, or that has any engagement (votes, positions, comments, or notes). The zip also contains data on members, votes, positions, comments, personal notes, custom fields, calendar events, and bill amendments, supplements, and roll-call votes, plus your team's setup: roles, saved views, settings, and companion groups with their history. Full bill text is not included; access that text via the legislature links in the export.
+            {discussionOn
+              ? "Downloads a zip of every bill you track, have analyzed with AI, have prioritized, or that has any engagement (votes, positions, comments, or notes). The zip also contains data on members, votes, positions, comments, personal notes, custom fields, calendar events, and bill amendments, supplements, and roll-call votes, plus your team's setup: roles, saved views, settings, and companion groups with their history. Full bill text is not included; access that text via the legislature links in the export."
+              : "Downloads a zip of every bill you track, have analyzed with AI, have prioritized, or that has any engagement (positions or notes). The zip also contains data on members, positions, personal notes, custom fields, calendar events, and bill amendments, supplements, and roll-call votes, plus your team's setup: roles, saved views, settings, and companion groups with their history. Comments and member votes are turned off, so they are left out. Full bill text is not included; access that text via the legislature links in the export."}
           </span>
           {exportError && <span style={{ fontSize: fontSize.sm, color: color.textErrorRed, flexShrink: 0 }}>{exportError}</span>}
           <span role="status" data-testid="export-notice" style={{ fontSize: fontSize.sm, color: color.textSecondary, flexShrink: 0 }}>{exportNotice}</span>

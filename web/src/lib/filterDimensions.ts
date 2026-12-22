@@ -97,6 +97,8 @@ export interface FilterDimensionContext {
   /** Whether a stage is chosen (from a saved view or URL). Keeps Status grouped by stage so
    *  the stage can still be seen and turned off. */
   stageActive?: boolean
+  /** Whether the instance shows comments and member votes (#1172). Absent counts as true. Off, Not yet voted is hidden. */
+  discussionOn?: boolean
 }
 
 export interface FilterDimensionDef {
@@ -132,7 +134,7 @@ export const FILTER_DIMENSIONS: readonly FilterDimensionDef[] = [
   // Admin-only worklist, but visible to anyone while its own filter is on, so a member
   // who followed a link to it can see what is narrowing the list and turn it off.
   { key: 'newMatches', label: 'New matches',   kind: 'toggle',  scope: 'workflow', isVisible: ctx => ctx.isAdmin || ctx.newMatchesActive, hasOwnPill: true },
-  { key: 'unvoted',    label: 'Not yet voted', kind: 'toggle',  scope: 'workflow', isVisible: () => true, hasOwnPill: true },
+  { key: 'unvoted',    label: 'Not yet voted', kind: 'toggle',  scope: 'workflow', isVisible: ctx => ctx.discussionOn !== false, hasOwnPill: true },
   // Hidden only when the tenant has no drafts at all (hasDrafts). Never
   // hidden because the active filters happen to exclude drafts — draftsActive
   // is the safety net that keeps the chip (and its own way to turn itself
