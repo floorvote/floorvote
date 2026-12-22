@@ -103,10 +103,14 @@ export interface LisTextRow {
   DraftDate?: string | null
 }
 
+/** What `apiGet` returns for a 204 No Content answer, which has no body to read. */
+const NO_CONTENT = Symbol('LIS 204 No Content')
+
 async function apiGet(operation: string, query: string, apiKey: string, onRequest?: () => void): Promise<unknown> {
   const res = await rateLimitedFetch(`${LIS_API_BASE}/${operation}?${query}`, { headers: { WebAPIKey: apiKey } },
     { ratePerSec: LIS_RATE_PER_SEC, bucketKey: 'lis', onRequest, retryTransient: true })
   if (!res.ok) throw new Error(`LIS HTTP ${res.status} for ${operation}`)
+  if (res.status === 204) return NO_CONTENT
   try {
     return await res.json()
   } catch {
@@ -151,13 +155,20 @@ export async function getLisTextList(sessionCode: string, apiKey: string, onRequ
  * the text as HTML, which isn't used. The entry read is the one whose
  * `LegislationTextID` is the id asked for, never just the first.
  *
+ * The API answers some versions the session's list includes with 204 No
+ * Content and no body. That is read as no PDF, like an empty `PDFFile`, so the
+ * bill's other versions still come through: failing would hold back the whole
+ * bill on every pass.
+ *
  * Fails closed on an HTTP error, a body that isn't JSON, `Success: false`, an
  * answer with no `TextsList` array, a list with no entry for the id, an entry
  * with no `PDFFile` array, and a `PDFFile` entry with no `FileURL`.
  */
 export async function getLisTextPdf(textId: number, apiKey: string, onRequest?: () => void): Promise<string | null> {
   const operation = 'getlegislationtextbyidasync'
-  const answer = asObject(await apiGet(operation, `legislationTextID=${encodeURIComponent(String(textId))}`, apiKey, onRequest), operation)
+  const body = await apiGet(operation, `legislationTextID=${encodeURIComponent(String(textId))}`, apiKey, onRequest)
+  if (body === NO_CONTENT) return null
+  const answer = asObject(body, operation)
   if (answer.Success === false) throw new Error(`LIS ${operation}: ${String(answer.FailureMessage || 'the API reported a failure')}`)
   const list = answer.TextsList
   if (!Array.isArray(list)) throw new Error(`LIS ${operation}: the answer has no TextsList`)
