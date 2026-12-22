@@ -181,6 +181,18 @@ export type BillMessage = {
    */
   firstFullIngest?: boolean
   /**
+   * The change hash a snapshot sync pass listed for a changed bill it queued
+   * while leaving the bill row's change_hash behind (`deferQueuedUpdates`,
+   * cron/sync.ts). Every pass queues such a bill again until its ingest writes
+   * that hash, so copies pile up while the queue is behind. On its first
+   * delivery, a message whose bill already holds this hash is skipped: an
+   * earlier copy's ingest, or another ingest, brought the bill to it. A retry
+   * of the message runs in full, since a failed ingest may have written the
+   * bill row and not the rest. Only that sync sets it: absent (every other
+   * sender, and a message queued before it existed) means the ingest runs.
+   */
+  forChangeHash?: string
+  /**
    * The instances this message brings a new keyword match to, by tenant id,
    * and where each match came from (MatchProvenance). Each instance's
    * notification carries its own. An instance missing here gets none, which

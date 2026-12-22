@@ -511,6 +511,8 @@ export async function applyMasterList(
   const queueIdByTenant = new Map(coveringTenants.map(t => [t.tenantId, t.queueId]))
   /** Bills listed with the change hash central holds, by that hash, for calendar rechecks. */
   const unchanged = new Map<number, string>()
+  /** Queued changed bills whose change_hash write this pass deferred, with the hash listed. */
+  const deferredHash = new Map<number, string>()
   let changedCount = 0
 
   for (const entry of list) {
@@ -683,7 +685,10 @@ export async function applyMasterList(
     if (changedUpdate && opts.deferQueuedUpdates && toQueue.has(entry.bill_id)) {
       // Still record the latest action: the ingestor's getBill-shaped record has
       // none, and detectChanges does not diff it. change_hash stays behind so a
-      // failed ingest is re-queued on the next pass.
+      // failed ingest is re-queued on the next pass. Its message carries the
+      // listed hash, so a copy that waits behind one whose ingest already
+      // wrote it is skipped (BillMessage.forChangeHash).
+      deferredHash.set(entry.bill_id, entry.change_hash)
       billStmts.push(db.update(bills).set({
         lastAction: entry.last_action ?? null,
         lastActionDate: entry.last_action_date ?? null,
@@ -780,7 +785,12 @@ export async function applyMasterList(
           : carried.has(billId) || ingestAllOnly.has(billId) ? { billId, queuedBy: session.provider } : { billId }))
         .map(body => {
           const matchProvenance = provenanceByBill.get(body.billId)
-          return { body: matchProvenance ? { ...body, matchProvenance } : body }
+          if (matchProvenance) return { body: { ...body, matchProvenance } }
+          // A new keyword match must reach its instances even when the bill
+          // is current, and a moved bill's first ingest must run whatever its
+          // hash, so only a plain re-queue is marked as skippable.
+          const forChangeHash = carried.has(body.billId) || firstFull.has(body.billId) ? undefined : deferredHash.get(body.billId)
+          return { body: forChangeHash === undefined ? body : { ...body, forChangeHash } }
         })
     )
   }
