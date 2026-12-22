@@ -284,6 +284,7 @@ export { CentralApi } from './centralApi'
 export default {
   fetch: app.fetch,
 
+  // A new scheduled email must also be added to JOBS in test/discussion/leak.test.ts, which checks each for discussion.
   async scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionContext) {
     const db = getDb(env.DB)
     if (env.DEMO_MODE === 'true') {
