@@ -1,7 +1,9 @@
-import { getLisFile, getLisFileEtag, getLisTextList, getLisTextPdf, lisSessionExists, LIS_FILES, type LisFile } from './client'
+import {
+  getLisEventHistory, getLisFile, getLisFileEtag, getLisLegislationId, getLisTextList, getLisTextPdf, lisSessionExists, LIS_FILES, type LisEventRow, type LisFile,
+} from './client'
 import {
   buildLisBill, LisAssembler, LIS_FILE_ORDER, LIS_REQUIRED_FILES, LIS_STATE, lisCarriedFromCandidates, lisCommitteeKeys,
-  lisNativeKey, lisRecordHash, lisRollCallKey, lisTextDocKey, lisVoteHasTally, parseVotes, toLisMasterListEntry, VA_STATE_ID, type LisRecord,
+  lisNativeKey, lisRecordHash, lisRollCallKey, lisTextDocKey, lisVoteHasTally, lisWithEvents, parseVotes, toLisMasterListEntry, VA_STATE_ID, type LisRecord,
 } from './map'
 import { vocabulary } from './vocabulary'
 import { EVERY_HOUR_ET, type Provider, type ProviderContext, type ProviderPerson, type ProviderRecord, type ProviderSnapshot, type SyncSession } from '../sdk'
@@ -13,10 +15,13 @@ import { EVERY_HOUR_ET, type Provider, type ProviderContext, type ProviderPerson
  * central's id table. The files need no key, and their requests aren't logged
  * as API calls.
  *
- * Bill text is the one thing the files lack. With the optional `LIS_API_KEY`,
- * a pass makes one more call (the session's text list, onto each bill's
- * record), and an ingest makes one call per text version for its PDF link.
- * Those calls are logged as `lis:<operation>`. Without the key there are no
+ * Bill text is the one thing the files lack, and their history stopped being
+ * regenerated in 2026. With the optional `LIS_API_KEY`, a pass makes one more
+ * call (the session's text list, onto each bill's record), and an ingest makes
+ * one call per text version for its PDF link and one for the bill's events
+ * (two when neither the record nor the provider's cache has the bill's
+ * `LegislationID`; `withEvents`). Those calls are
+ * logged as `lis:<operation>`. Without the key there are no
  * such calls and `texts` is empty, as it was before the API was used. The
  * provider runs, and can be claimed, either way (no `configured`).
  */
@@ -32,7 +37,7 @@ export const lis: Provider<'LIS_API_KEY'> = {
   coverage: {
     maintainers: ['anotherpanacea-eng'],
     // The API's terms allow non-commercial use only, so the key is opt-in.
-    keys: [{ name: 'LIS_API_KEY', signUp: 'https://lis.virginia.gov/developers', adds: 'bill text (non-commercial use only)' }],
+    keys: [{ name: 'LIS_API_KEY', signUp: 'https://lis.virginia.gov/developers', adds: 'bill text and current bill history (non-commercial use only)' }],
   },
   envKeys: ['LIS_API_KEY'],
   states: [LIS_STATE],
@@ -149,9 +154,11 @@ export const lis: Provider<'LIS_API_KEY'> = {
 
   async fetchMeasure({ billId, sessionId, nativeKey, record, session, texts: stored }, ctx) {
     if (!record || !nativeKey || sessionId === null) throw new Error(`bill ${billId} has no stored LIS record; the LIS sync has not seen it`)
-    const rec = record.raw as LisRecord
     const code = nativeKey.split('/')[0]
     const year = Number(code.slice(0, 4))
+    const apiKey = ctx.env.LIS_API_KEY || undefined
+    const merged = apiKey ? await withEvents(record.raw as LisRecord, code, nativeKey, apiKey, ctx) : null
+    const rec = merged?.rec ?? record.raw as LisRecord
 
     // Only counted votes become roll calls (a voice vote has no tally), and a
     // roll call's id is the bill's own: a block vote's reference id is shared
@@ -164,7 +171,6 @@ export const lis: Provider<'LIS_API_KEY'> = {
     // Each text version's PDF link. Without a key there are none, so no texts,
     // and no call. A version central already stores keeps its link, which never
     // changes for a text id, so the API is asked only for the rest.
-    const apiKey = ctx.env.LIS_API_KEY || undefined
     const textKey = (textId: number) => lisTextDocKey(code, textId)
     const pdfs = new Map<number, string>()
     const versions = apiKey ? rec.texts ?? [] : []
@@ -184,7 +190,7 @@ export const lis: Provider<'LIS_API_KEY'> = {
     const known = candidates.length > 0 ? await ctx.knownIds('bill', candidates) : new Map<string, number>()
     const carriedFrom = candidates.map(k => known.get(k)).find(id => id !== undefined)
 
-    return buildLisBill(rec, code, billId, record.hash, {
+    const bill = await buildLisBill(rec, code, billId, record.hash, {
       session_id: sessionId,
       session_name: session?.sessionName ?? sessionName(code),
       year_start: session?.yearStart ?? year,
@@ -196,9 +202,95 @@ export const lis: Provider<'LIS_API_KEY'> = {
       committee: key => committees.get(key)!,
       carriedFrom,
     }, pdfs)
+    return merged?.withEvents ? { ...bill, historyForm: LIS_EVENTS_FORM } : bill
   },
 
   vocabulary,
+}
+
+/**
+ * The history form (CentralMeasure.historyForm) of a history merged from the
+ * event API. A files-only history names none. Core reports no action added for
+ * a reworded or filled-in line on the ingest where the form changes.
+ */
+const LIS_EVENTS_FORM = 'lis-events'
+
+/**
+ * The record with its history read from the LIS event API (map.ts,
+ * `lisWithEvents`), for an ingest with a key: one call for the bill's events,
+ * and one before it to look up the bill's `LegislationID` when neither the
+ * record (from the text list) nor `ctx.cache` has it.
+ *
+ * The last good events, and a looked-up id, are kept in `ctx.cache` under
+ * `events/<session>/<bill>/` (`EventCache`). When a call fails (an HTTP
+ * error, a 204, a body of the wrong shape), the kept events are merged
+ * instead and the failure is logged, so the bill keeps the history it had and
+ * still gains whatever the files added. With none kept, the record is used as
+ * the files give it. Either way the bill still syncs.
+ */
+async function withEvents(rec: LisRecord, code: string, nativeKey: string, apiKey: string, ctx: ProviderContext): Promise<{ rec: LisRecord; withEvents: boolean }> {
+  const cacheKey = `events/${nativeKey}/`
+  const kept = await readEventCache(ctx, cacheKey)
+  const keep = async (entry: EventCache) => {
+    try {
+      await ctx.cache.put({ [cacheKey]: JSON.stringify(entry) })
+    } catch (err) {
+      console.warn(`[lis] ${nativeKey}: couldn't keep the events (${err instanceof Error ? err.message : String(err)})`)
+    }
+  }
+  let id = rec.legislationId ?? kept?.id
+  let lookedUpId: number | undefined
+  try {
+    const number = rec.bill.Bill_id
+    if (id === undefined) {
+      id = lookedUpId = await getLisLegislationId(number, code, apiKey,
+        () => ctx.logCall('lis:getlegislationversionbybillnumberasync', { billNumber: number, sessionCode: code }))
+    }
+    // A const of the id, so the logging callback below sees a number rather than `id`'s `number | undefined`.
+    const legislationId = id
+    const events = await getLisEventHistory(legislationId, code, apiKey,
+      () => ctx.logCall('lis:getpubliclegislationeventhistorylistasync', { legislationId, sessionCode: code }))
+    const slim = events.map(slimEvent)
+    const entry: EventCache = { ...(rec.legislationId === undefined ? { id: legislationId } : {}), events: slim }
+    if (JSON.stringify(entry) !== JSON.stringify(kept)) await keep(entry)
+    return { rec: lisWithEvents(rec, code, slim), withEvents: true }
+  } catch (err) {
+    const why = err instanceof Error ? err.message : String(err)
+    // A lookup that worked before the event call failed is kept, so the next ingest needn't repeat it.
+    if (lookedUpId !== undefined) await keep({ ...kept, id: lookedUpId })
+    if (kept?.events) {
+      console.warn(`[lis] ${nativeKey}: the event call failed, so the history merges the cached events (${why})`)
+      return { rec: lisWithEvents(rec, code, kept.events), withEvents: true }
+    }
+    console.warn(`[lis] ${nativeKey}: no event history, so the history is the files' (${why})`)
+    return { rec, withEvents: false }
+  }
+}
+
+/** What `withEvents` keeps for a bill: a looked-up `LegislationID`, and the last good events. */
+interface EventCache { id?: number; events?: LisEventRow[] }
+
+/** An event with only the fields the mapping reads, as kept. */
+function slimEvent(e: LisEventRow): LisEventRow {
+  return {
+    EventDate: e.EventDate, ChamberCode: e.ChamberCode ?? null, Description: e.Description, SessionCode: e.SessionCode,
+    Sequence: e.Sequence ?? null, DeletionDate: e.DeletionDate ?? null, IsPublic: e.IsPublic ?? null,
+  }
+}
+
+/** The bill's kept entry, or null for none, or one that can't be read (which is then replaced). */
+async function readEventCache(ctx: ProviderContext, key: string): Promise<EventCache | null> {
+  try {
+    const raw = (await ctx.cache.list(key)).get(key)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as EventCache
+    if (typeof parsed !== 'object' || parsed === null) return null
+    const id = typeof parsed.id === 'number' && Number.isInteger(parsed.id) ? parsed.id : undefined
+    const events = Array.isArray(parsed.events) ? parsed.events : undefined
+    return { ...(id !== undefined ? { id } : {}), ...(events ? { events } : {}) }
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -236,15 +328,17 @@ async function unchangedSince(code: string, stored: Record<string, string>): Pro
  * mapping records of the old shape. (3 added the record's `texts` and the
  * ETag's flag for whether a pass read them. 4 made `history` include the
  * latest actions BILLS.CSV states and the history file lacks, which a pass on
- * unchanged files would not add to the records stored before.)
+ * unchanged files would not add to the records stored before. 5 added the
+ * record's `legislationId` from the text list, which the ingest reads the
+ * bill's events by.)
  */
-const ETAG_VERSION = 4
+const ETAG_VERSION = 5
 /** Marks a file the last pass read as empty (an empty file is treated as missing). */
 const EMPTY = 'empty:'
 
 /**
  * The files' ETags as the session's one stored string:
- * `{"v":4,"files":{"bills":"0x8DE...",...},"docketed":true,"texts":false}`. A
+ * `{"v":5,"files":{"bills":"0x8DE...",...},"docketed":true,"texts":false}`. A
  * file the session lacks has no key. `docketed` records that some bill was on
  * a docket, so the next pass can tell a docket file cut to its header. `texts`
  * records that the pass read bill text (it had an `LIS_API_KEY`), so a pass

@@ -218,7 +218,9 @@ describe('LisAssembler.addTexts', () => {
     const rec = a.result().records.get('HB61')!
     expect(a.result().records.get('HB1')!.texts!.map(t => t[0])).toEqual([2])
     expect('texts' in rec).toBe(false)
-    expect(await lisRecordHash(rec)).toBe(await lisRecordHash(plain))
+    // The amendment's row still names the bill's LegislationID, which the ingest reads its events by (#1318).
+    expect(rec.legislationId).toBe(98542)
+    expect(await lisRecordHash(rec)).toBe(await lisRecordHash({ ...plain, legislationId: 98542 }))
   })
 
   it('moves only the record hash of the bill that got a new version', async () => {
@@ -688,12 +690,15 @@ describe('snapshot with a key', () => {
     expect(changed).toEqual(['20261/HB1'])
   })
 
-  it('adds nothing to a record for a list that has only amendments', async () => {
+  it('adds no texts to a record for a list that has only amendments, only its LegislationID', async () => {
     rows(row('HB1', 10, 8, 'HB1AB'), row('HB9', 20, 1, 'HB9'))
     const first = await snap(makeCtx('k').ctx)
     const none = await snap(makeCtx(undefined).ctx)
     const differ = first.records.filter(r => r.hash !== none.records.find(n => n.nativeKey === r.nativeKey)!.hash).map(r => r.nativeKey)
-    expect(differ).toEqual(['20261/HB9'])
+    expect(differ).toEqual(['20261/HB1', '20261/HB9'])
+    const hb1 = first.records.find(r => r.nativeKey === '20261/HB1')!.raw as LisRecord
+    expect('texts' in hb1).toBe(false)
+    expect(hb1.legislationId).toBe(98542)
   })
 
   it('makes the text-list call once for the session, however many bills it names', async () => {

@@ -38,6 +38,8 @@ import { template } from '../../src/providers/template'
 import { TEMPLATE_BASE } from '../../src/providers/template/client'
 import { toLegacyHandle } from '../../src/lib/billHandle'
 import { mainSeam, resetCentral } from '../helpers/mainSeam'
+import { eq } from 'drizzle-orm'
+import * as schema from '../../src/db/schema'
 
 const FILE_2026 = `${TEMPLATE_BASE}/2026/bills.json`
 
@@ -85,6 +87,9 @@ describe('the template provider at the main seam', () => {
     })
     const sent = seam.sentToTenant(run)
     expect(sent).toContainEqual(expect.objectContaining({ billId: toLegacyHandle(hb1) }))
+    // A provider that names no history form stores none (#1318).
+    const row = await seam.db().select({ form: schema.bills.historyForm }).from(schema.bills).where(eq(schema.bills.billId, hb1)).get()
+    expect(row?.form).toBeNull()
   })
 
   it('fails closed on an answer the mapping doesn\'t read, writing nothing', async () => {

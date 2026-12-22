@@ -157,8 +157,9 @@ EMAIL_PROVIDER = "cloudflare"
 # LIMS_CATEGORIES = "1,6,13,14,18"   # bills, resolutions, grant budget mods, reprogrammings, oversight hearing notices
 # Maryland (mgaleg.maryland.gov, src/providers/mga) and Virginia
 # (lis.virginia.gov, src/providers/lis) need no key. Virginia bill text comes
-# from the LIS API, and only when the optional LIS_API_KEY secret is set.
-# Without it Virginia bills have no text. The API's terms allow
+# from the LIS API, and only when the optional LIS_API_KEY secret is set,
+# as does each bill's current history (the LIS history file stopped updating
+# in 2026). Without it Virginia bills have no text. The API's terms allow
 # non-commercial use only, so setting the key accepts them.
 # Congress (US) from GovInfo Bill Status (www.govinfo.gov, src/providers/govinfo)
 # needs no key for bills and votes. A full read of the 119th Congress takes about
@@ -204,7 +205,7 @@ namespace_id = "3001"
 # Secrets (set via `wrangler secret put <NAME> --env legiscan`):
 # LEGISCAN_API_KEY      — LegiScan bill data
 # LIMS_API_KEY          — DC Council LIMS developer key (optional; needed for a claim of DC by lims)
-# LIS_API_KEY           — Virginia LIS API key (optional; with it, Virginia bills from lis carry their text; non-commercial use only)
+# LIS_API_KEY           — Virginia LIS API key (optional; with it, Virginia bills from lis carry their text and current history; non-commercial use only)
 # CONGRESS_API_KEY      — Congress.gov API key (optional; with it, Congress's committee meetings from govinfo appear on the body calendar and on the calendars of the bills they take up)
 # ADMIN_SECRET          — protects /admin/* and /tenants/* routes
 # CF_QUEUES_TOKEN       — Cloudflare API token (Queues: Edit) for dynamic per-tenant delivery

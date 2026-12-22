@@ -1,4 +1,5 @@
 import { rateLimitedFetch } from '../sdk'
+import { lisTextBillNumber } from './numbers'
 
 /**
  * Client for the Virginia General Assembly's Legislative Information System
@@ -87,9 +88,15 @@ export async function lisSessionExists(sessionCode: string, onRequest?: () => vo
 
 /** The LIS API's bill text service. Every call sends the key in a `WebAPIKey` header. */
 export const LIS_API_BASE = 'https://lis.virginia.gov/LegislationText/api'
+/** The LIS API's bill event service: a bill's whole history, every session it lived in. */
+export const LIS_EVENT_API_BASE = 'https://lis.virginia.gov/LegislationEvent/api'
+/** The LIS API's text version service, which names a bill's `LegislationID`. */
+export const LIS_VERSION_API_BASE = 'https://lis.virginia.gov/LegislationVersion/api'
 
 /** One version of a bill's text, as the session's text list gives it. The rows carry no file links. */
 export interface LisTextRow {
+  /** The bill's id across the API, the same in every session it lives in (the event API reads by it). */
+  LegislationID?: number | null
   LegislationNumber: string
   LegislationTextID: number
   /** 1 through 7 are full bill text (map.ts, `lisIsFullText`). 8 through 11 are amendments and the like. */
@@ -106,8 +113,8 @@ export interface LisTextRow {
 /** What `apiGet` returns for a 204 No Content answer, which has no body to read. */
 const NO_CONTENT = Symbol('LIS 204 No Content')
 
-async function apiGet(operation: string, query: string, apiKey: string, onRequest?: () => void): Promise<unknown> {
-  const res = await rateLimitedFetch(`${LIS_API_BASE}/${operation}?${query}`, { headers: { WebAPIKey: apiKey } },
+async function apiGet(operation: string, query: string, apiKey: string, onRequest?: () => void, base = LIS_API_BASE): Promise<unknown> {
+  const res = await rateLimitedFetch(`${base}/${operation}?${query}`, { headers: { WebAPIKey: apiKey } },
     { ratePerSec: LIS_RATE_PER_SEC, bucketKey: 'lis', onRequest, retryTransient: true })
   if (!res.ok) throw new Error(`LIS HTTP ${res.status} for ${operation}`)
   if (res.status === 204) return NO_CONTENT
@@ -179,4 +186,78 @@ export async function getLisTextPdf(textId: number, apiKey: string, onRequest?: 
   const urls = files.map(f => (typeof f === 'object' && f !== null ? (f as { FileURL?: unknown }).FileURL : undefined))
   if (!urls.every(u => typeof u === 'string' && u !== '')) throw new Error(`LIS ${operation}: a PDFFile entry of text ${textId} has no FileURL`)
   return (urls[0] as string | undefined) ?? null
+}
+
+/** One event of a bill's history, as the event API gives it (the fields the mapping reads). */
+export interface LisEventRow {
+  LegislationEventID?: number
+  /** "2026-01-29T15:06:48", Virginia time. */
+  EventDate: string
+  /** "H" or "S". */
+  ChamberCode?: string | null
+  Description: string | null
+  /** The session the event belongs to: "20261". */
+  SessionCode: string
+  /** The event's order within its day. */
+  Sequence?: number | null
+  /** Set on an event the LIS withdrew. */
+  DeletionDate?: string | null
+  IsPublic?: boolean | null
+}
+
+/**
+ * A bill's `LegislationID`, the id the event API reads by, from its text
+ * versions' answer (`LegislationsVersion`, each entry naming the bill and its
+ * id). The id is the same in every session the bill lives in. For a record
+ * whose text list didn't carry it (map.ts, `addTexts`).
+ *
+ * Fails closed: an HTTP error, a 204 with no body, a body that isn't JSON,
+ * `Success: false`, no `LegislationsVersion` array, or no entry for this bill
+ * with a numeric id throws.
+ */
+export async function getLisLegislationId(billNumber: string, sessionCode: string, apiKey: string, onRequest?: () => void): Promise<number> {
+  const operation = 'GetLegislationVersionbyBillNumberAsync'
+  const query = `billNumber=${encodeURIComponent(billNumber)}&sessionCode=${encodeURIComponent(sessionCode)}`
+  const body = await apiGet(operation, query, apiKey, onRequest, LIS_VERSION_API_BASE)
+  if (body === NO_CONTENT) throw new Error(`LIS ${operation}: no content for ${billNumber}`)
+  const answer = asObject(body, operation)
+  if (answer.Success === false) throw new Error(`LIS ${operation}: ${String(answer.FailureMessage || 'the API reported a failure')}`)
+  const list = answer.LegislationsVersion
+  if (!Array.isArray(list)) throw new Error(`LIS ${operation}: the answer has no LegislationsVersion`)
+  const wanted = lisTextBillNumber(billNumber)
+  for (const v of list) {
+    const r = v as { LegislationNumber?: unknown; LegislationID?: unknown } | null
+    if (typeof r !== 'object' || r === null || typeof r.LegislationNumber !== 'string') continue
+    if (lisTextBillNumber(r.LegislationNumber) === wanted && typeof r.LegislationID === 'number' && Number.isInteger(r.LegislationID)) return r.LegislationID
+  }
+  throw new Error(`LIS ${operation}: no LegislationID for ${billNumber}`)
+}
+
+/**
+ * A bill's whole history from the event API, one call per bill: every event
+ * of every session the bill lived in, prior sessions included, withdrawn ones
+ * too (map.ts, `lisWithEvents`, decides what to show).
+ *
+ * Fails closed: an HTTP error, a 204 with no body, a body that isn't JSON,
+ * `Success: false`, no `LegislationEvents` array, or an event without a
+ * string `EventDate` and `SessionCode`, or with a `Description` that is
+ * neither text nor null, throws. The caller falls back to the files.
+ */
+export async function getLisEventHistory(legislationId: number, sessionCode: string, apiKey: string, onRequest?: () => void): Promise<LisEventRow[]> {
+  const operation = 'GetPublicLegislationEventHistoryListAsync'
+  const query = `LegislationId=${encodeURIComponent(String(legislationId))}&sessionCode=${encodeURIComponent(sessionCode)}`
+  const body = await apiGet(operation, query, apiKey, onRequest, LIS_EVENT_API_BASE)
+  if (body === NO_CONTENT) throw new Error(`LIS ${operation}: no content for LegislationId ${legislationId}`)
+  const answer = asObject(body, operation)
+  if (answer.Success === false) throw new Error(`LIS ${operation}: ${String(answer.FailureMessage || 'the API reported a failure')}`)
+  const list = answer.LegislationEvents
+  if (!Array.isArray(list)) throw new Error(`LIS ${operation}: the answer has no LegislationEvents`)
+  for (const e of list) {
+    const r = e as Partial<Record<keyof LisEventRow, unknown>> | null
+    if (typeof r !== 'object' || r === null || typeof r.EventDate !== 'string' || typeof r.SessionCode !== 'string'
+      || (r.Description !== null && typeof r.Description !== 'string')) {
+      throw new Error(`LIS ${operation}: an event lacks its EventDate, SessionCode, or Description`)
+    }
+  }
+  return list as LisEventRow[]
 }

@@ -1,7 +1,10 @@
 import { htmlToText, sha256Hex, type CentralMeasure, type SyncEntry } from '../sdk'
-import type { LisFile, LisTextRow } from './client'
+import type { LisEventRow, LisFile, LisTextRow } from './client'
 import { CsvError, forEachCsvRecord, forEachCsvRow } from './csv'
 import { LIS_STATUS_BASE } from './vocabulary'
+import { lisBillNumber, lisTextBillNumber } from './numbers'
+
+export { lisBillNumber, lisTextBillNumber }
 
 /**
  * Mapping from Virginia's LIS data files (client.ts) to the LegiScan shapes
@@ -80,6 +83,8 @@ export interface LisRecord {
    * record's hash, which queues the bill for an ingest.
    */
   texts?: LisTextVersion[]
+  /** The bill's id in the LIS API (`LegislationID`), from the text list. Absent without a key. */
+  legislationId?: number
 }
 
 /** One version of a bill's text: [LIS text id, document code (trimmed), version, description, draft date (YYYY-MM-DD)]. */
@@ -103,15 +108,6 @@ const LIS_VERSION_NAMES: Record<number, string> = {
 /** LegiScan's text type ids, which a bill's texts carry: the closest of them to each LIS version. */
 const TEXT_TYPE_IDS: Record<string, number> = {
   Introduced: 1, Substitute: 2, Engrossed: 4, Reengrossed: 4, Enrolled: 5, Reenrolled: 5, Chaptered: 6,
-}
-
-/**
- * A bill number from the text API as the CSVs key it (`lisBillNumber`). The
- * API writes joint resolutions as HJ and SJ, as the files do, and LegiScan
- * writes them HJR and SJR, so both spellings land on the same bill.
- */
-export function lisTextBillNumber(s: string): string {
-  return lisBillNumber(s.replace(/\s+/g, '')).replace(/^([HS]J)R(?=\d)/, '$1')
 }
 
 /**
@@ -141,12 +137,6 @@ export function lisTextDocKey(sessionCode: string, textId: number): string {
 
 export interface LisMember { id: string; name: string; chamber: 'H' | 'S' }
 
-/** "HB0001 " or "hb1" → "HB1". */
-export function lisBillNumber(s: string): string {
-  const t = s.trim().toUpperCase()
-  const m = /^([A-Z]+)0*(\d+)$/.exec(t)
-  return m ? `${m[1]}${m[2]}` : t
-}
 
 /** "1/20/2026" or "01/20/2026" → "2026-01-20". */
 export function lisDate(s: string): string {
@@ -255,9 +245,10 @@ export class LisAssembler {
   addTexts(rows: LisTextRow[]): void {
     const byRecord = new Map<LisRecord, Map<number, LisTextVersion>>()
     for (const r of rows) {
-      if (!lisIsFullText(r.LegislationVersionID)) continue
       const rec = this.records.get(lisTextBillNumber(r.LegislationNumber))
       if (!rec) continue
+      if (typeof r.LegislationID === 'number' && Number.isInteger(r.LegislationID)) rec.legislationId = r.LegislationID
+      if (!lisIsFullText(r.LegislationVersionID)) continue
       const version = (r.Version ?? '').trim() || LIS_VERSION_NAMES[r.LegislationVersionID]
       const day = /^\d{4}-\d{2}-\d{2}/.exec(r.DraftDate ?? '')?.[0] ?? ''
       let versions = byRecord.get(rec)
@@ -454,6 +445,126 @@ function addLatestActions(rec: LisRecord): void {
   rec.history = [...(rec.history ? [rec.history] : []), ...added.map(a => a.line)].join('\n')
 }
 
+/**
+ * A line as two lines are compared for the same action: its chamber, and its
+ * text with a continuation's target written as its session code (the history
+ * file writes "Continued to next session in Rules" where the event API writes
+ * "Continued to 2027 in Rules"), "Block Vote" dropped (the events name a block
+ * vote, the file mostly doesn't), and case, punctuation, and spacing folded.
+ * `loose` also drops a vote's tally in parentheses, for a second pass over the
+ * lines the first pass left unmatched.
+ */
+function actionParts(date: string, desc: string, loose: boolean): { chamber: string; text: string } {
+  const { chamber, action } = splitAction(desc)
+  let text = action
+  const target = continuationTarget(date, text)
+  if (target) text = text.replace(/\bto\s+(?:next session|\d{4}(?:\s+Sp\.?\s*Sess\.?\s*\d+)?)/i, `to ${target}`)
+  text = text.replace(/\bBlock Vote\b/gi, ' ')
+  if (loose) text = text.replace(/\((?:Voice Vote|\d+-Y[^)]*)\)/gi, ' ')
+  return { chamber, text: text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() }
+}
+
+/** A key of `actionParts`: '*' stands for any chamber. */
+const partsKey = (date: string, chamber: string, text: string) => `${date}\t${chamber}\t${text}`
+
+/**
+ * A record with its history rebuilt from the LIS event API (client.ts,
+ * `getLisEventHistory`), which is current where HISTORY.CSV stopped being
+ * regenerated. The events are the source, and a line of the record's history
+ * (the history file's, and BILLS.CSV's latest actions, `addLatestActions`)
+ * that no event matches is kept.
+ *
+ * - Events the LIS withdrew (a `DeletionDate`) or marks not public are left
+ *   out, and so is one with no date or description.
+ * - Events of a later session than the record's are left out: the session's
+ *   files carry the bill's earlier sessions (a carried-over bill's), never a
+ *   later one, so the earlier session's copy of a continued bill doesn't gain
+ *   its next session's actions. The usual reading of the history then applies
+ *   to the merged list (`lisCarry`, `sinceCarryOver`, `NO_ACTION`).
+ * - An event and a line match on the day, chamber, and text (`actionParts`),
+ *   each used once, so two alike lines on one day stay two. A first pass
+ *   matches with any tally, a second without one. The file writes the
+ *   Governor's and the conference committee's lines with no chamber, and the
+ *   API's chamber for them is unknown, so in the second pass such a line
+ *   matches an event of either chamber, and the merged line keeps no chamber.
+ * - A matched event takes the line's reference id, so votes (VOTE.CSV, keyed
+ *   by it) and fiscal impact statements still join to it. An event the file
+ *   lacks has none: roll calls come from VOTE.CSV only.
+ * - The result is in date order. Within a day the events keep the LIS's own
+ *   order (`Sequence`), and a line no event matches goes after the event
+ *   matching the line before it in the file.
+ *
+ * With no events left after that, the record is returned as it is.
+ */
+export function lisWithEvents(rec: LisRecord, sessionCode: string, events: readonly LisEventRow[]): LisRecord {
+  type Line = { date: string; desc: string; refid: string; seq: number; at: number }
+  const evs: Line[] = []
+  events.forEach((e, at) => {
+    if (e.DeletionDate || e.IsPublic === false || e.SessionCode > sessionCode) return
+    const date = /^\d{4}-\d{2}-\d{2}/.exec(e.EventDate)?.[0]
+    const text = (e.Description ?? '').replace(/\s+/g, ' ').trim()
+    if (!date || !text) return
+    const chamber = e.ChamberCode === 'H' || e.ChamberCode === 'S' ? `${e.ChamberCode} ` : ''
+    evs.push({ date, desc: `${chamber}${text}`, refid: '', seq: typeof e.Sequence === 'number' ? e.Sequence : 0, at })
+  })
+  if (evs.length === 0) return rec
+  evs.sort((a, b) => a.date.localeCompare(b.date) || a.seq - b.seq || a.at - b.at)
+
+  const lines = lisHistory(rec)
+  const matchOf = new Map<number, number>() // line index → event index
+  const taken = new Set<number>()
+  for (const loose of [false, true]) {
+    const free = new Map<string, number[]>()
+    const add = (key: string, i: number) => {
+      const list = free.get(key)
+      if (list) list.push(i)
+      else free.set(key, [i])
+    }
+    evs.forEach((e, i) => {
+      if (taken.has(i)) return
+      const { chamber, text } = actionParts(e.date, e.desc, loose)
+      add(partsKey(e.date, chamber, text), i)
+      if (loose) add(partsKey(e.date, '*', text), i)
+    })
+    lines.forEach(([date, desc], li) => {
+      if (matchOf.has(li)) return
+      const { chamber, text } = actionParts(date, desc, loose)
+      const list = free.get(partsKey(date, loose && !chamber ? '*' : chamber, text))
+      let i: number | undefined
+      while (list?.length && i === undefined) {
+        const next = list.shift()!
+        if (!taken.has(next)) i = next
+      }
+      if (i === undefined) return
+      matchOf.set(li, i)
+      taken.add(i)
+      evs[i].refid = lines[li][2]
+      // A line the file writes with no chamber (the Governor's, the conference committee's) keeps none.
+      if (!chamber) evs[i].desc = splitAction(evs[i].desc).action
+    })
+  }
+
+  const days = [...new Set([...lines.map(l => l[0]), ...evs.map(e => e.date)])].sort()
+  const out: string[] = []
+  const emitted = new Set<number>()
+  const emit = (i: number) => {
+    if (emitted.has(i)) return
+    emitted.add(i)
+    out.push([evs[i].date, evs[i].desc, evs[i].refid].join('\t'))
+  }
+  for (const day of days) {
+    const dayEvents = evs.map((e, i) => i).filter(i => evs[i].date === day)
+    lines.forEach((line, li) => {
+      if (line[0] !== day) return
+      const i = matchOf.get(li)
+      if (i === undefined) out.push(line.join('\t'))
+      else for (const j of dayEvents) { emit(j); if (j === i) break }
+    })
+    for (const j of dayEvents) emit(j)
+  }
+  return { ...rec, history: out.join('\n') }
+}
+
 /** A record's history as entries. */
 export function lisHistory(rec: LisRecord): LisHistoryEntry[] {
   if (!rec.history) return []
@@ -518,12 +629,15 @@ function thisSessionHistory(rec: LisRecord, sessionCode: string): LisHistoryEntr
 
 /**
  * History lines that record no action on the bill itself: a placement on a
- * committee's agenda, an impact statement, the budget's amendment notice, and
- * the Governor's action deadline. Found after a bill's continuation in the
- * recorded files (a 2026 history), and kept to those: a line not listed counts
- * as the bill acting.
+ * committee's agenda, an impact statement, the budget's amendment notice, the
+ * Governor's action deadline, the "Continued from last session" line the LIS
+ * writes when it carries a bill into the new session (an event, and BILLS.CSV's
+ * latest action, until the bill moves), and "Committee Referral Pending" (an
+ * event, and a prefiled bill's latest action, before its referral). Found after a bill's
+ * continuation in the recorded files and events, and kept to those: a line not
+ * listed counts as the bill acting.
  */
-const NO_ACTION = /^(?:Placed on .+ Agenda|Impact statement\b.*|Budget amendments available\b.*|Governor's Action Deadline\b.*)$/i
+const NO_ACTION = /^(?:Placed on .+ Agenda|Impact statement\b.*|Budget amendments available\b.*|Governor's Action Deadline\b.*|Continued from last session|Committee Referral Pending)$/i
 
 /**
  * The lines that show a carried-in bill acting since it was continued: every

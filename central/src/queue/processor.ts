@@ -281,7 +281,7 @@ export async function ingestMeasure(
     .select({
       changeHash: bills.changeHash, status: bills.status, title: bills.title, description: bills.description,
       provider: bills.provider, carriedFrom: bills.carriedFrom, carriedWaits: bills.carriedWaits,
-      textsFetchedAt: bills.textsFetchedAt, detailHash: bills.detailHash,
+      textsFetchedAt: bills.textsFetchedAt, detailHash: bills.detailHash, historyForm: bills.historyForm,
     })
     .from(bills)
     .where(eq(bills.billId, measure.bill_id))
@@ -291,6 +291,13 @@ export async function ingestMeasure(
   // as a new bill's is, so nothing is reported as a change.
   const quietFirst = !!opts.firstFullIngest && !!existingBillRow
     && existingBillRow.textsFetchedAt === null && existingBillRow.detailHash === null
+  // The history's form changes (CentralMeasure.historyForm): its lines may be
+  // reworded or filled in, so below its action_added is dropped unless its newest
+  // line is dated later than the stored history's newest. The form is stored with
+  // the history, so this holds until an ingest finishes, and a retry decides as
+  // its attempt did.
+  const historyForm = measure.historyForm ?? null
+  const historyFormChanged = !!existingBillRow && historyForm !== (existingBillRow.historyForm ?? null)
 
   // A cutover moved the bill to another provider while this ingest ran: the
   // bill's new provider writes it now, so this one writes nothing.
@@ -342,7 +349,7 @@ export async function ingestMeasure(
   if (existingBillRow && !carriedFrom) {
     // Read before-snapshot from child tables
     const [historyRows, textRows, supplementRows, amendmentRows, voteRows, sponsorRows, priorCalRows, priorSasts, priorSubjects] = await Promise.all([
-      db.select({ seq: billHistory.seq }).from(billHistory).where(eq(billHistory.billId, bill.bill_id)).all(),
+      db.select({ seq: billHistory.seq, date: billHistory.date }).from(billHistory).where(eq(billHistory.billId, bill.bill_id)).all(),
       db.select({ docId: billTexts.docId, textHash: billTexts.textHash, r2Key: billTexts.r2Key, fetchError: billTexts.fetchError }).from(billTexts).where(eq(billTexts.billId, bill.bill_id)).all(),
       db.select({ supplementId: billSupplements.supplementId }).from(billSupplements).where(eq(billSupplements.billId, bill.bill_id)).all(),
       db.select({ amendmentId: billAmendments.amendmentId }).from(billAmendments).where(eq(billAmendments.billId, bill.bill_id)).all(),
@@ -387,6 +394,21 @@ export async function ingestMeasure(
     }
 
     detectedChanges = detectChanges(snapshot, bill, provider)
+    if (historyFormChanged) {
+      // When the form changes, the line counts don't compare: a line the new form only rewords or
+      // fills in is dated no later than the stored newest, and a real new action may land in a
+      // history that got shorter. So an action is added exactly when the newest line is dated later.
+      const history = bill.history ?? []
+      const storedNewest = historyRows.reduce<string>((m, h) => h.date && h.date > m ? h.date : m, '')
+      const latest = history.reduce<typeof history[number] | null>((m, h) => h.date && h.date >= (m?.date ?? '') ? h : m, null)
+      detectedChanges = detectedChanges.filter(c => c.changeType !== 'action_added')
+      if (latest && latest.date > storedNewest) {
+        detectedChanges.push({
+          changeType: 'action_added', oldValue: null, newValue: latest.action, detail: latest.date,
+          ...(latest.chamber ? { chamber: latest.chamber } : {}),
+        })
+      }
+    }
     // A document whose provider hash changed under the same doc id is no change a
     // member reads, so it has no record. But instances compare it with their
     // claim sources' pins (#603) and fetch a bill only when `updated_at` moved,
@@ -517,7 +539,7 @@ export async function ingestMeasure(
       // A cutover's first ingest changes the bill's data without reporting a
       // change, so instances still see it moved and fetch it again.
       // So is a quiet first full ingest, and a change to the bill's subjects alone.
-      updatedAt:          detectedChanges.length > 0 || textHashChanged || subjectsChanged || carriedFrom || quietFirst ? now : sql`updated_at`,
+      updatedAt:          detectedChanges.length > 0 || textHashChanged || subjectsChanged || carriedFrom || quietFirst || historyFormChanged ? now : sql`updated_at`,
       // A quiet first full ingest stamps both only once everything below is
       // written (after the roll calls), so one that fails partway is retried
       // as quiet as it began.
@@ -544,18 +566,19 @@ export async function ingestMeasure(
   }
   await logCalendarChanges(db, bill.bill_id, calendarChanges, now)
 
-  // Replace child rows
-  await db.delete(billHistory).where(eq(billHistory.billId, bill.bill_id))
-  for (let i = 0; i < (bill.history ?? []).length; i++) {
-    const h = bill.history[i]
-    await db.insert(billHistory).values({
+  // Replace child rows. The history and its form in one batch (a transaction), so an ingest that
+  // fails while writing them leaves both as they were, and its retry compares against those.
+  await db.batch([
+    db.update(bills).set({ historyForm }).where(and(eq(bills.billId, bill.bill_id), eq(bills.provider, provider.id))),
+    db.delete(billHistory).where(eq(billHistory.billId, bill.bill_id)),
+    ...(bill.history ?? []).map((h, i) => db.insert(billHistory).values({
       id: crypto.randomUUID(), billId: bill.bill_id,
       date: h.date, action: h.action,
       chamber: h.chamber || null, chamberId: h.chamber_id,
       importance: h.importance, seq: i,
       videoUrl: httpUrl(h.video_url),
-    })
-  }
+    })),
+  ])
 
   await db.delete(billSponsors).where(eq(billSponsors.billId, bill.bill_id))
   for (const s of bill.sponsors ?? []) {
