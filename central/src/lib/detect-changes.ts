@@ -24,8 +24,14 @@ export type BillSnapshot = {
   status: number | null
   title: string
   description: string | null
-  /** Count of history entries last seen — new entries are those beyond this index */
-  latestHistoryCount: number
+  /**
+   * Each stored history entry's date and action, as `historyEntryKey` writes
+   * them. An action is added when the incoming history's newest entry isn't
+   * one of these: a provider that fills in older lines (a longer history whose
+   * newest line was already stored) adds none, and one whose history got
+   * shorter but gained a new newest line still adds it.
+   */
+  historyEntries: Set<string>
   textDocIds: Set<number>
   supplementIds: Set<number>
   amendmentIds: Set<number>
@@ -34,6 +40,11 @@ export type BillSnapshot = {
   sponsorKeys: Set<string>
   /** key → "Role Name (Party)" — used as oldValue when a sponsor is removed */
   sponsorDetailByKey: Map<string, string>
+}
+
+/** A history entry as `BillSnapshot.historyEntries` holds it: its date and action. */
+export function historyEntryKey(date: string, action: string): string {
+  return `${date}\t${action}`
 }
 
 function sponsorKey(peopleId: number | null | undefined, name: string): string {
@@ -85,12 +96,11 @@ export function detectChanges(
     })
   }
 
-  // 4. Action added — new history entries beyond the count we last saw
-  if (bill.history.length > snapshot.latestHistoryCount) {
-    const newEntries = bill.history.slice(snapshot.latestHistoryCount)
-    // Report only the most recent new action — multiple new steps arriving between hourly
-    // cron ticks is rare, and showing the latest is more useful than flooding the change log.
-    const latestNew = newEntries[newEntries.length - 1]
+  // 4. Action added — the newest incoming entry, when it isn't one already stored.
+  // Only the newest is reported: several new steps arriving between hourly cron
+  // ticks is rare, and showing the latest is more useful than flooding the change log.
+  const latestNew = bill.history.at(-1)
+  if (latestNew && !snapshot.historyEntries.has(historyEntryKey(latestNew.date, latestNew.action))) {
     changes.push({
       changeType: 'action_added',
       oldValue: null,

@@ -8,7 +8,7 @@ const baseSnapshot: BillSnapshot = {
   status: 1,
   title: 'An Act Relating to Elections',
   description: 'Relates to voter registration',
-  latestHistoryCount: 3,
+  historyEntries: new Set(['2026-01-01\tIntroduced', '2026-01-15\tReferred to committee', '2026-02-01\tCommittee hearing']),
   textDocIds: new Set([101, 102]),
   supplementIds: new Set([201]),
   amendmentIds: new Set<number>(),
@@ -234,7 +234,7 @@ describe('detectChanges', () => {
 
   it('reports only the latest action when multiple new history entries arrive simultaneously', () => {
     // snapshot has seen 3 entries
-    const snapshot = { ...baseSnapshot, latestHistoryCount: 3 }
+    const snapshot = { ...baseSnapshot }
     const bill = baseBill()
     // add two new entries beyond the snapshot count
     bill.history = [
@@ -440,5 +440,50 @@ describe('detectChanges', () => {
     const changes = detectChanges(snapshotNoStatus, baseBill({ status: 4 }), legiscan)
     const statusChanges = changes.filter((c) => c.changeType === 'status_change')
     expect(statusChanges).toHaveLength(0)
+  })
+})
+
+describe('detectChanges: action_added compares the newest entry with the stored ones', () => {
+  type Entry = CentralMeasure['history'][number]
+  const entry = (date: string, action: string, chamber = 'H'): Entry => ({ date, action, chamber, chamber_id: 1, importance: 2 })
+  /** A snapshot that stored these entries: their count and each one's date and action. */
+  const stored = (entries: Entry[]): BillSnapshot => ({
+    ...baseSnapshot,
+    historyEntries: new Set(entries.map(h => `${h.date}\t${h.action}`)),
+  })
+  const actionsAdded = (snapshot: BillSnapshot, history: Entry[]) =>
+    detectChanges(snapshot, baseBill({ history }), legiscan).filter(c => c.changeType === 'action_added')
+
+  it('reports nothing for a longer history whose newest line was already stored (lines filled in before it)', () => {
+    const before = [entry('2026-01-10', 'Prefiled'), entry('2026-02-27', 'Continued to next session')]
+    const after = [entry('2026-01-10', 'Prefiled'), entry('2026-01-20', 'Floor offered'), entry('2026-02-03', 'Read second time'), entry('2026-02-27', 'Continued to next session')]
+    expect(actionsAdded(stored(before), after)).toEqual([])
+  })
+
+  it('reports a genuinely new newest line, even when the history got shorter', () => {
+    const before = [entry('2026-01-10', 'Prefiled'), entry('2026-01-20', 'Floor offered'), entry('2026-02-03', 'Read second time'), entry('2026-02-27', 'Continued')]
+    const after = [entry('2026-01-10', 'Prefiled'), entry('2026-02-27', 'Continued'), entry('2026-03-05', 'Passed House', 'H')]
+    const added = actionsAdded(stored(before), after)
+    expect(added).toHaveLength(1)
+    expect(added[0]).toMatchObject({ newValue: 'Passed House', detail: '2026-03-05', chamber: 'H' })
+  })
+
+  it('reports the same text on a new date', () => {
+    const before = [entry('2026-01-10', 'Prefiled'), entry('2026-01-30', 'Read second time')]
+    const after = [...before, entry('2026-02-02', 'Read second time')]
+    expect(actionsAdded(stored(before), after)).toEqual([expect.objectContaining({ newValue: 'Read second time', detail: '2026-02-02' })])
+  })
+
+  it('reports nothing for the same history', () => {
+    const before = [entry('2026-01-10', 'Prefiled'), entry('2026-01-30', 'Read second time')]
+    expect(actionsAdded(stored(before), before)).toEqual([])
+  })
+
+  it('reports the newest entry of a bill whose stored history was empty', () => {
+    expect(actionsAdded(stored([]), [entry('2026-01-10', 'Prefiled')])).toEqual([expect.objectContaining({ newValue: 'Prefiled' })])
+  })
+
+  it('reports nothing for an empty incoming history', () => {
+    expect(actionsAdded(stored([entry('2026-01-10', 'Prefiled')]), [])).toEqual([])
   })
 })

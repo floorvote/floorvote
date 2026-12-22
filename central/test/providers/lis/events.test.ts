@@ -80,11 +80,11 @@ function sb350Bill2027(cols: Record<string, string> = {}): string {
 /** VOTE.CSV for the session: its count line, then a counted vote for each reference id given. */
 const votesFile = (...refids: string[]) => `"2X"\n${refids.map(r => `"${r}","S0126","Y","S0001","N","S0002","Y"\n`).join('')}`
 
-function files2027(opts: { bill?: string; votes?: string } = {}): LisFiles {
+function files2027(opts: { bill?: string; votes?: string; history?: string } = {}): LisFiles {
   return {
     ...fixture2027,
     bills: fixture2027.bills + (opts.bill ?? SB350_BILL_2027),
-    history: fixture2027.history + SB350_HISTORY,
+    history: fixture2027.history + SB350_HISTORY + (opts.history ?? ''),
     votes: opts.votes ?? fixture2027.votes,
   }
 }
@@ -150,10 +150,18 @@ beforeEach(() => { warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 afterEach(() => { warn.mockRestore() })
 
 const minted = new Map<string, number>()
+/** What the provider keeps between runs (`ctx.cache`), shared by every ingest in a test. */
+let cache: Map<string, string>
+beforeEach(() => { cache = new Map() })
 function makeCtx(key?: string) {
   const logged: { type: string; params: Record<string, unknown> }[] = []
   const ctx = {
     env: { LIS_API_KEY: key }, today: '2026-12-20',
+    cache: {
+      list: async (prefix: string) => new Map([...cache].filter(([k]) => k.startsWith(prefix))),
+      put: async (entries: Record<string, string>) => { for (const [k, v] of Object.entries(entries)) cache.set(k, v) },
+      drop: async (keys: readonly string[]) => { for (const k of keys) cache.delete(k) },
+    },
     logCall: (type: string, params: Record<string, unknown>) => { logged.push({ type, params }) },
     ids: async (kind: string, keys: readonly string[]) => new Map(keys.map(k => {
       const full = `${kind}/${k}`
@@ -453,7 +461,7 @@ describe('API calls', () => {
     const api = sent.filter(r => r.url.startsWith(`${LIS_EVENT_API_BASE}/`) || r.url.startsWith(`${LIS_VERSION_API_BASE}/`))
     expect(api.map(r => r.url)).toEqual([`${LIS_EVENT_API_BASE}/GetPublicLegislationEventHistoryListAsync?LegislationId=${SB350_ID}&sessionCode=20271`])
     expect(api.every(r => r.key === 'test-api-key')).toBe(true)
-    expect(logged.map(l => l.type).filter(t => t !== 'lis:getlegislationtextbyidasync')).toEqual(['lis:GetPublicLegislationEventHistoryListAsync'])
+    expect(logged.map(l => l.type).filter(t => t !== 'lis:getlegislationtextbyidasync')).toEqual(['lis:getpubliclegislationeventhistorylistasync'])
     expect(JSON.stringify(logged)).not.toContain('test-api-key')
   })
 
@@ -466,7 +474,7 @@ describe('API calls', () => {
       `${LIS_VERSION_API_BASE}/GetLegislationVersionbyBillNumberAsync?billNumber=SB350&sessionCode=20271`,
       `${LIS_EVENT_API_BASE}/GetPublicLegislationEventHistoryListAsync?LegislationId=${SB350_ID}&sessionCode=20271`,
     ])
-    expect(logged.map(l => l.type)).toEqual(['lis:GetLegislationVersionbyBillNumberAsync', 'lis:GetPublicLegislationEventHistoryListAsync'])
+    expect(logged.map(l => l.type)).toEqual(['lis:getlegislationversionbybillnumberasync', 'lis:getpubliclegislationeventhistorylistasync'])
     expect(actions(bill)).toEqual(SB350_MERGED)
   })
 
@@ -516,5 +524,86 @@ describe('stored records', () => {
     const old = JSON.stringify({ v: 4, files: { bills: '"x"' }, docketed: false, texts: true })
     expect(unpackEtags(old)).toBeNull()
     expect(unpackEtags(packEtags({ bills: '"x"' }, false, true))).toMatchObject({ files: { bills: '"x"' }, texts: true })
+  })
+})
+
+describe('the last good events, kept between ingests', () => {
+  it('are merged when a later event call fails, so the bill keeps its history and gains the files\' new action', async () => {
+    await ingest(await stored('20271', files2027(), 'SB350'))
+    // BILLS.CSV gains a newer action; the event API is down.
+    const bills = sb350Bill2027({ Last_house_action: 'Referred to Committee on Appropriations', Last_house_action_date: '1/15/2027' })
+    eventsAnswer = () => reply('boom', { status: 500 })
+    warn.mockClear()
+    const { bill } = await ingest(await stored('20271', files2027({ bill: bills }), 'SB350'))
+    expect(actions(bill)).toEqual([...SB350_MERGED.slice(0, -1), '2026-11-17 H Left in Committee Privileges and Elections', '2027-01-15 H Referred to Committee on Appropriations'])
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/\[lis\] 20271\/SB350.*cached events/))
+  })
+
+  it('are the newest good answer: a later success replaces them', async () => {
+    await ingest(await stored('20271', files2027(), 'SB350'))
+    withEvents(() => true, event('2026-12-01', 'H', 'Placed on Privileges and Elections Agenda'))
+    await ingest(await stored('20271', files2027(), 'SB350'))
+    eventsAnswer = () => new Response(null, { status: 204 })
+    const { bill } = await ingest(await stored('20271', files2027(), 'SB350'))
+    expect(actions(bill).at(-1)).toBe('2026-12-01 H Placed on Privileges and Elections Agenda')
+  })
+
+  it('are only the bill\'s own: with none kept, a failure falls back to the files, and says so', async () => {
+    await ingest(await stored('20261', files2026(), 'SB350'))
+    const expected = (await ingest(await stored('20271', files2027(), 'SB350'), null)).bill
+    eventsAnswer = () => reply('boom', { status: 500 })
+    warn.mockClear()
+    const { bill } = await ingest(await stored('20271', files2027(), 'SB350'))
+    expect(bill).toEqual(expected)
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/\[lis\] 20271\/SB350: no event history/))
+  })
+
+  it('keep a looked-up LegislationID, so a bill with no text row makes one call from its second ingest', async () => {
+    textRows = []
+    const measure = await stored('20271', files2027(), 'SB350', 'test-api-key')
+    const first = await ingest(measure)
+    expect(first.logged.map(l => l.type)).toEqual(['lis:getlegislationversionbybillnumberasync', 'lis:getpubliclegislationeventhistorylistasync'])
+    const second = await ingest(measure)
+    expect(second.logged.map(l => l.type)).toEqual(['lis:getpubliclegislationeventhistorylistasync'])
+    expect(actions(second.bill)).toEqual(SB350_MERGED)
+  })
+
+  it('keep a looked-up LegislationID even when the event call then fails', async () => {
+    textRows = []
+    const measure = await stored('20271', files2027(), 'SB350', 'test-api-key')
+    eventsAnswer = () => reply('boom', { status: 500 })
+    await ingest(measure)
+    eventsAnswer = () => reply(sb350EventsRaw)
+    const { logged } = await ingest(measure)
+    expect(logged.map(l => l.type)).toEqual(['lis:getpubliclegislationeventhistorylistasync'])
+  })
+})
+
+describe('more lines that record no action', () => {
+  it('keeps a carried bill continued when its only later events are the continuation and a pending referral', async () => {
+    const bills = sb350Bill2027({ Last_house_action: 'Continued from last session', Last_house_action_date: '7/21/2026' })
+    withEvents(e => !String(e.Description).startsWith('Left in'), event('2026-12-01', 'H', 'Committee Referral Pending'))
+    const { bill } = await ingest(await stored('20271', files2027({ bill: bills }), 'SB350'))
+    expect(actions(bill).at(-1)).toBe('2026-12-01 H Committee Referral Pending')
+    expect(label(bill)).toBe('Continued from last session')
+  })
+})
+
+describe('chambers in the merge', () => {
+  it('pairs each chamber\'s line with its own chamber\'s event when the text alike on one day differs only by a tally', async () => {
+    // The House line has a tally the House event lacks, and the Senate event has one the Senate line lacks.
+    const history = '"SB350","1/20/2027","H Passed by for the day (Voice Vote)","HV1"\n"SB350","1/20/2027","S Passed by for the day",""\n'
+    withEvents(() => true, event('2027-01-20', 'S', 'Passed by for the day (Voice Vote)', '20271', 1), event('2027-01-20', 'H', 'Passed by for the day', '20271', 2))
+    const { bill } = await ingest(await stored('20271', files2027({ history, votes: votesFile('HV1') }), 'SB350'))
+    expect(actions(bill).filter((a: string) => a.startsWith('2027-01-20'))).toEqual(['2027-01-20 S Passed by for the day (Voice Vote)', '2027-01-20 H Passed by for the day'])
+    expect(bill.votes.map((v: any) => [v.chamber, v.desc])).toEqual([['H', 'Passed by for the day']])
+  })
+
+  it('keeps a Governor\'s line, which the file writes with no chamber, without one', async () => {
+    const history = '"SB350","3/20/2027"," Approved by Governor-Chapter 5 (effective 7/1/27)",""\n'
+    withEvents(() => true, event('2027-03-20', 'S', 'Approved by Governor-Chapter 5 (effective 7/1/27)'))
+    const { bill } = await ingest(await stored('20271', files2027({ history }), 'SB350'))
+    const governor = bill.history.filter((h: any) => h.action.startsWith('Approved by Governor'))
+    expect(governor).toEqual([expect.objectContaining({ date: '2027-03-20', chamber: '' })])
   })
 })

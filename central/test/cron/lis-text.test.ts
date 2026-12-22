@@ -282,7 +282,7 @@ describe('Virginia bill history from the event API (#1318)', () => {
     const actions = (await billJson(keyed, 'HB1')).actions.map((a: any) => a.description)
     expect(actions).toContain('Test event the files lack')
     expect(actions.filter((a: string) => a === 'Test event the files lack')).toHaveLength(1)
-    expect((await callTypes()).filter(t => t === 'lis:GetPublicLegislationEventHistoryListAsync').length).toBeGreaterThan(0)
+    expect((await callTypes()).filter(t => t === 'lis:getpubliclegislationeventhistorylistasync').length).toBeGreaterThan(0)
   })
 
   it('still syncs a bill whose events the API won\'t give, with the files\' history', async () => {
@@ -290,6 +290,36 @@ describe('Virginia bill history from the event API (#1318)', () => {
     await keyed.syncAndIngest()
     const keyedActions = (await billJson(keyed, 'HB61')).actions.map((a: any) => a.description)
     expect(keyedActions.length).toBeGreaterThan(5)
+  })
+
+  const actionsAdded = async (number: string) => (await drizzle(env.DB, { schema }).select().from(schema.billChangeLog)
+    .where(eq(schema.billChangeLog.billId, await keyed.billIdOf(number, '20261'))).all())
+    .filter(c => c.changeType === 'action_added').map(c => [c.detail, c.newValue])
+  /** Every file served with a new ETag, so the next pass reads them all. */
+  const touchFiles = () => { served = Object.fromEntries(Object.entries(served).map(([f, s]) => [f, s && { ...s, etag: `${s.etag}+` }])) }
+
+  it('reports no action added when the events only fill in older lines', async () => {
+    events = { 1: [event('2026-01-05', 'H', 'Test event the files lack')] }
+    await claim(unkeyed)
+    await unkeyed.syncAndIngest()
+    // The bill's first ingests log its newest action once, as for any bill.
+    const before = await actionsAdded('HB1')
+    // The key arrives: HB1 is ingested again, its history longer, its newest line the same.
+    await keyed.syncAndIngest()
+    expect((await billJson(keyed, 'HB1')).actions.map((a: any) => a.description)).toContain('Test event the files lack')
+    expect(await actionsAdded('HB1')).toEqual(before)
+  })
+
+  it('reports a new action the files gain while the event API is down, keeping the events it had', async () => {
+    await claim(keyed)
+    await keyed.syncAndIngest()
+    const before = await actionsAdded('HB1')
+    served.bills = { ...served.bills!, text: served.bills!.text.replace('"Enrolled Bill communicated to Governor on March 14, 2026","3/14/2026"', '"Test new House action","5/1/2026"') }
+    touchFiles()
+    delete events[1]
+    await keyed.syncAndIngest()
+    expect(await actionsAdded('HB1')).toEqual([...before, ['2026-05-01', 'Test new House action']])
+    expect((await billJson(keyed, 'HB1')).actions.map((a: any) => a.description)).toContain('Test event the files lack')
   })
 
   it('makes no event call without a key', async () => {

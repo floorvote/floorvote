@@ -1,5 +1,5 @@
 import {
-  getLisEventHistory, getLisFile, getLisFileEtag, getLisLegislationId, getLisTextList, getLisTextPdf, lisSessionExists, LIS_FILES, type LisFile,
+  getLisEventHistory, getLisFile, getLisFileEtag, getLisLegislationId, getLisTextList, getLisTextPdf, lisSessionExists, LIS_FILES, type LisEventRow, type LisFile,
 } from './client'
 import {
   buildLisBill, LisAssembler, LIS_FILE_ORDER, LIS_REQUIRED_FILES, LIS_STATE, lisCarriedFromCandidates, lisCommitteeKeys,
@@ -19,7 +19,8 @@ import { EVERY_HOUR_ET, type Provider, type ProviderContext, type ProviderPerson
  * regenerated in 2026. With the optional `LIS_API_KEY`, a pass makes one more
  * call (the session's text list, onto each bill's record), and an ingest makes
  * one call per text version for its PDF link and one for the bill's events
- * (two when the record has no `legislationId`; `withEvents`). Those calls are
+ * (two when neither the record nor the provider's cache has the bill's
+ * `LegislationID`; `withEvents`). Those calls are
  * logged as `lis:<operation>`. Without the key there are no
  * such calls and `texts` is empty, as it was before the API was used. The
  * provider runs, and can be claimed, either way (no `configured`).
@@ -208,22 +209,75 @@ export const lis: Provider<'LIS_API_KEY'> = {
 /**
  * The record with its history read from the LIS event API (map.ts,
  * `lisWithEvents`), for an ingest with a key: one call for the bill's events,
- * and one before it to look up the bill's `LegislationID` when the record
- * doesn't carry it from the text list. Any failure (an HTTP error, a 204, a
- * body of the wrong shape) is logged and the record is used as the files give
- * it, so the bill still syncs, with the history it had before.
+ * and one before it to look up the bill's `LegislationID` when neither the
+ * record (from the text list) nor `ctx.cache` has it.
+ *
+ * The last good events, and a looked-up id, are kept in `ctx.cache` under
+ * `events/<session>/<bill>/` (`EventCache`). When a call fails (an HTTP
+ * error, a 204, a body of the wrong shape), the kept events are merged
+ * instead and the failure is logged, so the bill keeps the history it had and
+ * still gains whatever the files added. With none kept, the record is used as
+ * the files give it. Either way the bill still syncs.
  */
 async function withEvents(rec: LisRecord, code: string, nativeKey: string, apiKey: string, ctx: ProviderContext): Promise<LisRecord> {
+  const cacheKey = `events/${nativeKey}/`
+  const kept = await readEventCache(ctx, cacheKey)
+  const keep = async (entry: EventCache) => {
+    try {
+      await ctx.cache.put({ [cacheKey]: JSON.stringify(entry) })
+    } catch (err) {
+      console.warn(`[lis] ${nativeKey}: couldn't keep the events (${err instanceof Error ? err.message : String(err)})`)
+    }
+  }
+  let id = rec.legislationId ?? kept?.id
   try {
     const number = rec.bill.Bill_id
-    const id = rec.legislationId ?? await getLisLegislationId(number, code, apiKey,
-      () => ctx.logCall('lis:GetLegislationVersionbyBillNumberAsync', { billNumber: number, sessionCode: code }))
-    const events = await getLisEventHistory(id, code, apiKey,
-      () => ctx.logCall('lis:GetPublicLegislationEventHistoryListAsync', { legislationId: id, sessionCode: code }))
-    return lisWithEvents(rec, code, events)
+    if (id === undefined) {
+      id = await getLisLegislationId(number, code, apiKey,
+        () => ctx.logCall('lis:getlegislationversionbybillnumberasync', { billNumber: number, sessionCode: code }))
+      await keep({ ...kept, id })
+    }
+    const lookedUp = id
+    const events = await getLisEventHistory(lookedUp, code, apiKey,
+      () => ctx.logCall('lis:getpubliclegislationeventhistorylistasync', { legislationId: lookedUp, sessionCode: code }))
+    const slim = events.map(slimEvent)
+    const entry: EventCache = { ...(rec.legislationId === undefined ? { id: lookedUp } : {}), events: slim }
+    if (JSON.stringify(entry) !== JSON.stringify(kept)) await keep(entry)
+    return lisWithEvents(rec, code, slim)
   } catch (err) {
-    console.warn(`[lis] ${nativeKey}: no event history, so the history is the files' (${err instanceof Error ? err.message : String(err)})`)
+    const why = err instanceof Error ? err.message : String(err)
+    if (kept?.events) {
+      console.warn(`[lis] ${nativeKey}: the event call failed, so the history merges the cached events (${why})`)
+      return lisWithEvents(rec, code, kept.events)
+    }
+    console.warn(`[lis] ${nativeKey}: no event history, so the history is the files' (${why})`)
     return rec
+  }
+}
+
+/** What `withEvents` keeps for a bill: a looked-up `LegislationID`, and the last good events. */
+interface EventCache { id?: number; events?: LisEventRow[] }
+
+/** An event with only the fields the mapping reads, as kept. */
+function slimEvent(e: LisEventRow): LisEventRow {
+  return {
+    EventDate: e.EventDate, ChamberCode: e.ChamberCode ?? null, Description: e.Description, SessionCode: e.SessionCode,
+    Sequence: e.Sequence ?? null, DeletionDate: e.DeletionDate ?? null, IsPublic: e.IsPublic ?? null,
+  }
+}
+
+/** The bill's kept entry, or null for none, or one that can't be read (which is then replaced). */
+async function readEventCache(ctx: ProviderContext, key: string): Promise<EventCache | null> {
+  try {
+    const raw = (await ctx.cache.list(key)).get(key)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as EventCache
+    if (typeof parsed !== 'object' || parsed === null) return null
+    const id = typeof parsed.id === 'number' && Number.isInteger(parsed.id) ? parsed.id : undefined
+    const events = Array.isArray(parsed.events) ? parsed.events : undefined
+    return { ...(id !== undefined ? { id } : {}), ...(events ? { events } : {}) }
+  } catch {
+    return null
   }
 }
 

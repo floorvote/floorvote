@@ -1,5 +1,5 @@
 import { rateLimitedFetch } from '../sdk'
-import { lisTextBillNumber } from './map'
+import { lisTextBillNumber } from './numbers'
 
 /**
  * Client for the Virginia General Assembly's Legislative Information System

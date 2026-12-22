@@ -2,6 +2,9 @@ import { htmlToText, sha256Hex, type CentralMeasure, type SyncEntry } from '../s
 import type { LisEventRow, LisFile, LisTextRow } from './client'
 import { CsvError, forEachCsvRecord, forEachCsvRow } from './csv'
 import { LIS_STATUS_BASE } from './vocabulary'
+import { lisBillNumber, lisTextBillNumber } from './numbers'
+
+export { lisBillNumber, lisTextBillNumber }
 
 /**
  * Mapping from Virginia's LIS data files (client.ts) to the LegiScan shapes
@@ -108,15 +111,6 @@ const TEXT_TYPE_IDS: Record<string, number> = {
 }
 
 /**
- * A bill number from the text API as the CSVs key it (`lisBillNumber`). The
- * API writes joint resolutions as HJ and SJ, as the files do, and LegiScan
- * writes them HJR and SJR, so both spellings land on the same bill.
- */
-export function lisTextBillNumber(s: string): string {
-  return lisBillNumber(s.replace(/\s+/g, '')).replace(/^([HS]J)R(?=\d)/, '$1')
-}
-
-/**
  * A text's `text_hash`: the session, the trimmed document code, and the LIS
  * text id. LIMS and MGA hash a document id the same way: stable, different for
  * each reading, so a bill's newest text changes the hash, and not empty, since
@@ -143,12 +137,6 @@ export function lisTextDocKey(sessionCode: string, textId: number): string {
 
 export interface LisMember { id: string; name: string; chamber: 'H' | 'S' }
 
-/** "HB0001 " or "hb1" → "HB1". */
-export function lisBillNumber(s: string): string {
-  const t = s.trim().toUpperCase()
-  const m = /^([A-Z]+)0*(\d+)$/.exec(t)
-  return m ? `${m[1]}${m[2]}` : t
-}
 
 /** "1/20/2026" or "01/20/2026" → "2026-01-20". */
 export function lisDate(s: string): string {
@@ -458,24 +446,26 @@ function addLatestActions(rec: LisRecord): void {
 }
 
 /**
- * A line's text as two lines are compared for the same action: the chamber
- * prefix split off, a continuation's target written as its session code (the
- * history file writes "Continued to next session in Rules" where the event API
- * writes "Continued to 2027 in Rules"), "Block Vote" dropped (the events name
- * a block vote, the file doesn't), and case, punctuation, and spacing folded.
- * `loose` also drops a vote's tally in parentheses, for a second pass over
- * the lines the first pass left unmatched.
+ * A line as two lines are compared for the same action: its chamber, and its
+ * text with a continuation's target written as its session code (the history
+ * file writes "Continued to next session in Rules" where the event API writes
+ * "Continued to 2027 in Rules"), "Block Vote" dropped (the events name a block
+ * vote, the file mostly doesn't), and case, punctuation, and spacing folded.
+ * `loose` also drops a vote's tally in parentheses, for a second pass over the
+ * lines the first pass left unmatched.
  */
-function actionKey(date: string, desc: string, loose: boolean): string {
+function actionParts(date: string, desc: string, loose: boolean): { chamber: string; text: string } {
   const { chamber, action } = splitAction(desc)
   let text = action
   const target = continuationTarget(date, text)
   if (target) text = text.replace(/\bto\s+(?:next session|\d{4}(?:\s+Sp\.?\s*Sess\.?\s*\d+)?)/i, `to ${target}`)
   text = text.replace(/\bBlock Vote\b/gi, ' ')
   if (loose) text = text.replace(/\((?:Voice Vote|\d+-Y[^)]*)\)/gi, ' ')
-  text = text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
-  return loose ? `${date}\t${text}` : `${date}\t${chamber}\t${text}`
+  return { chamber, text: text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() }
 }
+
+/** A key of `actionParts`: '*' stands for any chamber. */
+const partsKey = (date: string, chamber: string, text: string) => `${date}\t${chamber}\t${text}`
 
 /**
  * A record with its history rebuilt from the LIS event API (client.ts,
@@ -491,9 +481,12 @@ function actionKey(date: string, desc: string, loose: boolean): string {
  *   later one, so the earlier session's copy of a continued bill doesn't gain
  *   its next session's actions. The usual reading of the history then applies
  *   to the merged list (`lisCarry`, `sinceCarryOver`, `NO_ACTION`).
- * - An event and a line match on the day and `actionKey`, each used once, so
- *   two alike lines on one day stay two. A first pass matches with the
- *   chamber and any tally, a second without either.
+ * - An event and a line match on the day, chamber, and text (`actionParts`),
+ *   each used once, so two alike lines on one day stay two. A first pass
+ *   matches with any tally, a second without one. The file writes the
+ *   Governor's and the conference committee's lines with no chamber, and the
+ *   API's chamber for them is unknown, so in the second pass such a line
+ *   matches an event of either chamber, and the merged line keeps no chamber.
  * - A matched event takes the line's reference id, so votes (VOTE.CSV, keyed
  *   by it) and fiscal impact statements still join to it. An event the file
  *   lacks has none: roll calls come from VOTE.CSV only.
@@ -522,20 +515,32 @@ export function lisWithEvents(rec: LisRecord, sessionCode: string, events: reado
   const taken = new Set<number>()
   for (const loose of [false, true]) {
     const free = new Map<string, number[]>()
-    evs.forEach((e, i) => {
-      if (taken.has(i)) return
-      const key = actionKey(e.date, e.desc, loose)
+    const add = (key: string, i: number) => {
       const list = free.get(key)
       if (list) list.push(i)
       else free.set(key, [i])
+    }
+    evs.forEach((e, i) => {
+      if (taken.has(i)) return
+      const { chamber, text } = actionParts(e.date, e.desc, loose)
+      add(partsKey(e.date, chamber, text), i)
+      if (loose) add(partsKey(e.date, '*', text), i)
     })
     lines.forEach(([date, desc], li) => {
       if (matchOf.has(li)) return
-      const i = free.get(actionKey(date, desc, loose))?.shift()
+      const { chamber, text } = actionParts(date, desc, loose)
+      const list = free.get(partsKey(date, loose && !chamber ? '*' : chamber, text))
+      let i: number | undefined
+      while (list?.length && i === undefined) {
+        const next = list.shift()!
+        if (!taken.has(next)) i = next
+      }
       if (i === undefined) return
       matchOf.set(li, i)
       taken.add(i)
       evs[i].refid = lines[li][2]
+      // A line the file writes with no chamber (the Governor's, the conference committee's) keeps none.
+      if (!chamber) evs[i].desc = splitAction(evs[i].desc).action
     })
   }
 
@@ -625,13 +630,14 @@ function thisSessionHistory(rec: LisRecord, sessionCode: string): LisHistoryEntr
 /**
  * History lines that record no action on the bill itself: a placement on a
  * committee's agenda, an impact statement, the budget's amendment notice, the
- * Governor's action deadline, and the "Continued from last session" line the
- * LIS writes when it carries a bill into the new session (an event, and
- * BILLS.CSV's latest action, until the bill moves). Found after a bill's
+ * Governor's action deadline, the "Continued from last session" line the LIS
+ * writes when it carries a bill into the new session (an event, and BILLS.CSV's
+ * latest action, until the bill moves), and "Committee Referral Pending" (an
+ * event, and a prefiled bill's latest action, before its referral). Found after a bill's
  * continuation in the recorded files and events, and kept to those: a line not
  * listed counts as the bill acting.
  */
-const NO_ACTION = /^(?:Placed on .+ Agenda|Impact statement\b.*|Budget amendments available\b.*|Governor's Action Deadline\b.*|Continued from last session)$/i
+const NO_ACTION = /^(?:Placed on .+ Agenda|Impact statement\b.*|Budget amendments available\b.*|Governor's Action Deadline\b.*|Continued from last session|Committee Referral Pending)$/i
 
 /**
  * The lines that show a carried-in bill acting since it was continued: every
