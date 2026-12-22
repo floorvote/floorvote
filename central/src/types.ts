@@ -74,6 +74,13 @@ export type Env = {
    * max_concurrency = 1. Falls back to INGESTOR_QUEUE when unset.
    */
   PALEGIS_INGESTOR_QUEUE?: Queue
+  /**
+   * Ingestor queue for California bills, for the same reason as
+   * MGA_INGESTOR_QUEUE: a two-year session has more than 5,000 measures and
+   * 19,000 texts, each a separate download. Run its consumer at
+   * max_concurrency = 1. Falls back to INGESTOR_QUEUE when unset.
+   */
+  LEGINFO_INGESTOR_QUEUE?: Queue
   ADMIN_SECRET: string
   OPERATOR_NAME: string
   RESEND_API_KEY?: string

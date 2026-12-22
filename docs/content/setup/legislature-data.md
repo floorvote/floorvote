@@ -15,6 +15,7 @@ This table lists every provider FloorVote has. It doesn't say which one your dep
 | --- | --- | --- | --- | --- |
 | LegiScan\* | [`legiscan`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/legiscan) | All 50 states, the District of Columbia, and Congress | [`LEGISCAN_API_KEY`](https://legiscan.com/legiscan) | [@wtadler](https://github.com/wtadler) |
 | GovInfo Bill Status | [`govinfo`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/govinfo) | United States (Congress) (US) | Optional: [`CONGRESS_API_KEY`](https://api.congress.gov/sign-up/) adds committee hearings and markups | [@wtadler](https://github.com/wtadler) |
+| California Legislative Information | [`leginfo`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/leginfo) | California (CA) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | DC Council | [`lims`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lims) | District of Columbia (DC) | [`LIMS_API_KEY`](https://lims.dccouncil.gov/api/help/index.html) | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Maryland General Assembly | [`mga`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mga) | Maryland (MD) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Pennsylvania General Assembly | [`palegis`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/palegis) | Pennsylvania (PA) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
@@ -46,7 +47,7 @@ curl -X POST "$CENTRAL/api/admin/state-providers/VA" \
 The state syncs from its new provider at the next pass. The dashboard's States page shows it as "Claimed". If instances already track bills from the state, central refuses and names them.
 
 > [!TIP]
-> **Bind the provider's ingest queue first** (`MGA_INGESTOR_QUEUE`, `LIS_INGESTOR_QUEUE`, `LIMS_INGESTOR_QUEUE`, `PALEGIS_INGESTOR_QUEUE`, or `GOVINFO_INGESTOR_QUEUE`). Create the queue (`wrangler queues create central-govinfo-ingestor`, for example), uncomment its producer and consumer in `central/wrangler.toml` as in `wrangler.example.toml`, and deploy central. Without it the provider still works, but its bills share a queue with every other state's and arrive more slowly.
+> **Bind the provider's ingest queue first** (`MGA_INGESTOR_QUEUE`, `LIS_INGESTOR_QUEUE`, `LIMS_INGESTOR_QUEUE`, `PALEGIS_INGESTOR_QUEUE`, `LEGINFO_INGESTOR_QUEUE`, or `GOVINFO_INGESTOR_QUEUE`). Create the queue (`wrangler queues create central-govinfo-ingestor`, for example), uncomment its producer and consumer in `central/wrangler.toml` as in `wrangler.example.toml`, and deploy central. Without it the provider still works, but its bills share a queue with every other state's and arrive more slowly.
 
 ## Congress
 
@@ -55,6 +56,15 @@ GovInfo's Bill Status data comes from the Government Publishing Office and the L
 - **Bills and votes need no key.** Committee hearings and markups need the optional `CONGRESS_API_KEY`. Without it, Congress's calendars stay empty.
 - **Bill text** is formatted from the XML GovInfo publishes beside each PDF. When the XML can't be used, as for public laws, central stores the PDF instead.
 - **Instances credit "Congress.gov"** for Congress in the footer's "Data:" line, in place of LegiScan.
+
+## California
+
+Bills, votes, hearings, analyses, and bill text come from the Legislature's [bulk data files](https://downloads.leginfo.legislature.ca.gov/), which are rebuilt every night and need no key. California law (Government Code section 10248) has the Legislature publish them, and the State keeps its copyright in them.
+
+- **Changes arrive overnight.** An action taken during the day shows up the next morning.
+- **Member votes are included,** for committees and both floors. A member the Legislature lists without a vote shows as Not Voting.
+- **Keywords match a bill's subject,** such as "Personal Income Tax Law: young child tax credit." The Legislative Counsel's longer digest is only in the bill's text.
+- **House and Senate resolutions get their titles over the first few syncs,** since each one's has to be read from its text. Until then one is called "House Resolution 12".
 
 ## Pennsylvania
 

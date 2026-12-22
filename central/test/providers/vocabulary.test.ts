@@ -97,6 +97,10 @@ describe('the codes each provider writes', () => {
     expect(codes('palegis')).toEqual([501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511, 512, 513, 514, 515, 516])
   })
 
+  it('covers every code the California mapping derives, in the 600s', () => {
+    expect(codes('leginfo')).toEqual(Array.from({ length: 16 }, (_, i) => 601 + i))
+  })
+
   it('covers the eleven statuses the GovInfo derivation writes, in the 400s', () => {
     expect(codes('govinfo')).toEqual([401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411])
     const statuses = getProvider('govinfo').vocabulary.statuses
@@ -234,6 +238,12 @@ describe('where each provider\'s extras go on the bill page', () => {
 
   it('declares Pennsylvania\'s act number as meta, its co-sponsorship memo\'s title as detail, and the memo\'s link in the panel', () => {
     expect(placements('palegis')).toEqual({ meta: ['act'], detail: ['memo'], flag: [], panel: ['memoLink'] })
+  })
+
+  it('declares California\'s chapter as meta, the vote it needs as detail, and what its digest key says as flags', () => {
+    expect(placements('leginfo')).toEqual({
+      meta: ['chapter'], detail: ['voteRequired'], flag: ['urgency', 'taxLevy', 'appropriation', 'localProgram'], panel: ['fiscalCommittee'],
+    })
   })
 
   it('declares GovInfo\'s public law number and policy area as meta, and its CRS summary in the panel', () => {

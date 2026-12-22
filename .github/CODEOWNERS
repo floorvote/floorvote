@@ -16,6 +16,9 @@
 # govinfo: GovInfo Bill Status (United States (Congress))
 /central/src/providers/govinfo/              @wtadler
 /central/test/providers/govinfo/             @wtadler
+# leginfo: California Legislative Information (California)
+/central/src/providers/leginfo/              @anotherpanacea-eng @wtadler
+/central/test/providers/leginfo/             @anotherpanacea-eng @wtadler
 # legiscan: LegiScan (all states, the District of Columbia, and Congress)
 /central/src/providers/legiscan/             @wtadler
 /central/test/providers/legiscan/            @wtadler

@@ -14,6 +14,7 @@ export { sha256Hex } from '../lib/sha256'
 export { htmlToText } from '../lib/htmlToText'
 export { parseXml, XmlError, type XmlNode } from '../lib/xml'
 export { readZip, ZipError } from '../lib/zip'
+export { openRemoteZip, readRemoteEntry, type RangeFetch, type RemoteZip, type RemoteZipEntry } from '../lib/remoteZip'
 
 /** Every hour of the day, for a provider's `fullHoursEt` when a full pass is cheap enough to run hourly. */
 export const EVERY_HOUR_ET: readonly number[] = Array.from({ length: 24 }, (_, h) => h)
