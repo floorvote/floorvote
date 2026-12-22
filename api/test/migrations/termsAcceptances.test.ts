@@ -11,7 +11,7 @@ describe('migration 0069_terms_acceptances', () => {
   it('creates the table with the expected columns', async () => {
     const { results } = await env.DB.prepare(`PRAGMA table_info(terms_acceptances)`).all()
     const cols = results as Array<{ name: string; notnull: number; pk: number }>
-    expect(cols.map(c => c.name).sort()).toEqual(['accepted_at', 'id', 'terms_updated', 'user_id'])
+    expect(cols.map(c => c.name).sort()).toEqual(['accepted_at', 'id', 'privacy_hash', 'terms_hash', 'terms_updated', 'user_id'])
     expect(cols.find(c => c.name === 'id')!.pk).toBe(1)
     expect(cols.find(c => c.name === 'user_id')!.notnull).toBe(1)
     expect(cols.find(c => c.name === 'terms_updated')!.notnull).toBe(1)

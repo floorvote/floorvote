@@ -14,8 +14,10 @@ import type { FieldInventory } from '../sdk'
  */
 
 const TEXT_VERSIONS = { ignored: 'A text version\'s document code and date. With an optional LIS_API_KEY, the API\'s text list gives each version\'s id, code, and draft date, which the record keeps as `texts` and the ingest turns into PDF texts (the API\'s terms allow non-commercial use). These columns name no id to fetch it by.' }
-const LATEST_ACTION = { ignored: 'The latest action in one chamber, or by the conference committee or the Governor. The history has every action.' }
-const ACTION_ID = { ignored: 'The LIS\'s internal id for a latest action. Nothing links by it.' }
+// A chamber's, the conference committee's, or the Governor's latest action is added to the history when the
+// history file lacks it, which lags this file (`addLatestActions` in map.ts). Their ids only break a tie on one day.
+const LATEST_ACTION = 'mapped'
+const ACTION_ID = 'mapped'
 
 export const inventory: FieldInventory = {
   'bills[].Bill_id': 'mapped',
@@ -104,4 +106,62 @@ export const inventory: FieldInventory = {
   'committees[].CHAMBER': { ignored: 'The committee number\'s first letter says the same (H01, S01).' },
   'committees[].COM_NAME': 'mapped',
   'committees[].COM_COMNO': 'mapped',
+}
+
+/**
+ * The event API's answer (client.ts, `getLisEventHistory`), read with an
+ * optional LIS_API_KEY at each ingest: a bill's history, merged with the
+ * history file's lines (map.ts, `lisWithEvents`). Roll calls still come from
+ * VOTE.CSV, and committees from the referral lines' text, as for the files.
+ */
+const EVENT_LINKS = { ignored: 'Links from the event to its text, committee, or vote on the LIS site. The history line names what it refers to.' }
+export const eventInventory: FieldInventory = {
+  'Success': 'mapped',
+  'FailureMessage': 'mapped',
+  'CacheKeyName': { ignored: 'The API\'s cache key.' },
+  'LegislationEvents[].EventDate': 'mapped',
+  'LegislationEvents[].ChamberCode': 'mapped',
+  'LegislationEvents[].Description': 'mapped',
+  'LegislationEvents[].SessionCode': 'mapped',
+  'LegislationEvents[].Sequence': 'mapped',
+  'LegislationEvents[].DeletionDate': 'mapped',
+  'LegislationEvents[].IsPublic': 'mapped',
+  'LegislationEvents[].LegislationEventID': { ignored: 'The event\'s id. Events are matched to history lines by day and text, which the history file shares.' },
+  'LegislationEvents[].LegislationEventTypeID': { ignored: 'The event type\'s id. The description names the action.' },
+  'LegislationEvents[].EventCode': { ignored: 'The event type\'s code. The description names the action.' },
+  'LegislationEvents[].LegislationID': { ignored: 'The bill\'s id, which the call was made by.' },
+  'LegislationEvents[].LegislationNumber': { ignored: 'The bill\'s number, which the record already has.' },
+  'LegislationEvents[].VoteTally': { ignored: 'The tally the description already writes. Roll calls come from VOTE.CSV.' },
+  'LegislationEvents[].VoteID': { ignored: 'The vote\'s id in the API. Roll calls come from VOTE.CSV, keyed by the history file\'s reference ids.' },
+  'LegislationEvents[].ReferenceID': { ignored: 'The API\'s id of the text, committee, or vote the event refers to, unlike the history file\'s reference ids.' },
+  'LegislationEvents[].ReferenceNumber': { ignored: 'The document or committee number the event refers to.' },
+  'LegislationEvents[].ReferenceType': { ignored: 'What ReferenceID names.' },
+  'LegislationEvents[].ReferenceTypeID': { ignored: 'What ReferenceID names.' },
+  'LegislationEvents[].Status': { ignored: 'The LIS\'s own status after the event. The status is derived from the history, as for the files.' },
+  'LegislationEvents[].CommitteeName': { ignored: 'The committee the event names, which the referral lines\' text gives.' },
+  'LegislationEvents[].ParentCommitteeName': { ignored: 'The parent of a subcommittee the event names.' },
+  'LegislationEvents[].ActorID': { ignored: 'The API\'s id of who acted.' },
+  'LegislationEvents[].ActorType': { ignored: 'House, Senate, or another actor. ChamberCode gives the chamber.' },
+  'LegislationEvents[].LegislationTextID': { ignored: 'The text the event refers to. Texts come from the text list.' },
+  'LegislationEvents[].ParentLegislationTextID': { ignored: 'The text an amendment the event refers to amends.' },
+  'LegislationEvents[].MinutesActivityID': { ignored: 'The committee or floor minutes entry.' },
+  'LegislationEvents[].EffectiveType': { ignored: 'Undocumented, and null in the recorded answers.' },
+  'LegislationEvents[].IsMapped': { ignored: 'Undocumented, and null in the recorded answers.' },
+  'LegislationEvents[].IsPassed': { ignored: 'Undocumented: true on events that passed nothing.' },
+  'LegislationEvents[].MissingEventReference': { ignored: 'Whether the LIS lacks the event\'s reference.' },
+  'LegislationEvents[].ModificationDate': { ignored: 'When the LIS last edited the event.' },
+  'LegislationEvents[].BillHistoryReferences': EVENT_LINKS,
+  'LegislationEvents[].EventReferences': EVENT_LINKS,
+}
+
+/** The text version lookup's answer (client.ts, `getLisLegislationId`), for a bill whose record has no LegislationID. */
+const VERSION_ROW = { ignored: 'A text version. The text list gives the versions, and this answer is read only for the bill\'s LegislationID.' }
+export const versionInventory: FieldInventory = {
+  'Success': 'mapped',
+  'FailureMessage': 'mapped',
+  'CacheKeyName': { ignored: 'The API\'s cache key.' },
+  'SearchCriteria': { ignored: 'Null in the recorded answer.' },
+  'LegislationsVersion[].LegislationID': 'mapped',
+  'LegislationsVersion[].LegislationNumber': 'mapped',
+  'LegislationsVersion': VERSION_ROW,
 }

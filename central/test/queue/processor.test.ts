@@ -26,6 +26,7 @@ import { limsBillId, limsDocId, limsSessionId } from '../../src/providers/lims/i
 import * as legiscan from '../../src/providers/legiscan/client'
 import { app } from '../../src/index'
 import { clearDb } from '../helpers/migrations'
+import { resendBills } from '../../src/lib/resendBills'
 import { tenantQueueBindingName } from '../../src/lib/tenantQueue'
 import ilTooLargeRaw from '../fixtures/il/too-large-to-display.html?raw'
 import govinfoBillXml from '../fixtures/govinfo/text/bill.xml?raw'
@@ -1149,6 +1150,25 @@ describe('forced analysis fan-out', () => {
     return { e: { ...makeEnv(), ...bindings }, queues }
   }
   const sentTo = (q: { send: ReturnType<typeof vi.fn> }) => q.send.mock.calls[0][0]
+
+  it('rechecks old links on delayed delivery and resends, keeping manual picks', async () => {
+    const db = drizzle(env.DB, { schema })
+    const { e, queues } = await linkTenants(db, { picked: 'manual', stub: null, older: 'keyword', included: 'keyword' })
+    await db.insert(schema.bills).values({
+      billId: 9001, sessionId: 2154, state: 'WI', stateId: 50,
+      billNumber: 'AB99', title: 'Test', changeHash: 'h', status: 1,
+    })
+    await db.update(schema.tenants).set({ coverageStartYear: 2027 })
+    await db.update(schema.tenants).set({ coverageStartYear: 2026 }).where(eq(schema.tenants.tenantId, 'included'))
+
+    await processIngestorQueue(makeBatch(9001, { skipFetch: true, forceAI: true }), e, db)
+    expect(queues.picked.send).toHaveBeenCalledOnce()
+    expect(queues.included.send).toHaveBeenCalledOnce()
+    expect(queues.stub.send).not.toHaveBeenCalled()
+    expect(queues.older.send).not.toHaveBeenCalled()
+    expect((await resendBills(e, db, [9001])).queued).toEqual({ picked: 1, included: 1 })
+    expect(await db.select().from(schema.billTenants)).toHaveLength(4)
+  })
 
   it('forces the analysis only where the bill matches, on the skip-fetch path', async () => {
     const db = drizzle(env.DB, { schema })

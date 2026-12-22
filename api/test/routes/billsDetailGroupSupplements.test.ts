@@ -151,9 +151,17 @@ describe('buildBillDetail — group-wide amendments, hearings, documents, and vo
     await seed('b', 'SB 2', { groupKey: 'a' })
     await seed('c', 'SB 3', { groupKey: 'a' })
     stubCentral({ 102: () => new Promise<Response>(() => {}) })
+    const realSetTimeout = globalThis.setTimeout
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const pending = detailOf('a')
-    await vi.advanceTimersByTimeAsync(30_000)
+    // The timeout starts only after the group's D1 read, which is real I/O. Under CI load one big advance
+    // can finish before that timer exists, so keep stepping fake time, with a real tick between steps.
+    let settled = false
+    void pending.finally(() => { settled = true })
+    while (!settled) {
+      await vi.advanceTimersByTimeAsync(5_000)
+      await new Promise(r => realSetTimeout(r, 1))
+    }
     const d = await pending
     expect(supp(d).amendments.map(x => x.billNumber)).toEqual(['SB 3'])
   })

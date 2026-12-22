@@ -1,3 +1,4 @@
+import { deliverableLink } from '../lib/sessionCoverage'
 import { eq, and, isNull, isNotNull, sql } from 'drizzle-orm'
 import { DEFAULT_PROVIDER_ID, findProvider, getProvider, type CentralMeasure, type MeasureRef, type Provider } from '../providers'
 import {
@@ -67,7 +68,7 @@ export async function processIngestorQueue(
       continue
     }
     try {
-      await processBill(body, env, db)
+      await processBill(body, env, db, (message.attempts ?? 1) <= 1)
       message.ack()
     } catch (err) {
       console.error('[processor-ls] failed for billId', body.billId, errorText(err), err)
@@ -85,7 +86,7 @@ function hashRefetchAttempts(fetchError: string | null, hash: string): number {
   return m && m[1] === hash ? Number(m[2]) : 0
 }
 
-async function processBill(msg: BillMessage, env: Env, db: Db): Promise<void> {
+async function processBill(msg: BillMessage, env: Env, db: Db, firstAttempt = true): Promise<void> {
   const forceMetadata = msg.forceMetadata ?? false
   const forceAI = msg.forceAI ?? false
   const interactive = msg.interactive ?? false
@@ -93,7 +94,7 @@ async function processBill(msg: BillMessage, env: Env, db: Db): Promise<void> {
   // session, in one read. A bill central has no row for is the default's.
   const known = await db.select({
     provider: bills.provider, sessionId: bills.sessionId, carriedFrom: bills.carriedFrom, carriedWaits: bills.carriedWaits,
-    textsFetchedAt: bills.textsFetchedAt, detailHash: bills.detailHash,
+    textsFetchedAt: bills.textsFetchedAt, detailHash: bills.detailHash, changeHash: bills.changeHash,
   }).from(bills).where(eq(bills.billId, msg.billId)).get()
   const provider = getProvider(known?.provider ?? DEFAULT_PROVIDER_ID)
 
@@ -108,6 +109,16 @@ async function processBill(msg: BillMessage, env: Env, db: Db): Promise<void> {
     console.log(`[processor-ls] bill ${msg.billId} already had its first ${msg.firstIngestFor} ingest; skipped`)
     return
   }
+  // A snapshot sync's re-queue of a changed bill, one of the copies each pass
+  // adds while the bill waits: the bill already holds the hash it was queued
+  // for, so an earlier copy's ingest (or another) brought it there. Only on
+  // the first delivery: a retry follows an ingest that may have failed after
+  // writing the bill row, and must finish it (BillMessage.forChangeHash).
+  if (msg.forChangeHash !== undefined && firstAttempt && known?.changeHash === msg.forChangeHash) {
+    console.log(`[processor-ls] bill ${msg.billId} is already at the change it was queued for; skipped`)
+    return
+  }
+
   // An ingestAll first full ingest (cron/sync.ts): a copy whose bill has had
   // one since is skipped, and frees the bill's slot in the provider's budget.
   // Otherwise the run counts a try and frees the bill for later passes, once
@@ -270,7 +281,7 @@ export async function ingestMeasure(
     .select({
       changeHash: bills.changeHash, status: bills.status, title: bills.title, description: bills.description,
       provider: bills.provider, carriedFrom: bills.carriedFrom, carriedWaits: bills.carriedWaits,
-      textsFetchedAt: bills.textsFetchedAt, detailHash: bills.detailHash,
+      textsFetchedAt: bills.textsFetchedAt, detailHash: bills.detailHash, historyForm: bills.historyForm,
     })
     .from(bills)
     .where(eq(bills.billId, measure.bill_id))
@@ -280,6 +291,13 @@ export async function ingestMeasure(
   // as a new bill's is, so nothing is reported as a change.
   const quietFirst = !!opts.firstFullIngest && !!existingBillRow
     && existingBillRow.textsFetchedAt === null && existingBillRow.detailHash === null
+  // The history's form changes (CentralMeasure.historyForm): its lines may be
+  // reworded or filled in, so below its action_added is dropped unless its newest
+  // line is dated later than the stored history's newest. The form is stored with
+  // the history, so this holds until an ingest finishes, and a retry decides as
+  // its attempt did.
+  const historyForm = measure.historyForm ?? null
+  const historyFormChanged = !!existingBillRow && historyForm !== (existingBillRow.historyForm ?? null)
 
   // A cutover moved the bill to another provider while this ingest ran: the
   // bill's new provider writes it now, so this one writes nothing.
@@ -331,7 +349,7 @@ export async function ingestMeasure(
   if (existingBillRow && !carriedFrom) {
     // Read before-snapshot from child tables
     const [historyRows, textRows, supplementRows, amendmentRows, voteRows, sponsorRows, priorCalRows, priorSasts, priorSubjects] = await Promise.all([
-      db.select({ seq: billHistory.seq }).from(billHistory).where(eq(billHistory.billId, bill.bill_id)).all(),
+      db.select({ seq: billHistory.seq, date: billHistory.date }).from(billHistory).where(eq(billHistory.billId, bill.bill_id)).all(),
       db.select({ docId: billTexts.docId, textHash: billTexts.textHash, r2Key: billTexts.r2Key, fetchError: billTexts.fetchError }).from(billTexts).where(eq(billTexts.billId, bill.bill_id)).all(),
       db.select({ supplementId: billSupplements.supplementId }).from(billSupplements).where(eq(billSupplements.billId, bill.bill_id)).all(),
       db.select({ amendmentId: billAmendments.amendmentId }).from(billAmendments).where(eq(billAmendments.billId, bill.bill_id)).all(),
@@ -376,6 +394,21 @@ export async function ingestMeasure(
     }
 
     detectedChanges = detectChanges(snapshot, bill, provider)
+    if (historyFormChanged) {
+      // When the form changes, the line counts don't compare: a line the new form only rewords or
+      // fills in is dated no later than the stored newest, and a real new action may land in a
+      // history that got shorter. So an action is added exactly when the newest line is dated later.
+      const history = bill.history ?? []
+      const storedNewest = historyRows.reduce<string>((m, h) => h.date && h.date > m ? h.date : m, '')
+      const latest = history.reduce<typeof history[number] | null>((m, h) => h.date && h.date >= (m?.date ?? '') ? h : m, null)
+      detectedChanges = detectedChanges.filter(c => c.changeType !== 'action_added')
+      if (latest && latest.date > storedNewest) {
+        detectedChanges.push({
+          changeType: 'action_added', oldValue: null, newValue: latest.action, detail: latest.date,
+          ...(latest.chamber ? { chamber: latest.chamber } : {}),
+        })
+      }
+    }
     // A document whose provider hash changed under the same doc id is no change a
     // member reads, so it has no record. But instances compare it with their
     // claim sources' pins (#603) and fetch a bill only when `updated_at` moved,
@@ -484,7 +517,10 @@ export async function ingestMeasure(
   }).onConflictDoUpdate({
     target: bills.billId,
     set: {
-      changeHash:         holdBackChangeHash ? '' : bill.change_hash,
+      // change_hash is written last, after the tenants are told (below): an
+      // ingest that fails partway, and runs out of retries, leaves the bill
+      // behind its listed hash, so the next sync pass queues it again, and a
+      // copy already waiting (BillMessage.forChangeHash) still runs.
       // A bill first inserted from a masterlist (which carries no type) keeps the
       // column default 'B' until this runs, so write the type on every ingest.
       billType:           bill.bill_type,
@@ -503,7 +539,7 @@ export async function ingestMeasure(
       // A cutover's first ingest changes the bill's data without reporting a
       // change, so instances still see it moved and fetch it again.
       // So is a quiet first full ingest, and a change to the bill's subjects alone.
-      updatedAt:          detectedChanges.length > 0 || textHashChanged || subjectsChanged || carriedFrom || quietFirst ? now : sql`updated_at`,
+      updatedAt:          detectedChanges.length > 0 || textHashChanged || subjectsChanged || carriedFrom || quietFirst || historyFormChanged ? now : sql`updated_at`,
       // A quiet first full ingest stamps both only once everything below is
       // written (after the roll calls), so one that fails partway is retried
       // as quiet as it began.
@@ -530,18 +566,19 @@ export async function ingestMeasure(
   }
   await logCalendarChanges(db, bill.bill_id, calendarChanges, now)
 
-  // Replace child rows
-  await db.delete(billHistory).where(eq(billHistory.billId, bill.bill_id))
-  for (let i = 0; i < (bill.history ?? []).length; i++) {
-    const h = bill.history[i]
-    await db.insert(billHistory).values({
+  // Replace child rows. The history and its form in one batch (a transaction), so an ingest that
+  // fails while writing them leaves both as they were, and its retry compares against those.
+  await db.batch([
+    db.update(bills).set({ historyForm }).where(and(eq(bills.billId, bill.bill_id), eq(bills.provider, provider.id))),
+    db.delete(billHistory).where(eq(billHistory.billId, bill.bill_id)),
+    ...(bill.history ?? []).map((h, i) => db.insert(billHistory).values({
       id: crypto.randomUUID(), billId: bill.bill_id,
       date: h.date, action: h.action,
       chamber: h.chamber || null, chamberId: h.chamber_id,
       importance: h.importance, seq: i,
       videoUrl: httpUrl(h.video_url),
-    })
-  }
+    })),
+  ])
 
   await db.delete(billSponsors).where(eq(billSponsors.billId, bill.bill_id))
   for (const s of bill.sponsors ?? []) {
@@ -802,6 +839,10 @@ export async function ingestMeasure(
     changes: calendarChanges,
   } : undefined
   await notifyTenants(bill.bill_id, env, db, now, forceMetadata, forceAI, detectedChanges, calendarBlock, interactive, matchProvenance, requester)
+
+  // Only now is the bill at this change (see the upsert above).
+  await db.update(bills).set({ changeHash: holdBackChangeHash ? '' : bill.change_hash })
+    .where(and(eq(bills.billId, bill.bill_id), eq(bills.provider, provider.id)))
 }
 
 /**
@@ -1074,7 +1115,7 @@ async function notifyTenants(
     .select({ tenantId: billTenants.tenantId, matchType: billTenants.matchType, queueId: tenants.queueId })
     .from(billTenants)
     .leftJoin(tenants, eq(tenants.tenantId, billTenants.tenantId))
-    .where(eq(billTenants.billId, billId))
+    .where(and(eq(billTenants.billId, billId), deliverableLink(tenants.coverageStartYear)))
     .all()
 
   for (const t of matchingTenants) {

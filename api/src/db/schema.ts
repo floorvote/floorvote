@@ -56,6 +56,8 @@ export const termsAcceptances = sqliteTable('terms_acceptances', {
   // The LEGAL_TERMS_UPDATED value accepted against. YYYY-MM-DD, compared
   // lexicographically -- never wrap either side in datetime().
   termsUpdated: text('terms_updated').notNull(),
+  termsHash: text('terms_hash'),
+  privacyHash: text('privacy_hash'),
   acceptedAt: text('accepted_at').notNull(),
 })
 

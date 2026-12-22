@@ -490,3 +490,286 @@ describe('the providers that declare ingestAll', () => {
     expect(declared).toEqual({ mga: 500, lis: 500, lims: 200, govinfo: 2000 })
   })
 })
+
+describe('a changed bill queued again before its ingest lands', () => {
+  /** Runs these message bodies through the ingestor, each as a first delivery unless `attempts` says otherwise. */
+  async function run(sent: any[], opts: { attempts?: number } = {}) {
+    const db = drizzle(env.DB, { schema })
+    const team = mockQueue()
+    const e = { ...(env as any), [tenantQueueBindingName('team')]: team }
+    const messages = sent.map(body => ({ body, ack: vi.fn(), retry: vi.fn(), attempts: opts.attempts ?? 1 }))
+    await processIngestorQueue({ messages } as any, e, db)
+    return { messages, full: bodies(team).filter(b => !b.stubOnly) }
+  }
+  const storedHash = async (id: number) =>
+    (await env.DB.prepare('SELECT change_hash AS h FROM bills WHERE bill_id = ?').bind(id).first<{ h: string }>())!.h
+  const storedTitle = async (id: number) =>
+    (await env.DB.prepare('SELECT title AS t FROM bills WHERE bill_id = ?').bind(id).first<{ t: string }>())!.t
+
+  /** One bill, ingested once, then changed in the feed. */
+  async function ingestedThenChanged(Title = 'Measure 1 Act of 2026, as amended') {
+    feed([rec(1)])
+    await pass(cheap(10))
+    const [id] = await allBillIds()
+    expect(await ingested()).toEqual([id])
+    feed([{ ...rec(1), Title }])
+    return id
+  }
+
+  it('gets one full ingest from two passes that each queued it, not two', async () => {
+    const id = await ingestedThenChanged()
+    const first = await pass(cheap(10), { ingest: false })
+    const second = await pass(cheap(10), { ingest: false })
+    expect(first.queued).toEqual([id])
+    expect(second.queued).toEqual([id])
+
+    const fetchMeasure = vi.spyOn(example, 'fetchMeasure')
+    try {
+      const { messages, full } = await run([...first.bodies, ...second.bodies])
+      for (const m of messages) expect(m.ack).toHaveBeenCalled()
+      expect(fetchMeasure).toHaveBeenCalledTimes(1)
+      expect(full.filter(m => m.billId === `legiscan:${id}`)).toHaveLength(1)
+    } finally {
+      fetchMeasure.mockRestore()
+    }
+    expect(await storedTitle(id)).toBe('Measure 1 Act of 2026, as amended')
+  })
+
+  it('marks the re-queue with the change hash the pass listed, which the bill row does not hold yet', async () => {
+    const id = await ingestedThenChanged()
+    const before = await storedHash(id)
+    const { bodies: sent } = await pass(cheap(10), { ingest: false })
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ billId: id, queuedBy: 'example' })
+    expect(typeof sent[0].forChangeHash).toBe('string')
+    expect(sent[0].forChangeHash).not.toBe(before)
+    expect(await storedHash(id)).toBe(before)
+  })
+
+  it('still runs a full ingest for an operator\'s reingest of a bill already current', async () => {
+    const id = await ingestedThenChanged()
+    await pass(cheap(10))
+    const sentToQueue: any[] = []
+    const capture = { send: vi.fn(async (b: any) => { sentToQueue.push(b) }), sendBatch: vi.fn() }
+    const { app } = await import('../../src/index')
+    const res = await app.fetch(new Request(`http://central/api/admin/reingest-bill/${id}`, {
+      method: 'POST', headers: { 'x-admin-secret': 'test-secret' },
+    }), { ...(env as any), ADMIN_SECRET: 'test-secret', INGESTOR_QUEUE: capture, LIMS_INGESTOR_QUEUE: capture })
+    expect(res.status).toBe(200)
+    expect(sentToQueue).toHaveLength(1)
+
+    const fetchMeasure = vi.spyOn(example, 'fetchMeasure')
+    try {
+      const { full } = await run(sentToQueue)
+      expect(fetchMeasure).toHaveBeenCalledTimes(1)
+      expect(full.filter(m => m.billId === `legiscan:${id}`)).toHaveLength(1)
+    } finally {
+      fetchMeasure.mockRestore()
+    }
+  })
+
+  it('still runs a re-queue queued before the mark existed, for a bill already current', async () => {
+    const id = await ingestedThenChanged()
+    await pass(cheap(10))
+    const fetchMeasure = vi.spyOn(example, 'fetchMeasure')
+    try {
+      const { full } = await run([{ billId: id, queuedBy: 'example' }])
+      expect(fetchMeasure).toHaveBeenCalledTimes(1)
+      expect(full.filter(m => m.billId === `legiscan:${id}`)).toHaveLength(1)
+    } finally {
+      fetchMeasure.mockRestore()
+    }
+  })
+
+  it('is queued again by a later pass when its first message was lost, and that one ingests it', async () => {
+    const id = await ingestedThenChanged()
+    const before = await storedHash(id)
+    // The first pass's message never reaches the ingestor.
+    await pass(cheap(10), { ingest: false })
+    const later = await pass(cheap(10), { ingest: false })
+    expect(later.queued).toEqual([id])
+    const { full } = await run(later.bodies)
+    expect(full.filter(m => m.billId === `legiscan:${id}`)).toHaveLength(1)
+    expect(await storedHash(id)).not.toBe(before)
+    expect(await storedTitle(id)).toBe('Measure 1 Act of 2026, as amended')
+  })
+
+  it('gets the newer data when it changes again between two queued copies', async () => {
+    const id = await ingestedThenChanged('Measure 1 Act of 2026, first amendment')
+    const first = await pass(cheap(10), { ingest: false })
+    // The first copy lands before the second change.
+    await run(first.bodies)
+    expect(await storedTitle(id)).toBe('Measure 1 Act of 2026, first amendment')
+    feed([{ ...rec(1), Title: 'Measure 1 Act of 2026, second amendment' }])
+    const second = await pass(cheap(10), { ingest: false })
+    expect(second.queued).toEqual([id])
+    // A third copy from before the second change, still waiting, is behind the bill now and skipped; the second runs.
+    const { full } = await run([...first.bodies, ...second.bodies])
+    expect(full.filter(m => m.billId === `legiscan:${id}`)).toHaveLength(1)
+    expect(await storedTitle(id)).toBe('Measure 1 Act of 2026, second amendment')
+  })
+
+  it('gets the newer data when it changes again while both copies wait', async () => {
+    const id = await ingestedThenChanged('Measure 1 Act of 2026, first amendment')
+    const first = await pass(cheap(10), { ingest: false })
+    feed([{ ...rec(1), Title: 'Measure 1 Act of 2026, second amendment' }])
+    const second = await pass(cheap(10), { ingest: false })
+    expect(second.bodies[0].forChangeHash).not.toBe(first.bodies[0].forChangeHash)
+    const fetchMeasure = vi.spyOn(example, 'fetchMeasure')
+    try {
+      await run([...first.bodies, ...second.bodies])
+      // The first copy ingests the record stored now, the newer one, so the second has nothing left to do.
+      expect(fetchMeasure).toHaveBeenCalledTimes(1)
+    } finally {
+      fetchMeasure.mockRestore()
+    }
+    expect(await storedTitle(id)).toBe('Measure 1 Act of 2026, second amendment')
+  })
+
+  it('still runs a retry of its own message after an ingest that failed partway', async () => {
+    const id = await ingestedThenChanged()
+    const { bodies: sent } = await pass(cheap(10), { ingest: false })
+    failNextIngest.on = true
+    const failed = await run(sent)
+    expect(failed.messages[0].retry).toHaveBeenCalled()
+    // The failed attempt got past the bill row, but the row keeps its old hash until the ingest finishes.
+    expect(await storedHash(id)).not.toBe(sent[0].forChangeHash)
+
+    const fetchMeasure = vi.spyOn(example, 'fetchMeasure')
+    try {
+      const retried = await run(sent, { attempts: 2 })
+      expect(retried.messages[0].ack).toHaveBeenCalled()
+      expect(fetchMeasure).toHaveBeenCalledTimes(1)
+      expect(retried.full.filter(m => m.billId === `legiscan:${id}`)).toHaveLength(1)
+    } finally {
+      fetchMeasure.mockRestore()
+    }
+  })
+
+  it('is queued again by a later pass, and ingested, when its ingest failed after the bill row on every attempt', async () => {
+    const id = await ingestedThenChanged()
+    const before = await storedHash(id)
+    const { bodies: sent } = await pass(cheap(10), { ingest: false })
+    failingBills.add(id)
+    try {
+      // The first delivery and the queue's three retries, then the message is gone (no dead-letter queue).
+      for (let attempts = 1; attempts <= 4; attempts++) {
+        const { messages } = await run(sent, { attempts })
+        expect(messages[0].retry).toHaveBeenCalled()
+      }
+    } finally {
+      failingBills.clear()
+    }
+    expect(await storedHash(id)).toBe(before)
+
+    const later = await pass(cheap(10), { ingest: false })
+    expect(later.queued).toEqual([id])
+    const { messages, full } = await run(later.bodies)
+    expect(messages[0].ack).toHaveBeenCalled()
+    expect(full.filter(m => m.billId === `legiscan:${id}`)).toHaveLength(1)
+    expect(await storedHash(id)).toBe(later.bodies[0].forChangeHash)
+  })
+
+  it('runs a waiting copy after an earlier copy failed after the bill row and ran out of retries', async () => {
+    const id = await ingestedThenChanged()
+    const first = await pass(cheap(10), { ingest: false })
+    const second = await pass(cheap(10), { ingest: false })
+    failingBills.add(id)
+    try {
+      for (let attempts = 1; attempts <= 4; attempts++) await run(first.bodies, { attempts })
+    } finally {
+      failingBills.clear()
+    }
+    const fetchMeasure = vi.spyOn(example, 'fetchMeasure')
+    try {
+      const { full } = await run(second.bodies)
+      expect(fetchMeasure).toHaveBeenCalledTimes(1)
+      expect(full.filter(m => m.billId === `legiscan:${id}`)).toHaveLength(1)
+    } finally {
+      fetchMeasure.mockRestore()
+    }
+  })
+
+  it('tells an instance newly linked by a pass that held back its stub, even when an earlier copy brought the bill current', async () => {
+    const id = await ingestedThenChanged()
+    const before = await storedHash(id)
+    const first = await pass(cheap(10), { ingest: false })
+    // Copy A lands, but as a pass that read the bill before A wrote its hash
+    // would see it: still behind. That pass links a newly covering instance,
+    // after A told the instances it had linked, and holds back its stub.
+    await run(first.bodies)
+    const landed = await storedHash(id)
+    await env.DB.prepare('UPDATE bills SET change_hash = ? WHERE bill_id = ?').bind(before, id).run()
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.tenants).values({ tenantId: 'team2', name: 'Team 2', stateCoverage: '["ZZ"]', active: true })
+    const second = await pass(cheap(10), { ingest: false })
+    expect(second.queued).toEqual([id])
+    await env.DB.prepare('UPDATE bills SET change_hash = ? WHERE bill_id = ?').bind(landed, id).run()
+
+    const team2 = mockQueue()
+    const e = { ...(env as any), [tenantQueueBindingName('team')]: mockQueue(), [tenantQueueBindingName('team2')]: team2 }
+    const messages = second.bodies.map(body => ({ body, ack: vi.fn(), retry: vi.fn(), attempts: 1 }))
+    await processIngestorQueue({ messages } as any, e, db)
+    expect(bodies(team2).filter(m => m.billId === `legiscan:${id}`)).toHaveLength(1)
+  })
+
+  it('of a tracked bill gets one full ingest from two passes, and its instance one message', async () => {
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.keywordRegistry).values({ tenantId: 'team', keyword: 'library' })
+    feed([rec(1, 'Library Hours Act of 2026')])
+    await pass(cheap(10))
+    const [id] = await allBillIds()
+    expect(await ingested()).toEqual([id])
+    feed([{ ...rec(1, 'Library Hours Act of 2026'), Status: 'Enacted' }])
+    const first = await pass(cheap(10), { ingest: false })
+    const second = await pass(cheap(10), { ingest: false })
+    expect(first.queued).toEqual([id])
+    expect(second.queued).toEqual([id])
+
+    const fetchMeasure = vi.spyOn(example, 'fetchMeasure')
+    try {
+      const { full } = await run([...first.bodies, ...second.bodies])
+      expect(fetchMeasure).toHaveBeenCalledTimes(1)
+      const sent = full.filter(m => m.billId === `legiscan:${id}`)
+      expect(sent).toHaveLength(1)
+      expect(sent[0].changes?.map((c: any) => c.changeType)).toContain('status_change')
+    } finally {
+      fetchMeasure.mockRestore()
+    }
+  })
+
+  it('leaves a new keyword match of an unchanged bill unmarked, so its ingest runs and tells the instance', async () => {
+    feed([rec(1, 'Library Hours Act of 2026')])
+    await pass(cheap(10))
+    const [id] = await allBillIds()
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.keywordRegistry).values({ tenantId: 'team', keyword: 'library' })
+    const { bodies: sent } = await pass(cheap(10), { ingest: false })
+    expect(sent).toHaveLength(1)
+    expect(sent[0].forChangeHash).toBeUndefined()
+    expect(sent[0].matchProvenance).toEqual({ team: 'bulk' })
+    const { full } = await run(sent)
+    expect(full.filter(m => m.billId === `legiscan:${id}`)).toHaveLength(1)
+  })
+
+  it('still tells the instance of a keyword match a later copy brings, after an earlier copy brought the bill current', async () => {
+    const id = await ingestedThenChanged('Measure 1 Library Act of 2026')
+    const first = await pass(cheap(10), { ingest: false })
+    expect(first.bodies[0].matchProvenance).toBeUndefined()
+    // A keyword added while the first copy waits: the next pass's copy brings the new match.
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.keywordRegistry).values({ tenantId: 'team', keyword: 'library' })
+    const second = await pass(cheap(10), { ingest: false })
+    expect(second.bodies[0].matchProvenance).toEqual({ team: 'bulk' })
+    const { full } = await run([...first.bodies, ...second.bodies])
+    expect(full.filter(m => m.billId === `legiscan:${id}` && m.matchProvenance === 'bulk')).toHaveLength(1)
+  })
+
+  it('leaves a never-ingested bill\'s first full ingest unmarked', async () => {
+    feed([rec(1)])
+    const { bodies: sent } = await pass(cheap(10), { ingest: false })
+    expect(sent).toHaveLength(1)
+    expect(sent[0].firstFullIngest).toBe(true)
+    expect(sent[0].forChangeHash).toBeUndefined()
+  })
+})

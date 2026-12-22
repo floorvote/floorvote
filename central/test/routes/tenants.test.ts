@@ -43,6 +43,24 @@ function queueEnv() {
 }
 
 describe('POST /tenants/reprocess/:tenantId — targeted billIds', () => {
+  it('filters old links before pagination and in targeted reprocessing', async () => {
+    await seedReproc()
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.tenants).values({ tenantId: 'ri', name: 'Team', stateCoverage: '["RI"]', coverageStartYear: 2027 })
+    await db.insert(schema.sessions).values({
+      sessionId: 1, state: 'RI', stateId: 44, yearStart: 2025, yearEnd: 2026, sessionName: 'Test', sessionTitle: 'Test',
+    })
+    await db.update(schema.billTenants).set({ matchType: 'manual' }).where(eq(schema.billTenants.billId, 102))
+    for (const body of [{ limit: 1 }, { billIds: [101, 102] }]) {
+      const { env2, sent } = queueEnv()
+      const res = await app.fetch(new Request('http://central/api/tenants/reprocess/ri', {
+        method: 'POST', headers: AUTH, body: JSON.stringify(body),
+      }), env2)
+      expect(res.status).toBe(200)
+      expect(sent.map(m => m.billId)).toEqual(['legiscan:102'])
+    }
+  })
+
   it('queues only the listed bills, each with a calendar block', async () => {
     await seedReproc()
     const { env2, sent } = queueEnv()
@@ -615,6 +633,24 @@ describe('POST /tenants/fetch-bills/:tenantId — fetch bills without tracking t
     env2,
   )
 
+  it.each(['fetch-bills', 'renew-fetch-requests'])('skips old links before %s can stamp or spend quota', async route => {
+    await seedLinked()
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.tenants).values({ tenantId: 'ri', name: 'Team', stateCoverage: '["RI"]', coverageStartYear: 2027 })
+    await db.insert(schema.sessions).values({
+      sessionId: 1, state: 'RI', stateId: 44, yearStart: 2025, yearEnd: 2026, sessionName: 'Test', sessionTitle: 'Test',
+    })
+    const { env2, sent } = ingestorEnv()
+    const res = await app.fetch(new Request('http://central/api/tenants/' + route + '/ri', {
+      method: 'POST', headers: AUTH, body: JSON.stringify({ billIds: [601, 602] }),
+    }), env2)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject(route === 'fetch-bills' ? { queued: 0 } : { renewed: 0, fetched: 0 })
+    expect(sent).toEqual([])
+    expect((await db.select().from(schema.billTenants)).every(r => r.fetchRequestedAt === null)).toBe(true)
+    expect((await db.select().from(schema.bills)).every(r => r.textsRequestedAt === null)).toBe(true)
+  })
+
   it('queues the ingestor for each bill the tenant is linked to, with no AI forced', async () => {
     await seedLinked()
     const { env2, sent } = ingestorEnv()
@@ -1075,6 +1111,15 @@ describe('state_coverage maintenance (register merges, seed-session adds state)'
       return JSON.parse(row!.sc)
     }
 
+    it('preserves an operator-set year across first registration and later changes', async () => {
+      const db = drizzle(env.DB, { schema })
+      await db.insert(schema.tenants).values({ tenantId: 'early', name: 'Early', stateCoverage: '[]', coverageStartYear: 2027 })
+      await register('early', ['RI'])
+      await register('early', ['NJ'])
+      expect(await stored('early')).toEqual(['RI', 'NJ'])
+      expect((await db.select().from(schema.tenants).get())?.coverageStartYear).toBe(2027)
+    })
+
     it('keeps the known state codes and drops everything else, logging the count', async () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const flood = Array.from({ length: 120 }, (_, i) => `ZZ${i}`)
@@ -1174,6 +1219,13 @@ describe('seed-session and state ownership', () => {
     method: 'POST', headers: AUTH,
   }), TEST_ENV)
   const links = async () => (await drizzle(env.DB, { schema }).select().from(schema.billTenants).all()).map(l => l.billId)
+
+  it('rejects an older seed even when queueing is disabled', async () => {
+    await seedDc()
+    await env.DB.prepare("UPDATE tenants SET coverage_start_year = 2027 WHERE tenant_id = 'dc'").run()
+    expect((await seed(1000000026)).status).toBe(409)
+    expect(await links()).toEqual([])
+  })
 
   it('refuses a session whose provider doesn\'t own its state, and links nothing', async () => {
     await seedDc()

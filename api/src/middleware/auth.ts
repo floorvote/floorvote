@@ -28,21 +28,14 @@ export type AuthVariables = {
   }
 }
 
-// The one route that must work while the terms gate is refusing everything else.
-//
-// Everything else is exempt by construction, which is why this list has a single
-// entry: routes on authRoutes do not mount requireAuth (they cannot, being
-// pre-auth), GET /auth/me and POST /auth/logout read the session cookie
-// themselves, and /terms and /privacy are frontend routes that make no API call
-// at all. accept-terms needs the exemption only because it *does* mount
-// requireAuth, to get c.get('user').
-//
+// Members must be able to read the documents and accept them before continuing.
 // Exact-match, not DEMO_WRITE_ALLOWLIST's regex compilation: that list has
 // `:param` segments and this one does not. What is worth borrowing is its test —
 // termsGate.test.ts compares these entries against the live route table by
 // string equality, so a renamed route fails loudly instead of silently
 // exempting nothing.
 export const TERMS_EXEMPT: ReadonlySet<string> = new Set([
+  'GET /api/auth/legal',
   'POST /api/auth/accept-terms',
 ])
 

@@ -261,7 +261,7 @@ flowchart TD
     Replace --> UpsertChildren["Upsert (preserves r2_key):<br/>bill_texts<br/>bill_supplements<br/>bill_amendments<br/>roll_calls"]
     UpsertChildren --> TextDL[Download new text versions to R2<br/>bills/legiscan-billId/texts/docId.ext]
     TextDL --> Stamp[Stamp bills.texts_fetched_at<br/>derives text_status]
-    Stamp --> Notify[notifyTenants<br/>for each covering tenant]
+    Stamp --> Notify[notifyTenants<br/>for eligible links and manual picks]
     Notify --> End[ack message]
 
     classDef apicall fill:#fef3c7,stroke:#f59e0b

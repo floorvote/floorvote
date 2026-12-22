@@ -321,7 +321,7 @@ describe('a cutover\'s first pass reads a moved bill\'s relationships with the p
     await runSnapshotSync(govinfo, next.env as any, db(), { force: true })
     // GovInfo full-ingests every changed bill it has ingested (#836), so the bill is queued either way, but as
     // ingestAll's (naming GovInfo), not as a tracked bill's companion (`{ billId }` alone), and with no stub.
-    expect(bodies(next.own).filter(b => b.billId === HB837)).toEqual([{ billId: HB837, queuedBy: 'govinfo' }])
+    expect(bodies(next.own).filter(b => b.billId === HB837)).toEqual([{ billId: HB837, queuedBy: 'govinfo', forChangeHash: expect.any(String) }])
     expect(stubbed(next)).not.toContain(HB837)
   })
 
@@ -337,7 +337,7 @@ describe('a cutover\'s first pass reads a moved bill\'s relationships with the p
     const next = makeRun()
     await runSnapshotSync(govinfo, next.env as any, db(), { force: true })
     // Queued as the tracked bill's companion, ahead of ingestAll's bills.
-    expect(bodies(next.own).filter(b => b.billId === HB837)).toEqual([{ billId: HB837 }])
+    expect(bodies(next.own).filter(b => b.billId === HB837)).toEqual([{ billId: HB837, forChangeHash: expect.any(String) }])
   })
 
   it('still recognizes a companion whose ingest has rewritten its labels but waits for a calendar before leaving carried_from', async () => {

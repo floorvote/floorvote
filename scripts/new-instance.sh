@@ -732,7 +732,7 @@ EMAIL_FROM_BULK = "${EMAIL_FROM_BULK:-}"
 ALERT_EMAILS = "${ALERT_EMAILS:-}"
 OPERATOR_NAME = "${OPERATOR_NAME:-}"
 # Terms-acceptance gate: unset means off. Set it to the date of the last
-# material change to docs/legal/ only when hosting under your own documents,
+# material change after publishing both documents to instance D1,
 # and never on a demo tenant. See api/wrangler.example.toml.
 # LEGAL_TERMS_UPDATED = ""
 OPERATOR_URL = "${OPERATOR_URL:-}"
@@ -955,18 +955,22 @@ if step seed "Seed active session(s) for whole-session monitoring"; then
         --command "$1" \
         2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(' '.join(str(r['id']) for r in d[0]['results']))" 2>/dev/null || echo ""
     }
+    # Respect the instance's lower bound even in an off year. The seed
+    # endpoint checks it again for explicit requests and concurrent changes.
+    SQL_SLUG="${SLUG//\'/\'\'}"
+    SEED_COVERAGE="s.year_end >= COALESCE((SELECT coverage_start_year FROM tenants WHERE tenant_id='${SQL_SLUG}'), 0)"
     for st in "${STATES_ARR[@]}"; do
-      SIDS=$(d1_session_ids "SELECT s.session_id AS id FROM sessions s WHERE s.state='${st}' AND s.sync_enabled=1 AND (s.sine_die=0 OR s.year_end >= CAST(strftime('%Y','now') AS INTEGER)) AND EXISTS (SELECT 1 FROM bills b WHERE b.session_id=s.session_id)")
+      SIDS=$(d1_session_ids "SELECT s.session_id AS id FROM sessions s WHERE s.state='${st}' AND s.sync_enabled=1 AND ${SEED_COVERAGE} AND (s.sine_die=0 OR s.year_end >= CAST(strftime('%Y','now') AS INTEGER)) AND EXISTS (SELECT 1 FROM bills b WHERE b.session_id=s.session_id)")
       if [[ -z "$SIDS" ]]; then
         # Off-year fallback: every session of the most recent year that has bills.
         # Matching on year_end (not a single max session_id) keeps a regular session
         # and its special sessions together, which is what the current-session branch
         # above also returns.
-        SIDS=$(d1_session_ids "SELECT s.session_id AS id FROM sessions s WHERE s.state='${st}' AND s.sync_enabled=1 AND EXISTS (SELECT 1 FROM bills b WHERE b.session_id=s.session_id) AND s.year_end = (SELECT MAX(s2.year_end) FROM sessions s2 WHERE s2.state=s.state AND s2.sync_enabled=1 AND EXISTS (SELECT 1 FROM bills b2 WHERE b2.session_id=s2.session_id))")
+        SIDS=$(d1_session_ids "SELECT s.session_id AS id FROM sessions s WHERE s.state='${st}' AND s.sync_enabled=1 AND ${SEED_COVERAGE} AND EXISTS (SELECT 1 FROM bills b WHERE b.session_id=s.session_id) AND s.year_end = (SELECT MAX(s2.year_end) FROM sessions s2 WHERE s2.state=s.state AND s2.sync_enabled=1 AND EXISTS (SELECT 1 FROM bills b2 WHERE b2.session_id=s2.session_id))")
         [[ -n "$SIDS" ]] && log_warn "${st} has no session in progress — seeding the most recent session(s) with bills instead (biennial or off-year legislature)"
       fi
       if [[ -z "$SIDS" ]]; then
-        log_warn "central has no bills yet for ${st} — tenant will fill on the next full pass (or pass --seed-dir to bulk-load)"
+        log_warn "central has no eligible sessions with bills for ${st} — tenant will fill on the next full pass (or pass --seed-dir to bulk-load)"
         continue
       fi
       seed_ok=1

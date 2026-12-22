@@ -442,3 +442,28 @@ describe('detectChanges', () => {
     expect(statusChanges).toHaveLength(0)
   })
 })
+
+describe('detectChanges: action_added from the stored history count', () => {
+  type Entry = CentralMeasure['history'][number]
+  const entry = (date: string, action: string, chamber = 'H'): Entry => ({ date, action, chamber, chamber_id: 1, importance: 2 })
+  const actionsAdded = (stored: number, history: Entry[]) =>
+    detectChanges({ ...baseSnapshot, latestHistoryCount: stored }, baseBill({ history }), legiscan).filter(c => c.changeType === 'action_added')
+
+  it('reports the same text on a new date', () => {
+    const before = [entry('2026-01-10', 'Prefiled'), entry('2026-01-30', 'Read second time')]
+    expect(actionsAdded(2, [...before, entry('2026-02-02', 'Read second time')]))
+      .toEqual([expect.objectContaining({ newValue: 'Read second time', detail: '2026-02-02' })])
+  })
+
+  it('reports the same date and text in the other chamber', () => {
+    const before = [entry('2026-03-01', 'Conference report agreed to', 'S')]
+    expect(actionsAdded(1, [...before, entry('2026-03-01', 'Conference report agreed to', 'H')]))
+      .toEqual([expect.objectContaining({ newValue: 'Conference report agreed to', chamber: 'H' })])
+  })
+
+  it('reports nothing for the same history, or an empty one', () => {
+    const before = [entry('2026-01-10', 'Prefiled'), entry('2026-01-30', 'Read second time')]
+    expect(actionsAdded(2, before)).toEqual([])
+    expect(actionsAdded(1, [])).toEqual([])
+  })
+})
