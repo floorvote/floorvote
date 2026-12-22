@@ -129,7 +129,7 @@ SUPERADMIN_JWT_PUBLIC_KEY = "{...ES256 public JWK JSON...}"
 # fixes, and every move re-prompts your entire membership.
 #
 # Publish both documents to this instance's D1 before arming the gate.
-# See the Legal documents section of setup/operating.
+# See https://floorvote.org/docs/setup/legal for publication options.
 #
 # Never arm a DEMO_MODE tenant -- demo visitors share one account, so there is no
 # one to bind and nothing to record.

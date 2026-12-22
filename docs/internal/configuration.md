@@ -23,7 +23,7 @@ Set in `[env.<tenant>.vars]` in `api/wrangler.toml`:
 | Var | Purpose |
 |---|---|
 | `APP_URL` | Base URL for magic links and email links |
-| `LEGAL_TERMS_UPDATED` | Material change date (YYYY-MM-DD). Unset or empty disables acceptance. Keep the original date when migrating to D1. See [Legal documents](../content/setup/operating.md#legal-documents). |
+| `LEGAL_TERMS_UPDATED` | Material change date (YYYY-MM-DD). Unset or empty disables acceptance. Keep the original date when migrating to D1. See [Legal documents](../content/setup/legal.md). |
 | `TENANT_ID` | Unique identifier for this org |
 | `CENTRAL_API_URL` | URL of the central worker |
 | `STATE` | Two-letter state abbreviation (empty for multi-state) |

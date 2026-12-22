@@ -18,6 +18,30 @@ cd central && npm run migrate:local
 cd central && npm run migrate:remote
 ```
 
+## Migrating bundled legal documents
+
+Tenant migration 0137 adds runtime storage. Use these steps for instances that bundled either document in the web build, even if acceptance was disabled. An instance with members but no legal documents or acceptance requirement needs no import. For regular publication, see [Legal documents](../content/setup/legal.md).
+
+Work from `api/`. Check the account, environment, database and files for **one instance at a time**. Back up the database and keep the exact documents from the deployed build. Leave the existing `LEGAL_TERMS_UPDATED` unchanged, including an empty or unset value. Using today's date would prompt members again.
+
+1. Check pending migrations and apply them through migration 0137 before switching Workers. Review other pending migrations for any separate rollout requirements.
+2. Publish the two files in order, Terms first. The example uses the old file locations. The command reads the chosen environment's date and D1 binding from `wrangler.toml`. It prints hashes and visibility flags after checking the saved publication.
+3. Compare the hashes with the approved files after converting CRLF and CR line endings to LF. Run the deployment check, then deploy. Automated deployments need the same initial publication. The deploy script stops before changing an armed instance if the pair for its date is missing.
+
+```sh
+npx wrangler d1 migrations list DB --env example --remote
+npx wrangler d1 migrations apply DB --env example --remote
+node legal.mjs publish example --remote "members=../docs/legal/TERMS OF USE.md" "members=../docs/legal/PRIVACY POLICY.md"
+node legal.mjs check example --remote
+npm run deploy:tenant -- example
+```
+
+Use `--local` instead of `--remote` for local migration and publication tests. Skip the deployment step locally. A plain path defaults to members only. To retain signed-out access to either document, use `public=path.md` for that file on **every** publication. With acceptance disabled, use `off` in either position to omit that document. If a checkout still contains legacy files, explicitly publish `off off` for an instance that should use neither.
+
+Verify both URLs signed out and signed in. Check that a member who already accepted continues straight into the app and that someone who still needs to accept can open both links. A tab left open across the upgrade may need a reload. Previously distributed JavaScript can still contain old text. Switching to members-only delivery cannot recall copies.
+
+The migration leaves the two hashes on historical acceptance rows null. New acceptances record the SHA-256 hashes of the normalized text. A rollback to a pre-migration Worker can expose the bundled documents again.
+
 ## Table names
 
 The tenant login table is `user_sessions` (renamed from `sessions` by migration 0130, #1211), so a bare `sessions` can only mean central's legislative sessions.

@@ -33,7 +33,7 @@ if (action === 'check') {
     throw new Error(`Verify D1 access and the instance files. From api/ run:
 npx wrangler d1 migrations apply ${db.database_name} --env ${env} ${target}
 node legal.mjs publish ${env} ${target} "members=../docs/legal/TERMS OF USE.md" "members=../docs/legal/PRIVACY POLICY.md"
-See setup/operating, Legal documents for visibility options.`)
+See docs/internal/database.md for the import steps and https://floorvote.org/docs/setup/legal for visibility options.`)
   }
 } else {
   const [terms, privacy] = files.map(documentFromFile)
