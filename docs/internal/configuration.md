@@ -32,7 +32,7 @@ Set in `[env.<tenant>.vars]` in `api/wrangler.toml`:
 | `CF_AIG_GATEWAY` | AI Gateway slug (required for AI Gateway) |
 | `TURNSTILE_SITE_KEY` | Public Turnstile sitekey (optional; unset → no widget) |
 | `SUPERADMIN_JWT_PUBLIC_KEY` | ES256 public JWK for verifying central's operator sign-in tokens (optional; without it the instance offers no operator sign-in) |
-| `DISCUSSION_FEATURES` | `"off"` (or `"false"`, `"0"`, `"no"`, in any case, quoted or not) turns team discussion off: comments, their reactions, attachments, and emails, and member votes are hidden and refused, and the engagement counts sent to central leave them out. Turning it off deletes nothing, so removing it brings them back (the ways stored discussion is deleted still apply: see "Turning off team discussion" in `docs/content/setup/optional.md`). Private notes stay on. A demo ignores it (`api/src/discussion/setting.ts`, optional) |
+| `DISCUSSION_FEATURES` | `"off"` (or `"false"`, `"0"`, `"no"`, in any case, quoted or not) turns team discussion off: comments, their reactions, attachments, and emails, and member votes are hidden and refused, and the engagement counts sent to central leave them out. Turning it off deletes nothing, so removing it brings them back (the ways stored discussion is deleted still apply: see "Turning off team discussion" in `docs/content/setup/optional.md`). Private notes stay on. `deploy.sh` stops on any other value except `"on"`, `"true"`, `"1"`, and `"yes"` (which, like an empty string or no line, leave discussion on), through `api/discussion-setting.mjs`, so a typo can't fail open. A demo ignores it (`api/src/discussion/setting.ts`, optional) |
 
 ## Central secrets (the `legiscan` env)
 

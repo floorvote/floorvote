@@ -24,7 +24,7 @@ Some teams don't want member comments and votes stored in the cloud. To turn the
 DISCUSSION_FEATURES = "off"
 ```
 
-`"false"`, `"0"`, and `"no"` work too, in any capitalization. Any other value, or no line at all, leaves them on.
+`"false"`, `"0"`, and `"no"` work too, in any capitalization. No line at all leaves them on. A value FloorVote doesn't recognize (say `"disabled"`) stops the deploy with a message, rather than quietly leaving discussion on, so a typo can't undo the setting. An empty value counts as no line.
 
 Members then see no comments, reactions, attachments, or member votes, FloorVote saves no new ones and sends no reply or mention emails, and the daily engagement counts your central service collects leave them out. Private notes stay on: in the app only their author sees them, though an admin's data export includes them, as it always has.
 

@@ -58,6 +58,10 @@ if [ -n "$CONFIGURED_ACCOUNT" ]; then
   fi
 fi
 
+# Refuse a DISCUSSION_FEATURES value the runtime would read as "on" by mistake (say "disabled"), so an
+# operator who turns discussion off for privacy doesn't fail open without a sign.
+node discussion-setting.mjs check "$ENV"
+
 # Require an explicit import before replacing a build with bundled documents.
 node legal.mjs check "$ENV" --remote
 
