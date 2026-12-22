@@ -13,9 +13,11 @@ import { fileURLToPath } from 'node:url'
 //   - not name them in SQL text: the four names only a table has (member_votes, comment_reactions,
 //     comment_attachments, bill_mutes) anywhere, and comments and notifications after FROM, JOIN, INTO, UPDATE,
 //     TABLE, or a comma in a FROM list, quoted, parenthesized, or schema-qualified; nor pass any of the six to
-//     `sql.raw` or `sql.identifier`;
+//     `sql.raw` or `sql.identifier`. In a `sql` template or a prepare()/exec()/raw() argument that check ignores
+//     case. In any other string the keyword must be UPPERCASE, so copy like "Removed from comments" passes;
 //   - use the module's few reads that ignore the setting (UNCHECKED_EXPORTS, which keep stored discussion from being
 //     dropped) only in the files listed for them.
+// A new discussion table must be added by hand to DISCUSSION_TABLES, SQL_TABLES, and the SQL patterns below.
 // src/db/ defines the tables and is exempt. Checked by scripts/check-discussion-boundary.mjs, which
 // `npm run lint` runs.
 
@@ -33,7 +35,7 @@ const SQL_TABLES = new Set(['comments', 'comment_reactions', 'comment_attachment
 /** Names only a discussion table has, so any mention of one in a string is SQL naming it. */
 const SQL_UNAMBIGUOUS = /\b(comment_reactions|comment_attachments|member_votes|bill_mutes)\b/i
 /** The two names that are also ordinary words, caught where SQL puts a table: after a keyword or a FROM list's comma. */
-const SQL_NAMING = /(?:\b(?:FROM|JOIN|INTO|UPDATE|TABLE)|\bFROM\b[^;()]*?,)\s*(?:\(\s*)*(?:[\w]+\.)?["`[]?(comments|notifications)\b/i
+const SQL_NAMING = /(?:\b(?:FROM|JOIN|INTO|UPDATE|TABLE)|\bFROM\b[^;()]*?,)\s*(?:\(\s*)*(?:[\w]+\.)?["`[]?(comments|notifications)\b/gi
 
 /**
  * The module's exports that read stored discussion whatever the setting says. They show none of it: they keep a bill
@@ -101,8 +103,23 @@ export const discussionBoundary = {
       }
     }
 
+    // Whether a string or template element is SQL by where it sits: a `sql` tagged template (`sql`...``, `sql.raw`...``),
+    // or the first argument of prepare(), exec(), or raw(). Elsewhere a keyword has to be uppercase to count.
+    function inSqlContext(node) {
+      const lit = node.type === 'TemplateElement' ? node.parent : node
+      if (lit.type !== 'Literal' && lit.type !== 'TemplateLiteral') return false
+      const parent = lit.parent
+      if (parent?.type === 'TaggedTemplateExpression' && parent.quasi === lit) {
+        let tag = parent.tag
+        while (tag.type === 'MemberExpression') tag = tag.object
+        return tag.type === 'Identifier' && tag.name === 'sql'
+      }
+      return parent?.type === 'CallExpression' && parent.arguments[0] === lit
+        && parent.callee.type === 'MemberExpression' && ['prepare', 'exec', 'raw'].includes(propName(parent.callee))
+    }
     function checkText(node, text) {
-      const m = SQL_UNAMBIGUOUS.exec(text) ?? SQL_NAMING.exec(text)
+      const m = SQL_UNAMBIGUOUS.exec(text)
+        ?? [...text.matchAll(SQL_NAMING)].find(hit => inSqlContext(node) || /^[A-Z]+\b/.test(hit[0]))
       if (m) context.report({ node, message: `SQL here names the discussion table '${m[1]}': read or write it through src/discussion/index.ts.` })
     }
     const isSchemaNamespace = node => node?.type === 'Identifier' && schemaNamespaces.has(node.name)
