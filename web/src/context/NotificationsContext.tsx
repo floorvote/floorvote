@@ -109,7 +109,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
   // Every notification is about a comment, so none are asked for once the config says comments are off (#1172).
   // useDiscussionOn reads a config that hasn't arrived yet as on, so one GET /notifications can go out before
-  // /config does: the server answers it with an empty 200 while discussion is off, and the effect below clears the state once the config arrives.
+  // /config does: the server answers it with an empty 200 while discussion is off, and the effect below clears the
+  // state once the config arrives.
   const discussionOn = useDiscussionOn()
   useEffect(() => {
     if (!discussionOn) {

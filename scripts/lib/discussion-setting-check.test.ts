@@ -95,8 +95,17 @@ describe('discussion setting deploy check', () => {
     expect(check(null, 'DISCUSSION_FEATURES = "off"')).toMatchObject({ ok: true, out: '' })
   })
 
-  it('agrees with the runtime: every value it calls off turns discussion off, and no other does', () => {
-    for (const v of ['off', 'OFF', 'false', '0', 'no']) expect(discussionOn({ DISCUSSION_FEATURES: v })).toBe(false)
-    for (const v of ['on', 'true', '1', 'yes']) expect(discussionOn({ DISCUSSION_FEATURES: v })).toBe(true)
+  // Each value goes through the script itself, so its lists can't drift from setting.ts: a value the deploy calls
+  // off must be off at runtime, and one it lets through in silence must be on.
+  it.each(['off', 'OFF', 'false', '0', 'no', 'on', 'true', '1', 'yes'])('agrees with the runtime on "%s"', v => {
+    const r = check(`DISCUSSION_FEATURES = "${v}"`)
+    expect(r.ok).toBe(true)
+    const saysOff = /team discussion is off/i.test(r.out)
+    expect(discussionOn({ DISCUSSION_FEATURES: v })).toBe(!saysOff)
+  })
+
+  it.each(['disabled', 'of', 'none', 'nope', 'n', 'f', 'disable', 'null'])('stops on "%s", which the runtime would read as on', v => {
+    expect(discussionOn({ DISCUSSION_FEATURES: v })).toBe(true)
+    expect(check(`DISCUSSION_FEATURES = "${v}"`).ok).toBe(false)
   })
 })

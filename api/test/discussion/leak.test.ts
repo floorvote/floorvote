@@ -185,7 +185,7 @@ describe('with team discussion off, nothing of it leaks', () => {
 
   it('reads it everywhere while discussion is on, so the reads below are real', async () => {
     const { bodies } = await readAll(env)
-        const seen = [...bodies].filter(([, body]) => JSON.stringify(body).toLowerCase().includes(MARK)).map(([k]) => k)
+    const seen = [...bodies].filter(([, body]) => JSON.stringify(body).toLowerCase().includes(MARK)).map(([k]) => k)
     expect(seen).toEqual(expect.arrayContaining([
       `member GET /api/bills/${billId}`,
       `member GET /api/attachments/${attachmentId}`,
