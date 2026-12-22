@@ -1060,13 +1060,13 @@ export interface CentralMeasure {
    */
   extras?: Readonly<Record<string, string | null>>
   /**
-   * Set by a provider whose data for the bill changed form, not substance,
-   * on this one ingest: a new source that rewrites or fills in the history,
-   * say (LIS's first merge of a bill's events). Core then writes the bill as
-   * usual and sends it to instances, but reports no changes (no change log,
-   * no `changes`, no calendar changes), as for a quiet first full ingest.
-   * A real change that lands in the same ingest isn't reported either, so a
-   * provider asks for it once per bill.
+   * Set by a provider whose history for the bill may be reworded or filled
+   * in, not just added to (LIS, whenever it merges a bill's events). Core
+   * then drops this ingest's `action_added`, and only that, when the
+   * incoming history's newest date is not later than the stored history's
+   * newest. Every other change reports as usual, so the flag may be set on
+   * every ingest: it costs only an action dated the same day as the stored
+   * newest line.
    */
   quietReingest?: boolean
 }

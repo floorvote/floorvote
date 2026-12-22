@@ -608,28 +608,28 @@ describe('chambers in the merge', () => {
   })
 })
 
-describe('the first ingest that merges a bill\'s events', () => {
-  it('asks core to report no changes, once: the bill gained its history\'s full form, not an action', async () => {
+describe('the flag that asks core to report no reworded history line (quietReingest)', () => {
+  it('is set on every ingest that merges events, the first and the next, so a retry asks as the attempt did', async () => {
     const measure = await stored('20271', files2027(), 'SB350')
     expect((await ingest(measure)).bill.quietReingest).toBe(true)
-    expect((await ingest(measure)).bill.quietReingest).toBeUndefined()
+    expect((await ingest(measure)).bill.quietReingest).toBe(true)
   })
 
-  it('is not asked for without a key, or when the events fail', async () => {
+  it('is set when a failed call falls back to the kept events', async () => {
+    const measure = await stored('20271', files2027(), 'SB350')
+    await ingest(measure)
+    eventsAnswer = () => reply('boom', { status: 500 })
+    expect((await ingest(measure)).bill.quietReingest).toBe(true)
+  })
+
+  it('is not set without a key, or when no events are merged', async () => {
     const measure = await stored('20271', files2027(), 'SB350')
     expect((await ingest(measure, null)).bill.quietReingest).toBeUndefined()
     eventsAnswer = () => reply('boom', { status: 500 })
     expect((await ingest(measure)).bill.quietReingest).toBeUndefined()
   })
 
-  it('is not asked for when a failed call falls back to the kept events', async () => {
-    const measure = await stored('20271', files2027(), 'SB350')
-    await ingest(measure)
-    eventsAnswer = () => reply('boom', { status: 500 })
-    expect((await ingest(measure)).bill.quietReingest).toBeUndefined()
-  })
-
-  it('is asked for after an earlier ingest only looked the LegislationID up', async () => {
+  it('is set after an earlier ingest only looked the LegislationID up', async () => {
     textRows = []
     const measure = await stored('20271', files2027(), 'SB350', 'test-api-key')
     eventsAnswer = () => reply('boom', { status: 500 })

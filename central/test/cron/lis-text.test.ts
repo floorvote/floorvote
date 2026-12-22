@@ -328,12 +328,13 @@ describe('Virginia bill history from the event API (#1318)', () => {
       expect(actions).toContain('House subcommittee offered')
       expect(actions.at(-1)).toBe('Continued to 2027 in Rules (Voice Vote)')
       expect(await actionsAdded('HB9')).toEqual(before)
-      expect(await hb9Changes(run)).toEqual([])
+      // Only the texts the key brings are reported: they are new to instances.
+      expect((await hb9Changes(run)).map((c: any) => c.changeType)).toEqual(['text_added'])
       // The bill was still sent, so instances store the new history.
       expect(await hb9Messages(run)).not.toEqual([])
     })
 
-    it('reports a real new action on the next ingest', async () => {
+    it('reports a real new action on the next ingest, which asks for quiet too', async () => {
       await claim(unkeyed)
       await unkeyed.syncAndIngest()
       await keyed.syncAndIngest()
@@ -341,6 +342,71 @@ describe('Virginia bill history from the event API (#1318)', () => {
       events = { 9: [...events[9], event('2026-11-17', 'H', 'Left in Rules')] }
       served.bills = { ...served.bills!, text: served.bills!.text.replace('"Continued to next session in Rules (Voice Vote)","2/6/2026"', '"Left in Rules","11/17/2026"') }
       touchFiles()
+      const { run } = await keyed.syncAndIngest()
+      expect(await actionsAdded('HB9')).toEqual([...before, ['2026-11-17', 'Left in Rules']])
+      expect((await hb9Changes(run)).map((c: any) => [c.changeType, c.newValue])).toContainEqual(['action_added', 'Left in Rules'])
+    })
+
+    /** HB9 gains "Left in Rules" on 11/17/2026, a later day than its newest line, in its files and its events. */
+    const leftInRules = () => {
+      events = { 9: [...(events[9] ?? []), event('2026-11-17', 'H', 'Left in Rules')] }
+      served.bills = { ...served.bills!, text: served.bills!.text.replace('"Continued to next session in Rules (Voice Vote)","2/6/2026"', '"Left in Rules","11/17/2026"') }
+      touchFiles()
+    }
+
+    it('is as quiet on a retry after the first merge failed partway', async () => {
+      await claim(unkeyed)
+      await unkeyed.syncAndIngest()
+      const before = await actionsAdded('HB9')
+      // The first merge fails while it rewrites HB9's history, after the provider kept the events.
+      const id = await keyed.billIdOf('HB9', '20261')
+      await env.DB.exec(`CREATE TRIGGER fail_hb9_history BEFORE INSERT ON bill_history WHEN NEW.bill_id = ${id} BEGIN SELECT RAISE(ABORT, 'test failure'); END`)
+      const first = await keyed.syncAndIngest(undefined, { allowRetries: true })
+      const failed = first.messages.filter(m => m.retry.mock.calls.length > 0).map(m => m.body)
+      expect(failed.map((b: any) => b.billId)).toContain(id)
+      await env.DB.exec('DROP TRIGGER fail_hb9_history')
+      // The queue's retry of the same message.
+      const retry = keyed.makeRun()
+      const messages = await keyed.consume(failed, retry)
+      for (const m of messages) expect(m.retry).not.toHaveBeenCalled()
+      expect((await billJson(keyed, 'HB9')).actions.at(-1).description).toBe('Continued to 2027 in Rules (Voice Vote)')
+      expect(await actionsAdded('HB9')).toEqual(before)
+      expect((await hb9Changes(retry)).map((c: any) => c.changeType)).not.toContain('action_added')
+    })
+
+    it('reports a real action dated later than the stored history, though it lands in the first merge', async () => {
+      await claim(unkeyed)
+      await unkeyed.syncAndIngest()
+      const before = await actionsAdded('HB9')
+      leftInRules()
+      const { run } = await keyed.syncAndIngest()
+      expect(await actionsAdded('HB9')).toEqual([...before, ['2026-11-17', 'Left in Rules']])
+      expect((await hb9Changes(run)).map((c: any) => [c.changeType, c.newValue])).toContainEqual(['action_added', 'Left in Rules'])
+    })
+
+    it('reports every other change in the first merge: a status change and a new text', async () => {
+      await claim(unkeyed)
+      await unkeyed.syncAndIngest()
+      // With the key, HB9 also gains a text, and its files mark it approved, with no new action line.
+      textList = [...textList, { ...row('HB9', 111, 5, 'HB9H1'), LegislationID: 9 }]
+      served.bills = { ...served.bills!, text: served.bills!.text.replace('"N","N","N","N","N","Y","N","N","HB9"', '"N","N","N","N","N","Y","Y","N","HB9"') }
+      touchFiles()
+      const { run } = await keyed.syncAndIngest()
+      const types = (await hb9Changes(run)).map((c: any) => c.changeType)
+      expect(types).toContain('status_change')
+      expect(types).toContain('text_added')
+      expect(types).not.toContain('action_added')
+    })
+
+    it('reports a later action on a bill whose first event call failed', async () => {
+      await claim(unkeyed)
+      await unkeyed.syncAndIngest()
+      const kept = events
+      events = {}
+      await keyed.syncAndIngest()
+      events = kept
+      const before = await actionsAdded('HB9')
+      leftInRules()
       const { run } = await keyed.syncAndIngest()
       expect(await actionsAdded('HB9')).toEqual([...before, ['2026-11-17', 'Left in Rules']])
       expect((await hb9Changes(run)).map((c: any) => [c.changeType, c.newValue])).toContainEqual(['action_added', 'Left in Rules'])

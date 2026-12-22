@@ -291,8 +291,9 @@ export async function ingestMeasure(
   // as a new bill's is, so nothing is reported as a change.
   const quietFirst = !!opts.firstFullIngest && !!existingBillRow
     && existingBillRow.textsFetchedAt === null && existingBillRow.detailHash === null
-  // A re-ingest the provider asked to be quiet (CentralMeasure.quietReingest):
-  // its data changed form, so, as on a quiet first ingest, nothing is reported.
+  // A re-ingest whose history the provider says may be reworded or filled in
+  // (CentralMeasure.quietReingest): below, its action_added is dropped unless
+  // its newest line is dated later than the stored history's newest.
   const quietReingest = !!measure.quietReingest && !!existingBillRow
 
   // A cutover moved the bill to another provider while this ingest ran: the
@@ -345,7 +346,7 @@ export async function ingestMeasure(
   if (existingBillRow && !carriedFrom) {
     // Read before-snapshot from child tables
     const [historyRows, textRows, supplementRows, amendmentRows, voteRows, sponsorRows, priorCalRows, priorSasts, priorSubjects] = await Promise.all([
-      db.select({ seq: billHistory.seq }).from(billHistory).where(eq(billHistory.billId, bill.bill_id)).all(),
+      db.select({ seq: billHistory.seq, date: billHistory.date }).from(billHistory).where(eq(billHistory.billId, bill.bill_id)).all(),
       db.select({ docId: billTexts.docId, textHash: billTexts.textHash, r2Key: billTexts.r2Key, fetchError: billTexts.fetchError }).from(billTexts).where(eq(billTexts.billId, bill.bill_id)).all(),
       db.select({ supplementId: billSupplements.supplementId }).from(billSupplements).where(eq(billSupplements.billId, bill.bill_id)).all(),
       db.select({ amendmentId: billAmendments.amendmentId }).from(billAmendments).where(eq(billAmendments.billId, bill.bill_id)).all(),
@@ -390,6 +391,14 @@ export async function ingestMeasure(
     }
 
     detectedChanges = detectChanges(snapshot, bill, provider)
+    if (quietReingest) {
+      // A line the provider only reworded or filled in is dated no later than the stored newest.
+      // The stored history is what the last finished ingest wrote, so a retry decides as its attempt did.
+      const newest = (dates: (string | null | undefined)[]) => dates.reduce<string>((m, d) => d && d > m ? d : m, '')
+      if (newest((bill.history ?? []).map(h => h.date)) <= newest(historyRows.map(h => h.date))) {
+        detectedChanges = detectedChanges.filter(c => c.changeType !== 'action_added')
+      }
+    }
     // A document whose provider hash changed under the same doc id is no change a
     // member reads, so it has no record. But instances compare it with their
     // claim sources' pins (#603) and fetch a bill only when `updated_at` moved,
@@ -437,7 +446,7 @@ export async function ingestMeasure(
     }
     companionChanges = detectCompanionChanges(priorSasts, bill, provider)
   }
-  if (quietFirst || quietReingest) {
+  if (quietFirst) {
     detectedChanges = []
     companionChanges = []
   }
@@ -457,7 +466,7 @@ export async function ingestMeasure(
     calendarPlan = null
   } else {
     calendarPlan = planCalendarPull(provider, bill.bill_id, priorCalendar, bill.calendar, bill.change_hash, now)
-    if (existingBillRow && !quietFirst && !quietReingest) calendarChanges = calendarPlan.changes
+    if (existingBillRow && !quietFirst) calendarChanges = calendarPlan.changes
   }
   // --- End change detection ---
 
@@ -547,18 +556,18 @@ export async function ingestMeasure(
   }
   await logCalendarChanges(db, bill.bill_id, calendarChanges, now)
 
-  // Replace child rows
-  await db.delete(billHistory).where(eq(billHistory.billId, bill.bill_id))
-  for (let i = 0; i < (bill.history ?? []).length; i++) {
-    const h = bill.history[i]
-    await db.insert(billHistory).values({
+  // Replace child rows. The history in one batch (a transaction), so an ingest that fails while
+  // writing it leaves the stored history whole, and its retry compares against that (detectChanges).
+  await db.batch([
+    db.delete(billHistory).where(eq(billHistory.billId, bill.bill_id)),
+    ...(bill.history ?? []).map((h, i) => db.insert(billHistory).values({
       id: crypto.randomUUID(), billId: bill.bill_id,
       date: h.date, action: h.action,
       chamber: h.chamber || null, chamberId: h.chamber_id,
       importance: h.importance, seq: i,
       videoUrl: httpUrl(h.video_url),
-    })
-  }
+    })),
+  ])
 
   await db.delete(billSponsors).where(eq(billSponsors.billId, bill.bill_id))
   for (const s of bill.sponsors ?? []) {

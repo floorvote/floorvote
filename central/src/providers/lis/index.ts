@@ -246,16 +246,16 @@ async function withEvents(rec: LisRecord, code: string, nativeKey: string, apiKe
     const slim = events.map(slimEvent)
     const entry: EventCache = { ...(rec.legislationId === undefined ? { id: legislationId } : {}), events: slim }
     if (JSON.stringify(entry) !== JSON.stringify(kept)) await keep(entry)
-    // The first merge of the bill's events is quiet (CentralMeasure.quietReingest): the lines the
-    // events add or reword are the bill's history in full, not new actions. Once events are kept, it isn't.
-    return { rec: lisWithEvents(rec, code, slim), quiet: !kept?.events }
+    // Every merge asks core not to report a reworded or filled-in line as a new action
+    // (CentralMeasure.quietReingest). Core decides from the stored history, so a retry asks as its attempt did.
+    return { rec: lisWithEvents(rec, code, slim), quiet: true }
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err)
     // A lookup that worked before the event call failed is kept, so the next ingest needn't repeat it.
     if (lookedUpId !== undefined) await keep({ ...kept, id: lookedUpId })
     if (kept?.events) {
       console.warn(`[lis] ${nativeKey}: the event call failed, so the history merges the cached events (${why})`)
-      return { rec: lisWithEvents(rec, code, kept.events), quiet: false }
+      return { rec: lisWithEvents(rec, code, kept.events), quiet: true }
     }
     console.warn(`[lis] ${nativeKey}: no event history, so the history is the files' (${why})`)
     return { rec, quiet: false }
