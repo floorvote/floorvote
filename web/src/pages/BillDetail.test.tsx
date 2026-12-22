@@ -1777,5 +1777,7 @@ describe('BillDetail title fold', () => {
     dims.scrollHeight = 600; dims.clientHeight = 140
     const heading = await renderTitle(LONG)
     expect(heading.style.margin).toBe('0px')
+    // h1 → clip box → wrapper
+    expect(heading.parentElement?.parentElement?.style.margin).toBe('0px 0px 4px')
   })
 })

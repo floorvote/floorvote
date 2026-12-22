@@ -247,9 +247,10 @@ export function largestFittingPrefix(len: number, fits: (n: number) => boolean):
 // Number of lines the collapsed abstract shows, and the line-height it is laid
 // out at. The line-height must be explicit: the measurement below turns it into
 // a pixel budget, and a computed `normal` gives no number to multiply.
-const ABSTRACT_MAX_LINES = 2
-// About 450 characters at full width: past it on fewer than 1 bill in 250.
+// About 450 characters at full width. Measured on the largest instance (December 2026):
+// about 0.35% of titles run longer.
 const TITLE_FOLD_LINES = 5
+const ABSTRACT_MAX_LINES = 2
 const ABSTRACT_LINE_HEIGHT = 1.45
 
 // The bill's italic abstract. Collapsed it shows two lines, with the shared fold
