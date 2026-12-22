@@ -109,6 +109,10 @@ describe('the codes each provider writes', () => {
     expect(codes('mtleg')).toEqual(Array.from({ length: 17 }, (_, i) => 801 + i))
   })
 
+  it('covers every code the Michigan mapping writes, in the 900s', () => {
+    expect(codes('mileg')).toEqual(Array.from({ length: 15 }, (_, i) => 901 + i))
+  })
+
   it('covers the eleven statuses the GovInfo derivation writes, in the 400s', () => {
     expect(codes('govinfo')).toEqual([401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411])
     const statuses = getProvider('govinfo').vocabulary.statuses
@@ -262,6 +266,10 @@ describe('where each provider\'s extras go on the bill page', () => {
 
   it('declares Montana\'s chapter number as meta and its draft number in the panel', () => {
     expect(placements('mtleg')).toEqual({ meta: ['chapter'], detail: [], flag: [], panel: ['draft'] })
+  })
+
+  it('declares Michigan\'s act number and effective date as meta', () => {
+    expect(placements('mileg')).toEqual({ meta: ['act', 'effective'], detail: [], flag: [], panel: [] })
   })
 
   it('declares GovInfo\'s public law number and policy area as meta, and its CRS summary in the panel', () => {

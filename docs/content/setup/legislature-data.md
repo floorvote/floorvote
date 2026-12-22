@@ -19,6 +19,7 @@ This table lists every provider FloorVote has. It doesn't say which one your dep
 | California Legislative Information | [`leginfo`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/leginfo) | California (CA) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | DC Council | [`lims`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lims) | District of Columbia (DC) | [`LIMS_API_KEY`](https://lims.dccouncil.gov/api/help/index.html) | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Maryland General Assembly | [`mga`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mga) | Maryland (MD) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
+| Michigan Legislature | [`mileg`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mileg) | Michigan (MI) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Montana Legislature | [`mtleg`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mtleg) | Montana (MT) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Pennsylvania General Assembly | [`palegis`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/palegis) | Pennsylvania (PA) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Virginia General Assembly | [`lis`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lis) | Virginia (VA) | Optional: [`LIS_API_KEY`](https://lis.virginia.gov/developers) adds bill text and current bill history (non-commercial use only) | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
@@ -49,7 +50,7 @@ curl -X POST "$CENTRAL/api/admin/state-providers/VA" \
 The state syncs from its new provider at the next pass. The dashboard's States page shows it as "Claimed". If instances already track bills from the state, central refuses and names them.
 
 > [!TIP]
-> **Bind the provider's ingest queue first** (`MGA_INGESTOR_QUEUE`, `LIS_INGESTOR_QUEUE`, `LIMS_INGESTOR_QUEUE`, `PALEGIS_INGESTOR_QUEUE`, `LEGINFO_INGESTOR_QUEUE`, `ALISON_INGESTOR_QUEUE`, `MTLEG_INGESTOR_QUEUE`, or `GOVINFO_INGESTOR_QUEUE`). Create the queue (`wrangler queues create central-govinfo-ingestor`, for example), uncomment its producer and consumer in `central/wrangler.toml` as in `wrangler.example.toml`, and deploy central. Without it the provider still works, but its bills share a queue with every other state's and arrive more slowly.
+> **Bind the provider's ingest queue first** (`MGA_INGESTOR_QUEUE`, `LIS_INGESTOR_QUEUE`, `LIMS_INGESTOR_QUEUE`, `PALEGIS_INGESTOR_QUEUE`, `LEGINFO_INGESTOR_QUEUE`, `ALISON_INGESTOR_QUEUE`, `MTLEG_INGESTOR_QUEUE`, `MILEG_INGESTOR_QUEUE`, or `GOVINFO_INGESTOR_QUEUE`). Create the queue (`wrangler queues create central-govinfo-ingestor`, for example), uncomment its producer and consumer in `central/wrangler.toml` as in `wrangler.example.toml`, and deploy central. Without it the provider still works, but its bills share a queue with every other state's and arrive more slowly.
 
 ## Congress
 
@@ -76,6 +77,15 @@ Bills, votes, hearings, analyses, and bill text come from the Legislature's [bul
 - **Member votes are included,** for committees and both floors. A member the Legislature lists without a vote shows as Not Voting.
 - **Keywords match a bill's subject,** such as "Personal Income Tax Law: young child tax credit." The Legislative Counsel's longer digest is only in the bill's text.
 - **House and Senate resolutions get their titles over the first few syncs,** since each one's has to be read from its text. Until then one is called "House Resolution 12".
+
+## Michigan
+
+Bills, resolutions, histories, roll call counts, analyses, and bill text come from the [Legislature's website](https://legislature.mi.gov), which allows programs to collect them at one request a second and needs no key.
+
+- **It's slow to start.** The Legislature keeps one file per bill, and a two-year session has about 4,500. Reading them all takes FloorVote about twelve hourly syncs, and Michigan's bills appear once it has. Their text and analyses fill in over the next day. After that, FloorVote reads only the files that change, every hour.
+- **A state instances already track needs a head start.** Before a cutover, run its dry run once an hour until it lists matched bills. Each run reads some of the files, and the cutover is refused until every one has been read.
+- **Roll calls have counts only.** The Legislature publishes who voted which way in its journals, which are PDFs, so a bill shows how many voted yes and no without names.
+- **No hearings or party labels.** FloorVote doesn't read Michigan's committee calendar yet, and the files don't give a legislator's party.
 
 ## Montana
 

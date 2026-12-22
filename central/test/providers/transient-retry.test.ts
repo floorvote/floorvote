@@ -18,6 +18,7 @@ import { getPaSession } from '../../src/providers/palegis/client'
 import { newestDaily } from '../../src/providers/leginfo/client'
 import { getAlSessions } from '../../src/providers/alison/client'
 import { getMtSessions } from '../../src/providers/mtleg/client'
+import { listMiStatusFiles } from '../../src/providers/mileg/client'
 import { getLisFile } from '../../src/providers/lis/client'
 
 beforeEach(() => { seen.length = 0 })
@@ -31,6 +32,7 @@ describe('a provider snapshot read', () => {
     ['California', () => newestDaily().catch(() => null)],
     ['Alabama', () => getAlSessions().catch(() => null)],
     ['Montana', () => getMtSessions().catch(() => null)],
+    ['Michigan', () => listMiStatusFiles('2025-2026', 'House').catch(() => null)],
   ])('%s retries a transient failure once', async (_name, read) => {
     await read()
     expect(seen.length).toBeGreaterThan(0)

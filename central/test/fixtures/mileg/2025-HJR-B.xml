@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Bill xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <fromfile>C:\mileg\mileg-files\drop\2025-mbs-09-19-11-42-54-544986322.json</fromfile>
+  <version>As Introduced</version>
+  <APN>M2|Legislature|16|-1|333127|306741|41933|H00423'25 *_HJRB_INTR_1|3rd reading in the 1st house| |FileFormat|Introduced</APN>
+  <identifier>B</identifier>
+  <year>2025</year>
+  <prefix>HJR</prefix>
+  <type>bill</type>
+  <objectname>2025-HJR-B</objectname>
+  <requestnumber>H00423'25</requestnumber>
+  <session>2025-2026</session>
+  <initials>STM</initials>
+  <digesttitle>Elections: registration; verification of an elector's United States citizenship; require, and modify voter identification requirements.</digesttitle>
+  <amends> Amends secs. 1 &amp;amp; 4, art. II of the state constitution.</amends>
+  <created>1/28/2025 3:07:09 PM</created>
+  <chamber>house</chamber>
+  <introduced_by>Rep. Bryan Posthumus</introduced_by>
+  <introduced_date>1/29/2025 12:00:00 AM</introduced_date>
+  <lsb_request_id>333127</lsb_request_id>
+  <lsb_document_id>306741</lsb_document_id>
+  <lsb_attorney_id>613</lsb_attorney_id>
+  <lsb_requestor_id>3825</lsb_requestor_id>
+  <document_name>H00423'25 *_HJRB_INTR_1</document_name>
+  <sponsors>
+    <Sponsor>
+      <sequence>1</sequence>
+      <sponsorid>H090A</sponsorid>
+      <name>Posthumus, Rep. Bryan </name>
+    </Sponsor>
+    <Sponsor>
+      <sequence>2</sequence>
+      <sponsorid>H078A</sponsorid>
+      <name>Johnsen, Rep. Gina </name>
+    </Sponsor>
+    <Sponsor>
+      <sequence>3</sequence>
+      <sponsorid>H105A</sponsorid>
+      <name>Borton, Rep. Ken </name>
+    </Sponsor>
+  </sponsors>
+  <publicact>
+    <payear>-1</payear>
+    <panumber />
+    <effective />
+  </publicact>
+  <tiebars />
+  <categories>
+    <Category>
+      <maincategory>Elections</maincategory>
+      <subcategory>registration</subcategory>
+    </Category>
+    <Category>
+      <maincategory>Elections</maincategory>
+      <subcategory>voters</subcategory>
+    </Category>
+    <Category>
+      <maincategory>Elections</maincategory>
+      <subcategory>voting procedures</subcategory>
+    </Category>
+    <Category>
+      <maincategory>Elections</maincategory>
+      <subcategory>election officials</subcategory>
+    </Category>
+    <Category>
+      <maincategory>Elections</maincategory>
+      <subcategory>qualified voter file</subcategory>
+    </Category>
+    <Category>
+      <maincategory>State agencies (existing)</maincategory>
+      <subcategory>state</subcategory>
+    </Category>
+    <Category>
+      <maincategory>Constitutional amendments</maincategory>
+      <subcategory>state</subcategory>
+    </Category>
+  </categories>
+  <historyitems>
+    <HistoryItem>
+      <statuscode>M5</statuscode>
+      <sequence>1</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>78</page>
+        <number>9</number>
+        <date>2025-01-29 14:22:49</date>
+      </journal>
+      <historydate>2025-01-29 14:22:49</historydate>
+      <historyaction>introduced by Representative Rep. Bryan Posthumus</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>M21</statuscode>
+      <sequence>2</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>78</page>
+        <number>9</number>
+        <date>2025-01-29 14:22:49</date>
+      </journal>
+      <historydate>2025-01-29 14:22:49</historydate>
+      <historyaction>read a first time</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>M29</statuscode>
+      <sequence>3</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>78</page>
+        <number>9</number>
+        <date>2025-01-29 14:22:50</date>
+      </journal>
+      <historydate>2025-01-29 14:22:50</historydate>
+      <historyaction>referred to Committee on Election Integrity</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>M40</statuscode>
+      <sequence>4</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>81</page>
+        <number>10</number>
+        <date>2025-01-30 14:34:07</date>
+      </journal>
+      <historydate>2025-01-30 14:34:07</historydate>
+      <historyaction>joint resolution electronically reproduced 01/29/2025</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>N21</statuscode>
+      <sequence>5</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>209</page>
+        <number>25</number>
+        <date>2025-03-11 13:23:00</date>
+      </journal>
+      <historydate>2025-03-11 13:23:00</historydate>
+      <historyaction>reported with recommendation without amendment</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>N69</statuscode>
+      <sequence>6</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>209</page>
+        <number>25</number>
+        <date>2025-03-11 13:23:04</date>
+      </journal>
+      <historydate>2025-03-11 13:23:04</historydate>
+      <historyaction>referred to second reading</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>O19</statuscode>
+      <sequence>7</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>438</page>
+        <number>41</number>
+        <date>2025-04-30 17:34:02</date>
+      </journal>
+      <historydate>2025-04-30 17:34:02</historydate>
+      <historyaction>read a second time</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>O33</statuscode>
+      <sequence>8</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>438</page>
+        <number>41</number>
+        <date>2025-04-30 17:34:06</date>
+      </journal>
+      <historydate>2025-04-30 17:34:06</historydate>
+      <historyaction>substitute (H-1) adopted</historyaction>
+      <cvfilename>M2|Legislature|16|1|333127|311156|51263|H00423'25 (H-1)|Chamber Ready|Bill|CHAMBER_PDF1|VersionName</cvfilename>
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>O61</statuscode>
+      <sequence>9</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>438</page>
+        <number>41</number>
+        <date>2025-04-30 17:34:20</date>
+      </journal>
+      <historydate>2025-04-30 17:34:20</historydate>
+      <historyaction>placed on third reading</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>P5</statuscode>
+      <sequence>10</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>455</page>
+        <number>42</number>
+        <date>2025-05-01 13:45:34</date>
+      </journal>
+      <historydate>2025-05-01 13:45:34</historydate>
+      <historyaction>read a third time</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>P61</statuscode>
+      <sequence>11</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>455</page>
+        <number>42</number>
+        <date>2025-05-01 14:09:51</date>
+      </journal>
+      <historydate>2025-05-01 14:09:51</historydate>
+      <historyaction>not adopted Roll Call #79 Yeas 58 Nays 48 Excused 0 Not Voting 4</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>R54</statuscode>
+      <sequence>12</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>455</page>
+        <number>42</number>
+        <date>2025-05-01 15:16:54</date>
+      </journal>
+      <historydate>2025-05-01 15:16:54</historydate>
+      <historyaction>vote on adoption reconsidered</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>U47</statuscode>
+      <sequence>13</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>455</page>
+        <number>42</number>
+        <date>2025-05-01 14:10:39</date>
+      </journal>
+      <historydate>2025-05-01 14:10:39</historydate>
+      <historyaction>postponed for the day</historyaction>
+      <cvfilename />
+    </HistoryItem>
+  </historyitems>
+</Bill>

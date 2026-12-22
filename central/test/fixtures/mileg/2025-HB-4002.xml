@@ -1,0 +1,550 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Bill xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <fromfile>C:\mileg\mileg-files\drop\2025-mbs-09-18-09-31-13-659757226.json</fromfile>
+  <version>Enrolled</version>
+  <APN>M2|Legislature|16|-1|334247|308060|42626|H00951'25 (S-3)_HB4002_E2|Public Act| |FileFormat|Enrolled</APN>
+  <identifier>4002</identifier>
+  <year>2025</year>
+  <prefix>HB</prefix>
+  <type>bill</type>
+  <objectname>2025-HB-4002</objectname>
+  <requestnumber>H00951'25</requestnumber>
+  <session>2025-2026</session>
+  <initials>GSS</initials>
+  <digesttitle>Labor: benefits; requirements for an employer to provide earned sick time, modify.</digesttitle>
+  <amends>Amends title and secs. 2, 3, 4, 5, 6, 7, 8 &amp; 12 of 2018 PA 338 (MCL 408.962 et seq.) &amp; adds sec. 3a. </amends>
+  <created>1/8/2025 12:45:47 PM</created>
+  <chamber>house</chamber>
+  <introduced_by>Rep. Jay DeBoyer</introduced_by>
+  <introduced_date>1/8/2025 12:00:00 AM</introduced_date>
+  <lsb_request_id>334247</lsb_request_id>
+  <lsb_document_id>308060</lsb_document_id>
+  <lsb_attorney_id>18751</lsb_attorney_id>
+  <lsb_requestor_id>3799</lsb_requestor_id>
+  <document_name>H00951'25 (S-3)_HB4002_E2</document_name>
+  <sponsors>
+    <Sponsor>
+      <sequence>1</sequence>
+      <sponsorid>H063A</sponsorid>
+      <name>DeBoyer, Rep. Jay </name>
+    </Sponsor>
+    <Sponsor>
+      <sequence>2</sequence>
+      <sponsorid>H104A</sponsorid>
+      <name>Roth, Rep. John R. </name>
+    </Sponsor>
+    <Sponsor>
+      <sequence>3</sequence>
+      <sponsorid>H060A</sponsorid>
+      <name>Aragona, Rep. Joseph A.</name>
+    </Sponsor>
+  </sponsors>
+  <publicact>
+    <payear>2025</payear>
+    <panumber>2</panumber>
+    <effective>02/21/2025</effective>
+  </publicact>
+  <tiebars />
+  <categories>
+    <Category>
+      <maincategory>Labor</maincategory>
+      <subcategory>benefits</subcategory>
+    </Category>
+  </categories>
+  <historyitems>
+    <HistoryItem>
+      <statuscode>M5</statuscode>
+      <sequence>1</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>31</page>
+        <number>2</number>
+        <date>2025-01-09 00:00:00</date>
+      </journal>
+      <historydate>2025-01-09 00:00:00</historydate>
+      <historyaction>introduced by Representative Rep. Jay DeBoyer</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>M21</statuscode>
+      <sequence>2</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>31</page>
+        <number>2</number>
+        <date>2025-01-09 00:00:00</date>
+      </journal>
+      <historydate>2025-01-09 00:00:00</historydate>
+      <historyaction>read a first time</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>M29</statuscode>
+      <sequence>3</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>31</page>
+        <number>2</number>
+        <date>2025-01-09 00:00:00</date>
+      </journal>
+      <historydate>2025-01-09 00:00:00</historydate>
+      <historyaction>referred to Committee on Select Committee on Protecting Michigan Employees and Small Businesses</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>M38</statuscode>
+      <sequence>4</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>34</page>
+        <number>3</number>
+        <date>2025-01-14 00:00:00</date>
+      </journal>
+      <historydate>2025-01-14 00:00:00</historydate>
+      <historyaction>bill electronically reproduced 01/09/2025</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>N29</statuscode>
+      <sequence>5</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>43</page>
+        <number>5</number>
+        <date>2025-01-16 00:00:00</date>
+      </journal>
+      <historydate>2025-01-16 00:00:00</historydate>
+      <historyaction>reported with recommendation with substitute (H-1)</historyaction>
+      <cvfilename>M2|Legislature|16|1|334247|306690|41745|H00951'25 (H-1)|Chamber Ready|Bill|CHAMBER_PDF1|VersionName</cvfilename>
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>N69</statuscode>
+      <sequence>6</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>43</page>
+        <number>5</number>
+        <date>2025-01-16 17:02:08</date>
+      </journal>
+      <historydate>2025-01-16 17:02:08</historydate>
+      <historyaction>referred to second reading</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>O19</statuscode>
+      <sequence>7</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>54</page>
+        <number>7</number>
+        <date>2025-01-23 18:08:11</date>
+      </journal>
+      <historydate>2025-01-23 18:08:11</historydate>
+      <historyaction>read a second time</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>O33</statuscode>
+      <sequence>8</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>54</page>
+        <number>7</number>
+        <date>2025-01-23 18:08:24</date>
+      </journal>
+      <historydate>2025-01-23 18:08:24</historydate>
+      <historyaction>substitute (H-1) adopted</historyaction>
+      <cvfilename>M2|Legislature|16|1|334247|306690|41745|H00951'25 (H-1)|Chamber Ready|Bill|CHAMBER_PDF1|VersionName</cvfilename>
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>O61</statuscode>
+      <sequence>9</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>54</page>
+        <number>7</number>
+        <date>2025-01-23 18:23:21</date>
+      </journal>
+      <historydate>2025-01-23 18:23:21</historydate>
+      <historyaction>placed on third reading</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>O75</statuscode>
+      <sequence>10</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>60</page>
+        <number>7</number>
+        <date>2025-01-23 19:03:00</date>
+      </journal>
+      <historydate>2025-01-23 19:03:00</historydate>
+      <historyaction>placed on immediate passage</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>P5</statuscode>
+      <sequence>11</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>60</page>
+        <number>7</number>
+        <date>2025-01-23 19:03:02</date>
+      </journal>
+      <historydate>2025-01-23 19:03:02</historydate>
+      <historyaction>read a third time</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>P35</statuscode>
+      <sequence>12</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>60</page>
+        <number>7</number>
+        <date>2025-01-23 19:05:54</date>
+      </journal>
+      <historydate>2025-01-23 19:05:54</historydate>
+      <historyaction>passed; given immediate effect Roll Call #5 Yeas 67 Nays 38 Excused 0 Not Voting 5</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>P75</statuscode>
+      <sequence>13</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>60</page>
+        <number>7</number>
+        <date>2025-01-23 19:25:15</date>
+      </journal>
+      <historydate>2025-01-23 19:25:15</historydate>
+      <historyaction>transmitted</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>A19</statuscode>
+      <sequence>15</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>85</page>
+        <number>10</number>
+        <date>2025-02-04 00:00:00</date>
+      </journal>
+      <historydate>2025-02-04 00:00:00</historydate>
+      <historyaction>PASSED BY HOUSE WITH IMMEDIATE EFFECT</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>A22</statuscode>
+      <sequence>16</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>85</page>
+        <number>10</number>
+        <date>2025-02-04 00:00:00</date>
+      </journal>
+      <historydate>2025-02-04 00:00:00</historydate>
+      <historyaction>REFERRED TO COMMITTEE ON REGULATORY AFFAIRS</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>J39</statuscode>
+      <sequence>17</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>134</page>
+        <number>16</number>
+        <date>2025-02-20 00:00:00</date>
+      </journal>
+      <historydate>2025-02-20 00:00:00</historydate>
+      <historyaction>DISCHARGE COMMITTEE APPROVED</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>D19</statuscode>
+      <sequence>18</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>134</page>
+        <number>16</number>
+        <date>2025-02-20 00:00:00</date>
+      </journal>
+      <historydate>2025-02-20 00:00:00</historydate>
+      <historyaction>PLACED ON ORDER OF GENERAL ORDERS</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>J95</statuscode>
+      <sequence>19</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>134</page>
+        <number>16</number>
+        <date>2025-02-20 00:00:00</date>
+      </journal>
+      <historydate>2025-02-20 00:00:00</historydate>
+      <historyaction>RULES SUSPENDED FOR IMMEDIATE CONSIDERATION</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>C10</statuscode>
+      <sequence>20</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>135</page>
+        <number>16</number>
+        <date>2025-02-20 00:00:00</date>
+      </journal>
+      <historydate>2025-02-20 00:00:00</historydate>
+      <historyaction>REPORTED BY COMMITTEE OF THE WHOLE FAVORABLY WITH SUBSTITUTE (S-3) AND AMENDMENT(S)</historyaction>
+      <cvfilename>M2|Legislature|16|1|334247|308060|42607|H00951'25 (S-3)|Chamber Ready|Bill|CHAMBER_PDF1|VersionName</cvfilename>
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>D7</statuscode>
+      <sequence>21</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>135</page>
+        <number>16</number>
+        <date>2025-02-20 00:00:00</date>
+      </journal>
+      <historydate>2025-02-20 00:00:00</historydate>
+      <historyaction>SUBSTITUTE (S-3) AS AMENDED CONCURRED IN</historyaction>
+      <cvfilename>M2|Legislature|16|1|334247|308060|42607|H00951'25 (S-3)|Chamber Ready|Bill|CHAMBER_PDF1|VersionName</cvfilename>
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>D31</statuscode>
+      <sequence>22</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>135</page>
+        <number>16</number>
+        <date>2025-02-20 00:00:00</date>
+      </journal>
+      <historydate>2025-02-20 00:00:00</historydate>
+      <historyaction>PLACED ON ORDER OF THIRD READING WITH SUBSTITUTE (S-3) AS AMENDED</historyaction>
+      <cvfilename>M2|Legislature|16|1|334247|308060|42607|H00951'25 (S-3)|Chamber Ready|Bill|CHAMBER_PDF1|VersionName</cvfilename>
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>J93</statuscode>
+      <sequence>23</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>135</page>
+        <number>16</number>
+        <date>2025-02-20 00:00:00</date>
+      </journal>
+      <historydate>2025-02-20 00:00:00</historydate>
+      <historyaction>RULES SUSPENDED</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>J57</statuscode>
+      <sequence>24</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>135</page>
+        <number>16</number>
+        <date>2025-02-20 00:00:00</date>
+      </journal>
+      <historydate>2025-02-20 00:00:00</historydate>
+      <historyaction>PLACED ON IMMEDIATE PASSAGE</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>J5</statuscode>
+      <sequence>25</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>136</page>
+        <number>16</number>
+        <date>2025-02-20 00:00:00</date>
+      </journal>
+      <historydate>2025-02-20 00:00:00</historydate>
+      <historyaction>AMENDMENT(S) DEFEATED</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>E7</statuscode>
+      <sequence>26</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>136</page>
+        <number>16</number>
+        <date>2025-02-20 00:00:00</date>
+      </journal>
+      <historydate>2025-02-20 00:00:00</historydate>
+      <historyaction>PASSED; GIVEN IMMEDIATE EFFECT ROLL CALL # 10 YEAS 26 NAYS 10 EXCUSED 1 NOT VOTING 0</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>E34</statuscode>
+      <sequence>27</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>137</page>
+        <number>16</number>
+        <date>2025-02-20 00:00:00</date>
+      </journal>
+      <historydate>2025-02-20 00:00:00</historydate>
+      <historyaction>TITLE AMENDED</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>E40</statuscode>
+      <sequence>28</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>137</page>
+        <number>16</number>
+        <date>2025-02-20 00:00:00</date>
+      </journal>
+      <historydate>2025-02-20 00:00:00</historydate>
+      <historyaction>RETURNED TO HOUSE</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>T33</statuscode>
+      <sequence>29</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>141</page>
+        <number>19</number>
+        <date>2025-02-20 15:24:17</date>
+      </journal>
+      <historydate>2025-02-20 15:24:17</historydate>
+      <historyaction>returned from Senate with substitute (S-3) with immediate effect and title amendment</historyaction>
+      <cvfilename>M2|Legislature|16|1|334247|308060|42607|H00951'25 (S-3)|Chamber Ready|Bill|CHAMBER_PDF1|VersionName</cvfilename>
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>U23</statuscode>
+      <sequence>30</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>141</page>
+        <number>19</number>
+        <date>2025-02-20 23:29:14</date>
+      </journal>
+      <historydate>2025-02-20 23:29:14</historydate>
+      <historyaction>laid over one day under the rules</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>U59</statuscode>
+      <sequence>31</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>141</page>
+        <number>19</number>
+        <date>2025-02-20 23:15:20</date>
+      </journal>
+      <historydate>2025-02-20 23:15:20</historydate>
+      <historyaction>rule suspended</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>Q23</statuscode>
+      <sequence>32</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>141</page>
+        <number>19</number>
+        <date>2025-02-20 23:16:53</date>
+      </journal>
+      <historydate>2025-02-20 23:16:53</historydate>
+      <historyaction>Senate substitute (S-3) concurred in</historyaction>
+      <cvfilename>M2|Legislature|16|1|334247|308060|42607|H00951'25 (S-3)|Chamber Ready|Bill|CHAMBER_PDF1|VersionName</cvfilename>
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>Q99</statuscode>
+      <sequence>33</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>141</page>
+        <number>19</number>
+        <date>2025-02-20 23:17:12</date>
+      </journal>
+      <historydate>2025-02-20 23:17:12</historydate>
+      <historyaction>roll call Roll Call #12 Yeas 81 Nays 29 Excused 0 Not Voting 0</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>Q72</statuscode>
+      <sequence>34</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>141</page>
+        <number>19</number>
+        <date>2025-02-20 23:17:21</date>
+      </journal>
+      <historydate>2025-02-20 23:17:21</historydate>
+      <historyaction>title amendment agreed to</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>Q78</statuscode>
+      <sequence>35</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>141</page>
+        <number>19</number>
+        <date>2025-02-20 23:17:24</date>
+      </journal>
+      <historydate>2025-02-20 23:17:24</historydate>
+      <historyaction>bill ordered enrolled</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>S10</statuscode>
+      <sequence>36</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>146</page>
+        <number>20</number>
+        <date>2025-02-25 01:34:10</date>
+      </journal>
+      <historydate>2025-02-25 01:34:10</historydate>
+      <historyaction>presented to the Governor 02/21/2025 01:30 AM</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>S15</statuscode>
+      <sequence>37</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>149</page>
+        <number>20</number>
+        <date>2025-02-25 13:34:06</date>
+      </journal>
+      <historydate>2025-02-25 13:34:06</historydate>
+      <historyaction>approved by the Governor 02/21/2025 11:40 AM</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>S65</statuscode>
+      <sequence>38</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>149</page>
+        <number>20</number>
+        <date>2025-02-25 13:35:40</date>
+      </journal>
+      <historydate>2025-02-25 13:35:40</historydate>
+      <historyaction>filed with Secretary of State 02/21/2025 01:10 PM</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>S30</statuscode>
+      <sequence>39</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>149</page>
+        <number>20</number>
+        <date>2025-02-25 13:35:00</date>
+      </journal>
+      <historydate>2025-02-25 13:35:00</historydate>
+      <historyaction>assigned PA 2'25 with immediate effect</historyaction>
+      <cvfilename />
+    </HistoryItem>
+  </historyitems>
+</Bill>

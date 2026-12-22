@@ -34,6 +34,9 @@
 # mga: Maryland General Assembly (Maryland)
 /central/src/providers/mga/                  @anotherpanacea-eng @wtadler
 /central/test/providers/mga/                 @anotherpanacea-eng @wtadler
+# mileg: Michigan Legislature (Michigan)
+/central/src/providers/mileg/                @anotherpanacea-eng @wtadler
+/central/test/providers/mileg/               @anotherpanacea-eng @wtadler
 # mtleg: Montana Legislature (Montana)
 /central/src/providers/mtleg/                @anotherpanacea-eng @wtadler
 /central/test/providers/mtleg/               @anotherpanacea-eng @wtadler

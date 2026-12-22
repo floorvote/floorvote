@@ -124,6 +124,19 @@ max_concurrency = 1
 # max_batch_timeout = 30
 # max_concurrency = 1
 
+# Optional: a separate ingestor queue for Michigan bills. The Legislature allows
+# one request a second and a session has about 4,500 bills and resolutions, so on
+# the shared INGESTOR_QUEUE a Michigan cutover would hold up the default provider's for most
+# of a day. Keep max_concurrency at 1. Bind it before claiming Michigan.
+# [[env.legiscan.queues.producers]]
+# binding = "MILEG_INGESTOR_QUEUE"
+# queue = "central-mileg-ingestor"
+# [[env.legiscan.queues.consumers]]
+# queue = "central-mileg-ingestor"
+# max_batch_size = 5
+# max_batch_timeout = 30
+# max_concurrency = 1
+
 # Optional: a separate ingestor queue for Virginia (LIS) bills, so a Virginia
 # cutover's thousands of bills never hold up LegiScan's. Without it they share
 # INGESTOR_QUEUE. The LIS client paces itself at two requests a second per
@@ -204,7 +217,7 @@ EMAIL_PROVIDER = "cloudflare"
 # CF_FLOORVOTE_ZONE_ID = "REPLACE_WITH_ZONE_ID"      # zone ID (not account ID) — only for Login Activity delivery-status lookups
 # Opt-in providers. A state syncs from LegiScan unless an admin claim gives it
 # to another provider: POST /api/admin/state-providers/<STATE> with
-# {"provider": "lims"}, "mga", "lis", "govinfo", "palegis", "leginfo", "alison", or "mtleg" (docs/internal/sync-pipeline.md).
+# {"provider": "lims"}, "mga", "lis", "govinfo", "palegis", "leginfo", "alison", "mtleg", or "mileg" (docs/internal/sync-pipeline.md).
 # DC Council LIMS (lims.dccouncil.gov) needs the LIMS_API_KEY secret too.
 # See src/providers/lims.
 # LIMS_CATEGORIES = "1,6,13,14,18"   # bills, resolutions, grant budget mods, reprogrammings, oversight hearing notices
@@ -218,6 +231,7 @@ EMAIL_PROVIDER = "cloudflare"
 # California (downloads.leginfo.legislature.ca.gov, src/providers/leginfo) needs no key.
 # Alabama (alaleg.gov/api, src/providers/alison) needs no key.
 # Montana (api-public.legmt.gov, src/providers/mtleg) needs no key.
+# Michigan (legislature.mi.gov, src/providers/mileg) needs no key.
 # Congress (US) from GovInfo Bill Status (www.govinfo.gov, src/providers/govinfo)
 # needs no key for bills and votes. A full read of the 119th Congress takes about
 # 5.5 seconds of CPU in a Worker, so no [limits] cpu_ms is needed for it.

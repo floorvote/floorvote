@@ -12,12 +12,13 @@ import { palegis } from './palegis'
 import { leginfo } from './leginfo'
 import { alison } from './alison'
 import { mtleg } from './mtleg'
+import { mileg } from './mileg'
 import type { Provider } from './types'
 
 export type * from './types'
 
 /** Every provider central knows. A deployment turns on each non-default one by configuration. */
-export const PROVIDERS: readonly Provider[] = [legiscan, lims, mga, lis, govinfo, palegis, leginfo, alison, mtleg]
+export const PROVIDERS: readonly Provider[] = [legiscan, lims, mga, lis, govinfo, palegis, leginfo, alison, mtleg, mileg]
 
 /** The provider central uses wherever nothing names another. */
 export const DEFAULT_PROVIDER_ID = 'legiscan'
