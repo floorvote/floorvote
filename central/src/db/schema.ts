@@ -366,6 +366,7 @@ export const tenants = sqliteTable('tenants', {
   tenantId:      text('tenant_id').primaryKey(),
   name:          text('name').notNull(),
   apiUrl:        text('api_url'),
+  coverageStartYear: integer('coverage_start_year'),
   stateCoverage: text('state_coverage').notNull(),
   active:        integer('active', { mode: 'boolean' }).notNull().default(true),
   registeredAt:  text('registered_at').notNull().default(sql`(datetime('now'))`),

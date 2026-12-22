@@ -72,6 +72,8 @@ Each team's Worker sends bills to Google Gemini for summaries, scores, and tags.
 
    It's also worth setting `ALERT_EMAILS` to your own address, so you hear about failed jobs and email outages.
 
+If the team wants automatic bill coverage to begin in a particular year, [set the first year in central](/setup/operating#choosing-the-first-year-of-bill-coverage) before the next step.
+
 ## Step 3: Run `new-instance.sh`
 
 `scripts/new-instance.sh` creates the team's database, queue, shared dead-letter queue, and optional comment-attachments storage. It then adds the team's section to `api/wrangler.toml`, sets up the database tables, deploys the Worker, sets its secrets, connects it to the central service, creates the first admin account (the founding owner), and runs an end-to-end check.

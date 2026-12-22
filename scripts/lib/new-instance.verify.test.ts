@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
+import { DatabaseSync } from 'node:sqlite'
 import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -168,6 +169,35 @@ describe('new-instance.sh, last step', () => {
     // The commits after the deploy and bind steps moved HEAD past what was deployed, so a
     // verifier that expected HEAD would have failed the health check above.
     expect(sh('git', ['rev-parse', '--short', 'HEAD'], work)).not.toBe(deployedHead)
+  }, 60_000)
+
+  it('respects the first year on both the active session query and the off-year fallback', async () => {
+    const dir = makeWork()
+    extraWorks.push(dir)
+    central.set({ bound: true, build: sh('git', ['rev-parse', '--short', 'HEAD'], dir) })
+    await provision([], undefined, dir)
+    // Fake wrangler returns no rows, so both actual queries ran. Replay them with data.
+    const queries = wranglerLog(dir).split('\n').filter(line => line.includes('SELECT s.session_id AS id'))
+      .map(line => line.split('--command ')[1])
+    expect(queries).toHaveLength(2)
+    const db = new DatabaseSync(':memory:')
+    try {
+      db.exec(`
+        CREATE TABLE sessions(session_id, state, sync_enabled, sine_die, year_end);
+        CREATE TABLE tenants(tenant_id, coverage_start_year);
+        CREATE TABLE bills(session_id);
+        INSERT INTO sessions VALUES (1,'RI',1,1,2000), (2,'RI',1,0,2001), (3,'RI',1,0,2027);
+        INSERT INTO tenants VALUES ('ri',2027);
+        INSERT INTO bills VALUES (1),(2),(3);
+      `)
+      expect(db.prepare(queries[0]).all()).toEqual([{ id: 3 }])
+      db.exec('DELETE FROM bills WHERE session_id = 3')
+      expect(db.prepare(queries[1]).all()).toEqual([])
+      db.exec('UPDATE tenants SET coverage_start_year = NULL')
+      expect(db.prepare(queries[1]).all()).toEqual([{ id: 2 }])
+    } finally {
+      db.close()
+    }
   }, 60_000)
 
   it('exits non-zero on a failed check, naming the step to resume from and never the secret', async () => {

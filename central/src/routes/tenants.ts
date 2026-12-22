@@ -1,3 +1,4 @@
+import { coversSession, deliverableLink } from '../lib/sessionCoverage'
 import { Hono, type Context } from 'hono'
 import { drizzle } from 'drizzle-orm/d1'
 import { groupByIngestQueue, ingestQueueForBill } from '../lib/providerRouting'
@@ -250,7 +251,7 @@ tenantsRoutes.post('/seed-session/:tenantId', async (c) => {
   // its bills. Another provider's session there (such as the LegiScan session
   // a cutover moved DC off) would hand the tenant copies of bills it already
   // holds from the owner, which nothing syncs any more.
-  const sessRow = await db.select({ state: schema.sessions.state, provider: schema.sessions.provider })
+  const sessRow = await db.select({ yearEnd: schema.sessions.yearEnd, state: schema.sessions.state, provider: schema.sessions.provider })
     .from(schema.sessions).where(eq(schema.sessions.sessionId, sessionId)).get()
   if (!sessRow) return c.json({ error: `session ${sessionId} not found` }, 404)
   const owner = await ownerOfState(db, sessRow.state)
@@ -259,6 +260,12 @@ tenantsRoutes.post('/seed-session/:tenantId', async (c) => {
       error: `${sessRow.state} syncs from ${owner}, and session ${sessionId} is ${sessRow.provider}'s. Seed one of ${owner}'s sessions instead.`,
       owner,
     }, 409)
+  }
+
+  const tenantRow = await db.select().from(schema.tenants).where(eq(schema.tenants.tenantId, tenantId)).get()
+  if (!tenantRow) return c.json({ error: 'tenant not found' }, 404)
+  if (!coversSession(tenantRow.coverageStartYear, sessRow)) {
+    return c.json({ error: `session ${sessionId} ends before coverage starts in ${tenantRow.coverageStartYear}` }, 409)
   }
 
   // Load keyword union for this tenant
@@ -400,15 +407,11 @@ tenantsRoutes.post('/seed-session/:tenantId', async (c) => {
 
   // Non-keyword bills → directly to tenant queue (metadata only, AI skipped by tenant).
   // Binding-first, HTTP fallback by queue_id for tenants onboarded without a binding.
-  const tenantRow = await db.select({ queueId: schema.tenants.queueId })
-    .from(schema.tenants)
-    .where(eq(schema.tenants.tenantId, tenantId))
-    .get()
   const nonKeywordBodies = nonKeywordIds.map(billId => ({
     tenantId, billId: toHandle(billId), forceMetadata: true,
   }))
   try {
-    const outcome = await deliverBatchToTenant(c.env, tenantId, tenantRow?.queueId ?? null, nonKeywordBodies)
+    const outcome = await deliverBatchToTenant(c.env, tenantId, tenantRow.queueId, nonKeywordBodies)
     if (outcome === 'dropped' && nonKeywordBodies.length > 0) {
       console.error(`[seed-session] no delivery path for tenant ${tenantId} — ${nonKeywordBodies.length} stub bills dropped`)
     }
@@ -582,6 +585,12 @@ tenantsRoutes.post('/promote-bills/:tenantId', guardCallerTenantParam(), async (
 const FETCH_COOLDOWN_HOURS = 24
 const REQUEST_COOLDOWN_HOURS = 1
 
+async function fetchEligibility(db: Db, tenantId: string) {
+  const row = await db.select({ start: schema.tenants.coverageStartYear }).from(schema.tenants)
+    .where(eq(schema.tenants.tenantId, tenantId)).get()
+  return deliverableLink(row?.start ?? null)
+}
+
 tenantsRoutes.post('/fetch-bills/:tenantId', guardCallerTenantParam(), async (c) => {
   const db = drizzle(c.env.DB, { schema })
   const tenantId = c.req.param('tenantId')
@@ -592,6 +601,7 @@ tenantsRoutes.post('/fetch-bills/:tenantId', guardCallerTenantParam(), async (c)
     return c.json({ error: `too many billIds (max ${REPROCESS_LIMIT})` }, 400)
   }
 
+  const eligible = await fetchEligibility(db, tenantId)
   const hoursAgo = (h: number) => dbTimeAgo(h * 3600_000)
   const fetchedCutoff = hoursAgo(FETCH_COOLDOWN_HOURS)
   const requestedCutoff = hoursAgo(REQUEST_COOLDOWN_HOURS)
@@ -609,7 +619,7 @@ tenantsRoutes.post('/fetch-bills/:tenantId', guardCallerTenantParam(), async (c)
     })
       .from(schema.billTenants)
       .leftJoin(schema.bills, eq(schema.bills.billId, schema.billTenants.billId))
-      .where(and(eq(schema.billTenants.tenantId, tenantId), inArray(schema.billTenants.billId, part)))
+      .where(and(eq(schema.billTenants.tenantId, tenantId), eligible, inArray(schema.billTenants.billId, part)))
       .all()
     if (rows.length > 0) {
       await db.update(schema.billTenants).set({ fetchRequestedAt: now })
@@ -666,11 +676,12 @@ tenantsRoutes.post('/renew-fetch-requests/:tenantId', guardCallerTenantParam(), 
   }
 
   const now = nowDb()
+  const eligible = await fetchEligibility(db, tenantId)
   const linked: number[] = []
   for (let i = 0; i < requested.length; i += 90) {
     const part = requested.slice(i, i + 90)
     const rows = await db.update(schema.billTenants).set({ fetchRequestedAt: now })
-      .where(and(eq(schema.billTenants.tenantId, tenantId), inArray(schema.billTenants.billId, part)))
+      .where(and(eq(schema.billTenants.tenantId, tenantId), eligible, inArray(schema.billTenants.billId, part)))
       .returning({ billId: schema.billTenants.billId })
     linked.push(...rows.map(r => r.billId))
   }
@@ -807,7 +818,7 @@ tenantsRoutes.post('/reprocess/:tenantId', guardCallerTenantParam(), async (c) =
   // seed-session use, so dynamically-onboarded tenants (no static TENANT_QUEUE_<ID>
   // binding, e.g. nj) reprocess instead of silently 400ing.
   const hasBinding = !!getTenantQueue(c.env, tenantId)
-  const tenantRow = await db.select({ queueId: schema.tenants.queueId })
+  const tenantRow = await db.select({ queueId: schema.tenants.queueId, start: schema.tenants.coverageStartYear })
     .from(schema.tenants)
     .where(eq(schema.tenants.tenantId, tenantId))
     .get()
@@ -830,6 +841,7 @@ tenantsRoutes.post('/reprocess/:tenantId', guardCallerTenantParam(), async (c) =
     ? Math.min(Math.floor(body.limit), REPROCESS_LIMIT)
     : REPROCESS_LIMIT
 
+  const eligible = deliverableLink(tenantRow?.start ?? null)
   let rows: { billId: number }[]
   if (targeted) {
     // Only bills actually linked to this tenant — ignore unknown/cross-tenant ids.
@@ -839,14 +851,14 @@ tenantsRoutes.post('/reprocess/:tenantId', guardCallerTenantParam(), async (c) =
     for (let i = 0; i < requested.length; i += 90) {
       const owned = await db.select({ billId: schema.billTenants.billId })
         .from(schema.billTenants)
-        .where(and(eq(schema.billTenants.tenantId, tenantId), inArray(schema.billTenants.billId, requested.slice(i, i + 90))))
+        .where(and(eq(schema.billTenants.tenantId, tenantId), eligible, inArray(schema.billTenants.billId, requested.slice(i, i + 90))))
         .all()
       rows.push(...owned)
     }
   } else {
     rows = await db.select({ billId: schema.billTenants.billId })
       .from(schema.billTenants)
-      .where(eq(schema.billTenants.tenantId, tenantId))
+      .where(and(eq(schema.billTenants.tenantId, tenantId), eligible))
       .orderBy(schema.billTenants.billId)
       .limit(pageLimit)
       .offset(offset)

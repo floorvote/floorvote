@@ -48,6 +48,29 @@ beforeEach(async () => {
 })
 
 describe('runSync → runFullPass', () => {
+  it('uses each instance’s fixed first coverage year against the session end, including wildcard coverage', async () => {
+    const db = drizzle(env.DB, { schema })
+    await db.insert(tenants).values([
+      { tenantId: 'all', name: 'All', stateCoverage: '["DC"]' },
+      { tenantId: 'new', name: 'New', stateCoverage: '["*"]', coverageStartYear: 2027 },
+    ])
+    for (const yearEnd of [2026, 2027, 2029]) {
+      await db.insert(sessions).values({
+        sessionId: yearEnd, state: 'DC', stateId: 51, yearStart: yearEnd - 1, yearEnd,
+        sessionTitle: 'Test', sessionName: 'Test', fullSyncHoursEt: JSON.stringify([getCurrentEtHour()]),
+      })
+    }
+    vi.mocked(legiscan.getMasterListBySession).mockImplementation(async (id) => [{
+      bill_id: Number(id), number: 'B1', change_hash: 'h', title: 'Roads', description: '',
+      status: 1, status_date: '', last_action: '', last_action_date: '', url: '',
+    }])
+    await runSync({ ...env, INGESTOR_QUEUE: { sendBatch: vi.fn() } } as any, db)
+    const links = await db.select().from(billTenants).all()
+    const ids = (tenant: string) => links.filter(l => l.tenantId === tenant).map(l => l.billId).sort()
+    expect(ids('all')).toEqual([2026, 2027, 2029])
+    expect(ids('new')).toEqual([2027, 2029])
+  })
+
   it('writes matchType=keyword for matching tenants, null for non-matching, queues only newly-matched', async () => {
     const db = drizzle(env.DB, { schema })
     const etHour = getCurrentEtHour()
@@ -453,6 +476,21 @@ describe('runSync → runFullPass', () => {
 })
 
 describe('runSync → runRawPass', () => {
+  it('skips both bill lists when no instance covers the year', async () => {
+    const db = drizzle(env.DB, { schema })
+    const hours = JSON.stringify([getCurrentEtHour()])
+    await db.insert(tenants).values({ tenantId: 'new', name: 'New', stateCoverage: '["DC"]', coverageStartYear: 2027 })
+    for (const sessionId of [1, 2]) {
+      await db.insert(sessions).values({
+        sessionId, state: 'DC', stateId: 51, yearStart: 2025, yearEnd: 2026,
+        sessionTitle: 'Test', sessionName: 'Test', fullSyncHoursEt: sessionId === 1 ? hours : '[]', rawSyncHoursEt: hours,
+      })
+    }
+    await runSync(env as any, db)
+    expect(legiscan.getMasterListRaw).not.toHaveBeenCalled()
+    expect(legiscan.getMasterListBySession).not.toHaveBeenCalled()
+  })
+
   it('advances change_hash + queues only matched bills; leaves unmatched stub hash stale', async () => {
     const db = drizzle(env.DB, { schema })
     const etHour = getCurrentEtHour()

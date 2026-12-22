@@ -1,3 +1,4 @@
+import { coversSession } from '../lib/sessionCoverage'
 import { eq, and, or, inArray, notInArray, lt, gt, isNull, isNotNull, asc, sql } from 'drizzle-orm'
 import { sessions, bills, billTenants, tenants, people, providerRecords } from '../db/schema'
 import { decideMode, getCurrentEtHour } from '../lib/sync-schedule'
@@ -94,14 +95,13 @@ async function syncSessions(
   }
 
   const active = await db.select().from(tenants).where(eq(tenants.active, true)).all()
-  const coveringByState = new Map<string, Covering[]>()
+  const coveringByState = new Map<string, typeof active>()
   for (const state of owned) {
     const covering = active
       .filter(t => {
         const cov = storedCoverage(t.stateCoverage)
         return cov.includes('*') || cov.includes(state)
       })
-      .map(t => ({ tenantId: t.tenantId, stateCoverage: t.stateCoverage, queueId: t.queueId ?? null }))
     if (covering.length > 0) coveringByState.set(state, covering)
   }
   if (coveringByState.size === 0) return none
@@ -121,8 +121,8 @@ async function syncSessions(
   // One budget of first full ingests for all the sessions (Provider.ingestAll).
   const firstIngests = await firstIngestBudget(db, provider, env)
   for (const session of toSync) {
-    const covering = coveringByState.get(session.state)
-    if (!covering) continue
+    const covering = coveringByState.get(session.state)?.filter(t => coversSession(t.coverageStartYear, session))
+    if (!covering?.length) continue
     // A snapshot is the only kind of pull, so only the session's full-pass hours run it.
     if (!force && decideMode(session, etHour, provider) !== 'full') continue
     console.log(`[sync-${provider.id}] full pass: ${session.sessionName}`)

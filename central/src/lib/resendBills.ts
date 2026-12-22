@@ -1,3 +1,4 @@
+import { deliverableLink } from './sessionCoverage'
 import { and, inArray, eq } from 'drizzle-orm'
 import { billTenants, tenants } from '../db/schema'
 import { deliverBatchToTenant } from './tenantDelivery'
@@ -27,7 +28,7 @@ export async function resendBills(env: Env, db: Db, billIds: number[]): Promise<
     const rows = await db.select({ billId: billTenants.billId, tenantId: billTenants.tenantId, queueId: tenants.queueId })
       .from(billTenants)
       .innerJoin(tenants, eq(tenants.tenantId, billTenants.tenantId))
-      .where(and(inArray(billTenants.billId, billIds.slice(i, i + 90)), eq(tenants.active, true)))
+      .where(and(inArray(billTenants.billId, billIds.slice(i, i + 90)), eq(tenants.active, true), deliverableLink(tenants.coverageStartYear)))
       .all()
     for (const r of rows) {
       const t = byTenant.get(r.tenantId) ?? { queueId: r.queueId ?? null, billIds: [] }

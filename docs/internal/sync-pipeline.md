@@ -6,6 +6,10 @@ Canonical, code-grounded description of how legislative data flows from a provid
 
 ---
 
+## First year of coverage
+
+Central migration 0057 adds an optional operator-managed `tenants.coverage_start_year`. Registration preserves it. After state matching, both sync paths compare each session’s `year_end` with this inclusive lower bound before pulling its bill list. Discovery stays state-wide. An older seed returns 409. Existing links can outlive a coverage change, so ingestion fan-out, resends and reprocessing check them again with `deliverableLink`. A manual link remains eligible. The setting does not change session metadata, shared maintenance jobs, messages already sent or instance reads. See [operator setup](../content/setup/operating.md#choosing-the-first-year-of-bill-coverage).
+
 ## Pipeline at a glance
 
 ```

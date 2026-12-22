@@ -7,6 +7,28 @@ description: "Day-to-day operation of a running FloorVote deployment: adding sta
 
 Once your central service and at least one team are running, this page covers day-to-day operations: growing your deployment, keeping it up to date, and tuning team instances. For optional add-ons like the superadmin dashboard or GitHub Actions deploys, see [Optional features](/setup/optional).
 
+## Choosing the first year of bill coverage
+
+By default an instance can receive bills from every session central syncs for its states. To start with a particular cycle, set a fixed first year on that instance in central's D1 database. For example, 2027 includes a 2026–27 session and all later sessions. It skips a session ending in 2026 even if that session is still marked active. Central uses the session end year recorded by the provider. A bill filed in 2026 can therefore qualify.
+
+For a new team, after central has migration 0057 and **before deploying the tenant**, run this SQL in central's D1 console with the team's slug and name. The empty state list keeps the row out of state sync until registration supplies the states. Registration preserves the year.
+
+```sql
+INSERT INTO tenants (tenant_id, name, state_coverage, coverage_start_year)
+VALUES ('example', 'Example Team', '[]', 2027);
+```
+
+For an existing instance, use the following SQL. To restore unrestricted coverage, replace 2027 with `NULL`. Verify the row before starting a seed.
+
+```sql
+UPDATE tenants SET coverage_start_year = 2027 WHERE tenant_id = 'example';
+SELECT tenant_id, coverage_start_year FROM tenants WHERE tenant_id = 'example';
+```
+
+The year stays fixed across rollovers. It applies to automatic bill links, deliveries and session seeds. An explicit manual pick can still receive updates when central ingests that bill. Central continues discovering sessions and serving other teams. The Bills page’s session year filter still groups by start year.
+
+Changing the setting leaves existing bills, links and member work intact. Let running syncs and queued deliveries finish before assessing the result. Older bills already delivered stay visible, but automatic links stop receiving updates, including new texts, status changes and votes. Review older tracked bills before raising the year. Make any that still need deliveries manual picks and confirm that central will keep syncing their sessions. A manual pick alone does not schedule a session pull. If you widen coverage, seed any newly eligible sessions you need immediately, since an unchanged snapshot might supply no new records.
+
 ## Adding a new state to an existing tenant
 
 Update `state_coverage` in the tenant's `association_config` (the same `INSERT OR REPLACE` as [Step 4b](/setup/tenants-manual#step-4b-seed-the-state-list-multi-state-teams-only)), and run `force-register` ([Step 8](/setup/tenants-manual#step-8-register-the-tenant-with-central)) so central hears about it now instead of at the tenant's next daily registration. Then load that state's bills into central (see the seeding steps in [Step 12](/setup/tenants-manual#step-12-seed-the-active-session-s)). Central will then notify the tenant of any bills matching its keywords.
