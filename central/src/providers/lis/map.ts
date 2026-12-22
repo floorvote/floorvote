@@ -308,6 +308,8 @@ export class LisAssembler {
         }, COLUMNS.history))
         // Joined, each bill's lines are one new string, which lets the file's text go.
         for (const [rec, list] of lines) rec.history = list.join('\n')
+        // The history file can lag BILLS.CSV, so each bill's latest actions are added where it lacks them.
+        for (const rec of records.values()) addLatestActions(rec)
         return
       }
       case 'votes':
@@ -388,6 +390,68 @@ export class LisAssembler {
 
 export async function lisRecordHash(rec: LisRecord): Promise<string> {
   return sha256Hex(JSON.stringify(rec))
+}
+
+/**
+ * BILLS.CSV's latest action of each chamber, in the order a tie on one day
+ * breaks (the House first), and the history prefix that names the chamber. The
+ * conference committee's and the Governor's actions have none: the history
+ * writes them with no chamber, as it does a Governor's approval.
+ */
+const LATEST_ACTIONS = [
+  { column: 'house', prefix: 'H ' },
+  { column: 'senate', prefix: 'S ' },
+  { column: 'conference', prefix: '' },
+  { column: 'governor', prefix: '' },
+] as const
+
+/** Text compared as the history stores it: tabs and line breaks are spaces, runs of whitespace one space, trimmed. */
+const actionText = (s: string) => s.replace(/\s+/g, ' ').trim()
+
+/**
+ * The LIS regenerates HISTORY.CSV on a slower schedule than BILLS.CSV, so a
+ * session's history can end months before the bills file's latest actions: a
+ * carried-over bill still shows "Continued to next session" after a newer
+ * action, and a bill prefiled since has no history at all. BILLS.CSV names
+ * each chamber's latest action (`Last_house_action` and its date, and the
+ * Senate's, the conference committee's, and the Governor's), so one the
+ * history lacks (the same day and text, after the history's chamber prefix) is
+ * added to `rec.history` as that chamber's action. Nothing else is invented.
+ *
+ * - An action with no text, or no date the mapping can read (`lisDate`, which
+ *   gives '' as it does for a malformed history date), is left out.
+ * - An action dated before the history's newest line is left out too: the
+ *   history is already past it, so it can't be the latest, and added at the
+ *   end it would pass as one.
+ * - Added actions go last, by date, and on one day the action `Last_actid`
+ *   names goes after the others, then the House, Senate, conference, Governor.
+ *   The file's own lines keep their order.
+ * - Once the history has caught up, the action is in it and isn't added again.
+ *
+ * It runs when the history is folded in, so the stored record, its hash, and
+ * every reading of it (status, referrals, last action) agree, and a record
+ * changes only when a bill gains an action.
+ */
+function addLatestActions(rec: LisRecord): void {
+  const existing = lisHistory(rec)
+  const seen = new Set(existing.map(([date, desc]) => `${date}\t${actionText(splitAction(desc).action)}`))
+  let newest = ''
+  for (const [date] of existing) if (date > newest) newest = date
+  const added: { date: string; latest: boolean; order: number; line: string; key: string }[] = []
+  LATEST_ACTIONS.forEach(({ column, prefix }, order) => {
+    const text = actionText(rec.bill[`Last_${column}_action`] ?? '')
+    const date = lisDate(rec.bill[`Last_${column}_action_date`] ?? '')
+    if (!text || !date || date < newest) return
+    const key = `${date}\t${text}`
+    if (seen.has(key)) return
+    const actid = (rec.bill[`Last_${column}_actid`] ?? '').trim()
+    // Two chambers can state the same action on a day: each is its own.
+    if (added.some(a => a.key === key && a.order === order)) return
+    added.push({ date, latest: !!actid && actid === (rec.bill.Last_actid ?? '').trim(), order, key, line: `${date}\t${prefix}${text}\t` })
+  })
+  if (added.length === 0) return
+  added.sort((a, b) => a.date.localeCompare(b.date) || Number(a.latest) - Number(b.latest) || a.order - b.order)
+  rec.history = [...(rec.history ? [rec.history] : []), ...added.map(a => a.line)].join('\n')
 }
 
 /** A record's history as entries. */
