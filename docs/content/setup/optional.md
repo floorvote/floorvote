@@ -28,7 +28,7 @@ DISCUSSION_FEATURES = "off"
 
 Members then see no comments, reactions, attachments, or member votes, FloorVote saves no new ones and sends no reply or mention emails, and the daily engagement counts your central service collects leave them out. Private notes stay on: in the app only their author sees them, though an admin's data export includes them, as it always has.
 
-Turning discussion off deletes nothing: remove the line and redeploy, and everything stored comes back. Stored comments and votes can still be deleted in the ways they could before:
+Turning discussion off deletes nothing: remove the line and redeploy, and everything stored comes back. A bill that holds stored comments or votes stays tracked while discussion is off, the same as it would with discussion on. Stored comments and votes can still be deleted in the ways they could before:
 
 - An owner's **Clear all member interactions** on the Config page deletes them.
 - Deleting a member deletes theirs, and deleting a draft bill deletes the ones on it. While discussion is off, every draft delete asks for confirmation, since nothing shows whether a draft has any.
