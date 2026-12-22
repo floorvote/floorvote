@@ -321,6 +321,11 @@ const sentRequest = (i = 0) => {
 describe('getLisTextList', () => {
   beforeEach(() => fetchMock.mockReset())
 
+  it('fails closed on an empty 204 answer, which never means an empty session', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
+    await expect(getLisTextList('20261', 'k')).rejects.toThrow(/LIS/)
+  })
+
   it('asks for the whole session with the key in a WebAPIKey header', async () => {
     fetchMock.mockResolvedValue(reply({ LegislationTextList: [row('HB1', 1, 1, 'HB1')], Success: true, FailureMessage: '' }))
     const rows = await getLisTextList('20261', 'secret-key')
@@ -469,6 +474,18 @@ describe('getLisTextPdf', () => {
     fetchMock.mockResolvedValue(reply(byIdAnswer(1, undefined, { PDFFile: null })))
     await expect(getLisTextPdf(1, 'k')).rejects.toThrow(/PDFFile/)
     fetchMock.mockResolvedValue(reply(null))
+    await expect(getLisTextPdf(1, 'k')).rejects.toThrow(/LIS/)
+  })
+
+  it('reads an empty 204 answer as a version with no PDF, in one call', async () => {
+    // The API answers some versions it lists with 204 No Content and no body.
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
+    expect(await getLisTextPdf(1, 'k')).toBeNull()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('still fails closed on a 200 answer with an empty body', async () => {
+    fetchMock.mockResolvedValue(reply(''))
     await expect(getLisTextPdf(1, 'k')).rejects.toThrow(/LIS/)
   })
 
@@ -828,6 +845,13 @@ describe('fetchMeasure', () => {
   it('leaves out a version whose answer has no PDF, and emits the others', async () => {
     const measure = await storedMeasure('HB1', threeVersions)
     byId = id => reply(id === 20 ? byIdAnswer(id, []) : byIdAnswer(id))
+    const bill = (await lis.fetchMeasure(measure, makeCtx('k').ctx)) as any
+    expect(bill.texts.map((t: any) => t.type)).toEqual(['Introduced', 'Enrolled'])
+  })
+
+  it('keeps the other versions when the API answers one with an empty 204', async () => {
+    const measure = await storedMeasure('HB1', threeVersions)
+    byId = id => (id === 20 ? new Response(null, { status: 204 }) : reply(byIdAnswer(id)))
     const bill = (await lis.fetchMeasure(measure, makeCtx('k').ctx)) as any
     expect(bill.texts.map((t: any) => t.type)).toEqual(['Introduced', 'Enrolled'])
   })
