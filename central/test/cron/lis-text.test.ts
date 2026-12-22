@@ -298,6 +298,65 @@ describe('Virginia bill history from the event API (#1318)', () => {
   /** Every file served with a new ETag, so the next pass reads them all. */
   const touchFiles = () => { served = Object.fromEntries(Object.entries(served).map(([f, s]) => [f, s && { ...s, etag: `${s.etag}+` }])) }
 
+  describe('the one-time re-ingest that first merges a bill\'s events', () => {
+    // HB9's files, its latest action the continuation; its events word that
+    // line "Continued to 2027" and add one line the files lack.
+    const hb9Lines: [string, string][] = [
+      ['2025-12-19', 'Prefiled and ordered printed; Offered 01-14-2026 26101668D'], ['2025-12-19', 'Referred to Committee on Rules'],
+      ['2026-01-30', 'Assigned HRUL sub: Studies Subcommittee'], ['2026-01-31', 'Placed on Rules Agenda'],
+      ['2026-02-02', 'Subcommittee recommends continuing to (Voice Vote)'], ['2026-02-03', 'House subcommittee offered'],
+      ['2026-02-05', 'Placed on Rules Agenda'], ['2026-02-06', 'Continued to 2027 in Rules (Voice Vote)'],
+    ]
+    beforeEach(() => {
+      textList = [...textList, { ...row('HB9', 110, 1, 'HB9'), LegislationID: 9 }]
+      events = { 9: hb9Lines.map(([date, desc]) => event(date, 'H', desc)) }
+      served.bills = { ...served.bills!, text: served.bills!.text.replace('"Continued from last session","7/21/2026"', '"Continued to next session in Rules (Voice Vote)","2/6/2026"') }
+    })
+    /** The instance's messages about HB9 in a run (a message names the bill as `<provider>:<id>`). */
+    const hb9Messages = async (run: any) => {
+      const id = String(await keyed.billIdOf('HB9', '20261'))
+      return keyed.sentToTenant(run).filter((m: any) => String(m.billId).split(':').pop() === id)
+    }
+    const hb9Changes = async (run: any) => (await hb9Messages(run)).flatMap((m: any) => m.changes ?? [])
+
+    it('reports nothing, though the newest line\'s wording and the line count changed', async () => {
+      await claim(unkeyed)
+      await unkeyed.syncAndIngest()
+      const before = await actionsAdded('HB9')
+      const { run } = await keyed.syncAndIngest()
+      const actions = (await billJson(keyed, 'HB9')).actions.map((a: any) => a.description)
+      expect(actions).toContain('House subcommittee offered')
+      expect(actions.at(-1)).toBe('Continued to 2027 in Rules (Voice Vote)')
+      expect(await actionsAdded('HB9')).toEqual(before)
+      expect(await hb9Changes(run)).toEqual([])
+      // The bill was still sent, so instances store the new history.
+      expect(await hb9Messages(run)).not.toEqual([])
+    })
+
+    it('reports a real new action on the next ingest', async () => {
+      await claim(unkeyed)
+      await unkeyed.syncAndIngest()
+      await keyed.syncAndIngest()
+      const before = await actionsAdded('HB9')
+      events = { 9: [...events[9], event('2026-11-17', 'H', 'Left in Rules')] }
+      served.bills = { ...served.bills!, text: served.bills!.text.replace('"Continued to next session in Rules (Voice Vote)","2/6/2026"', '"Left in Rules","11/17/2026"') }
+      touchFiles()
+      const { run } = await keyed.syncAndIngest()
+      expect(await actionsAdded('HB9')).toEqual([...before, ['2026-11-17', 'Left in Rules']])
+      expect((await hb9Changes(run)).map((c: any) => [c.changeType, c.newValue])).toContainEqual(['action_added', 'Left in Rules'])
+    })
+
+    it('stays as it was without a key: a later sync of the same files reports nothing', async () => {
+      await claim(unkeyed)
+      await unkeyed.syncAndIngest()
+      const before = await actionsAdded('HB9')
+      touchFiles()
+      await unkeyed.syncAndIngest()
+      expect(await actionsAdded('HB9')).toEqual(before)
+      expect((await billJson(unkeyed, 'HB9')).actions.at(-1).description).toBe('Continued to next session in Rules (Voice Vote)')
+    })
+  })
+
   it('reports no action added when the events only fill in older lines', async () => {
     events = { 1: [event('2026-01-05', 'H', 'Test event the files lack')] }
     await claim(unkeyed)

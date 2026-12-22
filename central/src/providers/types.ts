@@ -1059,6 +1059,16 @@ export interface CentralMeasure {
    * whose key the vocabulary doesn't declare.
    */
   extras?: Readonly<Record<string, string | null>>
+  /**
+   * Set by a provider whose data for the bill changed form, not substance,
+   * on this one ingest: a new source that rewrites or fills in the history,
+   * say (LIS's first merge of a bill's events). Core then writes the bill as
+   * usual and sends it to instances, but reports no changes (no change log,
+   * no `changes`, no calendar changes), as for a quiet first full ingest.
+   * A real change that lands in the same ingest isn't reported either, so a
+   * provider asks for it once per bill.
+   */
+  quietReingest?: boolean
 }
 
 /** Where a bill stood on a calendar day, from its stored record (`Provider.asOfRecord`). */

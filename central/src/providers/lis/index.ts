@@ -157,7 +157,8 @@ export const lis: Provider<'LIS_API_KEY'> = {
     const code = nativeKey.split('/')[0]
     const year = Number(code.slice(0, 4))
     const apiKey = ctx.env.LIS_API_KEY || undefined
-    const rec = apiKey ? await withEvents(record.raw as LisRecord, code, nativeKey, apiKey, ctx) : record.raw as LisRecord
+    const merged = apiKey ? await withEvents(record.raw as LisRecord, code, nativeKey, apiKey, ctx) : null
+    const rec = merged?.rec ?? record.raw as LisRecord
 
     // Only counted votes become roll calls (a voice vote has no tally), and a
     // roll call's id is the bill's own: a block vote's reference id is shared
@@ -189,7 +190,7 @@ export const lis: Provider<'LIS_API_KEY'> = {
     const known = candidates.length > 0 ? await ctx.knownIds('bill', candidates) : new Map<string, number>()
     const carriedFrom = candidates.map(k => known.get(k)).find(id => id !== undefined)
 
-    return buildLisBill(rec, code, billId, record.hash, {
+    const bill = await buildLisBill(rec, code, billId, record.hash, {
       session_id: sessionId,
       session_name: session?.sessionName ?? sessionName(code),
       year_start: session?.yearStart ?? year,
@@ -201,6 +202,7 @@ export const lis: Provider<'LIS_API_KEY'> = {
       committee: key => committees.get(key)!,
       carriedFrom,
     }, pdfs)
+    return merged?.quiet ? { ...bill, quietReingest: true } : bill
   },
 
   vocabulary,
@@ -219,7 +221,7 @@ export const lis: Provider<'LIS_API_KEY'> = {
  * still gains whatever the files added. With none kept, the record is used as
  * the files give it. Either way the bill still syncs.
  */
-async function withEvents(rec: LisRecord, code: string, nativeKey: string, apiKey: string, ctx: ProviderContext): Promise<LisRecord> {
+async function withEvents(rec: LisRecord, code: string, nativeKey: string, apiKey: string, ctx: ProviderContext): Promise<{ rec: LisRecord; quiet: boolean }> {
   const cacheKey = `events/${nativeKey}/`
   const kept = await readEventCache(ctx, cacheKey)
   const keep = async (entry: EventCache) => {
@@ -230,28 +232,33 @@ async function withEvents(rec: LisRecord, code: string, nativeKey: string, apiKe
     }
   }
   let id = rec.legislationId ?? kept?.id
+  let lookedUpId: number | undefined
   try {
     const number = rec.bill.Bill_id
     if (id === undefined) {
-      id = await getLisLegislationId(number, code, apiKey,
+      id = lookedUpId = await getLisLegislationId(number, code, apiKey,
         () => ctx.logCall('lis:getlegislationversionbybillnumberasync', { billNumber: number, sessionCode: code }))
-      await keep({ ...kept, id })
     }
-    const lookedUp = id
-    const events = await getLisEventHistory(lookedUp, code, apiKey,
-      () => ctx.logCall('lis:getpubliclegislationeventhistorylistasync', { legislationId: lookedUp, sessionCode: code }))
+    // A const of the id, so the logging callback below sees a number rather than `id`'s `number | undefined`.
+    const legislationId = id
+    const events = await getLisEventHistory(legislationId, code, apiKey,
+      () => ctx.logCall('lis:getpubliclegislationeventhistorylistasync', { legislationId, sessionCode: code }))
     const slim = events.map(slimEvent)
-    const entry: EventCache = { ...(rec.legislationId === undefined ? { id: lookedUp } : {}), events: slim }
+    const entry: EventCache = { ...(rec.legislationId === undefined ? { id: legislationId } : {}), events: slim }
     if (JSON.stringify(entry) !== JSON.stringify(kept)) await keep(entry)
-    return lisWithEvents(rec, code, slim)
+    // The first merge of the bill's events is quiet (CentralMeasure.quietReingest): the lines the
+    // events add or reword are the bill's history in full, not new actions. Once events are kept, it isn't.
+    return { rec: lisWithEvents(rec, code, slim), quiet: !kept?.events }
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err)
+    // A lookup that worked before the event call failed is kept, so the next ingest needn't repeat it.
+    if (lookedUpId !== undefined) await keep({ ...kept, id: lookedUpId })
     if (kept?.events) {
       console.warn(`[lis] ${nativeKey}: the event call failed, so the history merges the cached events (${why})`)
-      return lisWithEvents(rec, code, kept.events)
+      return { rec: lisWithEvents(rec, code, kept.events), quiet: false }
     }
     console.warn(`[lis] ${nativeKey}: no event history, so the history is the files' (${why})`)
-    return rec
+    return { rec, quiet: false }
   }
 }
 

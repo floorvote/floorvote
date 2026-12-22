@@ -607,3 +607,48 @@ describe('chambers in the merge', () => {
     expect(governor).toEqual([expect.objectContaining({ date: '2027-03-20', chamber: '' })])
   })
 })
+
+describe('the first ingest that merges a bill\'s events', () => {
+  it('asks core to report no changes, once: the bill gained its history\'s full form, not an action', async () => {
+    const measure = await stored('20271', files2027(), 'SB350')
+    expect((await ingest(measure)).bill.quietReingest).toBe(true)
+    expect((await ingest(measure)).bill.quietReingest).toBeUndefined()
+  })
+
+  it('is not asked for without a key, or when the events fail', async () => {
+    const measure = await stored('20271', files2027(), 'SB350')
+    expect((await ingest(measure, null)).bill.quietReingest).toBeUndefined()
+    eventsAnswer = () => reply('boom', { status: 500 })
+    expect((await ingest(measure)).bill.quietReingest).toBeUndefined()
+  })
+
+  it('is not asked for when a failed call falls back to the kept events', async () => {
+    const measure = await stored('20271', files2027(), 'SB350')
+    await ingest(measure)
+    eventsAnswer = () => reply('boom', { status: 500 })
+    expect((await ingest(measure)).bill.quietReingest).toBeUndefined()
+  })
+
+  it('is asked for after an earlier ingest only looked the LegislationID up', async () => {
+    textRows = []
+    const measure = await stored('20271', files2027(), 'SB350', 'test-api-key')
+    eventsAnswer = () => reply('boom', { status: 500 })
+    await ingest(measure)
+    eventsAnswer = () => reply(sb350EventsRaw)
+    expect((await ingest(measure)).bill.quietReingest).toBe(true)
+  })
+})
+
+describe('what is kept', () => {
+  it('writes a looked-up LegislationID once with the events when the event call succeeds', async () => {
+    textRows = []
+    const puts: string[] = []
+    const measure = await stored('20271', files2027(), 'SB350', 'test-api-key')
+    const { ctx } = makeCtx('test-api-key')
+    const put = ctx.cache.put
+    ctx.cache.put = async (entries: Record<string, string>) => { puts.push(...Object.keys(entries)); return put(entries) }
+    await lis.fetchMeasure(measure, ctx)
+    expect(puts).toEqual(['events/20271/SB350/'])
+    expect(JSON.parse(cache.get('events/20271/SB350/')!)).toMatchObject({ id: SB350_ID })
+  })
+})

@@ -6,7 +6,7 @@ import {
   billSasts, billReferrals, billTenants,
   billChangeLog, rollCalls, people, tenants, sessions, providerRecords,
 } from '../db/schema'
-import { detectChanges, detectCompanionChanges, historyEntryKey, type BillSnapshot, type ChangeRecord, type CompanionChange } from '../lib/detect-changes'
+import { detectChanges, detectCompanionChanges, type BillSnapshot, type ChangeRecord, type CompanionChange } from '../lib/detect-changes'
 import {
   calendarBlockEvents, carryCalendar, logCalendarChanges, planCalendarPull, planCalendarRecheck, readCalendarRows, writeCalendarRows,
   type CalendarChange, type CalendarPlan, type CalendarRow,
@@ -291,6 +291,9 @@ export async function ingestMeasure(
   // as a new bill's is, so nothing is reported as a change.
   const quietFirst = !!opts.firstFullIngest && !!existingBillRow
     && existingBillRow.textsFetchedAt === null && existingBillRow.detailHash === null
+  // A re-ingest the provider asked to be quiet (CentralMeasure.quietReingest):
+  // its data changed form, so, as on a quiet first ingest, nothing is reported.
+  const quietReingest = !!measure.quietReingest && !!existingBillRow
 
   // A cutover moved the bill to another provider while this ingest ran: the
   // bill's new provider writes it now, so this one writes nothing.
@@ -342,7 +345,7 @@ export async function ingestMeasure(
   if (existingBillRow && !carriedFrom) {
     // Read before-snapshot from child tables
     const [historyRows, textRows, supplementRows, amendmentRows, voteRows, sponsorRows, priorCalRows, priorSasts, priorSubjects] = await Promise.all([
-      db.select({ date: billHistory.date, action: billHistory.action }).from(billHistory).where(eq(billHistory.billId, bill.bill_id)).all(),
+      db.select({ seq: billHistory.seq }).from(billHistory).where(eq(billHistory.billId, bill.bill_id)).all(),
       db.select({ docId: billTexts.docId, textHash: billTexts.textHash, r2Key: billTexts.r2Key, fetchError: billTexts.fetchError }).from(billTexts).where(eq(billTexts.billId, bill.bill_id)).all(),
       db.select({ supplementId: billSupplements.supplementId }).from(billSupplements).where(eq(billSupplements.billId, bill.bill_id)).all(),
       db.select({ amendmentId: billAmendments.amendmentId }).from(billAmendments).where(eq(billAmendments.billId, bill.bill_id)).all(),
@@ -375,7 +378,7 @@ export async function ingestMeasure(
       status: existingBillRow.status,
       title: existingBillRow.title ?? '',
       description: existingBillRow.description,
-      historyEntries: new Set(historyRows.map(h => historyEntryKey(h.date, h.action))),
+      latestHistoryCount: historyRows.length,
       textDocIds: new Set(textRows.map(t => t.docId)),
       supplementIds: new Set(supplementRows.map(s => s.supplementId)),
       amendmentIds: new Set(amendmentRows.map(a => a.amendmentId)),
@@ -434,7 +437,7 @@ export async function ingestMeasure(
     }
     companionChanges = detectCompanionChanges(priorSasts, bill, provider)
   }
-  if (quietFirst) {
+  if (quietFirst || quietReingest) {
     detectedChanges = []
     companionChanges = []
   }
@@ -454,7 +457,7 @@ export async function ingestMeasure(
     calendarPlan = null
   } else {
     calendarPlan = planCalendarPull(provider, bill.bill_id, priorCalendar, bill.calendar, bill.change_hash, now)
-    if (existingBillRow && !quietFirst) calendarChanges = calendarPlan.changes
+    if (existingBillRow && !quietFirst && !quietReingest) calendarChanges = calendarPlan.changes
   }
   // --- End change detection ---
 
@@ -517,7 +520,7 @@ export async function ingestMeasure(
       // A cutover's first ingest changes the bill's data without reporting a
       // change, so instances still see it moved and fetch it again.
       // So is a quiet first full ingest, and a change to the bill's subjects alone.
-      updatedAt:          detectedChanges.length > 0 || textHashChanged || subjectsChanged || carriedFrom || quietFirst ? now : sql`updated_at`,
+      updatedAt:          detectedChanges.length > 0 || textHashChanged || subjectsChanged || carriedFrom || quietFirst || quietReingest ? now : sql`updated_at`,
       // A quiet first full ingest stamps both only once everything below is
       // written (after the roll calls), so one that fails partway is retried
       // as quiet as it began.
