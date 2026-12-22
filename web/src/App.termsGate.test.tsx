@@ -17,7 +17,7 @@ import { AuthProvider } from './context/AuthContext'
  *
  * So this mocks `fetch`, not `lib/api` — the real apiFetch, ApiError and
  * terms-not-accepted event all run, and the fake server behaves like an armed
- * tenant: everything 403s with the code except /auth/me and /auth/accept-terms.
+ * tenant: everything 403s with the code except session and document routes.
  */
 
 const server = { accepted: false, calls: [] as string[] }
@@ -39,6 +39,10 @@ function fakeFetch(input: RequestInfo | URL): Promise<Response> {
       termsAcceptanceRequired: !server.accepted,
       termsAcceptanceKind: 'existing_member',
     }))
+  }
+  if (url.includes('/auth/legal')) {
+    tag(200)
+    return Promise.resolve(jsonOk({ termsHash: 'a', privacyHash: 'b', termsUpdated: '2026-01-01' }))
   }
   if (url.includes('/auth/accept-terms')) {
     tag(204)
@@ -103,6 +107,7 @@ describe.each([
     expect(screen.queryByText(/something went wrong/i)).toBeNull()
     expect(screen.queryByText(/failed to load bill/i)).toBeNull()
 
+    await waitFor(() => expect(checkbox()[0]).toBeEnabled())
     const before = server.calls.length
     fireEvent.click(checkbox()[0])
     fireEvent.click(screen.getByRole('button', { name: /continue/i }))

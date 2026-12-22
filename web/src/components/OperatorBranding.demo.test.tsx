@@ -2,11 +2,6 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
-// Bundled documents plus a demo tenant — the combination the gate exists for. Both
-// mocks are required: without the first, the operator overlay is absent from the
-// checkout and the links would be missing regardless of demoMode, so the test
-// would pass without proving anything.
-vi.mock('../lib/legalDocs', () => ({ hasTerms: true, hasPrivacy: true }))
 vi.mock('../context/DemoContext', () => ({
   useDemo: () => ({ demoMode: true, demoLocked: true, settled: true }),
 }))

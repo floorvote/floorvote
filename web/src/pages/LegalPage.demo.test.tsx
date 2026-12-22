@@ -13,7 +13,7 @@ function renderPage() {
   return render(
     <MemoryRouter initialEntries={['/terms']}>
       <Routes>
-        <Route path="/terms" element={<LegalPage title="Terms of Use" content={DOC} />} />
+        <Route path="/terms" element={<LegalPage title="Terms of Use" document="terms" />} />
         <Route path="/" element={<div>home</div>} />
       </Routes>
     </MemoryRouter>,
@@ -23,28 +23,22 @@ function renderPage() {
 beforeEach(() => { fetchMock.mockReset() })
 
 describe('LegalPage — demo tenant', () => {
-  // Closes the typed-URL path. The links are already hidden, so reaching this
-  // route on a demo means someone entered it by hand.
-  it('sends the reader home instead of serving the document', async () => {
-    fetchMock.mockResolvedValue({ demoMode: true })
+  it('redirects when the server withholds the document', async () => {
+    fetchMock.mockRejectedValue({ status: 404 })
     renderPage()
-    await waitFor(() => expect(screen.getByText('home')).toBeInTheDocument())
-    expect(screen.queryByText(/Body text of the document/)).toBeNull()
+    expect(await screen.findByText('home')).toBeInTheDocument()
   })
 
-  it('serves the document on a normal tenant', async () => {
-    fetchMock.mockResolvedValue({ demoMode: false })
+  it('falls back to the public endpoint only for signed-out visitors', async () => {
+    fetchMock.mockRejectedValueOnce({ status: 401 }).mockResolvedValue({ content: DOC })
     renderPage()
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/auth/demo-mode'))
-    expect(screen.getByText(/Body text of the document/)).toBeInTheDocument()
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/auth/public-legal?document=terms'))
+    expect(await screen.findByText(/Body text/)).toBeInTheDocument()
   })
 
-  // A tenant whose endpoint is down is not a demo as far as this page can tell,
-  // and silently hiding an operator's legal document is the worse failure.
-  it('keeps serving the document when the demo check fails', async () => {
+  it('shows a retry message on failure', async () => {
     fetchMock.mockRejectedValue(new Error('offline'))
     renderPage()
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/auth/demo-mode'))
-    expect(screen.getByText(/Body text of the document/)).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/reload/i)
   })
 })

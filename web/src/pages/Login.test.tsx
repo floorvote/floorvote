@@ -13,14 +13,14 @@ vi.mock('../components/Turnstile', () => ({
   ),
 }))
 
-vi.mock('../lib/legalDocs', () => ({ hasTerms: true, hasPrivacy: true }))
-
 import { Login } from './Login'
 
 // Default bootstrap: Turnstile configured (sitekey present), not demo.
 beforeEach(() => {
   fetchMock.mockReset()
-  fetchMock.mockResolvedValue({ demoMode: false, turnstileSiteKey: '0xTEST' }) // mount calls /auth/demo-mode
+  fetchMock.mockImplementation(async path => path === '/auth/public-legal'
+    ? { termsHash: 'a', privacyHash: 'b' }
+    : { demoMode: false, turnstileSiteKey: '0xTEST' })
 })
 
 function renderLogin(path = '/login') {

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PRODUCT_NAME, SOURCE_URL, LICENSE_NAME, LICENSE_URL } from '../../../shared/brand'
 import { LEGISCAN_ATTRIBUTION, orderCredits, type DataAttribution, type ProviderCredit } from '../../../shared/dataAttribution'
-import { legalDocsVisible } from '../lib/legalVisibility'
+import { useLegalDocuments } from '../lib/legalVisibility'
 import { useDemo } from '../context/DemoContext'
 import { useConfig, type OperatorConfig } from '../context/ConfigContext'
 import { HoverTooltip } from './HoverTooltip'
@@ -55,8 +55,7 @@ const DEFAULT_CREDITS = [{ id: 'legiscan', ...LEGISCAN_ATTRIBUTION }]
  * The footer shows three muted lines below the operator credit: the license
  * line, one "Data:" line crediting every provider the instance's states come
  * from, comma-separated ("Data: LegiScan (CC BY 4.0)", for LegiScan), and a "Terms · Privacy" line
- * gated on `showTerms`/`showPrivacy` (defaulting to `legalDocsVisible`: the docs
- * were bundled and this is not a demo tenant). `sourceUrl`/`showTerms`/
+ * gated on `showTerms`/`showPrivacy` (defaulting to `useLegalDocuments`: the instance publishes these documents to members). `sourceUrl`/`showTerms`/
  * `showPrivacy` are optional props only so tests can drive them.
  *
  * The license line always renders — AGPL §5 asks that legal notices be
@@ -94,7 +93,7 @@ export function OperatorBranding({
   const operator = propOperator ?? config?.operator ?? EMPTY_OPERATOR
   const sourceUrl = propSourceUrl ?? operator.sourceUrl ?? SOURCE_URL
   // Prop wins so tests can drive it, same as sourceUrl above.
-  const visible = legalDocsVisible(demoMode)
+  const visible = useLegalDocuments(demoMode)
   const showTerms = propShowTerms ?? visible.showTerms
   const showPrivacy = propShowPrivacy ?? visible.showPrivacy
   // An empty list never reaches the footer: a data credit always renders.
