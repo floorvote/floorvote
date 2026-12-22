@@ -102,6 +102,13 @@ export type Env = {
    * max_concurrency = 1. Falls back to INGESTOR_QUEUE when unset.
    */
   MILEG_INGESTOR_QUEUE?: Queue
+  /**
+   * Ingestor queue for Minnesota bills. A session has some 10,600, read at one
+   * request a second, so on the shared queue they would hold up every other
+   * state's. Run its consumer at max_concurrency = 1. Falls back to
+   * INGESTOR_QUEUE when unset.
+   */
+  MNLEG_INGESTOR_QUEUE?: Queue
   ADMIN_SECRET: string
   OPERATOR_NAME: string
   RESEND_API_KEY?: string

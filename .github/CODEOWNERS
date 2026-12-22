@@ -37,6 +37,9 @@
 # mileg: Michigan Legislature (Michigan)
 /central/src/providers/mileg/                @anotherpanacea-eng @wtadler
 /central/test/providers/mileg/               @anotherpanacea-eng @wtadler
+# mnleg: Minnesota Revisor of Statutes (Minnesota)
+/central/src/providers/mnleg/                @anotherpanacea-eng @wtadler
+/central/test/providers/mnleg/               @anotherpanacea-eng @wtadler
 # mtleg: Montana Legislature (Montana)
 /central/src/providers/mtleg/                @anotherpanacea-eng @wtadler
 /central/test/providers/mtleg/               @anotherpanacea-eng @wtadler

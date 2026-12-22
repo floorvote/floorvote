@@ -38,6 +38,7 @@ export const CALL_LOGGING: Record<string, CallCoverage> = {
   alison: 'none',
   mtleg: 'none',
   mileg: 'none',
+  mnleg: 'none',
 }
 
 export interface StateRow {

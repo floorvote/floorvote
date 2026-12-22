@@ -20,6 +20,7 @@ This table lists every provider FloorVote has. It doesn't say which one your dep
 | DC Council | [`lims`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lims) | District of Columbia (DC) | [`LIMS_API_KEY`](https://lims.dccouncil.gov/api/help/index.html) | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Maryland General Assembly | [`mga`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mga) | Maryland (MD) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Michigan Legislature | [`mileg`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mileg) | Michigan (MI) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
+| Minnesota Revisor of Statutes | [`mnleg`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mnleg) | Minnesota (MN) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Montana Legislature | [`mtleg`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mtleg) | Montana (MT) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Pennsylvania General Assembly | [`palegis`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/palegis) | Pennsylvania (PA) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Virginia General Assembly | [`lis`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lis) | Virginia (VA) | Optional: [`LIS_API_KEY`](https://lis.virginia.gov/developers) adds bill text and current bill history (non-commercial use only) | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
@@ -50,7 +51,7 @@ curl -X POST "$CENTRAL/api/admin/state-providers/VA" \
 The state syncs from its new provider at the next pass. The dashboard's States page shows it as "Claimed". If instances already track bills from the state, central refuses and names them.
 
 > [!TIP]
-> **Bind the provider's ingest queue first** (`MGA_INGESTOR_QUEUE`, `LIS_INGESTOR_QUEUE`, `LIMS_INGESTOR_QUEUE`, `PALEGIS_INGESTOR_QUEUE`, `LEGINFO_INGESTOR_QUEUE`, `ALISON_INGESTOR_QUEUE`, `MTLEG_INGESTOR_QUEUE`, `MILEG_INGESTOR_QUEUE`, or `GOVINFO_INGESTOR_QUEUE`). Create the queue (`wrangler queues create central-govinfo-ingestor`, for example), uncomment its producer and consumer in `central/wrangler.toml` as in `wrangler.example.toml`, and deploy central. Without it the provider still works, but its bills share a queue with every other state's and arrive more slowly.
+> **Bind the provider's ingest queue first** (`MGA_INGESTOR_QUEUE`, `LIS_INGESTOR_QUEUE`, `LIMS_INGESTOR_QUEUE`, `PALEGIS_INGESTOR_QUEUE`, `LEGINFO_INGESTOR_QUEUE`, `ALISON_INGESTOR_QUEUE`, `MTLEG_INGESTOR_QUEUE`, `MILEG_INGESTOR_QUEUE`, `MNLEG_INGESTOR_QUEUE`, or `GOVINFO_INGESTOR_QUEUE`). Create the queue (`wrangler queues create central-govinfo-ingestor`, for example), uncomment its producer and consumer in `central/wrangler.toml` as in `wrangler.example.toml`, and deploy central. Without it the provider still works, but its bills share a queue with every other state's and arrive more slowly.
 
 ## Congress
 
@@ -86,6 +87,16 @@ Bills, resolutions, histories, roll call counts, analyses, and bill text come fr
 - **A state instances already track needs a head start.** Before a cutover, run its dry run once an hour until it lists matched bills. Each run reads some of the files, and the cutover is refused until every one has been read.
 - **Roll calls have counts only.** The Legislature publishes who voted which way in its journals, which are PDFs, so a bill shows how many voted yes and no without names.
 - **No hearings or party labels.** FloorVote doesn't read Michigan's committee calendar yet, and the files don't give a legislator's party.
+
+## Minnesota
+
+Bills, resolutions, histories, roll call counts, companions, and bill text come from the [Revisor of Statutes' Bill Status API](https://www.revisor.mn.gov/bills/service), which is public and needs no key.
+
+- **It's slow to start.** The Revisor keeps one record per bill, and a two-year session ends with about 10,600. Claimed late in a session, Minnesota takes FloorVote a little over a day to read, and its bills appear once it has. Claimed in the session's first weeks, it takes an hour or two. After that, FloorVote looks for new and changed bills every hour.
+- **A state instances already track needs a head start.** Before a cutover, run its dry run once an hour until it lists matched bills. Each run reads some of the bills, and the cutover is refused until every one has been read.
+- **Signings and vetoes can take a few hours to show.** The Revisor's search doesn't say when the Governor acts, so FloorVote checks the bills that are waiting on the Governor in turn.
+- **Sponsors have surnames only.** The Revisor lists authors as "Murphy" or "Lee, K.", with no party or district.
+- **Roll calls have counts only,** and there are no hearings. The API has neither.
 
 ## Montana
 
