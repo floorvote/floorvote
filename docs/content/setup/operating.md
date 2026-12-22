@@ -27,7 +27,7 @@ SELECT tenant_id, coverage_start_year FROM tenants WHERE tenant_id = 'example';
 
 The year stays fixed across rollovers. It applies to automatic bill links, deliveries and session seeds. An explicit manual pick can still receive updates when central ingests that bill. Central continues discovering sessions and serving other teams. The Bills page’s session year filter still groups by start year.
 
-Changing the setting leaves existing bills, links and member work intact. Let running syncs and queued deliveries finish before assessing the result. Older bills already delivered stay visible. If you widen coverage, seed any newly eligible sessions you need immediately, since an unchanged snapshot might supply no new records.
+Changing the setting leaves existing bills, links and member work intact. Let running syncs and queued deliveries finish before assessing the result. Older bills already delivered stay visible, but automatic links stop receiving updates, including new texts, status changes and votes. Review older tracked bills before raising the year. Make any that still need deliveries manual picks and confirm that central will keep syncing their sessions. A manual pick alone does not schedule a session pull. If you widen coverage, seed any newly eligible sessions you need immediately, since an unchanged snapshot might supply no new records.
 
 ## Adding a new state to an existing tenant
 

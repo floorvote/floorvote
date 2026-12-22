@@ -633,6 +633,24 @@ describe('POST /tenants/fetch-bills/:tenantId — fetch bills without tracking t
     env2,
   )
 
+  it.each(['fetch-bills', 'renew-fetch-requests'])('skips old links before %s can stamp or spend quota', async route => {
+    await seedLinked()
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.tenants).values({ tenantId: 'ri', name: 'Team', stateCoverage: '["RI"]', coverageStartYear: 2027 })
+    await db.insert(schema.sessions).values({
+      sessionId: 1, state: 'RI', stateId: 44, yearStart: 2025, yearEnd: 2026, sessionName: 'Test', sessionTitle: 'Test',
+    })
+    const { env2, sent } = ingestorEnv()
+    const res = await app.fetch(new Request('http://central/api/tenants/' + route + '/ri', {
+      method: 'POST', headers: AUTH, body: JSON.stringify({ billIds: [601, 602] }),
+    }), env2)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject(route === 'fetch-bills' ? { queued: 0 } : { renewed: 0, fetched: 0 })
+    expect(sent).toEqual([])
+    expect((await db.select().from(schema.billTenants)).every(r => r.fetchRequestedAt === null)).toBe(true)
+    expect((await db.select().from(schema.bills)).every(r => r.textsRequestedAt === null)).toBe(true)
+  })
+
   it('queues the ingestor for each bill the tenant is linked to, with no AI forced', async () => {
     await seedLinked()
     const { env2, sent } = ingestorEnv()

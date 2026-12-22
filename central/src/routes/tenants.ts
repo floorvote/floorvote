@@ -585,6 +585,12 @@ tenantsRoutes.post('/promote-bills/:tenantId', guardCallerTenantParam(), async (
 const FETCH_COOLDOWN_HOURS = 24
 const REQUEST_COOLDOWN_HOURS = 1
 
+async function fetchEligibility(db: Db, tenantId: string) {
+  const row = await db.select({ start: schema.tenants.coverageStartYear }).from(schema.tenants)
+    .where(eq(schema.tenants.tenantId, tenantId)).get()
+  return deliverableLink(row?.start ?? null)
+}
+
 tenantsRoutes.post('/fetch-bills/:tenantId', guardCallerTenantParam(), async (c) => {
   const db = drizzle(c.env.DB, { schema })
   const tenantId = c.req.param('tenantId')
@@ -595,6 +601,7 @@ tenantsRoutes.post('/fetch-bills/:tenantId', guardCallerTenantParam(), async (c)
     return c.json({ error: `too many billIds (max ${REPROCESS_LIMIT})` }, 400)
   }
 
+  const eligible = await fetchEligibility(db, tenantId)
   const hoursAgo = (h: number) => dbTimeAgo(h * 3600_000)
   const fetchedCutoff = hoursAgo(FETCH_COOLDOWN_HOURS)
   const requestedCutoff = hoursAgo(REQUEST_COOLDOWN_HOURS)
@@ -612,7 +619,7 @@ tenantsRoutes.post('/fetch-bills/:tenantId', guardCallerTenantParam(), async (c)
     })
       .from(schema.billTenants)
       .leftJoin(schema.bills, eq(schema.bills.billId, schema.billTenants.billId))
-      .where(and(eq(schema.billTenants.tenantId, tenantId), inArray(schema.billTenants.billId, part)))
+      .where(and(eq(schema.billTenants.tenantId, tenantId), eligible, inArray(schema.billTenants.billId, part)))
       .all()
     if (rows.length > 0) {
       await db.update(schema.billTenants).set({ fetchRequestedAt: now })
@@ -669,11 +676,12 @@ tenantsRoutes.post('/renew-fetch-requests/:tenantId', guardCallerTenantParam(), 
   }
 
   const now = nowDb()
+  const eligible = await fetchEligibility(db, tenantId)
   const linked: number[] = []
   for (let i = 0; i < requested.length; i += 90) {
     const part = requested.slice(i, i + 90)
     const rows = await db.update(schema.billTenants).set({ fetchRequestedAt: now })
-      .where(and(eq(schema.billTenants.tenantId, tenantId), inArray(schema.billTenants.billId, part)))
+      .where(and(eq(schema.billTenants.tenantId, tenantId), eligible, inArray(schema.billTenants.billId, part)))
       .returning({ billId: schema.billTenants.billId })
     linked.push(...rows.map(r => r.billId))
   }
