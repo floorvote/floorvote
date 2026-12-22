@@ -452,8 +452,10 @@ describe('Virginia bill history from the event API (#1318)', () => {
         touchFiles()
       }
       retitle('Test title one')
-      await keyed.syncAndIngest()
+      const fallback = await keyed.syncAndIngest()
       expect(await historyForm()).toBeNull()
+      expect(await actionsAdded('HB9')).toEqual(before)
+      expect((await hb9Changes(fallback.run)).map((c: any) => c.changeType)).not.toContain('action_added')
       expect((await billJson(keyed, 'HB9')).actions.at(-1).description).toBe('Continued to next session in Rules (Voice Vote)')
       // The events come back: the merge is quiet once more.
       events = kept
@@ -463,6 +465,22 @@ describe('Virginia bill history from the event API (#1318)', () => {
       expect((await billJson(keyed, 'HB9')).actions.at(-1).description).toBe('Continued to 2027 in Rules (Voice Vote)')
       expect(await actionsAdded('HB9')).toEqual(before)
       expect((await hb9Changes(run)).map((c: any) => c.changeType)).not.toContain('action_added')
+    })
+
+    it('reports a later action that arrives in a fallback to the files, though the history got shorter', async () => {
+      await claim(unkeyed)
+      await unkeyed.syncAndIngest()
+      await keyed.syncAndIngest()
+      const before = await actionsAdded('HB9')
+      // The kept events are lost and the event call fails, in the ingest that brings a new action.
+      await env.DB.exec('DELETE FROM provider_cache')
+      events = {}
+      served.bills = { ...served.bills!, text: served.bills!.text.replace('"Continued to next session in Rules (Voice Vote)","2/6/2026"', '"Left in Rules","11/17/2026"') }
+      touchFiles()
+      const { run } = await keyed.syncAndIngest()
+      expect(await historyForm()).toBeNull()
+      expect(await actionsAdded('HB9')).toEqual([...before, ['2026-11-17', 'Left in Rules']])
+      expect((await hb9Changes(run)).map((c: any) => [c.changeType, c.newValue])).toContainEqual(['action_added', 'Left in Rules'])
     })
 
     it('stays as it was without a key: a later sync of the same files reports nothing', async () => {

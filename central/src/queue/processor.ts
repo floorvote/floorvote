@@ -395,10 +395,18 @@ export async function ingestMeasure(
 
     detectedChanges = detectChanges(snapshot, bill, provider)
     if (historyFormChanged) {
-      // A line the new form only rewords or fills in is dated no later than the stored newest.
-      const newest = (dates: (string | null | undefined)[]) => dates.reduce<string>((m, d) => d && d > m ? d : m, '')
-      if (newest((bill.history ?? []).map(h => h.date)) <= newest(historyRows.map(h => h.date))) {
-        detectedChanges = detectedChanges.filter(c => c.changeType !== 'action_added')
+      // When the form changes, the line counts don't compare: a line the new form only rewords or
+      // fills in is dated no later than the stored newest, and a real new action may land in a
+      // history that got shorter. So an action is added exactly when the newest line is dated later.
+      const history = bill.history ?? []
+      const storedNewest = historyRows.reduce<string>((m, h) => h.date && h.date > m ? h.date : m, '')
+      const latest = history.reduce<typeof history[number] | null>((m, h) => h.date && h.date >= (m?.date ?? '') ? h : m, null)
+      detectedChanges = detectedChanges.filter(c => c.changeType !== 'action_added')
+      if (latest && latest.date > storedNewest) {
+        detectedChanges.push({
+          changeType: 'action_added', oldValue: null, newValue: latest.action, detail: latest.date,
+          ...(latest.chamber ? { chamber: latest.chamber } : {}),
+        })
       }
     }
     // A document whose provider hash changed under the same doc id is no change a

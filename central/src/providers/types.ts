@@ -1064,9 +1064,9 @@ export interface CentralMeasure {
    * (LIS: 'lis-events' when merged from the event API, unset from the files
    * alone). Unset is the plain form. Core stores it with the history, and on
    * the ingest where it changes, the lines may be reworded or filled in rather
-   * than new: core then reports no action added unless the newest line is
-   * dated later than the stored history's newest. Every other ingest, and
-   * every other change, is reported as usual.
+   * than new, so core doesn't count lines: it reports the newest line as an
+   * action added exactly when it is dated later than the stored history's
+   * newest. Every other ingest, and every other change, is reported as usual.
    */
   historyForm?: string
 }
