@@ -30,7 +30,19 @@ export function publicationSql(terms, privacy, date) {
     }
     statements.push(`INSERT INTO legal_revisions (hash, content)
       SELECT '${doc.hash}', group_concat(part, '') FROM (SELECT part FROM ${stage} ORDER BY rowid) WHERE true
-      ON CONFLICT(hash) DO NOTHING`, `DROP TABLE ${stage}`)
+      ON CONFLICT(hash) DO NOTHING`)
+    // Abort before publishing if even one saved character differs, including
+    // when the revision was already present. SQLite substr counts code points,
+    // as does Array.from above. The staging column rejects NULL.
+    statements.push(`INSERT INTO ${stage} (part)
+      SELECT NULL WHERE NOT EXISTS (
+        SELECT 1 FROM legal_revisions r WHERE r.hash = '${doc.hash}'
+          AND length(r.content) = ${chars.length}
+          AND NOT EXISTS (
+            SELECT 1 FROM ${stage} s
+            WHERE s.part <> substr(r.content, 1 + (s.rowid - 1) * 10000, 10000)
+          )
+      )`, `DROP TABLE ${stage}`)
   }
   const hash = doc => doc ? `'${doc.hash}'` : 'NULL'
   statements.push(`INSERT INTO legal_publications (terms_updated, terms_hash, privacy_hash, terms_public, privacy_public)
