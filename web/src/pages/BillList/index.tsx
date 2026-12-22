@@ -1521,6 +1521,7 @@ export function BillList() {
                   onPositionChange={handlePositionChange}
                   onTriageDismiss={handleTriageDismiss}
                   onVote={user?.canVote && discussionOn ? handleVote : undefined}
+                  discussionOn={discussionOn}
                   filter={rowFilter}
                   sortedPaths={sortedPaths}
                   nextId={sorted[virtualRow.index + 1]?.id}

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -11,8 +13,6 @@ vi.mock('../../context/ConfigContext', () => ({
   useConfig: () => ({ config: null, multiState: false, loading: false }),
   useMultiState: () => false,
 }))
-const discussion = vi.hoisted(() => ({ on: true }))
-vi.mock('../../hooks/useDiscussionOn', () => ({ useDiscussionOn: () => discussion.on }))
 vi.mock('../../context/DemoContext', () => ({
   useDemo: () => ({ demoMode: false, demoLocked: false }),
 }))
@@ -32,7 +32,7 @@ function makeBill(over: Partial<Bill> = {}): Bill {
   }
 }
 
-function renderRow(isAdmin: boolean, bill: Partial<Bill> = {}) {
+function renderRow(isAdmin: boolean, bill: Partial<Bill> = {}, discussionOn?: boolean) {
   const onPriorityChange = vi.fn()
   const onTriageDismiss = vi.fn()
   const onPriorityClick = vi.fn()
@@ -52,6 +52,7 @@ function renderRow(isAdmin: boolean, bill: Partial<Bill> = {}) {
         onPositionChange={vi.fn()}
         onTriageDismiss={onTriageDismiss}
         onVote={undefined}
+        discussionOn={discussionOn}
         filter={{ status: [], priority: [], position: [], year: [], minRelevance: 0, tag: [] }}
         sortedPaths={[]}
         isMultiState={false}
@@ -67,14 +68,22 @@ function renderRow(isAdmin: boolean, bill: Partial<Bill> = {}) {
 // The operator's DISCUSSION_FEATURES = "off" (#1172) takes the Member votes bars out of each row.
 describe('BillRow with comments and member votes off', () => {
   it('shows no Member votes bars', () => {
-    discussion.on = false
-    renderRow(false, { voteCounts: { support: 2, oppose: 0, neutral: 0 } })
+    renderRow(false, { voteCounts: { support: 2, oppose: 0, neutral: 0 } }, false)
     expect(screen.queryByText('Member votes')).toBeNull()
   })
 
   it('shows them while on', () => {
-    discussion.on = true
+    renderRow(false, { voteCounts: { support: 2, oppose: 0, neutral: 0 } }, true)
+    expect(screen.getByText('Member votes')).toBeInTheDocument()
+  })
+
+  it('shows them when the list passes nothing', () => {
     renderRow(false, { voteCounts: { support: 2, oppose: 0, neutral: 0 } })
     expect(screen.getByText('Member votes')).toBeInTheDocument()
+  })
+
+  it('does not read the discussion setting itself, so a config change does not re-render every row', () => {
+    const source = readFileSync(join(__dirname, 'BillRow.tsx'), 'utf8')
+    expect(source).not.toContain('useDiscussionOn')
   })
 })

@@ -1,6 +1,5 @@
 import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useDiscussionOn } from '../../hooks/useDiscussionOn'
 import { decodeStatus } from '../../lib/legislativeStatus'
 import { Fold } from '../../components/Fold'
 import { SummaryFold } from '../../components/SummaryFold'
@@ -136,6 +135,7 @@ export const BillRow = memo(function BillRow({
   isAdmin, positionVocabulary,
   onStatusClick, onPriorityClick, onPositionClick, onYearClick, onRelevanceClick,
   onPriorityChange, onPositionChange, onTriageDismiss, onVote,
+  discussionOn = true,
   filter,
   sortedPaths, nextId, isMultiState, onNavigate,
   isSelectionMode, isSelected, onToggleSelect,
@@ -153,6 +153,11 @@ export const BillRow = memo(function BillRow({
   onPositionChange: (billId: string, position: string | null) => void
   onTriageDismiss?: (billId: string) => void
   onVote: ((billId: string, pos: 'support' | 'neutral' | 'oppose') => void) | undefined
+  /**
+   * Whether the instance shows team discussion (#1172), passed by the list, which reads it once: a row that read the
+   * setting itself would subscribe each of them to ConfigContext. Omitted means on.
+   */
+  discussionOn?: boolean
   /** The list's filter, by each filter's one name, for highlighting the chips that match it. */
   filter: RowFilter
   sortedPaths: string[]
@@ -173,8 +178,7 @@ export const BillRow = memo(function BillRow({
   const [chipTooltipPos, setChipTooltipPos] = useState<{ x: number; y: number } | null>(null)
   const { support, oppose, neutral } = bill.voteCounts
   const totalVotes = support + oppose + neutral
-  // No vote bars while the operator has comments and member votes off (#1172).
-  const discussionOn = useDiscussionOn()
+  // No vote bars while the operator has comments and member votes off (#1172): `discussionOn` comes from the list.
 
   // An un-triaged keyword match is an amber state of the priority dropdown: an
   // admin picks a priority or Dismiss from it, a member sees the same state
