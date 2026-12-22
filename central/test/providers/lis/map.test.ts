@@ -209,6 +209,58 @@ describe('lisStatus', () => {
   })
 })
 
+describe('a carried-in bill acted on before the new session\'s year', () => {
+  const carried: [string, string, string][] = [
+    ['2026-01-12', 'H Prefiled and ordered printed', ''],
+    ['2026-02-27', 'H Continued to next session in Committee X (Voice Vote)', ''],
+  ]
+  const status = (bill: Record<string, string>, history: [string, string, string][]) =>
+    vocabulary.statuses[lisStatus(record('HB950', { Carried_over: 'Y', ...bill }, history), '20271')].label
+
+  it('reads Left in committee, dated after the continuation in the year before the session, as failed', () => {
+    expect(status({}, [...carried, ['2026-11-17', 'H Left in Committee X', '']])).toBe('Failed')
+  })
+
+  it('reads the same line dated in the session\'s own year the same way', () => {
+    expect(status({}, [...carried, ['2027-01-20', 'H Left in Committee X', '']])).toBe('Failed')
+  })
+
+  it('still reads a carried bill as continued until a line after the continuation', () => {
+    expect(status({}, carried)).toBe('Continued from last session')
+  })
+
+  it('counts a post-continuation action that isn\'t Left in as the bill having moved, so its flags decide', () => {
+    expect(status({ Passed_house: 'Y' }, [...carried, ['2026-11-17', 'H Referred to Committee on Courts', '']])).toBe('Passed the House')
+  })
+
+  it('does not let the earlier session\'s own actions set the status, including its late fiscal statement', () => {
+    const early: [string, string, string][] = [
+      ['2026-02-17', 'H Read third time and passed House (58-Y 36-N 0-A)', '26110413'],
+      ['2026-02-27', 'H Continued to next session in Committee X (Voice Vote)', ''],
+      ['2026-03-05', 'H Fiscal Impact Statement from Department of Planning and Budget (HB950)', 'HB950F122'],
+    ]
+    expect(status({ Passed_house: 'Y', Failed: 'Y' }, early)).toBe('Continued from last session')
+  })
+
+  it('leaves a bill that was not carried in alone: Left in committee there is not read as failed', () => {
+    const plain = record('HB951', {}, [['2026-01-12', 'H Prefiled and ordered printed', ''], ['2026-01-13', 'H Referred to Committee on Courts', ''], ['2026-02-10', 'H Left in Courts', '']])
+    expect(vocabulary.statuses[lisStatus(plain, '20261')].label).toBe('In committee')
+  })
+
+  it('comes out right from the files: the history stops in February and BILLS.CSV has the November action', () => {
+    const header = files2027.bills.split('\n')[0]
+    const cols = header.split(',').map(c => c.replace(/"/g, ''))
+    const row: Record<string, string> = {
+      Bill_id: 'HB950', Bill_description: 'A test bill.', Carried_over: 'Y', Last_house_action: 'Left in Committee X', Last_house_action_date: '11/17/2026',
+    }
+    const bills = `${header}\n${cols.map(c => `"${row[c] ?? (['Emergency', 'Passed_house', 'Passed_senate', 'Passed', 'Failed', 'Approved', 'Vetoed'].includes(c) ? 'N' : '')}"`).join(',')}\n`
+    const a = new LisAssembler('20271', bills)
+    a.add('history', 'Bill_id,History_date,History_description,History_refid\n"HB950","1/12/2026","H Prefiled and ordered printed",""\n"HB950","2/27/2026","H Continued to next session in Committee X (Voice Vote)",""\n')
+    const rec = a.result().records.get('HB950')!
+    expect(toLisMasterListEntry(rec, '20271', 1, 'h')).toMatchObject({ last_action: 'Left in Committee X', last_action_date: '2026-11-17', status: LIS_STATUS.failed })
+  })
+})
+
 describe('carry-over', () => {
   it('reads each way the LIS writes a continuation', () => {
     expect(continuationTarget('2026-02-06', 'H Continued to next session in Rules (Voice Vote)')).toBe('20271')

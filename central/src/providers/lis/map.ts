@@ -517,6 +517,27 @@ function thisSessionHistory(rec: LisRecord, sessionCode: string): LisHistoryEntr
 }
 
 /**
+ * The lines that show a carried-in bill acting since it was continued: every
+ * line dated after the latest continuation into this session, in any year. The
+ * LIS prefiles a continued bill for the new session in the months before the
+ * session's year, so an action in November belongs to the new session, though
+ * `thisSessionHistory` (which needs the session's own year) leaves it out. The
+ * earlier session's own lines are all dated on or before the continuation, so
+ * they never count; its fiscal impact statements, published after the
+ * continuation, are left out by name. Used for the bill's status.
+ */
+function sinceCarryOver(rec: LisRecord, sessionCode: string): LisHistoryEntry[] {
+  const { into } = lisCarry(rec, sessionCode)
+  if (!into) return []
+  return lisHistory(rec).filter(([date, desc]) => date > into.date && !FISCAL_LINE.test(desc))
+}
+
+/** The newest of some lines: the latest date, and of lines on one day the one the file lists last. */
+function latestOf(entries: LisHistoryEntry[]): LisHistoryEntry {
+  return entries.reduce((a, b) => (b[0] >= a[0] ? b : a))
+}
+
+/**
  * The sessions a carried-over bill may have come from, most likely first.
  * The LIS numbers a year's sessions 1 (regular) and 2 onward (special), and a
  * bill can be continued from either into either (the 2026 budget went from
@@ -558,7 +579,12 @@ export function lisStatus(rec: LisRecord, sessionCode: string): number {
   // until the bill moves in this session, Failed and Passed_* describe the old
   // one (HB 1238 of 2027 arrives Failed: defeated in a 2026 committee, then
   // continued).
-  if (carry.into && thisSessionHistory(rec, sessionCode).length === 0) return LIS_STATUS.continuedFromLastSession
+  if (carry.into) {
+    const since = sinceCarryOver(rec, sessionCode)
+    if (since.length === 0) return LIS_STATUS.continuedFromLastSession
+    // Left in committee ends a carried bill's session there. The flags can't say so: they are the earlier session's.
+    if (/^Left in\b/i.test(splitAction(latestOf(since)[1]).action)) return LIS_STATUS.failed
+  }
   if (yes(b.Failed)) return LIS_STATUS.failed
   if (yes(b.Passed)) return LIS_STATUS.passedGeneralAssembly
   const origin = b.Bill_id.startsWith('S') ? 'S' : 'H'
