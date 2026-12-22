@@ -17,7 +17,7 @@ This table lists every provider FloorVote has. It doesn't say which one your dep
 | GovInfo Bill Status | [`govinfo`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/govinfo) | United States (Congress) (US) | Optional: [`CONGRESS_API_KEY`](https://api.congress.gov/sign-up/) adds committee hearings and markups | [@wtadler](https://github.com/wtadler) |
 | DC Council | [`lims`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lims) | District of Columbia (DC) | [`LIMS_API_KEY`](https://lims.dccouncil.gov/api/help/index.html) | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Maryland General Assembly | [`mga`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mga) | Maryland (MD) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
-| Virginia General Assembly | [`lis`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lis) | Virginia (VA) | Optional: [`LIS_API_KEY`](https://lis.virginia.gov/developers) adds bill text (non-commercial use only) | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
+| Virginia General Assembly | [`lis`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lis) | Virginia (VA) | Optional: [`LIS_API_KEY`](https://lis.virginia.gov/developers) adds bill text and current bill history (non-commercial use only) | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 
 \* For bills that don't match any team's keywords and that no admin has picked to analyze, LegiScan keeps only the title, status, and latest action. Other providers keep every bill's history, sponsors, votes, and text.
 <!-- provider-table:end -->
@@ -57,7 +57,7 @@ GovInfo's Bill Status data comes from the Government Publishing Office and the L
 
 ## Virginia
 
-Bills, votes, and committee dockets come from the Legislative Information System's public data files and need no key. Bill text needs the optional `LIS_API_KEY`, and the LIS API's terms allow non-commercial use only, so setting the key accepts them. Without it, Virginia bills have no text.
+Bills, votes, and committee dockets come from the Legislative Information System's public data files and need no key. Bill text needs the optional `LIS_API_KEY`, and the LIS API's terms allow non-commercial use only, so setting the key accepts them. Without it, Virginia bills have no text. The key also brings each bill's full, current history from the API: the history file the LIS publishes stopped updating in mid-2026, so without the key a Virginia bill shows only each chamber's latest action since then.
 
 ## DC
 

@@ -18,7 +18,7 @@ const fetchMock = vi.fn()
 vi.stubGlobal('fetch', fetchMock)
 
 import { lis } from '../../src/providers/lis'
-import { LIS_API_BASE, LIS_FILES, LIS_FILES_BASE, type LisFile, type LisFiles } from '../../src/providers/lis/client'
+import { LIS_API_BASE, LIS_EVENT_API_BASE, LIS_FILES, LIS_FILES_BASE, type LisFile, type LisFiles } from '../../src/providers/lis/client'
 import { toHandle } from '../../src/lib/billHandle'
 import { mainSeam, resetCentral } from '../helpers/mainSeam'
 
@@ -43,6 +43,8 @@ let noPdf: Set<number>
 let brokenBlobs: Set<string>
 let served: Partial<Record<LisFile, { text: string; etag: string } | null>>
 let requests: { method: string; url: string; key: string | null }[]
+/** The event API's events by LegislationId (#1318); a bill with none gets a 204, so its history is the files'. */
+let events: Record<string, unknown[]>
 const apiCalls = () => requests.filter(r => r.url.startsWith(LIS_API_BASE))
 const blobGets = () => requests.filter(r => r.url.startsWith('https://lis.blob.core.windows.net/files/'))
 
@@ -54,6 +56,7 @@ const claim = (seam: typeof keyed) => seam.claim('VA', 'lis')
 beforeEach(async () => {
   await resetCentral()
   requests = []
+  events = {}
   textList = []
   listStatus = 200
   noPdf = new Set()
@@ -81,6 +84,11 @@ beforeEach(async () => {
           Success: true, FailureMessage: '', CacheKeyName: null,
         }))
       }
+    }
+    if (url.startsWith(`${LIS_EVENT_API_BASE}/`)) {
+      if (key !== KEY) return new Response('unauthorized', { status: 401 })
+      const list = events[new URL(url).searchParams.get('LegislationId') ?? '']
+      return list ? new Response(JSON.stringify({ LegislationEvents: list, Success: true, FailureMessage: '' })) : new Response(null, { status: 204 })
     }
     if (brokenBlobs.has(url)) return new Response('boom', { status: 500 })
     if (url.startsWith('https://lis.blob.core.windows.net/files/')) return new Response(PDF, { headers: { 'content-type': 'application/pdf' } })
@@ -255,5 +263,39 @@ describe('Virginia bill text without a key', () => {
     await claim(unkeyed)
     const { run: plain } = await unkeyed.syncAndIngest()
     expect(unkeyed.queuedIds(plain).length).toBe(withKey)
+  })
+})
+
+describe('Virginia bill history from the event API (#1318)', () => {
+  const event = (date: string, chamber: string, description: string) =>
+    ({ EventDate: `${date}T00:00:00`, ChamberCode: chamber, Description: description, SessionCode: '20261', Sequence: 1, DeletionDate: null, IsPublic: true })
+
+  beforeEach(() => {
+    textList = [row('HB1', 100, 1, 'HB1'), { ...row('HB61', 130, 1, 'HB61'), LegislationID: 61 }]
+    // HB1's events: one the history file lacks.
+    events = { 1: [event('2026-04-21', 'H', 'Test event the files lack')] }
+  })
+
+  it('serves a bill\'s events the files lack, with a key, and logs the call', async () => {
+    await claim(keyed)
+    await keyed.syncAndIngest()
+    const actions = (await billJson(keyed, 'HB1')).actions.map((a: any) => a.description)
+    expect(actions).toContain('Test event the files lack')
+    expect(actions.filter((a: string) => a === 'Test event the files lack')).toHaveLength(1)
+    expect((await callTypes()).filter(t => t === 'lis:GetPublicLegislationEventHistoryListAsync').length).toBeGreaterThan(0)
+  })
+
+  it('still syncs a bill whose events the API won\'t give, with the files\' history', async () => {
+    await claim(keyed)
+    await keyed.syncAndIngest()
+    const keyedActions = (await billJson(keyed, 'HB61')).actions.map((a: any) => a.description)
+    expect(keyedActions.length).toBeGreaterThan(5)
+  })
+
+  it('makes no event call without a key', async () => {
+    await claim(unkeyed)
+    await unkeyed.syncAndIngest()
+    expect(requests.filter(r => r.url.startsWith('https://lis.virginia.gov/'))).toEqual([])
+    expect((await billJson(unkeyed, 'HB1')).actions.map((a: any) => a.description)).not.toContain('Test event the files lack')
   })
 })
