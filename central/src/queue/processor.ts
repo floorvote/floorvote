@@ -68,7 +68,7 @@ export async function processIngestorQueue(
       continue
     }
     try {
-      await processBill(body, env, db)
+      await processBill(body, env, db, (message.attempts ?? 1) <= 1)
       message.ack()
     } catch (err) {
       console.error('[processor-ls] failed for billId', body.billId, errorText(err), err)
@@ -86,7 +86,7 @@ function hashRefetchAttempts(fetchError: string | null, hash: string): number {
   return m && m[1] === hash ? Number(m[2]) : 0
 }
 
-async function processBill(msg: BillMessage, env: Env, db: Db): Promise<void> {
+async function processBill(msg: BillMessage, env: Env, db: Db, firstAttempt = true): Promise<void> {
   const forceMetadata = msg.forceMetadata ?? false
   const forceAI = msg.forceAI ?? false
   const interactive = msg.interactive ?? false
@@ -94,7 +94,7 @@ async function processBill(msg: BillMessage, env: Env, db: Db): Promise<void> {
   // session, in one read. A bill central has no row for is the default's.
   const known = await db.select({
     provider: bills.provider, sessionId: bills.sessionId, carriedFrom: bills.carriedFrom, carriedWaits: bills.carriedWaits,
-    textsFetchedAt: bills.textsFetchedAt, detailHash: bills.detailHash,
+    textsFetchedAt: bills.textsFetchedAt, detailHash: bills.detailHash, changeHash: bills.changeHash,
   }).from(bills).where(eq(bills.billId, msg.billId)).get()
   const provider = getProvider(known?.provider ?? DEFAULT_PROVIDER_ID)
 
@@ -109,6 +109,16 @@ async function processBill(msg: BillMessage, env: Env, db: Db): Promise<void> {
     console.log(`[processor-ls] bill ${msg.billId} already had its first ${msg.firstIngestFor} ingest; skipped`)
     return
   }
+  // A snapshot sync's re-queue of a changed bill, one of the copies each pass
+  // adds while the bill waits: the bill already holds the hash it was queued
+  // for, so an earlier copy's ingest (or another) brought it there. Only on
+  // the first delivery: a retry follows an ingest that may have failed after
+  // writing the bill row, and must finish it (BillMessage.forChangeHash).
+  if (msg.forChangeHash !== undefined && firstAttempt && known?.changeHash === msg.forChangeHash) {
+    console.log(`[processor-ls] bill ${msg.billId} is already at the change it was queued for; skipped`)
+    return
+  }
+
   // An ingestAll first full ingest (cron/sync.ts): a copy whose bill has had
   // one since is skipped, and frees the bill's slot in the provider's budget.
   // Otherwise the run counts a try and frees the bill for later passes, once
@@ -485,7 +495,10 @@ export async function ingestMeasure(
   }).onConflictDoUpdate({
     target: bills.billId,
     set: {
-      changeHash:         holdBackChangeHash ? '' : bill.change_hash,
+      // change_hash is written last, after the tenants are told (below): an
+      // ingest that fails partway, and runs out of retries, leaves the bill
+      // behind its listed hash, so the next sync pass queues it again, and a
+      // copy already waiting (BillMessage.forChangeHash) still runs.
       // A bill first inserted from a masterlist (which carries no type) keeps the
       // column default 'B' until this runs, so write the type on every ingest.
       billType:           bill.bill_type,
@@ -803,6 +816,10 @@ export async function ingestMeasure(
     changes: calendarChanges,
   } : undefined
   await notifyTenants(bill.bill_id, env, db, now, forceMetadata, forceAI, detectedChanges, calendarBlock, interactive, matchProvenance, requester)
+
+  // Only now is the bill at this change (see the upsert above).
+  await db.update(bills).set({ changeHash: holdBackChangeHash ? '' : bill.change_hash })
+    .where(and(eq(bills.billId, bill.bill_id), eq(bills.provider, provider.id)))
 }
 
 /**
