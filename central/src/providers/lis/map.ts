@@ -517,6 +517,15 @@ function thisSessionHistory(rec: LisRecord, sessionCode: string): LisHistoryEntr
 }
 
 /**
+ * History lines that record no action on the bill itself: a placement on a
+ * committee's agenda, an impact statement, the budget's amendment notice, and
+ * the Governor's action deadline. Found after a bill's continuation in the
+ * recorded files (a 2026 history), and kept to those: a line not listed counts
+ * as the bill acting.
+ */
+const NO_ACTION = /^(?:Placed on .+ Agenda|Impact statement\b.*|Budget amendments available\b.*|Governor's Action Deadline\b.*)$/i
+
+/**
  * The lines that show a carried-in bill acting since it was continued: every
  * line dated after the latest continuation into this session, in any year. The
  * LIS prefiles a continued bill for the new session in the months before the
@@ -524,12 +533,12 @@ function thisSessionHistory(rec: LisRecord, sessionCode: string): LisHistoryEntr
  * `thisSessionHistory` (which needs the session's own year) leaves it out. The
  * earlier session's own lines are all dated on or before the continuation, so
  * they never count; its fiscal impact statements, published after the
- * continuation, are left out by name. Used for the bill's status.
+ * continuation, and the lines that record no action (`NO_ACTION`) are left out. Used for the bill's status.
  */
 function sinceCarryOver(rec: LisRecord, sessionCode: string): LisHistoryEntry[] {
   const { into } = lisCarry(rec, sessionCode)
   if (!into) return []
-  return lisHistory(rec).filter(([date, desc]) => date > into.date && !FISCAL_LINE.test(desc))
+  return lisHistory(rec).filter(([date, desc]) => date > into.date && !FISCAL_LINE.test(desc) && !NO_ACTION.test(splitAction(desc).action))
 }
 
 /** The newest of some lines: the latest date, and of lines on one day the one the file lists last. */

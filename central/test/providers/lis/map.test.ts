@@ -242,6 +242,12 @@ describe('a carried-in bill acted on before the new session\'s year', () => {
     expect(status({ Passed_house: 'Y', Failed: 'Y' }, early)).toBe('Continued from last session')
   })
 
+  it('keeps a carried bill\'s carried-over status when its only later line is an agenda placement, an impact statement, or a deadline', () => {
+    for (const line of ['H Placed on Counties, Cities and Towns Agenda', 'S Impact statement from DPB (SB950)', 'H Budget amendments available (HB950)', ' Governor\'s Action Deadline 11:59 p.m., April 13, 2027']) {
+      expect(status({ Failed: 'Y', Passed_house: 'Y' }, [...carried, ['2026-11-17', line, '']]), line).toBe('Continued from last session')
+    }
+  })
+
   it('leaves a bill that was not carried in alone: Left in committee there is not read as failed', () => {
     const plain = record('HB951', {}, [['2026-01-12', 'H Prefiled and ordered printed', ''], ['2026-01-13', 'H Referred to Committee on Courts', ''], ['2026-02-10', 'H Left in Courts', '']])
     expect(vocabulary.statuses[lisStatus(plain, '20261')].label).toBe('In committee')
