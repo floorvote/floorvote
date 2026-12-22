@@ -513,6 +513,13 @@ export async function applyMasterList(
   const unchanged = new Map<number, string>()
   /** Queued changed bills whose change_hash write this pass deferred, with the hash listed. */
   const deferredHash = new Map<number, string>()
+  /**
+   * Bills this pass linked to an instance for the first time. A queued one's
+   * stub is held back for its ingest to send, and an earlier copy's ingest may
+   * have read the links before this pass wrote the new one, so its message is
+   * never skipped (BillMessage.forChangeHash).
+   */
+  const newlyLinked = new Set<number>()
   let changedCount = 0
 
   for (const entry of list) {
@@ -584,6 +591,7 @@ export async function applyMasterList(
         prevMatchType === 'manual' ? 'manual' : (matched ? 'keyword' : null)
 
       if (!linkExists) {
+        newlyLinked.add(entry.bill_id)
         billTenantStmts.push(insertLinkWhileOwner(db,
           { billId: entry.bill_id, tenantId: t.tenantId, matchType: newMatchType }, session.state, session.provider))
       } else if ((prevMatchType ?? null) !== newMatchType) {
@@ -788,8 +796,10 @@ export async function applyMasterList(
           if (matchProvenance) return { body: { ...body, matchProvenance } }
           // A new keyword match must reach its instances even when the bill
           // is current, and a moved bill's first ingest must run whatever its
-          // hash, so only a plain re-queue is marked as skippable.
-          const forChangeHash = carried.has(body.billId) || firstFull.has(body.billId) ? undefined : deferredHash.get(body.billId)
+          // hash, so only a plain re-queue is marked as skippable, and not one
+          // whose new link's stub this pass left to the ingest.
+          const forChangeHash = carried.has(body.billId) || firstFull.has(body.billId) || newlyLinked.has(body.billId)
+            ? undefined : deferredHash.get(body.billId)
           return { body: forChangeHash === undefined ? body : { ...body, forChangeHash } }
         })
     )

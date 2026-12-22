@@ -632,8 +632,8 @@ describe('a changed bill queued again before its ingest lands', () => {
     failNextIngest.on = true
     const failed = await run(sent)
     expect(failed.messages[0].retry).toHaveBeenCalled()
-    // The failed attempt got as far as the bill row, so its hash is current, but the rest wasn't written.
-    expect(await storedHash(id)).toBe(sent[0].forChangeHash)
+    // The failed attempt got past the bill row, but the row keeps its old hash until the ingest finishes.
+    expect(await storedHash(id)).not.toBe(sent[0].forChangeHash)
 
     const fetchMeasure = vi.spyOn(example, 'fetchMeasure')
     try {
@@ -644,6 +644,73 @@ describe('a changed bill queued again before its ingest lands', () => {
     } finally {
       fetchMeasure.mockRestore()
     }
+  })
+
+  it('is queued again by a later pass, and ingested, when its ingest failed after the bill row on every attempt', async () => {
+    const id = await ingestedThenChanged()
+    const before = await storedHash(id)
+    const { bodies: sent } = await pass(cheap(10), { ingest: false })
+    failingBills.add(id)
+    try {
+      // The first delivery and the queue's three retries, then the message is gone (no dead-letter queue).
+      for (let attempts = 1; attempts <= 4; attempts++) {
+        const { messages } = await run(sent, { attempts })
+        expect(messages[0].retry).toHaveBeenCalled()
+      }
+    } finally {
+      failingBills.clear()
+    }
+    expect(await storedHash(id)).toBe(before)
+
+    const later = await pass(cheap(10), { ingest: false })
+    expect(later.queued).toEqual([id])
+    const { messages, full } = await run(later.bodies)
+    expect(messages[0].ack).toHaveBeenCalled()
+    expect(full.filter(m => m.billId === `legiscan:${id}`)).toHaveLength(1)
+    expect(await storedHash(id)).toBe(later.bodies[0].forChangeHash)
+  })
+
+  it('runs a waiting copy after an earlier copy failed after the bill row and ran out of retries', async () => {
+    const id = await ingestedThenChanged()
+    const first = await pass(cheap(10), { ingest: false })
+    const second = await pass(cheap(10), { ingest: false })
+    failingBills.add(id)
+    try {
+      for (let attempts = 1; attempts <= 4; attempts++) await run(first.bodies, { attempts })
+    } finally {
+      failingBills.clear()
+    }
+    const fetchMeasure = vi.spyOn(example, 'fetchMeasure')
+    try {
+      const { full } = await run(second.bodies)
+      expect(fetchMeasure).toHaveBeenCalledTimes(1)
+      expect(full.filter(m => m.billId === `legiscan:${id}`)).toHaveLength(1)
+    } finally {
+      fetchMeasure.mockRestore()
+    }
+  })
+
+  it('tells an instance newly linked by a pass that held back its stub, even when an earlier copy brought the bill current', async () => {
+    const id = await ingestedThenChanged()
+    const before = await storedHash(id)
+    const first = await pass(cheap(10), { ingest: false })
+    // Copy A lands, but as a pass that read the bill before A wrote its hash
+    // would see it: still behind. That pass links a newly covering instance,
+    // after A told the instances it had linked, and holds back its stub.
+    await run(first.bodies)
+    const landed = await storedHash(id)
+    await env.DB.prepare('UPDATE bills SET change_hash = ? WHERE bill_id = ?').bind(before, id).run()
+    const db = drizzle(env.DB, { schema })
+    await db.insert(schema.tenants).values({ tenantId: 'team2', name: 'Team 2', stateCoverage: '["ZZ"]', active: true })
+    const second = await pass(cheap(10), { ingest: false })
+    expect(second.queued).toEqual([id])
+    await env.DB.prepare('UPDATE bills SET change_hash = ? WHERE bill_id = ?').bind(landed, id).run()
+
+    const team2 = mockQueue()
+    const e = { ...(env as any), [tenantQueueBindingName('team')]: mockQueue(), [tenantQueueBindingName('team2')]: team2 }
+    const messages = second.bodies.map(body => ({ body, ack: vi.fn(), retry: vi.fn(), attempts: 1 }))
+    await processIngestorQueue({ messages } as any, e, db)
+    expect(bodies(team2).filter(m => m.billId === `legiscan:${id}`)).toHaveLength(1)
   })
 
   it('of a tracked bill gets one full ingest from two passes, and its instance one message', async () => {

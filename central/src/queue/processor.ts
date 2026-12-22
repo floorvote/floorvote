@@ -495,7 +495,10 @@ export async function ingestMeasure(
   }).onConflictDoUpdate({
     target: bills.billId,
     set: {
-      changeHash:         holdBackChangeHash ? '' : bill.change_hash,
+      // change_hash is written last, after the tenants are told (below): an
+      // ingest that fails partway, and runs out of retries, leaves the bill
+      // behind its listed hash, so the next sync pass queues it again, and a
+      // copy already waiting (BillMessage.forChangeHash) still runs.
       // A bill first inserted from a masterlist (which carries no type) keeps the
       // column default 'B' until this runs, so write the type on every ingest.
       billType:           bill.bill_type,
@@ -813,6 +816,10 @@ export async function ingestMeasure(
     changes: calendarChanges,
   } : undefined
   await notifyTenants(bill.bill_id, env, db, now, forceMetadata, forceAI, detectedChanges, calendarBlock, interactive, matchProvenance, requester)
+
+  // Only now is the bill at this change (see the upsert above).
+  await db.update(bills).set({ changeHash: holdBackChangeHash ? '' : bill.change_hash })
+    .where(and(eq(bills.billId, bill.bill_id), eq(bills.provider, provider.id)))
 }
 
 /**
