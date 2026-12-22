@@ -13,6 +13,9 @@
 /central/eslint.config.mjs                   @wtadler
 /central/eslint-provider-boundary.mjs        @wtadler
 /central/scripts/check-provider-boundary.mjs @wtadler
+# alison: Alabama Legislature (Alabama)
+/central/src/providers/alison/               @anotherpanacea-eng @wtadler
+/central/test/providers/alison/              @anotherpanacea-eng @wtadler
 # govinfo: GovInfo Bill Status (United States (Congress))
 /central/src/providers/govinfo/              @wtadler
 /central/test/providers/govinfo/             @wtadler

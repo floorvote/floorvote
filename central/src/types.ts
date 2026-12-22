@@ -81,6 +81,13 @@ export type Env = {
    * max_concurrency = 1. Falls back to INGESTOR_QUEUE when unset.
    */
   LEGINFO_INGESTOR_QUEUE?: Queue
+  /**
+   * Ingestor queue for Alabama bills, for the same reason as
+   * MGA_INGESTOR_QUEUE: a session has more than 1,600 measures and 2,900
+   * texts, each a separate download. Run its consumer at max_concurrency = 1.
+   * Falls back to INGESTOR_QUEUE when unset.
+   */
+  ALISON_INGESTOR_QUEUE?: Queue
   ADMIN_SECRET: string
   OPERATOR_NAME: string
   RESEND_API_KEY?: string

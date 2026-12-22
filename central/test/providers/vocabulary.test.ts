@@ -101,6 +101,10 @@ describe('the codes each provider writes', () => {
     expect(codes('leginfo')).toEqual(Array.from({ length: 16 }, (_, i) => 601 + i))
   })
 
+  it('covers every code the Alabama mapping writes, in the 700s', () => {
+    expect(codes('alison')).toEqual(Array.from({ length: 25 }, (_, i) => 701 + i))
+  })
+
   it('covers the eleven statuses the GovInfo derivation writes, in the 400s', () => {
     expect(codes('govinfo')).toEqual([401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411])
     const statuses = getProvider('govinfo').vocabulary.statuses
@@ -243,6 +247,12 @@ describe('where each provider\'s extras go on the bill page', () => {
   it('declares California\'s chapter as meta, the vote it needs as detail, and what its digest key says as flags', () => {
     expect(placements('leginfo')).toEqual({
       meta: ['chapter'], detail: ['voteRequired'], flag: ['urgency', 'taxLevy', 'appropriation', 'localProgram'], panel: ['fiscalCommittee'],
+    })
+  })
+
+  it('declares Alabama\'s act number as meta, when it takes effect and what a nominee is nominated to as detail', () => {
+    expect(placements('alison')).toEqual({
+      meta: ['act'], detail: ['effective', 'effectiveOther', 'board', 'appointedBy'], flag: [], panel: ['actSummary', 'actLink'],
     })
   })
 
