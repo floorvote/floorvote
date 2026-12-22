@@ -7,7 +7,8 @@
 
 import { and, eq, isNotNull, sql } from 'drizzle-orm'
 import { bills } from '../db/schema'
-import { clearedAnalysis, engagementCondition, hasTrackedGroupMate } from './untrackedAnalysis'
+import { engagementCondition } from '../discussion'
+import { clearedAnalysis, hasTrackedGroupMate } from './untrackedAnalysis'
 import { centralFetch } from './centralFetch'
 import { errorText } from '../../../shared/errorText'
 import type { AppDb, Env } from '../types'

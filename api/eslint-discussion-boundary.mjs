@@ -39,8 +39,8 @@ const SQL_NAMING = /(?:\b(?:FROM|JOIN|INTO|UPDATE|TABLE)|\bFROM\b[^;()]*?,)\s*(?
  * The module's exports that read stored discussion whatever the setting says. They show none of it: they keep a bill
  * that holds comments or votes from being deleted or dropped. Only these files may use them.
  */
-export const UNCHECKED_EXPORTS = new Set(['billHasDiscussion', 'billsWithDiscussion', 'discussionCounts'])
-const UNCHECKED_USERS = new Set(['lib/draftDelete', 'lib/demoFreeze', 'lib/untrackedAnalysis'].map(f => path.join(SRC, f)))
+export const UNCHECKED_EXPORTS = new Set(['billHasDiscussion', 'billsWithDiscussion', 'discussionCounts', 'engagementCondition'])
+const UNCHECKED_USERS = new Set(['lib/draftDelete', 'lib/demoFreeze', 'lib/untrackedAnalysis', 'lib/staleKeywordMatch'].map(f => path.join(SRC, f)))
 
 /** The import path a node names, or null when it is computed at runtime. */
 function specifierOf(source) {

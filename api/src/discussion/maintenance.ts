@@ -3,7 +3,7 @@
 // since none of them shows anything, and a hidden comment must still follow its bill or leave with its author.
 import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm'
 import type { SQLiteColumn } from 'drizzle-orm/sqlite-core'
-import { billMutes, commentReactions, comments, memberVotes, notifications } from '../db/schema'
+import { billMutes, bills, commentReactions, comments, memberVotes, notifications, notes, officialPositions } from '../db/schema'
 import type { AppDb } from '../types'
 
 type BatchItem = Parameters<AppDb['batch']>[0][number]
@@ -68,6 +68,21 @@ export function billHasDiscussion(billId: SQL | SQLiteColumn, opts: { includeDel
   const live = opts.includeDeleted ? sql`` : sql` AND dc.deleted_at IS NULL`
   return sql`(EXISTS (SELECT 1 FROM member_votes dv WHERE dv.bill_id = ${billId})
     OR EXISTS (SELECT 1 FROM comments dc WHERE dc.bill_id = ${billId}${live}))`
+}
+
+/**
+ * Engagement with the bill row being selected or updated: any member vote, official position, non-deleted comment,
+ * or non-empty note, as a SQL condition. It counts stored discussion whatever the setting says, so a hidden vote or
+ * comment still keeps a bill from being untracked or its analysis cleared. It shows none of it: only the files in
+ * UNCHECKED_USERS (eslint-discussion-boundary.mjs) may use it. The in-memory lookup (engagedKeywordBillIds) and the
+ * atomic statements (settleStaleKeywordBill, settleUntrackedCompanions) share this one definition.
+ */
+export function engagementCondition(): SQL {
+  return sql`(
+    ${billHasDiscussion(bills.id)}
+    OR EXISTS (SELECT 1 FROM ${officialPositions} WHERE ${officialPositions.billId} = ${bills.id})
+    OR EXISTS (SELECT 1 FROM ${notes} WHERE ${notes.billId} = ${bills.id} AND ${notes.content} <> '')
+  )`
 }
 
 /** Which of `billIds` have a member vote or a live comment. */

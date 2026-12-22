@@ -14,7 +14,7 @@ export {
 export { firstCommentTimes, loadBillPageDiscussion, type BillPageComment, type BillPageDiscussion } from './billPage'
 export {
   billHasDiscussion, billsWithDiscussion, clearAllDiscussion, deleteDiscussionOfDeletedBills, deleteMembersDiscussion,
-  deleteDiscussionOfBills, discussionCounts, moveDiscussionToBill,
+  deleteDiscussionOfBills, discussionCounts, engagementCondition, moveDiscussionToBill,
 } from './maintenance'
 export {
   attachmentsEnabled, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_COMMENT, purgeAttachments, removeFilesOfDeletedComments,

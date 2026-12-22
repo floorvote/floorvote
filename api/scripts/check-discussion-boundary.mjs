@@ -85,6 +85,11 @@ const cases = [
   [ROUTE, "import { billsWithDiscussion, discussionCounts } from '../../discussion'", 2],
   ['src/lib/draftDelete.ts', "import { billHasDiscussion, billsWithDiscussion, discussionCounts } from '../discussion'", 0],
   ['src/lib/untrackedAnalysis.ts', "import { billHasDiscussion } from '../discussion'", 0],
+  // engagementCondition counts stored discussion whatever the setting says, so it has the same two users.
+  [LIB, "import { engagementCondition } from '../discussion'", 1],
+  [ROUTE, "import { engagementCondition } from '../../discussion'", 1],
+  ['src/lib/untrackedAnalysis.ts', "import { engagementCondition } from '../discussion'", 0],
+  ['src/lib/staleKeywordMatch.ts', "import { engagementCondition } from '../discussion'", 0],
   // Inside the module, and the schema itself, anything goes.
   [INSIDE, "import { comments } from '../db/schema'\nexport const q = 'DELETE FROM comments'", 0],
   ['src/discussion/routes/x.ts', "import { groupVotes } from '../votes'", 0],
