@@ -1717,3 +1717,65 @@ describe('BillDetail draft visual marker', () => {
     expect(badge.style.border).not.toContain('dashed')
   })
 })
+
+// Some legislatures' official titles run to thousands of characters (a whole table of
+// contents of the sections an omnibus bill amends), so the page heading folds past five
+// lines with the shared fold link. jsdom has no layout: the heading's scrollHeight and
+// clientHeight are stubbed to say whether it is cut off.
+describe('BillDetail title fold', () => {
+  const LONG = 'In preliminary provisions, further providing for definitions; in county boards, further providing for powers and duties; '.repeat(40).trim()
+  const dims = { scrollHeight: 0, clientHeight: 0 }
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    Object.assign(dims, { scrollHeight: 0, clientHeight: 0 })
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.tagName === 'H1' ? dims.scrollHeight : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.tagName === 'H1' ? dims.clientHeight : 0
+    })
+  })
+
+  async function renderTitle(title: string) {
+    makeMockApiFetch({ title })
+    render(<MemoryRouter><BillDetail /></MemoryRouter>)
+    return screen.findByRole('heading', { level: 1 })
+  }
+
+  it('clamps a title that runs past five lines and offers "Show more" outside the heading', async () => {
+    dims.scrollHeight = 600; dims.clientHeight = 140
+    const heading = await renderTitle(LONG)
+    expect(heading).toHaveTextContent(LONG)
+    expect(heading.style.webkitLineClamp).toBe('5')
+    const toggle = await screen.findByRole('button', { name: /^Show more$/ })
+    expect(heading.contains(toggle)).toBe(false)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('opens to the whole title with "Show less", and folds again', async () => {
+    const user = userEvent.setup()
+    dims.scrollHeight = 600; dims.clientHeight = 140
+    await renderTitle(LONG)
+    await user.click(await screen.findByRole('button', { name: /^Show more$/ }))
+    const less = await screen.findByRole('button', { name: /^Show less$/ })
+    expect(less).toHaveAttribute('aria-expanded', 'true')
+    const heading = screen.getByRole('heading', { level: 1 })
+    expect(heading.style.webkitLineClamp).toBe('')
+    expect(heading).toHaveTextContent(LONG)
+    await user.click(less)
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).style.webkitLineClamp).toBe('5'))
+  })
+
+  it('shows no toggle when the title fits in five lines', async () => {
+    dims.scrollHeight = 56; dims.clientHeight = 56
+    const heading = await renderTitle('Relates to ballot access')
+    expect(heading).toHaveTextContent('Relates to ballot access')
+    expect(screen.queryByRole('button', { name: /^Show (more|less)$/ })).toBeNull()
+  })
+
+  it('keeps the heading margin on the fold wrapper, not the clamped heading', async () => {
+    dims.scrollHeight = 600; dims.clientHeight = 140
+    const heading = await renderTitle(LONG)
+    expect(heading.style.margin).toBe('0px')
+  })
+})

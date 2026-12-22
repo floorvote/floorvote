@@ -76,7 +76,7 @@ import { isEditableTarget } from '../lib/isEditableTarget'
 import { BillPicker, type BillOption } from '../components/BillPicker'
 import { editableFieldBox } from '../lib/editableFieldStyle'
 import { CollapsibleSection } from '../components/CollapsibleSection'
-import { FoldToggle, useFold } from '../components/Fold'
+import { Fold, FoldToggle, useFold } from '../components/Fold'
 import { ProviderExtrasList, ExtraMetaItem, ExtraDetailList, ExtraFlagItem, placeExtras } from '../components/ProviderExtras'
 import type { BillExtras } from '../../../shared/providerExtras'
 import { RELATIONSHIP_KINDS, RELATIONSHIP_KIND_LABELS, isRelationshipKind, type RelationshipKind } from '../../../shared/relationshipKinds'
@@ -248,6 +248,8 @@ export function largestFittingPrefix(len: number, fits: (n: number) => boolean):
 // out at. The line-height must be explicit: the measurement below turns it into
 // a pixel budget, and a computed `normal` gives no number to multiply.
 const ABSTRACT_MAX_LINES = 2
+// About 450 characters at full width: past it on fewer than 1 bill in 250.
+const TITLE_FOLD_LINES = 5
 const ABSTRACT_LINE_HEIGHT = 1.45
 
 // The bill's italic abstract. Collapsed it shows two lines, with the shared fold
@@ -2052,13 +2054,18 @@ export function BillDetail() {
             </button>
           </h1>
         ) : (
-          <h1
+          // Some official titles list every section an omnibus bill amends and run to
+          // thousands of characters, so the heading folds past TITLE_FOLD_LINES.
+          <Fold
+            as="h1"
+            collapsed={{ lines: TITLE_FOLD_LINES }}
             style={{
-              fontSize: fontSize.xxxl, fontWeight: fontWeight.bold, color: color.textPrimary, margin: '0 0 4px', fontFamily: "'Source Serif 4', serif",
+              fontSize: fontSize.xxxl, fontWeight: fontWeight.bold, color: color.textPrimary, margin: 0, fontFamily: "'Source Serif 4', serif",
             }}
+            wrapperStyle={{ margin: '0 0 4px' }}
           >
             {billDisplayTitle(bill) || bill.abstract}
-          </h1>
+          </Fold>
         )}
         {bill.abstract && bill.title && bill.abstract.trim().toLowerCase() !== bill.title.trim().toLowerCase() && (
           <AbstractText text={bill.abstract} />
