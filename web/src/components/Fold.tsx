@@ -192,8 +192,9 @@ const FADE_MASK = 'linear-gradient(to bottom, black calc(100% - 1.4em), transpar
  */
 export function Fold({ collapsed, as: Tag = 'div', style, className, wrapperStyle, toggleStyle, children }: {
   collapsed: FoldCollapse
-  /** The element holding the content (and its clamp). */
-  as?: 'div' | 'p'
+  /** The element holding the content (and its clamp). A heading keeps its role, with the
+   *  toggle after it rather than inside it. */
+  as?: 'div' | 'p' | 'h1'
   /** Typography and the like for the content element. */
   style?: CSSProperties
   /** On the outer wrapper, for a stylesheet that reaches the rendered content. */
