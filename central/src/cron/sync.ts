@@ -1,3 +1,4 @@
+import { coversSession } from '../lib/sessionCoverage'
 import { eq, and, inArray, isNotNull, sql } from 'drizzle-orm'
 import { DEFAULT_PROVIDER_ID, findProvider, getProvider, type Provider, type SessionRef, type SyncEntry } from '../providers'
 import { sessions, bills, billTenants, billSasts, tenants, keywordRegistry, sessionSyncLog } from '../db/schema'
@@ -207,15 +208,13 @@ export async function runSync(env: Env, db: Db): Promise<void> {
     .where(and(inArray(sessions.state, [...trackedStates]), eq(sessions.provider, provider.id)))
     .all()
 
-  const tenantsByState = new Map<string, { tenantId: string; stateCoverage: string; queueId: string | null }[]>()
+  const tenantsByState = new Map<string, typeof activeTenants>()
   for (const state of trackedStates) {
     const covering = activeTenants.filter(t => {
       const coverage = storedCoverage(t.stateCoverage)
       return coverage.includes('*') || coverage.includes(state)
     })
-    tenantsByState.set(state, covering.map(t => ({
-      tenantId: t.tenantId, stateCoverage: t.stateCoverage, queueId: t.queueId ?? null,
-    })))
+    tenantsByState.set(state, covering)
   }
 
   // Decide mode for each session up-front, then process in parallel so I/O waits
@@ -231,7 +230,7 @@ export async function runSync(env: Env, db: Db): Promise<void> {
   const failures: SessionFailure[] = []
   const recoveries: Recovery[] = []
   const tasks = sessionsToProcess.map(async ({ session, mode }) => {
-    const coveringTenants = tenantsByState.get(session.state) ?? []
+    const coveringTenants = tenantsByState.get(session.state)?.filter(t => coversSession(t.coverageStartYear, session)) ?? []
     if (coveringTenants.length === 0) {
       console.log(`[sync-ls] skip ${session.state}/${session.sessionId}: no covering tenants`)
       return

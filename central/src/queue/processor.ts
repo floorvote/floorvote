@@ -1,3 +1,4 @@
+import { deliverableLink } from '../lib/sessionCoverage'
 import { eq, and, isNull, isNotNull, sql } from 'drizzle-orm'
 import { DEFAULT_PROVIDER_ID, findProvider, getProvider, type CentralMeasure, type MeasureRef, type Provider } from '../providers'
 import {
@@ -1074,7 +1075,7 @@ async function notifyTenants(
     .select({ tenantId: billTenants.tenantId, matchType: billTenants.matchType, queueId: tenants.queueId })
     .from(billTenants)
     .leftJoin(tenants, eq(tenants.tenantId, billTenants.tenantId))
-    .where(eq(billTenants.billId, billId))
+    .where(and(eq(billTenants.billId, billId), deliverableLink(tenants.coverageStartYear)))
     .all()
 
   for (const t of matchingTenants) {

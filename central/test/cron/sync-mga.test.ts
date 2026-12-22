@@ -130,6 +130,20 @@ describe('Maryland session refresh', () => {
 })
 
 describe('the Maryland sync', () => {
+  it('discovers sessions but skips the snapshot until an instance qualifies', async () => {
+    const db = drizzle(env.DB, { schema })
+    await db.update(schema.tenants).set({ coverageStartYear: THIS_YEAR + 1 })
+    const { env: e } = makeEnv()
+    expect(await runSnapshotSync(mgaProvider, e, db)).toEqual([])
+    expect(mga.getMgaSession).not.toHaveBeenCalled()
+    expect(await db.select().from(schema.sessions)).toHaveLength(1)
+    await db.insert(schema.tenants).values({ tenantId: 'other', name: 'Other', stateCoverage: '["MD"]' })
+    await runSnapshotSync(mgaProvider, e, db)
+    const links = await db.select().from(schema.billTenants)
+    expect(links.length).toBeGreaterThan(0)
+    expect(new Set(links.map(l => l.tenantId))).toEqual(new Set(['other']))
+  })
+
   it('does nothing until MD is claimed for the MGA', async () => {
     const db = drizzle(env.DB, { schema })
     await db.delete(schema.stateProviders)
