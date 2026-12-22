@@ -539,6 +539,23 @@ async function seedTenantWithStatesAndMatch(tenantId: string) {
   ])
 }
 
+it.each([
+  ['refresh-stubs', ['legiscan:12']],
+  ['refresh-metadata', ['legiscan:21', 'legiscan:22']],
+  ['refresh-metadata?state=AZ', ['legiscan:21']],
+] as const)('respects coverage and manual picks on %s', async (route, expected) => {
+  await seedTenantWithStatesAndMatch('limited')
+  await env.DB.prepare("UPDATE tenants SET coverage_start_year = 2027 WHERE tenant_id = 'limited'").run()
+  await env.DB.prepare('UPDATE sessions SET year_end = 2027 WHERE session_id = 2').run()
+  const sendBatch = vi.fn().mockResolvedValue(undefined)
+  const [action, query] = route.split('?')
+  const res = await app.request('/api/admin/' + action + '/limited' + (query ? '?' + query : ''),
+    { method: 'POST', headers: { 'x-admin-secret': 'test-secret' } },
+    { ...(env as any), TENANT_QUEUE_LIMITED: { sendBatch, send: vi.fn() } })
+  expect(res.status).toBe(200)
+  expect(sendBatch.mock.calls.flatMap(([batch]) => batch.map((m: any) => m.body.billId)).sort()).toEqual(expected)
+})
+
 describe('POST /admin/refresh-stubs/:tenantId', () => {
   it('returns 401 without admin secret', async () => {
     const res = await app.request('/api/admin/refresh-stubs/test-tenant', { method: 'POST' }, env)

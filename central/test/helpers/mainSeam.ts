@@ -147,7 +147,7 @@ export function mainSeam(provider: Provider, opts: {
     return row.billId
   }
 
-  return { db, makeRun, queued, queuedIds, sentToTenant, central, getJson, claim, sync, syncAndIngest, ingest, addTenant, billIdOf }
+  return { db, makeRun, queued, queuedIds, sentToTenant, central, getJson, claim, sync, syncAndIngest, consume, ingest, addTenant, billIdOf }
 }
 
 export type MainSeam = ReturnType<typeof mainSeam>

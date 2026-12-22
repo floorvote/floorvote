@@ -205,6 +205,8 @@ npx wrangler d1 execute floorvote-[slug] --remote --env [slug] \
   --command "INSERT OR REPLACE INTO association_config (key, value) VALUES ('state_coverage', '[\"NJ\",\"RI\",\"WY\",\"WI\"]')"
 ```
 
+If the team wants automatic bill coverage to begin in a particular year, [set the first year in central](/setup/operating#choosing-the-first-year-of-bill-coverage) before the next step.
+
 ## Step 5: Deploy the worker
 
 From `api/`:

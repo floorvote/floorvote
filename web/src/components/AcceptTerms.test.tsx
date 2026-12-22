@@ -11,7 +11,7 @@ vi.mock('react-router-dom', async () => {
 })
 
 vi.mock('../lib/legalVisibility', () => ({
-  legalDocsVisible: () => ({ showTerms: true, showPrivacy: true }),
+  useLegalDocuments: () => ({ publication: { termsHash: 'a', privacyHash: 'b', termsUpdated: '2026-01-01' }, showTerms: true, showPrivacy: true }),
 }))
 vi.mock('../context/DemoContext', () => ({ useDemo: () => ({ demoMode: false }) }))
 
@@ -58,8 +58,19 @@ describe('AcceptTerms', () => {
     fireEvent.click(screen.getByRole('checkbox'))
     fireEvent.click(screen.getByRole('button', { name: /continue/i }))
     await waitFor(() => expect(api.apiFetch).toHaveBeenCalledTimes(1))
-    expect(api.apiFetch).toHaveBeenCalledWith('/auth/accept-terms', { method: 'POST' })
+    expect(api.apiFetch).toHaveBeenCalledWith('/auth/accept-terms', { method: 'POST', body: JSON.stringify({ termsHash: 'a', privacyHash: 'b', termsUpdated: '2026-01-01' }) })
     await waitFor(() => expect(setTermsAccepted).toHaveBeenCalledTimes(1))
+  })
+
+  it('requires another review when publication changed during acceptance', async () => {
+    vi.mocked(api.apiFetch).mockRejectedValueOnce({ status: 409 })
+    renderIt()
+    expect(screen.getAllByRole('link')[0]).toHaveAttribute('href', '/terms?revision=a')
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/reload/i)
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
+    expect(setTermsAccepted).not.toHaveBeenCalled()
   })
 
   // A same-tab navigation would unmount the interstitial and discard the

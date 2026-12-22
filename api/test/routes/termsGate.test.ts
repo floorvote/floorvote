@@ -103,21 +103,66 @@ describe('the terms gate in requireAuth', () => {
     expect((await res.json() as { code?: string }).code).toBe('terms_not_accepted')
   })
 
-  it('exempts exactly one path, and no more', () => {
-    expect(TERMS_EXEMPT.size).toBe(1)
-    expect([...TERMS_EXEMPT]).toEqual(['POST /api/auth/accept-terms'])
+  it('exempts only reading and accepting documents', () => {
+    expect(TERMS_EXEMPT.size).toBe(2)
+    expect([...TERMS_EXEMPT]).toEqual(['GET /api/auth/legal', 'POST /api/auth/accept-terms'])
   })
 })
 
 describe('POST /api/auth/accept-terms', () => {
+  const pair = { termsHash: 'a'.repeat(64), privacyHash: 'b'.repeat(64), termsUpdated: CURRENT }
+  const post = (termsUpdated = CURRENT) => ({
+    method: 'POST', headers: { Cookie: cookie }, body: JSON.stringify({ ...pair, termsUpdated }),
+  })
   let userId: string
   let cookie: string
 
   beforeEach(async () => {
     await clearDb()
+    await env.DB.prepare("INSERT INTO legal_revisions VALUES (?, 'Terms'), (?, 'Privacy')")
+      .bind(pair.termsHash, pair.privacyHash).run()
+    await env.DB.prepare('INSERT INTO legal_publications (terms_hash, privacy_hash, terms_updated) VALUES (?, ?, ?)')
+      .bind(pair.termsHash, pair.privacyHash, CURRENT).run()
     userId = await seedUser({ role: 'member' })
     await seedMagicLink(userId, { used: true })
     cookie = `session=${await seedSession(userId)}`
+  })
+
+  it('serves members before acceptance and honors public visibility per document', async () => {
+    const get = (path: string, options = armed) =>
+      app.request('/api/auth/' + path, { headers: { Cookie: cookie } }, options)
+    expect(await (await get('legal')).json()).toEqual(pair)
+    expect(await (await get('legal?document=terms')).json()).toEqual({ content: 'Terms' })
+    expect((await get('public-legal?document=terms')).status).toBe(404)
+    await env.DB.prepare('INSERT INTO legal_publications (terms_hash, privacy_hash, terms_updated, terms_public) VALUES (?, ?, ?, 1)')
+      .bind(pair.termsHash, pair.privacyHash, CURRENT).run()
+    expect((await get('public-legal?document=terms')).status).toBe(200)
+    expect((await get('public-legal?document=privacy')).status).toBe(404)
+    expect((await get('public-legal?document=terms', { ...armed, DEMO_MODE: 'true' })).status).toBe(404)
+  })
+
+  it('keeps a staged pair separate until its date is deployed', async () => {
+    await env.DB.prepare('INSERT INTO legal_publications (terms_hash, privacy_hash, terms_updated) VALUES (?, ?, ?)')
+      .bind(pair.privacyHash, pair.termsHash, NEWER).run()
+    const headers = { Cookie: cookie }
+    const old = await app.request('/api/auth/legal', { headers }, armed)
+    expect(old.headers.get('cache-control')).toContain('no-store')
+    expect(await old.json()).toEqual(pair)
+    const stale = '/api/auth/legal?document=terms&revision=' + pair.termsHash
+    const bumped = { ...armed, LEGAL_TERMS_UPDATED: NEWER }
+    expect((await app.request(stale, { headers }, bumped)).status).toBe(409)
+    expect((await app.request('/api/auth/accept-terms', post(), bumped)).status).toBe(409)
+    expect(await rows()).toHaveLength(0)
+  })
+
+  it('rejects a stale pair, even for a minor revision, and keeps old acceptances valid', async () => {
+    await env.DB.prepare('INSERT INTO legal_publications (terms_hash, privacy_hash, terms_updated) VALUES (?, ?, ?)')
+      .bind(pair.privacyHash, pair.termsHash, CURRENT).run()
+    expect((await app.request('/api/auth/accept-terms', post(), armed)).status).toBe(409)
+    expect(await rows()).toHaveLength(0)
+    await accept(userId, CURRENT)
+    expect((await rows())[0]).toMatchObject({ termsHash: null, privacyHash: null })
+    expect((await app.request('/api/stats/sidebar', { headers: { Cookie: cookie } }, armed)).status).toBe(200)
   })
 
   async function rows() {
@@ -127,34 +172,37 @@ describe('POST /api/auth/accept-terms', () => {
 
   // The endpoint must not be gated behind the gate it clears.
   it('succeeds while un-accepted, which is the only state it is ever called in', async () => {
-    const res = await app.request('/api/auth/accept-terms', { method: 'POST', headers: { Cookie: cookie } }, armed)
+    const res = await app.request('/api/auth/accept-terms', post(), armed)
     expect(res.status).toBe(204)
   })
 
   it('inserts exactly one row, stamped with the current value', async () => {
-    await app.request('/api/auth/accept-terms', { method: 'POST', headers: { Cookie: cookie } }, armed)
+    await app.request('/api/auth/accept-terms', post(), armed)
     const r = await rows()
     expect(r).toHaveLength(1)
-    expect(r[0].termsUpdated).toBe(CURRENT)
+    expect(r[0]).toMatchObject(pair)
   })
 
   it('writes accepted_at in the space-separated db shape, never an ISO string', async () => {
-    await app.request('/api/auth/accept-terms', { method: 'POST', headers: { Cookie: cookie } }, armed)
+    await app.request('/api/auth/accept-terms', post(), armed)
     const r = await rows()
     expect(r[0].acceptedAt).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
   })
 
   it('no-ops on a double submit — one row, still 204', async () => {
-    await app.request('/api/auth/accept-terms', { method: 'POST', headers: { Cookie: cookie } }, armed)
-    const second = await app.request('/api/auth/accept-terms', { method: 'POST', headers: { Cookie: cookie } }, armed)
+    await app.request('/api/auth/accept-terms', post(), armed)
+    const second = await app.request('/api/auth/accept-terms', post(), armed)
     expect(second.status).toBe(204)
     expect(await rows()).toHaveLength(1)
   })
 
   it('inserts a second row after a bump, rather than updating the first', async () => {
-    await app.request('/api/auth/accept-terms', { method: 'POST', headers: { Cookie: cookie } }, armed)
+    await app.request('/api/auth/accept-terms', post(), armed)
     const bumped = { ...env, LEGAL_TERMS_UPDATED: NEWER }
-    await app.request('/api/auth/accept-terms', { method: 'POST', headers: { Cookie: cookie } }, bumped)
+    expect((await app.request('/api/auth/accept-terms', post(NEWER), bumped)).status).toBe(409)
+    await env.DB.prepare('INSERT INTO legal_publications (terms_hash, privacy_hash, terms_updated) VALUES (?, ?, ?)')
+      .bind(pair.termsHash, pair.privacyHash, NEWER).run()
+    await app.request('/api/auth/accept-terms', post(NEWER), bumped)
     const r = await rows()
     expect(r).toHaveLength(2)
     expect(r.map(x => x.termsUpdated).sort()).toEqual([CURRENT, NEWER])
@@ -162,7 +210,7 @@ describe('POST /api/auth/accept-terms', () => {
 
   it('clears the gate — a previously 403ing route passes afterwards', async () => {
     expect((await app.request('/api/stats/sidebar', { headers: { Cookie: cookie } }, armed)).status).toBe(403)
-    await app.request('/api/auth/accept-terms', { method: 'POST', headers: { Cookie: cookie } }, armed)
+    await app.request('/api/auth/accept-terms', post(), armed)
     expect((await app.request('/api/stats/sidebar', { headers: { Cookie: cookie } }, armed)).status).toBe(200)
   })
 
@@ -172,7 +220,7 @@ describe('POST /api/auth/accept-terms', () => {
   })
 
   it('records nothing when the gate is disarmed, having nothing to record against', async () => {
-    const res = await app.request('/api/auth/accept-terms', { method: 'POST', headers: { Cookie: cookie } }, env)
+    const res = await app.request('/api/auth/accept-terms', post(), env)
     expect(res.status).toBe(204)
     expect(await rows()).toHaveLength(0)
   })
@@ -349,4 +397,8 @@ describe('superadmins skip the terms gate', () => {
     const down = { ...armed, CENTRAL: { fetch: async () => new Response('boom', { status: 500 }) } } as unknown as typeof armed
     expect((await app.request('/api/bills', { headers: { Cookie: cookie } }, down)).status).toBe(403)
   })
+})
+
+it('protects the runtime documents before sign-in', async () => {
+  expect((await app.request('/api/auth/legal', {}, armed)).status).toBe(401)
 })

@@ -120,6 +120,7 @@ export default withMermaid(
                 { text: 'GitHub Actions deploys', link: '/setup/github-actions' },
                 { text: 'Data directly from legislatures', link: '/setup/legislature-data' },
                 { text: 'Turnstile', link: '/setup/turnstile' },
+                { text: 'Legal documents', link: '/setup/legal' },
                 { text: 'Public demo site', link: '/setup/demo' },
               ],
             },

@@ -1,3 +1,4 @@
+import { coversSession, deliverableLink } from '../lib/sessionCoverage'
 import { Hono, type Context } from 'hono'
 import { drizzle } from 'drizzle-orm/d1'
 import { eq, and, isNull, isNotNull, inArray, like } from 'drizzle-orm'
@@ -337,7 +338,7 @@ adminRoutes.post('/anomaly-watch', async (c) => {
 
 adminRoutes.post('/backfill-match-types', async (c) => {
   const db = drizzle(c.env.DB, { schema })
-  const allTenants = await db.select({ tenantId: tenants.tenantId }).from(tenants).all()
+  const allTenants = await db.select({ tenantId: tenants.tenantId, start: tenants.coverageStartYear }).from(tenants).all()
 
   const results: { tenantId: string; matched: number; checked: number }[] = []
   const FLUSH_BATCH = 500
@@ -364,6 +365,7 @@ adminRoutes.post('/backfill-match-types', async (c) => {
       .innerJoin(bills, eq(billTenants.billId, bills.billId))
       .where(and(
         eq(billTenants.tenantId, t.tenantId),
+        deliverableLink(t.start),
         isNull(billTenants.matchType),
       ))
       .all()
@@ -443,6 +445,7 @@ adminRoutes.post('/sync-keywords/:tenantId', guardCallerTenantParam(), async (c)
     .innerJoin(bills, eq(billTenants.billId, bills.billId))
     .where(and(
       eq(billTenants.tenantId, tenantId),
+      deliverableLink(tenant.coverageStartYear),
       isNull(billTenants.matchType),
     ))
     .all()
@@ -527,6 +530,7 @@ adminRoutes.post('/fetch-missing-texts/:tenantId', async (c) => {
     )
     .where(and(
       eq(schema.billTenants.tenantId, tenantId),
+      deliverableLink(tenant.coverageStartYear),
       allBills ? undefined : isNotNull(schema.billTenants.matchType),  // optional matchType filter
       isNull(schema.billTexts.billId),           // LEFT JOIN miss → no R2 text found
     ))
@@ -614,15 +618,16 @@ async function refreshTenantLinks(
 
   // bill_tenants has no state column, so only join to bills when a state filter
   // is requested — the unscoped query stays identical to the pre-filter query.
+  const eligible = deliverableLink(tenant.coverageStartYear)
   const links = state
     ? await db.select({ billId: billTenants.billId })
       .from(billTenants)
       .innerJoin(bills, eq(bills.billId, billTenants.billId))
-      .where(and(eq(billTenants.tenantId, tenantId), matchTypeCond, eq(bills.state, state)))
+      .where(and(eq(billTenants.tenantId, tenantId), matchTypeCond, eligible, eq(bills.state, state)))
       .all()
     : await db.select({ billId: billTenants.billId })
       .from(billTenants)
-      .where(and(eq(billTenants.tenantId, tenantId), matchTypeCond))
+      .where(and(eq(billTenants.tenantId, tenantId), matchTypeCond, eligible))
       .all()
 
   const bodies = links.map(l => ({
@@ -732,6 +737,7 @@ adminRoutes.post('/backfill-stub-actions/:tenantId', async (c) => {
     sessionRefs = await db.select(sessionRef)
       .from(sessions).where(inArray(sessions.state, coverage)).all()
   }
+  sessionRefs = sessionRefs.filter(s => coversSession(tenant.coverageStartYear, s))
   const sessionIds = sessionRefs.map(s => s.sessionId)
 
   const now = nowDb()
@@ -960,7 +966,7 @@ adminRoutes.post('/reingest-tenant/:tenantId', async (c) => {
   const tenant = await db.select().from(tenants).where(eq(tenants.tenantId, tenantId)).get()
   if (!tenant) return c.json({ error: 'tenant not found' }, 404)
 
-  const tracked = and(eq(billTenants.tenantId, tenantId), isNotNull(billTenants.matchType))
+  const tracked = and(eq(billTenants.tenantId, tenantId), isNotNull(billTenants.matchType), deliverableLink(tenant.coverageStartYear))
   const rows = provider
     ? await db.select({ billId: billTenants.billId }).from(billTenants)
       .innerJoin(bills, eq(bills.billId, billTenants.billId))

@@ -91,6 +91,8 @@ export const bills = sqliteTable('bills', {
   textsRequestedAt: text('texts_requested_at'),
   /** The change_hash the bill's detail was last fetched at, by an ingest (0041). Differs from changeHash while the detail is stale. */
   detailHash:      text('detail_hash'),
+  /** The form of the stored history, as its provider named it (CentralMeasure.historyForm, 0058); null for the plain form. Written with the history. */
+  historyForm:     text('history_form'),
   /** The change_hash a page view last queued a detail refresh for, and when (0041, lib/stubRefresh.ts). A lock, never read as a fetch. */
   detailRequestedHash: text('detail_requested_hash'),
   detailRequestedAt:   text('detail_requested_at'),
@@ -366,6 +368,7 @@ export const tenants = sqliteTable('tenants', {
   tenantId:      text('tenant_id').primaryKey(),
   name:          text('name').notNull(),
   apiUrl:        text('api_url'),
+  coverageStartYear: integer('coverage_start_year'),
   stateCoverage: text('state_coverage').notNull(),
   active:        integer('active', { mode: 'boolean' }).notNull().default(true),
   registeredAt:  text('registered_at').notNull().default(sql`(datetime('now'))`),

@@ -277,7 +277,7 @@ Continue to **[Adding a team](/setup/tenants)**. That page creates your first te
 Later, you may want:
 
 - **[Operating your deployment](/setup/operating):** adding states, upgrading, monitoring, and tuning.
-- **[Optional features](/setup/optional):** a superadmin dashboard, deploys from GitHub Actions, Congress from GovInfo, Turnstile, and public demo sites.
+- **[Optional features](/setup/optional):** a superadmin dashboard, deploys from GitHub Actions, Congress from GovInfo, Turnstile, legal documents, and public demo sites.
 
 > [!NOTE]
 > **About LegiScan's limits and license.** Your LegiScan plan sets a monthly limit on API calls, which the central service tracks in its `legiscan_monthly_limit` setting ([tier details](/overview/how-much-does-it-cost#legiscan-free-for-most-paid-for-heavy-users)). LegiScan's bill data is licensed CC BY 4.0, so any screen that shows it must credit the source. FloorVote does this for you. More operational notes are in [`docs/internal/legiscan-notes.md`](https://github.com/floorvote/floorvote/blob/main/docs/internal/legiscan-notes.md).

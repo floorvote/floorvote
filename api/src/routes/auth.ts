@@ -1,6 +1,7 @@
+import { legalDocuments } from '../lib/legalDocuments'
 import { Hono, type Context } from 'hono'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
-import { eq, and, isNull, gt, lt, sql } from 'drizzle-orm'
+import { eq, and, isNull, gt, gte, lt, sql } from 'drizzle-orm'
 import { getDb } from '../db/client'
 import { users, userSessions, magicLinks, termsAcceptances, operatorHandoffsUsed } from '../db/schema'
 import { nowDb } from '../lib/dbTime'
@@ -635,14 +636,9 @@ authRoutes.get('/me', async (c) => {
   })
 })
 
-// POST /auth/accept-terms
-//
-// Mounts requireAuth to get c.get('user'), which is the only reason it needs an
-// entry in TERMS_EXEMPT -- it would otherwise be refused by the very gate it
-// exists to clear.
-//
-// No rate limiting: session-gated, one small insert, and the no-op below bounds
-// what a repeat caller can write.
+authRoutes.get('/legal', requireAuth, c => legalDocuments(c, true))
+authRoutes.get('/public-legal', c => legalDocuments(c, false))
+
 authRoutes.post('/accept-terms', requireAuth, async (c) => {
   const termsUpdated = c.env.LEGAL_TERMS_UPDATED
   // Disarmed: there is no version to record an acceptance against. 204 anyway,
@@ -656,25 +652,25 @@ authRoutes.post('/accept-terms', requireAuth, async (c) => {
   // accept and no record is written.
   if (await isTermsExempt(c.env, user.email)) return new Response(null, { status: 204 })
 
-  // Idempotent by read-then-insert rather than a unique constraint: re-acceptance
-  // after a bump is a legitimate second row for the same user, so uniqueness on
-  // user_id alone would be wrong and (user_id, terms_updated) would turn a
-  // double-submit into a 500 instead of a no-op.
-  const existing = await db
-    .select({ newest: sql<string | null>`MAX(${termsAcceptances.termsUpdated})` })
-    .from(termsAcceptances)
-    .where(eq(termsAcceptances.userId, user.id))
-    .get()
-  if (existing?.newest && existing.newest >= termsUpdated) {
-    return new Response(null, { status: 204 })
+  // Compare and insert in one statement. Publishing while a tab is open
+  // must never record the new pair against the old checkbox.
+  const body = await c.req.json().catch(() => null)
+  const stale = () => c.json({ error: 'Reload to review the current documents.' }, 409)
+  if (body?.termsUpdated !== termsUpdated || typeof body.termsHash !== 'string'
+    || typeof body.privacyHash !== 'string' || c.env.DEMO_MODE === 'true') return stale()
+  const result = await c.env.DB.prepare(`
+    INSERT INTO terms_acceptances (id, user_id, terms_updated, accepted_at, terms_hash, privacy_hash)
+    SELECT ?1, ?2, ?3, datetime('now'), terms_hash, privacy_hash
+    FROM legal_publications
+    WHERE id = (SELECT MAX(id) FROM legal_publications WHERE terms_updated = ?3)
+      AND terms_hash = ?4 AND privacy_hash = ?5
+      AND NOT EXISTS (SELECT 1 FROM terms_acceptances WHERE user_id = ?2 AND terms_updated >= ?3)
+  `).bind(crypto.randomUUID(), user.id, termsUpdated, body.termsHash, body.privacyHash).run()
+  if (!result.meta.changes) {
+    const accepted = await db.select({ id: termsAcceptances.id }).from(termsAcceptances)
+      .where(and(eq(termsAcceptances.userId, user.id), gte(termsAcceptances.termsUpdated, termsUpdated))).get()
+    if (!accepted) return stale()
   }
-
-  await db.insert(termsAcceptances).values({
-    id: crypto.randomUUID(),
-    userId: user.id,
-    termsUpdated,
-    acceptedAt: nowDb(),
-  })
   return new Response(null, { status: 204 })
 })
 

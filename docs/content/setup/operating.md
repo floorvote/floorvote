@@ -15,6 +15,36 @@ Update `state_coverage` in the tenant's `association_config` (the same `INSERT O
 
 Each new organization or topic focus is another tenant. Follow [Adding a team](/setup/tenants) again — you reuse the same account-level Cloudflare credentials every time, so the per-tenant work is small.
 
+### Choosing the first year of bill coverage
+
+Most teams can skip this setting. By default, a team can receive bills from all the sessions central syncs for its states. To start with a particular cycle, set a first year **before deploying the team**. Central uses each session’s end year, so a 2027 start includes a 2026–27 session and skips sessions ending in 2026.
+
+::: details Set the first year for a new team
+
+After applying central migration 0057, run this SQL in central's D1 console with the team's slug and name. The empty state list keeps the row out of state sync until registration supplies the states. Registration preserves the year.
+
+```sql
+INSERT INTO tenants (tenant_id, name, state_coverage, coverage_start_year)
+VALUES ('example', 'Example Team', '[]', 2027);
+```
+
+The year stays fixed across rollovers. It applies to automatic bill links, deliveries and session seeds. An explicit manual pick can still receive updates when central ingests that bill. Central continues discovering sessions and serving other teams. The Bills page’s session year filter still groups by start year.
+
+:::
+
+::: details Change coverage for an existing team
+
+Changing the setting leaves existing bills, links and member work intact. Let running syncs and queued deliveries finish before assessing the result. Older bills already delivered stay visible, but automatic links stop receiving updates, including new texts, status changes and votes. Review older tracked bills before raising the year. Make any that still need deliveries manual picks and confirm that central will keep syncing their sessions. A manual pick alone does not schedule a session pull. If you widen coverage, seed any newly eligible sessions you need immediately, since an unchanged snapshot might supply no new records.
+
+Run this SQL in central’s D1 console with the team’s slug. To restore unrestricted coverage, replace 2027 with `NULL`. Verify the row before starting a seed.
+
+```sql
+UPDATE tenants SET coverage_start_year = 2027 WHERE tenant_id = 'example';
+SELECT tenant_id, coverage_start_year FROM tenants WHERE tenant_id = 'example';
+```
+
+:::
+
 ## Upgrading
 
 Pull the latest code and redeploy. Always use the deploy scripts so migrations and the frontend build run:

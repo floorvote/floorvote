@@ -218,7 +218,9 @@ describe('LisAssembler.addTexts', () => {
     const rec = a.result().records.get('HB61')!
     expect(a.result().records.get('HB1')!.texts!.map(t => t[0])).toEqual([2])
     expect('texts' in rec).toBe(false)
-    expect(await lisRecordHash(rec)).toBe(await lisRecordHash(plain))
+    // The amendment's row still names the bill's LegislationID, which the ingest reads its events by (#1318).
+    expect(rec.legislationId).toBe(98542)
+    expect(await lisRecordHash(rec)).toBe(await lisRecordHash({ ...plain, legislationId: 98542 }))
   })
 
   it('moves only the record hash of the bill that got a new version', async () => {
@@ -320,6 +322,11 @@ const sentRequest = (i = 0) => {
 
 describe('getLisTextList', () => {
   beforeEach(() => fetchMock.mockReset())
+
+  it('fails closed on an empty 204 answer, which never means an empty session', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
+    await expect(getLisTextList('20261', 'k')).rejects.toThrow(/LIS/)
+  })
 
   it('asks for the whole session with the key in a WebAPIKey header', async () => {
     fetchMock.mockResolvedValue(reply({ LegislationTextList: [row('HB1', 1, 1, 'HB1')], Success: true, FailureMessage: '' }))
@@ -469,6 +476,18 @@ describe('getLisTextPdf', () => {
     fetchMock.mockResolvedValue(reply(byIdAnswer(1, undefined, { PDFFile: null })))
     await expect(getLisTextPdf(1, 'k')).rejects.toThrow(/PDFFile/)
     fetchMock.mockResolvedValue(reply(null))
+    await expect(getLisTextPdf(1, 'k')).rejects.toThrow(/LIS/)
+  })
+
+  it('reads an empty 204 answer as a version with no PDF, in one call', async () => {
+    // The API answers some versions it lists with 204 No Content and no body.
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
+    expect(await getLisTextPdf(1, 'k')).toBeNull()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('still fails closed on a 200 answer with an empty body', async () => {
+    fetchMock.mockResolvedValue(reply(''))
     await expect(getLisTextPdf(1, 'k')).rejects.toThrow(/LIS/)
   })
 
@@ -671,12 +690,15 @@ describe('snapshot with a key', () => {
     expect(changed).toEqual(['20261/HB1'])
   })
 
-  it('adds nothing to a record for a list that has only amendments', async () => {
+  it('adds no texts to a record for a list that has only amendments, only its LegislationID', async () => {
     rows(row('HB1', 10, 8, 'HB1AB'), row('HB9', 20, 1, 'HB9'))
     const first = await snap(makeCtx('k').ctx)
     const none = await snap(makeCtx(undefined).ctx)
     const differ = first.records.filter(r => r.hash !== none.records.find(n => n.nativeKey === r.nativeKey)!.hash).map(r => r.nativeKey)
-    expect(differ).toEqual(['20261/HB9'])
+    expect(differ).toEqual(['20261/HB1', '20261/HB9'])
+    const hb1 = first.records.find(r => r.nativeKey === '20261/HB1')!.raw as LisRecord
+    expect('texts' in hb1).toBe(false)
+    expect(hb1.legislationId).toBe(98542)
   })
 
   it('makes the text-list call once for the session, however many bills it names', async () => {
@@ -828,6 +850,13 @@ describe('fetchMeasure', () => {
   it('leaves out a version whose answer has no PDF, and emits the others', async () => {
     const measure = await storedMeasure('HB1', threeVersions)
     byId = id => reply(id === 20 ? byIdAnswer(id, []) : byIdAnswer(id))
+    const bill = (await lis.fetchMeasure(measure, makeCtx('k').ctx)) as any
+    expect(bill.texts.map((t: any) => t.type)).toEqual(['Introduced', 'Enrolled'])
+  })
+
+  it('keeps the other versions when the API answers one with an empty 204', async () => {
+    const measure = await storedMeasure('HB1', threeVersions)
+    byId = id => (id === 20 ? new Response(null, { status: 204 }) : reply(byIdAnswer(id)))
     const bill = (await lis.fetchMeasure(measure, makeCtx('k').ctx)) as any
     expect(bill.texts.map((t: any) => t.type)).toEqual(['Introduced', 'Enrolled'])
   })
