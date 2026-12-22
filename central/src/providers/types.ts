@@ -1060,15 +1060,15 @@ export interface CentralMeasure {
    */
   extras?: Readonly<Record<string, string | null>>
   /**
-   * Set by a provider whose history for the bill may be reworded or filled
-   * in, not just added to (LIS, whenever it merges a bill's events). Core
-   * then drops this ingest's `action_added`, and only that, when the
-   * incoming history's newest date is not later than the stored history's
-   * newest. Every other change reports as usual, so the flag may be set on
-   * every ingest: it costs only an action dated the same day as the stored
-   * newest line.
+   * The form of the history, for a provider that builds it more than one way
+   * (LIS: 'lis-events' when merged from the event API, unset from the files
+   * alone). Unset is the plain form. Core stores it with the history, and on
+   * the ingest where it changes, the lines may be reworded or filled in rather
+   * than new: core then reports no action added unless the newest line is
+   * dated later than the stored history's newest. Every other ingest, and
+   * every other change, is reported as usual.
    */
-  quietReingest?: boolean
+  historyForm?: string
 }
 
 /** Where a bill stood on a calendar day, from its stored record (`Provider.asOfRecord`). */

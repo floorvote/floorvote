@@ -608,34 +608,34 @@ describe('chambers in the merge', () => {
   })
 })
 
-describe('the flag that asks core to report no reworded history line (quietReingest)', () => {
-  it('is set on every ingest that merges events, the first and the next, so a retry asks as the attempt did', async () => {
+describe('the history form the measure names (historyForm)', () => {
+  it('is lis-events on every ingest that merges events', async () => {
     const measure = await stored('20271', files2027(), 'SB350')
-    expect((await ingest(measure)).bill.quietReingest).toBe(true)
-    expect((await ingest(measure)).bill.quietReingest).toBe(true)
+    expect((await ingest(measure)).bill.historyForm).toBe('lis-events')
+    expect((await ingest(measure)).bill.historyForm).toBe('lis-events')
   })
 
-  it('is set when a failed call falls back to the kept events', async () => {
+  it('is lis-events when a failed call falls back to the kept events', async () => {
     const measure = await stored('20271', files2027(), 'SB350')
     await ingest(measure)
     eventsAnswer = () => reply('boom', { status: 500 })
-    expect((await ingest(measure)).bill.quietReingest).toBe(true)
+    expect((await ingest(measure)).bill.historyForm).toBe('lis-events')
   })
 
-  it('is not set without a key, or when no events are merged', async () => {
+  it('is unset without a key, or when no events are merged', async () => {
     const measure = await stored('20271', files2027(), 'SB350')
-    expect((await ingest(measure, null)).bill.quietReingest).toBeUndefined()
+    expect((await ingest(measure, null)).bill.historyForm).toBeUndefined()
     eventsAnswer = () => reply('boom', { status: 500 })
-    expect((await ingest(measure)).bill.quietReingest).toBeUndefined()
+    expect((await ingest(measure)).bill.historyForm).toBeUndefined()
   })
 
-  it('is set after an earlier ingest only looked the LegislationID up', async () => {
+  it('is lis-events after an earlier ingest only looked the LegislationID up', async () => {
     textRows = []
     const measure = await stored('20271', files2027(), 'SB350', 'test-api-key')
     eventsAnswer = () => reply('boom', { status: 500 })
     await ingest(measure)
     eventsAnswer = () => reply(sb350EventsRaw)
-    expect((await ingest(measure)).bill.quietReingest).toBe(true)
+    expect((await ingest(measure)).bill.historyForm).toBe('lis-events')
   })
 })
 

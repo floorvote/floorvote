@@ -202,11 +202,18 @@ export const lis: Provider<'LIS_API_KEY'> = {
       committee: key => committees.get(key)!,
       carriedFrom,
     }, pdfs)
-    return merged?.quiet ? { ...bill, quietReingest: true } : bill
+    return merged?.withEvents ? { ...bill, historyForm: LIS_EVENTS_FORM } : bill
   },
 
   vocabulary,
 }
+
+/**
+ * The history form (CentralMeasure.historyForm) of a history merged from the
+ * event API. A files-only history names none. Core reports no action added for
+ * a reworded or filled-in line on the ingest where the form changes.
+ */
+const LIS_EVENTS_FORM = 'lis-events'
 
 /**
  * The record with its history read from the LIS event API (map.ts,
@@ -221,7 +228,7 @@ export const lis: Provider<'LIS_API_KEY'> = {
  * still gains whatever the files added. With none kept, the record is used as
  * the files give it. Either way the bill still syncs.
  */
-async function withEvents(rec: LisRecord, code: string, nativeKey: string, apiKey: string, ctx: ProviderContext): Promise<{ rec: LisRecord; quiet: boolean }> {
+async function withEvents(rec: LisRecord, code: string, nativeKey: string, apiKey: string, ctx: ProviderContext): Promise<{ rec: LisRecord; withEvents: boolean }> {
   const cacheKey = `events/${nativeKey}/`
   const kept = await readEventCache(ctx, cacheKey)
   const keep = async (entry: EventCache) => {
@@ -246,19 +253,17 @@ async function withEvents(rec: LisRecord, code: string, nativeKey: string, apiKe
     const slim = events.map(slimEvent)
     const entry: EventCache = { ...(rec.legislationId === undefined ? { id: legislationId } : {}), events: slim }
     if (JSON.stringify(entry) !== JSON.stringify(kept)) await keep(entry)
-    // Every merge asks core not to report a reworded or filled-in line as a new action
-    // (CentralMeasure.quietReingest). Core decides from the stored history, so a retry asks as its attempt did.
-    return { rec: lisWithEvents(rec, code, slim), quiet: true }
+    return { rec: lisWithEvents(rec, code, slim), withEvents: true }
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err)
     // A lookup that worked before the event call failed is kept, so the next ingest needn't repeat it.
     if (lookedUpId !== undefined) await keep({ ...kept, id: lookedUpId })
     if (kept?.events) {
       console.warn(`[lis] ${nativeKey}: the event call failed, so the history merges the cached events (${why})`)
-      return { rec: lisWithEvents(rec, code, kept.events), quiet: true }
+      return { rec: lisWithEvents(rec, code, kept.events), withEvents: true }
     }
     console.warn(`[lis] ${nativeKey}: no event history, so the history is the files' (${why})`)
-    return { rec, quiet: false }
+    return { rec, withEvents: false }
   }
 }
 

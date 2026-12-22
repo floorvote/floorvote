@@ -412,6 +412,59 @@ describe('Virginia bill history from the event API (#1318)', () => {
       expect((await hb9Changes(run)).map((c: any) => [c.changeType, c.newValue])).toContainEqual(['action_added', 'Left in Rules'])
     })
 
+    const historyForm = async () => (await drizzle(env.DB, { schema }).select({ form: schema.bills.historyForm }).from(schema.bills)
+      .where(eq(schema.bills.billId, await keyed.billIdOf('HB9', '20261'))).get())?.form
+
+    it('stores the history\'s form with the history: none from the files, lis-events once merged', async () => {
+      await claim(unkeyed)
+      await unkeyed.syncAndIngest()
+      expect(await historyForm()).toBeNull()
+      await keyed.syncAndIngest()
+      expect(await historyForm()).toBe('lis-events')
+    })
+
+    it('reports an action dated the stored newest day on the second keyed ingest', async () => {
+      await claim(unkeyed)
+      await unkeyed.syncAndIngest()
+      await keyed.syncAndIngest()
+      const before = await actionsAdded('HB9')
+      // Later the same day, a second action.
+      events = { 9: [...events[9], event('2026-02-06', 'H', 'Test same-day House action')] }
+      served.bills = { ...served.bills!, text: served.bills!.text.replace('"Continued to next session in Rules (Voice Vote)","2/6/2026"', '"Test same-day House action","2/6/2026"') }
+      touchFiles()
+      const { run } = await keyed.syncAndIngest()
+      expect(await actionsAdded('HB9')).toEqual([...before, ['2026-02-06', 'Test same-day House action']])
+      expect((await hb9Changes(run)).map((c: any) => [c.changeType, c.newValue])).toContainEqual(['action_added', 'Test same-day House action'])
+    })
+
+    it('falls back to the files\' history when the events fail with none kept, then merges again, with no action added either time', async () => {
+      await claim(unkeyed)
+      await unkeyed.syncAndIngest()
+      await keyed.syncAndIngest()
+      const before = await actionsAdded('HB9')
+      // The kept events are lost and the event call fails: the history is the files' again.
+      await env.DB.exec("DELETE FROM provider_cache")
+      const kept = events
+      events = {}
+      // A change to the bill's title queues its ingest, as any record change would.
+      const retitle = (title: string) => {
+        served.bills = { ...served.bills!, text: served.bills!.text.replace(/"HB9","[^"]*"/, `"HB9","${title}"`) }
+        touchFiles()
+      }
+      retitle('Test title one')
+      await keyed.syncAndIngest()
+      expect(await historyForm()).toBeNull()
+      expect((await billJson(keyed, 'HB9')).actions.at(-1).description).toBe('Continued to next session in Rules (Voice Vote)')
+      // The events come back: the merge is quiet once more.
+      events = kept
+      retitle('Test title two')
+      const { run } = await keyed.syncAndIngest()
+      expect(await historyForm()).toBe('lis-events')
+      expect((await billJson(keyed, 'HB9')).actions.at(-1).description).toBe('Continued to 2027 in Rules (Voice Vote)')
+      expect(await actionsAdded('HB9')).toEqual(before)
+      expect((await hb9Changes(run)).map((c: any) => c.changeType)).not.toContain('action_added')
+    })
+
     it('stays as it was without a key: a later sync of the same files reports nothing', async () => {
       await claim(unkeyed)
       await unkeyed.syncAndIngest()

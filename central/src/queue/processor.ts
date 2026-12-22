@@ -281,7 +281,7 @@ export async function ingestMeasure(
     .select({
       changeHash: bills.changeHash, status: bills.status, title: bills.title, description: bills.description,
       provider: bills.provider, carriedFrom: bills.carriedFrom, carriedWaits: bills.carriedWaits,
-      textsFetchedAt: bills.textsFetchedAt, detailHash: bills.detailHash,
+      textsFetchedAt: bills.textsFetchedAt, detailHash: bills.detailHash, historyForm: bills.historyForm,
     })
     .from(bills)
     .where(eq(bills.billId, measure.bill_id))
@@ -291,10 +291,13 @@ export async function ingestMeasure(
   // as a new bill's is, so nothing is reported as a change.
   const quietFirst = !!opts.firstFullIngest && !!existingBillRow
     && existingBillRow.textsFetchedAt === null && existingBillRow.detailHash === null
-  // A re-ingest whose history the provider says may be reworded or filled in
-  // (CentralMeasure.quietReingest): below, its action_added is dropped unless
-  // its newest line is dated later than the stored history's newest.
-  const quietReingest = !!measure.quietReingest && !!existingBillRow
+  // The history's form changes (CentralMeasure.historyForm): its lines may be
+  // reworded or filled in, so below its action_added is dropped unless its newest
+  // line is dated later than the stored history's newest. The form is stored with
+  // the history, so this holds until an ingest finishes, and a retry decides as
+  // its attempt did.
+  const historyForm = measure.historyForm ?? null
+  const historyFormChanged = !!existingBillRow && historyForm !== (existingBillRow.historyForm ?? null)
 
   // A cutover moved the bill to another provider while this ingest ran: the
   // bill's new provider writes it now, so this one writes nothing.
@@ -391,9 +394,8 @@ export async function ingestMeasure(
     }
 
     detectedChanges = detectChanges(snapshot, bill, provider)
-    if (quietReingest) {
-      // A line the provider only reworded or filled in is dated no later than the stored newest.
-      // The stored history is what the last finished ingest wrote, so a retry decides as its attempt did.
+    if (historyFormChanged) {
+      // A line the new form only rewords or fills in is dated no later than the stored newest.
       const newest = (dates: (string | null | undefined)[]) => dates.reduce<string>((m, d) => d && d > m ? d : m, '')
       if (newest((bill.history ?? []).map(h => h.date)) <= newest(historyRows.map(h => h.date))) {
         detectedChanges = detectedChanges.filter(c => c.changeType !== 'action_added')
@@ -529,7 +531,7 @@ export async function ingestMeasure(
       // A cutover's first ingest changes the bill's data without reporting a
       // change, so instances still see it moved and fetch it again.
       // So is a quiet first full ingest, and a change to the bill's subjects alone.
-      updatedAt:          detectedChanges.length > 0 || textHashChanged || subjectsChanged || carriedFrom || quietFirst || quietReingest ? now : sql`updated_at`,
+      updatedAt:          detectedChanges.length > 0 || textHashChanged || subjectsChanged || carriedFrom || quietFirst || historyFormChanged ? now : sql`updated_at`,
       // A quiet first full ingest stamps both only once everything below is
       // written (after the roll calls), so one that fails partway is retried
       // as quiet as it began.
@@ -556,9 +558,10 @@ export async function ingestMeasure(
   }
   await logCalendarChanges(db, bill.bill_id, calendarChanges, now)
 
-  // Replace child rows. The history in one batch (a transaction), so an ingest that fails while
-  // writing it leaves the stored history whole, and its retry compares against that (detectChanges).
+  // Replace child rows. The history and its form in one batch (a transaction), so an ingest that
+  // fails while writing them leaves both as they were, and its retry compares against those.
   await db.batch([
+    db.update(bills).set({ historyForm }).where(and(eq(bills.billId, bill.bill_id), eq(bills.provider, provider.id))),
     db.delete(billHistory).where(eq(billHistory.billId, bill.bill_id)),
     ...(bill.history ?? []).map((h, i) => db.insert(billHistory).values({
       id: crypto.randomUUID(), billId: bill.bill_id,
