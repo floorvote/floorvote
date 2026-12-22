@@ -19,6 +19,7 @@ This table lists every provider FloorVote has. It doesn't say which one your dep
 | California Legislative Information | [`leginfo`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/leginfo) | California (CA) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | DC Council | [`lims`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lims) | District of Columbia (DC) | [`LIMS_API_KEY`](https://lims.dccouncil.gov/api/help/index.html) | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Maryland General Assembly | [`mga`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mga) | Maryland (MD) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
+| Montana Legislature | [`mtleg`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mtleg) | Montana (MT) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Pennsylvania General Assembly | [`palegis`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/palegis) | Pennsylvania (PA) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Virginia General Assembly | [`lis`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lis) | Virginia (VA) | Optional: [`LIS_API_KEY`](https://lis.virginia.gov/developers) adds bill text and current bill history (non-commercial use only) | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 
@@ -48,7 +49,7 @@ curl -X POST "$CENTRAL/api/admin/state-providers/VA" \
 The state syncs from its new provider at the next pass. The dashboard's States page shows it as "Claimed". If instances already track bills from the state, central refuses and names them.
 
 > [!TIP]
-> **Bind the provider's ingest queue first** (`MGA_INGESTOR_QUEUE`, `LIS_INGESTOR_QUEUE`, `LIMS_INGESTOR_QUEUE`, `PALEGIS_INGESTOR_QUEUE`, `LEGINFO_INGESTOR_QUEUE`, `ALISON_INGESTOR_QUEUE`, or `GOVINFO_INGESTOR_QUEUE`). Create the queue (`wrangler queues create central-govinfo-ingestor`, for example), uncomment its producer and consumer in `central/wrangler.toml` as in `wrangler.example.toml`, and deploy central. Without it the provider still works, but its bills share a queue with every other state's and arrive more slowly.
+> **Bind the provider's ingest queue first** (`MGA_INGESTOR_QUEUE`, `LIS_INGESTOR_QUEUE`, `LIMS_INGESTOR_QUEUE`, `PALEGIS_INGESTOR_QUEUE`, `LEGINFO_INGESTOR_QUEUE`, `ALISON_INGESTOR_QUEUE`, `MTLEG_INGESTOR_QUEUE`, or `GOVINFO_INGESTOR_QUEUE`). Create the queue (`wrangler queues create central-govinfo-ingestor`, for example), uncomment its producer and consumer in `central/wrangler.toml` as in `wrangler.example.toml`, and deploy central. Without it the provider still works, but its bills share a queue with every other state's and arrive more slowly.
 
 ## Congress
 
@@ -75,6 +76,14 @@ Bills, votes, hearings, analyses, and bill text come from the Legislature's [bul
 - **Member votes are included,** for committees and both floors. A member the Legislature lists without a vote shows as Not Voting.
 - **Keywords match a bill's subject,** such as "Personal Income Tax Law: young child tax credit." The Legislative Counsel's longer digest is only in the bill's text.
 - **House and Senate resolutions get their titles over the first few syncs,** since each one's has to be read from its text. Until then one is called "House Resolution 12".
+
+## Montana
+
+Bills, resolutions, histories, hearings, floor votes, committee votes, and bill text come from the Legislature's own [public APIs](https://www.legmt.gov/reference/api/), which need no key.
+
+- **It's slow to fill in.** The Legislature asks programs to wait ten seconds between requests, and a bill takes about a minute. After a switch, or at the start of a session, it can take more than a day for every bill to have its text and votes. Titles, statuses, and sponsors arrive with the first sync.
+- **It starts with 2025.** The APIs have the 2025 regular session and those after it.
+- **No amendments or fiscal notes.** FloorVote doesn't read them yet. A bill's history shows when each fiscal note was asked for and printed, and its page on the Legislature's site has the documents.
 
 ## Pennsylvania
 

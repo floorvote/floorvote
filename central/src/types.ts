@@ -88,6 +88,13 @@ export type Env = {
    * Falls back to INGESTOR_QUEUE when unset.
    */
   ALISON_INGESTOR_QUEUE?: Queue
+  /**
+   * Ingestor queue for Montana bills. The Legislature asks for ten seconds
+   * between requests, and a bill takes several, so on the shared queue
+   * Montana's would hold up every other state's. Run its consumer at
+   * max_concurrency = 1. Falls back to INGESTOR_QUEUE when unset.
+   */
+  MTLEG_INGESTOR_QUEUE?: Queue
   ADMIN_SECRET: string
   OPERATOR_NAME: string
   RESEND_API_KEY?: string

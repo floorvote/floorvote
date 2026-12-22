@@ -36,6 +36,7 @@ export const CALL_LOGGING: Record<string, CallCoverage> = {
   palegis: 'none',
   leginfo: 'none',
   alison: 'none',
+  mtleg: 'none',
 }
 
 export interface StateRow {

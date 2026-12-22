@@ -105,6 +105,10 @@ describe('the codes each provider writes', () => {
     expect(codes('alison')).toEqual(Array.from({ length: 25 }, (_, i) => 701 + i))
   })
 
+  it('covers every code the Montana mapping writes, in the 800s', () => {
+    expect(codes('mtleg')).toEqual(Array.from({ length: 17 }, (_, i) => 801 + i))
+  })
+
   it('covers the eleven statuses the GovInfo derivation writes, in the 400s', () => {
     expect(codes('govinfo')).toEqual([401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411])
     const statuses = getProvider('govinfo').vocabulary.statuses
@@ -254,6 +258,10 @@ describe('where each provider\'s extras go on the bill page', () => {
     expect(placements('alison')).toEqual({
       meta: ['act'], detail: ['effective', 'effectiveOther', 'board', 'appointedBy'], flag: [], panel: ['actSummary', 'actLink'],
     })
+  })
+
+  it('declares Montana\'s chapter number as meta and its draft number in the panel', () => {
+    expect(placements('mtleg')).toEqual({ meta: ['chapter'], detail: [], flag: [], panel: ['draft'] })
   })
 
   it('declares GovInfo\'s public law number and policy area as meta, and its CRS summary in the panel', () => {

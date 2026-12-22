@@ -487,7 +487,7 @@ describe('perPass', () => {
 describe('the providers that declare ingestAll', () => {
   it('are Maryland, Virginia, and Pennsylvania at 500 a pass, DC at 200, and Congress at 2,000, and LegiScan declares nothing', () => {
     const declared = Object.fromEntries(PROVIDERS.filter(p => p.ingestAll).map(p => [p.id, p.ingestAll!.perPass]))
-    expect(declared).toEqual({ mga: 500, lis: 500, palegis: 500, leginfo: 500, alison: 500, lims: 200, govinfo: 2000 })
+    expect(declared).toEqual({ mga: 500, lis: 500, palegis: 500, leginfo: 500, alison: 500, mtleg: 200, lims: 200, govinfo: 2000 })
   })
 })
 
