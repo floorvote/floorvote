@@ -1,8 +1,10 @@
 // Comment attachment storage against the instance quota (#465), for the
 // admin's Settings page. Shows nothing while attachments are off, which is
 // also what a failed read looks like: there is nothing for an admin to act on.
+// Nor while comments are turned off (#1172), when it asks nothing.
 import { useEffect, useState } from 'react'
 import { apiFetch } from '../../lib/api'
+import { useDiscussionOn } from '../../hooks/useDiscussionOn'
 import { formatFileSize } from '../../lib/attachments'
 import { CARD } from '../../lib/cardStyle'
 import { CARD_TITLE } from '../../lib/textStyles'
@@ -12,14 +14,16 @@ type Usage = { enabled: boolean; usedBytes: number; quotaBytes: number }
 
 export function AttachmentStorage() {
   const [usage, setUsage] = useState<Usage | null>(null)
+  const discussionOn = useDiscussionOn()
   useEffect(() => {
+    if (!discussionOn) return
     let live = true
     apiFetch<Usage>('/attachments/usage')
       .then(u => { if (live && u?.enabled) setUsage(u) })
       .catch(() => {})
     return () => { live = false }
-  }, [])
-  if (!usage) return null
+  }, [discussionOn])
+  if (!usage || !discussionOn) return null
 
   const share = usage.quotaBytes > 0 ? Math.min(1, usage.usedBytes / usage.quotaBytes) : 0
   const percent = Math.round(share * 100)

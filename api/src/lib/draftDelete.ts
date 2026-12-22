@@ -24,6 +24,11 @@ import { errorText } from '../../../shared/errorText'
 export type DraftDeleteOptions = {
   /** The admin was warned and confirmed: delete a draft even when it has engagement. */
   includeEngaged?: boolean
+  /**
+   * The instance's discussion is off (#1172). Then every draft needs `includeEngaged`, whatever it holds: refusing
+   * only the drafts with stored comments or votes would tell which drafts have them.
+   */
+  discussionHidden?: boolean
 }
 
 /**
@@ -46,9 +51,9 @@ export type DraftDeleteVerdict =
   | 'engaged'
 
 /** Whether bill `b` has engagement: a vote, an official position, a live comment, or a non-empty note. */
-const ENGAGED_B = sql`(${billHasDiscussion(sql`b.id`)}
-    OR EXISTS (SELECT 1 FROM official_positions p WHERE p.bill_id = b.id)
+const VISIBLE_ENGAGED_B = sql`(EXISTS (SELECT 1 FROM official_positions p WHERE p.bill_id = b.id)
     OR EXISTS (SELECT 1 FROM notes n WHERE n.bill_id = b.id AND n.content <> ''))`
+const ENGAGED_B = sql`(${billHasDiscussion(sql`b.id`)} OR ${VISIBLE_ENGAGED_B})`
 
 /**
  * Decides, for each of `ids` (at most DRAFT_DELETE_CHUNK), whether it can be
@@ -74,6 +79,10 @@ export async function draftDeleteVerdicts(
   if (drafts.length === 0) return verdicts
   if (opts.includeEngaged) {
     for (const id of drafts) verdicts.set(id, 'delete')
+    return verdicts
+  }
+  if (opts.discussionHidden) {
+    for (const id of drafts) verdicts.set(id, 'engaged')
     return verdicts
   }
 
@@ -230,13 +239,17 @@ export type DraftDeletePreview = {
   drafts: number
   /** Filed bills in the selection, which a delete leaves alone. */
   filed: number
-  /** Drafts with engagement, which only a delete with `includeEngaged` removes. */
+  /**
+   * Drafts with engagement, which only a delete with `includeEngaged` removes. While discussion is off, only the
+   * engagement that shows (notes and positions) counts here: see `hiddenDiscussion`.
+   */
   engagedDrafts: number
   /** The engagement on the drafts: votes, live comments, non-empty notes, and official positions. */
   engagement: { votes: number; comments: number; notes: number; positions: number }
   /**
-   * While the instance's discussion is off (#1172), whether the drafts hold stored comments or votes, which the
-   * delete also takes. Their counts then read 0, since nothing shows how many there are.
+   * Present, and true when the selection has a draft, while the instance's discussion is off (#1172): the drafts may
+   * hold stored comments or votes, which a delete also takes, so every such delete needs `includeEngaged`. It says the
+   * same whether or not they hold any, and their counts read 0, so the preview never tells which drafts have them.
    */
   hiddenDiscussion?: boolean
 }
@@ -258,19 +271,19 @@ export async function previewDraftDelete(env: DiscussionEnv, db: AppDb, where: S
       (SELECT COUNT(*) FROM d) AS drafts,
       (SELECT COUNT(*) FROM sel WHERE is_draft = 0) AS filed,
       (SELECT COUNT(*) FROM d b WHERE ${ENGAGED_B}) AS engaged,
+      (SELECT COUNT(*) FROM d b WHERE ${VISIBLE_ENGAGED_B}) AS visible_engaged,
       ${counts.votes} AS votes,
       ${counts.comments} AS comments,
       (SELECT COUNT(*) FROM notes WHERE bill_id IN d AND content <> '') AS notes,
       (SELECT COUNT(*) FROM official_positions WHERE bill_id IN d) AS positions`) as Array<Record<string, number> & { draft_ids: string }>
   const r = rows[0]
   const shown = discussionOn(env)
-  const discussion = Number(r.votes) + Number(r.comments)
   return {
     draftIds: JSON.parse(r.draft_ids) as string[],
     drafts: Number(r.drafts),
     filed: Number(r.filed),
-    engagedDrafts: Number(r.engaged),
+    engagedDrafts: shown ? Number(r.engaged) : Number(r.visible_engaged),
     engagement: { votes: shown ? Number(r.votes) : 0, comments: shown ? Number(r.comments) : 0, notes: Number(r.notes), positions: Number(r.positions) },
-    ...(shown ? {} : { hiddenDiscussion: discussion > 0 }),
+    ...(shown ? {} : { hiddenDiscussion: Number(r.drafts) > 0 }),
   }
 }

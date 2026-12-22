@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { bulkDraftDeleteConfirm, singleDraftDeleteConfirm, type DraftDeletePreview } from './draftDeleteConfirm'
+import { bulkDraftDeleteConfirm, hasEngagement, singleDraftDeleteConfirm, type DraftDeletePreview } from './draftDeleteConfirm'
 
 const preview = (p: Partial<Omit<DraftDeletePreview, 'engagement'>> & { engagement?: Partial<DraftDeletePreview['engagement']> }): DraftDeletePreview => ({
   draftIds: p.draftIds ?? [],
@@ -80,13 +80,19 @@ describe('bulkDraftDeleteConfirm', () => {
   })
 })
 
-// While the instance's comments and member votes are off (#1172) the preview gives no counts for them, only that
-// some are stored, and the confirm still says the delete takes them.
+// While the instance's comments and member votes are off (#1172) the preview gives no counts for them and says the
+// same for every draft, so the confirm names any that are stored, and every delete confirms.
 describe('a draft whose comments and votes are hidden', () => {
-  it('names stored comments and votes, with no count', () => {
+  it('names any stored comments and votes, with no count', () => {
     expect(singleDraftDeleteConfirm(preview({ engagedDrafts: 1, hiddenDiscussion: true, engagement: { notes: 1 } })))
-      .toBe("Delete this draft bill? Your team's 1 note and stored comments and votes on it will be deleted too. To keep them, link the draft to its filed bill instead. This can't be undone.")
-    expect(singleDraftDeleteConfirm(preview({ engagedDrafts: 1, hiddenDiscussion: true })))
-      .toContain("Your team's stored comments and votes on it will be deleted too. To keep them,")
+      .toBe("Delete this draft bill? Your team's 1 note and any stored comments and votes on it will be deleted too. To keep them, link the draft to its filed bill instead. This can't be undone.")
+    expect(singleDraftDeleteConfirm(preview({ engagedDrafts: 0, hiddenDiscussion: true })))
+      .toBe("Delete this draft bill? Any comments and votes stored on it will be deleted too. To keep them, link the draft to its filed bill instead. This can't be undone.")
+  })
+
+  it('always confirms the delete and says so, even for drafts with nothing else on them', () => {
+    expect(hasEngagement(preview({ engagedDrafts: 0, hiddenDiscussion: true }))).toBe(true)
+    expect(bulkDraftDeleteConfirm(preview({ drafts: 3, engagedDrafts: 0, hiddenDiscussion: true })))
+      .toBe("Delete 3 draft bills? Any comments and votes stored on them will be deleted too. To keep them, link the drafts to their filed bills instead. This can't be undone.")
   })
 })

@@ -23,4 +23,14 @@ Some teams don't want member comments and votes stored in the cloud. To turn the
 DISCUSSION_FEATURES = "off"
 ```
 
-Members then see no comments, reactions, attachments, or member votes, FloorVote saves no new ones and sends no reply or mention emails, and the daily engagement counts your central service collects leave them out. Private notes stay on, since only their author sees them. Nothing already stored is deleted: remove the line and redeploy, and everything comes back. Deleting stored comments and votes is a separate step, done outside the app.
+`"false"`, `"0"`, and `"no"` work too, in any capitalization. Any other value, or no line at all, leaves them on.
+
+Members then see no comments, reactions, attachments, or member votes, FloorVote saves no new ones and sends no reply or mention emails, and the daily engagement counts your central service collects leave them out. Private notes stay on: in the app only their author sees them, though an admin's data export includes them, as it always has.
+
+Turning discussion off deletes nothing: remove the line and redeploy, and everything stored comes back. Stored comments and votes can still be deleted in the ways they could before:
+
+- An owner's **Clear all member interactions** on the Config page deletes them.
+- Deleting a member deletes theirs, and deleting a draft bill deletes the ones on it. While discussion is off, every draft delete asks for confirmation, since nothing shows whether a draft has any.
+- Linking a draft to its filed bill moves them to the filed bill. Where a member voted on both, or muted both, the draft's copy is dropped and the filed bill's is kept.
+
+Deleting all stored comments and votes on purpose is a separate step, done outside the app.

@@ -5,7 +5,7 @@ import {
   bills, users, feedEvents,
   billTexts, roles, userRoles, teamEvents,
 } from '../../db/schema'
-import { firstCommentTimes, loadBillPageDiscussion } from '../../discussion'
+import { discussionOn, firstCommentTimes, loadBillPageDiscussion } from '../../discussion'
 import type { Env } from '../../types'
 import { centralFetch } from '../../lib/centralFetch'
 import { chunkedForms, isHandle, legacyHandle, normalizeHandle, toHandle } from '../../../../shared/billHandle'
@@ -460,6 +460,9 @@ export async function buildBillDetail(
     // texts. An item is only what a link needs.
     claimSources: claimSourcesForPage,
     textStatus: bill.textStatus ?? null,
+    // Whether the instance shows comments and member votes (#1172). The page reads it on every poll, so a tab left open
+    // across a redeploy that turns them off drops them, though it read /api/config before.
+    discussion: discussionOn(env),
     myVote: discussion.myVote,
     // The member's notes across the group, and the one note they edit, which
     // holds them all under their bill numbers until the next save merges them.

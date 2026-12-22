@@ -318,10 +318,12 @@ feedRouter.post('/seen', async (c) => {
 // and no entry slips past between two pages.
 feedRouter.get('/events/:id/bills', async (c) => {
   const db = getDb(c.env.DB)
+  // An event of a type hidden while discussion is off (#1172) answers as a missing one does, so its id can't be probed.
+  const hiddenTypes = hiddenFeedTypes(c.env)
   const event = await db
     .select({ type: feedEvents.type, metadata: feedEvents.metadata, createdAt: feedEvents.createdAt })
     .from(feedEvents)
-    .where(eq(feedEvents.id, c.req.param('id')))
+    .where(and(eq(feedEvents.id, c.req.param('id')), hiddenTypes.length > 0 ? notInArray(feedEvents.type, hiddenTypes) : undefined))
     .get()
   if (!event) return c.json({ error: 'not found' }, 404)
 

@@ -132,7 +132,7 @@ app.use('*', async (c, next) => {
 // scripts, and central's internal calls send none. Sign-in links and the
 // operator handoff arrive as GET navigations, which this leaves alone. The
 // one-click mute route is exempt: it acts only on its signed token and never
-// reads the session (routes/muteLink.ts), and a mail client may post it from
+// reads the session (discussion/routes/muteLink.ts), and a mail client may post it from
 // another site.
 const STATE_CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 app.use('/api/*', async (c, next) => {

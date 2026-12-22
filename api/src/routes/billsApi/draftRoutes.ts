@@ -7,7 +7,7 @@ import {
   bills, officialPositions, notes, feedEvents, billTexts,
   billCustomFieldValues, calendarEventBills, teamEvents,
 } from '../../db/schema'
-import { moveDiscussionToBill } from '../../discussion'
+import { discussionOn, moveDiscussionToBill } from '../../discussion'
 import type { AppEnv } from '../../types'
 import { centralFetch } from '../../lib/centralFetch'
 import { backfillCalendar } from '../../lib/calendarBackfill'
@@ -42,12 +42,17 @@ export function registerDraftRoutes(router: Hono<AppEnv>) {
     const { id } = c.req.param()
     const flag = c.req.query('includeEngaged')
     const includeEngaged = flag === '1' || flag === 'true'
-    const { skipped } = await deleteDrafts(db, [id], { includeEngaged, attachments: c.env.ATTACHMENTS_BUCKET })
+    const discussionHidden = !discussionOn(c.env)
+    const { skipped } = await deleteDrafts(db, [id], { includeEngaged, discussionHidden, attachments: c.env.ATTACHMENTS_BUCKET })
     const refusal = skipped[0]?.reason
     if (refusal === 'not_found') return c.json({ error: 'Bill not found' }, 404)
     if (refusal === 'not_draft') return c.json({ error: 'Only draft bills can be deleted' }, 403)
     if (refusal === 'engaged') {
-      return c.json({ error: 'This draft has votes, comments, notes, or a position. Link it to its filed bill instead, or delete it with includeEngaged=1.' }, 409)
+      // While discussion is off every draft is refused this way, so the answer never tells which hold stored comments or votes.
+      const error = discussionHidden
+        ? 'Deleting a draft also deletes any comments and votes stored on it while they are turned off. Link it to its filed bill instead, or delete it with includeEngaged=1.'
+        : 'This draft has votes, comments, notes, or a position. Link it to its filed bill instead, or delete it with includeEngaged=1.'
+      return c.json({ error }, 409)
     }
     // The batch kept the draft for a reason we could not read back: not deleted, and not known to be engaged.
     if (refusal === 'error') return c.json({ error: 'internal_error' }, 500)

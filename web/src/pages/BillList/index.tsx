@@ -264,6 +264,13 @@ export function BillList() {
   )
   // Comments and member votes, unless the operator turned them off (#1172).
   const discussionOn = useDiscussionOn()
+  // A link or saved view from before discussion was turned off can carry Not yet voted. The server ignores it on reads
+  // and refuses it on bulk edits, so drop it here: the chips, counts, and a select-all then match what is shown.
+  // A saved view keeps its stored filter; only this page's copy changes.
+  const { unvoted: unvotedActive, setUnvoted } = f
+  useEffect(() => {
+    if (!discussionOn && unvotedActive) setUnvoted(false)
+  }, [discussionOn, unvotedActive, setUnvoted])
   const filterDimensionCtx = { discussionOn, uniqueStates: f.uniqueStates, isAdmin, isMultiState: f.isMultiState, hasDrafts: facetCounts.hasDrafts, draftsActive: f.drafts, newMatchesActive: f.newMatches, stageUseful, stageActive: f.stage.length > 0 }
   // Where Stage was offered, Status is one control grouped under stage headings (#677). An API that sends no
   // statusGroups cannot say which stage a status is in, so the page keeps the two separate controls it had.

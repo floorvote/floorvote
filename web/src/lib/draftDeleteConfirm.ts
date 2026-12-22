@@ -8,11 +8,14 @@ export type DraftDeletePreview = {
   drafts: number
   /** Filed bills in the selection, which a delete leaves alone. */
   filed: number
-  /** Drafts with votes, positions, live comments, or non-empty notes. */
+  /** Drafts with votes, positions, live comments, or non-empty notes. While discussion is off, only notes and positions count. */
   engagedDrafts: number
   /** The engagement on the drafts, all members' together. */
   engagement: { votes: number; comments: number; notes: number; positions: number }
-  /** True while the instance's comments and member votes are off (#1172) and the drafts hold some, whose counts then read 0. */
+  /**
+   * True while the instance's comments and member votes are off (#1172) and the selection has a draft. The drafts may
+   * hold stored ones, which a delete takes too. It is the same whether or not they do, and their counts read 0.
+   */
   hiddenDiscussion?: boolean
 }
 
@@ -23,7 +26,7 @@ export function fetchDraftDeletePreview(selection: { ids: string[] } | { filter:
 
 /** Whether a delete of this selection takes work on the drafts with it, so its confirm warns and the request says so. */
 export function hasEngagement(preview: DraftDeletePreview): boolean {
-  return preview.engagedDrafts > 0
+  return preview.engagedDrafts > 0 || preview.hiddenDiscussion === true
 }
 
 const n = (count: number) => count.toLocaleString()
@@ -43,7 +46,7 @@ function workList(preview: DraftDeletePreview): string {
   ]
   const items = kinds.filter(([count]) => count > 0).map(([count, one, many]) => counted(count, one, many))
   // Comments and votes kept while they're turned off are deleted too, so the confirm names them, without a count.
-  if (preview.hiddenDiscussion) items.push('stored comments and votes')
+  if (preview.hiddenDiscussion) items.push('any stored comments and votes')
   return joinAnd(items)
 }
 
@@ -55,6 +58,11 @@ export const GAINED_ENGAGEMENT = 'This draft gained votes, comments, notes, or p
 /** The confirm for deleting one draft: the bill page's overflow menu, and Discard draft when it has engagement. */
 export function singleDraftDeleteConfirm(preview: DraftDeletePreview): string {
   if (!hasEngagement(preview)) return `Delete this draft bill? ${UNDONE}`
+  if (preview.engagedDrafts === 0) {
+    // Only the comments and votes that may be stored while they're off (#1172): nothing says this draft has any.
+    return `Delete this draft bill? Any comments and votes stored on it will be deleted too. `
+      + `To keep them, link the draft to its filed bill instead. ${UNDONE}`
+  }
   const e = preview.engagement
   const pieces = e.votes + e.comments + e.notes + e.positions + (preview.hiddenDiscussion ? 2 : 0)
   return `Delete this draft bill? Your team's ${workList(preview)} on it will be deleted too. `
@@ -69,6 +77,11 @@ export function bulkDraftDeleteConfirm(preview: DraftDeletePreview): string {
   if (preview.drafts === 1) return singleDraftDeleteConfirm(preview) + filedNote
   const head = `Delete ${counted(preview.drafts, 'draft bill', 'draft bills')}?`
   if (!hasEngagement(preview)) return `${head} ${UNDONE}${filedNote}`
+  if (preview.engagedDrafts === 0) {
+    // Only the comments and votes that may be stored while they're off (#1172), which nothing says are on any one draft.
+    return `${head} Any comments and votes stored on them will be deleted too. `
+      + `To keep them, link the drafts to their filed bills instead. ${UNDONE}${filedNote}`
+  }
   const one = preview.engagedDrafts === 1
   return `${head} ${n(preview.engagedDrafts)} of them ${one ? 'has' : 'have'} your team's work on ${one ? 'it' : 'them'}: `
     + `${workList(preview)}, which will be deleted too. `

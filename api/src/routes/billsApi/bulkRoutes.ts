@@ -13,7 +13,7 @@ import { buildBillsFilter } from './filterTable'
 import { countGroups, matchingGroupKeys, newMatchGroupKeys, newMatchGroupsAmong } from './groupList'
 import { getNewMatchMinRelevance } from '../../lib/newMatch'
 import { parseBillFilter } from '../../../../shared/billFilter'
-import { BULK_FILTER_ERROR, parseBulkFilter, subjectCapError } from './filterRequest'
+import { BULK_FILTER_ERROR, parseBulkFilter, subjectCapError, unavailableScopeError } from './filterRequest'
 import { parseStoredMulti } from '../../../../shared/customFieldValues'
 import { inGroupOf, inGroupsOf } from '../../lib/companionGroups'
 import { loadTeamValuesOf, recordFieldChanges, type FieldChange } from '../../lib/teamFields'
@@ -21,6 +21,7 @@ import { chunk } from '../../lib/chunk'
 import { sessionCurrentOf } from '../../lib/legislativeSessions'
 import { DRAFT_DELETE_CHUNK, deleteDrafts, previewDraftDelete, type DraftSkipReason } from '../../lib/draftDelete'
 import { errorText } from '../../../../shared/errorText'
+import { discussionOn } from '../../discussion'
 
 // Cloudflare D1 rejects queries with >100 bound parameters. Chunk bulk operations
 // below 100 to leave headroom for the extra SET/predicate params some queries add
@@ -58,6 +59,8 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
     // The filter is read as the list reads a query string, so the two select the same bills.
     const f = hasFilter ? parseBulkFilter(body.filter) : null
     if (hasFilter && !f) return c.json(BULK_FILTER_ERROR, 400)
+    const scopeError = f && unavailableScopeError(c.env, f)
+    if (scopeError) return c.json(scopeError, 400)
 
     const hasPriority = 'priority' in body
     const hasPosition = 'position' in body
@@ -352,6 +355,8 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
     // Read as POST /bulk reads it, and as the list reads a query string.
     const f = hasFilter ? parseBulkFilter(body.filter) : null
     if (hasFilter && !f) return c.json(BULK_FILTER_ERROR, 400)
+    const scopeError = f && unavailableScopeError(c.env, f)
+    if (scopeError) return c.json(scopeError, 400)
 
     // Computed up front — the groups to dismiss are only those on the new-match queue,
     // even when the "New matches" chip (f.newMatches) is off but the dismiss action is
@@ -421,6 +426,8 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
     if (hasFilter) {
       const f = parseBulkFilter(body.filter)
       if (!f) return c.json(BULK_FILTER_ERROR, 400)
+      const scopeError = unavailableScopeError(c.env, f)
+      if (scopeError) return c.json(scopeError, 400)
       if (!f.drafts) return c.json({ error: 'A filter must have the Drafts filter on to delete drafts.' }, 400)
       const capError = subjectCapError(f)
       if (capError) return c.json(capError, 400)
@@ -456,7 +463,7 @@ export function registerBulkRoutes(router: Hono<AppEnv>) {
     // One atomic D1 batch per chunk. A chunk that fails leaves its drafts whole and is
     // reported, and the chunks after it still run.
     for (const part of chunk(ids, DRAFT_DELETE_CHUNK)) {
-      const result = await deleteDrafts(db, part, { reportFailure: true, includeEngaged, attachments: c.env.ATTACHMENTS_BUCKET })
+      const result = await deleteDrafts(db, part, { reportFailure: true, includeEngaged, discussionHidden: !discussionOn(c.env), attachments: c.env.ATTACHMENTS_BUCKET })
       deleted.push(...result.deleted)
       skipped.push(...result.skipped)
     }

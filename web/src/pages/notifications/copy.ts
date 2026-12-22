@@ -8,8 +8,9 @@ export const digestDefinition = (orgNoun: string) => `One email that sums up act
 /** The prioritized bills part's title, which reads the same in the switch's name. */
 export const PRIORITIZED_TITLE = 'Activity on prioritized bills'
 
-/** What the prioritized bills part holds. */
-export const prioritizedDescription = (orgNoun: string) => `Legislative activity and FloorVote activity, like comments and ${orgNoun} positions.`
+/** What the prioritized bills part holds. Without comments while the instance has them turned off (#1172). */
+export const prioritizedDescription = (orgNoun: string, discussionOn = true) =>
+  `Legislative activity and FloorVote activity, like ${discussionOn ? 'comments and ' : ''}${orgNoun} positions.`
 
 /** What the week ahead email holds, which the admin's day box also uses. */
 export const weekAheadDescription = (orgNoun: string) => `Hearings on prioritized bills and events on your ${orgNoun} calendar for the upcoming week.`

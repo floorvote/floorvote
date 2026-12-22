@@ -127,7 +127,7 @@ export function userDetailLine(event: FeedEvent): string {
       return `Position set to ${String(metadata.position ?? '')}${userName ? ` by ${userName}` : ''}`
     case 'comment_added': {
       const stored = String(metadata.preview ?? '')
-      // Events written before the write site ellipsized (engagementRoutes.ts) sit
+      // Events written before the write site ellipsized (api/src/discussion/routes/billDiscussion.ts) sit
       // in the DB hard-cut at exactly COMMENT_PREVIEW_MAX with no marker, so the
       // comment reads as if it just stopped mid-word. Anything at the cap was
       // almost certainly cut — mark it here so old digests read right too.

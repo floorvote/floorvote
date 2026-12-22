@@ -149,7 +149,7 @@ export function NotificationCards({ flashed }: Props) {
           <SwitchRow
             title={PRIORITIZED_TITLE}
             titleId="priority-title"
-            description={prioritizedDescription(orgNoun)}
+            description={prioritizedDescription(orgNoun, discussionOn)}
             checked={digest.on}
             disabled={locked}
             busy={digest.busy}

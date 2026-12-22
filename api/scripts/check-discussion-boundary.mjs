@@ -63,6 +63,28 @@ const cases = [
   [LIB, "import * as schema from '../db/schema'\nexport const all = Object.values(schema)", 1],
   [LIB, "import type * as schema from '../db/schema'\nexport type S = typeof schema", 0],
   [LIB, "export const s = require('../db/schema').comments", 1],
+  // Ways around the rule a review found (#1172): a runtime schema import, the relational API taken out of a db,
+  // sql.identifier, and a parenthesized table.
+  [LIB, "export const f = async () => (await import('../db/schema')).comments", 1],
+  [LIB, "export const f = async (db: any) => { const { query } = db; return query.memberVotes.findMany() }", 2],
+  [LIB, "export const f = (db: any) => { const q = db.query; return q }", 1],
+  [LIB, "export const f = (getDb: any, d: any) => getDb(d).query", 1],
+  [LIB, "import { sql } from 'drizzle-orm'\nexport const t = sql.identifier('comments')", 1],
+  [LIB, "export const q = 'SELECT * FROM (comments)'", 1],
+  [LIB, "export const q = 'SELECT * FROM ( notifications ) n'", 1],
+  // ...while a saved view's `query` column, a request's query(), and db.query on other tables pass.
+  [LIB, "export const f = (view: any) => view.query", 0],
+  [LIB, "export const f = (c: any) => c.req.query('page')", 0],
+  [LIB, "export const f = (row: any) => { const { query } = row; return query }", 0],
+  [LIB, "export const f = (db: any) => db.query.bills.findMany()", 0],
+  [LIB, "import { sql } from 'drizzle-orm'\nexport const t = sql.identifier('bills')", 0],
+  // The module: by name, statically, and its reads that ignore the setting only where they keep stored discussion.
+  [LIB, "import * as discussion from '../discussion'", 1],
+  [LIB, "export const m = () => import('../discussion')", 1],
+  [LIB, "import { billHasDiscussion } from '../discussion'", 1],
+  [ROUTE, "import { billsWithDiscussion, discussionCounts } from '../../discussion'", 2],
+  ['src/lib/draftDelete.ts', "import { billHasDiscussion, billsWithDiscussion, discussionCounts } from '../discussion'", 0],
+  ['src/lib/untrackedAnalysis.ts', "import { billHasDiscussion } from '../discussion'", 0],
   // Inside the module, and the schema itself, anything goes.
   [INSIDE, "import { comments } from '../db/schema'\nexport const q = 'DELETE FROM comments'", 0],
   ['src/discussion/routes/x.ts', "import { groupVotes } from '../votes'", 0],

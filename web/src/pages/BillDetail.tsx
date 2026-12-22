@@ -89,7 +89,7 @@ import { placeThreadLines } from '../lib/groupingLine'
 import { ThreadLineView } from '../components/ActivityLine'
 import { ThreadRule } from '../components/ThreadRule'
 import { threadItems } from '../lib/threadItems'
-import { useMultiState } from '../context/ConfigContext'
+import { useConfig, useMultiState } from '../context/ConfigContext'
 import { useDiscussionOn } from '../hooks/useDiscussionOn'
 import { AnalysisBox, AnalysisProgressChip, DIMMED_WHILE_RUNNING } from '../components/AnalysisBox'
 import { pollForAnalysis, analysisOutcomeMessage, regenerateOutcomeMessage, type AnalysisSnapshot } from '../lib/analysisPoll'
@@ -456,6 +456,8 @@ function groupedRows<T>(own: T[] | undefined, pageBillNumber: string, group: Gro
 }
 
 type BillDetailData = {
+  /** Whether the instance shows comments and member votes (#1172). Absent from an older API, which reads as on. */
+  discussion?: boolean
   id: string
   externalId: string | null
   billNumber: string
@@ -768,10 +770,20 @@ export function BillDetail() {
   const canMuteComments = !!bill && !!user?.emailRepliesEnabled && (bill.commentsParticipant || bill.commentsMuted || commentsMute.muted || comments.some(c => c.userId === user?.id))
   // The lines of the bill's activity (where its companion group formed or split, and changes to its team
   // fields), placed among the comments by time, each change its own line.
-  const thread = useMemo(() => placeThreadLines(comments, bill?.groupingEvents ?? [], bill?.fieldEvents ?? []), [comments, bill?.groupingEvents, bill?.fieldEvents])
-  const hasActivity = thread.before.size > 0 || thread.after.length > 0
-  // Off when the operator turned comments and member votes off (#1172): no composer, mute, or vote bars.
+  // Off when the operator turned comments and member votes off (#1172): no composer, mute, vote bars, or comments.
   const discussionOn = useDiscussionOn()
+  // The bill's answer says whether discussion is on, so a tab open across a redeploy follows it without a reload.
+  const { patchConfig } = useConfig()
+  const discussionOnRef = useRef(discussionOn)
+  useEffect(() => { discussionOnRef.current = discussionOn }, [discussionOn])
+  const followDiscussionSetting = useCallback((data: { discussion?: boolean }) => {
+    if (data.discussion === undefined || data.discussion === discussionOnRef.current) return
+    discussionOnRef.current = data.discussion
+    patchConfig?.({ discussion: data.discussion })
+  }, [patchConfig])
+  const shownComments = useMemo(() => (discussionOn ? comments : []), [discussionOn, comments])
+  const thread = useMemo(() => placeThreadLines(shownComments, bill?.groupingEvents ?? [], bill?.fieldEvents ?? []), [shownComments, bill?.groupingEvents, bill?.fieldEvents])
+  const hasActivity = thread.before.size > 0 || thread.after.length > 0
   const [openPickerFor, setOpenPickerFor] = useState<string | null>(null)
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null)
   const [config, setConfig] = useState<{ positionVocabulary: string[]; instanceDomains: Record<string, string>; orgNoun: string; attachments: AttachmentLimits | null } | null>(null)
@@ -939,6 +951,7 @@ export function BillDetail() {
   const billRef = useRef<BillDetailData | null>(null)
 
   const applyBillData = useCallback((data: BillDetailData) => {
+    followDiscussionSetting(data)
     setBill(data)
     setMyVote(data.myVote)
     setPriority(data.priority)
@@ -947,7 +960,7 @@ export function BillDetail() {
     setPositionMeta(data.position ? { setByName: data.position.setByName, updatedAt: data.position.updatedAt } : null)
     setVoteCounts(data.voteCounts)
     setComments(data.comments)
-  }, [])
+  }, [followDiscussionSetting])
 
   useEffect(() => {
     billRef.current = bill
@@ -1121,9 +1134,12 @@ export function BillDetail() {
 
   const fetchBillData = useCallback(async () => {
     const data = await apiFetch<BillDetailData>(apiPath)
+    followDiscussionSetting(data)
     setVoteCounts(data.voteCounts)
     setMyVote(data.myVote)
-    setComments(prev => {
+    // A comment posted here but not yet read back is kept, unless discussion was turned off since: then none show.
+    if (data.discussion === false) setComments(data.comments)
+    else setComments(prev => {
       const apiIds = new Set(data.comments.map(c => c.id))
       const localOnly = prev.filter(c => !apiIds.has(c.id))
       return [...data.comments, ...localOnly]
@@ -1132,7 +1148,7 @@ export function BillDetail() {
     setPosition(data.position?.position ?? null)
     setPositionMeta(data.position ? { setByName: data.position.setByName, updatedAt: data.position.updatedAt } : null)
     if (data.memberVotes !== undefined) setBill(b => b ? { ...b, memberVotes: data.memberVotes } : b)
-  }, [apiPath])
+  }, [apiPath, followDiscussionSetting])
 
   const refetchBill = useCallback(async () => {
     try {
@@ -3359,11 +3375,11 @@ export function BillDetail() {
           {(discussionOn || hasActivity) && <div id="section-comments" data-tour="bill-comments bill-discussion" style={{ ...CARD, padding: 16, boxShadow: flashedSectionId === 'section-comments' ? `0 0 0 3px ${color.borderAmber}` : (CARD.boxShadow as string | undefined), transition: 'box-shadow 0.6s ease' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, marginBottom: 14 }}>
               <div style={SECTION_LABEL}>
-                {!discussionOn ? 'Activity' : hasActivity ? 'Comments and activity' : 'Comments'}{comments.length > 0 && <span style={{ ...COUNT_BADGE, textTransform: 'none', letterSpacing: 0, marginLeft: 6 }}>{comments.length}</span>}
+                {!discussionOn ? 'Activity' : hasActivity ? 'Comments and activity' : 'Comments'}{shownComments.length > 0 && <span style={{ ...COUNT_BADGE, textTransform: 'none', letterSpacing: 0, marginLeft: 6 }}>{shownComments.length}</span>}
               </div>
               {discussionOn && canMuteComments && <CommentsMuteButton muted={commentsMute.muted} pending={commentsMute.pending} onToggle={commentsMute.toggle} />}
             </div>
-            {threadItems(comments, thread).map((item, idx) => {
+            {threadItems(shownComments, thread).map((item, idx) => {
               if (item.kind === 'activity') {
                 return (
                   <Fragment key={`activity-${item.lines[0].key}`}>
