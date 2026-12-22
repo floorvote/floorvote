@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildBillStatements, esc, num } from './build-bill-statements'
-import { detectChanges } from '../../central/src/lib/detect-changes'
+import { detectChanges, historyEntryKey } from '../../central/src/lib/detect-changes'
 
 // Fixture mirrors the shape returned by LegiScan's getBill / bulk JSON.
 // Every child collection has at least one entry so the "writes everything"
@@ -427,7 +427,7 @@ describe('a seed run again over bills central has ingested', () => {
     const sponsorKeys = new Set(all('SELECT people_id FROM bill_sponsors WHERE bill_id = ?').map(s => `p${s.people_id}`))
     return detectChanges({
       status: row.status, title: row.title ?? '', description: row.description,
-      latestHistoryCount: all('SELECT id FROM bill_history WHERE bill_id = ?').length,
+      historyEntries: new Set(all('SELECT date, action FROM bill_history WHERE bill_id = ?').map(h => historyEntryKey(h.date, h.action))),
       textDocIds: new Set(all('SELECT doc_id FROM bill_texts WHERE bill_id = ?').map(t => t.doc_id)),
       supplementIds: new Set(all('SELECT supplement_id FROM bill_supplements WHERE bill_id = ?').map(s => s.supplement_id)),
       amendmentIds: new Set(all('SELECT amendment_id FROM bill_amendments WHERE bill_id = ?').map(a => a.amendment_id)),
