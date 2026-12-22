@@ -308,6 +308,8 @@ export class LisAssembler {
         }, COLUMNS.history))
         // Joined, each bill's lines are one new string, which lets the file's text go.
         for (const [rec, list] of lines) rec.history = list.join('\n')
+        // The history file can lag BILLS.CSV, so each bill's latest actions are added where it lacks them.
+        for (const rec of records.values()) addLatestActions(rec)
         return
       }
       case 'votes':
@@ -390,6 +392,68 @@ export async function lisRecordHash(rec: LisRecord): Promise<string> {
   return sha256Hex(JSON.stringify(rec))
 }
 
+/**
+ * BILLS.CSV's latest action of each chamber, in the order a tie on one day
+ * breaks (the House first), and the history prefix that names the chamber. The
+ * conference committee's and the Governor's actions have none: the history
+ * writes them with no chamber, as it does a Governor's approval.
+ */
+const LATEST_ACTIONS = [
+  { column: 'house', prefix: 'H ' },
+  { column: 'senate', prefix: 'S ' },
+  { column: 'conference', prefix: '' },
+  { column: 'governor', prefix: '' },
+] as const
+
+/** Text compared as the history stores it: tabs and line breaks are spaces, runs of whitespace one space, trimmed. */
+const actionText = (s: string) => s.replace(/\s+/g, ' ').trim()
+
+/**
+ * The LIS regenerates HISTORY.CSV on a slower schedule than BILLS.CSV, so a
+ * session's history can end months before the bills file's latest actions: a
+ * carried-over bill still shows "Continued to next session" after a newer
+ * action, and a bill prefiled since has no history at all. BILLS.CSV names
+ * each chamber's latest action (`Last_house_action` and its date, and the
+ * Senate's, the conference committee's, and the Governor's), so one the
+ * history lacks (the same day and text, after the history's chamber prefix) is
+ * added to `rec.history` as that chamber's action. Nothing else is invented.
+ *
+ * - An action with no text, or no date the mapping can read (`lisDate`, which
+ *   gives '' as it does for a malformed history date), is left out.
+ * - An action dated before the history's newest line is left out too: the
+ *   history is already past it, so it can't be the latest, and added at the
+ *   end it would pass as one.
+ * - Added actions go last, by date, and on one day the action `Last_actid`
+ *   names goes after the others, then the House, Senate, conference, Governor.
+ *   The file's own lines keep their order.
+ * - Once the history has caught up, the action is in it and isn't added again.
+ *
+ * It runs when the history is folded in, so the stored record, its hash, and
+ * every reading of it (status, referrals, last action) agree, and a record
+ * changes only when a bill gains an action.
+ */
+function addLatestActions(rec: LisRecord): void {
+  const existing = lisHistory(rec)
+  const seen = new Set(existing.map(([date, desc]) => `${date}\t${actionText(splitAction(desc).action)}`))
+  let newest = ''
+  for (const [date] of existing) if (date > newest) newest = date
+  const added: { date: string; latest: boolean; order: number; line: string; key: string }[] = []
+  LATEST_ACTIONS.forEach(({ column, prefix }, order) => {
+    const text = actionText(rec.bill[`Last_${column}_action`] ?? '')
+    const date = lisDate(rec.bill[`Last_${column}_action_date`] ?? '')
+    if (!text || !date || date < newest) return
+    const key = `${date}\t${text}`
+    if (seen.has(key)) return
+    const actid = (rec.bill[`Last_${column}_actid`] ?? '').trim()
+    // Two chambers can state the same action on a day: each is its own.
+    if (added.some(a => a.key === key && a.order === order)) return
+    added.push({ date, latest: !!actid && actid === (rec.bill.Last_actid ?? '').trim(), order, key, line: `${date}\t${prefix}${text}\t` })
+  })
+  if (added.length === 0) return
+  added.sort((a, b) => a.date.localeCompare(b.date) || Number(a.latest) - Number(b.latest) || a.order - b.order)
+  rec.history = [...(rec.history ? [rec.history] : []), ...added.map(a => a.line)].join('\n')
+}
+
 /** A record's history as entries. */
 export function lisHistory(rec: LisRecord): LisHistoryEntry[] {
   if (!rec.history) return []
@@ -453,6 +517,36 @@ function thisSessionHistory(rec: LisRecord, sessionCode: string): LisHistoryEntr
 }
 
 /**
+ * History lines that record no action on the bill itself: a placement on a
+ * committee's agenda, an impact statement, the budget's amendment notice, and
+ * the Governor's action deadline. Found after a bill's continuation in the
+ * recorded files (a 2026 history), and kept to those: a line not listed counts
+ * as the bill acting.
+ */
+const NO_ACTION = /^(?:Placed on .+ Agenda|Impact statement\b.*|Budget amendments available\b.*|Governor's Action Deadline\b.*)$/i
+
+/**
+ * The lines that show a carried-in bill acting since it was continued: every
+ * line dated after the latest continuation into this session, in any year. The
+ * LIS prefiles a continued bill for the new session in the months before the
+ * session's year, so an action in November belongs to the new session, though
+ * `thisSessionHistory` (which needs the session's own year) leaves it out. The
+ * earlier session's own lines are all dated on or before the continuation, so
+ * they never count; its fiscal impact statements, published after the
+ * continuation, and the lines that record no action (`NO_ACTION`) are left out. Used for the bill's status.
+ */
+function sinceCarryOver(rec: LisRecord, sessionCode: string): LisHistoryEntry[] {
+  const { into } = lisCarry(rec, sessionCode)
+  if (!into) return []
+  return lisHistory(rec).filter(([date, desc]) => date > into.date && !FISCAL_LINE.test(desc) && !NO_ACTION.test(splitAction(desc).action))
+}
+
+/** The newest of some lines: the latest date, and of lines on one day the one the file lists last. */
+function latestOf(entries: LisHistoryEntry[]): LisHistoryEntry {
+  return entries.reduce((a, b) => (b[0] >= a[0] ? b : a))
+}
+
+/**
  * The sessions a carried-over bill may have come from, most likely first.
  * The LIS numbers a year's sessions 1 (regular) and 2 onward (special), and a
  * bill can be continued from either into either (the 2026 budget went from
@@ -494,7 +588,12 @@ export function lisStatus(rec: LisRecord, sessionCode: string): number {
   // until the bill moves in this session, Failed and Passed_* describe the old
   // one (HB 1238 of 2027 arrives Failed: defeated in a 2026 committee, then
   // continued).
-  if (carry.into && thisSessionHistory(rec, sessionCode).length === 0) return LIS_STATUS.continuedFromLastSession
+  if (carry.into) {
+    const since = sinceCarryOver(rec, sessionCode)
+    if (since.length === 0) return LIS_STATUS.continuedFromLastSession
+    // Left in committee ends a carried bill's session there. The flags can't say so: they are the earlier session's.
+    if (/^Left in\b/i.test(splitAction(latestOf(since)[1]).action)) return LIS_STATUS.failed
+  }
   if (yes(b.Failed)) return LIS_STATUS.failed
   if (yes(b.Passed)) return LIS_STATUS.passedGeneralAssembly
   const origin = b.Bill_id.startsWith('S') ? 'S' : 'H'

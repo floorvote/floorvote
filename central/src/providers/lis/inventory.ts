@@ -14,8 +14,10 @@ import type { FieldInventory } from '../sdk'
  */
 
 const TEXT_VERSIONS = { ignored: 'A text version\'s document code and date. With an optional LIS_API_KEY, the API\'s text list gives each version\'s id, code, and draft date, which the record keeps as `texts` and the ingest turns into PDF texts (the API\'s terms allow non-commercial use). These columns name no id to fetch it by.' }
-const LATEST_ACTION = { ignored: 'The latest action in one chamber, or by the conference committee or the Governor. The history has every action.' }
-const ACTION_ID = { ignored: 'The LIS\'s internal id for a latest action. Nothing links by it.' }
+// A chamber's, the conference committee's, or the Governor's latest action is added to the history when the
+// history file lacks it, which lags this file (`addLatestActions` in map.ts). Their ids only break a tie on one day.
+const LATEST_ACTION = 'mapped'
+const ACTION_ID = 'mapped'
 
 export const inventory: FieldInventory = {
   'bills[].Bill_id': 'mapped',

@@ -234,15 +234,17 @@ async function unchangedSince(code: string, stored: Record<string, string>): Pro
  * ETag of another version reads as none, so the next pass reads every file
  * and rewrites every stored record, rather than taking a 304 and handing the
  * mapping records of the old shape. (3 added the record's `texts` and the
- * ETag's flag for whether a pass read them.)
+ * ETag's flag for whether a pass read them. 4 made `history` include the
+ * latest actions BILLS.CSV states and the history file lacks, which a pass on
+ * unchanged files would not add to the records stored before.)
  */
-const ETAG_VERSION = 3
+const ETAG_VERSION = 4
 /** Marks a file the last pass read as empty (an empty file is treated as missing). */
 const EMPTY = 'empty:'
 
 /**
  * The files' ETags as the session's one stored string:
- * `{"v":3,"files":{"bills":"0x8DE...",...},"docketed":true,"texts":false}`. A
+ * `{"v":4,"files":{"bills":"0x8DE...",...},"docketed":true,"texts":false}`. A
  * file the session lacks has no key. `docketed` records that some bill was on
  * a docket, so the next pass can tell a docket file cut to its header. `texts`
  * records that the pass read bill text (it had an `LIS_API_KEY`), so a pass
