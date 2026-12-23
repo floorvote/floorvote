@@ -24,6 +24,7 @@ This table lists every provider FloorVote has. It doesn't say which one your dep
 | Montana Legislature | [`mtleg`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mtleg) | Montana (MT) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Pennsylvania General Assembly | [`palegis`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/palegis) | Pennsylvania (PA) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Virginia General Assembly | [`lis`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lis) | Virginia (VA) | Optional: [`LIS_API_KEY`](https://lis.virginia.gov/developers) adds bill text and current bill history (non-commercial use only) | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
+| Washington State Legislature | [`waleg`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/waleg) | Washington (WA) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 
 \* For bills that don't match any team's keywords and that no admin has picked to analyze, LegiScan keeps only the title, status, and latest action. Other providers keep every bill's history, sponsors, votes, and text.
 <!-- provider-table:end -->
@@ -51,7 +52,7 @@ curl -X POST "$CENTRAL/api/admin/state-providers/VA" \
 The state syncs from its new provider at the next pass. The dashboard's States page shows it as "Claimed". If instances already track bills from the state, central refuses and names them.
 
 > [!TIP]
-> **Bind the provider's ingest queue first** (`MGA_INGESTOR_QUEUE`, `LIS_INGESTOR_QUEUE`, `LIMS_INGESTOR_QUEUE`, `PALEGIS_INGESTOR_QUEUE`, `LEGINFO_INGESTOR_QUEUE`, `ALISON_INGESTOR_QUEUE`, `MTLEG_INGESTOR_QUEUE`, `MILEG_INGESTOR_QUEUE`, `MNLEG_INGESTOR_QUEUE`, or `GOVINFO_INGESTOR_QUEUE`). Create the queue (`wrangler queues create central-govinfo-ingestor`, for example), uncomment its producer and consumer in `central/wrangler.toml` as in `wrangler.example.toml`, and deploy central. Without it the provider still works, but its bills share a queue with every other state's and arrive more slowly.
+> **Bind the provider's ingest queue first** (`MGA_INGESTOR_QUEUE`, `LIS_INGESTOR_QUEUE`, `LIMS_INGESTOR_QUEUE`, `PALEGIS_INGESTOR_QUEUE`, `LEGINFO_INGESTOR_QUEUE`, `ALISON_INGESTOR_QUEUE`, `MTLEG_INGESTOR_QUEUE`, `MILEG_INGESTOR_QUEUE`, `MNLEG_INGESTOR_QUEUE`, `WALEG_INGESTOR_QUEUE`, or `GOVINFO_INGESTOR_QUEUE`). Create the queue (`wrangler queues create central-govinfo-ingestor`, for example), uncomment its producer and consumer in `central/wrangler.toml` as in `wrangler.example.toml`, and deploy central. Without it the provider still works, but its bills share a queue with every other state's and arrive more slowly.
 
 ## Congress
 
@@ -117,6 +118,14 @@ Bills, votes, amendments, and fiscal notes come from the General Assembly's [bil
 ## Virginia
 
 Bills, votes, and committee dockets come from the Legislative Information System's public data files and need no key. Bill text needs the optional `LIS_API_KEY`, and the LIS API's terms allow non-commercial use only, so setting the key accepts them. Without it, Virginia bills have no text. The key also brings each bill's full, current history from the API: the history file the LIS publishes stopped updating in mid-2026, so without the key a Virginia bill shows only each chamber's latest action since then.
+
+## Washington
+
+Bills, memorials, resolutions, initiatives, appointments, histories, sponsors, hearings, roll calls with each member's vote, committee meetings, and bill text come from the Legislature's [web services](https://wslwebservices.leg.wa.gov), which need no key.
+
+- **Read the site's terms and access rules first.** FloorVote sends at most one request a second.
+- **It takes most of a day to fill in.** Every bill's title, status, and latest action arrive with the first sync. Late in a two-year session there are about 3,600 measures, and FloorVote then fetches their text and votes about 400 at a time.
+- **No subjects or fiscal note documents.** The services have no subjects. A bill shows whether it has a fiscal note, and its page on the Legislature's site has the document.
 
 ## DC
 

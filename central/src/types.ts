@@ -109,6 +109,13 @@ export type Env = {
    * INGESTOR_QUEUE when unset.
    */
   MNLEG_INGESTOR_QUEUE?: Queue
+  /**
+   * Ingestor queue for Washington bills. Each is about six requests, a second
+   * apart, so on the shared queue they would hold up every other state's. Run
+   * its consumer at max_concurrency = 1. Falls back to INGESTOR_QUEUE when
+   * unset.
+   */
+  WALEG_INGESTOR_QUEUE?: Queue
   ADMIN_SECRET: string
   OPERATOR_NAME: string
   RESEND_API_KEY?: string

@@ -117,6 +117,10 @@ describe('the codes each provider writes', () => {
     expect(codes('mnleg')).toEqual(Array.from({ length: 17 }, (_, i) => 1001 + i))
   })
 
+  it('covers every code the Washington mapping writes, in the 1100s', () => {
+    expect(codes('waleg')).toEqual(Array.from({ length: 22 }, (_, i) => 1101 + i))
+  })
+
   it('covers the eleven statuses the GovInfo derivation writes, in the 400s', () => {
     expect(codes('govinfo')).toEqual([401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411])
     const statuses = getProvider('govinfo').vocabulary.statuses
@@ -278,6 +282,10 @@ describe('where each provider\'s extras go on the bill page', () => {
 
   it('declares Minnesota\'s law and effective date as meta', () => {
     expect(placements('mnleg')).toEqual({ meta: ['act', 'effective'], detail: [], flag: [], panel: [] })
+  })
+
+  it('declares Washington\'s law and effective date as meta, and who asked for a bill and its fiscal note as detail', () => {
+    expect(placements('waleg')).toEqual({ meta: ['act', 'effective'], detail: ['requestedBy', 'fiscalNote'], flag: [], panel: [] })
   })
 
   it('declares GovInfo\'s public law number and policy area as meta, and its CRS summary in the panel', () => {

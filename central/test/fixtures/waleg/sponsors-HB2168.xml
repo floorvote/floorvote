@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ArrayOfSponsor xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://WSLWebServices.leg.wa.gov/">
+  <Sponsor>
+    <Id>35412</Id>
+    <Name>Manjarrez</Name>
+    <LongName>Representative Manjarrez</LongName>
+    <Agency>House</Agency>
+    <Acronym>MANJ</Acronym>
+    <Type>Primary</Type>
+    <Order>0</Order>
+    <Phone>(360) 786-7856</Phone>
+    <Email>Deb.Manjarrez@leg.wa.gov</Email>
+    <FirstName>Deb</FirstName>
+    <LastName>Manjarrez</LastName>
+  </Sponsor>
+  <Sponsor>
+    <Id>20761</Id>
+    <Name>Dent</Name>
+    <LongName>Representative Dent</LongName>
+    <Agency>House</Agency>
+    <Acronym>DENT</Acronym>
+    <Type>Secondary</Type>
+    <Order>1</Order>
+    <Phone>(360) 786-7932</Phone>
+    <Email>tom.dent@leg.wa.gov</Email>
+    <FirstName>Tom</FirstName>
+    <LastName>Dent</LastName>
+  </Sponsor>
+  <Sponsor>
+    <Id>29098</Id>
+    <Name>Dufault</Name>
+    <LongName>Representative Dufault</LongName>
+    <Agency>House</Agency>
+    <Acronym>DUFA</Acronym>
+    <Type>Secondary</Type>
+    <Order>2</Order>
+    <Phone>(360) 786-7874</Phone>
+    <Email>DUFAULT_JE@leg.wa.gov</Email>
+    <FirstName>Jeremie</FirstName>
+    <LastName>Dufault</LastName>
+  </Sponsor>
+</ArrayOfSponsor>

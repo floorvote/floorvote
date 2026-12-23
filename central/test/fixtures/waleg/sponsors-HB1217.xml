@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ArrayOfSponsor xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://WSLWebServices.leg.wa.gov/">
+  <Sponsor>
+    <Id>34024</Id>
+    <Name>Alvarado</Name>
+    <LongName>Representative Alvarado</LongName>
+    <Agency>House</Agency>
+    <Acronym>ALVA</Acronym>
+    <Type>Primary</Type>
+    <Order>0</Order>
+    <Phone>(360) 786-7978</Phone>
+    <Email>Emily.Alvarado@leg.wa.gov</Email>
+    <FirstName>Emily</FirstName>
+    <LastName>Alvarado</LastName>
+  </Sponsor>
+  <Sponsor>
+    <Id>34024</Id>
+    <Name>Alvarado</Name>
+    <LongName>Representative Alvarado</LongName>
+    <Agency>House</Agency>
+    <Acronym>ALVA</Acronym>
+    <Type>Primary</Type>
+    <Order>0</Order>
+    <Phone>(360) 786-7978</Phone>
+    <Email>Emily.Alvarado@leg.wa.gov</Email>
+    <FirstName>Emily</FirstName>
+    <LastName>Alvarado</LastName>
+  </Sponsor>
+  <Sponsor>
+    <Id>34024</Id>
+    <Name>Alvarado</Name>
+    <LongName>Representative Alvarado</LongName>
+    <Agency>House</Agency>
+    <Acronym>ALVA</Acronym>
+    <Type>Primary</Type>
+    <Order>0</Order>
+    <Phone>(360) 786-7978</Phone>
+    <Email>Emily.Alvarado@leg.wa.gov</Email>
+    <FirstName>Emily</FirstName>
+    <LastName>Alvarado</LastName>
+  </Sponsor>
+  <Sponsor>
+    <Id>34024</Id>
+    <Name>Alvarado</Name>
+    <LongName>Representative Alvarado</LongName>
+    <Agency>House</Agency>
+    <Acronym>ALVA</Acronym>
+    <Type>Primary</Type>
+    <Order>0</Order>
+    <Phone>(360) 786-7978</Phone>
+    <Email>Emily.Alvarado@leg.wa.gov</Email>
+    <FirstName>Emily</FirstName>
+    <LastName>Alvarado</LastName>
+  </Sponsor>
+  <Sponsor>
+    <Id>26178</Id>
+    <Name>Macri</Name>
+    <LongName>Representative Macri</LongName>
+    <Agency>House</Agency>
+    <Acronym>MACR</Acronym>
+    <Type>Secondary</Type>
+    <Order>1</Order>
+    <Phone>(360) 786-7826</Phone>
+    <Email>nicole.macri@leg.wa.gov</Email>
+    <FirstName>Nicole</FirstName>
+    <LastName>Macri</LastName>
+  </Sponsor>
+  <Sponsor>
+    <Id>26178</Id>
+    <Name>Macri</Name>
+    <LongName>Representative Macri</LongName>
+    <Agency>House</Agency>
+    <Acronym>MACR</Acronym>
+    <Type>Secondary</Type>
+    <Order>1</Order>
+    <Phone>(360) 786-7826</Phone>
+    <Email>nicole.macri@leg.wa.gov</Email>
+    <FirstName>Nicole</FirstName>
+    <LastName>Macri</LastName>
+  </Sponsor>
+  <Sponsor>
+    <Id>26178</Id>
+    <Name>Macri</Name>
+    <LongName>Representative Macri</LongName>
+    <Agency>House</Agency>
+    <Acronym>MACR</Acronym>
+    <Type>Secondary</Type>
+    <Order>1</Order>
+    <Phone>(360) 786-7826</Phone>
+    <Email>nicole.macri@leg.wa.gov</Email>
+    <FirstName>Nicole</FirstName>
+    <LastName>Macri</LastName>
+  </Sponsor>
+  <Sponsor>
+    <Id>26178</Id>
+    <Name>Macri</Name>
+    <LongName>Representative Macri</LongName>
+    <Agency>House</Agency>
+    <Acronym>MACR</Acronym>
+    <Type>Secondary</Type>
+    <Order>1</Order>
+    <Phone>(360) 786-7826</Phone>
+    <Email>nicole.macri@leg.wa.gov</Email>
+    <FirstName>Nicole</FirstName>
+    <LastName>Macri</LastName>
+  </Sponsor>
+  <Sponsor>
+    <Id>30127</Id>
+    <Name>Ramel</Name>
+    <LongName>Representative Ramel</LongName>
+    <Agency>House</Agency>
+    <Acronym>RAME</Acronym>
+    <Type>Secondary</Type>
+    <Order>2</Order>
+    <Phone>(360) 786-7970</Phone>
+    <Email>alex.ramel@leg.wa.gov</Email>
+    <FirstName>Alex</FirstName>
+    <LastName>Ramel</LastName>
+  </Sponsor>
+  <Sponsor>
+    <Id>30127</Id>
+    <Name>Ramel</Name>
+    <LongName>Representative Ramel</LongName>
+    <Agency>House</Agency>
+    <Acronym>RAME</Acronym>
+    <Type>Secondary</Type>
+    <Order>2</Order>
+    <Phone>(360) 786-7970</Phone>
+    <Email>alex.ramel@leg.wa.gov</Email>
+    <FirstName>Alex</FirstName>
+    <LastName>Ramel</LastName>
+  </Sponsor>
+  <Sponsor>
+    <Id>30127</Id>
+    <Name>Ramel</Name>
+    <LongName>Representative Ramel</LongName>
+    <Agency>House</Agency>
+    <Acronym>RAME</Acronym>
+    <Type>Secondary</Type>
+    <Order>2</Order>
+    <Phone>(360) 786-7970</Phone>
+    <Email>alex.ramel@leg.wa.gov</Email>
+    <FirstName>Alex</FirstName>
+    <LastName>Ramel</LastName>
+  </Sponsor>
+  <Sponsor>
+    <Id>30127</Id>
+    <Name>Ramel</Name>
+    <LongName>Representative Ramel</LongName>
+    <Agency>House</Agency>
+    <Acronym>RAME</Acronym>
+    <Type>Secondary</Type>
+    <Order>2</Order>
+    <Phone>(360) 786-7970</Phone>
+    <Email>alex.ramel@leg.wa.gov</Email>
+    <FirstName>Alex</FirstName>
+    <LastName>Ramel</LastName>
+  </Sponsor>
+</ArrayOfSponsor>

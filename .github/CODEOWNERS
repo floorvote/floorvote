@@ -46,3 +46,6 @@
 # palegis: Pennsylvania General Assembly (Pennsylvania)
 /central/src/providers/palegis/              @anotherpanacea-eng @wtadler
 /central/test/providers/palegis/             @anotherpanacea-eng @wtadler
+# waleg: Washington State Legislature (Washington)
+/central/src/providers/waleg/                @anotherpanacea-eng @wtadler
+/central/test/providers/waleg/               @anotherpanacea-eng @wtadler

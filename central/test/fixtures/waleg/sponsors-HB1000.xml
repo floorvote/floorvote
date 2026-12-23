@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ArrayOfSponsor xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://WSLWebServices.leg.wa.gov/">
+  <Sponsor>
+    <Id>35430</Id>
+    <Name>Scott, S.</Name>
+    <LongName>Representative Scott, S.</LongName>
+    <Agency>House</Agency>
+    <Acronym>SCOT</Acronym>
+    <Type>Primary</Type>
+    <Order>0</Order>
+    <Phone>(360) 786-7920</Phone>
+    <Email>Shaun.Scott@leg.wa.gov</Email>
+    <FirstName>Shaun</FirstName>
+    <LastName>Scott</LastName>
+  </Sponsor>
+  <Sponsor>
+    <Id>36553</Id>
+    <Name>Scott, J.</Name>
+    <LongName>Representative Scott, J.</LongName>
+    <Agency>House</Agency>
+    <Acronym>SCOJ</Acronym>
+    <Type>Secondary</Type>
+    <Order>1</Order>
+    <Phone />
+    <Email>Jaelynn.Scott@leg.wa.gov</Email>
+    <FirstName>Jaelynn</FirstName>
+    <LastName>Scott</LastName>
+  </Sponsor>
+</ArrayOfSponsor>
