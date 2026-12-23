@@ -1,0 +1,67 @@
+{
+ "70": {
+  "assembly": 70,
+  "assembly_name": "70th Legislative Assembly",
+  "assembly_year": "70-2027",
+  "biennium_start": 2027,
+  "biennium_end": 2029,
+  "last_updated": "2026-12-08T13:43:02",
+  "sessions": [
+   {
+    "id": "202701",
+    "name": "2027 Regular Session",
+    "type": "Regular",
+    "label": "Regular",
+    "folder": "regular",
+    "current": true,
+    "start": "2027-01-05"
+   }
+  ]
+ },
+ "69": {
+  "assembly": 69,
+  "assembly_name": "69th Legislative Assembly",
+  "assembly_year": "69-2025",
+  "biennium_start": 2025,
+  "biennium_end": 2027,
+  "last_updated": "2026-12-08T13:43:02",
+  "sessions": [
+   {
+    "id": "202500",
+    "name": "2025 Organizational Session",
+    "type": "Organizational",
+    "label": "Organizational",
+    "folder": "organizational",
+    "current": false,
+    "start": "2024-12-02"
+   },
+   {
+    "id": "202501",
+    "name": "2025 Regular Session",
+    "type": "Regular",
+    "label": "Regular",
+    "folder": "regular",
+    "current": false,
+    "start": "2025-01-07"
+   },
+   {
+    "id": "202502",
+    "name": "Special Session - Jan 2026",
+    "type": "Special",
+    "label": "Special (Jan 2026)",
+    "folder": "special",
+    "current": false,
+    "start": "2026-01-21"
+   },
+   {
+    "id": "202503",
+    "name": "Special Session - Sep 2026",
+    "type": "Special",
+    "label": "Special (Sep 2026)",
+    "folder": "special-2",
+    "current": false,
+    "start": "2026-09-02"
+   }
+  ]
+ }
+}

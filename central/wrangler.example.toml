@@ -176,6 +176,19 @@ max_concurrency = 1
 # max_batch_timeout = 30
 # max_concurrency = 1
 
+# Optional: a separate ingestor queue for North Dakota bills, for the same reason
+# as Maryland's: a session has about 1,100 measures, and each of their texts is
+# a separate download. Keep max_concurrency at 1. Bind it before claiming North
+# Dakota.
+# [[env.legiscan.queues.producers]]
+# binding = "NDLEG_INGESTOR_QUEUE"
+# queue = "central-ndleg-ingestor"
+# [[env.legiscan.queues.consumers]]
+# queue = "central-ndleg-ingestor"
+# max_batch_size = 5
+# max_batch_timeout = 30
+# max_concurrency = 1
+
 # Optional: a separate ingestor queue for Virginia (LIS) bills, so a Virginia
 # cutover's thousands of bills never hold up LegiScan's. Without it they share
 # INGESTOR_QUEUE. The LIS client paces itself at two requests a second per
@@ -256,7 +269,7 @@ EMAIL_PROVIDER = "cloudflare"
 # CF_FLOORVOTE_ZONE_ID = "REPLACE_WITH_ZONE_ID"      # zone ID (not account ID) — only for Login Activity delivery-status lookups
 # Opt-in providers. A state syncs from LegiScan unless an admin claim gives it
 # to another provider: POST /api/admin/state-providers/<STATE> with
-# {"provider": "lims"}, "mga", "lis", "govinfo", "palegis", "leginfo", "alison", "mtleg", "mileg", "mnleg", "waleg", or "cga" (docs/internal/sync-pipeline.md).
+# {"provider": "lims"}, "mga", "lis", "govinfo", "palegis", "leginfo", "alison", "mtleg", "mileg", "mnleg", "waleg", "cga", or "ndleg" (docs/internal/sync-pipeline.md).
 # DC Council LIMS (lims.dccouncil.gov) needs the LIMS_API_KEY secret too.
 # See src/providers/lims.
 # LIMS_CATEGORIES = "1,6,13,14,18"   # bills, resolutions, grant budget mods, reprogrammings, oversight hearing notices
@@ -274,6 +287,7 @@ EMAIL_PROVIDER = "cloudflare"
 # Minnesota (api.revisor.mn.gov, src/providers/mnleg) needs no key.
 # Washington (wslwebservices.leg.wa.gov, src/providers/waleg) needs no key.
 # Connecticut (www.cga.ct.gov, src/providers/cga) needs no key.
+# North Dakota (ndlegis.gov, src/providers/ndleg) needs no key.
 # Congress (US) from GovInfo Bill Status (www.govinfo.gov, src/providers/govinfo)
 # needs no key for bills and votes. A full read of the 119th Congress takes about
 # 5.5 seconds of CPU in a Worker, so no [limits] cpu_ms is needed for it.

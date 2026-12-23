@@ -123,6 +123,13 @@ export type Env = {
    * max_concurrency = 1. Falls back to INGESTOR_QUEUE when unset.
    */
   CGA_INGESTOR_QUEUE?: Queue
+  /**
+   * Ingestor queue for North Dakota bills, for the same reason as
+   * MGA_INGESTOR_QUEUE: a session has about 1,000 bills, and each of their
+   * versions is a separate download. Run its consumer at max_concurrency = 1.
+   * Falls back to INGESTOR_QUEUE when unset.
+   */
+  NDLEG_INGESTOR_QUEUE?: Queue
   ADMIN_SECRET: string
   OPERATOR_NAME: string
   RESEND_API_KEY?: string

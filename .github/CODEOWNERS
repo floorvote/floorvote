@@ -46,6 +46,9 @@
 # mtleg: Montana Legislature (Montana)
 /central/src/providers/mtleg/                @anotherpanacea-eng @wtadler
 /central/test/providers/mtleg/               @anotherpanacea-eng @wtadler
+# ndleg: North Dakota Legislative Assembly (North Dakota)
+/central/src/providers/ndleg/                @anotherpanacea-eng @wtadler
+/central/test/providers/ndleg/               @anotherpanacea-eng @wtadler
 # palegis: Pennsylvania General Assembly (Pennsylvania)
 /central/src/providers/palegis/              @anotherpanacea-eng @wtadler
 /central/test/providers/palegis/             @anotherpanacea-eng @wtadler

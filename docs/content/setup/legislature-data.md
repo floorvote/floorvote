@@ -23,6 +23,7 @@ This table lists every provider FloorVote has. It doesn't say which one your dep
 | Michigan Legislature | [`mileg`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mileg) | Michigan (MI) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Minnesota Revisor of Statutes | [`mnleg`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mnleg) | Minnesota (MN) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Montana Legislature | [`mtleg`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mtleg) | Montana (MT) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
+| North Dakota Legislative Assembly | [`ndleg`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/ndleg) | North Dakota (ND) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Pennsylvania General Assembly | [`palegis`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/palegis) | Pennsylvania (PA) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Virginia General Assembly | [`lis`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lis) | Virginia (VA) | Optional: [`LIS_API_KEY`](https://lis.virginia.gov/developers) adds bill text and current bill history (non-commercial use only) | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Washington State Legislature | [`waleg`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/waleg) | Washington (WA) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
@@ -53,7 +54,7 @@ curl -X POST "$CENTRAL/api/admin/state-providers/VA" \
 The state syncs from its new provider at the next pass. The dashboard's States page shows it as "Claimed". If instances already track bills from the state, central refuses and names them.
 
 > [!TIP]
-> **Bind the provider's ingest queue first** (`MGA_INGESTOR_QUEUE`, `LIS_INGESTOR_QUEUE`, `LIMS_INGESTOR_QUEUE`, `PALEGIS_INGESTOR_QUEUE`, `LEGINFO_INGESTOR_QUEUE`, `ALISON_INGESTOR_QUEUE`, `MTLEG_INGESTOR_QUEUE`, `MILEG_INGESTOR_QUEUE`, `MNLEG_INGESTOR_QUEUE`, `WALEG_INGESTOR_QUEUE`, `CGA_INGESTOR_QUEUE`, or `GOVINFO_INGESTOR_QUEUE`). Create the queue (`wrangler queues create central-govinfo-ingestor`, for example), uncomment its producer and consumer in `central/wrangler.toml` as in `wrangler.example.toml`, and deploy central. Without it the provider still works, but its bills share a queue with every other state's and arrive more slowly.
+> **Bind the provider's ingest queue first** (`MGA_INGESTOR_QUEUE`, `LIS_INGESTOR_QUEUE`, `LIMS_INGESTOR_QUEUE`, `PALEGIS_INGESTOR_QUEUE`, `LEGINFO_INGESTOR_QUEUE`, `ALISON_INGESTOR_QUEUE`, `MTLEG_INGESTOR_QUEUE`, `MILEG_INGESTOR_QUEUE`, `MNLEG_INGESTOR_QUEUE`, `WALEG_INGESTOR_QUEUE`, `CGA_INGESTOR_QUEUE`, `NDLEG_INGESTOR_QUEUE`, or `GOVINFO_INGESTOR_QUEUE`). Create the queue (`wrangler queues create central-govinfo-ingestor`, for example), uncomment its producer and consumer in `central/wrangler.toml` as in `wrangler.example.toml`, and deploy central. Without it the provider still works, but its bills share a queue with every other state's and arrive more slowly.
 
 ## Congress
 
@@ -136,6 +137,15 @@ Bills, resolutions, histories, sponsors, subjects, public hearings, fiscal notes
 - **Bill text is PDF only.** The General Assembly publishes no web page or plain text of a bill, so FloorVote reads the text from the PDF.
 - **No roll calls.** The files say that a chamber passed a bill, and not by how many votes or who voted which way.
 - **Hearings have a date and a committee,** with no time or place.
+
+## North Dakota
+
+Bills, resolutions, histories, sponsors, roll calls, hearings, amendments, and links to testimony and video come from the Legislative Assembly's [documented JSON files](https://ndlegis.gov/legislative-api-documentation), which need no key.
+
+- **Regular and special sessions are separate.** An assembly lasts two years, and a special session's bills have a session of their own.
+- **The next assembly's bills appear when they are filed,** from the December before it convenes. FloorVote follows both assemblies until then.
+- **Bill text is PDF only.** The Legislative Assembly publishes no web page or plain text of a bill, so FloorVote reads the text from the PDF.
+- **Fiscal notes and subjects aren't in the files.** The Legislative Assembly's own bill page links to the fiscal notes.
 
 ## DC
 

@@ -125,6 +125,10 @@ describe('the codes each provider writes', () => {
     expect(codes('cga')).toEqual(Array.from({ length: 13 }, (_, i) => 1201 + i))
   })
 
+  it('covers every code the North Dakota mapping writes, in the 1300s', () => {
+    expect(codes('ndleg')).toEqual(Array.from({ length: 22 }, (_, i) => 1301 + i))
+  })
+
   it('covers the eleven statuses the GovInfo derivation writes, in the 400s', () => {
     expect(codes('govinfo')).toEqual([401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411])
     const statuses = getProvider('govinfo').vocabulary.statuses
@@ -294,6 +298,10 @@ describe('where each provider\'s extras go on the bill page', () => {
 
   it('declares Connecticut\'s act as meta, and a bill\'s LCO number in the panel', () => {
     expect(placements('cga')).toEqual({ meta: ['act'], detail: [], flag: [], panel: ['lco'] })
+  })
+
+  it('declares North Dakota\'s agency, testimony, and video as detail lines', () => {
+    expect(placements('ndleg')).toEqual({ meta: [], detail: ['agency', 'testimony', 'video'], flag: [], panel: [] })
   })
 
   it('declares GovInfo\'s public law number and policy area as meta, and its CRS summary in the panel', () => {
