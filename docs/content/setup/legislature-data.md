@@ -17,6 +17,7 @@ This table lists every provider FloorVote has. It doesn't say which one your dep
 | GovInfo Bill Status | [`govinfo`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/govinfo) | United States (Congress) (US) | Optional: [`CONGRESS_API_KEY`](https://api.congress.gov/sign-up/) adds committee hearings and markups | [@wtadler](https://github.com/wtadler) |
 | Alabama Legislature | [`alison`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/alison) | Alabama (AL) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | California Legislative Information | [`leginfo`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/leginfo) | California (CA) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
+| Connecticut General Assembly | [`cga`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/cga) | Connecticut (CT) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | DC Council | [`lims`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/lims) | District of Columbia (DC) | [`LIMS_API_KEY`](https://lims.dccouncil.gov/api/help/index.html) | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Maryland General Assembly | [`mga`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mga) | Maryland (MD) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
 | Michigan Legislature | [`mileg`](https://github.com/floorvote/floorvote/tree/main/central/src/providers/mileg) | Michigan (MI) | None | [@anotherpanacea-eng](https://github.com/anotherpanacea-eng) |
@@ -52,7 +53,7 @@ curl -X POST "$CENTRAL/api/admin/state-providers/VA" \
 The state syncs from its new provider at the next pass. The dashboard's States page shows it as "Claimed". If instances already track bills from the state, central refuses and names them.
 
 > [!TIP]
-> **Bind the provider's ingest queue first** (`MGA_INGESTOR_QUEUE`, `LIS_INGESTOR_QUEUE`, `LIMS_INGESTOR_QUEUE`, `PALEGIS_INGESTOR_QUEUE`, `LEGINFO_INGESTOR_QUEUE`, `ALISON_INGESTOR_QUEUE`, `MTLEG_INGESTOR_QUEUE`, `MILEG_INGESTOR_QUEUE`, `MNLEG_INGESTOR_QUEUE`, `WALEG_INGESTOR_QUEUE`, or `GOVINFO_INGESTOR_QUEUE`). Create the queue (`wrangler queues create central-govinfo-ingestor`, for example), uncomment its producer and consumer in `central/wrangler.toml` as in `wrangler.example.toml`, and deploy central. Without it the provider still works, but its bills share a queue with every other state's and arrive more slowly.
+> **Bind the provider's ingest queue first** (`MGA_INGESTOR_QUEUE`, `LIS_INGESTOR_QUEUE`, `LIMS_INGESTOR_QUEUE`, `PALEGIS_INGESTOR_QUEUE`, `LEGINFO_INGESTOR_QUEUE`, `ALISON_INGESTOR_QUEUE`, `MTLEG_INGESTOR_QUEUE`, `MILEG_INGESTOR_QUEUE`, `MNLEG_INGESTOR_QUEUE`, `WALEG_INGESTOR_QUEUE`, `CGA_INGESTOR_QUEUE`, or `GOVINFO_INGESTOR_QUEUE`). Create the queue (`wrangler queues create central-govinfo-ingestor`, for example), uncomment its producer and consumer in `central/wrangler.toml` as in `wrangler.example.toml`, and deploy central. Without it the provider still works, but its bills share a queue with every other state's and arrive more slowly.
 
 ## Congress
 
@@ -126,6 +127,15 @@ Bills, memorials, resolutions, initiatives, appointments, histories, sponsors, h
 - **Read the site's terms and access rules first.** FloorVote sends at most one request a second.
 - **It takes most of a day to fill in.** Every bill's title, status, and latest action arrive with the first sync. Late in a two-year session there are about 3,600 measures, and FloorVote then fetches their text and votes about 400 at a time.
 - **No subjects or fiscal note documents.** The services have no subjects. A bill shows whether it has a fiscal note, and its page on the Legislature's site has the document.
+
+## Connecticut
+
+Bills, resolutions, histories, sponsors, subjects, public hearings, fiscal notes, and bill analyses come from the [General Assembly's data files](https://www.cga.ct.gov/asp/menu/legdownload.asp), which are rebuilt every hour and need no key.
+
+- **One session at a time.** The files hold the current session only, and change over when the next session's first bills are filed. An earlier session can't be loaded from them.
+- **Bill text is PDF only.** The General Assembly publishes no web page or plain text of a bill, so FloorVote reads the text from the PDF.
+- **No roll calls.** The files say that a chamber passed a bill, and not by how many votes or who voted which way.
+- **Hearings have a date and a committee,** with no time or place.
 
 ## DC
 

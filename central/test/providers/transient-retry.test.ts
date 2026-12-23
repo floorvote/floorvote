@@ -21,6 +21,7 @@ import { getMtSessions } from '../../src/providers/mtleg/client'
 import { listMiStatusFiles } from '../../src/providers/mileg/client'
 import { listMnSessions } from '../../src/providers/mnleg/client'
 import { getWaPrefiled } from '../../src/providers/waleg/client'
+import { getCtFile } from '../../src/providers/cga/client'
 import { getLisFile } from '../../src/providers/lis/client'
 
 beforeEach(() => { seen.length = 0 })
@@ -37,6 +38,7 @@ describe('a provider snapshot read', () => {
     ['Michigan', () => listMiStatusFiles('2025-2026', 'House').catch(() => null)],
     ['Minnesota', () => listMnSessions().catch(() => null)],
     ['Washington', () => getWaPrefiled(n => n).catch(() => null)],
+    ['Connecticut', () => getCtFile('bill_info').catch(() => null)],
   ])('%s retries a transient failure once', async (_name, read) => {
     await read()
     expect(seen.length).toBeGreaterThan(0)

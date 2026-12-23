@@ -116,6 +116,13 @@ export type Env = {
    * unset.
    */
   WALEG_INGESTOR_QUEUE?: Queue
+  /**
+   * Ingestor queue for Connecticut bills, for the same reason as
+   * MGA_INGESTOR_QUEUE: a session has 1,300 to 4,000 measures, and each of
+   * their texts is a separate download. Run its consumer at
+   * max_concurrency = 1. Falls back to INGESTOR_QUEUE when unset.
+   */
+  CGA_INGESTOR_QUEUE?: Queue
   ADMIN_SECRET: string
   OPERATOR_NAME: string
   RESEND_API_KEY?: string

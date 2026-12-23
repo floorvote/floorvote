@@ -16,6 +16,9 @@
 # alison: Alabama Legislature (Alabama)
 /central/src/providers/alison/               @anotherpanacea-eng @wtadler
 /central/test/providers/alison/              @anotherpanacea-eng @wtadler
+# cga: Connecticut General Assembly (Connecticut)
+/central/src/providers/cga/                  @anotherpanacea-eng @wtadler
+/central/test/providers/cga/                 @anotherpanacea-eng @wtadler
 # govinfo: GovInfo Bill Status (United States (Congress))
 /central/src/providers/govinfo/              @wtadler
 /central/test/providers/govinfo/             @wtadler
