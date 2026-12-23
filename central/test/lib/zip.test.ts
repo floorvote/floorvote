@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { zipSync } from 'fflate'
-import { readZip } from '../../../src/providers/govinfo/zip'
-import { buildZip, serveZip, zipLayout } from '../../helpers/govinfoZip'
-import realZipBase64 from '../../fixtures/govinfo/real-sconres-sample.zip.b64?raw'
+import { readZip } from '../../src/lib/zip'
+import { buildZip, serveZip, zipLayout } from '../helpers/govinfoZip'
+import realZipBase64 from '../fixtures/govinfo/real-sconres-sample.zip.b64?raw'
 
 // The streaming zip reader behind every GovInfo download: one entry at a
 // time, never the whole zip in memory, and an error for anything that isn't a

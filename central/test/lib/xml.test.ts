@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { parseXml, XmlError, type XmlNode } from '../../../src/providers/govinfo/xml'
-import { fixtureFiles } from '../../helpers/govinfoZip'
+import { parseXml, XmlError, type XmlNode } from '../../src/lib/xml'
+import { fixtureFiles } from '../helpers/govinfoZip'
 
-// The parser reads GovInfo's machine-written Bill Status files and nothing
+// The parser reads machine-written files like GovInfo's Bill Status files and nothing
 // else, so it is strict: anything that isn't well-formed XML throws, and the
 // provider fails closed on it.
 

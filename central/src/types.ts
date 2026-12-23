@@ -67,6 +67,13 @@ export type Env = {
    * back to INGESTOR_QUEUE when unset.
    */
   GOVINFO_INGESTOR_QUEUE?: Queue
+  /**
+   * Ingestor queue for Pennsylvania bills, for the same reason as
+   * MGA_INGESTOR_QUEUE: a two-year session has more than 5,000 measures, and
+   * each one's text is a separate download. Run its consumer at
+   * max_concurrency = 1. Falls back to INGESTOR_QUEUE when unset.
+   */
+  PALEGIS_INGESTOR_QUEUE?: Queue
   ADMIN_SECRET: string
   OPERATOR_NAME: string
   RESEND_API_KEY?: string

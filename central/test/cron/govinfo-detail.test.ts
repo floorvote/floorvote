@@ -23,7 +23,7 @@ import { rollCallNetwork } from '../helpers/govinfoRollCalls'
 import { toHandle } from '../../src/lib/billHandle'
 import { mainSeam, resetCentral } from '../helpers/mainSeam'
 import { BILL_TYPES, buildZip, fileType, fixtureFiles, LISTING_URL, listingResponse, serveZip } from '../helpers/govinfoZip'
-import { parseXml } from '../../src/providers/govinfo/xml'
+import { parseXml } from '../../src/lib/xml'
 import { xmlObject } from '../helpers/xmlObject'
 
 const ZIP_URL = /^https:\/\/www\.govinfo\.gov\/bulkdata\/BILLSTATUS\/(\d+)\/([a-z]+)\/BILLSTATUS-\d+-([a-z]+)\.zip$/

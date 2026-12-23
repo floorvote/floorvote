@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   parseHistoricalMembers, parseHouseRollCall, parseSenateMembers, parseSenateRollCall, readRecordedVotes, type RecordedVote,
 } from '../../../src/providers/govinfo/rollcalls'
-import { parseXml } from '../../../src/providers/govinfo/xml'
+import { parseXml } from '../../../src/lib/xml'
 import { cvcFile, historicalFile, houseUrl, rollCallFiles, senateUrl } from '../../helpers/govinfoRollCalls'
 import { fixtureFiles } from '../../helpers/govinfoZip'
 

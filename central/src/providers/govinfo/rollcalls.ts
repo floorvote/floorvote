@@ -1,6 +1,6 @@
 import { invalidBillFile, type GovInfoRecord } from './map'
 import { actionItems, child, childText } from './status'
-import { parseXml, XmlError, type XmlNode } from './xml'
+import { parseXml, XmlError, type XmlNode } from '../sdk'
 
 /**
  * Pure readers for the roll calls a Bill Status file links (#618): the

@@ -1,8 +1,7 @@
-import { htmlToText, sha256Hex, type CentralMeasure } from '../sdk'
+import { htmlToText, parseXml, sha256Hex, XmlError, type CentralMeasure, type XmlNode } from '../sdk'
 import { BILL_TYPE, govinfoNativeKey, invalidBillFile, legiscanNumber, mintedId, ordinal, type CongressBillType, type GovInfoRecord } from './map'
 import { actionItems, child, childText, GOVINFO_STATUS } from './status'
 import { readRecordedVotes, type RecordedVote } from './rollcalls'
-import { parseXml, XmlError, type XmlNode } from './xml'
 
 /**
  * A tracked bill's detail, read from its whole Bill Status file at ingest: its
