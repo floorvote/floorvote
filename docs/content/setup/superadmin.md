@@ -1,6 +1,6 @@
 ---
 title: "Superadmin dashboard and observability"
-description: "Optional central superadmin dashboard with operator sign-in to instances, superadmin profiles, D1 anomaly watch, and email delivery observability panels."
+description: "Optional central superadmin dashboard with operator sign-in to instances, superadmin profiles, D1 anomaly watch, AI usage, and email delivery observability panels."
 ---
 
 # Superadmin dashboard & observability
@@ -72,13 +72,14 @@ Each superadmin has one profile — a name and a title — kept in central and e
 
 These power the operations dashboards and the Members "Login activity" panel. Each one quietly does nothing when its credentials are unset — no crash, the feature just stays dark.
 
-`CF_ANALYTICS_TOKEN` covers two separate features and needs one permission for each (both can live on the same token):
+`CF_ANALYTICS_TOKEN` covers three separate features and needs one permission for each (all can live on the same token):
 
 - **D1 anomaly watch** — needs the `CF_ACCOUNT_ID` var in `[env.legiscan.vars]` plus a token with **Account → D1: Read**.
+- **AI usage** on the Budget page — needs `CF_ACCOUNT_ID` plus your AI Gateway slug in `CF_AIG_GATEWAY` in `[env.legiscan.vars]` (the same gateway your instances route through), and a token with **Account → Account Analytics: Read**. Central counts only that gateway's requests, so traffic on any other gateway in the account stays out.
 - **Login Activity delivery status** — a zone-level lookup, so it needs **Zone → Analytics: Read** on your app's zone, plus the zone's ID in `CF_FLOORVOTE_ZONE_ID` in `[env.legiscan.vars]` (from your domain's Overview page in Cloudflare). Skip this if you don't need delivery-status detail; the token still works for D1 anomaly watch with just the account permission.
 
 ```bash
-# Cloudflare API token: Account "D1: Read" + Zone "Analytics: Read"
+# Cloudflare API token: Account "D1: Read" + Account "Account Analytics: Read" + Zone "Analytics: Read"
 npx wrangler secret put CF_ANALYTICS_TOKEN --env legiscan
 
 # Cloudflare API token, scoped: Email Sending: Read
