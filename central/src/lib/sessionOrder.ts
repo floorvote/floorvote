@@ -34,7 +34,9 @@ function newestRegular(rows: Row[]): Row | undefined {
  * current when it sits at or after the state's newest regular session in that
  * order: the regular session itself and any special from its cycle, adjourned
  * or not. Adjournment is not part of the rule, so it is the same for every
- * provider.
+ * provider. A state whose provider lists no regular session anchors on its
+ * newest session instead, so that session stays current until a newer one is
+ * listed.
  *
  * A state with no sessions is left out. `*` in `states` (a tenant's coverage of
  * every state) means every state central holds sessions for.
