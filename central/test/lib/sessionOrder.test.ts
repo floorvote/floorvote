@@ -73,7 +73,7 @@ describe('the session order within a state', () => {
     await insert([{ id: 40, start: 2025, end: 2026, special: 1, sequence: 3, sineDie: 1, name: '2025 Third Special Session' }])
     expect((await orderedSessions(db(), ['AZ'])).AZ).toEqual([{
       sessionId: 40, name: '2025 Third Special Session', yearStart: 2025, yearEnd: 2026,
-      special: true, sequence: 3, sineDie: true, current: false,
+      special: true, sequence: 3, sineDie: true, current: true,
     }])
   })
 })

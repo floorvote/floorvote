@@ -53,7 +53,9 @@ export async function orderedSessions(db: Db, states: readonly string[]): Promis
 
   const out: Record<string, OrderedSession[]> = {}
   for (const [state, stateRows] of byState) {
+    // A state whose provider lists no regular session anchors on its newest session in the order.
     const regular = newestRegular(stateRows)
+      ?? [...stateRows].sort((a, b) => b.yearStart - a.yearStart || b.sequence - a.sequence || a.sineDie - b.sineDie || b.sessionId - a.sessionId)[0]
     // At or after the current regular session in the state's order; a tied row is another provider's copy of a session, current only if it is the regular one.
     const isCurrent = (r: Row) => r === regular || (regular !== undefined
       && (r.yearStart > regular.yearStart || (r.yearStart === regular.yearStart && r.sequence > regular.sequence)))
