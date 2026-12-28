@@ -57,8 +57,15 @@ function parseSessions(body: unknown): Record<string, CentralSession[]> {
   return out
 }
 
-// A row binds ten parameters and D1 allows 100 in one statement.
+// A row binds eleven parameters and D1 allows 100 in one statement.
 const INSERT_CHUNK = 9
+
+/**
+ * Stub: the rank of each past session (#1329). See the migration 0138 header.
+ */
+export function withPastRanks<T extends { state: string; yearEnd: number; position: number; current: boolean }>(rows: T[]): (T & { pastRank: number | null })[] {
+  return rows.map(r => ({ ...r, pastRank: null }))
+}
 
 /**
  * Replace the copy with central's answer for this instance's states. Throws, and
@@ -73,11 +80,12 @@ export async function syncLegislativeSessions(env: Env, db: AppDb): Promise<{ st
     state, sessionId: String(s.sessionId), name: s.name, yearStart: s.yearStart, yearEnd: s.yearEnd,
     special: s.special, sequence: s.sequence, sineDie: s.sineDie, current: s.current, position,
   })))
+  const ranked = withPastRanks(rows)
   // Every instance covers a state with sessions, so an answer with none is central failing to read them, not
   // an instance that covers nothing: keep the last copy, as for an error.
   if (rows.length === 0) throw new Error('central sessions: the answer has no sessions')
   const inserts = []
-  for (let i = 0; i < rows.length; i += INSERT_CHUNK) inserts.push(db.insert(legislativeSessions).values(rows.slice(i, i + INSERT_CHUNK)))
+  for (let i = 0; i < rows.length; i += INSERT_CHUNK) inserts.push(db.insert(legislativeSessions).values(ranked.slice(i, i + INSERT_CHUNK)))
   await db.batch([db.delete(legislativeSessions), ...inserts] as [ReturnType<typeof db.delete>, ...typeof inserts])
   return { states: Object.values(byState).filter(l => l.length > 0).length, sessions: rows.length }
 }

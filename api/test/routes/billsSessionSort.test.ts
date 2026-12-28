@@ -4,6 +4,7 @@ import { inArray } from 'drizzle-orm'
 import { clearDb, appFetch, stubFetch, seedUser, seedSession, seedBill } from '../helpers'
 import { getDb } from '../../src/db/client'
 import { bills, legislativeSessions } from '../../src/db/schema'
+import { withPastRanks } from '../../src/lib/legislativeSessions'
 
 // The default order's first tier (#1207): current sessions first, tied across
 // states, then every other session by its position in its state's order, from
@@ -18,10 +19,10 @@ type S = { id: string; name?: string; start: number; end?: number; special?: boo
 
 /** A state's sessions in its order, as central sends them: the array index is the position. */
 async function copyOf(state: string, sessions: S[]) {
-  await getDb(env.DB).insert(legislativeSessions).values(sessions.map((s, position) => ({
+  await getDb(env.DB).insert(legislativeSessions).values(withPastRanks(sessions.map((s, position) => ({
     state, sessionId: s.id, name: s.name ?? `${s.start} Session`, yearStart: s.start, yearEnd: s.end ?? s.start,
     special: s.special ?? false, sequence: s.sequence ?? 0, sineDie: s.sineDie ?? false, current: s.current, position,
-  })))
+  }))))
 }
 
 let cookie: string
