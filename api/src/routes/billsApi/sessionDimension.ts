@@ -113,10 +113,19 @@ export function namePairs(values: readonly string[]): Pair[] {
  * once a statement into a table it looks each bill up in: a state's session by the (state, session) row value, a name in any state
  * by the session alone, and a draft by its year. (An EXISTS over the pairs, correlated with each bill, parsed the list again for
  * every bill: 0.6 to 3 s for a Current filter over 93,000 bills. A key joined from the state and the session cost three times the
- * row value.) The list leads with the bill's session among the pairs' names, which seeks the session index; the facets test the
- * pairs alone, which read only the facets index's columns (`facets`), as the year and the stage do (#1023).
+ * row value.)
+ *
+ * The tests are the branches of a CASE, so each is read as true or not, never NULL. The counts and the cube test a fact where its
+ * NULL matters (`COALESCE(<fact>, 0)`), and there a row value's IN, which is NULL when the bill matches no pair but the list holds
+ * a NULL, scans the whole list for every bill to tell: a Past menu read the list once a bill, and took 25 times as long as
+ * the CASE, which reads each bill once.
+ *
+ * `steer` leads the list's test with the bill's session among the pairs' names, which seeks the session index: worth it for a pick
+ * of few sessions (Current, a named session), and 120 to 160 ms slower than the scan on a large instance for a pick of many
+ * (Past, a year, which take most bills). The facets never take it: they read only the facets index's columns (`facets`), as the
+ * year and the stage do (#1023).
  */
-export function pairsCondition(pairs: readonly Pair[], facets: boolean | undefined): BillsCondition {
+export function pairsCondition(pairs: readonly Pair[], options: { facets?: boolean; steer: boolean }): BillsCondition {
   const unique = <T,>(xs: T[]) => [...new Map(xs.map(x => [JSON.stringify(x), x])).values()]
   const qualified = unique(pairs.filter(p => p[0] !== null && p[1] !== '').map(p => [p[0], p[1]]))
   const anywhere = unique(pairs.filter(p => p[0] === null && p[1] !== '').map(p => p[1]))
@@ -134,8 +143,9 @@ export function pairsCondition(pairs: readonly Pair[], facets: boolean | undefin
     if (anyDraft) tests.push(sql`${t.session} = ''`)
     else if (draftYears.length > 0) tests.push(sql`(${t.session} = '' AND ${t.yearStart} IN (SELECT value FROM json_each(${json(draftYears)})))`)
     // No pair: no bill.
-    const exact = tests.length === 0 ? sql`0 = 1` : tests.length === 1 ? tests[0] : sql`(${sql.join(tests, sql` OR `)})`
-    return facets || tests.length === 0 ? exact : sql`unlikely(${t.session} IN (SELECT value FROM json_each(${json(names)}))) AND ${exact}`
+    if (tests.length === 0) return sql`0 = 1`
+    const exact = sql`(CASE ${sql.join(tests.map(test => sql`WHEN ${test} THEN 1`), sql` `)} ELSE 0 END)`
+    return options.facets || !options.steer ? exact : sql`unlikely(${t.session} IN (SELECT value FROM json_each(${json(names)}))) AND ${exact}`
   }
 }
 

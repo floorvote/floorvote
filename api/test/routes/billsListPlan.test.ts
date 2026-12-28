@@ -116,23 +116,39 @@ describe('GET /bills query plans', () => {
     expect(page.plan, page.plan).not.toMatch(NO_TABLE_SCAN)
   })
 
-  it('keeps the list seeking a Session value on the session index, a stage on its own, and its tracked count on the tracked index (#1023, #1330)', async () => {
+  it('keeps the list seeking a Session value of few sessions on the session index, a stage on its own, and its tracked count on the tracked index (#1023, #1330)', async () => {
     // The facets write the Session and stage tests unindexed so they read the facets index whole. The list must not: its
-    // page would then skip-scan an 11-column index that nothing pins, and the tracked count would read the table. Every
-    // Session value resolves to (state, session) pairs, so a year seeks the session index, not the start year's.
+    // page would then skip-scan an 11-column index that nothing pins, and the tracked count would read the table. Current and a
+    // named session, picks of few sessions, seek the session index.
     for (const [qs, index] of [
-      ['year=2025', 'idx_bills_session (session=?)'], ['sessionStatus=current', 'idx_bills_session (session=?)'], ['sessionStatus=past', 'idx_bills_session (session=?)'],
+      ['sessionStatus=current', 'idx_bills_session (session=?)'],
       ['sessionName=NJ:s1', 'idx_bills_session (session=?)'], ['sessionName=s1', 'idx_bills_session (session=?)'], ['stage=passed', 'idx_bills_status_stage (status_stage=?)'],
     ]) {
       const page = pageOf(await listPlans(`${qs}&sort=status&dir=desc&pageSize=20`))
       expect(page.plan, `${qs}\n${page.plan}`).toContain(`SEARCH c USING INDEX ${index}`)
       expect(page.plan, `${qs}\n${page.plan}`).not.toContain('idx_bills_facets')
       expect(page.plan, `${qs}\n${page.plan}`).not.toMatch(NO_TABLE_SCAN)
+    }
+    for (const qs of ['sessionStatus=current', 'sessionStatus=past', 'year=2025', 'sessionName=NJ:s1', 'stage=passed']) {
       const tracked = (await listPlans(`${qs}&pageSize=20`)).find(p => /WHERE m\.match_type IS NOT NULL/.test(p.sql))
       expect(tracked, `${qs}: no count of tracked bills`).toBeDefined()
       expect(tracked!.plan, `${qs}\n${tracked!.plan}`).toMatch(/SEARCH m USING (COVERING )?INDEX idx_bills_(match_type|tracked_cover)/)
       expect(tracked!.plan, `${qs}\n${tracked!.plan}`).not.toContain('idx_bills_facets')
     }
+  })
+
+  it('leaves a Session value of many sessions off the session index, which seeks most bills one by one (#1330)', async () => {
+    // Past and a year take most bills (a year takes the two-year sessions that met in it): seeking each
+    // through the session index and its row cost 120 to 160 ms more on a large instance than the scan, which its plan is (`SCAN c`). This
+    // fixture's facets columns are mostly empty, so here the planner skip-scans the facets index instead; with real values in
+    // them it can't, and the replay's plans show the scan.
+    for (const qs of ['sessionStatus=past', 'year=2025', 'year=2024&year=2025']) {
+      const page = pageOf(await listPlans(`${qs}&sort=status&dir=desc&pageSize=20`))
+      expect(page.sql, `${qs}\n${page.sql}`).not.toMatch(/unlikely\(/)
+      expect(page.plan, `${qs}\n${page.plan}`).not.toContain('idx_bills_session')
+    }
+    const current = pageOf(await listPlans('sessionStatus=current&sort=status&dir=desc&pageSize=20'))
+    expect(current.sql, 'Current keeps the seek').toMatch(/unlikely\(/)
   })
 
   it("counts the tracked bills of a stage from the tracked index whatever else the filter holds, and still counts them right", async () => {

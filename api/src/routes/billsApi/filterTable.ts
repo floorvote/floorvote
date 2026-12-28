@@ -352,7 +352,8 @@ export const FILTER_TABLE: FilterTable = {
   },
   // The Session dimension (#1330, sessionDimension.ts): a session status, a year sessions met in, and a named session are one fact,
   // whose values OR together, and which always narrows (#1221). Each resolves to (state, session) pairs, which the facets test
-  // without the session index for the reason the stage is written non-indexable (#1023); the list seeks it.
+  // without the session index for the reason the stage is written non-indexable (#1023); the list seeks it for a pick of few
+  // sessions (Current, a named session) and scans for a pick of many (Past, a year), as measured (`pairsCondition`).
   sessionStatus: {
     kind: 'fact',
     cube: true,
@@ -362,7 +363,8 @@ export const FILTER_TABLE: FilterTable = {
       const picked = new Set<SessionStatus>(values)
       if (picked.size === 0) return undefined
       if (picked.size > 1) return everySession
-      return pairsCondition(statusPairs(ctx.sessions ?? EMPTY_CATALOG, [...picked][0]), ctx.facets)
+      const status = [...picked][0]
+      return pairsCondition(statusPairs(ctx.sessions ?? EMPTY_CATALOG, status), { facets: ctx.facets, steer: status === 'current' })
     },
     facet: sessionFacet('status'),
   },
@@ -372,7 +374,7 @@ export const FILTER_TABLE: FilterTable = {
     cube: true,
     narrows: true,
     sample: ['XX:Sample', 'Sample'],
-    condition: (values, ctx) => values.length > 0 ? pairsCondition(namePairs(values), ctx.facets) : undefined,
+    condition: (values, ctx) => values.length > 0 ? pairsCondition(namePairs(values), { facets: ctx.facets, steer: true }) : undefined,
     facet: sessionFacet('name'),
     alsoFacets: [sessionInfo],
   },
@@ -384,7 +386,7 @@ export const FILTER_TABLE: FilterTable = {
     sample: ['2026'],
     // A year that is not a number names no session, as it matched no bill before.
     condition: (values, ctx) => values.length > 0
-      ? pairsCondition(yearPairs(ctx.sessions ?? EMPTY_CATALOG, values.map(Number).filter(Number.isInteger)), ctx.facets)
+      ? pairsCondition(yearPairs(ctx.sessions ?? EMPTY_CATALOG, values.map(Number).filter(Number.isInteger)), { facets: ctx.facets, steer: false })
       : undefined,
     facet: sessionFacet('year'),
   },

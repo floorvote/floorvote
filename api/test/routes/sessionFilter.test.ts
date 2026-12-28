@@ -284,6 +284,46 @@ describe('a Current filter over more than 100 sessions', () => {
       }
     })
   }
+  // A row value tested where its result may be NULL (inside the COALESCE the cube's and the counts' conditions are written in)
+  // makes SQLite scan the whole pair list for each bill, to tell false from NULL: a Past menu read the list once a bill.
+  // Each statement of a request must read about its own tables' rows, not bills x pairs.
+  describe('reads each pair list once a statement', () => {
+    beforeAll(async () => {
+      const ids = (await env.DB.prepare('SELECT id, state FROM bills').all<{ id: string; state: string }>()).results
+      for (let i = 0; i < ids.length; i += 30) {
+        await env.DB.batch(ids.slice(i, i + 30).map(b => env.DB.prepare('INSERT INTO bill_subjects (bill_id, subject_name, state) VALUES (?, ?, ?)').bind(b.id, 'Taxes', b.state)))
+      }
+    })
+    async function rowsRead(path: string, query: Array<[string, string]>): Promise<Array<{ rows: number; sql: string }>> {
+      const seen: Array<{ sql: string; params: unknown[] }> = []
+      const realPrepare = env.DB.prepare.bind(env.DB)
+      const spy = vi.spyOn(env.DB, 'prepare').mockImplementation((sql: string) => {
+        const stmt = realPrepare(sql)
+        const realBind = stmt.bind.bind(stmt)
+        stmt.bind = ((...args: unknown[]) => { seen.push({ sql, params: args }); return realBind(...args) }) as typeof stmt.bind
+        return stmt
+      })
+      try { await get(path, query) } finally { spy.mockRestore() }
+      const out: Array<{ rows: number; sql: string }> = []
+      for (const s of seen.filter(s => /^\s*(SELECT|WITH)\b/i.test(s.sql))) {
+        const res = await env.DB.prepare(s.sql).bind(...s.params).all()
+        out.push({ rows: Number(res.meta.rows_read), sql: s.sql.replace(/\s+/g, ' ').slice(0, 140) })
+      }
+      return out
+    }
+    for (const query of [[['sessionStatus', 'past']], [['sessionStatus', 'current']], [['year', '2026']], [['sessionStatus', 'past'], ['status', 'Passed'], ['match', 'any']]] as Array<Array<[string, string]>>) {
+      for (const path of ['', '/facets?omit=subject%2Ccommittee&', '/facets?only=subject%2Ccommittee&']) {
+        it(`${path || 'list'} ${new URLSearchParams(query)}`, async () => {
+          const [p, extra] = path.split('?')
+          const statements = await rowsRead(p, [...query, ...(extra ? [...new URLSearchParams(extra)] as Array<[string, string]> : [])])
+          expect(statements.length).toBeGreaterThan(0)
+          // 120 bills and 120 subjects: a statement that read the pair list for each bill reads thousands.
+          expect(statements.filter(s => s.rows > 1500).map(s => `${s.rows}: ${s.sql}`)).toEqual([])
+        })
+      }
+    }
+  })
+
   it('lists the current sessions\' bills', async () => {
     expect(await total([['sessionStatus', 'current']])).toBe(80)
     expect(await total([['sessionStatus', 'past']])).toBe(40)
