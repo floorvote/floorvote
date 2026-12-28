@@ -1,10 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { env } from 'cloudflare:test'
-import { and, eq, inArray } from 'drizzle-orm'
-import { clearDb, appFetch, stubFetch, seedUser, seedSession, seedBill } from '../helpers'
+import { inArray } from 'drizzle-orm'
+import { clearDb, appFetch, stubFetch, seedUser, seedSession, seedBill, seedSessionCopy } from '../helpers'
 import { getDb } from '../../src/db/client'
-import { bills, legislativeSessions } from '../../src/db/schema'
-import { withPastRanks } from '../../src/lib/legislativeSessions'
+import { bills } from '../../src/db/schema'
 
 // One Session sort (#1329): descending lists current sessions, then past sessions by end year
 // (most recent first, across states), then each state's own order. Ascending is its exact
@@ -12,19 +11,6 @@ import { withPastRanks } from '../../src/lib/legislativeSessions'
 //
 // Invented fixtures: three states with current sessions, and past sessions ending 2025 and 2024.
 
-type S = { id: string; start: number; end?: number; special?: boolean; sequence?: number; current: boolean }
-
-async function copyOf(state: string, sessions: S[]) {
-  const db = getDb(env.DB)
-  await db.insert(legislativeSessions).values(sessions.map((s, position) => ({
-    state, sessionId: s.id, name: `${s.id} Session`, yearStart: s.start, yearEnd: s.end ?? s.start,
-    special: s.special ?? false, sequence: s.sequence ?? 0, sineDie: s.sineDie ?? false, current: s.current, position,
-  })))
-  // The refresh ranks past sessions across every state, so rank all the rows seeded so far.
-  for (const r of withPastRanks(await db.select().from(legislativeSessions).all())) {
-    await db.update(legislativeSessions).set({ pastRank: r.pastRank }).where(and(eq(legislativeSessions.state, r.state), eq(legislativeSessions.sessionId, r.sessionId)))
-  }
-}
 
 let cookie: string
 beforeEach(async () => {
@@ -47,17 +33,17 @@ const bill = (s: Seed) => seedBill({
 
 /** Three states, each with a current session, and past sessions ending 2025 and 2024 spread across them. */
 async function threeStates() {
-  await copyOf('AA', [
+  await seedSessionCopy('AA', [
     { id: 'aa26', start: 2026, current: true },
     { id: 'aa25', start: 2025, current: false },
     { id: 'aa24', start: 2024, current: false },
   ])
   // Two-year sessions: the current 2025-26, a past 2023-24 that is "one back" here, and no 2025 session.
-  await copyOf('BB', [
+  await seedSessionCopy('BB', [
     { id: 'bb2526', start: 2025, end: 2026, current: true },
     { id: 'bb2324', start: 2023, end: 2024, current: false },
   ])
-  await copyOf('CC', [
+  await seedSessionCopy('CC', [
     { id: 'cc26', start: 2026, current: true },
     { id: 'cc25', start: 2025, current: false },
   ])
@@ -79,15 +65,15 @@ describe('descending: current, then past by end year across states', () => {
   })
 
   it('sorts a past one-year session ending 2025 above a past two-year session ending 2024 that is one session back', async () => {
-    await copyOf('AA', [{ id: 'aa26', start: 2026, current: true }, { id: 'aa25', start: 2025, current: false }, { id: 'aa24', start: 2024, current: false }])
-    await copyOf('BB', [{ id: 'bb26', start: 2026, current: true }, { id: 'bb2324', start: 2023, end: 2024, current: false }])
+    await seedSessionCopy('AA', [{ id: 'aa26', start: 2026, current: true }, { id: 'aa25', start: 2025, current: false }, { id: 'aa24', start: 2024, current: false }])
+    await seedSessionCopy('BB', [{ id: 'bb26', start: 2026, current: true }, { id: 'bb2324', start: 2023, end: 2024, current: false }])
     await bill({ n: 'BB-2324-HIGH', state: 'BB', sid: 'bb2324', start: 2023, end: 2024, priority: 'high' })
     await bill({ n: 'AA-25-LOW', state: 'AA', sid: 'aa25', start: 2025, priority: 'low' })
     expect(await list()).toEqual(['AA-25-LOW', 'BB-2324-HIGH'])
   })
 
   it('sorts a special session above the regular session it followed in the same state and end year', async () => {
-    await copyOf('AA', [
+    await seedSessionCopy('AA', [
       { id: 'aa26', start: 2026, current: true },
       { id: 'aa25s', start: 2025, special: true, sequence: 1, current: false },
       { id: 'aa25', start: 2025, current: false },
@@ -98,8 +84,8 @@ describe('descending: current, then past by end year across states', () => {
   })
 
   it('ties past sessions of different states that ended the same year and sit at the same place, so priority orders them', async () => {
-    await copyOf('AA', [{ id: 'aa26', start: 2026, current: true }, { id: 'aa25', start: 2025, current: false }])
-    await copyOf('CC', [{ id: 'cc26', start: 2026, current: true }, { id: 'cc25', start: 2025, current: false }])
+    await seedSessionCopy('AA', [{ id: 'aa26', start: 2026, current: true }, { id: 'aa25', start: 2025, current: false }])
+    await seedSessionCopy('CC', [{ id: 'cc26', start: 2026, current: true }, { id: 'cc25', start: 2025, current: false }])
     await bill({ n: 'AA-25-LOW', state: 'AA', sid: 'aa25', start: 2025, priority: 'low' })
     await bill({ n: 'CC-25-HIGH', state: 'CC', sid: 'cc25', start: 2025, priority: 'high' })
     expect(await list()).toEqual(['CC-25-HIGH', 'AA-25-LOW'])
@@ -115,7 +101,7 @@ describe('ascending: the exact reverse of the sessions', () => {
   it('does not tie a past session with the current ones, as end year alone did', async () => {
     // A past session that ended this year or later by end year (a two-year session the copy marks past)
     // must still sit below a current session when ascending reverses.
-    await copyOf('AA', [{ id: 'aa27', start: 2027, current: true }, { id: 'aa2526', start: 2025, end: 2027, current: false }])
+    await seedSessionCopy('AA', [{ id: 'aa27', start: 2027, current: true }, { id: 'aa2526', start: 2025, end: 2027, current: false }])
     await bill({ n: 'PAST-LOW', state: 'AA', sid: 'aa2526', start: 2025, end: 2027, priority: 'low' })
     await bill({ n: 'CUR-HIGH', state: 'AA', sid: 'aa27', start: 2027, priority: 'high' })
     expect(await list('?sort=year&dir=asc')).toEqual(['PAST-LOW', 'CUR-HIGH'])
@@ -130,7 +116,7 @@ describe('ascending: the exact reverse of the sessions', () => {
 
 describe('drafts and companion groups', () => {
   it('sorts a draft as current in both directions', async () => {
-    await copyOf('AA', [{ id: 'aa26', start: 2026, current: true }, { id: 'aa25', start: 2025, current: false }])
+    await seedSessionCopy('AA', [{ id: 'aa26', start: 2026, current: true }, { id: 'aa25', start: 2025, current: false }])
     await bill({ n: 'PAST-HIGH', state: 'AA', sid: 'aa25', start: 2025, priority: 'high' })
     await bill({ n: 'DRAFT-LOW', state: 'AA', sid: null, start: 2027, draft: true, priority: 'low' })
     await bill({ n: 'CUR-MED', state: 'AA', sid: 'aa26', start: 2026, priority: 'medium' })
@@ -139,7 +125,7 @@ describe('drafts and companion groups', () => {
   })
 
   it('sorts a group by its best bill in both directions', async () => {
-    await copyOf('AA', [{ id: 'aa26', start: 2026, current: true }, { id: 'aa25', start: 2025, current: false }, { id: 'aa24', start: 2024, current: false }])
+    await seedSessionCopy('AA', [{ id: 'aa26', start: 2026, current: true }, { id: 'aa25', start: 2025, current: false }, { id: 'aa24', start: 2024, current: false }])
     const a = await bill({ n: 'GRP-24', state: 'AA', sid: 'aa24', start: 2024 })
     const b = await bill({ n: 'GRP-25', state: 'AA', sid: 'aa25', start: 2025 })
     await getDb(env.DB).update(bills).set({ groupKey: [a, b].sort()[0] }).where(inArray(bills.id, [a, b]))

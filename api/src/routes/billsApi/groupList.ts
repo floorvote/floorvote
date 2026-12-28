@@ -132,14 +132,15 @@ const positionRank = (position: SQL) => sql`CASE ${position} WHEN 'Support' THEN
 const leadNumber = (): SQL => sql`CASE WHEN ${c.groupKey} IS NULL THEN ${c.billNumber} ELSE
   (SELECT g.bill_number FROM bills g WHERE g.group_key = ${c.groupKey} ORDER BY ${leadOrder('g')} LIMIT 1) END`
 
-type KeyName = 'year' | 'yearend' | 'priority' | 'position' | 'relevance' | 'last' | 'status' | 'state' | 'lead' | 'boost'
+type KeyName = 'year' | 'priority' | 'position' | 'relevance' | 'last' | 'status' | 'state' | 'lead' | 'boost'
 
 const KEYS: Record<Exclude<KeyName, 'boost'>, () => SQL> = {
-  // The "year" tier (#1207): current sessions first, tied across states, then every other session in its
-  // state's order, from the instance's copy of central's session order (lib/legislativeSessions.ts). Drafts
-  // sort as current. Until the copy arrives the tier is what it was: a session's year_end capped at this
-  // year, so active sessions tie at the top and past ones keep their real year_end, most recent first, and
-  // a draft keeps its own year_end because it is deliberately pre-filed into the next session
+  // The session tier (#1207, #1329): current sessions first, tied across states, then past sessions by their
+  // past rank in the instance's copy of central's session order (lib/legislativeSessions.ts): end year, most
+  // recent first, across states, then the state's own order. Drafts sort as current. Descending is this key
+  // and ascending is the same key flipped. Until the copy arrives the tier is what it was: a session's
+  // year_end capped at this year, so current sessions tie at the top and past ones keep their real year_end,
+  // and a draft keeps its own year_end because it is deliberately pre-filed into the next session
   // (defaultDraftYear). The group's is its best bill's.
   year: () => {
     const g = billsAs('g')
@@ -149,7 +150,6 @@ const KEYS: Record<Exclude<KeyName, 'boost'>, () => SQL> = {
       sql`MAX(${sessionYearTier(g, before(g), CURRENT_YEAR)})`,
     )
   },
-  yearend: () => aggregate(sql`${c.yearEnd}`, sql`MAX(g.year_end)`),
   // The group's current priority and position are the ones set most recently on any bill in it.
   priority: () => sql`CASE WHEN ${c.groupKey} IS NULL THEN ${priorityRank(sql`${c.priority}`)} ELSE COALESCE(
     (SELECT ${priorityRank(sql`g.priority`)} FROM bills g WHERE g.group_key = ${c.groupKey} AND g.priority IS NOT NULL
