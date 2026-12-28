@@ -8,7 +8,8 @@ import { BillBadge } from './BillBadge'
 import { DraftChip } from './DraftChip'
 import { PriorityBadge } from './PriorityBadge'
 import { CompactPrioritySelect } from './CompactPrioritySelect'
-import { endedSessionLabel } from '../lib/endedSession'
+import { endedSessionLabel, isPastBill } from '../lib/endedSession'
+import { PastMark } from './PastMark'
 import { NewMatchChip } from './NewMatchChip'
 import { DismissAnnouncement } from './DismissAnnouncement'
 import { HoverTooltip } from './HoverTooltip'
@@ -194,6 +195,7 @@ export function GroupedBillCard({ group, seenAt = null, currentUserId = null, is
                 {billIsDraft && <DraftChip />}
               </>
             )}
+            {isPastBill({ sessionCurrent: group.billSessionCurrent, isDraft: group.billIsDraft }) && <PastMark />}
           </div>
           {priorityControl}
         </div>
