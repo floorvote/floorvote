@@ -43,4 +43,3 @@ export function bulkEndedSessionConfirm(ended: number, total: number): string {
 export function isPastBill(b: { sessionCurrent?: boolean | null; isDraft?: boolean }): boolean {
   return !b.isDraft && b.sessionCurrent === false
 }
-

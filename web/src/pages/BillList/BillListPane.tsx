@@ -11,6 +11,8 @@ import { BillBadge } from '../../components/BillBadge'
 import { DraftChip } from '../../components/DraftChip'
 import { StatusChip } from '../../components/StatusChip'
 import { SessionChip } from '../../components/SessionChip'
+import { PastMark } from '../../components/PastMark'
+import { isPastBill } from '../../lib/endedSession'
 import { RelevanceChip } from '../../components/RelevanceChip'
 import { LastActionChip } from '../../components/LastActionChip'
 import { SECTION_LABEL, CHROME_TEXT, SR_ONLY, BILL_TITLE_TEXT } from '../../lib/textStyles'
@@ -143,7 +145,13 @@ const PaneRow = memo(function PaneRow({ bill, path, isCurrent, billPaths, index,
   // row is a link, and the pane filters nothing).
   const cells: Record<PaneColumn['key'], ReactNode> = {
     status: group ? groupStatuses() : bill.isDraft ? <DraftChip /> : <StatusChip capWidth status={decodeStatus(bill.status)} />,
-    year: <SessionChip session={formatYearChip(bill.yearStart, bill.yearEnd)} />,
+    // A past bill's mark wraps under the chip; every other cell is the chip alone, as the Bills page draws it.
+    year: isPastBill(bill) ? (
+      <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, minWidth: 0 }}>
+        <SessionChip session={formatYearChip(bill.yearStart, bill.yearEnd)} />
+        <PastMark />
+      </span>
+    ) : <SessionChip session={formatYearChip(bill.yearStart, bill.yearEnd)} />,
     lastAction: <LastActionChip date={bill.lastActionDate} />,
     relevance: <RelevanceChip score={bill.relevanceScore} />,
   }

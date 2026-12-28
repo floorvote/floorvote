@@ -59,15 +59,6 @@ export const knownStatuses: Set<string> = new Set()
 export const knownStatusGroups: Map<string, { stage: string | null; rank: number }> = new Map()
 export const knownTagsCache: Set<string> = new Set()
 
-/**
- * The Subject filter's hover text. The caveat about legislatures that assign
- * no subjects appears only when a covered state has none, and never names one.
- * `*` coverage means the states the instance has bills in (`billStates`). A
- * state has subjects if `subjectStates` lists it: every state with any subject,
- * suppressed ones excluded, independent of the active filters, unlike the
- * subject facet, which a state or search filter can empty of a state that does
- * have subjects. Not known yet means no caveat.
- */
 /** The divider row heading the block of bills below it, current or past (#1331). It scrolls with the rows. */
 function SessionDividerRow({ label }: { label: string }) {
   return (
@@ -86,6 +77,15 @@ function SessionDividerRow({ label }: { label: string }) {
   )
 }
 
+/**
+ * The Subject filter's hover text. The caveat about legislatures that assign
+ * no subjects appears only when a covered state has none, and never names one.
+ * `*` coverage means the states the instance has bills in (`billStates`). A
+ * state has subjects if `subjectStates` lists it: every state with any subject,
+ * suppressed ones excluded, independent of the active filters, unlike the
+ * subject facet, which a state or search filter can empty of a state that does
+ * have subjects. Not known yet means no caveat.
+ */
 function subjectFilterTooltip(coverage: string[], subjectStates?: string[], billStates?: string[]): string {
   const base = 'Filter by legislature-assigned subject.'
   if (!subjectStates) return base
