@@ -1824,7 +1824,7 @@ describe('BillList bulk priority warning', () => {
     fireEvent.click(screen.getByText('High'))
     fireEvent.click(screen.getByRole('button', { name: /Apply to 2 bills/i }))
     expect(confirmMock).toHaveBeenCalledTimes(1)
-    expect(confirmMock.mock.calls[0][0]).toContain('1 of these 2 bills is from a session that has ended. Set its priority anyway?')
+    expect(confirmMock.mock.calls[0][0]).toContain('1 of these 2 bills is from a past session. Set its priority anyway?')
     expect(apiCalls).not.toContain('/bills/bulk')
     confirmMock.mockRestore()
   })
@@ -2695,5 +2695,96 @@ describe('BillList demo tour anchor', () => {
     const rows = anchors[1].querySelectorAll('[data-tour-row]')
     expect(rows.length).toBeGreaterThan(0)
     expect(rows[0]).toHaveTextContent('Early Voting Centers')
+  })
+})
+
+// #1331: where current sessions end and past ones begin, one divider row when session leads the order.
+describe('BillList session divider', { timeout: 20000 }, () => {
+  const WAIT = { timeout: 4000 }
+  const wrapperAt = (search: string) => function DividerWrapper({ children }: { children: ReactNode }) {
+    return (
+      <main>
+        <MemoryRouter initialEntries={[`/bills${search}`]}>
+          <ConfigContext value={{ config: configState.value as never, multiState: false, loading: false }}>
+            <AuthProvider>
+              <SidebarRefreshProvider>{children}</SidebarRefreshProvider>
+            </AuthProvider>
+          </ConfigContext>
+        </MemoryRouter>
+      </main>
+    )
+  }
+  // The list keeps the last page it fetched for a URL, so each test uses a URL no other test loads.
+  let n = 0
+  const uniqueUrl = (extra: string) => `?lastAction=div${++n}${extra}`
+  const dividers = () => Array.from(document.querySelectorAll('[data-session-divider]'))
+  const rowTitles = () => Array.from(document.querySelectorAll('[data-index]')).map(el => el.getAttribute('data-index'))
+
+  beforeEach(() => {
+    facetsState.bills = [
+      makeBill({ id: 'c1', billNumber: 'HB 1', title: 'Current one', sessionCurrent: true }),
+      makeBill({ id: 'c2', billNumber: 'HB 2', title: 'Current two', sessionCurrent: true }),
+      makeBill({ id: 'p1', billNumber: 'HB 3', title: 'Past one', sessionCurrent: false }),
+      makeBill({ id: 'p2', billNumber: 'HB 4', title: 'Past two', sessionCurrent: false }),
+    ]
+  })
+
+  it('shows one Past sessions divider between the last current bill and the first past one in the default order', async () => {
+    render(<BillList />, { wrapper: wrapperAt(uniqueUrl('')) })
+    await screen.findByText('Past one', undefined, WAIT)
+    expect(dividers()).toHaveLength(1)
+    expect(dividers()[0]).toHaveTextContent('Past sessions')
+    // It heads the third row, so it sits in that row's wrapper, above the bill.
+    const row = dividers()[0].closest('[data-index]')!
+    expect(row.getAttribute('data-index')).toBe('2')
+    expect(row.textContent!.indexOf('Past sessions')).toBeLessThan(row.textContent!.indexOf('Past one'))
+    expect(rowTitles()).toHaveLength(4)
+  })
+
+  it('shows one Past sessions divider when the Session column is descending', async () => {
+    render(<BillList />, { wrapper: wrapperAt(uniqueUrl('&sort=year&dir=desc')) })
+    await screen.findByText('Past one', undefined, WAIT)
+    expect(dividers().map(d => d.textContent)).toEqual(['Past sessions'])
+  })
+
+  it('shows one Current sessions divider when the Session column is ascending', async () => {
+    facetsState.bills = [...(facetsState.bills as unknown[])].reverse()
+    render(<BillList />, { wrapper: wrapperAt(uniqueUrl('&sort=year&dir=asc')) })
+    await screen.findByText('Past one', undefined, WAIT)
+    expect(dividers().map(d => d.textContent)).toEqual(['Current sessions'])
+    expect(dividers()[0].closest('[data-index]')!.getAttribute('data-index')).toBe('2')
+  })
+
+  it('has no divider, and keeps the Past marks, when sorted by priority, position, relevance, or last action', async () => {
+    for (const sort of ['priority', 'position', 'relevance', 'lastAction']) {
+      const { unmount } = render(<BillList />, { wrapper: wrapperAt(uniqueUrl(`&sort=${sort}&dir=desc`)) })
+      await screen.findByText('Past one', undefined, WAIT)
+      expect(dividers()).toHaveLength(0)
+      expect(screen.getAllByText('Past').length).toBeGreaterThanOrEqual(2)
+      unmount()
+    }
+  })
+
+  it('has no divider when every bill is current, or every bill is past', async () => {
+    const mixed = render(<BillList />, { wrapper: wrapperAt(uniqueUrl('')) })
+    await screen.findByText('Past one', undefined, WAIT)
+    expect(dividers()).toHaveLength(1) // control: the mixed list divides
+    mixed.unmount()
+    facetsState.bills = [
+      makeBill({ id: 'c1', billNumber: 'HB 1', title: 'Only current', sessionCurrent: true }),
+      makeBill({ id: 'c2', billNumber: 'HB 2', title: 'Also current', sessionCurrent: true }),
+    ]
+    const first = render(<BillList />, { wrapper: wrapperAt(uniqueUrl('')) })
+    await screen.findByText('Only current', undefined, WAIT)
+    expect(dividers()).toHaveLength(0)
+    first.unmount()
+
+    facetsState.bills = [
+      makeBill({ id: 'p1', billNumber: 'HB 3', title: 'Only past', sessionCurrent: false }),
+      makeBill({ id: 'p2', billNumber: 'HB 4', title: 'Also past', sessionCurrent: false }),
+    ]
+    render(<BillList />, { wrapper: wrapperAt(uniqueUrl('')) })
+    await screen.findByText('Only past', undefined, WAIT)
+    expect(dividers()).toHaveLength(0)
   })
 })

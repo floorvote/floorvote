@@ -32,3 +32,5 @@ export function bulkEndedSessionConfirm(ended: number, total: number): string {
   if (ended === 1) return `1 of these ${n(total)} bills is from a session that has ended. Set its priority anyway?`
   return `${n(ended)} of these ${n(total)} bills are from sessions that have ended. Set their priority anyway?`
 }
+
+export function isPastBill(_b: { sessionCurrent?: boolean | null; isDraft?: boolean }): boolean { return false }

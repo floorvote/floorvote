@@ -55,7 +55,7 @@ describe('BillRow priority warning (#1209)', () => {
   it('asks before setting a priority on a bill from a session that has ended', () => {
     renderRow({ sessionCurrent: false })
     fireEvent.change(firstSelect(), { target: { value: 'high' } })
-    expect(confirmMock).toHaveBeenCalledWith('This bill is from the 2026 session, which has ended. Set its priority anyway?')
+    expect(confirmMock).toHaveBeenCalledWith('This bill is from a past session (2026). Set its priority anyway?')
     expect(apiFetchMock).not.toHaveBeenCalled()
   })
 

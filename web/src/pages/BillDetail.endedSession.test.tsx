@@ -102,7 +102,7 @@ describe('BillDetail priority warning (#1209)', () => {
     render(<MemoryRouter><BillDetail /></MemoryRouter>)
     const select = await prioritySelect()
     fireEvent.change(select, { target: { value: 'high' } })
-    expect(confirmMock).toHaveBeenCalledWith('This bill is from the 2025 session, which has ended. Set its priority anyway?')
+    expect(confirmMock).toHaveBeenCalledWith('This bill is from a past session (2025). Set its priority anyway?')
     expect(apiSpy.mock.calls.filter(([path]) => path === '/bills/42/priority')).toEqual([])
     expect((select as HTMLSelectElement).value).toBe('__none__')
   })
