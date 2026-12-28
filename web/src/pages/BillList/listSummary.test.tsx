@@ -92,7 +92,7 @@ describe('buildListSummary: the headline', () => {
 
 describe('buildListSummary: sort names', () => {
   it.each([
-    ['bill', 'Bill'], ['status', 'Status'], ['year', 'Year'], ['session', 'Year'], ['lastAction', 'Last action'],
+    ['bill', 'Bill'], ['status', 'Status'], ['year', 'Session'], ['session', 'Session'], ['lastAction', 'Last action'],
     ['relevance', 'Relevance'], ['position', 'Position'], ['priority', 'Priority'],
   ])('names the %s sort as its column header does', (col, header) => {
     expect(summarize(`sort=${col}&dir=desc`).sortName).toBe(header)

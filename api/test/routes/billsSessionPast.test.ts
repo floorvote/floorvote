@@ -104,17 +104,17 @@ describe('descending: current, then past by end year across states', () => {
 describe('ascending: the exact reverse of the sessions', () => {
   it('lists past sessions oldest first, then the current ones, with priority still highest first within each session', async () => {
     await threeStates()
-    expect(await list('?sort=year&dir=asc')).toEqual(['AA-24', 'BB-24', 'AA-25', 'CC-25', 'CC-CUR', 'BB-CUR', 'AA-CUR'].map(n => n))
+    expect(await list('?sort=year&dir=asc')).toEqual(['AA-24', 'BB-24', 'CC-25', 'AA-25', 'CC-CUR', 'BB-CUR', 'AA-CUR'])
   })
 
   it('does not tie a past session with the current ones, as end year alone did', async () => {
     // A past session that ended this year or later by end year (a two-year session the copy marks past)
     // must still sit below a current session when ascending reverses.
     await copyOf('AA', [{ id: 'aa27', start: 2027, current: true }, { id: 'aa2526', start: 2025, end: 2027, current: false }])
-    await bill({ n: 'PAST-HIGH', state: 'AA', sid: 'aa2526', start: 2025, end: 2027, priority: 'high' })
-    await bill({ n: 'CUR-LOW', state: 'AA', sid: 'aa27', start: 2027, priority: 'low' })
-    expect(await list('?sort=year&dir=asc')).toEqual(['PAST-HIGH', 'CUR-LOW'])
-    expect(await list('?sort=year&dir=desc')).toEqual(['CUR-LOW', 'PAST-HIGH'])
+    await bill({ n: 'PAST-LOW', state: 'AA', sid: 'aa2526', start: 2025, end: 2027, priority: 'low' })
+    await bill({ n: 'CUR-HIGH', state: 'AA', sid: 'aa27', start: 2027, priority: 'high' })
+    expect(await list('?sort=year&dir=asc')).toEqual(['PAST-LOW', 'CUR-HIGH'])
+    expect(await list('?sort=year&dir=desc')).toEqual(['CUR-HIGH', 'PAST-LOW'])
   })
 
   it('treats the session column the same as the year column', async () => {

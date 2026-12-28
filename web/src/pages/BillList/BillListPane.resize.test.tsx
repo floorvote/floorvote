@@ -535,12 +535,12 @@ describe('columns at width thresholds', () => {
     expect(widthOf()).toBe(`${w}px`)
   })
 
-  it('labels them Status, Year, Last action, Relevance', async () => {
+  it('labels them Status, Session, Last action, Relevance', async () => {
     localStorage.setItem(STORAGE_KEY, '660')
     renderPane()
     const pane = await ready()
     const texts = Array.from(pane.querySelectorAll('[data-pane-col-header]')).map(e => e.textContent)
-    expect(texts).toEqual(['Status', 'Year', 'Last action', 'Relevance'])
+    expect(texts).toEqual(['Status', 'Session', 'Last action', 'Relevance'])
   })
 
   it('leaves priority and position out of the pane', async () => {

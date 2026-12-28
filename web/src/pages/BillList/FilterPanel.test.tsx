@@ -937,31 +937,34 @@ describe('SubjectFilterDropdown — stops at the subject limit', () => {
 })
 
 describe('Bills sort hint', () => {
+  const HINT = 'Bills from current sessions are listed first, then past sessions, most recent first.'
+
   it('explains which sessions come first in the default order', async () => {
     const user = userEvent.setup()
     render(<>{sortDescription('default', 'Position', 'Relevance')}</>)
     const session = screen.getByRole('button', { name: 'Session' })
-    expect(session).toHaveAccessibleDescription('Bills from active legislative sessions are listed first.')
+    expect(session).toHaveAccessibleDescription(HINT)
     await user.click(session)
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Bills from active legislative sessions are listed first.')
+    expect(screen.getByRole('tooltip')).toHaveTextContent(HINT)
     expect(screen.getByRole('tooltip')).not.toHaveTextContent(/draft/i)
   })
 
-  it('says drafts sort with active sessions when the instance has drafts', () => {
+  it('says drafts sort with current sessions when the instance has drafts', () => {
     render(<>{sortDescription('default', 'Position', 'Relevance', true)}</>)
-    expect(screen.getByRole('button', { name: 'Session' })).toHaveAccessibleDescription(
-      'Bills from active legislative sessions are listed first. Draft bills are listed with them.',
-    )
+    expect(screen.getByRole('button', { name: 'Session' })).toHaveAccessibleDescription(`${HINT} Draft bills are listed with current ones.`)
   })
 
   it('shows Session after a selected sort column', () => {
     const { container } = render(<>{sortDescription('priority', 'Position', 'Relevance')}</>)
     expect(container).toHaveTextContent('Priority → Session')
+    expect(screen.getByRole('button', { name: 'Session' })).toHaveAccessibleDescription(HINT)
   })
 
-  it.each(['year', 'session'] as const)('keeps the Year heading for the explicit %s sort', col => {
-    const { container } = render(<>{sortDescription(col, 'Position', 'Relevance')}</>)
-    expect(container).toHaveTextContent('Year → Priority')
-    expect(screen.queryByRole('button', { name: 'Session' })).toBeNull()
-  })
+  it.each([['year', 'asc'], ['year', 'desc'], ['session', 'asc'], ['session', 'desc']] as const)(
+    'keeps the Session label and hover when the column is picked (%s, %s)', (col, _dir) => {
+      const { container } = render(<>{sortDescription(col, 'Position', 'Relevance', true)}</>)
+      expect(container).toHaveTextContent('Session → Priority')
+      expect(container).not.toHaveTextContent('Year')
+      expect(screen.getByRole('button', { name: 'Session' })).toHaveAccessibleDescription(`${HINT} Draft bills are listed with current ones.`)
+    })
 })
