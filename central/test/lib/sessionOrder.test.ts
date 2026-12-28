@@ -162,8 +162,13 @@ describe('which sessions are current', () => {
     expect(await ids('DC')).toEqual([1000000026, 2150])
   })
 
-  it('has no current session for a state with no regular session and no open special', async () => {
-    await insert([{ id: 80, start: 2026, special: 1, sequence: 1, sineDie: 1 }])
-    expect(await current()).toEqual([])
+  it('anchors on the newest session when a state lists no regular session', async () => {
+    await insert([
+      { id: 80, start: 2026, special: 1, sequence: 1, sineDie: 1 },
+      { id: 89, start: 2026, special: 1, sequence: 2, sineDie: 0 },
+      { id: 90, start: 2025, special: 1, sequence: 1, sineDie: 0 },
+    ])
+    expect(await current()).toEqual([89])
+    expect(await ids()).toEqual([89, 80, 90])
   })
 })
