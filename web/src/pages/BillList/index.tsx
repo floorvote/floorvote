@@ -1473,7 +1473,7 @@ export function BillList() {
             <div className="bill-row-chips-cell" style={{ display: 'grid', gridTemplateColumns: f.isMultiState ? CHIP_GRID_MULTISTATE : CHIP_GRID, ['--bill-col-w' as string]: f.isMultiState ? '105px' : '70px', gap: CHIP_GAP, alignItems: 'center', minWidth: 0, overflow: 'hidden' } as React.CSSProperties}>
               <SortHeader col="bill" label="Bill" current={sortCol} dir={sortDir} onSort={handleSort} naturalDir="asc" />
               <span className="bill-col-status"><SortHeader col="status" label="Status" current={sortCol} dir={sortDir} onSort={handleSort} /></span>
-              <span className="bill-col-year"><SortHeader col="year" label="Year" current={sortCol} dir={sortDir} onSort={handleSort} /></span>
+              <span className="bill-col-year"><SortHeader col="year" label="Session" current={sortCol} dir={sortDir} onSort={handleSort} /></span>
               <span className="bill-col-lastaction"><SortHeader col="lastAction" label="Last action" current={sortCol} dir={sortDir} onSort={handleSort} /></span>
               <SortHeader col="relevance" label="Relevance" current={sortCol} dir={sortDir} onSort={handleSort} />
             </div>

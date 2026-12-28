@@ -25,14 +25,14 @@ const isChosen = (el: HTMLElement) => (el as HTMLInputElement).checked === true
 
 /** The Session label's hover text in the default order. Drafts sort as current, so it says so where there are any. */
 export function sessionSortHint(hasDrafts: boolean): string {
-  const hint = 'Bills from active legislative sessions are listed first.'
-  return hasDrafts ? `${hint} Draft bills are listed with them.` : hint
+  const hint = 'Bills from current sessions are listed first, then past sessions, most recent first.'
+  return hasDrafts ? `${hint} Draft bills are listed with current ones.` : hint
 }
 
 export function sortDescription(col: SortColumn, posLabel: string, relLabel: string, hasDrafts = false): ReactNode {
-  // The Year column and the session tier share one slot in the API hierarchy.
+  // The Session column and the session tier are one slot in the API hierarchy.
   const HIERARCHY_LABELS: Array<{ key: string; label: string }> = [
-    { key: 'year',       label: 'Year' },
+    { key: 'year',       label: 'Session' },
     { key: 'priority',   label: 'Priority' },
     { key: 'position',   label: posLabel },
     { key: 'relevance',  label: relLabel },
@@ -64,7 +64,7 @@ export function sortDescription(col: SortColumn, posLabel: string, relLabel: str
       {'Sorted by: '}
       {ordered.map((item, i) => {
         const isActive = col !== 'default' && item.key === activeKey
-        const label = item.key === 'year' && !isActive
+        const label = item.key === 'year'
           ? <HoverTooltip describe text={sessionSortHint(hasDrafts)}>Session</HoverTooltip>
           : item.label
         return (

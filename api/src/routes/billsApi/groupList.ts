@@ -178,7 +178,7 @@ const HIERARCHY: Array<{
   primary: (d: 'asc' | 'desc') => SQL[]
 }> = [
   { cols: ['year', 'session'], needs: ['year'], secondary: [sql`k_year DESC`],
-    primary: d => [d === 'desc' ? sql`k_year DESC` : sql`k_yearend ASC NULLS LAST`] },
+    primary: d => [d === 'desc' ? sql`k_year DESC` : sql`k_year ASC`] },
   { cols: ['priority'], needs: ['priority'], secondary: [sql`k_priority DESC`],
     primary: d => [d === 'desc' ? sql`k_priority DESC` : sql`k_priority ASC`] },
   { cols: ['position'], needs: ['position'], secondary: [sql`k_position DESC`],
@@ -207,8 +207,7 @@ function orderOf(col: string, dir: 'asc' | 'desc', search: string | undefined): 
   const slot = col === 'default' ? -1 : HIERARCHY.findIndex(h => h.cols.includes(col))
   if (slot >= 0) {
     // The sort column's own tier leads, and the rest follow in the default order.
-    if (col === 'year' || col === 'session') keys.add(dir === 'asc' ? 'yearend' : 'year')
-    else HIERARCHY[slot].needs.forEach(n => keys.add(n))
+    HIERARCHY[slot].needs.forEach(n => keys.add(n))
     tiers.push(...HIERARCHY[slot].primary(dir), ...secondary(slot))
   } else if (col === 'status') {
     keys.add('status')

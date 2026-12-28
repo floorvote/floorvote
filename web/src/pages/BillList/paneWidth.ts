@@ -56,7 +56,7 @@ const RELEVANCE_STEP = widthNeeded([...FIRST_STEP, 'lastAction', 'relevance'])
  */
 export const PANE_COLUMNS: PaneColumn[] = [
   { key: 'status', label: 'Status', at: YEAR_STEP },
-  { key: 'year', label: 'Year', at: YEAR_STEP },
+  { key: 'year', label: 'Session', at: YEAR_STEP },
   { key: 'lastAction', label: 'Last action', at: LAST_ACTION_STEP },
   { key: 'relevance', label: 'Relevance', at: RELEVANCE_STEP },
 ]

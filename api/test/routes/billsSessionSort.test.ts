@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { env } from 'cloudflare:test'
-import { inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { clearDb, appFetch, stubFetch, seedUser, seedSession, seedBill } from '../helpers'
 import { getDb } from '../../src/db/client'
 import { bills, legislativeSessions } from '../../src/db/schema'
@@ -19,10 +19,15 @@ type S = { id: string; name?: string; start: number; end?: number; special?: boo
 
 /** A state's sessions in its order, as central sends them: the array index is the position. */
 async function copyOf(state: string, sessions: S[]) {
-  await getDb(env.DB).insert(legislativeSessions).values(withPastRanks(sessions.map((s, position) => ({
+  const db = getDb(env.DB)
+  await db.insert(legislativeSessions).values(sessions.map((s, position) => ({
     state, sessionId: s.id, name: s.name ?? `${s.start} Session`, yearStart: s.start, yearEnd: s.end ?? s.start,
     special: s.special ?? false, sequence: s.sequence ?? 0, sineDie: s.sineDie ?? false, current: s.current, position,
-  }))))
+  })))
+  // The refresh ranks past sessions across every state, so rank all the rows seeded so far.
+  for (const r of withPastRanks(await db.select().from(legislativeSessions).all())) {
+    await db.update(legislativeSessions).set({ pastRank: r.pastRank }).where(and(eq(legislativeSessions.state, r.state), eq(legislativeSessions.sessionId, r.sessionId)))
+  }
 }
 
 let cookie: string
