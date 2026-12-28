@@ -67,6 +67,9 @@ export async function loadSessionCatalog(db: AppDb, thisYear = new Date().getUTC
   const catalog = new Map<string, CatalogSession>()
   for (const r of copied) catalog.set(sessionKey(r.state, r.name), { state: r.state, name: r.name, yearStart: r.ys, yearEnd: r.ye, current: Number(r.cur) === 1 })
 
+  // COUPLING: this statement names idx_bills_facets (migration 0124), and SQLite refuses a statement whose INDEXED BY names no
+  // index. A migration that drops or renames that index, or takes state or session out of it, must change this statement in
+  // the same change: without it the planner reads the table through idx_bills_state, about 13 times slower.
   const held = await db.all(sql`SELECT DISTINCT state, session AS name FROM bills INDEXED BY idx_bills_facets WHERE session <> ''`) as Array<{ state: string; name: string }>
   const missing = held.filter(r => !catalog.has(sessionKey(r.state, r.name)))
   if (missing.length === 0) return catalog
