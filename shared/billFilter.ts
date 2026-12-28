@@ -41,8 +41,17 @@ export function encodeSubjectFilter(state: string, name: string): string {
 export type BillFilter = Readonly<{
   status: readonly string[]
   stage: readonly string[]
+  /**
+   * Whether a bill's session is current or past (#1330). With `year` and `sessionName` it is one Session dimension: their values
+   * OR together, and the dimension as a whole always narrows. Any other value is dropped.
+   */
+  sessionStatus: readonly SessionStatus[]
+  /** A year sessions met in: a session matches when it started that year or before and ended that year or after. Drafts match their own year. */
   year: readonly string[]
-  /** A session's name, as the API stores it. The web has no control for it and drops it. */
+  /**
+   * A named session, qualified by its state as a subject is (`XX:<session name>`). An unqualified name matches that name in
+   * every state. The web has no control for it yet and drops it.
+   */
   sessionName: readonly string[]
   state: readonly string[]
   position: readonly string[]
@@ -69,6 +78,10 @@ export type BillFilter = Readonly<{
   /** The values picked in each custom field, by the field's slug or its id as the query named it. A field with no values is not here. */
   field: Readonly<Record<string, readonly string[]>>
 }>
+
+/** A value of the session status filter: a bill's session is current or past. */
+export type SessionStatus = 'current' | 'past'
+export const SESSION_STATUSES: readonly SessionStatus[] = Object.freeze(['current', 'past'])
 
 export type BillFilterKind = 'multi-select' | 'toggle' | 'range' | 'text' | 'custom-field'
 
@@ -110,6 +123,12 @@ const toggle = (key: string): Part<boolean> => ({
 const PARTS: { [K in keyof BillFilter]: Part<BillFilter[K]> } = {
   status: multiSelect('status'),
   stage: multiSelect('stage'),
+  sessionStatus: {
+    kind: 'multi-select',
+    sentinels: [],
+    read: params => frozen(params.getAll('sessionStatus').filter((v): v is SessionStatus => (SESSION_STATUSES as readonly string[]).includes(v))),
+    write: (values, out) => { for (const v of values) out.append('sessionStatus', v) },
+  },
   year: multiSelect('year'),
   sessionName: multiSelect('sessionName'),
   state: multiSelect('state'),

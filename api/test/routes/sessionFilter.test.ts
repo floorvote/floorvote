@@ -192,7 +192,8 @@ describe('a Current filter over more than 100 sessions', () => {
     await clearDb()
     token = await seedSession(await seedUser())
     // 120 sessions in 50 jurisdictions, each with a bill: more pairs than D1 binds in one statement.
-    const rows = Array.from({ length: 120 }, (_, i) => ({ state: `S${i % 50}`, name: `Session ${i}`, yearStart: 2026, yearEnd: 2026, current: i % 3 !== 0 }))
+    const code = (n: number) => String.fromCharCode(65 + Math.floor(n / 26)) + String.fromCharCode(65 + (n % 26))
+    const rows = Array.from({ length: 120 }, (_, i) => ({ state: code(i % 50), name: `Session ${i}`, yearStart: 2026, yearEnd: 2026, current: i % 3 !== 0 }))
     await copy(rows)
     for (const r of rows) await seedBill({ billNumber: `B${r.name.slice(8)}`, state: r.state, session: r.name, yearStart: 2026, yearEnd: 2026, status: 'Passed' })
   })
@@ -214,7 +215,7 @@ describe('a Current filter over more than 100 sessions', () => {
   for (const [query, listed] of [
     [[['sessionStatus', 'current']], 80],
     [[['sessionStatus', 'current'], ['status', 'Passed'], ['match', 'any']], 80],
-    [[['sessionStatus', 'past'], ['sessionName', 'S1:Session 1']], 41],
+    [[['sessionStatus', 'past'], ['sessionName', 'AB:Session 1']], 41],
   ] as Array<[Array<[string, string]>, number]>) {
     it(`runs the list and the facets binding no more than D1's 100 values: ${new URLSearchParams(query)}`, async () => {
       const onList = await boundValues('', query)

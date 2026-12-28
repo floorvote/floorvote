@@ -450,6 +450,34 @@ export function cubeCounts(cube: Cube, column: number | undefined, omit?: string
 }
 
 /**
+ * `cubeCounts` for values a row may hold several of, or none, read from its five by `valuesOf` (each value once: the Session dimension's current
+ * or past, the years its session met in, and its name, sessionDimension.ts): each value counted from the rows whose values meet
+ * every fact but `omit`, a group once however many of its rows hold the value.
+ */
+export function cubeTally(cube: Cube, valuesOf: (r: CubeRow) => readonly string[], omit?: string, by: 'fresh' | 'hit' = 'fresh'): Map<string, number> {
+  const tally = (r: CubeRow) => (by === 'hit' ? r.hit : r.fresh)
+  const counted = by === 'hit' ? cube.hits : cube.fresh
+  const kept = (r: CubeRow) => r.meets.every((ok, i) => ok || cube.facts[i] === omit)
+  const counts = new Map<string, number>()
+  for (const r of cube.whole) if (kept(r)) for (const v of valuesOf(r)) counts.set(v, (counts.get(v) ?? 0) + tally(r))
+  const groups = new Map<string, Map<string, number>>()
+  for (const r of cube.grouped) {
+    if (!kept(r)) continue
+    for (const v of valuesOf(r)) {
+      const byGroup = groups.get(v) ?? new Map<string, number>()
+      byGroup.set(r.group!, (byGroup.get(r.group!) ?? 0) + tally(r))
+      groups.set(v, byGroup)
+    }
+  }
+  for (const [value, byGroup] of groups) {
+    let n = counts.get(value) ?? 0
+    for (const bills of byGroup.values()) n += (bills > 0 || !counted ? 1 : 0) - bills
+    counts.set(value, n)
+  }
+  return counts
+}
+
+/**
  * The groups of the current result, from a cube counted under match=any (over the scopes alone, with the fresh bills):
  * a bill in no group is in it when it is not fresh, and a group when none of its bills is fresh, since a group's bills
  * are all fresh or none are. It is the list's total, `countGroups` of the current filter.
