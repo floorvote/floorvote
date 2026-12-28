@@ -69,6 +69,10 @@ describe('GET /bills query plans', () => {
           CASE WHEN i % 30 = 0 THEN i % 10 + 1 END, '2026-0' || (1 + i % 9) || '-15',
           CASE WHEN i <= 7500 THEN 'bill' || printf('%05d', ((i - 1) / 2) * 2 + 1) END FROM n`),
       env.DB.prepare("INSERT INTO official_positions (id, bill_id, position, set_by) SELECT 'p' || id, id, 'Support', 'u' FROM bills WHERE substr(id, 5) % 1500 = 0"),
+      // The instance's session copy: each state's four sessions, the newest current.
+      env.DB.prepare(`INSERT INTO legislative_sessions (state, session_id, name, year_start, year_end, current, position)
+        SELECT st.s, st.s || '-' || k.k, 's' || k.k, 2023 + k.k, 2024 + k.k, k.k = 3, 3 - k.k
+        FROM (SELECT 'UT' AS s UNION ALL SELECT 'NJ' UNION ALL SELECT 'TX') st, (SELECT 0 AS k UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3) k`),
       env.DB.prepare('ANALYZE'),
     ])
   })
@@ -112,10 +116,14 @@ describe('GET /bills query plans', () => {
     expect(page.plan, page.plan).not.toMatch(NO_TABLE_SCAN)
   })
 
-  it('keeps the list seeking a year or a stage on that column\'s own index, and its tracked count on the tracked index (#1023)', async () => {
-    // The facets write the year and stage tests as `+column` so they read the facets index whole. The list must not: its
-    // page would then skip-scan an 11-column index that nothing pins, and the tracked count would read the table.
-    for (const [qs, index] of [['year=2025', 'idx_bills_year_start (year_start=?)'], ['stage=passed', 'idx_bills_status_stage (status_stage=?)']]) {
+  it('keeps the list seeking a Session value on the session index, a stage on its own, and its tracked count on the tracked index (#1023, #1330)', async () => {
+    // The facets write the Session and stage tests unindexed so they read the facets index whole. The list must not: its
+    // page would then skip-scan an 11-column index that nothing pins, and the tracked count would read the table. Every
+    // Session value resolves to (state, session) pairs, so a year seeks the session index, not the start year's.
+    for (const [qs, index] of [
+      ['year=2025', 'idx_bills_session (session=?)'], ['sessionStatus=current', 'idx_bills_session (session=?)'], ['sessionStatus=past', 'idx_bills_session (session=?)'],
+      ['sessionName=NJ:s1', 'idx_bills_session (session=?)'], ['sessionName=s1', 'idx_bills_session (session=?)'], ['stage=passed', 'idx_bills_status_stage (status_stage=?)'],
+    ]) {
       const page = pageOf(await listPlans(`${qs}&sort=status&dir=desc&pageSize=20`))
       expect(page.plan, `${qs}\n${page.plan}`).toContain(`SEARCH c USING INDEX ${index}`)
       expect(page.plan, `${qs}\n${page.plan}`).not.toContain('idx_bills_facets')
@@ -141,6 +149,18 @@ describe('GET /bills query plans', () => {
     const countStmt = passed.find(s => /WHERE m\.match_type IS NOT NULL/.test(s.sql))!
     const { results } = await env.DB.prepare(countStmt.sql).bind(...countStmt.params).all<{ n: number }>()
     expect(results[0].n).toBe(1000)
+  })
+
+  it('counts the groups of each Session value without reading the table, binding the pairs as one value (#1330)', async () => {
+    for (const qs of ['sessionStatus=current', 'sessionStatus=past', 'year=2025', 'year=2024&year=2026', 'sessionName=NJ:s1', 'sessionStatus=current&sessionName=UT:s0']) {
+      const plans = await listPlans(`${qs}&pageSize=20`)
+      const counts = countsOf(plans)
+      expect(counts.length, qs).toBeGreaterThanOrEqual(2)
+      for (const count of counts) expect(count.plan, `${qs}\n${count.sql}\n${count.plan}`).not.toMatch(NO_TABLE_SCAN)
+      const page = pageOf(plans)
+      expect(page.plan, `${qs}\n${page.plan}`).not.toMatch(NO_TABLE_SCAN)
+      expect(page.sql, qs).toMatch(/json_each\(\?\)/)
+    }
   })
 
   it('starts a rare filter from the rows that hold it, not from the bills', async () => {
