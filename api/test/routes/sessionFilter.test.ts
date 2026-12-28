@@ -187,6 +187,62 @@ describe('the Session filter with no session copy', () => {
   })
 })
 
+// A session the copy does not list, in a state the copy covers: a provider cutover, or a session central renamed or dropped while
+// the bills keep their old name. Its bills fall back on their own years, as the sort does (`sessionYearTier`), so Current plus
+// Past is every bill.
+describe('a session the copy does not list, in a state it covers', () => {
+  const thisYear = new Date().getUTCFullYear()
+  beforeAll(async () => {
+    await clearDb()
+    token = await seedSession(await seedUser())
+    await copy([{ state: 'XX', name: 'Listed', yearStart: thisYear, yearEnd: thisYear, current: true }])
+    await seedBill({ billNumber: 'Z1', state: 'XX', session: 'Listed', yearStart: thisYear, yearEnd: thisYear })
+    await seedBill({ billNumber: 'Z2', state: 'XX', session: 'Old name', yearStart: thisYear - 3, yearEnd: thisYear - 2, status: 'Passed' })
+    await seedBill({ billNumber: 'Z3', state: 'XX', session: 'New name', yearStart: thisYear - 1, yearEnd: thisYear, status: 'Passed' })
+    // The copy's name in a state whose copy does not list it.
+    await seedBill({ billNumber: 'Z4', state: 'YY', session: 'Listed', yearStart: thisYear - 4, yearEnd: thisYear - 4 })
+  })
+  it('counts it current when it ends this year or later, and past otherwise', async () => {
+    expect(await list([['sessionStatus', 'current']])).toEqual(['Z1', 'Z3'])
+    expect(await list([['sessionStatus', 'past']])).toEqual(['Z2', 'Z4'])
+  })
+  it('matches the years its bills met in', async () => {
+    expect(await list([['year', String(thisYear - 3)]])).toEqual(['Z2'])
+    expect(await list([['year', String(thisYear - 1)]])).toEqual(['Z3'])
+    expect(await list([['year', String(thisYear - 4)]])).toEqual(['Z4'])
+  })
+  it('counts Current plus Past as every bill, each as the list totals it', async () => {
+    const f = await facets([])
+    expect(f.sessionStatus).toEqual({ current: 2, past: 2 })
+    expect(f.sessionStatus.current + f.sessionStatus.past).toBe(await total([]))
+    for (const [key, counts] of [['sessionStatus', f.sessionStatus], ['year', f.year]] as Array<[string, Record<string, number>]>) {
+      for (const [value, n] of Object.entries(counts)) expect(n, `${key}=${value}`).toBe(await total([[key, value]]))
+    }
+    const passed = await facets([['status', 'Passed']])
+    expect(passed.sessionStatus).toEqual({ current: 1, past: 1 })
+    expect(passed.sessionInfo[`XX:Old name`]).toEqual({ state: 'XX', name: 'Old name', current: false })
+  })
+})
+
+// With no copy, a session is current as the sort's fallback says: its end year at or after this year, a missing end year
+// counting as none (`COALESCE(year_end, 0)`). Its years for a year pick still run from its start year.
+describe('a session with no end year and no copy', () => {
+  const thisYear = new Date().getUTCFullYear()
+  beforeAll(async () => {
+    await clearDb()
+    token = await seedSession(await seedUser())
+    await seedBill({ billNumber: 'E1', state: 'XX', session: 'Open-ended', yearStart: thisYear, yearEnd: null })
+  })
+  it('is past, as the sort counts it', async () => {
+    expect(await list([['sessionStatus', 'past']])).toEqual(['E1'])
+    expect(await list([['sessionStatus', 'current']])).toEqual([])
+    expect((await facets([])).sessionStatus).toEqual({ current: 0, past: 1 })
+  })
+  it('still matches its start year', async () => {
+    expect(await list([['year', String(thisYear)]])).toEqual(['E1'])
+  })
+})
+
 describe('a Current filter over more than 100 sessions', () => {
   beforeAll(async () => {
     await clearDb()

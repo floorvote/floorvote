@@ -9,7 +9,7 @@ import {
 } from './query'
 import { inTurn, keyedInFlight, countBy, countCube, countHolders, cubeCounts, cubeRows, cubeTally, currentOfCube, freshOf, freshOfKeys, loadCurrentKeys, type Counting, type CountRow, type Cube, type CubeRow, type Fresh } from './facetCounts'
 import {
-  EMPTY_CATALOG, everySession, loadSessionCatalog, namePairs, pairsCondition, sessionInfoOf, sessionValuesOf, statusPairs, yearPairs, type SessionCatalog,
+  EMPTY_CATALOG, catalogOf, everySession, loadSessionCatalog, namePairs, pairsCondition, sessionInfoOf, sessionValuesOf, statusPairs, yearPairs, type SessionCatalog,
 } from './sessionDimension'
 import { countGroups } from './groupList'
 import { FILTER_ANY, FILTER_NONE, type BillFilter, type SessionStatus } from '../../../../shared/billFilter'
@@ -371,6 +371,7 @@ export const FILTER_TABLE: FilterTable = {
     joins: 'sessionStatus',
     cube: true,
     narrows: true,
+    sample: ['XX:Sample', 'Sample'],
     condition: (values, ctx) => values.length > 0 ? pairsCondition(namePairs(values), ctx.facets) : undefined,
     facet: sessionFacet('name'),
     alsoFacets: [sessionInfo],
@@ -380,6 +381,7 @@ export const FILTER_TABLE: FilterTable = {
     joins: 'sessionStatus',
     cube: true,
     narrows: true,
+    sample: ['2026'],
     // A year that is not a number names no session, as it matched no bill before.
     condition: (values, ctx) => values.length > 0
       ? pairsCondition(yearPairs(ctx.sessions ?? EMPTY_CATALOG, values.map(Number).filter(Number.isInteger)), ctx.facets)
@@ -709,13 +711,19 @@ export function checkCubeFacts(): string[] {
   for (const name of NAMES) {
     const entry = FILTER_TABLE[name] as Entry<unknown>
     if (entry.kind !== 'fact' || !entry.cube) continue
-    const built = entry.condition(entry.sample ?? ['1'], {} as ConditionContext)
-    if (!built || built instanceof Promise) throw new Error(`cube fact ${name} must build its condition at once from its values`)
-    checkCubeFact(factKeyOf(name), built)
+    // Both forms, the list's and the facets', with a session the sample catalog holds, so a Session value builds each kind of
+    // pair it can (a state's session, a name in any state, a draft).
+    for (const facets of [false, true]) {
+      const built = entry.condition(entry.sample ?? ['1'], { sessions: SAMPLE_CATALOG, facets } as ConditionContext)
+      if (!built || built instanceof Promise) throw new Error(`cube fact ${name} must build its condition at once from its values`)
+      checkCubeFact(factKeyOf(name), built)
+    }
     checked.push(name)
   }
   return checked
 }
+/** One current session, for `checkCubeFacts`. */
+const SAMPLE_CATALOG = catalogOf([{ state: 'XX', name: 'Sample', yearStart: 2025, yearEnd: 2026, current: true }])
 checkCubeFacts()
 
 /** A fact's condition, ORed into the fact of the same key when a filter that joins it has already added one. */

@@ -1,7 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm'
 import type { AppDb } from '../../types'
 import type { BillsCondition } from './query'
-import type { CubeRow } from './facetCounts'
+import { CUBE_SESSION, CUBE_STATE, CUBE_YEAR_START, type CubeRow } from './facetCounts'
 
 /**
  * The Session dimension (#1330): `sessionStatus` (current or past), `year` (a year sessions met in), and `sessionName` (a named
@@ -15,12 +15,16 @@ import type { CubeRow } from './facetCounts'
  * - **Year Y**: the sessions that started in or before Y and ended in or after it, and the drafts of year Y.
  * - **A named session**: that state's session of that name, or with no state, the name in every state.
  *
- * A session the copy does not list falls back on the bills' own years: current when it ends this year or later, the sort's
- * fallback (`sessionYearTier`). That is every session before the first copy arrives, and the sessions of a state the copy does
- * not cover. A bill of a state the copy covers whose session it does not list (a session central dropped) is neither current nor
- * past, and is listed when both are picked, which matches every bill.
+ * A session the copy does not list falls back on the bills' own years: current when a bill of it ends this year or later, the
+ * sort's fallback (`sessionYearTier`). That is every session before the first copy arrives, the sessions of a state the copy does
+ * not cover, and a session the copy no longer lists in a state it does (a provider cutover, or a session central renamed or
+ * dropped while the bills keep its name). So every bill is current or past.
  *
- * Drafts belong to no session: they are stored with an empty session name, which is how the pairs and the cube's rows tell them.
+ * Drafts belong to no session: they are stored with an empty session name, which is how the pairs and the cube's rows tell them
+ * (`is_draft` is not one of the cube's columns). A tracked bill gets an empty name only when central sends it with neither a
+ * session name nor a session id (`resolveSessionLabel`, queue/processor.ts), which no provider does today; such a bill would be
+ * counted as a draft is, current and in its own start year, where the sort reads its end year. That is the one place the two
+ * could disagree, and it needs a bill with no session at all.
  *
  * The pairs travel as one JSON value, as the committee filter's ids do (query.ts), so the condition binds the same few values
  * however many sessions it names: a 50-state Current filter stays within D1's 100.
@@ -34,6 +38,9 @@ export type SessionCatalog = ReadonlyMap<string, CatalogSession>
 
 export const EMPTY_CATALOG: SessionCatalog = new Map()
 
+/** A catalog of the given sessions. */
+export const catalogOf = (sessions: readonly CatalogSession[]): SessionCatalog => new Map(sessions.map(s => [sessionKey(s.state, s.name), s]))
+
 const sessionKey = (state: string, name: string) => JSON.stringify([state, name])
 
 /** A session's value as a `sessionName` filter value and facet key: `XX:<name>`. */
@@ -46,20 +53,13 @@ export function decodeSessionName(value: string): { state: string | null; name: 
 }
 
 /**
- * The states that have bills, from the state index a seek at a time: a handful of seeks where a GROUP BY reads every bill
- * (about 0.3 s for 100,000 bills).
- */
-async function billStates(db: AppDb): Promise<string[]> {
-  const rows = await db.all(sql`WITH RECURSIVE s(state) AS (
-      SELECT MIN(state) FROM bills
-      UNION ALL SELECT (SELECT MIN(b.state) FROM bills b WHERE b.state > s.state) FROM s WHERE s.state IS NOT NULL
-    ) SELECT state FROM s WHERE state IS NOT NULL`) as Array<{ state: string }>
-  return rows.map(r => r.state)
-}
-
-/**
- * The sessions the instance knows: the copy's, by state and name, and the bills' own for the states it does not list (every
- * state, before the first copy). Only the bills of those states are read, so with a copy that covers every state no bill is.
+ * The sessions the instance knows: the copy's, by state and name, and every other session its bills hold (every session, before
+ * the first copy), from the bills' own years. A bill's (state, session) pairs are read from the covering facets index (7 ms for
+ * 100,000 bills, where the planner's own choice, the state index, read every row: 90 ms), and only the bills of sessions the copy
+ * lacks are read for their years, by the session index, so with a copy that lists every session no bill row is.
+ *
+ * A session the copy lacks is current as the sort's fallback says (`sessionYearTier`): a bill of it ends this year or later, a
+ * missing end year counting as none. Its years for a year pick run from its first start year to its last end (or start) year.
  */
 export async function loadSessionCatalog(db: AppDb, thisYear = new Date().getUTCFullYear()): Promise<SessionCatalog> {
   const copied = await db.all(sql`SELECT state, name, MIN(year_start) AS ys, MAX(year_end) AS ye, MAX(current) AS cur
@@ -67,19 +67,17 @@ export async function loadSessionCatalog(db: AppDb, thisYear = new Date().getUTC
   const catalog = new Map<string, CatalogSession>()
   for (const r of copied) catalog.set(sessionKey(r.state, r.name), { state: r.state, name: r.name, yearStart: r.ys, yearEnd: r.ye, current: Number(r.cur) === 1 })
 
-  let uncopied: SQL | undefined
-  if (copied.length === 0) uncopied = sql`1 = 1`
-  else {
-    const covered = new Set(copied.map(r => r.state))
-    const missing = (await billStates(db)).filter(s => !covered.has(s))
-    if (missing.length > 0) uncopied = sql`state IN (SELECT value FROM json_each(${JSON.stringify(missing)}))`
-  }
-  if (uncopied) {
-    const own = await db.all(sql`SELECT state, session AS name, MIN(year_start) AS ys, MAX(COALESCE(year_end, year_start)) AS ye
-      FROM bills WHERE session <> '' AND ${uncopied} GROUP BY state, session`) as Array<{ state: string; name: string; ys: number | null; ye: number | null }>
-    for (const r of own) {
-      catalog.set(sessionKey(r.state, r.name), { state: r.state, name: r.name, yearStart: r.ys, yearEnd: r.ye, current: r.ye !== null && Number(r.ye) >= thisYear })
-    }
+  const held = await db.all(sql`SELECT DISTINCT state, session AS name FROM bills INDEXED BY idx_bills_facets WHERE session <> ''`) as Array<{ state: string; name: string }>
+  const missing = held.filter(r => !catalog.has(sessionKey(r.state, r.name)))
+  if (missing.length === 0) return catalog
+  const names = [...new Set(missing.map(r => r.name))]
+  const own = await db.all(sql`SELECT state, session AS name, MIN(year_start) AS ys, MAX(COALESCE(year_end, year_start)) AS ye,
+      MAX(COALESCE(year_end, 0)) AS ends
+    FROM bills WHERE session IN (SELECT value FROM json_each(${JSON.stringify(names)})) GROUP BY state, session`) as Array<{ state: string; name: string; ys: number | null; ye: number | null; ends: number }>
+  for (const r of own) {
+    const key = sessionKey(r.state, r.name)
+    if (catalog.has(key)) continue
+    catalog.set(key, { state: r.state, name: r.name, yearStart: r.ys, yearEnd: r.ye, current: Number(r.ends) >= thisYear })
   }
   return catalog
 }
@@ -157,7 +155,7 @@ export function sessionValuesOf(catalog: SessionCatalog): (r: CubeRow) => readon
     return out
   }
   return r => {
-    const [state, session, yearStart] = [String(r.values[2]), String(r.values[3] ?? ''), (r.values[4] ?? null) as number | null]
+    const [state, session, yearStart] = [String(r.values[CUBE_STATE]), String(r.values[CUBE_SESSION] ?? ''), (r.values[CUBE_YEAR_START] ?? null) as number | null]
     const key = sessionKey(state, session) + String(yearStart)
     let values = seen.get(key)
     if (!values) seen.set(key, values = read(state, session, yearStart))
