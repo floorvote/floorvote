@@ -960,11 +960,10 @@ describe('Bills sort hint', () => {
     expect(screen.getByRole('button', { name: 'Session' })).toHaveAccessibleDescription(HINT)
   })
 
-  it.each([['year', 'asc'], ['year', 'desc'], ['session', 'asc'], ['session', 'desc']] as const)(
-    'keeps the Session label and hover when the column is picked (%s, %s)', (col, _dir) => {
-      const { container } = render(<>{sortDescription(col, 'Position', 'Relevance', true)}</>)
-      expect(container).toHaveTextContent(/^Sorted by: Session.* → Priority → Position/)
-      expect(container).not.toHaveTextContent('Year')
-      expect(screen.getByRole('button', { name: 'Session' })).toHaveAccessibleDescription(`${HINT} Draft bills are listed with current ones.`)
-    })
+  it.each(['year', 'session'] as const)('keeps the Session label and hover when the %s column is picked, in either direction', col => {
+    const { container } = render(<>{sortDescription(col, 'Position', 'Relevance', true)}</>)
+    expect(container).toHaveTextContent(/^Sorted by: Session.* → Priority → Position/)
+    expect(container).not.toHaveTextContent('Year')
+    expect(screen.getByRole('button', { name: 'Session' })).toHaveAccessibleDescription(`${HINT} Draft bills are listed with current ones.`)
+  })
 })
