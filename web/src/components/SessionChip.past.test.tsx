@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import type React from 'react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SessionChip, PAST_SESSION_HINT } from './SessionChip'
 
@@ -26,15 +27,19 @@ describe('SessionChip, past', () => {
     const user = userEvent.setup()
     render(<SessionChip session="2024" past />)
     await user.hover(chipOf('2024'))
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(PAST_SESSION_HINT)
+    expect(await screen.findByText(PAST_SESSION_HINT)).toBeInTheDocument()
   })
 
-  it('opens the explanation on click when the chip has no action of its own', async () => {
+  it('adds no control of its own inside a row link, so a click still opens the row', async () => {
     const user = userEvent.setup()
-    render(<SessionChip session="2024" past />)
-    const button = screen.getByRole('button', { name: /2024/ })
-    await user.click(button)
-    expect(screen.getByRole('tooltip')).toHaveTextContent(PAST_SESSION_HINT)
+    const onRowClick = vi.fn((e: React.MouseEvent) => e.preventDefault())
+    render(<a href="/bills/b1" onClick={onRowClick}><SessionChip session="2024" past /></a>)
+    const link = screen.getByRole('link')
+    expect(within(link).queryByRole('button')).toBeNull()
+    await user.click(chipOf('2024'))
+    expect(onRowClick).toHaveBeenCalledTimes(1)
+    await user.hover(chipOf('2024'))
+    expect(await screen.findByText(PAST_SESSION_HINT)).toBeInTheDocument()
   })
 
   it('keeps its own click when it filters, and carries the explanation as its description', async () => {

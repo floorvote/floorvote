@@ -44,8 +44,10 @@ export function SessionChip({ session, onClick, isActive, past = false }: Sessio
   )
 
   if (!onClick) {
-    // Nothing to click: a past chip is a toggletip, so tapping or clicking it opens the explanation.
-    return past ? <HoverTooltip toggletip text={PAST_SESSION_HINT}>{chip}</HoverTooltip> : chip
+    // No click of its own. The chip sits inside a row link (the split pane) or a clickable card (the feed), so it
+    // adds no button there: the explanation previews on hover, and a click still opens the row. "Past" is in the
+    // link's own text, so a screen reader hears it with the row.
+    return past ? <HoverTooltip text={PAST_SESSION_HINT}>{chip}</HoverTooltip> : chip
   }
 
   const button = (
