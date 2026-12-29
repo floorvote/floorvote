@@ -2799,3 +2799,153 @@ describe('BillList session divider', { timeout: 20000 }, () => {
     expect(dividers()).toHaveLength(0)
   })
 })
+
+// The Session menu on the page (#1332): one control for Current, Past, the years sessions met in, and named sessions.
+describe('BillList Session menu', { timeout: 20000 }, () => {
+  const WAIT = { timeout: 4000 }
+  const SESSION_FACETS = {
+    ...FACETS,
+    state: { CA: 2, NY: 1 },
+    billStates: ['CA', 'NY'],
+    sessionStatus: { current: 2, past: 1 },
+    year: { '2026': 2, '2025': 1 },
+    sessionName: { 'CA:2025-2026 Regular Session': 2, 'NY:2023-2024 Regular Session': 1 },
+    sessionInfo: {
+      'CA:2025-2026 Regular Session': { state: 'CA', name: '2025-2026 Regular Session', current: true },
+      'NY:2023-2024 Regular Session': { state: 'NY', name: '2023-2024 Regular Session', current: false },
+    },
+  }
+  let n = 0
+  const at = (search: string) => function SessionWrapper({ children }: { children: ReactNode }) {
+    return (
+      <main>
+        <MemoryRouter initialEntries={[`/bills?lastAction=sm${++n}${search}`]}>
+          <ConfigContext value={{ config: configState.value as never, multiState: true, loading: false }}>
+            <AuthProvider>
+              <SidebarRefreshProvider>{children}</SidebarRefreshProvider>
+              <LocationProbe />
+            </AuthProvider>
+          </ConfigContext>
+        </MemoryRouter>
+      </main>
+    )
+  }
+  const loc = () => new URLSearchParams((screen.getByTestId('loc').textContent ?? '').split('?')[1] ?? '')
+  const openMenu = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: /^Session/ }, WAIT))
+    return screen.getByRole('group', { name: 'Session' })
+  }
+  const useFacets = (full: Record<string, unknown>) => {
+    facetsState.respond = (path) => {
+      const qs = new URLSearchParams(path.split('?')[1])
+      const state = qs.getAll('state')
+      return { ...(full as object), ...(state.length === 1 ? {} : {}) }
+    }
+  }
+
+  it('lists Current sessions, Past sessions, the Met in years, then each jurisdiction, with no search box', async () => {
+    useFacets(SESSION_FACETS)
+    render(<BillList />, { wrapper: at('') })
+    const menu = await openMenu()
+    const text = menu.textContent ?? ''
+    const order = ['Current sessions', 'Past sessions', 'Met in', '2026', '2025', 'CA', '2025-2026 Regular Session', 'NY', '2023-2024 Regular Session']
+    const idx = order.map(s => text.indexOf(s))
+    expect(idx.every(i => i >= 0)).toBe(true)
+    expect(idx).toEqual([...idx].sort((a, b) => a - b))
+    expect(within(menu).getByText('2023-2024 Regular Session').closest('label')!.querySelector('[data-past-pill]')).not.toBeNull()
+    expect(within(menu).queryByRole('textbox')).toBeNull()
+    expect(screen.queryByText('Session year')).toBeNull()
+  })
+
+  it('opening the menu asks for no further counts', async () => {
+    useFacets(SESSION_FACETS)
+    render(<BillList />, { wrapper: at('') })
+    await screen.findByRole('button', { name: /^Session/ }, WAIT)
+    await waitFor(() => expect(apiCalls.some(c => c.startsWith('/bills/facets'))).toBe(true))
+    const before = apiCalls.filter(c => c.startsWith('/bills/facets')).length
+    await openMenu()
+    expect(apiCalls.filter(c => c.startsWith('/bills/facets')).length).toBe(before)
+  })
+
+  it('checking Current and a past named session writes both to the URL and shows both in one capsule joined by or', async () => {
+    useFacets(SESSION_FACETS)
+    render(<BillList />, { wrapper: at('') })
+    const menu = await openMenu()
+    fireEvent.click(within(menu).getByRole('checkbox', { name: /Current sessions/ }))
+    fireEvent.click(within(menu).getByRole('checkbox', { name: /2023-2024 Regular Session/ }))
+    await waitFor(() => {
+      expect(loc().getAll('sessionStatus')).toEqual(['current'])
+      expect(loc().getAll('sessionName')).toEqual(['NY:2023-2024 Regular Session'])
+    })
+    const capsule = await screen.findByTestId('capsule-year')
+    expect(within(capsule).getByText('Session')).toBeInTheDocument()
+    expect(within(capsule).getByText('Current')).toBeInTheDocument()
+    expect(within(capsule).getByText('NY: 2023-2024 Regular Session')).toBeInTheDocument()
+    expect(within(capsule).getAllByText('or')).toHaveLength(1)
+    // The list and counts are asked with the same picks.
+    await waitFor(() => expect(apiCalls.some(c => c.startsWith('/bills?') && c.includes('sessionStatus=current') && c.includes('sessionName='))).toBe(true))
+    expect(apiCalls.some(c => c.startsWith('/bills/facets') && c.includes('sessionStatus=current'))).toBe(true)
+  })
+
+  it('opens an old year=2026 link with Met in 2026 checked and shown in the bar', async () => {
+    useFacets(SESSION_FACETS)
+    render(<BillList />, { wrapper: at('&year=2026') })
+    const capsule = await screen.findByTestId('capsule-year', undefined, WAIT)
+    expect(within(capsule).getByText('Met in 2026')).toBeInTheDocument()
+    const menu = await openMenu()
+    expect(within(menu).getByRole('checkbox', { name: /2026/ })).toBeChecked()
+    expect(screen.getByRole('button', { name: 'Session: Met in 2026' })).toBeInTheDocument()
+  })
+
+  it('goes flat with one State picked: no headings and no years', async () => {
+    useFacets(SESSION_FACETS)
+    render(<BillList />, { wrapper: at('&state=CA') })
+    const menu = await openMenu()
+    expect(within(menu).queryByText('Met in')).toBeNull()
+    expect(within(menu).queryByText('NY')).toBeNull()
+    expect(within(menu).getByText('Current sessions')).toBeInTheDocument()
+  })
+
+  it('goes flat on a one-jurisdiction instance', async () => {
+    useFacets({ ...SESSION_FACETS, state: { CA: 3 }, billStates: ['CA'], sessionName: { 'CA:2025-2026 Regular Session': 2 }, sessionInfo: { 'CA:2025-2026 Regular Session': SESSION_FACETS.sessionInfo['CA:2025-2026 Regular Session'] } })
+    render(<BillList />, { wrapper: at('') })
+    const menu = await openMenu()
+    expect(within(menu).queryByText('Met in')).toBeNull()
+    expect(within(menu).queryByText('CA')).toBeNull()
+    expect(within(menu).getByText('2025-2026 Regular Session')).toBeInTheDocument()
+  })
+
+  it('the phone sheet offers the same rows and writes the same URL', async () => {
+    useFacets(SESSION_FACETS)
+    render(<BillList />, { wrapper: at('') })
+    fireEvent.click(await screen.findByRole('button', { name: /^filters/i }, WAIT))
+    const sheet = await screen.findByRole('heading', { name: 'Filter Bills' })
+    fireEvent.click(within(sheet.closest('[role="dialog"]') as HTMLElement ?? document.body).getByRole('button', { name: /^Session/ }))
+    const list = await screen.findByRole('group', { name: 'Session' })
+    fireEvent.click(within(list).getByRole('checkbox', { name: /Current sessions/ }))
+    fireEvent.click(within(list).getByRole('checkbox', { name: /2023-2024 Regular Session/ }))
+    await waitFor(() => {
+      expect(loc().getAll('sessionStatus')).toEqual(['current'])
+      expect(loc().getAll('sessionName')).toEqual(['NY:2023-2024 Regular Session'])
+    })
+  })
+
+  it('shows the Loading row, not stale zero counts, until the first counts arrive', async () => {
+    let release: (v: unknown) => void = () => {}
+    const gate = new Promise(res => { release = res })
+    facetsState.respond = (() => gate.then(() => SESSION_FACETS)) as never
+    render(<BillList />, { wrapper: at('') })
+    const menu = await openMenu()
+    expect(within(menu).getByText('Loading…')).toBeInTheDocument()
+    release(null)
+    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Session' })).getByText('Current sessions')).toBeInTheDocument(), WAIT)
+  })
+
+  it('says the counts could not load when the facets request fails', async () => {
+    facetsState.respond = (() => { throw new Error('boom') }) as never
+    render(<BillList />, { wrapper: at('') })
+    const menu = await openMenu()
+    await waitFor(() => expect(within(screen.getByRole('group', { name: 'Session' })).getByText('Couldn’t load sessions.')).toBeInTheDocument(), WAIT)
+    expect(within(menu).queryAllByRole('checkbox')).toEqual([])
+  })
+})
