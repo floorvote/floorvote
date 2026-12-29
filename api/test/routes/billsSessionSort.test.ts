@@ -1,12 +1,13 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { env } from 'cloudflare:test'
 import { inArray } from 'drizzle-orm'
-import { clearDb, appFetch, stubFetch, seedUser, seedSession, seedBill } from '../helpers'
+import { clearDb, appFetch, stubFetch, seedUser, seedSession, seedBill, seedSessionCopy } from '../helpers'
 import { getDb } from '../../src/db/client'
-import { bills, legislativeSessions } from '../../src/db/schema'
+import { bills } from '../../src/db/schema'
 
 // The default order's first tier (#1207): current sessions first, tied across
-// states, then every other session by its position in its state's order, from
+// states, then every other session by its past rank (end year, most recent first,
+// across states, then the state's own order, #1329), from
 // the instance's copy of central's session order (legislative_sessions). With
 // no copy the list sorts as it did, by the session's year_end capped at this year.
 //
@@ -14,15 +15,6 @@ import { bills, legislativeSessions } from '../../src/db/schema'
 // two-year 2026-2027 session running now. Nothing here reads the clock, since the
 // copy says which sessions are current.
 
-type S = { id: string; name?: string; start: number; end?: number; special?: boolean; sequence?: number; sineDie?: boolean; current: boolean }
-
-/** A state's sessions in its order, as central sends them: the array index is the position. */
-async function copyOf(state: string, sessions: S[]) {
-  await getDb(env.DB).insert(legislativeSessions).values(sessions.map((s, position) => ({
-    state, sessionId: s.id, name: s.name ?? `${s.start} Session`, yearStart: s.start, yearEnd: s.end ?? s.start,
-    special: s.special ?? false, sequence: s.sequence ?? 0, sineDie: s.sineDie ?? false, current: s.current, position,
-  })))
-}
 
 let cookie: string
 beforeEach(async () => {
@@ -53,7 +45,7 @@ const NJ = [{ id: 'nj2627', start: 2026, end: 2027, current: true }]
 
 describe('the default order with a copy of central\'s session order', () => {
   it('keeps a current untracked bill ahead of a scored prior session across pages', async () => {
-    await copyOf('RI', RI)
+    await seedSessionCopy('RI', RI)
     await bill({ n: 'OLD', sid: 'ri26', start: 2026, priority: 'high', relevance: 10 })
     await seedBill({ billNumber: 'NEW', state: 'RI', sessionId: 'ri27', matchType: null })
     expect(await list('?pageSize=1')).toEqual(['NEW'])
@@ -61,7 +53,7 @@ describe('the default order with a copy of central\'s session order', () => {
   })
 
   it('lists every bill of the pre-filed next session before any bill of the ended one, whatever the priorities', async () => {
-    await copyOf('RI', RI)
+    await seedSessionCopy('RI', RI)
     await bill({ n: 'OLD-HIGH-1', sid: 'ri26', start: 2026, priority: 'high' })
     await bill({ n: 'OLD-HIGH-2', sid: 'ri26', start: 2026, priority: 'high' })
     await bill({ n: 'NEW-LOW', sid: 'ri27', start: 2027, priority: 'low' })
@@ -73,8 +65,8 @@ describe('the default order with a copy of central\'s session order', () => {
   })
 
   it('ties a two-year session running now in another state with the pre-filed session, and puts both above the ended one', async () => {
-    await copyOf('RI', RI)
-    await copyOf('NJ', NJ)
+    await seedSessionCopy('RI', RI)
+    await seedSessionCopy('NJ', NJ)
     await bill({ n: 'RI-ENDED-HIGH', sid: 'ri26', start: 2026, priority: 'high' })
     await bill({ n: 'RI-NEXT-LOW', sid: 'ri27', start: 2027, priority: 'low' })
     await bill({ n: 'RI-NEXT-HIGH', sid: 'ri27', start: 2027, priority: 'high' })
@@ -84,23 +76,23 @@ describe('the default order with a copy of central\'s session order', () => {
   })
 
   it('keeps a session with no later session in its state current, however long ago it adjourned', async () => {
-    await copyOf('VT', [{ id: 'vt22', start: 2022, sineDie: true, current: true }])
-    await copyOf('NJ', NJ)
+    await seedSessionCopy('VT', [{ id: 'vt22', start: 2022, sineDie: true, current: true }])
+    await seedSessionCopy('NJ', NJ)
     await bill({ n: 'VT-OLD-HIGH', state: 'VT', sid: 'vt22', start: 2022, priority: 'high' })
     await bill({ n: 'NJ-LOW', state: 'NJ', sid: 'nj2627', start: 2026, end: 2027, priority: 'low' })
     expect(await list()).toEqual(['VT-OLD-HIGH', 'NJ-LOW'])
   })
 
   it('makes the previous session not current when central lists a next session that has no bills here', async () => {
-    await copyOf('RI', RI) // ri27 is listed and current, and no bill is in it
-    await copyOf('NJ', NJ)
+    await seedSessionCopy('RI', RI) // ri27 is listed and current, and no bill is in it
+    await seedSessionCopy('NJ', NJ)
     await bill({ n: 'RI-ENDED-HIGH', sid: 'ri26', start: 2026, priority: 'high' })
     await bill({ n: 'NJ-LOW', state: 'NJ', sid: 'nj2627', start: 2026, end: 2027, priority: 'low' })
     expect(await list()).toEqual(['NJ-LOW', 'RI-ENDED-HIGH'])
   })
 
   it('sorts an adjourned special below a special still meeting from the same year, and below the regular session it met after', async () => {
-    await copyOf('RI', [
+    await seedSessionCopy('RI', [
       { id: 'ri26s2', start: 2026, special: true, sequence: 2, current: true },
       { id: 'ri26s1', start: 2026, special: true, sequence: 1, sineDie: true, current: false },
       { id: 'ri26', start: 2026, current: true },
@@ -113,7 +105,7 @@ describe('the default order with a copy of central\'s session order', () => {
   })
 
   it('sorts two non-current specials from one year by sequence, highest first', async () => {
-    await copyOf('RI', [
+    await seedSessionCopy('RI', [
       { id: 'ri27', start: 2027, current: true },
       { id: 'ri26s3', start: 2026, special: true, sequence: 3, sineDie: true, current: false },
       { id: 'ri26s1', start: 2026, special: true, sequence: 1, sineDie: true, current: false },
@@ -126,7 +118,7 @@ describe('the default order with a copy of central\'s session order', () => {
   })
 
   it('sorts two non-current sessions in their state\'s order, most recent first, whatever their priorities', async () => {
-    await copyOf('RI', [
+    await seedSessionCopy('RI', [
       { id: 'ri27', start: 2027, current: true },
       { id: 'ri26', start: 2026, current: false },
       { id: 'ri25', start: 2025, current: false },
@@ -138,8 +130,8 @@ describe('the default order with a copy of central\'s session order', () => {
   })
 
   it('sorts drafts as current: they tie with current sessions and sit above an ended session', async () => {
-    await copyOf('RI', RI)
-    await copyOf('NJ', NJ)
+    await seedSessionCopy('RI', RI)
+    await seedSessionCopy('NJ', NJ)
     await bill({ n: 'ENDED-HIGH', sid: 'ri26', start: 2026, priority: 'high' })
     await bill({ n: 'NJ-MED', state: 'NJ', sid: 'nj2627', start: 2026, end: 2027, priority: 'medium' })
     // A draft has no session, and its year is the one it was filed into.
@@ -149,7 +141,7 @@ describe('the default order with a copy of central\'s session order', () => {
   })
 
   it('keeps a bill whose session the copy does not list on the year rule, below current sessions and above an ended one', async () => {
-    await copyOf('RI', RI)
+    await seedSessionCopy('RI', RI)
     await bill({ n: 'ENDED-HIGH', sid: 'ri26', start: 2026, priority: 'high' })
     await bill({ n: 'CURRENT', sid: 'ri27', start: 2027 })
     // Central has not listed this session (a state the copy lacks): a year_end far in the future still reads as active.
@@ -161,8 +153,8 @@ describe('the default order with a copy of central\'s session order', () => {
 
   it('matches a bill to a session by state as well as session id', async () => {
     // Two states whose providers happen to use one session id.
-    await copyOf('RI', [{ id: '100', start: 2026, current: false }, { id: '200', start: 2027, current: true }])
-    await copyOf('NJ', [{ id: '100', start: 2026, current: true }])
+    await seedSessionCopy('RI', [{ id: '100', start: 2026, current: false }, { id: '200', start: 2027, current: true }])
+    await seedSessionCopy('NJ', [{ id: '100', start: 2026, current: true }])
     await bill({ n: 'RI-ENDED-HIGH', sid: '100', start: 2026, priority: 'high' })
     await bill({ n: 'NJ-CURRENT-LOW', state: 'NJ', sid: '100', start: 2026, priority: 'low' })
     expect(await list()).toEqual(['NJ-CURRENT-LOW', 'RI-ENDED-HIGH'])
@@ -189,7 +181,7 @@ describe('the default order with no copy yet', () => {
 
 describe('explicit year sorts with a copy', () => {
   const seed = async () => {
-    await copyOf('RI', RI)
+    await seedSessionCopy('RI', RI)
     await bill({ n: 'OLD-A', sid: 'ri26', start: 2026, priority: 'high' })
     await bill({ n: 'NEW-A', sid: 'ri27', start: 2027, priority: 'low' })
     await bill({ n: 'OLD-B', sid: 'ri26', start: 2026, priority: 'low' })
@@ -209,8 +201,8 @@ describe('explicit year sorts with a copy', () => {
 
 describe('a grouped bill\'s year key', () => {
   it('follows the group\'s best bill: a group with a bill in a current session sorts as current', async () => {
-    await copyOf('RI', RI)
-    await copyOf('NJ', NJ)
+    await seedSessionCopy('RI', RI)
+    await seedSessionCopy('NJ', NJ)
     const ended = await bill({ n: 'GRP-ENDED', sid: 'ri26', start: 2026 })
     const current = await bill({ n: 'GRP-CURRENT', state: 'NJ', sid: 'nj2627', start: 2026, end: 2027 })
     await getDb(env.DB).update(bills).set({ groupKey: [ended, current].sort()[0] }).where(inArray(bills.id, [ended, current]))
@@ -224,7 +216,7 @@ describe('a grouped bill\'s year key', () => {
   })
 
   it('sorts a group of ended bills in its state\'s order', async () => {
-    await copyOf('RI', [{ id: 'ri27', start: 2027, current: true }, { id: 'ri26', start: 2026, current: false }, { id: 'ri25', start: 2025, current: false }])
+    await seedSessionCopy('RI', [{ id: 'ri27', start: 2027, current: true }, { id: 'ri26', start: 2026, current: false }, { id: 'ri25', start: 2025, current: false }])
     const a = await bill({ n: 'G-26', sid: 'ri26', start: 2026 })
     const b = await bill({ n: 'G-25', sid: 'ri25', start: 2025 })
     await getDb(env.DB).update(bills).set({ groupKey: [a, b].sort()[0] }).where(inArray(bills.id, [a, b]))

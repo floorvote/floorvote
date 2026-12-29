@@ -30,10 +30,10 @@ export type ListSummary = {
 }
 
 // The Bills page's column headers (index.tsx), by sort column. 'session' is the
-// Year column's other sort, as sortDescription treats it. The default order has
+// Session column's other sort, as sortDescription treats it. The default order has
 // no header of its own.
 const SORT_NAMES: Record<Exclude<SortColumn, 'default'>, string> = {
-  bill: 'Bill', status: 'Status', year: 'Year', session: 'Year', lastAction: 'Last action',
+  bill: 'Bill', status: 'Status', year: 'Session', session: 'Session', lastAction: 'Last action',
   relevance: 'Relevance', position: 'Position', priority: 'Priority',
 }
 export const DEFAULT_SORT_NAME = 'default order'

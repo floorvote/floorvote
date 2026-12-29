@@ -14,7 +14,7 @@ import { SessionChip } from '../../components/SessionChip'
 import { LastActionChip } from '../../components/LastActionChip'
 import { CompactPositionSelect } from '../../components/CompactPositionSelect'
 import { CompactPrioritySelect } from '../../components/CompactPrioritySelect'
-import { endedSessionLabel } from '../../lib/endedSession'
+import { endedSessionLabel, isPastBill } from '../../lib/endedSession'
 import { DismissAnnouncement } from '../../components/DismissAnnouncement'
 import { isUntriagedNewMatch } from '../../lib/newMatch'
 import { NewMatchChip } from '../../components/NewMatchChip'
@@ -364,6 +364,7 @@ export const BillRow = memo(function BillRow({
                   session={chip}
                   onClick={onYearClick ? () => onYearClick(bill.yearStart!) : undefined}
                   isActive={bill.yearStart != null && filter.year.includes(bill.yearStart)}
+                  past={isPastBill(bill)}
                 />
               )
             })()}

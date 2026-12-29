@@ -31,8 +31,12 @@ function newestRegular(rows: Row[]): Row | undefined {
  * Every session of each state, in the state's order: newest year_start first,
  * then highest sequence first, so a special that starts in a two-year regular
  * session's first year sorts above it, since it met later. A session is
- * current when it is the state's newest regular session, or a special that
- * has not adjourned (sine_die 0). The same for every provider.
+ * current when it sits at or after the state's newest regular session in that
+ * order: the regular session itself and any special from its cycle, adjourned
+ * or not. Adjournment is not part of the rule, so it is the same for every
+ * provider. A state whose provider lists no regular session anchors on its
+ * newest session instead, so that session stays current until a newer one is
+ * listed.
  *
  * A state with no sessions is left out. `*` in `states` (a tenant's coverage of
  * every state) means every state central holds sessions for.
@@ -51,8 +55,12 @@ export async function orderedSessions(db: Db, states: readonly string[]): Promis
 
   const out: Record<string, OrderedSession[]> = {}
   for (const [state, stateRows] of byState) {
+    // A state whose provider lists no regular session anchors on its newest session in the order.
     const regular = newestRegular(stateRows)
-    const isCurrent = (r: Row) => r === regular || (r.special === 1 && r.sineDie === 0)
+      ?? [...stateRows].sort((a, b) => b.yearStart - a.yearStart || b.sequence - a.sequence || a.sineDie - b.sineDie || b.sessionId - a.sessionId)[0]
+    // At or after the current regular session in the state's order; a tied row is another provider's copy of a session, current only if it is the regular one.
+    const isCurrent = (r: Row) => r === regular || (regular !== undefined
+      && (r.yearStart > regular.yearStart || (r.yearStart === regular.yearStart && r.sequence > regular.sequence)))
     out[state] = stateRows
       .map(r => ({ r, current: isCurrent(r) }))
       // Rows tied on year and sequence are two providers' copies of one session: the current one first.

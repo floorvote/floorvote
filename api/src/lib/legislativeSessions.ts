@@ -9,9 +9,10 @@ import type { BillsTable } from './teamFields'
  * The instance's copy of central's session order (#1207).
  *
  * Central defines, for each state, the order of its sessions (newest start year,
- * then highest sequence) and which are current: the newest regular session, and
- * any special that has not adjourned (central/src/lib/sessionOrder.ts). It sends
- * both through `GET /tenants/:tenantId/sessions`. The hourly job keeps a copy in
+ * then highest sequence) and which are current: those at or after the state's
+ * current regular session in that order, adjourned or not
+ * (central/src/lib/sessionOrder.ts). It sends both through
+ * `GET /tenants/:tenantId/sessions`. The hourly job keeps a copy in
  * `legislative_sessions`, so a bill list that holds more than one session can sort
  * the next session's bills above an ended session's, and the priority warning
  * (#1209) can tell a session that is over, with no call to central when a page
@@ -57,8 +58,34 @@ function parseSessions(body: unknown): Record<string, CentralSession[]> {
   return out
 }
 
-// A row binds ten parameters and D1 allows 100 in one statement.
+// A row binds eleven parameters and D1 allows 100 in one statement.
 const INSERT_CHUNK = 9
+
+/** One band of the past order holds this many places: a state's sessions that ended in the same year. */
+const BAND = 100
+
+/**
+ * Each past session's rank in the order of past sessions across states (#1329), and null for a current one.
+ * Sessions order by end year, most recent first: each distinct end year is a band. Inside a band a state's
+ * sessions keep the state's own order (a special sits above the regular session it followed), and sessions
+ * of different states at the same place tie, as current sessions do. Lower is more recent. The sort reads it
+ * as one lookup per bill; migration 0138 backfills stored rows with the same rule.
+ */
+export function withPastRanks<T extends { state: string; yearEnd: number; position: number; current: boolean }>(rows: T[]): (T & { pastRank: number | null })[] {
+  const past = rows.filter(r => !r.current)
+  const years = [...new Set(past.map(r => r.yearEnd))].sort((x, y) => y - x)
+  const place = new Map<T, number>()
+  const groups = new Map<string, T[]>()
+  for (const r of past) {
+    const k = `${r.state}\u0000${r.yearEnd}`
+    groups.set(k, [...(groups.get(k) ?? []), r])
+  }
+  for (const g of groups.values()) g.sort((x, y) => x.position - y.position).forEach((r, i) => place.set(r, i))
+  return rows.map(r => ({
+    ...r,
+    pastRank: r.current ? null : years.indexOf(r.yearEnd) * BAND + Math.min(place.get(r)!, BAND - 1),
+  }))
+}
 
 /**
  * Replace the copy with central's answer for this instance's states. Throws, and
@@ -73,11 +100,12 @@ export async function syncLegislativeSessions(env: Env, db: AppDb): Promise<{ st
     state, sessionId: String(s.sessionId), name: s.name, yearStart: s.yearStart, yearEnd: s.yearEnd,
     special: s.special, sequence: s.sequence, sineDie: s.sineDie, current: s.current, position,
   })))
+  const ranked = withPastRanks(rows)
   // Every instance covers a state with sessions, so an answer with none is central failing to read them, not
   // an instance that covers nothing: keep the last copy, as for an error.
   if (rows.length === 0) throw new Error('central sessions: the answer has no sessions')
   const inserts = []
-  for (let i = 0; i < rows.length; i += INSERT_CHUNK) inserts.push(db.insert(legislativeSessions).values(rows.slice(i, i + INSERT_CHUNK)))
+  for (let i = 0; i < rows.length; i += INSERT_CHUNK) inserts.push(db.insert(legislativeSessions).values(ranked.slice(i, i + INSERT_CHUNK)))
   await db.batch([db.delete(legislativeSessions), ...inserts] as [ReturnType<typeof db.delete>, ...typeof inserts])
   return { states: Object.values(byState).filter(l => l.length > 0).length, sessions: rows.length }
 }
@@ -121,13 +149,14 @@ export function sessionCurrentFlag(v: number | null | undefined): boolean | null
 
 /** Sorts above every session's position, so current sessions tie at the top. */
 export const CURRENT_TIER = 1_000_000
-/** A session that is over starts here, less its position in its state's order. */
+/** A session that is over starts here, less its past rank (its position in its state's order when the copy has no rank). */
 const ENDED_TIER = 100_000
 
 /**
  * The default order's first tier for bill table `b`, larger first: current
  * sessions at the top, tied across states, then every other session by its
- * position in its state's order (most recent first). Drafts sort as current.
+ * past rank (end year, most recent first, across states, then each state's order).
+ * Drafts sort as current.
  *
  * A bill whose session the copy does not list falls back on its `year_end`: a
  * session that ends this year or later counts as current, an earlier one sorts
@@ -137,7 +166,7 @@ const ENDED_TIER = 100_000
 export function sessionYearTier(b: BillsTable, withoutCopy: SQL, currentYear: SQL): SQL {
   return sql`CASE WHEN NOT EXISTS (SELECT 1 FROM legislative_sessions) THEN ${withoutCopy} ELSE COALESCE(
     CASE WHEN ${b.isDraft} THEN ${sql.raw(String(CURRENT_TIER))} END,
-    (SELECT CASE WHEN ls.current = 1 THEN ${sql.raw(String(CURRENT_TIER))} ELSE ${sql.raw(String(ENDED_TIER))} - ls.position END
+    (SELECT CASE WHEN ls.current = 1 THEN ${sql.raw(String(CURRENT_TIER))} ELSE ${sql.raw(String(ENDED_TIER))} - COALESCE(ls.past_rank, ls.position) END
        FROM legislative_sessions ls WHERE ls.state = ${b.state} AND ls.session_id = ${b.sessionId}),
     CASE WHEN COALESCE(${b.yearEnd}, 0) >= ${currentYear} THEN ${sql.raw(String(CURRENT_TIER))} ELSE COALESCE(${b.yearEnd}, 0) END
   ) END`

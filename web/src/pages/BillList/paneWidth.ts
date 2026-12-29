@@ -48,7 +48,7 @@ const RELEVANCE_STEP = widthNeeded([...FIRST_STEP, 'lastAction', 'relevance'])
 
 /**
  * The pane's columns, in the order they appear as it widens, and their headers
- * (the Bills page's words). Each step wider shows something new: Status and Year
+ * (the Bills page's words). Each step wider shows something new: Status and Session
  * together at the first breakpoint (so it is more than the status moving left),
  * then Last action, then Relevance. Priority and position stay out: they are
  * controls, and the pane only reads. The status chip is capped to that track's
@@ -56,7 +56,7 @@ const RELEVANCE_STEP = widthNeeded([...FIRST_STEP, 'lastAction', 'relevance'])
  */
 export const PANE_COLUMNS: PaneColumn[] = [
   { key: 'status', label: 'Status', at: YEAR_STEP },
-  { key: 'year', label: 'Year', at: YEAR_STEP },
+  { key: 'year', label: 'Session', at: YEAR_STEP },
   { key: 'lastAction', label: 'Last action', at: LAST_ACTION_STEP },
   { key: 'relevance', label: 'Relevance', at: RELEVANCE_STEP },
 ]

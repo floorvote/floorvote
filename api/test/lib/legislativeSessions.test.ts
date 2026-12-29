@@ -43,6 +43,39 @@ const sync = () => syncLegislativeSessions(env as never, db())
 const rows = () => db().select().from(legislativeSessions).orderBy(asc(legislativeSessions.state), asc(legislativeSessions.position)).all()
 
 describe('the refresh', () => {
+  it('writes past ranks: null for a current session, then end years most recent first across states, then each state\'s own order', async () => {
+    answer.body = { states: {
+      AA: [
+        session({ id: 1, name: 'AA 2026', yearStart: 2026, yearEnd: 2026, current: true }),
+        session({ id: 2, name: 'AA 2025 Special', yearStart: 2025, yearEnd: 2025, special: true, sequence: 1, current: false }),
+        session({ id: 3, name: 'AA 2025', yearStart: 2025, yearEnd: 2025, current: false }),
+        session({ id: 4, name: 'AA 2024', yearStart: 2024, yearEnd: 2024, current: false }),
+      ],
+      BB: [
+        session({ id: 5, name: 'BB 2025-26', yearStart: 2025, yearEnd: 2026, current: true }),
+        session({ id: 6, name: 'BB 2023-24', yearStart: 2023, yearEnd: 2024, current: false }),
+      ],
+      CC: [session({ id: 7, name: 'CC 2025', yearStart: 2025, yearEnd: 2025, current: false })],
+    } }
+    await sync()
+    const ranks = Object.fromEntries((await rows()).map(r => [r.name, r.pastRank]))
+    expect(ranks).toEqual({
+      'AA 2026': null, 'BB 2025-26': null,
+      // End year 2025 is the first band: the special sits above the regular session, and the other state's session ties with the first.
+      'AA 2025 Special': 0, 'AA 2025': 1, 'CC 2025': 0,
+      // End year 2024 is the next band, whichever session count its state is at.
+      'AA 2024': 100, 'BB 2023-24': 100,
+    })
+  })
+
+  it('rewrites the ranks on every refresh, as sessions arrive', async () => {
+    await sync()
+    expect((await rows()).find(r => r.sessionId === '701')?.pastRank).toBe(0)
+    answer.body = { states: { RI: [RI_NEXT, session({ id: 703, name: '2028 Regular Session', yearStart: 2028, yearEnd: 2028, current: true }), RI_ENDED] } }
+    await sync()
+    expect((await rows()).find(r => r.sessionId === '701')?.pastRank).toBe(0)
+  })
+
   it('copies each state\'s sessions with their position in the state\'s order, ids as text', async () => {
     expect(await sync()).toEqual({ states: 2, sessions: 3 })
     expect(await rows()).toMatchObject([

@@ -21,6 +21,7 @@ import { TABLE_BORDER, TABLE_HEADER_ROW } from '../../styles/tableChrome'
 import { billUrl } from '../../lib/sessionSlug'
 import { orgPositionLabel, DEFAULT_ORG_NOUN } from '../../lib/orgNoun'
 import { BillRow } from './BillRow'
+import { sessionDivider } from './sessionDivider'
 import { FilterDropdown, SortHeader, sortDescription, SubjectFilterDropdown } from './FilterPanel'
 import { COMMITTEE_FILTER_HINT, CommitteeFilterDropdown } from './CommitteeFilter'
 import { overloadDelayMs, useOverloadRetry } from './overloadRetry'
@@ -57,6 +58,24 @@ export const knownStatuses: Set<string> = new Set()
 /** Each status label seen in a facets reply, with the stage and rank it came with, so a status with no bills now still sits under its stage. */
 export const knownStatusGroups: Map<string, { stage: string | null; rank: number }> = new Map()
 export const knownTagsCache: Set<string> = new Set()
+
+/** The divider row heading the block of bills below it, current or past (#1331). It scrolls with the rows. */
+function SessionDividerRow({ label }: { label: string }) {
+  return (
+    <div
+      data-session-divider=""
+      role="separator"
+      aria-label={label}
+      style={{
+        padding: '6px 16px', background: color.surfaceSubtle, color: color.textSecondary,
+        borderTop: `1px solid ${color.borderDefault}`, borderBottom: `1px solid ${color.borderDefault}`,
+        fontSize: fontSize.sm, fontWeight: fontWeight.semibold, textTransform: 'uppercase', letterSpacing: '0.04em',
+      }}
+    >
+      {label}
+    </div>
+  )
+}
 
 /**
  * The Subject filter's hover text. The caveat about legislatures that assign
@@ -849,6 +868,8 @@ export function BillList() {
   // Server handles sorting; use allBills directly as the display list
   const sorted = allBills
   sortedRef.current = sorted
+  // Where current sessions end and past ones begin, when session leads the order (#1331).
+  const divider = useMemo(() => sessionDivider(sorted, sortCol, sortDir), [sorted, sortCol, sortDir])
   const sortedPaths = useMemo(
     () => sorted.map(b => billUrl({ id: b.id, state: b.state, sessionSlug: b.sessionSlug, billNumber: b.billNumber })),
     [sorted]
@@ -1438,7 +1459,7 @@ export function BillList() {
             }}
           />
         )}
-        <span className="bill-list-sort-desc">{sortDescription(sortCol, orgPositionLabel(orgNoun), 'Relevance', facetCounts.hasDrafts)}</span>
+        <span className="bill-list-sort-desc">{sortDescription(sortCol, orgPositionLabel(orgNoun), 'Relevance', facetCounts.hasDrafts, sortDir)}</span>
         <button
           onClick={handleReset}
           style={{
@@ -1473,7 +1494,7 @@ export function BillList() {
             <div className="bill-row-chips-cell" style={{ display: 'grid', gridTemplateColumns: f.isMultiState ? CHIP_GRID_MULTISTATE : CHIP_GRID, ['--bill-col-w' as string]: f.isMultiState ? '105px' : '70px', gap: CHIP_GAP, alignItems: 'center', minWidth: 0, overflow: 'hidden' } as React.CSSProperties}>
               <SortHeader col="bill" label="Bill" current={sortCol} dir={sortDir} onSort={handleSort} naturalDir="asc" />
               <span className="bill-col-status"><SortHeader col="status" label="Status" current={sortCol} dir={sortDir} onSort={handleSort} /></span>
-              <span className="bill-col-year"><SortHeader col="year" label="Year" current={sortCol} dir={sortDir} onSort={handleSort} /></span>
+              <span className="bill-col-year"><SortHeader col="year" label="Session" current={sortCol} dir={sortDir} onSort={handleSort} /></span>
               <span className="bill-col-lastaction"><SortHeader col="lastAction" label="Last action" current={sortCol} dir={sortDir} onSort={handleSort} /></span>
               <SortHeader col="relevance" label="Relevance" current={sortCol} dir={sortDir} onSort={handleSort} />
             </div>
@@ -1506,6 +1527,7 @@ export function BillList() {
                 ref={virtualizer.measureElement}
                 style={{ position: 'absolute', top: virtualRow.start, width: '100%' }}
               >
+                {divider?.index === virtualRow.index && <SessionDividerRow label={divider.label} />}
                 <BillRow
                   bill={sorted[virtualRow.index]}
                   index={virtualRow.index}

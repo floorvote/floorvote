@@ -535,12 +535,12 @@ describe('columns at width thresholds', () => {
     expect(widthOf()).toBe(`${w}px`)
   })
 
-  it('labels them Status, Year, Last action, Relevance', async () => {
+  it('labels them Status, Session, Last action, Relevance', async () => {
     localStorage.setItem(STORAGE_KEY, '660')
     renderPane()
     const pane = await ready()
     const texts = Array.from(pane.querySelectorAll('[data-pane-col-header]')).map(e => e.textContent)
-    expect(texts).toEqual(['Status', 'Year', 'Last action', 'Relevance'])
+    expect(texts).toEqual(['Status', 'Session', 'Last action', 'Relevance'])
   })
 
   it('leaves priority and position out of the pane', async () => {
@@ -1025,5 +1025,26 @@ describe('one pointer at a time (fix round 2)', () => {
     expect(widthOf()).toBe('450px') // another pointer's release did not end the drag
     drop(450)
     expect(localStorage.getItem(STORAGE_KEY)).toBe('450')
+  })
+})
+
+// #1331: the split pane marks a past bill inside its session chip, by the Bills list row's rule.
+describe('the Past mark in the Session column', () => {
+  const PAST_BILL = bill('p1', 'HB 1', { sessionCurrent: false, yearStart: 2024, yearEnd: 2025 })
+  const CURRENT = bill('p2', 'HB 2', { sessionCurrent: true })
+  const PAST_DRAFT = bill('p3', 'HB 3', { sessionCurrent: false, isDraft: true })
+  const UNKNOWN = bill('p4', 'HB 4', { sessionCurrent: null })
+  const pastIn = (row: HTMLElement) => within(cell(row, 'year')!).queryAllByText('Past')
+
+  it('marks a past bill and leaves a current bill, a draft, and an unknown session unmarked', async () => {
+    localStorage.setItem(STORAGE_KEY, '500')
+    hoisted.respond = (path) => path.startsWith('/bills?') ? page([PAST_BILL, CURRENT, PAST_DRAFT, UNKNOWN]) : {}
+    renderPane()
+    const pane = await ready()
+    expect(pastIn(rowOf(pane, /Title of HB 1/))).toHaveLength(1)
+    const yearCell = cell(rowOf(pane, /Title of HB 1/), 'year')!
+    expect(within(yearCell).getByText('2024–25').closest('[data-session-chip]')).toBe(within(yearCell).getByText('Past').closest('[data-session-chip]'))
+    expect(yearCell.querySelectorAll('[data-session-chip]')).toHaveLength(1)
+    for (const n of [2, 3, 4]) expect(pastIn(rowOf(pane, new RegExp(`Title of HB ${n}`)))).toHaveLength(0)
   })
 })

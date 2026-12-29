@@ -189,15 +189,15 @@ describe('GET /bills', () => {
     expect(numbers.indexOf('FILED_CURRENT')).toBeLessThan(numbers.indexOf('FILED_BIENNIUM'))
   })
 
-  it('explicit Year ascending orders by year_end (oldest first)', async () => {
+  it('explicit Session ascending reverses the capped year_end key with no session copy (oldest past session first)', async () => {
     const cy = new Date().getUTCFullYear()
-    await seedBill({ billNumber: 'ENDS_LATER', sessionId: '2200', yearStart: cy, yearEnd: cy + 1 })
-    await seedBill({ billNumber: 'ENDS_NOW', sessionId: '2300', yearStart: cy, yearEnd: cy })
+    await seedBill({ billNumber: 'ENDED_LATER', sessionId: '2200', yearStart: cy - 1, yearEnd: cy - 1 })
+    await seedBill({ billNumber: 'ENDED_EARLIER', sessionId: '2300', yearStart: cy - 3, yearEnd: cy - 3 })
     const res = await appFetch('http://localhost/api/bills?sort=year&dir=asc', {
       headers: { Cookie: `session=${memberToken}` },
     })
     const numbers = (await res.json() as { bills: { billNumber: string }[] }).bills.map(b => b.billNumber)
-    expect(numbers.indexOf('ENDS_NOW')).toBeLessThan(numbers.indexOf('ENDS_LATER'))
+    expect(numbers.indexOf('ENDED_EARLIER')).toBeLessThan(numbers.indexOf('ENDED_LATER'))
   })
 
   it('orders fully-tied bills deterministically by id', async () => {

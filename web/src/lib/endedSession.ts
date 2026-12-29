@@ -20,15 +20,26 @@ export function endedSessionLabel(b: SessionInfo): string | null {
   return name || 'earlier'
 }
 
-/** The text of the confirm shown before a priority is set on a bill from an ended session. */
+/** The text of the confirm shown before a priority is set on a bill from a past session (#1331). */
 export function endedSessionConfirm(label: string): string {
-  return `This bill is from the ${label} session, which has ended. Set its priority anyway?`
+  // `earlier` is the label of a bill that has neither years nor a session name: nothing to put in the parentheses.
+  return label === 'earlier'
+    ? 'This bill is from a past session. Set its priority anyway?'
+    : `This bill is from a past session (${label}). Set its priority anyway?`
 }
 
-/** The bulk bar's confirm: how many of the selected bills are from sessions that have ended. */
+/** The bulk bar's confirm: how many of the selected bills are from past sessions. */
 export function bulkEndedSessionConfirm(ended: number, total: number): string {
   const n = (x: number) => x.toLocaleString()
-  if (total === 1) return 'This bill is from a session that has ended. Set its priority anyway?'
-  if (ended === 1) return `1 of these ${n(total)} bills is from a session that has ended. Set its priority anyway?`
-  return `${n(ended)} of these ${n(total)} bills are from sessions that have ended. Set their priority anyway?`
+  if (total === 1) return 'This bill is from a past session. Set its priority anyway?'
+  if (ended === 1) return `1 of these ${n(total)} bills is from a past session. Set its priority anyway?`
+  return `${n(ended)} of these ${n(total)} bills are from past sessions. Set their priority anyway?`
+}
+
+/**
+ * Whether a bill carries the Past mark (#1331): its session is known not to be current. A current bill, a draft
+ * (which counts as current), and a bill whose currentness is unknown are never marked.
+ */
+export function isPastBill(b: { sessionCurrent?: boolean | null; isDraft?: boolean }): boolean {
+  return !b.isDraft && b.sessionCurrent === false
 }
