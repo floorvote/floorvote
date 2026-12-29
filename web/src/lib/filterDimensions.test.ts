@@ -34,7 +34,7 @@ describe('registry: which filters have their own pill', () => {
     // is a switch on the committee filter (#471), never an entry.
     const everything = BILL_FILTER_DEFS.map(d => d.name).filter(n => n !== 'match' && n !== 'stage' && n !== 'committeeScope')
     const f = withBillFilter({
-      status: ['2'], stage: ['introduced'], year: ['2026'], sessionName: ['x'], state: ['UT'], position: ['Support'], priority: ['high'],
+      status: ['2'], stage: ['introduced'], sessionStatus: ['current'], year: ['2026'], sessionName: ['x'], state: ['UT'], position: ['Support'], priority: ['high'],
       tag: ['Water'], subject: [{ state: 'UT', name: 'Elections' }], committee: ['101'], committeeScope: 'current', minRelevance: 4, search: 'storm',
       myBills: true, unvoted: true, newMatches: true, drafts: true, field: { team: ['a'] },
     })

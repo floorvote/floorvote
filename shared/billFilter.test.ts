@@ -37,7 +37,7 @@ function generate(seed: number): BillFilter {
   const cf: Record<string, string[]> = {}
   for (const key of some(slugs, 3)) cf[key] = Array.from({ length: 1 + int(3) }, () => pick([...AWKWARD, FILTER_ANY]))
   return {
-    status: multi(), stage: multi(), year: some(['2024', '2025', '2026']), sessionName: multi(), state: some(['NJ', 'TX', 'UT']),
+    status: multi(), stage: multi(), sessionStatus: some(['current', 'past'] as const, 2), year: some(['2024', '2025', '2026']), sessionName: multi(), state: some(['NJ', 'TX', 'UT']),
     position: multi([FILTER_ANY, FILTER_NONE]), priority: multi([FILTER_ANY, FILTER_NONE]), tag: multi([FILTER_ANY]),
     committee: some(['1021', '3000000004', ...AWKWARD], 3),
     committeeScope: r() < 0.5 ? 'current' : 'any',
@@ -117,6 +117,7 @@ describe('every filter round-trips', () => {
   it.each<[string, Partial<BillFilter>]>([
     ['status', { status: ['Passed', 'In committee'] }],
     ['stage', { stage: ['introduced', 'enacted'] }],
+    ['session status', { sessionStatus: ['current', 'past'] }],
     ['year', { year: ['2025', '2026'] }],
     ['session name', { sessionName: ['2026 Regular Session'] }],
     ['state', { state: ['NJ', 'TX'] }],
@@ -139,7 +140,7 @@ describe('every filter round-trips', () => {
     ['a custom field by id', { field: { '3f2a9c1e-7b4d-4a8e-9c55-0d1e2f3a4b5c': ['x', 'y'] } }],
     ['a custom field with the any sentinel', { field: { committee: [FILTER_ANY], areas: ['x', FILTER_ANY] } }],
     ['every filter at once', {
-      status: ['Passed'], stage: ['enacted'], year: ['2026'], sessionName: ['2026 Regular Session'], state: ['UT'], position: [FILTER_NONE],
+      status: ['Passed'], stage: ['enacted'], sessionStatus: ['past'], year: ['2026'], sessionName: ['2026 Regular Session'], state: ['UT'], position: [FILTER_NONE],
       priority: [FILTER_ANY], tag: [FILTER_ANY, 'Energy'], subject: [{ state: 'UT', name: 'Elections' }], minRelevance: 3, search: 'election',
       myBills: true, unvoted: true, newMatches: true, drafts: true, match: 'any', field: { committee: ['Labor'], areas: ['x'] },
     }],
@@ -273,6 +274,16 @@ describe('parseBillFilter', () => {
     })
   })
 
+  // The session status (#1330) takes current or past and nothing else, and is written after the stage, before the year.
+  describe('the session status', () => {
+    it('keeps current and past, and drops any other value', () => {
+      expect(parseBillFilter('sessionStatus=current&sessionStatus=ended&sessionStatus=past&sessionStatus=').sessionStatus).toEqual(['current', 'past'])
+    })
+    it('writes it after the stage and before the year', () => {
+      expect(serializeBillFilter(filterOf({ stage: ['enacted'], sessionStatus: ['past'], year: ['2026'] }))).toBe('stage=enacted&sessionStatus=past&year=2026')
+    })
+  })
+
   describe('empty values', () => {
     it('reads an empty search, min relevance, and match as no filter', () => {
       expect(parseBillFilter('search=&minRelevance=&match=')).toEqual(EMPTY_BILL_FILTER)
@@ -356,7 +367,7 @@ describe('the definitions', () => {
 
   it('give a name that is both a key of the value and the key the query string uses today', () => {
     const keys = serializeBillFilter(filterOf({
-      status: ['a'], stage: ['a'], year: ['a'], sessionName: ['a'], state: ['a'], position: ['a'], priority: ['a'], tag: ['a'],
+      status: ['a'], stage: ['a'], sessionStatus: ['current'], year: ['a'], sessionName: ['a'], state: ['a'], position: ['a'], priority: ['a'], tag: ['a'],
       subject: [{ state: 'a', name: 'b' }], committee: ['a'], committeeScope: 'current', minRelevance: 1, search: 'a', myBills: true, unvoted: true, newMatches: true, drafts: true, match: 'any',
     })).split('&').map(p => p.slice(0, p.indexOf('=')))
     // A custom field's key is `field.<its slug or id>`, so it is the one name not written as itself.
@@ -480,7 +491,7 @@ describe('activeFilters: the one list of filters with a value', () => {
 
   it('holds every filter with a value, in the order serialize writes them, for a filter with everything set', () => {
     const everything = filterOf({
-      status: ['2'], stage: ['introduced'], year: ['2026'], sessionName: ['2026 Regular'], state: ['UT'], position: ['Support'], priority: ['high'],
+      status: ['2'], stage: ['introduced'], sessionStatus: ['current'], year: ['2026'], sessionName: ['2026 Regular'], state: ['UT'], position: ['Support'], priority: ['high'],
       tag: ['Water'], subject: [{ state: 'UT', name: 'Elections' }], committee: ['1021'], committeeScope: 'current', minRelevance: 4, search: 'storm',
       myBills: true, unvoted: true, newMatches: true, drafts: true, match: 'any', field: { team: ['a'] },
     })

@@ -1,4 +1,4 @@
-import { eq, and, or, inArray, sql, SQL } from 'drizzle-orm'
+import { eq, and, or, sql, SQL } from 'drizzle-orm'
 import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core'
 import { customFieldDefinitions } from '../../db/schema'
 import type { AppDb } from '../../types'
@@ -7,9 +7,12 @@ import {
   committeeMembership, multiFilter, myBillsCondition, positionCondition, priorityCondition, statusFilterValues, subjectMembership, tagCondition,
   unindexedIn, unvotedCondition, type BillFilterContext, type BillsCondition, type BillsFilter,
 } from './query'
-import { CUBE_COLUMNS, inTurn, keyedInFlight, countBy, countCube, countHolders, cubeCounts, cubeRows, currentOfCube, freshOf, freshOfKeys, loadCurrentKeys, type Counting, type CountRow, type Cube, type Fresh } from './facetCounts'
+import { inTurn, keyedInFlight, countBy, countCube, countHolders, cubeCounts, cubeRows, cubeTally, currentOfCube, freshOf, freshOfKeys, loadCurrentKeys, type Counting, type CountRow, type Cube, type CubeRow, type Fresh } from './facetCounts'
+import {
+  EMPTY_CATALOG, catalogOf, everySession, loadSessionCatalog, namePairs, pairsCondition, sessionInfoOf, sessionValuesOf, statusPairs, yearPairs, type SessionCatalog,
+} from './sessionDimension'
 import { countGroups } from './groupList'
-import { FILTER_ANY, FILTER_NONE, type BillFilter } from '../../../../shared/billFilter'
+import { FILTER_ANY, FILTER_NONE, type BillFilter, type SessionStatus } from '../../../../shared/billFilter'
 import { stagePosition, type StatusStage } from '../../../../shared/statusStages'
 import { loadSuppressedSubjectStates, isSubjectsSuppressedForState, encodeSubjectFilter } from '../../lib/billSubjects'
 import { loadTaxonomyTagNameSet } from '../../lib/taxonomy'
@@ -35,8 +38,11 @@ import { discussionOn, loadVotedInGroups, type DiscussionEnv } from '../../discu
 
 // ── Conditions ──────────────────────────────────────────────────────────
 
-/** What a condition may read besides its filter's value: the database, what the route read for the request, and the whole filter. */
-export type ConditionContext = BillFilterContext & { db: AppDb; filter: BillFilter }
+/**
+ * What a condition may read besides its filter's value: the database, what the route read for the request, the whole filter,
+ * and the sessions the instance knows when the filter picks a session status or a year (`loadSessionCatalog`).
+ */
+export type ConditionContext = BillFilterContext & { db: AppDb; filter: BillFilter; sessions?: SessionCatalog }
 
 /** What a condition reads when the request can match nothing, whatever else it sets. */
 export const NO_MATCH = Symbol('no match')
@@ -46,7 +52,7 @@ type Built = BillsCondition | undefined
 
 /**
  * How an entry's condition joins the others:
- * - `fact`: a fact about the bill, which the group operator joins. A fact marked `narrows` (the session year and session)
+ * - `fact`: a fact about the bill, which the group operator joins. A fact marked `narrows` (the Session dimension)
  *   is one the operator never joins: it always ANDs, as a scope does, and a facet still leaves out its own key (#1221). A fact that names `joins` is not a fact of
  *   its own: its condition is ORed into the named filter's, so the two are one fact (the stage joins the status,
  *   #677) with one key, which every facet leaves out whole. A fact marked `cube` reads only the five columns the
@@ -59,7 +65,9 @@ type Built = BillsCondition | undefined
  * - `modifier`: no condition of its own: it says how another filter reads (the committee scope), and sets that part
  */
 type Condition<V> =
-  | { kind: 'fact'; joins?: keyof BillFilter; cube?: true; narrows?: true; condition: (value: V, ctx: ConditionContext) => Built | Promise<Built> }
+  | { kind: 'fact'; joins?: keyof BillFilter; cube?: true; narrows?: true; condition: (value: V, ctx: ConditionContext) => Built | Promise<Built>
+      /** For a cube fact, a value the load-time check builds the condition of (`checkCubeFacts`), when `['1']` is none. */
+      sample?: V }
   | { kind: 'custom-field'; condition: (value: V, ctx: ConditionContext) => Promise<Record<string, BillsCondition>> }
   | { kind: 'scope'; leads?: (ctx: ConditionContext) => boolean; condition: (value: V, ctx: ConditionContext) => Built | typeof NO_MATCH | Promise<Built | typeof NO_MATCH> }
   | { kind: 'operator'; condition: (value: V) => 'all' | 'any' }
@@ -104,10 +112,12 @@ export type FacetContext = {
   /** The cube the five bill-column facets and the status groups are summed from, counted once a request (`countCube`). */
   cube: () => Promise<Cube>
   /**
-   * The groups with each value of a cube column, counted for a dimension that always narrows (the session year, the
-   * session), whose own filter is left out: the groups that meet the facts the operator joins with that value picked.
+   * The groups with each value of a dimension that always narrows (the Session dimension), read from a cube row's five by
+   * `valuesOf`, with the dimension's own filter left out: the groups that meet the facts the operator joins with that value picked.
    */
-  narrowCount: (column: number, own: string) => Promise<CountRow[]>
+  narrowCount: (valuesOf: (r: CubeRow) => readonly string[], own: string) => Promise<Map<string, number>>
+  /** The sessions the instance knows, read once a request (`loadSessionCatalog`). */
+  sessions: () => Promise<SessionCatalog>
   /** A map of counts as the facet shows it: under OR, each value's resulting total instead of its own. */
   shift: (counts: Counts) => Promise<Counts>
 }
@@ -151,19 +161,42 @@ const countsOf = (rows: CountRow[], keep: (value: unknown) => boolean = Boolean)
 const sum = (rows: CountRow[]) => rows.reduce((a, r) => a + r.n, 0)
 
 /**
- * A facet of the groups with each value of a column of the bill, counted by the bills' own values (status, stage, year,
- * session, state): the cube's column of that index (`CUBE_COLUMNS`), summed over the rows that meet every fact but its own.
+ * A facet of the groups with each value of a column of the bill, counted by the bills' own values (status, stage, state):
+ * the cube's column of that index (`CUBE_COLUMNS`), summed over the rows that meet every fact but its own.
  */
-const billColumn = (column: number, keep?: (value: unknown) => boolean, narrows?: true): Facet<Counts> => ({
+const billColumn = (column: number): Facet<Counts> => ({
   kind: 'values',
   cube: true,
   empty: () => ({}),
-  // A narrowing dimension's count is the groups that meet the OR of the other facts with that value picked, not a union
-  // with the current result, and so it is not shifted (`FacetContext.narrowCount`).
-  count: async (fc, own) => narrows
-    ? countsOf(await fc.narrowCount(column, own), keep)
-    : fc.shift(countsOf(cubeCounts(await fc.cube(), column, own), keep)),
+  count: async (fc, own) => fc.shift(countsOf(cubeCounts(await fc.cube(), column, own))),
 })
+
+/**
+ * The Session dimension's counts (#1330), summed from the cube's per-session counts with the whole dimension left out: Current and
+ * Past, each year sessions met in, and each named session, with its state and whether it is current. A narrowing dimension's
+ * count is the groups that meet the OR of the other facts with that value picked, not a union with the current result, and
+ * so it is not shifted (`FacetContext.narrowCount`). Read once for the four facets of a request.
+ */
+type SessionCounts = { status: Counts; year: Counts; name: Counts; info: ReturnType<typeof sessionInfoOf> }
+const sessionReads = new WeakMap<FacetContext, Promise<SessionCounts>>()
+function sessionCounts(fc: FacetContext, own: string): Promise<SessionCounts> {
+  if (!sessionReads.has(fc)) {
+    sessionReads.set(fc, (async () => {
+      const catalog = await fc.sessions()
+      const tallied = await fc.narrowCount(sessionValuesOf(catalog), own)
+      const of = (tag: string) => Object.fromEntries([...tallied].filter(([k]) => k.startsWith(tag)).map(([k, n]) => [k.slice(tag.length), n]))
+      const name = of('name:')
+      return { status: { current: 0, past: 0, ...of('status:') }, year: of('year:'), name, info: sessionInfoOf(catalog, Object.keys(name)) }
+    })())
+  }
+  return sessionReads.get(fc)!
+}
+const sessionFacet = (part: 'status' | 'year' | 'name'): Facet<Counts> => ({
+  kind: 'values', cube: true, empty: () => ({}), count: async (fc, own) => (await sessionCounts(fc, own))[part],
+})
+const sessionInfo: Facet<SessionCounts['info']> & { kind: 'derived' } = {
+  kind: 'derived', response: 'sessionInfo', cube: true, empty: () => ({}), count: async (fc, own) => (await sessionCounts(fc, own)).info,
+}
 
 /**
  * Each status label with bills, with the stage its bills sit in and the rank they sort by (`statusGroups`). It is read
@@ -317,23 +350,45 @@ export const FILTER_TABLE: FilterTable = {
       },
     },
   },
-  sessionName: {
+  // The Session dimension (#1330, sessionDimension.ts): a session status, a year sessions met in, and a named session are one fact,
+  // whose values OR together, and which always narrows (#1221). Each resolves to (state, session) pairs, which the facets test
+  // without the session index for the reason the stage is written non-indexable (#1023); the list seeks it for a pick of few
+  // sessions (Current, a named session) and scans for a pick of many (Past, a year), as measured (`pairsCondition`).
+  sessionStatus: {
     kind: 'fact',
     cube: true,
     narrows: true,
-    condition: values => values.length > 0 ? t => multiFilter(t.session, values)! : undefined,
-    facet: billColumn(3, undefined, true),
+    sample: ['current'],
+    condition: (values, ctx) => {
+      const picked = new Set<SessionStatus>(values)
+      if (picked.size === 0) return undefined
+      if (picked.size > 1) return everySession
+      const status = [...picked][0]
+      return pairsCondition(statusPairs(ctx.sessions ?? EMPTY_CATALOG, status), { facets: ctx.facets, steer: status === 'current' })
+    },
+    facet: sessionFacet('status'),
+  },
+  sessionName: {
+    kind: 'fact',
+    joins: 'sessionStatus',
+    cube: true,
+    narrows: true,
+    sample: ['XX:Sample', 'Sample'],
+    condition: (values, ctx) => values.length > 0 ? pairsCondition(namePairs(values), { facets: ctx.facets, steer: true }) : undefined,
+    facet: sessionFacet('name'),
+    alsoFacets: [sessionInfo],
   },
   year: {
     kind: 'fact',
+    joins: 'sessionStatus',
     cube: true,
     narrows: true,
-    // For the facets, written non-indexable (`+`) for the reason the stage is: the year most bills share, read through
-    // idx_bills_year_start and the table, cost twice the facets index read whole (#1023). The list keeps the seek.
+    sample: ['2026'],
+    // A year that is not a number names no session, as it matched no bill before.
     condition: (values, ctx) => values.length > 0
-      ? t => ctx.facets ? unindexedIn(t.yearStart, values.map(Number)) : values.length === 1 ? eq(t.yearStart, Number(values[0])) : inArray(t.yearStart, values.map(Number))
+      ? pairsCondition(yearPairs(ctx.sessions ?? EMPTY_CATALOG, values.map(Number).filter(Number.isInteger)), { facets: ctx.facets, steer: false })
       : undefined,
-    facet: billColumn(4, v => v !== null && v !== undefined, true),
+    facet: sessionFacet('year'),
   },
   state: {
     kind: 'fact',
@@ -603,6 +658,8 @@ export type FilterParts = {
   committeeScope: BillFilter['committeeScope']
   /** The committees the filter picks, which the facets always name. */
   committeesPicked: BillFilter['committee']
+  /** The sessions the instance knows, when the filter read them (a session status or a year), for the facets to count with. */
+  sessions?: SessionCatalog
 }
 
 /** The scopes that test a bill's own columns: a group's other bill may not meet them. The votes scopes (unvoted, my bills) are a group's. */
@@ -656,13 +713,19 @@ export function checkCubeFacts(): string[] {
   for (const name of NAMES) {
     const entry = FILTER_TABLE[name] as Entry<unknown>
     if (entry.kind !== 'fact' || !entry.cube) continue
-    const built = entry.condition(['1'], {} as ConditionContext)
-    if (!built || built instanceof Promise) throw new Error(`cube fact ${name} must build its condition at once from its values`)
-    checkCubeFact(factKeyOf(name), built)
+    // Both forms, the list's and the facets', with a session the sample catalog holds, so a Session value builds each kind of
+    // pair it can (a state's session, a name in any state, a draft).
+    for (const facets of [false, true]) {
+      const built = entry.condition(entry.sample ?? ['1'], { sessions: SAMPLE_CATALOG, facets } as ConditionContext)
+      if (!built || built instanceof Promise) throw new Error(`cube fact ${name} must build its condition at once from its values`)
+      checkCubeFact(factKeyOf(name), built)
+    }
     checked.push(name)
   }
   return checked
 }
+/** One current session, for `checkCubeFacts`. */
+const SAMPLE_CATALOG = catalogOf([{ state: 'XX', name: 'Sample', yearStart: 2025, yearEnd: 2026, current: true }])
 checkCubeFacts()
 
 /** A fact's condition, ORed into the fact of the same key when a filter that joins it has already added one. */
@@ -680,7 +743,7 @@ function addFact(parts: FilterParts, key: string, condition: BillsCondition, nar
  * groupList.ts), and the team's own fields are read through the group's
  * current value (query.ts).
  *
- * Bill facts render as chip-row groups and are joined by the group operator, but for the session year and session,
+ * Bill facts render as chip-row groups and are joined by the group operator, but for the Session dimension,
  * which always AND like the scopes.
  * Scope conditions (the viewer-relative predicates and search) always
  * AND on top: `(fact1 OP fact2 OP … ) AND search AND myBills AND unvoted …`.
@@ -688,7 +751,10 @@ function addFact(parts: FilterParts, key: string, condition: BillsCondition, nar
  */
 export async function buildFilterParts(db: AppDb, f: BillFilter, ctx: BillFilterContext): Promise<FilterParts> {
   const parts: FilterParts = { facts: [], scopes: [], leading: [], noMatch: false, billScopes: 0, match: 'all', committeeScope: 'any', committeesPicked: f.committee }
-  const context: ConditionContext = { ...ctx, db, filter: f }
+  // A session status and a year resolve through the sessions the instance knows; a named session names its own.
+  const sessions = f.sessionStatus.length > 0 || f.year.length > 0 ? await loadSessionCatalog(db) : undefined
+  if (sessions) parts.sessions = sessions
+  const context: ConditionContext = { ...ctx, db, filter: f, sessions }
   for (const name of NAMES) {
     // One entry's condition reads its own filter's value, which the table's type pairs with it.
     const entry = FILTER_TABLE[name] as Entry<unknown>
@@ -729,7 +795,7 @@ export async function buildFilterParts(db: AppDb, f: BillFilter, ctx: BillFilter
  * The parts joined into one filter on a bill. `omit` leaves out the named
  * facts, as a facet does for its own dimension. `facts: false` leaves out the facts
  * the group operator joins, keeping the scopes and the facts that always narrow
- * (the session year and session, less any in `omit`), which AND with everything.
+ * (the Session dimension, unless in `omit`), which AND with everything.
  */
 export function composeFilter(parts: FilterParts, opts: { omit?: ReadonlySet<string>; facts?: boolean } = {}): BillsFilter {
   if (parts.noMatch) return () => sql`1 = 0`
@@ -864,15 +930,17 @@ export function makeFacetContext(req: FacetRequest): FacetContext {
     freshKeysAll,
   }, parts.facts.filter(f => CUBE_FACT_KEYS.has(f.key) && (!any || f.narrows)).map(f => ({ key: f.key, condition: f.condition(m) })),
   joined)
-  const narrowCount = async (column: number, own: string): Promise<CountRow[]> => {
+  const narrowCount = async (valuesOf: (r: CubeRow) => readonly string[], own: string): Promise<Map<string, number>> => {
     const counted = await cube()
     if (joined && !counted.hits) {
-      // The groups meeting the scopes, the other narrowing facts, and the joined facts, by the column's value.
+      // The groups meeting the scopes, the other narrowing facts, and the joined facts, from a cube of their own, which holds the filter once.
       const where = composeFilter(parts, { omit: new Set([own]) })
-      return countBy(db, { ...counting(own), where, fresh: undefined, freshKeys: undefined, freshKeysAll: undefined }, { values: [CUBE_COLUMNS[column]], from: sql`bills m` })
+      return cubeTally(await countCube(db, { where, fresh: undefined }, []), valuesOf)
     }
-    return cubeCounts(counted, column, own, 'hit')
+    return cubeTally(counted, valuesOf, own, 'hit')
   }
+  let sessionsOnce: Promise<SessionCatalog> | undefined
+  const sessions = () => sessionsOnce ??= parts.sessions ? Promise.resolve(parts.sessions) : loadSessionCatalog(db)
   // The list's total is only queried at all when shiftFacets is active: under AND mode (or with no bill-fact
   // filter active) the shift is the identity and the value would be thrown away.
   const currentTotal = !shiftFacets ? Promise.resolve(0) : usesCube ? cube().then(currentOfCube)
@@ -895,7 +963,7 @@ export function makeFacetContext(req: FacetRequest): FacetContext {
   return {
     db, env: req.env, userId: req.userId, isAdmin: req.isAdmin, match: parts.match, committeeScope: parts.committeeScope, committeesPicked: parts.committeesPicked, hasDrafts: req.hasDrafts, newMatchMinRelevance: req.newMatchMinRelevance,
     mine: req.mine, suppressedSubjectStates: req.suppressedSubjectStates,
-    factKeys: parts.facts.map(f => f.key), currentOnM, counting, groupsMeeting, cube, narrowCount,
+    factKeys: parts.facts.map(f => f.key), currentOnM, counting, groupsMeeting, cube, narrowCount, sessions,
     shift: async counts => {
       if (!shiftFacets) return counts
       const total = await currentTotal

@@ -400,53 +400,53 @@ describe('subject coverage beside the facets, under grouping', () => {
   })
 })
 
-// The session facet leaves out the session filter, not the year filter (#689): a facet counts what the list
-// would total if you picked a value, so the filter the facet is for can't narrow it, and the others must.
-describe('the session facet leaves out its own filter', () => {
+// The Session facets leave out their own filter (#689), which is now the whole Session dimension (#1330): a facet counts what the
+// list would total if you picked a value, so the filter the facet is for can't narrow it, and the others must. A year and a
+// named session are two keys of that one dimension, so each leaves the other out too, and picking both lists either.
+describe('the Session facets leave out the whole Session dimension', () => {
   beforeEach(async () => {
     await reset()
-    // Sessions 2025 and 2026, and a bill of session 2025 that began in 2026, so a year filter and a session
-    // filter disagree about it.
+    // Sessions 2025 and 2026, and a bill of session 2025 that began in 2026, so session 2025 met in both years.
     await seedBill({ id: 'a1', billNumber: 'A1', session: '2025', yearStart: 2025, status: 'Passed', statusStage: 'passed' })
     await seedBill({ id: 'b2', billNumber: 'B2', session: '2026', yearStart: 2026, status: 'Introduced', statusStage: 'introduced' })
     await seedBill({ id: 'c3', billNumber: 'C3', session: '2025', yearStart: 2026, status: 'Passed', statusStage: 'passed' })
     await seedBill({ id: 'd4', billNumber: 'D4', session: '2026', yearStart: 2026, status: 'Passed', statusStage: 'passed' })
   })
 
-  it('counts every session when one is picked', async () => {
+  it('counts every session when one is picked, each state-qualified', async () => {
     const f = await facets('sessionName=2025')
-    expect(f.sessionName).toEqual({ '2025': 2, '2026': 2 })
+    expect(f.sessionName).toEqual({ 'RI:2025': 2, 'RI:2026': 2 })
     expect(await total('sessionName=2025&sessionName=2026')).toBe(4)
   })
 
-  it('counts the sessions of the bills a year filter keeps', async () => {
+  it('counts every session when a year is picked, since a year is a value of the same dimension', async () => {
     const f = await facets('year=2026')
-    expect(f.sessionName).toEqual({ '2025': 1, '2026': 2 })
-    expect(await total('year=2026&sessionName=2025')).toBe(1)
-    expect(await total('year=2026&sessionName=2026')).toBe(2)
+    expect(f.sessionName).toEqual({ 'RI:2025': 2, 'RI:2026': 2 })
+    expect(await total('year=2026')).toBe(4)
+    expect(await total('year=2025&sessionName=RI:2026')).toBe(4)
   })
 
   it('counts the sessions of the bills every other filter keeps, with its own picked', async () => {
     const f = await facets('sessionName=2025&status=Passed')
-    expect(f.sessionName).toEqual({ '2025': 2, '2026': 1 })
+    expect(f.sessionName).toEqual({ 'RI:2025': 2, 'RI:2026': 1 })
     const g = await facets('sessionName=2025&year=2026')
-    expect(g.sessionName).toEqual({ '2025': 1, '2026': 2 })
+    expect(g.sessionName).toEqual({ 'RI:2025': 2, 'RI:2026': 2 })
   })
 
-  it('leaves the year facet as it was, with a session or a year picked', async () => {
-    expect((await facets('sessionName=2025')).year).toEqual({ '2025': 1, '2026': 1 })
-    expect((await facets('sessionName=2025&year=2026')).year).toEqual({ '2025': 1, '2026': 1 })
-    expect((await facets('year=2026')).year).toEqual({ '2025': 1, '2026': 3 })
+  it('counts each year a session met in, whatever of the dimension is picked', async () => {
+    for (const qs of ['', 'sessionName=2025', 'sessionName=2025&year=2026', 'year=2026']) {
+      expect((await facets(qs)).year, qs).toEqual({ 2025: 2, 2026: 4 })
+    }
   })
 
-  it('leaves the session facet as it was under match=any, which counts the resulting total', async () => {
-    // The session always narrows (#1221), so under OR it counts as under AND: each value's count is the bills of that session
-    // that meet the facts the operator joins, the session picked left out of the filter.
+  it('counts the sessions as under AND under match=any, which counts the resulting total', async () => {
+    // The dimension always narrows (#1221), so under OR it counts as under AND: each value's count is the bills of that session
+    // that meet the facts the operator joins, the dimension left out of the filter.
     const f = await facets('sessionName=2025&status=Passed&match=any')
     for (const [session, n] of Object.entries(f.sessionName)) {
-      expect([session, n]).toEqual([session, await total(`sessionName=${session}&status=Passed&match=any`)])
+      expect([session, n]).toEqual([session, await total(`sessionName=${encodeURIComponent(session)}&status=Passed&match=any`)])
     }
-    expect(Object.keys(f.sessionName).sort()).toEqual(['2025', '2026'])
+    expect(Object.keys(f.sessionName).sort()).toEqual(['RI:2025', 'RI:2026'])
   })
 })
 
