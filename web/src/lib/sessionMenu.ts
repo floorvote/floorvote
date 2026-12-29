@@ -8,7 +8,7 @@ import type { FacetCounts } from '../pages/BillList/types'
  */
 
 /** One row of the menu: its pick value, the label shown, its count, and whether it is a past session (drawn with the Past pill). */
-export type SessionOption = { value: string; label: string; count: number; past?: boolean }
+export type SessionOption = { value: string; label: string; count: number; past?: boolean; years?: { start: number; end: number } }
 
 /**
  * A block of rows under one heading, or under none (`heading` null: the rows above the headings, or every row of a flat list).
@@ -58,7 +58,7 @@ export function sessionChipLabel(pick: string, isMultiState: boolean): string {
   return isMultiState && state ? `${state}: ${name}` : name
 }
 
-/** The first year in a session's name, which is how a newest-first order reads a name such as "2025-2026 Regular Session". */
+/** The latest year in a session's name, which orders a session the copy lists no years for ("2025-2026 Regular Session"). */
 function nameYear(name: string): number {
   const years = [...name.matchAll(/\b(19|20)\d{2}\b/g)].map(m => Number(m[0]))
   return years.length > 0 ? Math.max(...years) : 0
@@ -89,11 +89,15 @@ export function sessionMenuGroups({ counts, picked, flat }: { counts: SessionCou
     const info = counts.sessionInfo?.[key]
     const { state, name } = info ? { state: info.state, name: info.name } : splitName(key)
     const rows = byState.get(state) ?? []
-    rows.push({ value: NAME + key, label: name, count, ...(info?.current === false ? { past: true } : {}) })
+    const years = info?.yearEnd != null ? { start: info.yearStart ?? info.yearEnd, end: info.yearEnd } : null
+    rows.push({ value: NAME + key, label: name, count, ...(info?.current === false ? { past: true } : {}), ...(years ? { years } : {}) })
     byState.set(state, rows)
   }
+  // Newest first by the session copy's years (end year, then start year), or by the year in the name where the copy has none.
+  const endOf = (o: SessionOption) => o.years?.end ?? nameYear(o.label)
+  const startOf = (o: SessionOption) => o.years?.start ?? endOf(o)
   const ranked = (rows: SessionOption[]) => rows.sort((a, b) =>
-    nameYear(b.label) - nameYear(a.label) || Number(!!a.past) - Number(!!b.past) || a.label.localeCompare(b.label))
+    endOf(b) - endOf(a) || startOf(b) - startOf(a) || Number(!!a.past) - Number(!!b.past) || a.label.localeCompare(b.label))
 
   if (flat) {
     const all = ranked([...byState.values()].flat())

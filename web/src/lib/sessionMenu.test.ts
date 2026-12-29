@@ -82,6 +82,39 @@ describe('sessionMenuGroups', () => {
   })
 })
 
+describe('sessionMenuGroups: newest first by the session copy\'s years (#1332)', () => {
+  // Names that say nothing of years, so only the years can order them.
+  const info = (name: string, yearStart: number | null, yearEnd: number | null, current: boolean | null = true) => ({ state: 'CA', name, current, yearStart, yearEnd })
+  const order = (sessionInfo: Record<string, ReturnType<typeof info>>) => {
+    const counts = { sessionName: Object.fromEntries(Object.keys(sessionInfo).map(k => [k, 1])), sessionInfo }
+    return sessionMenuGroups({ counts, picked: [], flat: true }).flatMap(g => g.options).slice(2).map(o => o.label)
+  }
+
+  it('orders by end year, then start year, then current before past, then name', () => {
+    expect(order({
+      'CA:Alpha': info('Alpha', 2020, 2021, false),
+      'CA:Bravo': info('Bravo', 2025, 2026),
+      'CA:Charlie': info('Charlie', 2026, 2026),
+      'CA:Delta': info('Delta', 2026, 2026, false),
+      'CA:Echo': info('Echo', 2026, 2026),
+    })).toEqual(['Charlie', 'Echo', 'Delta', 'Bravo', 'Alpha'])
+  })
+
+  it('falls back on the year in the name for a session the copy has no years for', () => {
+    expect(order({
+      'CA:Old 2019 session': info('Old 2019 session', null, null),
+      'CA:Mid 2021 session': info('Mid 2021 session', null, null),
+      'CA:Unlisted': info('Unlisted', 2022, 2022),
+    })).toEqual(['Unlisted', 'Mid 2021 session', 'Old 2019 session'])
+  })
+
+  it('reads an API that sends no years as it did, by the year in the name', () => {
+    const sessionInfo = { 'CA:2023 Regular': { state: 'CA', name: '2023 Regular', current: false }, 'CA:2025 Regular': { state: 'CA', name: '2025 Regular', current: true } }
+    const counts = { sessionName: { 'CA:2023 Regular': 1, 'CA:2025 Regular': 1 }, sessionInfo }
+    expect(sessionMenuGroups({ counts, picked: [], flat: true }).flatMap(g => g.options).slice(2).map(o => o.label)).toEqual(['2025 Regular', '2023 Regular'])
+  })
+})
+
 describe('the picks and the URL keys', () => {
   it('reads the three keys as one list of picks and writes them back', () => {
     const picks = sessionPicksOf({ sessionStatus: ['current'], year: ['2026'], sessionName: ['CA:2023-2024 Regular Session'] })
