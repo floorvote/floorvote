@@ -788,7 +788,7 @@ function GroupedFilterMenu({
                             >
                               {row.label}
                             </span>
-                            {row.past && <PastPill />}
+                            {row.past && <PastPill menu />}
                             <CountBadge count={row.count ?? 0} />
                           </label>
                         )}
@@ -798,9 +798,7 @@ function GroupedFilterMenu({
                 </div>
               </div>
             )}
-
-
-         </div>
+          </div>
         )}
       </div>
   )
@@ -826,9 +824,8 @@ function GroupedFilterMenu({
  * here the rows are virtualized/absolutely-positioned, so the "push" is
  * reproduced by hand — see stickyGroupedVirtualList.ts, shared with
  * FilterSheetVirtualList's mobile equivalent of this same control).
- */
-/**
- * The Subject filter's menu: the frame above with a search box over the options, a cap on the picks, and picked
+ *
+ * The menu is the frame above (GroupedFilterMenu) with a search box over the options, a cap on the picks, and picked
  * subjects first.
  */
 export function SubjectFilterDropdown({

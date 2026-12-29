@@ -15,3 +15,17 @@ describe('PastPill', () => {
     expect(screen.getByText('Past')).toBe(container.querySelector('[data-past-pill]'))
   })
 })
+
+describe('PastPill menu variant', () => {
+  it('keeps the white pill on the session chip', () => {
+    const { container } = render(<PastPill />)
+    expect(container.querySelector<HTMLElement>('[data-past-pill]')!.style.background).toBe('var(--fv-white)')
+  })
+
+  it('stays visible on a white or highlighted menu row: a token border and a subtle fill, not white', () => {
+    const { container } = render(<PastPill menu />)
+    const pill = container.querySelector<HTMLElement>('[data-past-pill]')!
+    expect(pill.style.background).not.toBe('var(--fv-white)')
+    expect(pill.style.border).toContain('1px solid')
+  })
+})

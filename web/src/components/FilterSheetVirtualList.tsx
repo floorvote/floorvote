@@ -148,7 +148,7 @@ export function FilterSheetVirtualList({
                       >
                         {row.label}
                       </span>
-                      {row.past && <PastPill />}
+                      {row.past && <PastPill menu />}
                       {row.count !== undefined && (
                         <span style={{ ...COUNT_BADGE, marginLeft: 'auto', flexShrink: 0 }}>{row.count.toLocaleString()}</span>
                       )}

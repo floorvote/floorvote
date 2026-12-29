@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { subjectGroupsOf } from './pickedFacetOptions'
 
-// The Subject and Session year filters list the facets' counts, and keep a picked value that the counts leave out at
+// The Subject and Session filters list the facets' counts, and keep a picked value that the counts leave out at
 // zero, so it can be unpicked (#1206), as the Committee filter does.
 
 describe('subjectGroupsOf', () => {

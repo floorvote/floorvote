@@ -28,7 +28,6 @@ export type ActiveFilterGroupArgs = {
   /** The named sessions picked, as `XX:<session name>`. */
   sessionName?: string[]
   tag: string[]
-
   subject: string[]
   /** The committees picked (#471), by central's id, and how the filter reads them. */
   committee?: string[]

@@ -143,18 +143,18 @@ describe('GroupOperator', () => {
     const bold = (el: Element) => [...el.querySelectorAll('strong')].map(b => b.textContent)
 
     it('lists the filters that are on outside the box, on a muted line of its own', async () => {
-      render(<GroupOperator lead groups={G} also={[{ name: 'Session year' }, { name: 'New matches' }, SEARCH]} match="all" onToggle={vi.fn()} />)
+      render(<GroupOperator lead groups={G} also={[{ name: 'Session' }, { name: 'New matches' }, SEARCH]} match="all" onToggle={vi.fn()} />)
       fireEvent.focus(screen.getByRole('button'))
       const el = await line()
-      expect(el.textContent).toBe('Also applied: Session year, New matches, and your search for "water"')
+      expect(el.textContent).toBe('Also applied: Session, New matches, and your search for "water"')
       expect(el.style.color).toContain('--fv-text-muted')
       expect(el.tagName).toBe('DIV')
     })
 
     it('bolds each also-applied filter name and the search query, and nothing else on that line', async () => {
-      render(<GroupOperator lead groups={G} also={[{ name: 'Session year' }, { name: 'New matches' }, SEARCH]} match="all" onToggle={vi.fn()} />)
+      render(<GroupOperator lead groups={G} also={[{ name: 'Session' }, { name: 'New matches' }, SEARCH]} match="all" onToggle={vi.fn()} />)
       fireEvent.focus(screen.getByRole('button'))
-      expect(bold(await line())).toEqual(['Session year', 'New matches', '"water"'])
+      expect(bold(await line())).toEqual(['Session', 'New matches', '"water"'])
     })
 
     it('joins two also-applied filters with "and" and no comma', async () => {

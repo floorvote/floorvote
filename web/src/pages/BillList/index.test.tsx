@@ -2838,11 +2838,7 @@ describe('BillList Session menu', { timeout: 20000 }, () => {
     return screen.getByRole('group', { name: 'Session' })
   }
   const useFacets = (full: Record<string, unknown>) => {
-    facetsState.respond = (path) => {
-      const qs = new URLSearchParams(path.split('?')[1])
-      const state = qs.getAll('state')
-      return { ...(full as object), ...(state.length === 1 ? {} : {}) }
-    }
+    facetsState.respond = () => ({ ...(full as object) })
   }
 
   it('lists Current sessions, Past sessions, the Met in years, then each jurisdiction, with no search box', async () => {
