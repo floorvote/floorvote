@@ -13,7 +13,7 @@ import { DraftChip } from '../components/DraftChip'
 import { PositionBadge } from '../components/PositionBadge'
 import { PriorityBadge } from '../components/PriorityBadge'
 import { CompactPrioritySelect } from '../components/CompactPrioritySelect'
-import { endedSessionLabel } from '../lib/endedSession'
+import { endedSessionLabel, isPastBill } from '../lib/endedSession'
 import { DismissAnnouncement } from '../components/DismissAnnouncement'
 import { NewMatchChip } from '../components/NewMatchChip'
 import { isUntriagedNewMatch } from '../lib/newMatch'
@@ -1779,6 +1779,7 @@ export function BillDetail() {
           {bill.session && (
             <SessionChip
               session={bill.session}
+              past={isPastBill(bill)}
               // The Bills page filters by year only. Without a usable yearStart (null or 0) the chip is plain text.
               onClick={bill.yearStart
                 ? () => navigate(billsListPath({ year: [String(bill.yearStart)], ...(bill.state ? { state: [bill.state] } : {}) }))

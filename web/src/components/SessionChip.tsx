@@ -3,7 +3,7 @@ import { CHIP_BASE, chipOutline } from '../lib/chipStyles'
 import { color, fontWeight } from '../styles/tokens'
 import { HoverTooltip } from './HoverTooltip'
 
-/** What a past session chip explains on hover, focus, or tap (#1331). */
+/** What a past session chip explains on hover (#1331). */
 export const PAST_SESSION_HINT = 'This bill is from a past session: its legislature has since started a newer one.'
 
 interface SessionChipProps {
@@ -12,8 +12,8 @@ interface SessionChipProps {
   onClick?: () => void
   isActive?: boolean
   /**
-   * The bill's session is past (#1331). The chip then reads "Past" beside the year, takes a dotted border, and
-   * explains itself. With no year it reads "Past" alone, as on a feed card.
+   * The bill's session is past (#1331). The chip then reads "Past" beside the year and
+   * explains itself. The chip is dashed and unfilled. With no year it reads "Past" alone, as on a feed card.
    */
   past?: boolean
 }
@@ -29,7 +29,8 @@ export function SessionChip({ session, onClick, isActive, past = false }: Sessio
     // "Past" wraps under the year inside the chip when the column is too narrow for both on one line.
     flexWrap: 'wrap' as const,
     columnGap: 4,
-    ...(past ? { border: `1px dotted ${color.textSecondary}` } : {}),
+    // A past chip is dashed and unfilled, as DraftChip is. textSecondary clears the 3:1 non-text contrast floor.
+    ...(past ? { border: `1px dashed ${color.textSecondary}`, background: 'transparent' } : {}),
   }
 
   const chip = (

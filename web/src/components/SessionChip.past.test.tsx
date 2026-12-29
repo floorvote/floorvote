@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { SessionChip, PAST_SESSION_HINT } from './SessionChip'
 
 // A past session reads "Past" inside the session chip itself, beside the year, not as a second chip. The whole chip
-// takes a dotted border and explains itself on hover. Where it filters, focus shows the explanation too; where it
+// takes a dashed border and no fill, and explains itself on hover. Where it filters, focus shows the explanation too; where it
 // sits inside a row link or card, it adds no button, so a click opens the row.
 
 const chipOf = (text: string) => screen.getByText(text).closest('[data-session-chip]') as HTMLElement
@@ -19,9 +19,11 @@ describe('SessionChip, past', () => {
     expect(document.querySelectorAll('[data-session-chip]')).toHaveLength(1)
   })
 
-  it('draws the whole chip dotted', () => {
+  it('draws the whole chip dashed and unfilled', () => {
     render(<SessionChip session="2024" past />)
-    expect(chipOf('2024').getAttribute('style')).toMatch(/border:\s*1px dotted/)
+    const style = chipOf('2024').getAttribute('style')
+    expect(style).toMatch(/border:\s*1px dashed/)
+    expect(style).toMatch(/background:\s*transparent/)
   })
 
   it('explains itself on hover', async () => {
@@ -58,11 +60,11 @@ describe('SessionChip, past', () => {
     expect(chipOf('Past')).not.toBeNull()
   })
 
-  it('leaves a current session plain: no Past, no dotted border, no hover', async () => {
+  it('leaves a current session plain: no Past, no dashed border, no hover', async () => {
     const user = userEvent.setup()
     render(<SessionChip session="2026" />)
     expect(screen.queryByText('Past')).toBeNull()
-    expect(chipOf('2026').getAttribute('style')).not.toMatch(/dotted/)
+    expect(chipOf('2026').getAttribute('style')).not.toMatch(/dashed/)
     await user.hover(chipOf('2026'))
     expect(screen.queryByRole('tooltip')).toBeNull()
   })
