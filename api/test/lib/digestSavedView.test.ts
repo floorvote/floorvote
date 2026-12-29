@@ -236,6 +236,22 @@ describe('runDigest: saved views', () => {
       for (const n of ['H 303', 'H 404', 'H 505']) expect(body).not.toContain(n)
     })
 
+    it('lists a two-year session that met the picked year, which a year now means (#1330)', async () => {
+      await makeView('v-met', 'Met in 2026', 'year=2026')
+      await seedBill({ billNumber: 'H 111', state: 'RI', session: '2025-2026', yearStart: 2025, yearEnd: 2026 })
+      await seedBill({ billNumber: 'H 333', state: 'RI', session: '2023-2024', yearStart: 2023, yearEnd: 2024 })
+      await subscribe(ada.cookie, 'v-met')
+      await subscribe(ada.cookie, 'v-ri', false)
+
+      await runDigest(env as never, db())
+
+      expect(to('ada@example.com'), 'the view has news').toHaveLength(1)
+      const body = text(sentEmails()[0].html)
+      expect(body).toContain('In your Met in 2026 view')
+      expect(body).toContain('H 111')
+      expect(body).not.toContain('H 333')
+    })
+
     it('lists nothing from another year for a view of a year alone, under either operator', async () => {
       await makeView('v-y1', 'Only 2026', 'year=2026&match=any')
       await seedBill({ billNumber: 'H 101', state: 'RI', session: '2026', yearStart: 2026 })

@@ -492,6 +492,13 @@ describe('useBillFilters holds one bill filter value', () => {
       act(() => result.current.navigate('/bills?sessionName=S2'))
       expect(result.current.filter.sessionName).toEqual([])
     })
+
+    it('ignores the session status until the page has its control (#1330), so nothing narrows the list unseen', () => {
+      const { result } = renderHook(useHarness, { wrapper: at('/bills?sessionStatus=current&status=Introduced') })
+      expect(result.current.filter.sessionStatus).toEqual([])
+      act(() => result.current.navigate('/bills?sessionStatus=past'))
+      expect(result.current.filter.sessionStatus).toEqual([])
+    })
   })
 
   describe('a saved view', () => {

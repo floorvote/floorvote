@@ -58,8 +58,9 @@ describe('year and session always narrow', () => {
     expect(await list({ sessionName: '2025', subject: 'UT:Elections' })).toEqual(['HB0002'])
     expect(await list({ sessionName: '2025', match: 'any' })).toEqual(['HB0002', 'HB0004'])
   })
-  it('a year and a session narrow each other', async () => {
-    expect(await list({ year: '2026', sessionName: '2025', match: 'any' })).toEqual([])
+  it('a year and a session are one dimension, whose values OR (#1330)', async () => {
+    expect(await list({ year: '2026', sessionName: '2025', match: 'any' })).toEqual(['HB0001', 'HB0002', 'HB0003', 'HB0004'])
+    expect(await list({ year: '2026', sessionName: '2025' })).toEqual(['HB0001', 'HB0002', 'HB0003', 'HB0004'])
   })
   it('a year narrows with search too', async () => {
     expect(await list({ year: '2026', search: 'Alpha', tag: 'Clerk', match: 'any' })).toEqual([])
@@ -80,8 +81,8 @@ describe('year and session always narrow', () => {
     })
     it('the session facet leaves out its own dimension, and the others count under the year', async () => {
       const f = await facets({ sessionName: '2026', match: 'any', subject: 'UT:Elections' })
-      expect(f.sessionName['2026']).toBe(1)
-      expect(f.sessionName['2025']).toBe(1)
+      expect(f.sessionName['RI:2026']).toBe(1)
+      expect(f.sessionName['RI:2025']).toBe(1)
     })
     it('another facet counts under the narrowing year (OR)', async () => {
       const f = await facets({ year: '2026', subject: 'UT:Elections', tag: 'Clerk', match: 'any' })

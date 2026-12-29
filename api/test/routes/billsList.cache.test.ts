@@ -94,7 +94,7 @@ describe('listCache helper (direct put/get)', () => {
   it('leaves no filter out of the key: every filter the shared module names changes it when it is set', () => {
     // One value per filter, taken from the module's own definitions so a filter added to it must be added here too.
     const SET: Record<string, string> = {
-      status: 'status=Passed', stage: 'stage=passed', year: 'year=2026', sessionName: 'sessionName=2026', state: 'state=NJ',
+      status: 'status=Passed', stage: 'stage=passed', year: 'year=2026', sessionName: 'sessionName=2026', sessionStatus: 'sessionStatus=current', state: 'state=NJ',
       position: 'position=Support', priority: 'priority=high', tag: 'tag=Clerk', subject: 'subject=UT:Elections',
       minRelevance: 'minRelevance=5', search: 'search=election', myBills: 'myBills=1', unvoted: 'unvoted=1', newMatches: 'newMatches=1',
       drafts: 'drafts=1', match: 'match=any', field: 'field.area=North',
@@ -266,7 +266,10 @@ describe('GET /bills default-list caching', () => {
     const KEPT_BY: Array<[string, () => Promise<unknown>]> = [
       ['status=Vetoed', () => seedBill({ ...anchor, status: 'Vetoed' })],
       ['stage=vetoed', () => seedBill({ ...anchor, statusStage: 'vetoed' })],
-      ['year=2031', () => seedBill({ ...anchor, yearStart: 2031 })],
+      // A year lists the sessions that met in it (#1330): the anchor is in a session of its own.
+      ['year=2031', () => seedBill({ ...anchor, session: '2031 Session', yearStart: 2031 })],
+      // With no session copy, a session ending this year or later is current; the default bills' sessions have no years.
+      ['sessionStatus=current', () => seedBill({ ...anchor, session: '2099 Session', yearStart: 2099, yearEnd: 2099 })],
       ['sessionName=2031', () => seedBill({ ...anchor, session: '2031' })],
       ['state=ZZ', () => seedBill({ ...anchor, state: 'ZZ' })],
       ['priority=medium', () => seedBill({ ...anchor, priority: 'medium' })],

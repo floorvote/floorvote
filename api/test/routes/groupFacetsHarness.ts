@@ -19,7 +19,7 @@ import {
 
 export type Counts = Record<string, number>
 export type Facets = {
-  status: Counts; stage: Counts; statusGroups?: Record<string, { stage: string | null; rank: number }>; sessionName: Counts; year: Counts; state: Counts
+  status: Counts; stage: Counts; statusGroups?: Record<string, { stage: string | null; rank: number }>; sessionName: Counts; sessionStatus: Counts; year: Counts; state: Counts
   priority: Counts; position: Counts; tag: Counts; subject: Counts
   field: Record<string, Counts>
   myBillsCount: number; newMatchesCount: number; unvotedCount: number; draftCount: number
@@ -62,6 +62,9 @@ const TIMES = ['2026-01-01 00:00:00', '2026-01-02 00:00:00', '2026-01-03 00:00:0
 const GROUPS = [[0, 1], [2, 3], [4, 5, 6], [7, 8], [9, 10], [11, 12, 13], [14, 15], [16, 17], [18, 19], [20, 21]]
 const COUNT = 34
 
+// The Session dimension's three keys (#1330): a pick of any leaves the whole dimension out of each of their counts.
+const SESSION = ['sessionStatus', 'year', 'sessionName']
+
 // [the anchor's query, the dimensions it filters, whose own counts it narrows under AND]
 const AND_ANCHORS: Array<[string, string[]]> = [
   ['', []], ['status=Passed', ['status', 'stage']], ['priority=high', ['priority']], ['tag=Energy', ['tag']], ['position=Support', ['position']],
@@ -76,13 +79,15 @@ const AND_ANCHORS: Array<[string, string[]]> = [
 // which narrows every count. They run in files of their own (groupFacetsRandom4, 5), to keep each file's run short for
 // the time-balanced shards in vitest.config.mts.
 const PROVIDER_AND_ANCHORS: Array<[string, string[]]> = [
-  ['state=NJ', ['state']], ['stage=passed', ['stage', 'status']], ['year=2026', ['year']], ['sessionName=2025', ['sessionName']], ['drafts=1', []],
-  ['year=2026&sessionName=2025', ['year', 'sessionName']], ['state=TX&stage=introduced', ['state', 'stage', 'status']], ['drafts=1&status=Passed', ['status', 'stage']],
-  ['status=Passed&stage=introduced', ['status', 'stage']],
+  ['state=NJ', ['state']], ['stage=passed', ['stage', 'status']], ['year=2026', SESSION], ['sessionName=2025', SESSION], ['drafts=1', []],
+  ['year=2026&sessionName=2025', SESSION], ['state=TX&stage=introduced', ['state', 'stage', 'status']], ['drafts=1&status=Passed', ['status', 'stage']],
+  ['status=Passed&stage=introduced', ['status', 'stage']], ['sessionStatus=current', SESSION], ['sessionStatus=past&status=Passed', [...SESSION, 'status', 'stage']],
+  ['sessionName=NJ:2026&sessionStatus=past', SESSION],
 ]
 const PROVIDER_OR_ANCHORS = [
   'state=NJ', 'stage=passed', 'year=2026', 'sessionName=2025', 'drafts=1', 'year=2025&sessionName=2026', 'state=TX&stage=introduced&year=2026',
-  'drafts=1&priority=high', 'sessionName=2025&status=Passed', 'status=Passed&stage=introduced',
+  'drafts=1&priority=high', 'sessionName=2025&status=Passed', 'status=Passed&stage=introduced', 'sessionStatus=current&status=Passed',
+  'sessionStatus=past&priority=high&tag=Energy', 'sessionName=TX:2025&sessionStatus=current&state=NJ',
 ]
 const OR_ANCHORS = [
   'status=Passed', 'priority=high', 'tag=Energy', 'position=Support', 'field.cf1=Labor', 'subject=NJ:Elections',
@@ -142,6 +147,7 @@ export function randomFixtureSuite(seed: number, modes: Array<'AND' | 'OR'> = ['
       const add = (param: string, counts: Counts) => { for (const [v, n] of Object.entries(counts)) out.push([param, v, n]) }
       if (!skip.includes('status')) add('status', f.status)
       if (!skip.includes('stage')) add('stage', f.stage)
+      if (!skip.includes('sessionStatus')) add('sessionStatus', f.sessionStatus)
       if (!skip.includes('year')) add('year', f.year)
       if (!skip.includes('sessionName')) add('sessionName', f.sessionName)
       if (!skip.includes('state')) add('state', f.state)
@@ -173,9 +179,9 @@ export function randomFixtureSuite(seed: number, modes: Array<'AND' | 'OR'> = ['
       it(`AND: ${qs || 'no filter'}`, async () => { await expectCountsMatch(qs, skip) })
     }
     for (const qs of modes.includes('OR') ? orAnchors : []) {
-      // The year and the session always narrow (#1221), so under OR they act as under AND: a picked one's own counts are the
-      // facet with its dimension left out, which does not promise the union that picking another value of it makes.
-      const narrowing = ['year', 'sessionName'].filter(k => qs.split('&').some(p => p.startsWith(`${k}=`)))
+      // The Session dimension always narrows (#1221, #1330), so under OR it acts as under AND: a picked value's own counts are the
+      // facet with the whole dimension left out, which does not promise the union that picking another value of it makes.
+      const narrowing = SESSION.some(k => qs.split('&').some(p => p.startsWith(`${k}=`))) ? SESSION : []
       it(`OR: ${qs}`, async () => { await expectCountsMatch(`${qs}&match=any`, narrowing) })
     }
   })

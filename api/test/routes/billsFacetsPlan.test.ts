@@ -85,6 +85,10 @@ describe('GET /bills/facets query plans', () => {
       env.DB.prepare(`INSERT INTO bill_custom_field_values (bill_id, field_id, value, set_by) SELECT id, 'field-binary', '1', '${userId}' FROM bills WHERE substr(id, 5) % 1200 = 0`),
       // The member has voted on a few bills, so the my bills and unvoted scopes each name some.
       env.DB.prepare(`INSERT INTO member_votes (id, user_id, bill_id, position) SELECT 'v' || id, '${userId}', id, 'support' FROM bills WHERE substr(id, 5) % 2000 = 0`),
+      // The instance's session copy: each state's four sessions, the newest current.
+      env.DB.prepare(`INSERT INTO legislative_sessions (state, session_id, name, year_start, year_end, current, position)
+        SELECT st.s, st.s || '-' || k.k, 's' || k.k, 2023 + k.k, 2024 + k.k, k.k = 3, 3 - k.k
+        FROM (SELECT 'UT' AS s UNION ALL SELECT 'NJ' UNION ALL SELECT 'TX') st, (SELECT 0 AS k UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3) k`),
       env.DB.prepare('ANALYZE'),
       // One draft, as a tenant that has any has a few: the stats still say every bill has the same is_draft.
       env.DB.prepare("UPDATE bills SET is_draft = 1 WHERE id = 'bill00002'"),
@@ -463,7 +467,8 @@ describe('GET /bills/facets query plans', () => {
   // tracked bills of new matches), and the planner starts from it and reads only those bills' rows: on a copy of the
   // largest instance that cost 0.0 to 25 ms locally against 8 to 27 ms through the facets index whole.
   const BROAD_REQUESTS = [
-    '', 'status=Passed', 'stage=passed', 'state=NJ', 'sessionName=s0', 'year=2025', 'minRelevance=7',
+    '', 'status=Passed', 'stage=passed', 'state=NJ', 'sessionName=s0', 'sessionName=NJ:s0', 'year=2025', 'sessionStatus=current', 'sessionStatus=past', 'minRelevance=7',
+    'sessionStatus=current&status=Passed', 'sessionStatus=current&status=Passed&match=any', 'sessionStatus=past&sessionName=NJ:s3&state=NJ&match=any',
     'priority=none', 'position=none', 'unvoted=1',
     'state=NJ&status=Passed', 'year=2025&state=NJ',
     'state=NJ&status=Passed&match=any', 'year=2025&state=NJ&match=any', 'tag=Energy&status=Passed&match=any', 'priority=high&position=Support&match=any',
@@ -683,9 +688,9 @@ describe('GET /bills/facets query plans', () => {
   // table, for most bills, where the facets index read whole is cheaper.
   it('reads the bills under a year from the facets index, for every count of the page load', async () => {
     const wrong: string[] = []
-    for (const qs of ['year=2025', 'year=2025&state=NJ', 'year=2025&match=any']) {
+    for (const qs of ['year=2025', 'year=2025&state=NJ', 'year=2025&match=any', 'sessionStatus=current', 'sessionStatus=past&match=any&status=Passed', 'sessionName=NJ:s1&tag=Energy']) {
       for (const p of await facetPlans(pageLoad(qs))) {
-        const bad = p.plan.split('\n').filter(l => /^(SCAN|SEARCH) (m|bills) USING INDEX idx_bills_year_start\b/.test(l.trim()))
+        const bad = p.plan.split('\n').filter(l => /^(SCAN|SEARCH) (m|bills) USING INDEX idx_bills_(year_start|session)\b/.test(l.trim()))
         if (bad.length > 0) wrong.push(`"${qs}"\n${p.sql}\n${p.plan}`)
       }
     }

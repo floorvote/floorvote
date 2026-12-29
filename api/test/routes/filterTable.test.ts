@@ -35,6 +35,12 @@ describe('the table of filters', () => {
     expect((FILTER_TABLE.status as { joins?: string }).joins).toBeUndefined()
   })
 
+  it('joins the year and the named session into the session status: one Session dimension, which every facet of it leaves out whole (#1330)', () => {
+    expect((FILTER_TABLE.year as { joins?: string }).joins).toBe('sessionStatus')
+    expect((FILTER_TABLE.sessionName as { joins?: string }).joins).toBe('sessionStatus')
+    expect((FILTER_TABLE.sessionStatus as { joins?: string; narrows?: boolean }).narrows).toBe(true)
+  })
+
   it('gives the filters with no facet count no place in the response', () => {
     // A minimum relevance, search, the group operator, and the committee scope are filters nobody picks a value of from a count.
     const names = BILL_FILTER_DEFS.filter(d => (FILTER_TABLE as Record<string, { facet: unknown }>)[d.name].facet === null).map(d => d.name).sort()
@@ -66,7 +72,7 @@ describe('the facets response built for a list with nothing in it', () => {
   it('counts nothing, and keeps the tenant-wide values it is given', () => {
     const empty = JSON.parse(JSON.stringify(emptyFacets({ subjectStates: ['NJ'], billStates: ['NJ', 'TX'], hasDrafts: true, hasCommittees: false })))
     expect(empty).toEqual({
-      status: {}, stage: {}, statusGroups: {}, priority: { none: 0, __any__: 0 }, year: {}, sessionName: {}, state: {},
+      status: {}, stage: {}, statusGroups: {}, priority: { none: 0, __any__: 0 }, sessionStatus: {}, year: {}, sessionName: {}, sessionInfo: {}, state: {},
       position: { none: 0, __any__: 0 }, tag: { __any__: 0 }, subject: {}, committee: {}, committeeInfo: {}, subjectStates: ['NJ'], billStates: ['NJ', 'TX'],
       field: {}, myBillsCount: 0, newMatchesCount: 0, unvotedCount: 0, draftCount: 0, hasDrafts: true, hasCommittees: false,
     })
@@ -85,6 +91,6 @@ describe('the facts the cube applies to its rows', () => {
   })
 
   it('checks every filter the table marks as a cube fact, and each passes', () => {
-    expect(checkCubeFacts().sort()).toEqual(['sessionName', 'stage', 'state', 'status', 'year'])
+    expect(checkCubeFacts().sort()).toEqual(['sessionName', 'sessionStatus', 'stage', 'state', 'status', 'year'])
   })
 })

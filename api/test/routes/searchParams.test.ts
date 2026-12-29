@@ -660,7 +660,8 @@ describe('one name per filter', () => {
       const f = await facets('')
       expect(f.tag).toEqual(expect.objectContaining({ Energy: 1 }))
       expect(f.subject).toEqual({ 'UT:Elections': 1 })
-      expect(f.sessionName).toEqual({ [OLDER]: 2, [NEWER]: 1 })
+      // Keyed by the qualified name, `XX:<name>` (#1330).
+      expect(f.sessionName).toEqual({ [`RI:${OLDER}`]: 2, [`RI:${NEWER}`]: 1 })
       expect(f.field[TEAM_ID]).toEqual(expect.objectContaining({ Ada: 1, Bo: 1 }))
     })
     it('has none of the old keys', async () => {
@@ -671,7 +672,7 @@ describe('one name per filter', () => {
       const f = await facets(`field.team=Ada&${sessionQs('sessionName', NEWER)}&tag=Energy`)
       // Each facet counts with every filter but its own: the team facet sees the session and tag filters (no bill
       // is in both), and the session facet sees the team and tag filters (HB0001 only).
-      expect(f.sessionName).toEqual({ [OLDER]: 1 })
+      expect(f.sessionName).toEqual({ [`RI:${OLDER}`]: 1 })
       expect(Object.values(f.field[TEAM_ID] ?? {}).filter(n => n > 0)).toEqual([])
     })
   })

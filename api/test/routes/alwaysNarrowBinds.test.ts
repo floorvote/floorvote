@@ -57,7 +57,7 @@ describe('the facets cube under match=any stays within the bound-value limit', (
         const facets = await get('/facets', [...base, ['sessionName', '2025']])
         expect(facets.status).toBe(200)
         const total = (await get('', [...base, ['sessionName', '2026']])).body.pagination.total
-        expect(facets.body.sessionName['2026']).toBe(total)
+        expect(facets.body.sessionName['RI:2026']).toBe(total)
       })
     })
   }
@@ -80,11 +80,14 @@ describe('the facets cube under match=any stays within the bound-value limit', (
     })
   })
 
-  // The list form's statements bind the whole filter in the `cur` table and the facet's own filter again (the scopes, the
-  // years and sessions) beside it: V + S + N. A filter past half the limit through its years, or through a search that binds
-  // its words (past the ids cap), overflows that unless the statement measures itself and reads the current result's keys.
+  // The list form's statements bind the whole filter in the `cur` table and the facet's own filter again (the scopes)
+  // beside it: V + S + N. A filter past half the limit through a pick bound value by value (states), or through a search that
+  // binds its words (past the ids cap), overflows that unless the statement measures itself and reads the current result's
+  // keys. Years no longer do: the Session dimension binds its pick as one JSON value (#1330).
   describe('a filter past half the bound-value limit', () => {
-    const years = (n: number) => Array.from({ length: n }, (_, i) => ['year', String(2026 - i)] as [string, string])
+    // n state codes, the seeded bills' among them, so the filter matches them.
+    const states = (n: number) => ['RI', ...Array.from({ length: n - 1 }, (_, i) => `Q${String.fromCharCode(65 + (i % 26))}${i >= 26 ? 'X' : ''}`)]
+      .map(s => ['state', s] as [string, string])
     // One segment that matches every seeded bill, and one of six words that matches none: about 30 bound values in all.
     const search: [string, string] = ['search', 'HB, alpha beta gamma delta epsilon zeta']
     const sqls: string[] = []
@@ -104,8 +107,8 @@ describe('the facets cube under match=any stays within the bound-value limit', (
     beforeEach(() => { freshForm.perBillMax = 25; countStrategy.keysMax = 0; searchForm.idsMax = saved.idsMax })
 
     for (const [name, query, setup] of [
-      ['50 years and a status', [...years(50), ['status', 'Passed']], () => undefined],
-      ['20 years, a status, and a search past the ids cap', [...years(20), ['status', 'Passed'], search], () => { searchForm.idsMax = 0 }],
+      ['50 states and a status', [...states(50), ['status', 'Passed']], () => undefined],
+      ['20 states, a status, and a search past the ids cap', [...states(20), ['status', 'Passed'], search], () => { searchForm.idsMax = 0 }],
     ] as Array<[string, Array<[string, string]>, () => void]>) {
       describe(name, () => {
         beforeEach(() => setup())
@@ -143,7 +146,7 @@ describe('the facets cube under match=any stays within the bound-value limit', (
     // at once, so a Worker held that many copies. They are let through a few at a time (`keyedInFlight`), costing no
     // database time, since D1 runs one database's statements one after another.
     it('runs at most keyedInFlight.max of the statements that bind every key at a time, with counts unchanged', async () => {
-      const q: Array<[string, string]> = [...years(50), ['status', 'Passed'], ['match', 'any']]
+      const q: Array<[string, string]> = [...states(50), ['status', 'Passed'], ['match', 'any']]
       let now = 0
       let most = 0
       let keyedRuns = 0
@@ -166,11 +169,14 @@ describe('the facets cube under match=any stays within the bound-value limit', (
         }) as typeof stmt.bind
         return stmt
       })
+      // One at a time: the filter's two keyed statements then queue behind each other.
+      const savedMax = keyedInFlight.max
+      keyedInFlight.max = 1
       let facets
-      try { facets = await get('/facets', q) } finally { spy.mockRestore() }
+      try { facets = await get('/facets', q) } finally { spy.mockRestore(); keyedInFlight.max = savedMax }
       expect(facets.status).toBe(200)
-      expect(keyedRuns, 'the keys form was taken').toBeGreaterThan(keyedInFlight.max)
-      expect(most).toBeLessThanOrEqual(keyedInFlight.max)
+      expect(keyedRuns, 'the keys form was taken').toBeGreaterThan(1)
+      expect(most).toBeLessThanOrEqual(1)
       for (const year of ['2024', '2025', '2026']) {
         expect(facets.body.year[year] ?? 0, `year ${year}`).toBe(await listTotal([...without(q, 'year'), ['year', year]]))
       }
@@ -181,10 +187,10 @@ describe('the facets cube under match=any stays within the bound-value limit', (
     })
 
     it('counts the same with the keys bound as several values', async () => {
-      const q: Array<[string, string]> = [...years(50), ['status', 'Passed'], ['match', 'any']]
+      const q: Array<[string, string]> = [...states(50), ['status', 'Passed'], ['match', 'any']]
       const whole = await facetsOf(q)
       const saved = keyListBytes.valueBytes
-      keyListBytes.valueBytes = 20 // a key or two a value
+      keyListBytes.valueBytes = 80 // two keys a value: three values for the six bills, within D1's five terms of a compound SELECT
       try {
         const split = await facetsOf(q)
         expect(split.status).toBe(200)
@@ -196,7 +202,7 @@ describe('the facets cube under match=any stays within the bound-value limit', (
     })
 
     it('keeps a filter that fits on the list form, with no keys read', async () => {
-      const q: Array<[string, string]> = [...years(30), ['status', 'Passed'], ['match', 'any']]
+      const q: Array<[string, string]> = [...states(30), ['status', 'Passed'], ['match', 'any']]
       const facets = await facetsOf(q)
       expect(facets.status).toBe(200)
       expect(listForm(), 'the statements test freshness with the cur table').toBe(true)
@@ -243,9 +249,10 @@ describe('the facets cube under match=any stays within the bound-value limit', (
           const total = (await get('', [...query.filter(([k]) => k !== 'year'), ['year', year]])).body.pagination.total
           expect(facets.body.year[year] ?? 0, `year ${year}`).toBe(total)
         }
+        // The year and the session are one dimension (#1330): a session's count leaves out the picked years.
         for (const session of ['2024', '2025', '2026']) {
-          const total = (await get('', [...query, ['sessionName', session]])).body.pagination.total
-          expect(facets.body.sessionName[session] ?? 0, `session ${session}`).toBe(total)
+          const total = (await get('', [...query.filter(([k]) => k !== 'year'), ['sessionName', `RI:${session}`]])).body.pagination.total
+          expect(facets.body.sessionName[`RI:${session}`] ?? 0, `session ${session}`).toBe(total)
         }
       })
     }

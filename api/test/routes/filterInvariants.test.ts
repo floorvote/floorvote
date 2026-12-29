@@ -5,7 +5,7 @@ import { getDb } from '../../src/db/client'
 import { app } from '../../src/index'
 import { inArray } from 'drizzle-orm'
 import {
-  billSubjects, officialPositions, associationConfig, bills, customFieldDefinitions, billCustomFieldValues, memberVotes, notes,
+  billSubjects, officialPositions, associationConfig, bills, customFieldDefinitions, billCustomFieldValues, memberVotes, notes, legislativeSessions,
 } from '../../src/db/schema'
 
 // Every filter that is a bill fact: status, stage, year, session, state, position,
@@ -18,7 +18,7 @@ const DIMENSIONS: Array<{ key: string; param: string; value: string; promised?: 
   { key: 'status',    param: 'status',    value: 'Passed',        promised: f => f.status?.Passed },
   { key: 'stage',     param: 'stage',     value: 'passed',        promised: f => f.stage?.passed },
   { key: 'year',      param: 'year',      value: '2026',          promised: f => f.year?.['2026'] },
-  { key: 'session',   param: 'sessionName', value: '2026',          promised: f => f.sessionName?.['2026'] },
+  { key: 'session',   param: 'sessionStatus', value: 'current',     promised: f => f.sessionStatus?.current },
   { key: 'state',     param: 'state',     value: 'NJ',            promised: f => f.state?.NJ },
   { key: 'priority',  param: 'priority',  value: 'high',          promised: f => f.priority?.high },
   { key: 'tags',      param: 'tag',       value: 'Clerk',         promised: f => f.tag?.Clerk },
@@ -44,10 +44,11 @@ const ids = (r: { bills: Array<{ id: string }> }) => new Set(r.bills.map(b => b.
 // Status and stage are ONE bill fact (#677): a bill matches when its status is chosen OR its stage is. So the pair is
 // not two facts the group operator joins: picked together they are the union under AND as well as OR, and neither
 // one's facet count promises the total after picking the other. Each is checked against every other dimension as usual.
-const SAME_FACT = new Set(['status', 'stage'])
+// A year and a session status are one fact too, the Session dimension (#1330), whose values OR together under either operator.
+const SAME_FACTS = [new Set(['status', 'stage']), new Set(['year', 'session'])]
 // The facts that always narrow: the group operator never joins them (#1221).
 const NARROWING = new Set(['year', 'session'])
-const oneFact = (a: { key: string }, b: { key: string }) => SAME_FACT.has(a.key) && SAME_FACT.has(b.key)
+const oneFact = (a: { key: string }, b: { key: string }) => SAME_FACTS.some(f => f.has(a.key) && f.has(b.key))
 
 // Run once on single bills, then again with every bill given an identical companion (#380): the two share
 // their provider facts and the team's values are stored on the original only, so the group reads them
@@ -87,8 +88,10 @@ for (const grouped of [false, true]) describe(`filter algebra${grouped ? ' on co
       status: on.has('status') ? 'Passed' : 'Introduced',
       statusStage: on.has('stage') ? 'passed' : 'introduced',
       state: on.has('state') ? 'NJ' : 'TX',
-      session: on.has('session') ? '2026' : '2025',
+      // One session for each pair of the year and the session status, as the copy below lists it, so each is its own value.
+      session: `${on.has('year') ? 'Y26' : 'Y25'}-${on.has('session') ? 'current' : 'past'}`,
       yearStart: on.has('year') ? 2026 : 2025,
+      yearEnd: on.has('year') ? 2026 : 2025,
       relevanceScore: on.has('relevance') ? 8 : 1,
     }
     const id = await seedBill({
@@ -143,6 +146,11 @@ for (const grouped of [false, true]) describe(`filter algebra${grouped ? ' on co
       value: JSON.stringify([{ name: 'Clerk' }]),
     })
 
+    // The instance's session copy: in each state, a current and a past session for each of the two years.
+    await db.insert(legislativeSessions).values(['NJ', 'TX'].flatMap(state => ['Y26', 'Y25'].flatMap(y => ['current', 'past'].map((c, i) => ({
+      state, sessionId: `${state}-${y}-${c}`, name: `${y}-${c}`, yearStart: y === 'Y26' ? 2026 : 2025, yearEnd: y === 'Y26' ? 2026 : 2025, current: c === 'current', position: i,
+    })))))
+
     for (const k of DIM_KEYS) {
       await seedDimBill(`S-${k}`, new Set([k]), userId)
     }
@@ -190,7 +198,8 @@ for (const grouped of [false, true]) describe(`filter algebra${grouped ? ' on co
       if (a.key >= b.key) continue
 
       // The year and the session always narrow (#1221), so beside any other filter the operator leaves them alone: OR is the intersection too.
-      if (NARROWING.has(a.key) || NARROWING.has(b.key)) {
+      // Beside each other they are one fact, whose values OR (below).
+      if ((NARROWING.has(a.key) || NARROWING.has(b.key)) && !oneFact(a, b)) {
         it(`${a.key} OR ${b.key} is the intersection, since the operator does not join ${NARROWING.has(a.key) ? a.key : b.key}`, async () => {
           const A = ids(await listBills({ [a.param]: a.value }))
           const B = ids(await listBills({ [b.param]: b.value }))

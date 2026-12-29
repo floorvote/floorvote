@@ -1571,7 +1571,7 @@ describe('GET /bills/facets', () => {
     const body = await res.json() as {
       status: Record<string, number>
       priority: Record<string, number>
-      session: Record<string, number>
+      sessionName: Record<string, number>
       tag: Record<string, number>
       position: Record<string, number>
       myBillsCount: number
@@ -1581,8 +1581,8 @@ describe('GET /bills/facets', () => {
     expect(body.priority['high']).toBe(1)
     expect(body.priority['low']).toBe(1)
     expect(body.priority['medium']).toBe(1)
-    expect(body.sessionName['2025']).toBe(2)
-    expect(body.sessionName['2024']).toBe(1)
+    expect(body.sessionName['RI:2025']).toBe(2)
+    expect(body.sessionName['RI:2024']).toBe(1)
     expect(body.tag['Voting']).toBe(2)
     expect(body.tag['Election Admin']).toBe(1)
     expect(body.position['none']).toBe(3)
@@ -1605,28 +1605,30 @@ describe('GET /bills/facets', () => {
   it('returns year facets with counts', async () => {
     // beforeEach seeds HB 1 (session 2025), SB 2 (session 2024), AB 3 (session 2025) — no yearStart set
     // Add bills with yearStart to test year facets
-    await seedBill({ billNumber: 'Y1', yearStart: 2026, yearEnd: 2026 })
-    await seedBill({ billNumber: 'Y2', yearStart: 2025, yearEnd: 2026 })
-    await seedBill({ billNumber: 'Y3', yearStart: 2025, yearEnd: 2025 })
+    // A year counts the sessions that met in it (#1330), so each bill is in a session of its own years.
+    await seedBill({ billNumber: 'Y1', session: '2026 Session', yearStart: 2026, yearEnd: 2026 })
+    await seedBill({ billNumber: 'Y2', session: '2025-2026 Session', yearStart: 2025, yearEnd: 2026 })
+    await seedBill({ billNumber: 'Y3', session: '2025 Session', yearStart: 2025, yearEnd: 2025 })
     const res = await appFetch('http://localhost/api/bills/facets', {
       headers: { Cookie: `session=${token}` },
     })
     expect(res.status).toBe(200)
     const body = await res.json() as { year: Record<string, number> }
-    expect(body.year['2026']).toBe(1)
+    expect(body.year['2026'], 'Y1, and Y2, whose session met in 2026 too').toBe(2)
     expect(body.year['2025']).toBe(2)
   })
 
   it('year facet counts are disjunctive (exclude own filter)', async () => {
-    await seedBill({ billNumber: 'Y1', yearStart: 2026, yearEnd: 2026 })
-    await seedBill({ billNumber: 'Y2', yearStart: 2025, yearEnd: 2026 })
-    await seedBill({ billNumber: 'Y3', yearStart: 2025, yearEnd: 2025 })
+    // A year counts the sessions that met in it (#1330), so each bill is in a session of its own years.
+    await seedBill({ billNumber: 'Y1', session: '2026 Session', yearStart: 2026, yearEnd: 2026 })
+    await seedBill({ billNumber: 'Y2', session: '2025-2026 Session', yearStart: 2025, yearEnd: 2026 })
+    await seedBill({ billNumber: 'Y3', session: '2025 Session', yearStart: 2025, yearEnd: 2025 })
     const res = await appFetch('http://localhost/api/bills/facets?year=2026', {
       headers: { Cookie: `session=${token}` },
     })
     const body = await res.json() as { year: Record<string, number> }
     expect(body.year['2025']).toBe(2)
-    expect(body.year['2026']).toBe(1)
+    expect(body.year['2026']).toBe(2)
   })
 
   it('position facet shows set position and none count', async () => {
