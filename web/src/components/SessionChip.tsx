@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { CHIP_BASE, chipOutline } from '../lib/chipStyles'
-import { color, fontWeight } from '../styles/tokens'
+import { color, fontSize, fontWeight, radius } from '../styles/tokens'
 import { HoverTooltip } from './HoverTooltip'
 
 /** What a past session chip explains on hover (#1331). */
@@ -13,7 +13,7 @@ interface SessionChipProps {
   isActive?: boolean
   /**
    * The bill's session is past (#1331). The chip then reads "Past" beside the year and
-   * explains itself. The chip is dashed and unfilled. With no year it reads "Past" alone, as on a feed card.
+   * explains itself. Past is a small pill of the card surface inside the gray chip. With no year it reads "Past" alone, as on a feed card.
    */
   past?: boolean
 }
@@ -28,9 +28,10 @@ export function SessionChip({ session, onClick, isActive, past = false }: Sessio
     minWidth: 0,
     // "Past" wraps under the year inside the chip when the column is too narrow for both on one line.
     flexWrap: 'wrap' as const,
-    columnGap: 4,
-    // A past chip is dashed and unfilled, as DraftChip is. textSecondary clears the 3:1 non-text contrast floor.
-    ...(past ? { border: `1px dashed ${color.textSecondary}`, background: 'transparent' } : {}),
+    columnGap: 5,
+    rowGap: 2,
+    // A past chip keeps the normal fill; the Past pill sits nearer its right edge than the year sits to the left.
+    ...(past ? { padding: session ? '3px 4px 3px 10px' : '3px 4px' } : {}),
   }
 
   const chip = (
@@ -40,7 +41,18 @@ export function SessionChip({ session, onClick, isActive, past = false }: Sessio
           {session}
         </span>
       )}
-      {past && <span style={{ fontWeight: fontWeight.normal, whiteSpace: 'nowrap' }}>Past</span>}
+      {past && (
+        // Past is a small rounded rect of the card surface inside the gray chip: no dashed or dotted line.
+        <span
+          data-past-pill=""
+          style={{
+            background: color.white, color: color.textSecondary, fontSize: fontSize.xs, fontWeight: fontWeight.medium,
+            lineHeight: '15px', padding: '0 6px', borderRadius: radius.xs, whiteSpace: 'nowrap',
+          }}
+        >
+          Past
+        </span>
+      )}
     </span>
   )
 

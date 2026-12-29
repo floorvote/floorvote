@@ -3,10 +3,13 @@ import type React from 'react'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SessionChip, PAST_SESSION_HINT } from './SessionChip'
+import { CHIP_BASE } from '../lib/chipStyles'
+import { color } from '../styles/tokens'
 
-// A past session reads "Past" inside the session chip itself, beside the year, not as a second chip. The whole chip
-// takes a dashed border and no fill, and explains itself on hover. Where it filters, focus shows the explanation too; where it
-// sits inside a row link or card, it adds no button, so a click opens the row.
+// A past session reads "Past" inside the session chip itself, beside the year, not as a second chip. Past sits in a
+// small pill of the card surface inside the normal gray chip, and the chip explains itself on hover. Where it
+// filters, focus shows the explanation too; where it sits inside a row link or card, it adds no button, so a click
+// opens the row.
 
 const chipOf = (text: string) => screen.getByText(text).closest('[data-session-chip]') as HTMLElement
 
@@ -19,11 +22,20 @@ describe('SessionChip, past', () => {
     expect(document.querySelectorAll('[data-session-chip]')).toHaveLength(1)
   })
 
-  it('draws the whole chip dashed and unfilled', () => {
+  it('keeps the normal gray chip, with no dashed or dotted line', () => {
     render(<SessionChip session="2024" past />)
-    const style = chipOf('2024').getAttribute('style')
-    expect(style).toMatch(/border:\s*1px dashed/)
-    expect(style).toMatch(/background:\s*transparent/)
+    const chip = chipOf('2024')
+    expect(chip.style.background).toBe(CHIP_BASE.background)
+    expect(chip.getAttribute('style')).not.toMatch(/dashed|dotted/)
+  })
+
+  it('sets Past in a rounded pill of the card surface inside the chip', () => {
+    render(<SessionChip session="2024" past />)
+    const pill = screen.getByText('Past')
+    expect(pill.hasAttribute('data-past-pill')).toBe(true)
+    expect(pill.style.background).toBe(color.white)
+    expect(pill.style.borderRadius).not.toBe('')
+    expect(pill.closest('[data-session-chip]')).toBe(chipOf('2024'))
   })
 
   it('explains itself on hover', async () => {
@@ -60,11 +72,11 @@ describe('SessionChip, past', () => {
     expect(chipOf('Past')).not.toBeNull()
   })
 
-  it('leaves a current session plain: no Past, no dashed border, no hover', async () => {
+  it('leaves a current session plain: no Past pill, no hover', async () => {
     const user = userEvent.setup()
     render(<SessionChip session="2026" />)
     expect(screen.queryByText('Past')).toBeNull()
-    expect(chipOf('2026').getAttribute('style')).not.toMatch(/dashed/)
+    expect(document.querySelector('[data-past-pill]')).toBeNull()
     await user.hover(chipOf('2026'))
     expect(screen.queryByRole('tooltip')).toBeNull()
   })
