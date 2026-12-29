@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { BillDetail } from './BillDetail'
 import * as api from '../lib/api'
@@ -226,5 +226,23 @@ describe('bill page session chip', () => {
     await renderBill({ session: '', yearStart: 2025 })
     expect(screen.queryByRole('button', { name: /session|2025/i })).toBeNull()
     expect(screen.queryByText('2025-2026')).toBeNull()
+  })
+
+  it('reads Past inside the chip, keeping its year filter, when the bill is from a past session', async () => {
+    await renderBill({ session: '2023-2024', yearStart: 2023, yearEnd: 2024, sessionCurrent: false })
+    const chip = screen.getByText('2023-2024').closest('[data-session-chip]')
+    expect(chip).not.toBeNull()
+    expect(within(chip as HTMLElement).getByText('Past')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /2023-2024/ }))
+    expect(routerMock.navigate).toHaveBeenCalledWith('/bills?year=2023&state=RI')
+  })
+
+  it.each([
+    ['a current session', { sessionCurrent: true }],
+    ['an unknown session', { sessionCurrent: null }],
+    ['a draft', { sessionCurrent: false, isDraft: true }],
+  ])('leaves the chip plain for %s', async (_label, over) => {
+    await renderBill({ session: '2025-2026', yearStart: 2025, ...over })
+    expect(screen.queryByText('Past')).toBeNull()
   })
 })

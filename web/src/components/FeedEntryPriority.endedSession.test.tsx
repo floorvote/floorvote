@@ -22,7 +22,7 @@ describe('FeedEntryPriority warning (#1209)', () => {
   it('asks when the lead bill is from a session that has ended', () => {
     render(<FeedEntryPriority entry={entry({ sessionCurrent: false, yearStart: 2025, yearEnd: 2026 })} isAdmin onPrioritized={vi.fn()} onDismissed={vi.fn()} />)
     pick()
-    expect(confirmMock).toHaveBeenCalledWith('This bill is from the 2025–2026 session, which has ended. Set its priority anyway?')
+    expect(confirmMock).toHaveBeenCalledWith('This bill is from a past session (2025–2026). Set its priority anyway?')
     expect(apiFetchMock).not.toHaveBeenCalled()
   })
 

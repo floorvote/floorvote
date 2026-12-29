@@ -1222,7 +1222,7 @@ describe('BulkActionBar warning for sessions that have ended', () => {
     ...Array.from({ length: ended }, (_, i) => ({ id: `old${i}`, priority: null, position: null, sessionCurrent: false })),
     ...Array.from({ length: others }, (_, i) => ({ id: `cur${i}`, priority: null, position: null, sessionCurrent: other })),
   ]
-  const ENDED_3_OF_12 = '3 of these 12 bills are from sessions that have ended. Set their priority anyway?'
+  const ENDED_3_OF_12 = '3 of these 12 bills are from past sessions. Set their priority anyway?'
   const stagePriority = (label: string) => { fireEvent.click(priorityPill()); fireEvent.click(screen.getByText(label)) }
   const apply = (n: number) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`Apply to ${n} bills?`, 'i') }))
   const bulkPosts = () => vi.mocked(apiFetch).mock.calls.filter(c => c[0] === '/bills/bulk')
@@ -1258,7 +1258,7 @@ describe('BulkActionBar warning for sessions that have ended', () => {
       apply(4)
       await waitFor(() => expect(bulkPosts()).toHaveLength(1))
       expect(confirmMock).toHaveBeenCalledTimes(1)
-      expect(confirmMock.mock.calls[0][0]).not.toContain('have ended')
+      expect(confirmMock.mock.calls[0][0]).not.toContain('past session')
       unmount()
     }
   })
@@ -1269,7 +1269,7 @@ describe('BulkActionBar warning for sessions that have ended', () => {
     apply(3)
     await waitFor(() => expect(bulkPosts()).toHaveLength(1))
     expect(confirmMock).toHaveBeenCalledTimes(1)
-    expect(confirmMock.mock.calls[0][0]).not.toContain('have ended')
+    expect(confirmMock.mock.calls[0][0]).not.toContain('past session')
   })
 
   it('does not ask when only another field is staged', async () => {
@@ -1286,7 +1286,7 @@ describe('BulkActionBar warning for sessions that have ended', () => {
     stagePriority('Low')
     apply(3)
     await waitFor(() => expect(bulkPosts()).toHaveLength(1))
-    expect(confirmMock.mock.calls[0][0]).toContain('1 of these 3 bills is from a session that has ended. Set its priority anyway?')
+    expect(confirmMock.mock.calls[0][0]).toContain('1 of these 3 bills is from a past session. Set its priority anyway?')
   })
 
   describe('with every matching bill selected', () => {
@@ -1330,7 +1330,7 @@ describe('BulkActionBar warning for sessions that have ended', () => {
       apply(12)
       await waitFor(() => expect(bulkPosts()).toHaveLength(1))
       expect(confirmMock).toHaveBeenCalledTimes(1)
-      expect(confirmMock.mock.calls[0][0]).not.toContain('have ended')
+      expect(confirmMock.mock.calls[0][0]).not.toContain('past session')
     })
 
     it('has no ended-session line over the 1,000-bill limit, where Apply is blocked and no count is read', () => {

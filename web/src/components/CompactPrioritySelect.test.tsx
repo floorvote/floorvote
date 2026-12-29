@@ -669,7 +669,7 @@ describe('CompactPrioritySelect: the keyboard focus ring', () => {
 })
 
 describe('the warning before prioritizing a bill from a session that has ended (#1209)', () => {
-  const ENDED = 'This bill is from the 2026 session, which has ended. Set its priority anyway?'
+  const ENDED = 'This bill is from a past session (2026). Set its priority anyway?'
   const pick = (value: string) => fireEvent.change(screen.getByRole('combobox'), { target: { value } })
   let confirmMock: ReturnType<typeof vi.spyOn>
   beforeEach(() => {

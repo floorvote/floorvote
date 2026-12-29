@@ -36,17 +36,17 @@ describe('bulkConfirmMessage', () => {
 describe('bulkConfirmMessage ended sessions (#1209)', () => {
   it('ends with the ended-session question when the count is above zero', () => {
     const msg = bulkConfirmMessage({ count: 12, lines: '• Priority → High', promotableCount: 0, endedSessionCount: 3 })
-    expect(msg.endsWith('3 of these 12 bills are from sessions that have ended. Set their priority anyway?')).toBe(true)
+    expect(msg.endsWith('3 of these 12 bills are from past sessions. Set their priority anyway?')).toBe(true)
   })
 
   it('comes after the promotion note', () => {
     const msg = bulkConfirmMessage({ count: 12, lines: '• Priority → High', promotableCount: 2, endedSessionCount: 3 })
-    expect(msg.indexOf('promoted')).toBeLessThan(msg.indexOf('have ended'))
+    expect(msg.indexOf('promoted')).toBeLessThan(msg.indexOf('past sessions'))
   })
 
   it('is left out for a count of zero or none', () => {
     for (const endedSessionCount of [0, undefined]) {
-      expect(bulkConfirmMessage({ count: 12, lines: '• x', promotableCount: 0, endedSessionCount })).not.toContain('have ended')
+      expect(bulkConfirmMessage({ count: 12, lines: '• x', promotableCount: 0, endedSessionCount })).not.toContain('past session')
     }
   })
 })

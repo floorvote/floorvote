@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { endedSessionLabel, endedSessionConfirm, bulkEndedSessionConfirm } from './endedSession'
+import { endedSessionLabel, endedSessionConfirm, bulkEndedSessionConfirm, isPastBill } from './endedSession'
 
 describe('endedSessionLabel', () => {
   it('is null unless the bill\'s session is known to have ended', () => {
@@ -22,15 +22,35 @@ describe('endedSessionLabel', () => {
 
 describe('endedSessionConfirm', () => {
   it('asks the ticket\'s question', () => {
-    expect(endedSessionConfirm('2026')).toBe('This bill is from the 2026 session, which has ended. Set its priority anyway?')
+    expect(endedSessionConfirm('2026')).toBe('This bill is from a past session (2026). Set its priority anyway?')
   })
 })
 
 describe('bulkEndedSessionConfirm', () => {
   it('names the count of ended-session bills among the selection', () => {
-    expect(bulkEndedSessionConfirm(3, 12)).toBe('3 of these 12 bills are from sessions that have ended. Set their priority anyway?')
-    expect(bulkEndedSessionConfirm(1, 12)).toBe('1 of these 12 bills is from a session that has ended. Set its priority anyway?')
-    expect(bulkEndedSessionConfirm(1, 1)).toBe('This bill is from a session that has ended. Set its priority anyway?')
-    expect(bulkEndedSessionConfirm(1200, 1500)).toBe('1,200 of these 1,500 bills are from sessions that have ended. Set their priority anyway?')
+    expect(bulkEndedSessionConfirm(3, 12)).toBe('3 of these 12 bills are from past sessions. Set their priority anyway?')
+    expect(bulkEndedSessionConfirm(1, 12)).toBe('1 of these 12 bills is from a past session. Set its priority anyway?')
+    expect(bulkEndedSessionConfirm(1, 1)).toBe('This bill is from a past session. Set its priority anyway?')
+    expect(bulkEndedSessionConfirm(1200, 1500)).toBe('1,200 of these 1,500 bills are from past sessions. Set their priority anyway?')
+  })
+})
+
+describe('isPastBill', () => {
+  it('is true only for a non-draft bill whose session is known not to be current', () => {
+    expect(isPastBill({ sessionCurrent: false })).toBe(true)
+    expect(isPastBill({ sessionCurrent: false, isDraft: false })).toBe(true)
+  })
+
+  it('is false for a current bill, a draft, and a bill whose currentness is unknown', () => {
+    expect(isPastBill({ sessionCurrent: true })).toBe(false)
+    expect(isPastBill({ sessionCurrent: false, isDraft: true })).toBe(false)
+    expect(isPastBill({ sessionCurrent: null })).toBe(false)
+    expect(isPastBill({})).toBe(false)
+  })
+})
+
+describe('the warning when the bill gives no years or name', () => {
+  it('leaves out the parenthetical rather than naming "earlier"', () => {
+    expect(endedSessionConfirm('earlier')).toBe('This bill is from a past session. Set its priority anyway?')
   })
 })

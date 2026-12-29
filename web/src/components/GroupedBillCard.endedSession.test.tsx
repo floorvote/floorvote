@@ -41,7 +41,7 @@ describe('GroupedBillCard priority warning (#1209)', () => {
   it('asks for a bill from a session that has ended', () => {
     renderCard([ev({ billSessionCurrent: false, billYearStart: 2026, billYearEnd: 2026 })])
     pick()
-    expect(confirmMock).toHaveBeenCalledWith('This bill is from the 2026 session, which has ended. Set its priority anyway?')
+    expect(confirmMock).toHaveBeenCalledWith('This bill is from a past session (2026). Set its priority anyway?')
     expect(apiFetchMock).not.toHaveBeenCalled()
   })
 
@@ -56,6 +56,6 @@ describe('GroupedBillCard priority warning (#1209)', () => {
     // The member that moved is in a current session, and the lead, whose priority the card sets, is not.
     renderCard([ev({ billGroupKey: 'h0', groupLead: lead, billSessionCurrent: true, billYearStart: 2026, billYearEnd: 2026 })])
     pick()
-    expect(confirmMock).toHaveBeenCalledWith('This bill is from the 2025 session, which has ended. Set its priority anyway?')
+    expect(confirmMock).toHaveBeenCalledWith('This bill is from a past session (2025). Set its priority anyway?')
   })
 })

@@ -106,7 +106,7 @@ describe('Sidebar priority warning (#1209)', () => {
     const { root } = renderSidebar()
     const select = await screen.findByRole('combobox', { name: /priority/i })
     fireEvent.change(select, { target: { value: 'low' } })
-    expect(confirmMock).toHaveBeenCalledWith('This bill is from the 2026 session, which has ended. Set its priority anyway?')
+    expect(confirmMock).toHaveBeenCalledWith('This bill is from a past session (2026). Set its priority anyway?')
     expect((select as HTMLSelectElement).value).toBe('high')
     root.remove()
   })
