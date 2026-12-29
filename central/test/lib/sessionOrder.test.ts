@@ -6,8 +6,8 @@ import { clearDb } from '../helpers/migrations'
 import { orderedSessions } from '../../src/lib/sessionOrder'
 
 // One order for each state's sessions (newest start year, then highest
-// sequence) and one rule for which are current (the newest regular session,
-// plus any special that has not adjourned), over central's sessions rows.
+// sequence) and one rule for which are current (the newest regular session and
+// everything at or after it in that order, adjourned or not), over central's sessions rows.
 
 const db = () => drizzle(env.DB, { schema })
 
@@ -73,7 +73,7 @@ describe('the session order within a state', () => {
     await insert([{ id: 40, start: 2025, end: 2026, special: 1, sequence: 3, sineDie: 1, name: '2025 Third Special Session' }])
     expect((await orderedSessions(db(), ['AZ'])).AZ).toEqual([{
       sessionId: 40, name: '2025 Third Special Session', yearStart: 2025, yearEnd: 2026,
-      special: true, sequence: 3, sineDie: true, current: false,
+      special: true, sequence: 3, sineDie: true, current: true,
     }])
   })
 })
@@ -96,21 +96,60 @@ describe('which sessions are current', () => {
     expect(await current()).toEqual([60])
   })
 
-  it('makes a special that has not adjourned current, and an adjourned one not', async () => {
+  it('makes a special from the regular session\'s year current, adjourned or not', async () => {
     await insert([
-      { id: 70, start: 2026, sineDie: 1 },
-      { id: 71, start: 2026, special: 1, sequence: 1, sineDie: 1 },
-      { id: 72, start: 2026, special: 1, sequence: 2, sineDie: 0 },
+      { id: 70, start: 2025, end: 2026, sineDie: 1, name: '2025-2026 Regular Session' },
+      { id: 71, start: 2025, special: 1, sequence: 1, sineDie: 1 },
+      { id: 72, start: 2025, special: 1, sequence: 2, sineDie: 0 },
     ])
-    expect(await current()).toEqual([72, 70])
+    expect(await current()).toEqual([72, 71, 70])
   })
 
-  it('makes an open special from an earlier year current too', async () => {
+  it('makes a special after a one-year regular session current, adjourned or not', async () => {
+    await insert([
+      { id: 73, start: 2026, sineDie: 1 },
+      { id: 74, start: 2026, special: 1, sequence: 1, sineDie: 1 },
+      { id: 77, start: 2026, special: 1, sequence: 2, sineDie: 0 },
+    ])
+    expect(await current()).toEqual([77, 74, 73])
+  })
+
+  it('makes this cycle\'s specials and regular session past once next session\'s regular session is listed', async () => {
     await insert([
       { id: 75, start: 2027 },
       { id: 76, start: 2026, special: 1, sequence: 1, sineDie: 0 },
+      { id: 81, start: 2026, sineDie: 0 },
     ])
-    expect(await current()).toEqual([75, 76])
+    expect(await current()).toEqual([75])
+    expect(await ids()).toEqual([75, 76, 81])
+  })
+
+  it('makes a special older than the current regular session past even when not adjourned', async () => {
+    await insert([
+      { id: 82, start: 2024, special: 1, sequence: 1, sineDie: 0 },
+      { id: 83, start: 2025, end: 2026 },
+    ])
+    expect(await current()).toEqual([83])
+  })
+
+  it('makes a special in the order after the current regular session past', async () => {
+    // A special that started the same year but with a lower sequence sorts below the regular session.
+    await insert([
+      { id: 84, start: 2026, sequence: 2 },
+      { id: 85, start: 2026, special: 1, sequence: 1, sineDie: 0 },
+    ])
+    expect(await current()).toEqual([84])
+    expect(await ids()).toEqual([84, 85])
+  })
+
+  it('keeps each state\'s cycle to itself', async () => {
+    await insert([
+      { id: 86, start: 2027 },
+      { id: 87, state: 'VA', start: 2026 },
+      { id: 88, state: 'VA', start: 2026, special: 1, sequence: 1 },
+    ])
+    expect(await current('AZ')).toEqual([86])
+    expect(await current('VA')).toEqual([88, 87])
   })
 
   it('of two providers\' rows for one year after a cutover, makes only the one in progress current', async () => {
@@ -123,8 +162,13 @@ describe('which sessions are current', () => {
     expect(await ids('DC')).toEqual([1000000026, 2150])
   })
 
-  it('has no current session for a state with no regular session and no open special', async () => {
-    await insert([{ id: 80, start: 2026, special: 1, sequence: 1, sineDie: 1 }])
-    expect(await current()).toEqual([])
+  it('anchors on the newest session when a state lists no regular session', async () => {
+    await insert([
+      { id: 80, start: 2026, special: 1, sequence: 1, sineDie: 1 },
+      { id: 89, start: 2026, special: 1, sequence: 2, sineDie: 0 },
+      { id: 90, start: 2025, special: 1, sequence: 1, sineDie: 0 },
+    ])
+    expect(await current()).toEqual([89])
+    expect(await ids()).toEqual([89, 80, 90])
   })
 })
