@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { BillRow } from './BillRow'
 import type { Bill } from './types'
 
-// A past bill's session chip carries a dashed Past mark, in every sort (#1331). The mark is the shared PastMark.
+// A past bill's session chip reads Past beside its year, in every sort (#1331).
 
 const apiFetchMock = vi.fn()
 vi.mock('../../lib/api', () => ({ apiFetch: (...args: unknown[]) => apiFetchMock(...args) }))
@@ -69,10 +69,11 @@ describe('BillRow Past mark (#1331)', () => {
     }
   })
 
-  it('keeps the session chip beside the mark', () => {
+  it('puts Past inside the session chip, beside the year', () => {
     renderRow({ sessionCurrent: false, yearStart: 2024, yearEnd: 2025 })
-    expect(screen.getByText('2024–25')).toBeInTheDocument()
-    expect(PAST()).toHaveLength(1)
+    const chip = screen.getByText('2024–25').closest('[data-session-chip]')
+    expect(chip).not.toBeNull()
+    expect(PAST()[0].closest('[data-session-chip]')).toBe(chip)
   })
 
   it('marks a companion group row by its lead bill', () => {

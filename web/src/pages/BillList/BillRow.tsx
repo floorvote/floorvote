@@ -11,7 +11,6 @@ import { PriorityBadge } from '../../components/PriorityBadge'
 import { StatusChip } from '../../components/StatusChip'
 import { RelevanceChip } from '../../components/RelevanceChip'
 import { SessionChip } from '../../components/SessionChip'
-import { PastMark } from '../../components/PastMark'
 import { LastActionChip } from '../../components/LastActionChip'
 import { CompactPositionSelect } from '../../components/CompactPositionSelect'
 import { CompactPrioritySelect } from '../../components/CompactPrioritySelect'
@@ -356,19 +355,17 @@ export const BillRow = memo(function BillRow({
           <span className="bill-col-status" style={placement ? subgridCellStyle : { display: 'flex', alignItems: 'center' }}>
             {placement ? renderGroupStatuses(true) : renderLoneStatus(true)}
           </span>
-          <span className="bill-col-year" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, minWidth: 0 }}>
+          <span className="bill-col-year" style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
             {(() => {
               const chip = formatYearChip(bill.yearStart, bill.yearEnd)
               if (!chip) return null
               return (
-                <>
-                  <SessionChip
-                    session={chip}
-                    onClick={onYearClick ? () => onYearClick(bill.yearStart!) : undefined}
-                    isActive={bill.yearStart != null && filter.year.includes(bill.yearStart)}
-                  />
-                  {isPastBill(bill) && <PastMark />}
-                </>
+                <SessionChip
+                  session={chip}
+                  onClick={onYearClick ? () => onYearClick(bill.yearStart!) : undefined}
+                  isActive={bill.yearStart != null && filter.year.includes(bill.yearStart)}
+                  past={isPastBill(bill)}
+                />
               )
             })()}
           </span>

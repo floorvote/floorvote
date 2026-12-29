@@ -1028,7 +1028,7 @@ describe('one pointer at a time (fix round 2)', () => {
   })
 })
 
-// #1331: the split pane marks a past bill beside its session chip, by the Bills list row's rule.
+// #1331: the split pane marks a past bill inside its session chip, by the Bills list row's rule.
 describe('the Past mark in the Session column', () => {
   const PAST_BILL = bill('p1', 'HB 1', { sessionCurrent: false, yearStart: 2024, yearEnd: 2025 })
   const CURRENT = bill('p2', 'HB 2', { sessionCurrent: true })
@@ -1042,7 +1042,9 @@ describe('the Past mark in the Session column', () => {
     renderPane()
     const pane = await ready()
     expect(pastIn(rowOf(pane, /Title of HB 1/))).toHaveLength(1)
-    expect(within(cell(rowOf(pane, /Title of HB 1/), 'year')!).getByText('2024–25')).toBeInTheDocument()
+    const yearCell = cell(rowOf(pane, /Title of HB 1/), 'year')!
+    expect(within(yearCell).getByText('2024–25').closest('[data-session-chip]')).toBe(within(yearCell).getByText('Past').closest('[data-session-chip]'))
+    expect(yearCell.querySelectorAll('[data-session-chip]')).toHaveLength(1)
     for (const n of [2, 3, 4]) expect(pastIn(rowOf(pane, new RegExp(`Title of HB ${n}`)))).toHaveLength(0)
   })
 })

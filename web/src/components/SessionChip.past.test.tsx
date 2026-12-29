@@ -1,0 +1,68 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { SessionChip, PAST_SESSION_HINT } from './SessionChip'
+
+// A past session reads "Past" inside the session chip itself, beside the year, not as a second chip. The whole chip
+// takes a dotted border and explains itself on hover, focus, or tap.
+
+const chipOf = (text: string) => screen.getByText(text).closest('[data-session-chip]') as HTMLElement
+
+describe('SessionChip, past', () => {
+  it('puts the year and Past in one chip', () => {
+    render(<SessionChip session="2024–25" past />)
+    const chip = chipOf('2024–25')
+    expect(chip).not.toBeNull()
+    expect(chipOf('Past')).toBe(chip)
+    expect(document.querySelectorAll('[data-session-chip]')).toHaveLength(1)
+  })
+
+  it('draws the whole chip dotted', () => {
+    render(<SessionChip session="2024" past />)
+    expect(chipOf('2024').getAttribute('style')).toMatch(/border:\s*1px dotted/)
+  })
+
+  it('explains itself on hover', async () => {
+    const user = userEvent.setup()
+    render(<SessionChip session="2024" past />)
+    await user.hover(chipOf('2024'))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(PAST_SESSION_HINT)
+  })
+
+  it('opens the explanation on click when the chip has no action of its own', async () => {
+    const user = userEvent.setup()
+    render(<SessionChip session="2024" past />)
+    const button = screen.getByRole('button', { name: /2024/ })
+    await user.click(button)
+    expect(screen.getByRole('tooltip')).toHaveTextContent(PAST_SESSION_HINT)
+  })
+
+  it('keeps its own click when it filters, and carries the explanation as its description', async () => {
+    const user = userEvent.setup()
+    const onClick = vi.fn()
+    render(<SessionChip session="2024" past onClick={onClick} />)
+    const button = screen.getByRole('button', { name: /2024/ })
+    expect(button).toHaveAccessibleDescription(PAST_SESSION_HINT)
+    await user.click(button)
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows Past alone where there is no year', () => {
+    render(<SessionChip session={null} past />)
+    expect(chipOf('Past')).not.toBeNull()
+  })
+
+  it('leaves a current session plain: no Past, no dotted border, no hover', async () => {
+    const user = userEvent.setup()
+    render(<SessionChip session="2026" />)
+    expect(screen.queryByText('Past')).toBeNull()
+    expect(chipOf('2026').getAttribute('style')).not.toMatch(/dotted/)
+    await user.hover(chipOf('2026'))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('renders nothing for a current session with no year', () => {
+    const { container } = render(<SessionChip session={null} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+})
