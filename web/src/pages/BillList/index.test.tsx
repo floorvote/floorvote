@@ -2494,6 +2494,17 @@ describe('BillList scrolls to the top when the list changes', { timeout: 20000 }
     await waitFor(() => expect(mainEl().scrollTop).toBe(0), WAIT)
   })
 
+  it('reverses the Session hover when the Session header is clicked to flip the sort', async () => {
+    render(<BillList />, { wrapper: wrapperAt('?sort=year&dir=desc') })
+    await screen.findByText('Row title 0')
+    const hint = () => screen.getByRole('button', { name: 'Session' })
+    expect(hint()).toHaveAccessibleDescription(/^Bills from current sessions are listed first/)
+
+    fireEvent.click(screen.getAllByRole('button', { name: /^Session, sorted/ })[0])
+
+    await waitFor(() => expect(hint()).toHaveAccessibleDescription(/^Bills from past sessions are listed first, oldest first/), WAIT)
+  })
+
   it('goes back to the top when the sort direction flips', async () => {
     render(<BillList />, { wrapper: wrapperAt('?sort=relevance&dir=desc') })
     await screen.findByText('Row title 0')
