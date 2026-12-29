@@ -300,7 +300,7 @@ vi.mock('@tanstack/react-virtual', () => ({
   },
 }))
 
-import { BillList } from './index'
+import { BillList, resetFacetCache } from './index'
 import { ApiError } from '../../lib/api'
 import { AuthProvider } from '../../context/AuthContext'
 import { SidebarRefreshProvider, useRegisterSidebarRefresh } from '../../context/SidebarRefreshContext'
@@ -2497,7 +2497,8 @@ describe('BillList scrolls to the top when the list changes', { timeout: 20000 }
   it('reverses the Session hover when the Session header is clicked to flip the sort', async () => {
     render(<BillList />, { wrapper: wrapperAt('?sort=year&dir=desc') })
     await screen.findByText('Row title 0')
-    const hint = () => screen.getByRole('button', { name: 'Session' })
+    // The Session filter's trigger is also named Session, and says it opens a menu: the sort hint is the one that does not.
+    const hint = () => screen.getAllByRole('button', { name: 'Session' }).find(b => !b.hasAttribute('aria-expanded'))!
     expect(hint()).toHaveAccessibleDescription(/^Bills from current sessions are listed first/)
 
     fireEvent.click(screen.getAllByRole('button', { name: /^Session, sorted/ })[0])
@@ -2815,6 +2816,7 @@ describe('BillList Session menu', { timeout: 20000 }, () => {
       'NY:2023-2024 Regular Session': { state: 'NY', name: '2023-2024 Regular Session', current: false },
     },
   }
+  beforeEach(() => resetFacetCache())
   let n = 0
   const at = (search: string) => function SessionWrapper({ children }: { children: ReactNode }) {
     return (
@@ -2832,7 +2834,7 @@ describe('BillList Session menu', { timeout: 20000 }, () => {
   }
   const loc = () => new URLSearchParams((screen.getByTestId('loc').textContent ?? '').split('?')[1] ?? '')
   const openMenu = async () => {
-    fireEvent.click(await screen.findByRole('button', { name: /^Session/ }, WAIT))
+    fireEvent.click(await screen.findByRole('button', { name: /^Session/, expanded: false }, WAIT))
     return screen.getByRole('group', { name: 'Session' })
   }
   const useFacets = (full: Record<string, unknown>) => {
@@ -2860,7 +2862,7 @@ describe('BillList Session menu', { timeout: 20000 }, () => {
   it('opening the menu asks for no further counts', async () => {
     useFacets(SESSION_FACETS)
     render(<BillList />, { wrapper: at('') })
-    await screen.findByRole('button', { name: /^Session/ }, WAIT)
+    await screen.findByRole('button', { name: /^Session/, expanded: false }, WAIT)
     await waitFor(() => expect(apiCalls.some(c => c.startsWith('/bills/facets'))).toBe(true))
     const before = apiCalls.filter(c => c.startsWith('/bills/facets')).length
     await openMenu()
@@ -2893,7 +2895,7 @@ describe('BillList Session menu', { timeout: 20000 }, () => {
     const capsule = await screen.findByTestId('capsule-year', undefined, WAIT)
     expect(within(capsule).getByText('Met in 2026')).toBeInTheDocument()
     const menu = await openMenu()
-    expect(within(menu).getByRole('checkbox', { name: /2026/ })).toBeChecked()
+    expect(within(within(menu).getByText('2026').closest('label')!).getByRole('checkbox')).toBeChecked()
     expect(screen.getByRole('button', { name: 'Session: Met in 2026' })).toBeInTheDocument()
   })
 
@@ -2919,8 +2921,10 @@ describe('BillList Session menu', { timeout: 20000 }, () => {
     useFacets(SESSION_FACETS)
     render(<BillList />, { wrapper: at('') })
     fireEvent.click(await screen.findByRole('button', { name: /^filters/i }, WAIT))
-    const sheet = await screen.findByRole('heading', { name: 'Filter Bills' })
-    fireEvent.click(within(sheet.closest('[role="dialog"]') as HTMLElement ?? document.body).getByRole('button', { name: /^Session/ }))
+    await screen.findByRole('heading', { name: 'Filter Bills' })
+    // The sheet is the last thing BillList renders, after the toolbar and the list's column headers.
+    const rows = screen.getAllByRole('button', { name: /^Session/ })
+    fireEvent.click(rows[rows.length - 1])
     const list = await screen.findByRole('group', { name: 'Session' })
     fireEvent.click(within(list).getByRole('checkbox', { name: /Current sessions/ }))
     fireEvent.click(within(list).getByRole('checkbox', { name: /2023-2024 Regular Session/ }))

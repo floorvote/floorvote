@@ -168,11 +168,11 @@ describe('scope cluster', () => {
     await waitFor(() => expect(within(screen.getByTestId('active-filter-chips')).queryByText('My bills')).toBeNull())
   })
 
-  it('puts the session year left of the scope divider, after the scope pills', async () => {
+  it('puts the Session filter left of the scope divider, after the scope pills', async () => {
     await renderBillList({ initialUrl: '/bills' })
     const order = [...document.querySelectorAll('.desktop-filter-dropdowns > *')]
     const sep = order.findIndex(e => e.getAttribute('data-testid') === 'scope-separator')
-    const year = order.findIndex(e => /Session year/.test(e.textContent ?? ''))
+    const year = order.findIndex(e => /^Session/.test(e.textContent ?? ''))
     const lastPill = Math.max(...['My bills', 'Not yet voted'].map(t => order.findIndex(e => (e.textContent ?? '').includes(t))))
     expect(year).toBeGreaterThan(lastPill)
     expect(year).toBeLessThan(sep)

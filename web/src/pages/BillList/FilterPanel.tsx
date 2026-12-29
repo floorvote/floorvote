@@ -14,6 +14,8 @@ import type { SortColumn, SortDir } from './types'
 import { FILTER_ANY } from '../../../../shared/billFilter'
 import { stageCheckState, toggleStageSelection, type StatusStageGroup } from '../../lib/statusGroups'
 import { HoverTooltip } from '../../components/HoverTooltip'
+import { PastPill } from '../../components/PastPill'
+import { sessionChipLabel, type SessionMenuGroup } from '../../lib/sessionMenu'
 import { TriStateCheckbox } from '../../components/TriStateCheckbox'
 
 /** What a heading of the grouped Status control says on hover: it selects the whole stage. */
@@ -447,44 +449,54 @@ const SUBJECT_PANEL_DEFAULT_WIDTH = SUBJECT_PANEL_MIN_WIDTH
 // a comfortable reading width in one keystroke.
 const SUBJECT_PANEL_RESIZE_STEP = 10
 
+/** An option of a grouped menu: its pick value, label, count, and whether it is a past session (drawn with the Past pill). */
+type MenuOption = { value: string; label: string; count: number; past?: boolean }
+/** A block of a grouped menu. `heading` defaults to its `state`; null draws none (the Session menu's rows above the headings, or a flat list). */
+type MenuGroup = { state: string; heading?: string | null; options: MenuOption[] }
+
 /**
- * Subject filter — state-qualified because subject vocabularies aren't
- * comparable across states (see useBillFilters' subjectGroups). The page
- * offers it only where the instance has subjects (its `subjectStates`) or one
- * is picked: absence must read as "this state does not do that," never as an
- * empty control. Its counts load on demand (`onIntent` says someone is about
- * to use it, `loading` that they are still out), so it draws its trigger with
- * none loaded. Group headings appear only with more than one state present; a
- * single state gets a flat list since the heading would be noise.
- *
- * The option list is virtualized (@tanstack/react-virtual, same convention as
- * BillList/index.tsx) because a state's subject vocabulary can run into the
- * thousands of terms — opening the panel must stay instant regardless of
- * option count. A persistent search field narrows options by label; state
- * headings stay sticky while scrolling, following the same
- * pinned-then-pushed-by-the-next-header pattern as DateDivider in the feed
- * (there implemented with plain CSS `position: sticky` on in-flow siblings;
- * here the rows are virtualized/absolutely-positioned, so the "push" is
- * reproduced by hand — see stickyGroupedVirtualList.ts, shared with
- * FilterSheetVirtualList's mobile equivalent of this same control).
+ * The frame the Subject and Session menus share: a trigger, a panel of virtualized options under sticky headings, a
+ * draggable width, and Loading and failure rows. What differs is passed in: the Subject menu has a search box and a cap on
+ * its picks and orders picked options first, and the Session menu has none of them (`search` absent, `keepOrder`).
  */
-export function SubjectFilterDropdown({
-  subjectGroups,
-  selectedSubjects,
-  onSubjectChange,
+function GroupedFilterMenu({
+  label,
+  triggerLabel,
+  groups: groupsIn,
+  selected,
+  onChange,
   loading = false,
   loadFailed = false,
   onIntent,
+  noun,
+  panelId,
+  search: searchBox,
+  capped = false,
+  keepOrder = false,
 }: {
-  subjectGroups: SubjectGroup[]
-  selectedSubjects: string[]
-  onSubjectChange: (next: string[]) => void
+  /** The control's name: its panel's accessible name. */
+  label: string
+  /** What the trigger reads. */
+  triggerLabel: string
+  groups: MenuGroup[]
+  selected: string[]
+  onChange: (next: string[]) => void
   /** The counts for the current filter have yet to land. */
   loading?: boolean
-  /** The request for the counts failed, so there are none to offer: the list says so, not that there are no subjects. */
+  /** The request for the counts failed, so there are none to offer: the list says so, not that there are none. */
   loadFailed?: boolean
   /** Someone is about to use the control (a hover, a focus, or opening it), so its counts should load. */
   onIntent?: () => void
+  /** What the options are, plural, for the empty and failure rows ("subjects"). */
+  noun: string
+  /** Prefix of the panel's handle: its test id, its class, and its accessible name ("subject"). */
+  panelId: string
+  /** The search box over the options. Absent: none. */
+  search?: { placeholder: string }
+  /** At the subject limit the unchecked options are disabled (the API answers 400 past it), and a hint says why. */
+  capped?: boolean
+  /** Keep the groups in the order given, in place of picked options first. */
+  keepOrder?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const showLoading = useLoadingOnOpen(open, loading, loadFailed)
@@ -571,10 +583,10 @@ export function SubjectFilterDropdown({
   }
 
   // Picked subjects first, in the order they had when the menu opened (see useGroupsOrderedAtOpen).
-  const orderedSubjectGroups = useGroupsOrderedAtOpen(open, subjectGroups, selectedSubjects)
+  const orderedGroups = useGroupsOrderedAtOpen(open, groupsIn, selected)
   const groups = useMemo(
-    () => orderedSubjectGroups.map(g => ({ key: g.state, heading: g.state, options: g.options })),
-    [orderedSubjectGroups],
+    () => (keepOrder ? groupsIn : orderedGroups).map(g => ({ key: g.state, heading: g.heading === undefined ? g.state : g.heading, options: g.options })),
+    [keepOrder, groupsIn, orderedGroups],
   )
 
   const { search, setSearch, rows, virtualizer, activeStickyIndex, pushOffset, stuck } = useStickyGroupedVirtualList({
@@ -586,24 +598,23 @@ export function SubjectFilterDropdown({
 
   // At the cap the unchecked options are disabled, so a 41st subject (which the
   // API would answer with a 400) cannot be picked. Unchecking one re-enables them.
-  const capReached = isSubjectCapReached(selectedSubjects.length)
+  const capReached = capped && isSubjectCapReached(selected.length)
 
   function toggle(value: string) {
-    if (selectedSubjects.includes(value)) {
-      onSubjectChange(selectedSubjects.filter(v => v !== value))
+    if (selected.includes(value)) {
+      onChange(selected.filter(v => v !== value))
     } else if (!capReached) {
-      onSubjectChange([...selectedSubjects, value])
+      onChange([...selected, value])
     }
   }
 
-  const hasSelection = selectedSubjects.length > 0
-  const subjectLabel = filterDimensionLabel('subject')
-  const buttonLabel = hasSelection ? `${subjectLabel} (${selectedSubjects.length})` : subjectLabel
+  const hasSelection = selected.length > 0
 
   return (
     <div ref={ref} style={{ position: 'relative' }} onPointerEnter={onIntent} onFocus={onIntent}>
         <button
           ref={triggerRef}
+          aria-expanded={open}
           onClick={() => { onIntent?.(); setOpen(o => !o) }}
           style={{
             fontSize: fontSize.sm, padding: '6px 10px', borderRadius: radius.md, cursor: 'pointer',
@@ -614,7 +625,7 @@ export function SubjectFilterDropdown({
             fontWeight: hasSelection ? fontWeight.medium : fontWeight.normal,
           }}
         >
-          {buttonLabel}
+          {triggerLabel}
           <svg width="10" height="6" viewBox="0 0 10 6" fill="none">
             <path d={open ? 'M1 5l4-4 4 4' : 'M1 1l4 4 4-4'} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -622,7 +633,7 @@ export function SubjectFilterDropdown({
         {open && (
           <div
             role="group"
-            aria-label={subjectLabel}
+            aria-label={label}
             style={{
               position: 'absolute', top: 'calc(100% + 4px)', zIndex: 300,
               ...(menuAlign === 'right' ? { right: 0 } : { left: 0 }),
@@ -662,11 +673,11 @@ export function SubjectFilterDropdown({
                 existing tokens — see the <style> block below — rather than
                 introducing new ones. */}
             <div
-              data-testid="subject-panel-resize-handle"
-              className="subject-panel-resize-handle"
+              data-testid={`${panelId}-panel-resize-handle`}
+              className={`${panelId}-panel-resize-handle`}
               role="slider"
               aria-orientation="horizontal"
-              aria-label="Resize subject filter panel"
+              aria-label={`Resize ${panelId} filter panel`}
               aria-valuenow={panelWidth}
               aria-valuemin={SUBJECT_PANEL_MIN_WIDTH}
               aria-valuemax={SUBJECT_PANEL_MAX_WIDTH}
@@ -692,31 +703,35 @@ export function SubjectFilterDropdown({
               </div>
             </div>
             <style>{`
-              .subject-panel-resize-handle:focus-visible {
+              .${panelId}-panel-resize-handle:focus-visible {
                 outline: 2px solid ${color.focusRing};
                 outline-offset: 2px;
               }
             `}</style>
-            <div style={{ padding: '8px 10px', borderBottom: `1px solid ${color.borderDefault}`, flex: '0 0 auto' }}>
-              <input
-                type="text"
-                placeholder="Search subjects…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                style={{
-                  width: '100%', boxSizing: 'border-box', fontSize: fontSize.sm, padding: '6px 10px',
-                  border: `1px solid ${color.borderDefault}`, borderRadius: radius.md,
-                }}
-              />
-              {capReached && (
-                <div style={{ paddingTop: 6, fontSize: fontSize.sm, color: color.textMuted }}>
-                  {subjectCapHint(selectedSubjects.length)}
-                </div>
-              )}
-            </div>
+            {(searchBox || capReached) && (
+              <div style={{ padding: '8px 10px', borderBottom: `1px solid ${color.borderDefault}`, flex: '0 0 auto' }}>
+                {searchBox && (
+                  <input
+                    type="text"
+                    placeholder={searchBox.placeholder}
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    style={{
+                      width: '100%', boxSizing: 'border-box', fontSize: fontSize.sm, padding: '6px 10px',
+                      border: `1px solid ${color.borderDefault}`, borderRadius: radius.md,
+                    }}
+                  />
+                )}
+                {capReached && (
+                  <div style={{ paddingTop: searchBox ? 6 : 0, fontSize: fontSize.sm, color: color.textMuted }}>
+                    {subjectCapHint(selected.length)}
+                  </div>
+                )}
+              </div>
+            )}
             {loadFailed && !showLoading && rows.length > 0 && (
               <div style={{ padding: '8px 12px', fontSize: fontSize.sm, color: color.textMuted, flex: '0 0 auto' }}>
-                Couldn’t load subjects.
+                {`Couldn’t load ${noun}.`}
               </div>
             )}
             {showLoading ? (
@@ -725,7 +740,7 @@ export function SubjectFilterDropdown({
               </div>
             ) : rows.length === 0 ? (
               <div style={{ padding: '16px 12px', fontSize: fontSize.sm, color: color.textMuted }}>
-                {loadFailed ? 'Couldn’t load subjects.' : search.trim() ? <>No subjects match &ldquo;{search.trim()}&rdquo;.</> : 'No subjects.'}
+                {loadFailed ? `Couldn’t load ${noun}.` : search.trim() ? <>No {noun} match &ldquo;{search.trim()}&rdquo;.</> : `No ${noun}.`}
               </div>
             ) : (
               <div
@@ -744,16 +759,16 @@ export function SubjectFilterDropdown({
                           <label style={{
                             height: SUBJECT_OPTION_ROW_HEIGHT, boxSizing: 'border-box',
                             display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px',
-                            cursor: capReached && !selectedSubjects.includes(row.value) ? 'not-allowed' : 'pointer',
+                            cursor: capReached && !selected.includes(row.value) ? 'not-allowed' : 'pointer',
                             fontSize: fontSize.sm,
-                            opacity: capReached && !selectedSubjects.includes(row.value) ? 0.5 : 1,
-                            color: selectedSubjects.includes(row.value) ? color.linkBlue : color.textSlate,
-                            background: selectedSubjects.includes(row.value) ? color.bgInfo : color.white,
+                            opacity: capReached && !selected.includes(row.value) ? 0.5 : 1,
+                            color: selected.includes(row.value) ? color.linkBlue : color.textSlate,
+                            background: selected.includes(row.value) ? color.bgInfo : color.white,
                           }}>
                             <input
                               type="checkbox"
-                              checked={selectedSubjects.includes(row.value)}
-                              disabled={capReached && !selectedSubjects.includes(row.value)}
+                              checked={selected.includes(row.value)}
+                              disabled={capReached && !selected.includes(row.value)}
                               onChange={() => toggle(row.value)}
                               style={{ margin: 0, accentColor: color.accentBlue, flexShrink: 0 }}
                             />
@@ -773,6 +788,7 @@ export function SubjectFilterDropdown({
                             >
                               {row.label}
                             </span>
+                            {row.past && <PastPill />}
                             <CountBadge count={row.count ?? 0} />
                           </label>
                         )}
@@ -782,9 +798,116 @@ export function SubjectFilterDropdown({
                 </div>
               </div>
             )}
-          </div>
+
+
+         </div>
         )}
       </div>
+  )
+}
+
+/**
+ * Subject filter (and the frame its menu shares with Session) — state-qualified because subject vocabularies aren't
+ * comparable across states (see useBillFilters' subjectGroups). The page
+ * offers it only where the instance has subjects (its `subjectStates`) or one
+ * is picked: absence must read as "this state does not do that," never as an
+ * empty control. Its counts load on demand (`onIntent` says someone is about
+ * to use it, `loading` that they are still out), so it draws its trigger with
+ * none loaded. Group headings appear only with more than one state present; a
+ * single state gets a flat list since the heading would be noise.
+ *
+ * The option list is virtualized (@tanstack/react-virtual, same convention as
+ * BillList/index.tsx) because a state's subject vocabulary can run into the
+ * thousands of terms — opening the panel must stay instant regardless of
+ * option count. A persistent search field narrows options by label; state
+ * headings stay sticky while scrolling, following the same
+ * pinned-then-pushed-by-the-next-header pattern as DateDivider in the feed
+ * (there implemented with plain CSS `position: sticky` on in-flow siblings;
+ * here the rows are virtualized/absolutely-positioned, so the "push" is
+ * reproduced by hand — see stickyGroupedVirtualList.ts, shared with
+ * FilterSheetVirtualList's mobile equivalent of this same control).
+ */
+/**
+ * The Subject filter's menu: the frame above with a search box over the options, a cap on the picks, and picked
+ * subjects first.
+ */
+export function SubjectFilterDropdown({
+  subjectGroups,
+  selectedSubjects,
+  onSubjectChange,
+  loading = false,
+  loadFailed = false,
+  onIntent,
+}: {
+  subjectGroups: SubjectGroup[]
+  selectedSubjects: string[]
+  onSubjectChange: (next: string[]) => void
+  /** The counts for the current filter have yet to land. */
+  loading?: boolean
+  /** The request for the counts failed, so there are none to offer: the list says so, not that there are no subjects. */
+  loadFailed?: boolean
+  /** Someone is about to use the control (a hover, a focus, or opening it), so its counts should load. */
+  onIntent?: () => void
+}) {
+  const subjectLabel = filterDimensionLabel('subject')
+  return (
+    <GroupedFilterMenu
+      label={subjectLabel}
+      triggerLabel={selectedSubjects.length > 0 ? `${subjectLabel} (${selectedSubjects.length})` : subjectLabel}
+      groups={subjectGroups}
+      selected={selectedSubjects}
+      onChange={onSubjectChange}
+      loading={loading}
+      loadFailed={loadFailed}
+      onIntent={onIntent}
+      noun="subjects"
+      panelId="subject"
+      search={{ placeholder: 'Search subjects…' }}
+      capped
+    />
+  )
+}
+
+/**
+ * The Session filter's menu (#1332), on the Subject menu's frame with no search box: Current sessions and Past sessions, the
+ * years sessions met in under "Met in", then each jurisdiction's named sessions, past ones marked with the Past pill. The
+ * rows come from `sessionMenuGroups` (lib/sessionMenu.ts), in the order they are drawn, and its picks are that module's values.
+ */
+export function SessionFilterDropdown({
+  groups,
+  selected,
+  onChange,
+  isMultiState = false,
+  loading = false,
+  loadFailed = false,
+  onIntent,
+}: {
+  groups: SessionMenuGroup[]
+  selected: string[]
+  onChange: (next: string[]) => void
+  /** Whether the instance spans several jurisdictions, which puts a session's state before its name on the trigger. */
+  isMultiState?: boolean
+  loading?: boolean
+  loadFailed?: boolean
+  onIntent?: () => void
+}) {
+  const sessionLabel = filterDimensionLabel('year')
+  return (
+    <GroupedFilterMenu
+      label={sessionLabel}
+      triggerLabel={selected.length === 0 ? sessionLabel
+        : selected.length === 1 ? `${sessionLabel}: ${sessionChipLabel(selected[0], isMultiState)}`
+        : `${sessionLabel} (${selected.length})`}
+      groups={groups}
+      selected={selected}
+      onChange={onChange}
+      loading={loading}
+      loadFailed={loadFailed}
+      onIntent={onIntent}
+      noun="sessions"
+      panelId="session"
+      keepOrder
+    />
   )
 }
 

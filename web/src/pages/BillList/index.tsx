@@ -22,7 +22,7 @@ import { billUrl } from '../../lib/sessionSlug'
 import { orgPositionLabel, DEFAULT_ORG_NOUN } from '../../lib/orgNoun'
 import { BillRow } from './BillRow'
 import { sessionDivider } from './sessionDivider'
-import { FilterDropdown, SortHeader, sortDescription, SubjectFilterDropdown } from './FilterPanel'
+import { FilterDropdown, SessionFilterDropdown, SortHeader, sortDescription, SubjectFilterDropdown } from './FilterPanel'
 import { COMMITTEE_FILTER_HINT, CommitteeFilterDropdown } from './CommitteeFilter'
 import { overloadDelayMs, useOverloadRetry } from './overloadRetry'
 import { PAGE_SIZE, OUTER_GRID, CHIP_GRID, CHIP_GRID_MULTISTATE, CHIP_GAP, ROW_PADDING_LEFT, ROW_PADDING_RIGHT } from './constants'
@@ -58,6 +58,12 @@ export const knownStatuses: Set<string> = new Set()
 /** Each status label seen in a facets reply, with the stage and rank it came with, so a status with no bills now still sits under its stage. */
 export const knownStatusGroups: Map<string, { stage: string | null; rank: number }> = new Map()
 export const knownTagsCache: Set<string> = new Set()
+
+/** Forgets the facet counts and the states seen so far, as a page opened fresh does. For tests, which share one module between pages. */
+export function resetFacetCache(): void {
+  cachedFacetCounts = null
+  knownStates.clear()
+}
 
 /** The divider row heading the block of bills below it, current or past (#1331). It scrolls with the rows. */
 function SessionDividerRow({ label }: { label: string }) {
@@ -224,6 +230,8 @@ export function BillList() {
   // on the filters as they stand when clicked, so its count is only shown while
   // this matches them (see filterNewMatchCount below).
   const [facetCountsKey, setFacetCountsKey] = useState<string | null>(null)
+  // Whether the last page-load facets request failed, which leaves the Session menu no counts to offer when none had landed.
+  const [facetsFailed, setFacetsFailed] = useState(false)
 
   // The Subject and Committee counts, asked for on demand (LazyFacetPart). They are kept apart from the page-load
   // counts, so a page-load reply (which leaves them out) never wipes them. `lazyFacetsSettled` says which filter they
@@ -434,8 +442,10 @@ export function BillList() {
       updateKnownStates(data)
       setFacetCounts(data)
       setFacetCountsKey(filtersKey)
+      setFacetsFailed(false)
     } catch {
       // non-fatal — leave previous counts in place
+      if (seq === facetSeqRef.current) setFacetsFailed(true)
     }
   }, [f.filter, filtersKey])
 
@@ -528,6 +538,11 @@ export function BillList() {
   const committeeCountsFailed = lazyFacetsSettledFor('committee') && lazyFacetsSettled!.failed
   // The two controls are offered from what the instance has, not from the counts, which load on demand: Subject where
   // some state has subjects, Committee where the instance has any committee, and either while one is picked.
+  // The Session menu's counts come with the page-load facets, so it asks for nothing more. Until the first reply (or a cached one)
+  // lands the menu says Loading, and if that request failed with none to show it says so, as the Subject menu does.
+  const haveSessionCounts = facetCountsKey !== null || facetCounts.sessionStatus !== undefined
+  const sessionCountsLoading = !haveSessionCounts && !facetsFailed
+  const sessionCountsFailed = !haveSessionCounts && facetsFailed
   const subjectOffered = (facetCounts.subjectStates?.length ?? 0) > 0 || f.subject.length > 0 || f.subjectGroups.length > 0
   const committeeOffered = !!facetCounts.hasCommittees || f.committee.length > 0 || f.committeeGroups.length > 0
 
@@ -963,6 +978,8 @@ export function BillList() {
     position: f.position,
     priority: f.priority,
     year: f.year,
+    sessionStatus: f.sessionStatus,
+    sessionName: f.sessionName,
     tag: f.tag,
     subject: f.subject,
     committee: f.committee,
@@ -980,6 +997,8 @@ export function BillList() {
     onRemovePosition: p => f.setPosition(prev => prev.filter(x => x !== p)),
     onRemovePriority: p => f.setPriority(prev => prev.filter(x => x !== p)),
     onRemoveYear: y => f.setYear(prev => prev.filter(x => x !== y)),
+    onRemoveSessionStatus: v => f.setSession(prev => prev.filter(x => x !== `status:${v}`)),
+    onRemoveSessionName: v => f.setSession(prev => prev.filter(x => x !== `name:${v}`)),
     onRemoveTag: tag => f.handleTagClick(tag),
     onRemoveSubject: subject => f.handleSubjectsChange(f.subject.filter(s => s !== subject)),
     onRemoveCommittee: c => f.setCommittee(prev => prev.filter(x => x !== c)),
@@ -1199,17 +1218,15 @@ export function BillList() {
               />
             </HoverTooltip>
           )}
-          {/* The session year narrows whatever the group operator says, so it sits with the filters that always do: left of the divider (#1221). */}
-          {f.yearFacetKeys.length > 0 && (
-            <FilterDropdown
-              placeholder={filterDimensionLabel('year')}
-              options={f.yearFacetKeys.map(y => ({ value: y }))}
-              selected={f.year.map(String)}
-              onChange={v => f.setYear(v.map(Number).filter(n => !isNaN(n)))}
-              multi
-              counts={facetCounts.year}
-            />
-          )}
+          {/* The Session filter narrows whatever the group operator says, so it sits with the filters that always do: left of the divider (#1221). */}
+          <SessionFilterDropdown
+            groups={sessionCountsFailed && f.session.length === 0 ? [] : f.sessionGroups}
+            selected={f.session}
+            onChange={f.setSession}
+            isMultiState={f.isMultiState}
+            loading={sessionCountsLoading}
+            loadFailed={sessionCountsFailed}
+          />
           <div
             data-testid="scope-separator"
             aria-hidden="true"
@@ -1412,7 +1429,7 @@ export function BillList() {
         </div>
       </div>
 
-      {/* The bar of active filters (#1221): the session year and the scope filters that are on, joined by fixed ANDs, then the other
+      {/* The bar of active filters (#1221): the Session filter and the scope filters that are on, joined by fixed ANDs, then the other
           groups, in one bracket with the group operator when there are two or more. It draws nothing with nothing active. */}
       <ActiveFilterBar
         groups={activeFilterGroups}
@@ -1537,7 +1554,7 @@ export function BillList() {
                   onStatusClick={f.handleStatusClick}
                   onPriorityClick={f.handlePriorityClick}
                   onPositionClick={f.handlePositionClick}
-                  onYearClick={f.yearFacetKeys.length > 0 ? f.handleYearClick : undefined}
+                  onYearClick={f.handleYearClick}
                   onRelevanceClick={f.handleRelevanceClick}
                   onPriorityChange={handlePriorityChange}
                   onPositionChange={handlePositionChange}
@@ -1576,7 +1593,7 @@ export function BillList() {
         position={f.position}
         tag={f.tag}
         subject={f.subject}
-        year={f.year.map(String)}
+        session={f.session}
         minRelevance={f.minRelevance}
         myBills={f.myBills}
         search={f.search}
@@ -1616,8 +1633,9 @@ export function BillList() {
         committeeLoading={committeeCountsLoading}
         subjectLoadFailed={subjectCountsFailed}
         committeeLoadFailed={committeeCountsFailed}
-        yearOptions={f.yearFacetKeys.map(y => ({ value: y, label: y }))}
-        totalYearCount={f.yearFacetKeys.length}
+        sessionGroups={sessionCountsFailed && f.session.length === 0 ? [] : f.sessionGroups}
+        sessionLoading={sessionCountsLoading}
+        sessionLoadFailed={sessionCountsFailed}
         stateOptions={f.uniqueStates.map(s => ({ value: s, label: s }))}
         customFieldDefs={customFieldDefs}
         field={f.field}
@@ -1628,7 +1646,7 @@ export function BillList() {
         onPositionChange={f.setPosition}
         onTagChange={f.handleTagsChange}
         onSubjectChange={f.handleSubjectsChange}
-        onYearChange={v => f.setYear(v.map(Number).filter(n => !isNaN(n)))}
+        onSessionChange={f.setSession}
         onStateChange={f.setState}
         onMinRelevanceChange={f.setMinRelevance}
         onMyBillsChange={f.setMyBills}

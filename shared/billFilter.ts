@@ -260,14 +260,15 @@ export function billsListPath(patch: Partial<BillFilter> = {}): string {
 
 /**
  * One filter that has a value: its name, its key (a custom field's is `field.<key>`), and how many values it holds.
- * The stage is never a name here: it is a grouping inside Status, so its values are listed under `status`.
+ * The stage is never a name here: it is a grouping inside Status, so its values are listed under `status`. A session's status
+ * and name are never a name here either: with the years they are the one Session filter, listed under `year`.
  */
-export type ActiveFilter = Readonly<{ name: Exclude<keyof BillFilter, 'match' | 'stage' | 'committeeScope'>; key: string; count: number }>
+export type ActiveFilter = Readonly<{ name: Exclude<keyof BillFilter, 'match' | 'stage' | 'committeeScope' | 'sessionStatus' | 'sessionName'>; key: string; count: number }>
 
 const distinct = (values: readonly string[]): number => new Set(values).size
 
 /** How many values a filter holds, each distinct value once. A toggle, a minimum, and a search hold one when set. */
-function countValues(filter: BillFilter, name: Exclude<keyof BillFilter, 'match' | 'stage' | 'committeeScope' | 'field'>): number {
+function countValues(filter: BillFilter, name: Exclude<keyof BillFilter, 'match' | 'stage' | 'committeeScope' | 'field' | 'sessionStatus' | 'sessionName'>): number {
   const value = filter[name]
   if (Array.isArray(value)) {
     return name === 'subject'
@@ -301,7 +302,12 @@ export function activeFilters(filter: BillFilter, options: { hidden?: readonly s
     // The stage is one way of choosing statuses (a heading selects a whole stage), and on the server the two are one fact,
     // so the list holds one Status entry for both and each value counts once (#677).
     if (name === 'stage') continue
-    const count = countValues(filter, name) + (name === 'status' ? distinct(filter.stage) : 0)
+    // A session's status and name are two more ways of choosing sessions, beside the years sessions met in: the one Session
+    // filter (#1330), so the list holds one entry for the three, under `year`, and each value counts once (#1332).
+    if (name === 'sessionStatus' || name === 'sessionName') continue
+    const count = countValues(filter, name)
+      + (name === 'status' ? distinct(filter.stage) : 0)
+      + (name === 'year' ? distinct(filter.sessionStatus) + distinct(filter.sessionName) : 0)
     if (count > 0) list.push({ name, key: name, count })
   }
   return Object.freeze(list)

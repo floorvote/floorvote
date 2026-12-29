@@ -6,10 +6,11 @@ import { fontSize, radius } from '../../styles/tokens'
 import { ActiveChip } from './FilterPanel'
 import { FILTER_ANY, type ActiveFilter } from '../../../../shared/billFilter'
 import { chipFilters, filterAlwaysNarrows, filterDimensionLabel, FILTER_DIMENSIONS, type FilterDimensionKey } from '../../lib/filterDimensions'
+import { sessionChipLabel } from '../../lib/sessionMenu'
 import type { CustomFieldDef } from './types'
 
 /**
- * One active dimension: the capsule's name, its value chips, and whether it always narrows (the session year), which
+ * One active dimension: the capsule's name, its value chips, and whether it always narrows (the Session filter), which
  * puts it before the bracket in the filter bar rather than in it (#1221).
  */
 export type ActiveFilterGroup = { key: string; name: string; chips: ReactNode[]; narrows?: boolean; plain?: true }
@@ -20,8 +21,14 @@ export type ActiveFilterGroupArgs = {
   stage: string[]
   position: string[]
   priority: string[]
+  /** The years sessions met in. With the session status and names below, the one Session capsule. */
   year: number[]
+  /** The session status picked: `current` or `past`. */
+  sessionStatus?: string[]
+  /** The named sessions picked, as `XX:<session name>`. */
+  sessionName?: string[]
   tag: string[]
+
   subject: string[]
   /** The committees picked (#471), by central's id, and how the filter reads them. */
   committee?: string[]
@@ -45,6 +52,8 @@ export type ActiveFilterGroupArgs = {
   onRemovePosition: (p: string) => void
   onRemovePriority: (p: string) => void
   onRemoveYear: (y: number) => void
+  onRemoveSessionStatus?: (status: string) => void
+  onRemoveSessionName?: (name: string) => void
   onRemoveTag: (tag: string) => void
   onRemoveSubject: (subject: string) => void
   onRemoveCommittee?: (committee: string) => void
@@ -118,7 +127,7 @@ export function binaryChipLabel(name: string, v: string): string {
 }
 
 export type ActiveFilterLabelArgs = Pick<ActiveFilterGroupArgs,
-  'state' | 'status' | 'stage' | 'position' | 'priority' | 'year' |
+  'state' | 'status' | 'stage' | 'position' | 'priority' | 'year' | 'sessionStatus' | 'sessionName' |
   'tag' | 'subject' | 'field' | 'minRelevance' | 'positionOptions' | 'isMultiState' | 'committee' | 'committeeScope' | 'committeeLabels'
 > & { customFieldDefs: ReadonlyArray<ChipFieldDef>; active?: readonly ActiveFilter[] }
 
@@ -131,6 +140,15 @@ function chipGate(active: readonly ActiveFilter[] | undefined): (key: string) =>
 
 // Every chip's label, one group per active dimension, in the order the chips
 // are drawn. The same groups as buildActiveFilterGroups, minus the controls.
+/** The Session capsule's labels, in the order its chips are drawn. */
+function sessionLabels(a: Pick<ActiveFilterLabelArgs, 'sessionStatus' | 'year' | 'sessionName' | 'isMultiState'>): string[] {
+  return [
+    ...(a.sessionStatus ?? []).map(v => sessionChipLabel(`status:${v}`, a.isMultiState)),
+    ...a.year.map(y => sessionChipLabel(`year:${y}`, a.isMultiState)),
+    ...(a.sessionName ?? []).map(v => sessionChipLabel(`name:${v}`, a.isMultiState)),
+  ]
+}
+
 export function activeFilterLabelGroups(a: ActiveFilterLabelArgs): { key: string; labels: string[] }[] {
   const groups: { key: string; labels: string[] }[] = []
   const drawn = chipGate(a.active)
@@ -140,7 +158,7 @@ export function activeFilterLabelGroups(a: ActiveFilterLabelArgs): { key: string
   push('status', [...a.status.map(s => decodeStatus(s) ?? s), ...a.stage.map(stageChipLabel)])
   push('position', a.position.map(p => positionChipLabel(p, a.positionOptions)))
   push('priority', a.priority.map(priorityChipLabel))
-  push('year', a.year.map(y => `Year: ${y}`))
+  push('year', sessionLabels(a))
   if (a.minRelevance > 0) push('minRelevance', [relevanceChipLabel(a.minRelevance)])
   push('tag', a.tag.map(tag => tag === FILTER_ANY ? 'Any tag' : tag))
   push('subject', a.subject.map(subject => subjectChipLabel(subject, a.isMultiState)))
@@ -229,9 +247,18 @@ export function buildActiveFilterGroups(a: ActiveFilterGroupArgs): ActiveFilterG
     )
   }))
   // A capsule's chips carry the values alone: the capsule is named (`DIMENSION_NAME`).
-  push('year', a.year.map(y => (
-    <ActiveChip key={`year-${y}`} label={String(y)} color="gray" onRemove={() => a.onRemoveYear(y)} />
-  )))
+  // The one Session capsule: the status, the years sessions met in, then the named sessions (#1332).
+  push('year', [
+    ...(a.sessionStatus ?? []).map(v => (
+      <ActiveChip key={`sessionStatus-${v}`} label={sessionChipLabel(`status:${v}`, a.isMultiState)} color="gray" onRemove={() => a.onRemoveSessionStatus?.(v)} />
+    )),
+    ...a.year.map(y => (
+      <ActiveChip key={`year-${y}`} label={sessionChipLabel(`year:${y}`, a.isMultiState)} color="gray" onRemove={() => a.onRemoveYear(y)} />
+    )),
+    ...(a.sessionName ?? []).map(v => (
+      <ActiveChip key={`sessionName-${v}`} label={sessionChipLabel(`name:${v}`, a.isMultiState)} color="gray" onRemove={() => a.onRemoveSessionName?.(v)} />
+    )),
+  ])
   if (a.minRelevance > 0) {
     push('minRelevance', [
       <ActiveChip key="minRelevance" label={a.minRelevance >= 10 ? '10' : `${a.minRelevance}+`} color="gray" onRemove={a.onRemoveMinRelevance} />,

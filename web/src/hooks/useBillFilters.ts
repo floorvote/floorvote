@@ -11,7 +11,8 @@ import { knownStates, knownStatuses, knownStatusGroups, knownTagsCache } from '.
 import { normalizeViewQuery } from '../lib/savedViews'
 import { STATUS_STAGES } from '../../../shared/statusStages'
 import { groupStatusOptions, type StatusGroupInfo } from '../lib/statusGroups'
-import { subjectGroupsOf, yearKeysOf } from '../lib/pickedFacetOptions'
+import { subjectGroupsOf } from '../lib/pickedFacetOptions'
+import { sessionMenuGroups, sessionPatchOf, sessionPicksOf } from '../lib/sessionMenu'
 import { committeeGroups as groupCommittees, committeeLabelsOf } from '../lib/committeeGroups'
 
 type SearchParams = ReturnType<typeof useSearchParams>[0]
@@ -91,6 +92,10 @@ export function useBillFilters(opts: {
   const priority = useMemo(() => [...filter.priority], [filter.priority])
   const position = useMemo(() => [...filter.position], [filter.position])
   const year = useMemo(() => filter.year.map(Number).filter(n => !isNaN(n)), [filter.year])
+  const sessionStatus = useMemo(() => [...filter.sessionStatus] as string[], [filter.sessionStatus])
+  const sessionName = useMemo(() => [...filter.sessionName], [filter.sessionName])
+  // The three Session keys as one list of picks, for the menu and the phone sheet (lib/sessionMenu.ts).
+  const session = useMemo(() => sessionPicksOf(filter), [filter])
   const state = useMemo(() => [...filter.state], [filter.state])
   const minRelevance = filter.minRelevance ?? 0
   const myBills = filter.myBills
@@ -119,6 +124,8 @@ export function useBillFilters(opts: {
   const setPosition = useMemo(() => part<string[]>(f => [...f.position], position => ({ position })), [part])
   const setYear = useMemo(
     () => part<number[]>(f => f.year.map(Number).filter(n => !isNaN(n)), years => ({ year: years.map(String) })), [part])
+  const setSession = useMemo(
+    () => part<string[]>(f => sessionPicksOf(f), picks => sessionPatchOf(picks) as Partial<BillFilter>), [part])
   const setState = useMemo(() => part<string[]>(f => [...f.state], state => ({ state })), [part])
   const setMinRelevance = useMemo(
     () => part<number>(f => f.minRelevance ?? 0, n => ({ minRelevance: n > 0 ? n : null })), [part])
@@ -266,8 +273,12 @@ export function useBillFilters(opts: {
   const hasActiveFilters = activeFilters.length > 0
   const totalActiveFilters = activeFilterCount(activeFilters)
 
-  // The Session year list: the facets' years, with a picked year kept at zero (lib/pickedFacetOptions.ts).
-  const yearFacetKeys = useMemo(() => yearKeysOf(facetCounts.year, year), [facetCounts.year, year])
+  // The Session menu's rows: Current and Past, the years sessions met in, then each jurisdiction's named sessions (lib/sessionMenu.ts).
+  // One jurisdiction in view (an instance of one, or one State picked) goes flat.
+  const sessionGroups = useMemo(
+    () => sessionMenuGroups({ counts: facetCounts, picked: session, flat: knownStates.size <= 1 || filter.state.length === 1 }),
+    [facetCounts, session, filter.state],
+  )
 
   const statuses = useMemo(() => {
     const all = [...new Set([...knownStatuses, ...Object.keys(facetCounts.status)])]
@@ -339,7 +350,7 @@ export function useBillFilters(opts: {
     stage, setStage,
     priority, setPriority,
     position, setPosition,
-    year, setYear,
+    year, setYear, sessionStatus, sessionName, session, setSession, sessionGroups,
     state, setState,
     minRelevance, setMinRelevance,
     filterSheetOpen, setFilterSheetOpen,
@@ -355,7 +366,7 @@ export function useBillFilters(opts: {
     filter,
     handleTagClick, handleTagsChange, handleSubjectsChange, handleStatusClick, handlePriorityClick,
     handlePositionClick, handleYearClick, handleRelevanceClick, handleResetFilters,
-    yearFacetKeys, statuses, statusGroupOptions, stageOptions, allTags, positionOptions, uniqueStates, isMultiState,
+    statuses, statusGroupOptions, stageOptions, allTags, positionOptions, uniqueStates, isMultiState,
     activeFilters, hasActiveFilters, totalActiveFilters,
     applyView,
     activeViewSlug: searchParams.get('view'),

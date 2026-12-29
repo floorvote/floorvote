@@ -28,7 +28,7 @@ INSERT INTO tenants (tenant_id, name, state_coverage, coverage_start_year)
 VALUES ('example', 'Example Team', '[]', 2027);
 ```
 
-The year stays fixed across rollovers. It applies to automatic bill links, deliveries and session seeds. An explicit manual pick can still receive updates when central ingests that bill. Central continues discovering sessions and serving other teams. The Bills page’s session year filter still groups by start year.
+The year stays fixed across rollovers. It applies to automatic bill links, deliveries and session seeds. An explicit manual pick can still receive updates when central ingests that bill. Central continues discovering sessions and serving other teams. The Bills page’s Session filter matches the years sessions met in, not the coverage start year.
 
 :::
 

@@ -3,6 +3,7 @@ import { color, fontSize, radius } from '../styles/tokens'
 import { COUNT_BADGE } from '../lib/chipStyles'
 import { useStickyGroupedVirtualList, getRowWrapperStyle } from './stickyGroupedVirtualList'
 import { StickyGroupHeader } from './ui/StickyGroupHeader'
+import { PastPill } from './PastPill'
 import { isSubjectCapReached, subjectCapHint } from '../lib/subjectCap'
 
 // A dimension's options, optionally grouped under a heading. Pass a single
@@ -13,8 +14,9 @@ import { isSubjectCapReached, subjectCapHint } from '../lib/subjectCap'
 // SubjectFilterDropdown in FilterPanel.tsx.
 export interface FilterSheetVirtualGroup {
   key: string
-  heading?: string
-  options: Array<{ value: string; label: string; count?: number }>
+  /** The heading, or the key when absent. Null draws none: the Session list's rows above its headings, or every row of its flat list. */
+  heading?: string | null
+  options: Array<{ value: string; label: string; count?: number; past?: boolean }>
 }
 
 // The option row's rendered height is set from this SAME constant below
@@ -43,7 +45,8 @@ export function FilterSheetVirtualList({
   groups: FilterSheetVirtualGroup[]
   selected: string[]
   onToggle: (value: string) => void
-  searchPlaceholder: string
+  /** The search box's placeholder. Absent: no search box (the Session list). */
+  searchPlaceholder?: string
   ariaLabel: string
   // Subjects only: at the subject cap the unchecked options are disabled (the
   // API answers 400 past it), and a hint says why. Tags have no such limit.
@@ -59,7 +62,7 @@ export function FilterSheetVirtualList({
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
   const normalizedGroups = useMemo(
-    () => groups.map(g => ({ key: g.key, heading: g.heading ?? g.key, options: g.options })),
+    () => groups.map(g => ({ key: g.key, heading: g.heading === undefined ? g.key : g.heading, options: g.options })),
     [groups],
   )
 
@@ -72,23 +75,27 @@ export function FilterSheetVirtualList({
 
   return (
     <div role="group" aria-label={ariaLabel}>
-      <div style={{ padding: '0 0 10px' }}>
-        <input
-          type="text"
-          placeholder={searchPlaceholder}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          style={{
-            width: '100%', boxSizing: 'border-box', fontSize: fontSize.sm, padding: '8px 12px',
-            border: `1px solid ${color.borderDefault}`, borderRadius: radius.md,
-          }}
-        />
-        {capReached && (
-          <div style={{ paddingTop: 6, fontSize: fontSize.sm, color: color.textMuted }}>
-            {subjectCapHint(selected.length)}
-          </div>
-        )}
-      </div>
+      {(searchPlaceholder || capReached) && (
+        <div style={{ padding: '0 0 10px' }}>
+          {searchPlaceholder && (
+            <input
+              type="text"
+              placeholder={searchPlaceholder}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              style={{
+                width: '100%', boxSizing: 'border-box', fontSize: fontSize.sm, padding: '8px 12px',
+                border: `1px solid ${color.borderDefault}`, borderRadius: radius.md,
+              }}
+            />
+          )}
+          {capReached && (
+            <div style={{ paddingTop: searchPlaceholder ? 6 : 0, fontSize: fontSize.sm, color: color.textMuted }}>
+              {subjectCapHint(selected.length)}
+            </div>
+          )}
+        </div>
+      )}
       {loading ? (
         <div style={{ padding: '16px 0', fontSize: fontSize.sm, color: color.textMuted }}>
           Loading…
@@ -141,6 +148,7 @@ export function FilterSheetVirtualList({
                       >
                         {row.label}
                       </span>
+                      {row.past && <PastPill />}
                       {row.count !== undefined && (
                         <span style={{ ...COUNT_BADGE, marginLeft: 'auto', flexShrink: 0 }}>{row.count.toLocaleString()}</span>
                       )}

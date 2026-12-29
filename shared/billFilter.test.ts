@@ -508,7 +508,8 @@ describe('activeFilters: the one list of filters with a value', () => {
     })
     // The stage is a way of choosing statuses, so it is listed with the status: one entry for both (#677). The
     // committee scope says how the committee filter reads, and is no filter of its own.
-    const expected = BILL_FILTER_DEFS.map(d => d.name).filter(n => n !== 'match' && n !== 'stage' && n !== 'committeeScope')
+    // A session's status and name are listed with the years, as the one Session filter (#1332).
+    const expected = BILL_FILTER_DEFS.map(d => d.name).filter(n => n !== 'match' && n !== 'stage' && n !== 'committeeScope' && n !== 'sessionStatus' && n !== 'sessionName')
     expect(names(everything)).toEqual(expected)
   })
 
@@ -536,7 +537,7 @@ describe('activeFilters: the one list of filters with a value', () => {
       const f = generate(seed)
       const inList = new Set(activeFilters(f).map(a => a.name))
       // The stage is written as its own key and listed with the status (#677).
-      const written = new Set([...new URLSearchParams(serializeBillFilter(f)).keys()].map(k => k.startsWith('field.') ? 'field' : k === 'stage' ? 'status' : k))
+      const written = new Set([...new URLSearchParams(serializeBillFilter(f)).keys()].map(k => k.startsWith('field.') ? 'field' : k === 'stage' ? 'status' : k === 'sessionStatus' || k === 'sessionName' ? 'year' : k))
       written.delete('match')
       written.delete('committeeScope')
       // A blank search is written, but it narrows nothing.

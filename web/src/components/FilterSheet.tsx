@@ -10,6 +10,7 @@ import { STAGE_FILTER_LABEL, filterDimensionLabel, hiddenFilterDimensions, isFil
 import { stageCheckState, toggleStageSelection, type StatusStageGroup } from '../lib/statusGroups'
 import { TriStateCheckbox } from './TriStateCheckbox'
 import { STAGE_HEADING_HINT } from '../pages/BillList/FilterPanel'
+import { sessionPatchOf, type SessionMenuGroup } from '../lib/sessionMenu'
 import { activeFilters, decodeSubjectFilter, withBillFilter } from '../../../shared/billFilter'
 import { filterableCustomFields } from '../lib/customFieldFilters'
 import { buildActiveFilterGroups, buildScopeChips } from '../pages/BillList/activeFilterGroups'
@@ -27,7 +28,8 @@ interface FilterSheetProps {
   position: string[]
   tag: string[]
   subject: string[]
-  year: string[]
+  /** The Session picks (lib/sessionMenu.ts): `status:current`, `year:2026`, `name:XX:<session name>`. */
+  session: string[]
   state: string[]
   minRelevance: number
   myBills: boolean
@@ -91,8 +93,12 @@ interface FilterSheetProps {
   /** The request for the Subject or Committee counts failed, so there are none to offer: the list says so. */
   subjectLoadFailed?: boolean
   committeeLoadFailed?: boolean
-  yearOptions: { value: string; label: string }[]
-  totalYearCount?: number
+  /** The Session list's rows, as the desktop menu draws them (`sessionMenuGroups`). */
+  sessionGroups: SessionMenuGroup[]
+  /** The counts for the Session list have yet to land: the list is a Loading row. */
+  sessionLoading?: boolean
+  /** The request for the counts failed, so there are none to offer: the list says so. */
+  sessionLoadFailed?: boolean
   stateOptions: { value: string; label: string }[]
   /** All tenant custom field defs (unfiltered) — same value desktop reads as
    *  `customFieldDefs`. This component decides filterability itself via
@@ -108,7 +114,7 @@ interface FilterSheetProps {
   onPositionChange: (v: string[]) => void
   onTagChange: (v: string[]) => void
   onSubjectChange: (v: string[]) => void
-  onYearChange: (v: string[]) => void
+  onSessionChange: (v: string[]) => void
   onStateChange: (v: string[]) => void
   onMinRelevanceChange: (v: number) => void
   onMyBillsChange: (v: boolean) => void
@@ -121,7 +127,6 @@ interface FilterSheetProps {
     stage?: Record<string, number>
     priority: Record<string, number>
     position: Record<string, number>
-    year: Record<string, number>
     tag: Record<string, number>
     state?: Record<string, number>
     field?: Record<string, Record<string, number>>
@@ -284,14 +289,14 @@ function useDrilldownFocus(dimension: DimensionKey | null, isOpen: boolean) {
 
 export function FilterSheet({
   isOpen, onClose,
-  status, stage, priority, position, tag, subject, year, state, minRelevance, myBills, search = '',
+  status, stage, priority, position, tag, subject, session, state, minRelevance, myBills, search = '',
   isAdmin, newMatches, newMatchesCount, unvoted, unvotedCount, showUnvoted = true, drafts, draftCount, hasDrafts, uniqueStates, isMultiState,
   match, onMatchChange,
-  statusOptions, stageOptions, statusGroups, priorityOptions, positionOptions, tagOptions, subjectGroups, yearOptions, totalYearCount, stateOptions,
+  statusOptions, stageOptions, statusGroups, priorityOptions, positionOptions, tagOptions, subjectGroups, sessionGroups, sessionLoading = false, sessionLoadFailed = false, stateOptions,
   committee = [], committeeScope = 'any', committeeGroups = [], onCommitteeChange = () => {}, onCommitteeScopeChange = () => {},
   subjectOffered, committeeOffered, subjectLoading = false, committeeLoading = false, subjectLoadFailed = false, committeeLoadFailed = false,
   customFieldDefs, field, onFieldChange,
-  onStatusChange, onStageChange, onPriorityChange, onPositionChange, onTagChange, onSubjectChange, onYearChange, onStateChange,
+  onStatusChange, onStageChange, onPriorityChange, onPositionChange, onTagChange, onSubjectChange, onSessionChange, onStateChange,
   onMinRelevanceChange, onMyBillsChange, onNewMatchesChange, onUnvotedChange, onDraftsChange,
   onClearAll, counts,
 }: FilterSheetProps) {
@@ -351,7 +356,7 @@ export function FilterSheet({
   // this instance does not offer is left out by the registry.
   const activeList = activeFilters(
     withBillFilter({
-      status, stage, priority, position, tag, year,
+      status, stage, priority, position, tag, ...sessionPatchOf(session),
       state,
       subject: subject.flatMap(v => decodeSubjectFilter(v) ?? []),
       committee, committeeScope,
@@ -409,7 +414,7 @@ export function FilterSheet({
     ? filterableCFs.find(cf => cf.def.id === customFieldIdFromDimension(dimension))
     : undefined
 
-  const yearVisible = (totalYearCount ?? yearOptions.length) > 0
+  const picked = sessionPatchOf(session)
 
   // Same groups (and same AND/OR operator) desktop shows in its active-chip
   // row above the sticky header (index.tsx) — built from this component's
@@ -419,7 +424,9 @@ export function FilterSheet({
   // onXChange setters; the sheet needs no additional wiring from index.tsx.
   const activeFilterGroups = buildActiveFilterGroups({
     state, status, stage, position, priority,
-    year: year.map(Number),
+    year: picked.year.map(Number),
+    sessionStatus: [...picked.sessionStatus],
+    sessionName: picked.sessionName,
     tag, subject, committee, committeeScope, field, minRelevance,
     committeeLabels: committeeLabelsOf(committeeGroups),
     positionOptions,
@@ -431,7 +438,9 @@ export function FilterSheet({
     onRemoveStage: s => onStageChange(stage.filter(x => x !== s)),
     onRemovePosition: p => onPositionChange(position.filter(x => x !== p)),
     onRemovePriority: p => onPriorityChange(priority.filter(x => x !== p)),
-    onRemoveYear: y => onYearChange(year.filter(v => v !== String(y))),
+    onRemoveYear: y => onSessionChange(session.filter(v => v !== `year:${y}`)),
+    onRemoveSessionStatus: v => onSessionChange(session.filter(x => x !== `status:${v}`)),
+    onRemoveSessionName: v => onSessionChange(session.filter(x => x !== `name:${v}`)),
     onRemoveTag: t => onTagChange(tag.filter(x => x !== t)),
     onRemoveSubject: v => onSubjectChange(subject.filter(x => x !== v)),
     onRemoveCommittee: v => onCommitteeChange(committee.filter(x => x !== v)),
@@ -640,7 +649,7 @@ export function FilterSheet({
                 </div>
               </div>
 
-              {/* The same bar desktop draws (#1221): the session year and the scope filters that are on, joined by fixed ANDs,
+              {/* The same bar desktop draws (#1221): the Session filter and the scope filters that are on, joined by fixed ANDs,
                   then the other groups in one bracket, whose operator applies to the bracketed groups only. */}
               <ActiveFilterBar
                 groups={activeFilterGroups} scopes={scopeChips} search={search} match={match} testId="sheet-active-filter-chips" marginBottom={20}
@@ -669,9 +678,7 @@ export function FilterSheet({
                 {positionOptions.length > 0 && (
                   <DimensionRow label={STATIC_DIMENSION_LABELS.position} selectedCount={position.length} onClick={() => setDimension('position')} buttonRef={rowRef('position')} />
                 )}
-                {yearVisible && (
-                  <DimensionRow label={STATIC_DIMENSION_LABELS.year} selectedCount={year.length} onClick={() => setDimension('year')} buttonRef={rowRef('year')} />
-                )}
+                <DimensionRow label={STATIC_DIMENSION_LABELS.year} selectedCount={session.length} onClick={() => setDimension('year')} buttonRef={rowRef('year')} />
                 {tagOptions.length > 0 && (
                   <DimensionRow label={STATIC_DIMENSION_LABELS.tag} selectedCount={tag.length} onClick={() => setDimension('tag')} buttonRef={rowRef('tag')} />
                 )}
@@ -810,18 +817,17 @@ export function FilterSheet({
             </div>
           )}
 
+          {/* The same rows as the desktop Session menu, with no search box (#1332). */}
           {dimension === 'year' && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {yearOptions.map(opt => (
-                <SheetChip
-                  key={opt.value}
-                  label={opt.label}
-                  active={year.includes(opt.value)}
-                  onClick={() => toggleItem(year, opt.value, onYearChange)}
-                  count={counts?.year[opt.value] ?? 0}
-                />
-              ))}
-            </div>
+            <FilterSheetVirtualList
+              ariaLabel={STATIC_DIMENSION_LABELS.year}
+              groups={sessionGroups.map(group => ({ key: group.state, heading: group.heading, options: group.options }))}
+              selected={session}
+              onToggle={(value) => toggleItem(session, value, onSessionChange)}
+              loading={sessionLoading}
+              emptyText="No sessions."
+              failedText={sessionLoadFailed ? 'Couldn’t load sessions.' : undefined}
+            />
           )}
 
           {dimension === 'tag' && (

@@ -1780,10 +1780,13 @@ export function BillDetail() {
             <SessionChip
               session={bill.session}
               past={isPastBill(bill)}
-              // The Bills page filters by year only. Without a usable yearStart (null or 0) the chip is plain text.
-              onClick={bill.yearStart
-                ? () => navigate(billsListPath({ year: [String(bill.yearStart)], ...(bill.state ? { state: [bill.state] } : {}) }))
-                : undefined}
+              // The chip opens the Bills page filtered to this named session in this jurisdiction (#1332). A draft has no named
+              // session, so its chip keeps the year link, and without a usable yearStart (null or 0) it is plain text.
+              onClick={bill.isDraft
+                ? (bill.yearStart
+                  ? () => navigate(billsListPath({ year: [String(bill.yearStart)], ...(bill.state ? { state: [bill.state] } : {}) }))
+                  : undefined)
+                : () => navigate(billsListPath({ sessionName: [bill.state ? `${bill.state}:${bill.session}` : bill.session] }))}
             />
           )}
           <ChangeHistoryTooltip

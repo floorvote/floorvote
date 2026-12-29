@@ -63,6 +63,8 @@ export function buildListSummary({ values, view, customFieldDefs = [], isMultiSt
     position: unique([...filter.position]),
     priority: unique([...filter.priority]),
     year: unique(filter.year.map(Number)),
+    sessionStatus: unique([...filter.sessionStatus]),
+    sessionName: unique([...filter.sessionName]),
     tag: unique([...filter.tag]),
     subject: unique(filter.subject.map(s => encodeSubjectFilter(s.state, s.name))),
     committee: unique([...filter.committee]),

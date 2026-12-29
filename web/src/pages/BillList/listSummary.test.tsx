@@ -63,7 +63,7 @@ describe('buildListSummary: the headline', () => {
   it('counts a scope pill alongside the regular filters, listing it first of them', () => {
     const s = summarize('priority=high&unvoted=1&year=2026', { search: 'water' })
     expect(s.text).toBe('4 filters · Sorted by default order')
-    expect(s.filters).toEqual(['Search: “water”', 'Not yet voted', expect.stringMatching(/high/i), 'Year: 2026'])
+    expect(s.filters).toEqual(['Search: “water”', 'Not yet voted', expect.stringMatching(/high/i), 'Met in 2026'])
   })
 
   it('counts all four scope pills', () => {
@@ -133,7 +133,7 @@ describe('buildListSummary: the filter list reads like the chips', () => {
     const s = summarize('state=RI&status=3&year=2026&minRelevance=5&tag=Water&field.team=Alpha', { search: 'storm' }, {
       customFieldDefs: [{ id: 'f1', slug: 'team', name: 'Team', type: 'dropdown' }],
     })
-    expect(s.filters).toEqual(['Search: “storm”', 'RI', expect.any(String), 'Year: 2026', 'Relevance 5+', 'Water', 'Team: Alpha'])
+    expect(s.filters).toEqual(['Search: “storm”', 'RI', expect.any(String), 'Met in 2026', 'Relevance 5+', 'Water', 'Team: Alpha'])
   })
 
   it('names the any/none sentinels as the chips do', () => {

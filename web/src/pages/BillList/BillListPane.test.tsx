@@ -456,7 +456,7 @@ describe('BillListPane: filter and sort summary', () => {
     expect(screen.queryByRole('tooltip')).toBeNull()
     hover(within(pane).getByRole('button', { name: /4 filters · Sorted by/ }))
     const tip = await screen.findByRole('tooltip')
-    for (const label of ['Year: 2026', 'Relevance 5+', 'Team: Alpha']) expect(tip).toHaveTextContent(label)
+    for (const label of ['Met in 2026', 'Relevance 5+', 'Team: Alpha']) expect(tip).toHaveTextContent(label)
     expect(tip).toHaveTextContent(/high/i)
   })
 
@@ -483,8 +483,8 @@ describe('BillListPane: filter and sort summary', () => {
     const trigger = within(pane).getByRole('button', { name: /2 filters/ })
     act(() => trigger.focus())
     const tip = await screen.findByRole('tooltip')
-    expect(tip).toHaveTextContent('Year: 2026')
-    expect(tip).toHaveTextContent('Year: 2027')
+    expect(tip).toHaveTextContent('Met in 2026')
+    expect(tip).toHaveTextContent('Met in 2027')
     fireEvent.keyDown(trigger, { key: 'Escape' })
     expect(screen.queryByRole('tooltip')).toBeNull()
   })
@@ -493,7 +493,7 @@ describe('BillListPane: filter and sort summary', () => {
     listAt('/bills?year=2026&year=2027&minRelevance=5')
     const pane = await paneReady()
     const trigger = within(pane).getByRole('button', { name: /3 filters/ })
-    expect(trigger).toHaveAccessibleDescription(/Year: 2026.*Year: 2027.*Relevance 5\+/)
+    expect(trigger).toHaveAccessibleDescription(/Met in 2026.*Met in 2027.*Relevance 5\+/)
     expect(trigger.tabIndex).toBeGreaterThanOrEqual(0)
   })
 

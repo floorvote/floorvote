@@ -88,7 +88,7 @@ vi.mock('../../lib/api', () => {
       const { facetsReply } = await import('../../test/facetsContract')
       return facetsReply(path, {
         subjectStates: ['RI'], billStates: facetState.states, hasCommittees: true,
-        status: { '2': 1 }, stage: { enacted: 1 }, ...(facetState.statusGroups ? { statusGroups: facetState.statusGroups } : {}), priority: {}, sessionName: {}, year: { '2026': 1 }, state: stateCounts, position: {},
+        status: { '2': 1 }, stage: { enacted: 1 }, ...(facetState.statusGroups ? { statusGroups: facetState.statusGroups } : {}), priority: {}, sessionName: {}, sessionStatus: { current: 1, past: 0 }, year: { '2026': 1 }, state: stateCounts, position: {},
         tag: { Education: 1 }, subject: { 'RI:Roads': 1 },
         committee: { 101: 3, 102: 9 },
         committeeInfo: { 101: { name: 'Judiciary', state: 'RI', chamber: 'S' }, 102: { name: 'Rules', state: 'RI', chamber: 'S' } },
@@ -180,7 +180,7 @@ function renderMobile(
     <FilterSheet
       isOpen
       onClose={() => {}}
-      status={[]} stage={[]} priority={[]} position={[]} tag={[]} subject={[]} year={[]} state={[]}
+      status={[]} stage={[]} priority={[]} position={[]} tag={[]} subject={[]} session={[]} state={[]}
       minRelevance={0} myBills={false}
       isAdmin={ctx.isAdmin}
       newMatches={ctx.newMatches ?? false}
@@ -204,14 +204,13 @@ function renderMobile(
       committeeGroups={[{ state: 'RI', options: [{ value: '101', label: 'Judiciary (Senate)', count: 3 }] }]}
       onCommitteeChange={() => {}}
       onCommitteeScopeChange={() => {}}
-      yearOptions={[{ value: '2026', label: '2026' }]}
-      totalYearCount={1}
+      sessionGroups={[{ state: 'status', heading: null, options: [{ value: 'status:current', label: 'Current sessions', count: 1 }, { value: 'year:2026', label: 'Met in 2026', count: 1 }] }]}
       stateOptions={ctx.uniqueStates.map(s => ({ value: s, label: s }))}
       customFieldDefs={ctx.customFieldDefs ?? []}
       field={{}}
       onFieldChange={() => {}}
       onStatusChange={() => {}} onStageChange={() => {}} onPriorityChange={() => {}} onPositionChange={() => {}}
-      onTagChange={() => {}} onSubjectChange={() => {}} onYearChange={() => {}} onStateChange={() => {}}
+      onTagChange={() => {}} onSubjectChange={() => {}} onSessionChange={() => {}} onStateChange={() => {}}
       onMinRelevanceChange={() => {}} onMyBillsChange={() => {}} onNewMatchesChange={() => {}}
       onUnvotedChange={() => {}}
       onDraftsChange={() => {}}
@@ -642,17 +641,17 @@ describe('Status grouped by Stage — where Stage was offered', () => {
   const renderConfiguredMobile = (providers: string[] | undefined, stages: string[] = [], groups: typeof sheetGroups | null = sheetGroups) => render(withConfig(providers,
     <FilterSheet
       isOpen onClose={() => {}}
-      status={[]} stage={stages} priority={[]} position={[]} tag={[]} subject={[]} year={[]} state={[]}
+      status={[]} stage={stages} priority={[]} position={[]} tag={[]} subject={[]} session={[]} state={[]}
       minRelevance={0} myBills={false} isAdmin={false} newMatches={false} newMatchesCount={0} unvoted={false}
       drafts={false} draftCount={0} hasDrafts={false} match="all" onMatchChange={() => {}}
       uniqueStates={['RI']} isMultiState={false}
       statusOptions={[{ value: 'active', label: 'Active' }]}
       stageOptions={[{ value: 'enacted', label: 'Enacted' }]}
       statusGroups={groups}
-      priorityOptions={[]} positionOptions={[]} tagOptions={[]} subjectGroups={[]} yearOptions={[]} totalYearCount={0}
+      priorityOptions={[]} positionOptions={[]} tagOptions={[]} subjectGroups={[]} sessionGroups={[]}
       stateOptions={[{ value: 'RI', label: 'RI' }]} customFieldDefs={[]} field={{}} onFieldChange={() => {}}
       onStatusChange={() => {}} onStageChange={() => {}} onPriorityChange={() => {}} onPositionChange={() => {}}
-      onTagChange={() => {}} onSubjectChange={() => {}} onYearChange={() => {}} onStateChange={() => {}}
+      onTagChange={() => {}} onSubjectChange={() => {}} onSessionChange={() => {}} onStateChange={() => {}}
       onMinRelevanceChange={() => {}} onMyBillsChange={() => {}} onNewMatchesChange={() => {}}
       onUnvotedChange={() => {}} onDraftsChange={() => {}} onClearAll={() => {}}
     />))
@@ -778,10 +777,10 @@ describe('filter UI parity — both surfaces serialize the same bill filter', ()
     fireEvent.click(screen.getByRole('button', { name: /close filters/i }))
   }
 
-  // Picks chosen so their natural order (priority first, then year) is not the shared serialize's (year first).
+  // Picks chosen so their natural order (priority first, then Session) is not the shared serialize's (Session first).
   const PICKS: Pick[] = [
     { dimension: 'priority', desktop: 'High Priority', phone: 'High' },
-    { dimension: 'year', desktop: '2026', phone: '2026' },
+    { dimension: 'year', desktop: 'Current sessions', phone: 'Current sessions' },
   ]
 
   it('writes the same URL from the same picks on desktop and on the phone sheet', async () => {
@@ -796,8 +795,8 @@ describe('filter UI parity — both surfaces serialize the same bill filter', ()
   })
 
   it('writes the shared serialize of the value, in its one key order, from either surface', async () => {
-    const expected = `?${serializeBillFilter(parseBillFilter('year=2026&priority=high'))}`
-    expect(expected).toBe('?year=2026&priority=high')
+    const expected = `?${serializeBillFilter(parseBillFilter('sessionStatus=current&priority=high'))}`
+    expect(expected).toBe('?sessionStatus=current&priority=high')
 
     await renderWithProbe()
     PICKS.forEach(desktopPick)

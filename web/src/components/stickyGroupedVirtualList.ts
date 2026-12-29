@@ -18,20 +18,23 @@ export interface StickyVirtualOption {
   value: string
   label: string
   count?: number
+  /** The option is a past session (the Session menu draws the Past pill beside it). */
+  past?: boolean
 }
 
 export interface StickyVirtualGroup {
   /** Stable React/virtualizer key for the group — need not equal `heading`. */
   key: string
   /** Group heading text (e.g. a state code). Rendered only when more than one
-   *  group survives the current search. */
-  heading: string
+   *  group survives the current search. Null for a block with no heading of its own: the rows above the headings,
+   *  or every row of a flat list (the Session menu). It adds no heading, and does not count toward there being several. */
+  heading: string | null
   options: StickyVirtualOption[]
 }
 
 export type StickyVirtualRow =
   | { type: 'header'; key: string; label: string }
-  | { type: 'option'; key: string; value: string; label: string; count?: number }
+  | { type: 'option'; key: string; value: string; label: string; count?: number; past?: boolean }
 
 /** A header row's layout, in the list's own fixed-height coordinate space
  *  (i.e. cumulative row heights, not viewport/DOM pixels). */
@@ -108,13 +111,13 @@ export function useStickyGroupedVirtualList({
       .filter(group => group.options.length > 0)
   }, [groups, search])
 
-  const showHeadings = filteredGroups.length > 1
+  const showHeadings = filteredGroups.filter(group => group.heading !== null).length > 1
 
   const rows = useMemo<StickyVirtualRow[]>(() => {
     const out: StickyVirtualRow[] = []
     for (const group of filteredGroups) {
-      if (showHeadings) out.push({ type: 'header', key: `header:${group.key}`, label: group.heading })
-      for (const opt of group.options) out.push({ type: 'option', key: `option:${opt.value}`, value: opt.value, label: opt.label, count: opt.count })
+      if (showHeadings && group.heading !== null) out.push({ type: 'header', key: `header:${group.key}`, label: group.heading })
+      for (const opt of group.options) out.push({ type: 'option', key: `option:${opt.value}`, value: opt.value, label: opt.label, count: opt.count, ...(opt.past ? { past: true } : {}) })
     }
     return out
   }, [filteredGroups, showHeadings])

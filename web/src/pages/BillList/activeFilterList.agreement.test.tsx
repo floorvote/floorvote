@@ -28,6 +28,10 @@ const SINGLES: { name: string; qs: string; badge: number; chips: number }[] = [
   // A stage is a grouping inside Status: with a status it is one entry of the list, one chip group, and each value counts once (#677).
   { name: 'status and stage', qs: 'status=2&stage=introduced&stage=enacted', badge: 3, chips: 3 },
   { name: 'year', qs: 'year=2026&year=2025', badge: 2, chips: 2 },
+  // The status, the years, and the named sessions are the one Session filter (#1332): one list entry, one capsule, each value once.
+  { name: 'session status', qs: 'sessionStatus=current', badge: 1, chips: 1 },
+  { name: 'session name', qs: 'sessionName=UT%3A2026+Regular+Session', badge: 1, chips: 1 },
+  { name: 'session status, years, and names', qs: 'sessionStatus=past&year=2026&sessionName=UT%3AX&sessionName=UT%3AY', badge: 4, chips: 4 },
   { name: 'state', qs: 'state=UT', badge: 1, chips: 1 },
   { name: 'position', qs: 'position=Support&position=none', badge: 2, chips: 2 },
   { name: 'priority', qs: 'priority=high', badge: 1, chips: 1 },
@@ -42,7 +46,8 @@ const SINGLES: { name: string; qs: string; badge: number; chips: number }[] = [
   { name: 'custom binary field', qs: 'field.flagged=true', badge: 1, chips: 1 },
 ]
 // Every filter once: the combined status and stage row repeats values the status and stage rows already set.
-const IN_EVERYTHING = SINGLES.filter(s => s.name !== 'custom binary field' && s.name !== 'status and stage')
+// The session singles overlap the year's values, so only the year stands for the Session filter in the everything query.
+const IN_EVERYTHING = SINGLES.filter(s => !['custom binary field', 'status and stage', 'session status', 'session name', 'session status, years, and names'].includes(s.name))
 const EVERYTHING = IN_EVERYTHING.map(s => s.qs).join('&')
 const EVERYTHING_BADGE = IN_EVERYTHING.reduce((n, s) => n + s.badge, 0)
 const EVERYTHING_CHIPS = IN_EVERYTHING.reduce((n, s) => n + s.chips, 0)
@@ -69,12 +74,12 @@ function sheetFor(f: F, over: Partial<ComponentProps<typeof FilterSheet>> = {}) 
   return render(
     <FilterSheet
       isOpen onClose={noop} status={f.status} stage={f.stage} priority={f.priority} position={f.position} tag={f.tag} subject={f.subject}
-      year={f.year.map(String)} minRelevance={f.minRelevance} myBills={f.myBills} state={f.state} isAdmin newMatches={f.newMatches}
+      session={f.session} minRelevance={f.minRelevance} myBills={f.myBills} state={f.state} isAdmin newMatches={f.newMatches}
       newMatchesCount={0} unvoted={f.unvoted} drafts={f.drafts} draftCount={0} hasDrafts match={f.match} onMatchChange={noop}
       uniqueStates={['UT']} isMultiState={false} statusOptions={[]} stageOptions={[]} priorityOptions={[]} positionOptions={[{ value: 'Support', label: 'Support' }]}
-      tagOptions={[]} subjectGroups={[]} yearOptions={[]} stateOptions={[]} customFieldDefs={DEFS} field={f.field} onFieldChange={noop}
+      tagOptions={[]} subjectGroups={[]} sessionGroups={[]} stateOptions={[]} customFieldDefs={DEFS} field={f.field} onFieldChange={noop}
       onStatusChange={noop} onStageChange={noop} onPriorityChange={noop} onPositionChange={noop} onTagChange={noop} onSubjectChange={noop}
-      onYearChange={noop} onStateChange={noop} onMinRelevanceChange={noop} onMyBillsChange={noop} onNewMatchesChange={noop}
+      onSessionChange={noop} onStateChange={noop} onMinRelevanceChange={noop} onMyBillsChange={noop} onNewMatchesChange={noop}
       onUnvotedChange={noop} onDraftsChange={noop} onClearAll={noop} search={f.search}
       {...over}
     />,
@@ -88,7 +93,7 @@ const hasReset = () => screen.queryByRole('button', { name: 'Reset filters' }) !
 
 function pageChipCount(f: F): number {
   const groups = buildActiveFilterGroups({
-    state: f.state, status: f.status, stage: f.stage, position: f.position, priority: f.priority, year: f.year, tag: f.tag, subject: f.subject,
+    state: f.state, status: f.status, stage: f.stage, position: f.position, priority: f.priority, year: f.year, sessionStatus: f.sessionStatus, sessionName: f.sessionName, tag: f.tag, subject: f.subject,
     field: f.field, minRelevance: f.minRelevance, positionOptions: f.positionOptions, customFieldDefs: DEFS, isMultiState: false,
     active: f.activeFilters,
     onRemoveState: vi.fn(), onRemoveStatus: vi.fn(), onRemoveStage: vi.fn(), onRemovePosition: vi.fn(), onRemovePriority: vi.fn(),
@@ -131,7 +136,7 @@ describe('one list of active filters: every surface agrees, filter by filter', (
     expect(f.totalActiveFilters).toBe(3)
     expect(chipFilters(f.activeFilters)).toHaveLength(1)
     const groups = buildActiveFilterGroups({
-      state: f.state, status: f.status, stage: f.stage, position: f.position, priority: f.priority, year: f.year, tag: f.tag, subject: f.subject,
+      state: f.state, status: f.status, stage: f.stage, position: f.position, priority: f.priority, year: f.year, sessionStatus: f.sessionStatus, sessionName: f.sessionName, tag: f.tag, subject: f.subject,
       field: f.field, minRelevance: f.minRelevance, positionOptions: f.positionOptions, customFieldDefs: DEFS, isMultiState: false,
       active: f.activeFilters,
       onRemoveState: vi.fn(), onRemoveStatus: vi.fn(), onRemoveStage: vi.fn(), onRemovePosition: vi.fn(), onRemovePriority: vi.fn(),
