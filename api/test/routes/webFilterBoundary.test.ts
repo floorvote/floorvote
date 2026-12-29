@@ -90,13 +90,14 @@ describe('what the web serializes is what the API reads', () => {
     })
   })
 
-  it('sends no session from a /bills?sessionName= URL to the list, the facets, or bulk', async () => {
-    const sent = web('sessionName=S26')
-    expect(sent.list).not.toContain('session')
-    expect(sent.facets).not.toContain('session')
-    expect(sent.bulkFilter).toBe('')
-    expect((await listed(sent.list)).numbers).toEqual(ALL)
-    expect(await marked(sent.bulkFilter)).toEqual(ALL)
+  it('sends a /bills?sessionName= and sessionStatus= URL to the list, the facets, and bulk, which agree (#1332)', async () => {
+    const sent = web('sessionName=S26&sessionStatus=past')
+    for (const key of ['sessionName=S26', 'sessionStatus=past']) {
+      expect(sent.list).toContain(key)
+      expect(sent.facets).toContain(key)
+      expect(sent.bulkFilter).toContain(key)
+    }
+    expect(await marked(sent.bulkFilter)).toEqual((await listed(sent.list)).numbers)
   })
 
   it('keeps a custom field in the request by its id, so a list and the prefetch of it share a cache entry', () => {
