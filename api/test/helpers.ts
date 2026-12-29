@@ -8,7 +8,8 @@ import { generateToken, hashToken } from '../src/lib/crypto'
 // The schema (migrations, resetDb, clearDb) lives in test/schema.ts, which must
 // not import the app; see its header.
 export { parseMigration, migrationsFromFiles, applyMigrations, resetDb, rememberSchema, clearDb } from './schema'
-import { users, userSessions, magicLinks, bills, billTexts, roles, userRoles, comments, notifications, calendarEvents, authEvents } from '../src/db/schema'
+import { users, userSessions, magicLinks, bills, billTexts, roles, userRoles, comments, notifications, calendarEvents, authEvents, legislativeSessions } from '../src/db/schema'
+import { withPastRanks } from '../src/lib/legislativeSessions'
 
 // Send a request to the app and wait for the background work it starts
 // (`ctx.waitUntil`, such as a magic-link email or a central backfill) before
@@ -351,4 +352,22 @@ export async function seedAuthEvent(
     actorId: overrides.actorId ?? null,
     ...(overrides.createdAt ? { createdAt: overrides.createdAt } : {}),
   })
+}
+
+/** One session of a state's copy of central's session order, as `seedSessionCopy` takes it. */
+export type SessionCopyRow = { id: string; name?: string; start: number; end?: number; special?: boolean; sequence?: number; sineDie?: boolean; current: boolean }
+
+/**
+ * Seed a state's sessions into the instance's copy of central's session order, in its order (the array index is
+ * the position), then rank the past sessions across every state seeded so far, as the hourly refresh does.
+ */
+export async function seedSessionCopy(state: string, sessions: SessionCopyRow[]): Promise<void> {
+  const db = getDb(env.DB)
+  await db.insert(legislativeSessions).values(sessions.map((s, position) => ({
+    state, sessionId: s.id, name: s.name ?? `${s.start} Session`, yearStart: s.start, yearEnd: s.end ?? s.start,
+    special: s.special ?? false, sequence: s.sequence ?? 0, sineDie: s.sineDie ?? false, current: s.current, position,
+  })))
+  for (const r of withPastRanks(await db.select().from(legislativeSessions).all())) {
+    await db.update(legislativeSessions).set({ pastRank: r.pastRank }).where(and(eq(legislativeSessions.state, r.state), eq(legislativeSessions.sessionId, r.sessionId)))
+  }
 }

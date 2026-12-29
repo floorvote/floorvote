@@ -23,16 +23,21 @@ export const STAGE_HEADING_HINT = 'All statuses in this stage.'
 const MENU_ITEM = 'input[type="radio"], input[type="checkbox"]'
 const isChosen = (el: HTMLElement) => (el as HTMLInputElement).checked === true
 
-/** The Session label's hover text in the default order. Drafts sort as current, so it says so where there are any. */
-export function sessionSortHint(hasDrafts: boolean): string {
-  const hint = 'Bills from active legislative sessions are listed first.'
-  return hasDrafts ? `${hint} Draft bills are listed with them.` : hint
+/**
+ * The Session label's hover text. It describes the default order unless the Session column is sorted the other way
+ * (`reversed`), when past sessions come first, oldest first. Drafts sort as current, so it says so where there are any.
+ */
+export function sessionSortHint(hasDrafts: boolean, reversed = false): string {
+  const hint = reversed
+    ? 'Bills from past sessions are listed first, oldest first, then current sessions.'
+    : 'Bills from current sessions are listed first, then past sessions, most recent first.'
+  return hasDrafts ? `${hint} Draft bills are listed with current ones.` : hint
 }
 
-export function sortDescription(col: SortColumn, posLabel: string, relLabel: string, hasDrafts = false): ReactNode {
-  // The Year column and the session tier share one slot in the API hierarchy.
+export function sortDescription(col: SortColumn, posLabel: string, relLabel: string, hasDrafts = false, dir: SortDir = 'desc'): ReactNode {
+  // The Session column and the session tier are one slot in the API hierarchy.
   const HIERARCHY_LABELS: Array<{ key: string; label: string }> = [
-    { key: 'year',       label: 'Year' },
+    { key: 'year',       label: 'Session' },
     { key: 'priority',   label: 'Priority' },
     { key: 'position',   label: posLabel },
     { key: 'relevance',  label: relLabel },
@@ -64,8 +69,8 @@ export function sortDescription(col: SortColumn, posLabel: string, relLabel: str
       {'Sorted by: '}
       {ordered.map((item, i) => {
         const isActive = col !== 'default' && item.key === activeKey
-        const label = item.key === 'year' && !isActive
-          ? <HoverTooltip describe text={sessionSortHint(hasDrafts)}>Session</HoverTooltip>
+        const label = item.key === 'year'
+          ? <HoverTooltip describe text={sessionSortHint(hasDrafts, isActive && dir === 'asc')}>Session</HoverTooltip>
           : item.label
         return (
           <React.Fragment key={item.key}>

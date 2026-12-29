@@ -18,7 +18,7 @@ describe('pane constants', () => {
     expect(PANE_COLUMNS.map(c => [c.key, c.at])).toEqual([
       ['status', 340], ['year', 340], ['lastAction', 480], ['relevance', 570],
     ])
-    expect(PANE_COLUMNS.map(c => c.label)).toEqual(['Status', 'Year', 'Last action', 'Relevance'])
+    expect(PANE_COLUMNS.map(c => c.label)).toEqual(['Status', 'Session', 'Last action', 'Relevance'])
   })
 
   it('leaves priority and position out of the pane', () => {

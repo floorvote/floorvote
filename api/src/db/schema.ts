@@ -655,6 +655,8 @@ export const legislativeSessions = sqliteTable('legislative_sessions', {
   sineDie: integer('sine_die', { mode: 'boolean' }).notNull().default(false),
   current: integer('current', { mode: 'boolean' }).notNull().default(false),
   position: integer('position').notNull(),
+  /** A past session's place in the order of past sessions across states (lib/legislativeSessions.ts, #1329). Null for a current one. */
+  pastRank: integer('past_rank'),
   refreshedAt: text('refreshed_at').notNull().default(sql`(datetime('now'))`),
 }, t => [primaryKey({ columns: [t.state, t.sessionId] })])
 

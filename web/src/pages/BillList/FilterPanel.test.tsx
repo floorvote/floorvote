@@ -937,31 +937,59 @@ describe('SubjectFilterDropdown — stops at the subject limit', () => {
 })
 
 describe('Bills sort hint', () => {
+  const HINT = 'Bills from current sessions are listed first, then past sessions, most recent first.'
+
   it('explains which sessions come first in the default order', async () => {
     const user = userEvent.setup()
     render(<>{sortDescription('default', 'Position', 'Relevance')}</>)
     const session = screen.getByRole('button', { name: 'Session' })
-    expect(session).toHaveAccessibleDescription('Bills from active legislative sessions are listed first.')
+    expect(session).toHaveAccessibleDescription(HINT)
     await user.click(session)
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Bills from active legislative sessions are listed first.')
+    expect(screen.getByRole('tooltip')).toHaveTextContent(HINT)
     expect(screen.getByRole('tooltip')).not.toHaveTextContent(/draft/i)
   })
 
-  it('says drafts sort with active sessions when the instance has drafts', () => {
+  it('says drafts sort with current sessions when the instance has drafts', () => {
     render(<>{sortDescription('default', 'Position', 'Relevance', true)}</>)
-    expect(screen.getByRole('button', { name: 'Session' })).toHaveAccessibleDescription(
-      'Bills from active legislative sessions are listed first. Draft bills are listed with them.',
-    )
+    expect(screen.getByRole('button', { name: 'Session' })).toHaveAccessibleDescription(`${HINT} Draft bills are listed with current ones.`)
   })
 
   it('shows Session after a selected sort column', () => {
     const { container } = render(<>{sortDescription('priority', 'Position', 'Relevance')}</>)
     expect(container).toHaveTextContent('Priority → Session')
+    expect(screen.getByRole('button', { name: 'Session' })).toHaveAccessibleDescription(HINT)
   })
 
-  it.each(['year', 'session'] as const)('keeps the Year heading for the explicit %s sort', col => {
-    const { container } = render(<>{sortDescription(col, 'Position', 'Relevance')}</>)
-    expect(container).toHaveTextContent('Year → Priority')
-    expect(screen.queryByRole('button', { name: 'Session' })).toBeNull()
+  it.each(['year', 'session'] as const)('keeps the Session label and hover when the %s column is picked, in either direction', col => {
+    const { container } = render(<>{sortDescription(col, 'Position', 'Relevance', true)}</>)
+    expect(container).toHaveTextContent(/^Sorted by: Session.* → Priority → Position/)
+    expect(container).not.toHaveTextContent('Year')
+    expect(screen.getByRole('button', { name: 'Session' })).toHaveAccessibleDescription(`${HINT} Draft bills are listed with current ones.`)
+  })
+
+  const REVERSED = 'Bills from past sessions are listed first, oldest first, then current sessions.'
+
+  it.each(['year', 'session'] as const)('reverses the hover when the %s column is sorted ascending', async col => {
+    const user = userEvent.setup()
+    render(<>{sortDescription(col, 'Position', 'Relevance', false, 'asc')}</>)
+    const session = screen.getByRole('button', { name: 'Session' })
+    expect(session).toHaveAccessibleDescription(REVERSED)
+    await user.click(session)
+    expect(screen.getByRole('tooltip')).toHaveTextContent(REVERSED)
+  })
+
+  it('says drafts sort with current sessions in the reversed hover too', () => {
+    render(<>{sortDescription('year', 'Position', 'Relevance', true, 'asc')}</>)
+    expect(screen.getByRole('button', { name: 'Session' })).toHaveAccessibleDescription(`${REVERSED} Draft bills are listed with current ones.`)
+  })
+
+  it('keeps the default hover when the Session column is sorted descending', () => {
+    render(<>{sortDescription('year', 'Position', 'Relevance', false, 'desc')}</>)
+    expect(screen.getByRole('button', { name: 'Session' })).toHaveAccessibleDescription(HINT)
+  })
+
+  it.each(['priority', 'default'] as const)('keeps the default hover when %s leads, whatever its direction', col => {
+    render(<>{sortDescription(col, 'Position', 'Relevance', false, 'asc')}</>)
+    expect(screen.getByRole('button', { name: 'Session' })).toHaveAccessibleDescription(HINT)
   })
 })
