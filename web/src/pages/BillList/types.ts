@@ -95,7 +95,13 @@ export type FacetCounts = {
    */
   statusGroups?: Record<string, { stage: string | null; rank: number }>
   priority: Record<string, number>
+  /** Each named session counted, by `XX:<session name>`. */
   sessionName: Record<string, number>
+  /** Current and past counted (#1330), by `current` and `past`. Absent from an API older than the Session filter. */
+  sessionStatus?: Record<string, number>
+  /** Each named session counted: its state and name, and whether it is current (null when nothing says), and its years from the instance's session copy (null when the copy does not list it). Absent from an API older than the Session filter. */
+  sessionInfo?: Record<string, { state: string; name: string; current: boolean | null; yearStart?: number | null; yearEnd?: number | null }>
+  /** By year, the sessions that met that year. */
   year:     Record<string, number>
   state:    Record<string, number>
   position: Record<string, number>

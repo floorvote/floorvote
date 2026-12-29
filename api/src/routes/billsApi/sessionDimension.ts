@@ -31,7 +31,11 @@ import { CUBE_SESSION, CUBE_STATE, CUBE_YEAR_START, type CubeRow } from './facet
  */
 
 /** One session as the dimension reads it: its years and whether it is current. */
-export type CatalogSession = { state: string; name: string; yearStart: number | null; yearEnd: number | null; current: boolean }
+export type CatalogSession = {
+  state: string; name: string; yearStart: number | null; yearEnd: number | null; current: boolean
+  /** The session is in the instance's copy of central's list (`legislative_sessions`), not read from the bills' own years. */
+  listed?: boolean
+}
 
 /** Every session the instance knows, by `sessionKey`. Read once a request (`loadSessionCatalog`). */
 export type SessionCatalog = ReadonlyMap<string, CatalogSession>
@@ -65,7 +69,7 @@ export async function loadSessionCatalog(db: AppDb, thisYear = new Date().getUTC
   const copied = await db.all(sql`SELECT state, name, MIN(year_start) AS ys, MAX(year_end) AS ye, MAX(current) AS cur
     FROM legislative_sessions GROUP BY state, name`) as Array<{ state: string; name: string; ys: number; ye: number; cur: number }>
   const catalog = new Map<string, CatalogSession>()
-  for (const r of copied) catalog.set(sessionKey(r.state, r.name), { state: r.state, name: r.name, yearStart: r.ys, yearEnd: r.ye, current: Number(r.cur) === 1 })
+  for (const r of copied) catalog.set(sessionKey(r.state, r.name), { state: r.state, name: r.name, yearStart: r.ys, yearEnd: r.ye, current: Number(r.cur) === 1, listed: true })
 
   // COUPLING: this statement names idx_bills_facets (migration 0124), and SQLite refuses a statement whose INDEXED BY names no
   // index. A migration that drops or renames that index, or takes state or session out of it, must change this statement in
@@ -176,10 +180,16 @@ export function sessionValuesOf(catalog: SessionCatalog): (r: CubeRow) => readon
   }
 }
 
-/** Each named session counted, with its state and whether it is current (null when the copy and the bills say nothing of it). */
-export function sessionInfoOf(catalog: SessionCatalog, keys: readonly string[]): Record<string, { state: string; name: string; current: boolean | null }> {
+/**
+ * Each named session counted, with its state, whether it is current (null when the copy and the bills say nothing of it), and
+ * its years from the instance's session copy, which the menu orders by (#1332). A session the copy does not list has no years
+ * here (null): the catalog holds the bills' own years for it, which are no list of the session's own, and no bill is read for them.
+ */
+export function sessionInfoOf(catalog: SessionCatalog, keys: readonly string[]): Record<string, { state: string; name: string; current: boolean | null; yearStart: number | null; yearEnd: number | null }> {
   return Object.fromEntries(keys.map(k => {
     const { state, name } = decodeSessionName(k)
-    return [k, { state: state ?? '', name, current: catalog.get(sessionKey(state ?? '', name))?.current ?? null }]
+    const session = catalog.get(sessionKey(state ?? '', name))
+    const years = session?.listed ? session : null
+    return [k, { state: state ?? '', name, current: session?.current ?? null, yearStart: years?.yearStart ?? null, yearEnd: years?.yearEnd ?? null }]
   }))
 }

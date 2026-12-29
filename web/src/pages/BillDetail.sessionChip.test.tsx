@@ -3,10 +3,10 @@ import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { BillDetail } from './BillDetail'
 import * as api from '../lib/api'
+import { billsListPath } from '../../../shared/billFilter'
 
-// The session chip on a bill page links to the Bills page's year filter. The
-// Bills page reads no session param, so a bill without a usable yearStart gets
-// a plain, non-clickable chip instead of a link to a filter that does not exist.
+// The session chip on a bill page links to the Bills page filtered to that named session in that jurisdiction (#1332).
+// A draft has no named session, so its chip keeps the year link, and a draft with no year gets a plain chip.
 
 // ── Scaffolding copied from BillDetail.billNav.test.tsx ───────────────
 
@@ -184,42 +184,61 @@ beforeEach(() => {
 })
 
 describe('bill page session chip', () => {
-  it('is a button that opens the year filter when the bill has a yearStart', async () => {
+  it('is a button that opens the Bills page filtered to that session in that jurisdiction', async () => {
     await renderBill({ session: '2025 Regular Session', yearStart: 2025 })
     fireEvent.click(screen.getByRole('button', { name: '2025 Regular Session' }))
     expect(routerMock.navigate).toHaveBeenCalledTimes(1)
-    expect(routerMock.navigate).toHaveBeenCalledWith('/bills?year=2025&state=RI')
+    expect(routerMock.navigate).toHaveBeenCalledWith(billsListPath({ sessionName: ['RI:2025 Regular Session'] }))
   })
 
-  it('omits the state param when the bill has no state', async () => {
+  it('links a session in another jurisdiction to that jurisdiction, not the instance default', async () => {
+    await renderBill({ session: '2025 Regular Session', yearStart: 2025, state: 'NY' })
+    fireEvent.click(screen.getByRole('button', { name: '2025 Regular Session' }))
+    expect(routerMock.navigate).toHaveBeenCalledWith(billsListPath({ sessionName: ['NY:2025 Regular Session'] }))
+  })
+
+  it('no longer links the start year', async () => {
+    await renderBill({ session: '2025 Regular Session', yearStart: 2025 })
+    fireEvent.click(screen.getByRole('button', { name: '2025 Regular Session' }))
+    expect(String(routerMock.navigate.mock.calls[0][0])).not.toContain('year=')
+  })
+
+  it('keeps a session name with punctuation whole in the link', async () => {
+    const name = 'Special: "Budget" #2 / 2026'
+    await renderBill({ session: name, yearStart: 2026 })
+    fireEvent.click(screen.getByRole('button', { name }))
+    const url = String(routerMock.navigate.mock.calls[0][0])
+    expect(new URLSearchParams(url.split('?')[1]).get('sessionName')).toBe(`RI:${name}`)
+  })
+
+  it('links the session by name, unqualified, when the bill has no state', async () => {
     await renderBill({ session: '2025 Regular Session', yearStart: 2025, state: '' })
     fireEvent.click(screen.getByRole('button', { name: '2025 Regular Session' }))
-    expect(routerMock.navigate).toHaveBeenCalledWith('/bills?year=2025')
+    expect(routerMock.navigate).toHaveBeenCalledWith(billsListPath({ sessionName: ['2025 Regular Session'] }))
   })
 
-  it.each([
-    ['null', null],
-    ['undefined', undefined],
-    ['0', 0],
-  ])('renders plain text, with no button, when yearStart is %s', async (_label, yearStart) => {
+  it.each([null, undefined, 0])('still links the named session when yearStart is %s', async (yearStart) => {
     await renderBill({ session: 'Regular Session', yearStart })
-    expect(screen.getByText('Regular Session')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Regular Session' })).toBeNull()
-    expect(screen.getByText('Regular Session').closest('button')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Regular Session' }))
+    expect(routerMock.navigate).toHaveBeenCalledWith(billsListPath({ sessionName: ['RI:Regular Session'] }))
   })
 
-  it.each([null, 0])('navigates nowhere when the plain chip is clicked (yearStart %s)', async (yearStart) => {
-    await renderBill({ session: 'Regular Session', yearStart })
-    fireEvent.click(screen.getByText('Regular Session'))
-    expect(routerMock.navigate).not.toHaveBeenCalled()
+  it('keeps a draft chip on its year link, since a draft has no named session', async () => {
+    await renderBill({ session: '2026', yearStart: 2026, isDraft: true })
+    fireEvent.click(screen.getByRole('button', { name: '2026' }))
+    expect(routerMock.navigate).toHaveBeenCalledWith(billsListPath({ year: ['2026'], state: ['RI'] }))
   })
 
-  it('never navigates to a session query param', async () => {
+  it('leaves a draft with no year as plain text', async () => {
+    await renderBill({ session: 'Prefile', yearStart: null, isDraft: true })
+    expect(screen.getByText('Prefile').closest('button')).toBeNull()
+  })
+
+  it('never navigates to the retired session param', async () => {
     await renderBill({ session: 'Regular Session', yearStart: null })
-    fireEvent.click(screen.getByText('Regular Session'))
-    fireEvent.keyDown(screen.getByText('Regular Session'), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('button', { name: 'Regular Session' }))
     const urls = routerMock.navigate.mock.calls.map(c => String(c[0]))
-    expect(urls.filter(u => u.includes('session='))).toEqual([])
+    expect(urls.filter(u => /[?&]session=/.test(u))).toEqual([])
   })
 
   it('renders no chip for an empty session', async () => {
@@ -228,13 +247,13 @@ describe('bill page session chip', () => {
     expect(screen.queryByText('2025-2026')).toBeNull()
   })
 
-  it('reads Past inside the chip, keeping its year filter, when the bill is from a past session', async () => {
+  it('reads Past inside the chip, linking the named session, when the bill is from a past session', async () => {
     await renderBill({ session: '2023-2024', yearStart: 2023, yearEnd: 2024, sessionCurrent: false })
     const chip = screen.getByText('2023-2024').closest('[data-session-chip]')
     expect(chip).not.toBeNull()
     expect(within(chip as HTMLElement).getByText('Past')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /2023-2024/ }))
-    expect(routerMock.navigate).toHaveBeenCalledWith('/bills?year=2023&state=RI')
+    expect(routerMock.navigate).toHaveBeenCalledWith(billsListPath({ sessionName: ['RI:2023-2024'] }))
   })
 
   it.each([

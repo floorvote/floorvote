@@ -41,7 +41,7 @@ describe('useBillFilters', () => {
   it('keeps a picked subject and year in their lists at zero when no bill has them (#1206)', () => {
     const { result } = renderHook(useHarness, { wrapper: savedViewWrapper })
     expect(result.current.subjectGroups).toEqual([{ state: 'RI', options: [{ value: 'RI:Roads', label: 'Roads', count: 0 }] }])
-    expect(result.current.yearFacetKeys).toEqual(['2025'])
+    expect(result.current.sessionGroups.flatMap(g => g.options).find(o => o.value === 'year:2025')).toMatchObject({ label: 'Met in 2025', count: 0 })
   })
 
   it('handleStatusClick toggles a status on then off', () => {
@@ -484,20 +484,30 @@ describe('useBillFilters holds one bill filter value', () => {
       expect(result.current.filter).toBe(before)
     })
 
-    it('ignores session, which the page has no control for, so nothing narrows the list unseen', () => {
-      const { result } = renderHook(useHarness, { wrapper: at('/bills?sessionName=S1&status=Introduced') })
-      expect(result.current.filter.sessionName).toEqual([])
+    it('holds a named session from the URL, and a link that replaces it replaces it (#1332)', () => {
+      const { result } = renderHook(useHarness, { wrapper: at('/bills?sessionName=XX%3AS1&status=Introduced') })
+      expect(result.current.filter.sessionName).toEqual(['XX:S1'])
+      expect(result.current.session).toEqual(['name:XX:S1'])
       act(() => result.current.setStatus([]))
-      expect(result.current.urlSearch).toBe('')
-      act(() => result.current.navigate('/bills?sessionName=S2'))
-      expect(result.current.filter.sessionName).toEqual([])
+      expect(result.current.urlSearch).toBe('?sessionName=XX%3AS1')
+      act(() => result.current.navigate('/bills?sessionName=XX%3AS2'))
+      expect(result.current.filter.sessionName).toEqual(['XX:S2'])
     })
 
-    it('ignores the session status until the page has its control (#1330), so nothing narrows the list unseen', () => {
+    it('holds the session status from the URL', () => {
       const { result } = renderHook(useHarness, { wrapper: at('/bills?sessionStatus=current&status=Introduced') })
-      expect(result.current.filter.sessionStatus).toEqual([])
+      expect(result.current.filter.sessionStatus).toEqual(['current'])
       act(() => result.current.navigate('/bills?sessionStatus=past'))
-      expect(result.current.filter.sessionStatus).toEqual([])
+      expect(result.current.filter.sessionStatus).toEqual(['past'])
+    })
+
+    it('writes the three Session keys from one list of picks, and reads them back', () => {
+      const { result } = renderHook(useHarness, { wrapper: at('/bills?year=2026') })
+      expect(result.current.session).toEqual(['year:2026'])
+      act(() => result.current.setSession(['status:current', 'year:2026', 'name:XX:S1']))
+      expect(result.current.urlSearch).toBe('?sessionStatus=current&year=2026&sessionName=XX%3AS1')
+      act(() => result.current.setSession([]))
+      expect(result.current.urlSearch).toBe('')
     })
   })
 
@@ -524,10 +534,10 @@ describe('useBillFilters holds one bill filter value', () => {
       expect(result.current.filter).toEqual({ ...EMPTY_BILL_FILTER, status: ['Introduced'] })
     })
 
-    it('ignores a session in the view, as it does in the URL', () => {
+    it('applies a session in the view, as the URL does', () => {
       const { result } = renderHook(useHarness, { wrapper })
-      act(() => result.current.applyView({ id: 'v1', slug: 'inbox', query: 'status=Introduced&sessionName=S1' }))
-      expect(result.current.filter).toEqual({ ...EMPTY_BILL_FILTER, status: ['Introduced'] })
+      act(() => result.current.applyView({ id: 'v1', slug: 'inbox', query: 'status=Introduced&sessionName=XX%3AS1&sessionStatus=past' }))
+      expect(result.current.filter).toEqual({ ...EMPTY_BILL_FILTER, status: ['Introduced'], sessionName: ['XX:S1'], sessionStatus: ['past'] })
     })
 
     it('the null view is the empty filter', () => {

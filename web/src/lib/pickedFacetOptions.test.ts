@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { subjectGroupsOf, yearKeysOf } from './pickedFacetOptions'
+import { subjectGroupsOf } from './pickedFacetOptions'
 
-// The Subject and Session year filters list the facets' counts, and keep a picked value that the counts leave out at
+// The Subject and Session filters list the facets' counts, and keep a picked value that the counts leave out at
 // zero, so it can be unpicked (#1206), as the Committee filter does.
 
 describe('subjectGroupsOf', () => {
@@ -82,27 +82,5 @@ describe('subjectGroupsOf — picked subjects first', () => {
     const groups = subjectGroupsOf({ 'RI:Roads': 2, 'RI:Parks': 9, 'VT:Roads': 1 }, ['VT:Roads'])
     expect(groups.map(g => g.state)).toEqual(['RI', 'VT'])
     expect(labels('RI', groups)).toEqual(['Parks', 'Roads'])
-  })
-})
-
-describe('yearKeysOf', () => {
-  it('lists the years with bills, most recent first', () => {
-    expect(yearKeysOf({ 2024: 3, 2026: 1, 2025: 2 })).toEqual(['2026', '2025', '2024'])
-  })
-
-  it('keeps a picked year that no bill has, in order', () => {
-    expect(yearKeysOf({ 2025: 2 }, [2026, 2024])).toEqual(['2026', '2025', '2024'])
-  })
-
-  it('keeps every picked year when the counts are empty', () => {
-    expect(yearKeysOf({}, [2025])).toEqual(['2025'])
-  })
-
-  it('does not list a year twice', () => {
-    expect(yearKeysOf({ 2025: 2 }, [2025])).toEqual(['2025'])
-  })
-
-  it('leaves out an unpicked year with no bills, and years that are not positive numbers', () => {
-    expect(yearKeysOf({ 0: 1, abc: 2, 2025: 1 }, [-1])).toEqual(['2025'])
   })
 })

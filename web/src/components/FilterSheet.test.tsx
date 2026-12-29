@@ -23,7 +23,7 @@ function makeDefaults(): ComponentProps<typeof FilterSheet> {
     position: [],
     tag: [],
     subject: [],
-    year: [],
+    session: [],
     state: [],
     minRelevance: 0,
     myBills: false,
@@ -43,8 +43,7 @@ function makeDefaults(): ComponentProps<typeof FilterSheet> {
     positionOptions: [{ value: 'support', label: 'Support' }],
     tagOptions: ['Education', 'Health Care'],
     subjectGroups: [{ state: 'UT', options: [{ value: 'UT:Counties', label: 'Counties', count: 2 }] }],
-    yearOptions: [{ value: '2026', label: '2026 Session' }],
-    totalYearCount: 1,
+    sessionGroups: [{ state: 'status', heading: null, options: [{ value: 'status:current', label: 'Current sessions', count: 1 }, { value: 'year:2026', label: 'Met in 2026', count: 1 }] }],
     stateOptions: [{ value: 'UT', label: 'UT' }],
     customFieldDefs: [],
     field: {},
@@ -55,7 +54,7 @@ function makeDefaults(): ComponentProps<typeof FilterSheet> {
     onPositionChange: vi.fn(),
     onTagChange: vi.fn(),
     onSubjectChange: vi.fn(),
-    onYearChange: vi.fn(),
+    onSessionChange: vi.fn(),
     onStateChange: vi.fn(),
     onMinRelevanceChange: vi.fn(),
     onMyBillsChange: vi.fn(),
@@ -276,7 +275,7 @@ describe('FilterSheet — drilling into a dimension', () => {
 
   it('drills into Stage and toggles a stage through its change callback, with counts', () => {
     const onStageChange = vi.fn()
-    renderSheet({ onStageChange, counts: { status: {}, stage: { enacted: 4 }, priority: {}, position: {}, year: {}, tag: {} } })
+    renderSheet({ onStageChange, counts: { status: {}, stage: { enacted: 4 }, priority: {}, position: {}, tag: {} } })
     fireEvent.click(screen.getByRole('button', { name: /^stage$/i }))
     const enacted = screen.getByRole('button', { name: /enacted/i })
     expect(within(enacted).getByText('4')).toBeInTheDocument()
@@ -589,24 +588,25 @@ describe('FilterSheet scope and operator parity', () => {
 
   describe('the same algebra as desktop (#1221)', () => {
     it('says in its operator control which groups it joins, and the filters that also apply', () => {
-      renderSheet({ year: ['2026'], tag: ['Education'], status: ['active'], match: 'any', search: 'water' })
+      renderSheet({ session: ['year:2026'], tag: ['Education'], status: ['active'], match: 'any', search: 'water' })
       const lead = within(screen.getByTestId('filter-bracket')).getAllByRole('button', { name: /bills need to match/i })[0]
       expect(lead).toHaveTextContent('ANY OF')
-      expect(lead.getAttribute('aria-label')).toMatch(/Also applied: Session year and your search for "water"\.$/)
+      expect(lead.getAttribute('aria-label')).toMatch(/Also applied: Session and your search for "water"\.$/)
     })
 
-    it('draws the session year as a capsule before the bracket, joined by a fixed AND, outside the operator', () => {
-      renderSheet({ year: ['2026'], tag: ['Education'], status: ['active'], match: 'any' })
+    it('draws the Session filter as a capsule before the bracket, joined by a fixed AND, outside the operator', () => {
+      renderSheet({ session: ['year:2026'], tag: ['Education'], status: ['active'], match: 'any' })
       const row = screen.getByTestId('sheet-active-filter-chips')
       const capsule = within(row).getByTestId('capsule-year')
-      expect(capsule).toHaveTextContent('Session year')
-      expect(capsule).toHaveTextContent('2026')
+      expect(capsule).toHaveTextContent('Session')
+      expect(capsule).not.toHaveTextContent('Session year')
+      expect(capsule).toHaveTextContent('Met in 2026')
       expect(within(screen.getByTestId('filter-bracket')).queryByTestId('capsule-year')).toBeNull()
       expect(within(row).getAllByTestId('fixed-and')).toHaveLength(1)
     })
 
     it('draws no bracket and no operator with a year and one other group', () => {
-      renderSheet({ year: ['2026'], tag: ['Education'], match: 'any' })
+      renderSheet({ session: ['year:2026'], tag: ['Education'], match: 'any' })
       expect(screen.queryByTestId('filter-bracket')).toBeNull()
       expect(screen.queryByRole('button', { name: /bills need to match/i })).toBeNull()
       expect(within(screen.getByTestId('sheet-active-filter-chips')).getAllByTestId('fixed-and')).toHaveLength(1)
@@ -615,7 +615,7 @@ describe('FilterSheet scope and operator parity', () => {
     it('draws each scope that is on as a chip after the year, each with its own ×', () => {
       const onMyBillsChange = vi.fn()
       const onUnvotedChange = vi.fn()
-      renderSheet({ year: ['2026'], myBills: true, unvoted: true, onMyBillsChange, onUnvotedChange })
+      renderSheet({ session: ['year:2026'], myBills: true, unvoted: true, onMyBillsChange, onUnvotedChange })
       const row = screen.getByTestId('sheet-active-filter-chips')
       expect(within(row).getAllByTestId('fixed-and')).toHaveLength(2)
       fireEvent.click(within(within(row).getByText('My bills').closest('span') as HTMLElement).getByRole('button', { name: '×' }))
@@ -624,11 +624,11 @@ describe('FilterSheet scope and operator parity', () => {
       expect(onUnvotedChange).toHaveBeenCalledWith(false)
     })
 
-    it('removes a year through the year callback', () => {
-      const onYearChange = vi.fn()
-      renderSheet({ year: ['2025', '2026'], onYearChange })
+    it('removes a year through the session callback', () => {
+      const onSessionChange = vi.fn()
+      renderSheet({ session: ['year:2025', 'year:2026'], onSessionChange })
       fireEvent.click(within(screen.getByTestId('capsule-year')).getAllByRole('button', { name: '×' })[1])
-      expect(onYearChange).toHaveBeenCalledWith(['2025'])
+      expect(onSessionChange).toHaveBeenCalledWith(['year:2025'])
     })
   })
 
@@ -828,7 +828,7 @@ describe('FilterSheet — Status grouped by Stage', () => {
     { stage: 'in_committee', label: 'In committee', count: 2, options: [{ value: 'In Committee', label: 'In Committee' }] },
     { stage: null, label: 'Other', count: null, options: [{ value: 'Not Applicable', label: 'Not Applicable' }] },
   ]
-  const COUNTS = { status: { Chaptered: 2, Signed: 3, 'In Committee': 2, 'Not Applicable': 1 }, stage: { enacted: 5, in_committee: 2 }, priority: {}, position: {}, year: {}, tag: {} }
+  const COUNTS = { status: { Chaptered: 2, Signed: 3, 'In Committee': 2, 'Not Applicable': 1 }, stage: { enacted: 5, in_committee: 2 }, priority: {}, position: {}, tag: {} }
 
   const credit = (id: string) => ({ id, name: id, url: 'https://example.com', note: 'n' })
   function renderWithProviders(providers: string[] | undefined, over: Partial<ComponentProps<typeof FilterSheet>> = {}) {

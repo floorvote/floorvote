@@ -114,7 +114,7 @@ const bubbles = () => Array.from(document.body.querySelectorAll<HTMLElement>('sp
 describe('Bills page filter bar hovers', () => {
   const REMOVED: [string, RegExp][] = [
     ['State', /^State/],
-    ['Session year', /^Session year/],
+    ['Session', /^Session/],
     ['Position', /^Position/],
     ['Priority', /^Priority/],
   ]

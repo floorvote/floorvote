@@ -148,8 +148,11 @@ describe('the Session filter', () => {
       expect(f.sessionStatus).toEqual({ current: 5, past: 2 })
       expect(f.year).toEqual({ 2023: 1, 2024: 2, 2025: 2, 2026: 5 })
       expect(f.sessionName).toEqual({ [`XX:${OLD}`]: 1, [`XX:${BIENNIUM}`]: 1, [`XX:${SPECIAL}`]: 1, [`YY:${ANNUAL}`]: 1, [`YY:${BIENNIUM}`]: 1 })
-      expect(f.sessionInfo[`XX:${BIENNIUM}`]).toEqual({ state: 'XX', name: BIENNIUM, current: true })
-      expect(f.sessionInfo[`YY:${BIENNIUM}`]).toEqual({ state: 'YY', name: BIENNIUM, current: false })
+      // The years come from the instance's session copy (#1332).
+      expect(f.sessionInfo[`XX:${BIENNIUM}`]).toEqual({ state: 'XX', name: BIENNIUM, current: true, yearStart: 2025, yearEnd: 2026 })
+      expect(f.sessionInfo[`YY:${BIENNIUM}`]).toEqual({ state: 'YY', name: BIENNIUM, current: false, yearStart: 2025, yearEnd: 2026 })
+      expect(f.sessionInfo[`XX:${OLD}`]).toEqual({ state: 'XX', name: OLD, current: false, yearStart: 2023, yearEnd: 2024 })
+      expect(f.sessionInfo[`XX:${SPECIAL}`]).toMatchObject({ yearStart: 2026, yearEnd: 2026 })
     })
     it('lets a facets request name the new filter in only', async () => {
       const f = await facets([['only', 'sessionStatus']])
@@ -220,7 +223,8 @@ describe('a session the copy does not list, in a state it covers', () => {
     }
     const passed = await facets([['status', 'Passed']])
     expect(passed.sessionStatus).toEqual({ current: 1, past: 1 })
-    expect(passed.sessionInfo[`XX:Old name`]).toEqual({ state: 'XX', name: 'Old name', current: false })
+    // A session the copy does not list has no years to give: the bills' own years fill the catalog, not the menu's order (#1332).
+    expect(passed.sessionInfo[`XX:Old name`]).toEqual({ state: 'XX', name: 'Old name', current: false, yearStart: null, yearEnd: null })
   })
 })
 

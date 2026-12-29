@@ -23,14 +23,3 @@ export function subjectGroupsOf(counts: Record<string, number> | undefined, pick
   }
   return orderPickedFirst([...byState.entries()].map(([state, options]) => ({ state, options })), new Set(picked))
 }
-
-/**
- * The Session year filter's years (#1206), most recent first: the facets' years with bills, plus any year picked that the
- * counts leave out, so a picked year can be unpicked.
- */
-export function yearKeysOf(counts: Record<string, number> | undefined, picked: readonly number[] = []): string[] {
-  return [...new Set([...Object.keys(counts ?? {}).map(Number), ...picked])]
-    .filter(n => !isNaN(n) && n > 0)
-    .sort((a, b) => b - a)
-    .map(String)
-}

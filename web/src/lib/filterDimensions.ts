@@ -4,7 +4,7 @@
  * sheet (components/FilterSheet.tsx).
  *
  * Before this module existed, each surface hard-coded its own labels
- * ("Session year" vs "Session", "Tag" vs "Topics", "My bills" vs "My voted
+ * ("Year" vs "Session", "Tag" vs "Topics", "My bills" vs "My voted
  * bills") and its own list of which dimensions to render at all — which let
  * State and New matches exist only on desktop. Both surfaces must now import
  * their labels and their "does this dimension appear at all" decision from
@@ -12,8 +12,8 @@
  *
  * Two "kinds" exist because not every filter dimension is a pick-one-of-N
  * options list:
- *   - 'options': a set of selectable values (State, Status, Session
- *     year, Position, Priority, Tags, Subject). Desktop renders these as a
+ *   - 'options': a set of selectable values (State, Status, Session,
+ *     Position, Priority, Tags, Subject). Desktop renders these as a
  *     `FilterDropdown`; mobile renders them as a drill-down chip list.
  *   - 'toggle': a single on/off control (My bills, New matches). Desktop
  *     renders these as a standalone button with a count badge; mobile keeps
@@ -118,7 +118,7 @@ export interface FilterDimensionDef {
    *  > 0`) — that data-availability check was never part of the drift this
    *  module fixes, so it stays local to each surface. */
   isVisible: (ctx: FilterDimensionContext) => boolean
-  /** The filter always narrows, whatever the group operator says (#1221): the scope filters and the session year. It sits outside the bracket in the filter bar. */
+  /** The filter always narrows, whatever the group operator says (#1221): the scope filters and the Session filter. It sits outside the bracket in the filter bar. */
   alwaysNarrows?: boolean
   /** The filter is a pill beside the search box and never a chip, so the chip row leaves it out while the badge,
    *  Reset, and the summary still count it. */
@@ -141,7 +141,9 @@ export const FILTER_DIMENSIONS: readonly FilterDimensionDef[] = [
   // back off) visible while the Drafts filter is on, regardless of hasDrafts.
   { key: 'drafts',     label: 'Drafts',        kind: 'toggle',  scope: 'workflow', isVisible: ctx => ctx.hasDrafts || ctx.draftsActive, hasOwnPill: true },
   { key: 'status',     label: 'Status',        kind: 'options', scope: 'bill',   isVisible: () => true },
-  { key: 'year',       label: 'Session year',  kind: 'options', scope: 'bill',   isVisible: () => true, alwaysNarrows: true },
+  // The one Session filter (#1332): Current, Past, the years sessions met in, and named sessions. Its key stays `year`, the one
+  // that old links carry, though the dimension holds three URL keys (`sessionStatus`, `year`, `sessionName`).
+  { key: 'year',       label: 'Session',       kind: 'options', scope: 'bill',   isVisible: () => true, alwaysNarrows: true },
   { key: 'position',   label: 'Position',      kind: 'options', scope: 'bill',   isVisible: () => true },
   { key: 'priority',   label: 'Priority',      kind: 'options', scope: 'bill',   isVisible: () => true },
   { key: 'tag',        label: 'Tags',          kind: 'options', scope: 'bill',   isVisible: () => true },
@@ -194,7 +196,7 @@ export function visibleFilterDimensions(ctx: FilterDimensionContext): FilterDime
   return FILTER_DIMENSIONS.filter(d => d.isVisible(ctx))
 }
 
-/** Whether a filter always narrows (the workflow scopes and the session year), so the group operator never joins it. */
+/** Whether a filter always narrows (the workflow scopes and the Session filter), so the group operator never joins it. */
 export function filterAlwaysNarrows(key: string): boolean {
   const d = BY_KEY.get(key as FilterDimensionKey)
   return d !== undefined && (d.scope === 'workflow' || d.alwaysNarrows === true)

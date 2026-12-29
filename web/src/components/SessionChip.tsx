@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { CHIP_BASE, chipOutline } from '../lib/chipStyles'
-import { color, fontSize, fontWeight, radius } from '../styles/tokens'
 import { HoverTooltip } from './HoverTooltip'
+import { PastPill } from './PastPill'
 
 /** What a past session chip explains on hover (#1331). */
 export const PAST_SESSION_HINT = 'This bill is from a past session: its legislature has since started a newer one.'
@@ -41,18 +41,7 @@ export function SessionChip({ session, onClick, isActive, past = false }: Sessio
           {session}
         </span>
       )}
-      {past && (
-        // Past is a small rounded rect of the card surface inside the gray chip: no dashed or dotted line.
-        <span
-          data-past-pill=""
-          style={{
-            background: color.white, color: color.textSecondary, fontSize: fontSize.xs, fontWeight: fontWeight.medium,
-            lineHeight: '15px', padding: '0 6px', borderRadius: radius.xs, whiteSpace: 'nowrap',
-          }}
-        >
-          Past
-        </span>
-      )}
+      {past && <PastPill />}
     </span>
   )
 

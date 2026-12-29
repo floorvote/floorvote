@@ -18,20 +18,23 @@ export interface StickyVirtualOption {
   value: string
   label: string
   count?: number
+  /** The option is a past session (the Session menu draws the Past pill beside it). */
+  past?: boolean
 }
 
 export interface StickyVirtualGroup {
   /** Stable React/virtualizer key for the group — need not equal `heading`. */
   key: string
   /** Group heading text (e.g. a state code). Rendered only when more than one
-   *  group survives the current search. */
-  heading: string
+   *  group survives the current search. Null for a block with no heading of its own: the rows above the headings,
+   *  or every row of a flat list (the Session menu). It adds no heading, and does not count toward there being several. */
+  heading: string | null
   options: StickyVirtualOption[]
 }
 
 export type StickyVirtualRow =
   | { type: 'header'; key: string; label: string }
-  | { type: 'option'; key: string; value: string; label: string; count?: number }
+  | { type: 'option'; key: string; value: string; label: string; count?: number; past?: boolean }
 
 /** A header row's layout, in the list's own fixed-height coordinate space
  *  (i.e. cumulative row heights, not viewport/DOM pixels). */
@@ -85,6 +88,15 @@ export function computeRowOffsets(rows: StickyVirtualRow[], headerHeight: number
   return offsets
 }
 
+/**
+ * The header row pinned for a list whose first visible row is `startIndex`, or -1 for none. A header pins only once the list
+ * has reached it: above the first header (a headless group leads, as in the Session menu) nothing is pinned.
+ */
+export function activeStickyIndexAt(stickyIndexes: readonly number[], startIndex: number): number {
+  for (let i = stickyIndexes.length - 1; i >= 0; i--) if (startIndex >= stickyIndexes[i]) return stickyIndexes[i]
+  return -1
+}
+
 export interface UseStickyGroupedVirtualListOptions {
   groups: StickyVirtualGroup[]
   headerHeight: number
@@ -108,13 +120,15 @@ export function useStickyGroupedVirtualList({
       .filter(group => group.options.length > 0)
   }, [groups, search])
 
-  const showHeadings = filteredGroups.length > 1
+  // Headings show when two groups have one, or when one does beside a headless group (the Session menu's lone "Met in").
+  const headed = filteredGroups.filter(group => group.heading !== null).length
+  const showHeadings = headed > 1 || (headed === 1 && filteredGroups.length > 1)
 
   const rows = useMemo<StickyVirtualRow[]>(() => {
     const out: StickyVirtualRow[] = []
     for (const group of filteredGroups) {
-      if (showHeadings) out.push({ type: 'header', key: `header:${group.key}`, label: group.heading })
-      for (const opt of group.options) out.push({ type: 'option', key: `option:${opt.value}`, value: opt.value, label: opt.label, count: opt.count })
+      if (showHeadings && group.heading !== null) out.push({ type: 'header', key: `header:${group.key}`, label: group.heading })
+      for (const opt of group.options) out.push({ type: 'option', key: `option:${opt.value}`, value: opt.value, label: opt.label, count: opt.count, ...(opt.past ? { past: true } : {}) })
     }
     return out
   }, [filteredGroups, showHeadings])
@@ -133,9 +147,7 @@ export function useStickyGroupedVirtualList({
   const activeStickyIndexRef = useRef(-1)
 
   const rangeExtractor = useCallback((range: Range) => {
-    activeStickyIndexRef.current = stickyIndexes.length === 0
-      ? -1
-      : [...stickyIndexes].reverse().find(index => range.startIndex >= index) ?? stickyIndexes[0]
+    activeStickyIndexRef.current = activeStickyIndexAt(stickyIndexes, range.startIndex)
     const next = new Set(defaultRangeExtractor(range))
     if (activeStickyIndexRef.current >= 0) next.add(activeStickyIndexRef.current)
     return [...next].sort((a, b) => a - b)

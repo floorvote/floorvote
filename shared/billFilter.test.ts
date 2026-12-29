@@ -440,6 +440,17 @@ describe('activeFilters: the one list of filters with a value', () => {
     expect(activeFilterCount(list)).toBe(5)
   })
 
+  it('holds one Session entry, under the year, for the status, the years, and the named sessions', () => {
+    const list = activeFilters(filterOf({ sessionStatus: ['current'], year: ['2026'], sessionName: ['CA:Regular', 'CA:Regular', 'NY:Special'] }))
+    expect(list).toEqual([{ name: 'year', key: 'year', count: 4 }])
+    expect(activeFilterCount(list)).toBe(4)
+  })
+
+  it('holds the Session entry for a status or a name alone', () => {
+    expect(activeFilters(filterOf({ sessionStatus: ['past'] }))).toEqual([{ name: 'year', key: 'year', count: 1 }])
+    expect(activeFilters(filterOf({ sessionName: ['CA:Regular'] }))).toEqual([{ name: 'year', key: 'year', count: 1 }])
+  })
+
   it('counts a repeated value once', () => {
     expect(activeFilters(filterOf({ year: ['2026', '2026', '2025'] }))).toEqual([{ name: 'year', key: 'year', count: 2 }])
     const subject = { state: 'UT', name: 'Elections' }
@@ -497,7 +508,8 @@ describe('activeFilters: the one list of filters with a value', () => {
     })
     // The stage is a way of choosing statuses, so it is listed with the status: one entry for both (#677). The
     // committee scope says how the committee filter reads, and is no filter of its own.
-    const expected = BILL_FILTER_DEFS.map(d => d.name).filter(n => n !== 'match' && n !== 'stage' && n !== 'committeeScope')
+    // A session's status and name are listed with the years, as the one Session filter (#1332).
+    const expected = BILL_FILTER_DEFS.map(d => d.name).filter(n => n !== 'match' && n !== 'stage' && n !== 'committeeScope' && n !== 'sessionStatus' && n !== 'sessionName')
     expect(names(everything)).toEqual(expected)
   })
 
@@ -525,7 +537,7 @@ describe('activeFilters: the one list of filters with a value', () => {
       const f = generate(seed)
       const inList = new Set(activeFilters(f).map(a => a.name))
       // The stage is written as its own key and listed with the status (#677).
-      const written = new Set([...new URLSearchParams(serializeBillFilter(f)).keys()].map(k => k.startsWith('field.') ? 'field' : k === 'stage' ? 'status' : k))
+      const written = new Set([...new URLSearchParams(serializeBillFilter(f)).keys()].map(k => k.startsWith('field.') ? 'field' : k === 'stage' ? 'status' : k === 'sessionStatus' || k === 'sessionName' ? 'year' : k))
       written.delete('match')
       written.delete('committeeScope')
       // A blank search is written, but it narrows nothing.

@@ -219,19 +219,19 @@ describe('buildActiveFilterGroups: drawn from the one list of active filters', (
     it('names each group by its dimension\'s label', () => {
       const groups = buildActiveFilterGroups({ ...base, year: [2026], tag: ['a'], subject: ['UT:x'], status: ['Introduced'], position: ['support'], priority: ['high'], state: ['UT'], minRelevance: 4 })
       expect(Object.fromEntries(groups.map(g => [g.key, g.name]))).toEqual({
-        state: 'State', status: 'Status', position: 'Position', priority: 'Priority', year: 'Session year', minRelevance: 'Relevance', tag: 'Tags', subject: 'Subject',
+        state: 'State', status: 'Status', position: 'Position', priority: 'Priority', year: 'Session', minRelevance: 'Relevance', tag: 'Tags', subject: 'Subject',
       })
     })
 
-    it('marks only the session year as always narrowing', () => {
+    it('marks only the Session filter as always narrowing', () => {
       const groups = buildActiveFilterGroups({ ...base, year: [2026], tag: ['a'], subject: ['UT:x'], status: ['Introduced'], minRelevance: 2 })
       expect(groups.filter(g => g.narrows).map(g => g.key)).toEqual(['year'])
     })
 
-    it('words year chips by the bare year, the capsule\'s name carrying the rest', () => {
+    it('words a year chip as Met in the year, the capsule\'s name carrying the rest', () => {
       const groups = buildActiveFilterGroups({ ...base, year: [2025, 2026] })
       render(<>{groups[0].chips}</>)
-      expect(screen.getByText('2025')).toBeInTheDocument()
+      expect(screen.getByText('Met in 2025')).toBeInTheDocument()
       expect(screen.queryByText('Year: 2025')).not.toBeInTheDocument()
     })
 

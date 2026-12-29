@@ -38,11 +38,25 @@ describe('billsQueryFromSearch', () => {
     expect(query('minRelevance=5').filter.minRelevance).toBe(5)
   })
 
-  it('ignores session: the page has no control, chip, or count for it, so it must not narrow a list', () => {
-    expect(query('sessionName=S1&status=2').filter).toEqual(query('status=2').filter)
-    expect(billsApiParams(query('sessionName=S1&status=2'), 1, 100)).toBe('page=1&pageSize=100&status=2')
-    expect(billsFacetParams(query('sessionName=S1&status=2').filter)).toBe('status=2')
-    expect(billsChipSelection('/bills', '?sessionName=S1')).toEqual({ allBills: true, newMatches: false })
+  it('reads the Session dimension from a link: status, a year, and a named session all narrow the list', () => {
+    const q = query('sessionStatus=current&year=2026&sessionName=CA:2023-2024+Regular+Session&status=2')
+    expect(q.filter.sessionStatus).toEqual(['current'])
+    expect(q.filter.year).toEqual(['2026'])
+    expect(q.filter.sessionName).toEqual(['CA:2023-2024 Regular Session'])
+    const params = new URLSearchParams(billsApiParams(q, 1, 100))
+    expect(params.getAll('sessionStatus')).toEqual(['current'])
+    expect(params.getAll('year')).toEqual(['2026'])
+    expect(params.getAll('sessionName')).toEqual(['CA:2023-2024 Regular Session'])
+    expect(new URLSearchParams(billsFacetParams(q.filter)).getAll('sessionStatus')).toEqual(['current'])
+  })
+
+  it('drops a session status that is neither current nor past', () => {
+    expect(query('sessionStatus=active').filter.sessionStatus).toEqual([])
+  })
+
+  it('counts a named session or a status as a filter that is on, for the chip selections', () => {
+    expect(billsChipSelection('/bills', '?sessionName=CA:S1')).toEqual({ allBills: false, newMatches: false })
+    expect(billsChipSelection('/bills', '?sessionStatus=past')).toEqual({ allBills: false, newMatches: false })
   })
 
   it('returns an immutable value', () => {

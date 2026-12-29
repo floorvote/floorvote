@@ -26,12 +26,12 @@ describe('ActiveFilterBar', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('names the year as a capsule whose values drop the "Year:" prefix and read "or" between them', () => {
+  it('names the Session capsule, whose year values read "Met in" and "or" between them', () => {
     bar({ year: [2025, 2026] })
     const capsule = screen.getByTestId('capsule-year')
-    expect(within(capsule).getByText('Session year')).toBeInTheDocument()
-    expect(within(capsule).getByText('2025')).toBeInTheDocument()
-    expect(within(capsule).getByText('2026')).toBeInTheDocument()
+    expect(within(capsule).getByText('Session')).toBeInTheDocument()
+    expect(within(capsule).getByText('Met in 2025')).toBeInTheDocument()
+    expect(within(capsule).getByText('Met in 2026')).toBeInTheDocument()
     expect(within(capsule).getAllByText('or')).toHaveLength(1)
     expect(capsule).not.toHaveTextContent('Year:')
   })
@@ -206,7 +206,7 @@ describe('ActiveFilterBar', () => {
     bar({ year: [2027], tag: ['Water'], subject: ['XX:Elections'] }, { scopes: [myBills()], match: 'any' })
     const lead = within(bracket()!).getByRole('button', { name: /bills need to match/i })
     expect(lead).toHaveAccessibleName(/any of the Tags and Subject filters\./)
-    expect(lead.getAttribute('aria-label')).not.toMatch(/the Session year|My bills and Tags/)
+    expect(lead.getAttribute('aria-label')).not.toMatch(/the Session|My bills and Tags/)
   })
 
   describe('the filters that also apply', () => {
@@ -217,9 +217,9 @@ describe('ActiveFilterBar', () => {
       expect(name()).not.toMatch(/also applied/i)
     })
 
-    it('names the session year, the scopes that are on, and the search, in that order', () => {
+    it('names the Session filter, the scopes that are on, and the search, in that order', () => {
       bar({ year: [2027], tag: ['Water'], subject: ['XX:Elections'] }, { scopes: [myBills(), { key: 'newMatches', label: 'New matches', onRemove: noop }], search: 'water' })
-      expect(name()).toMatch(/Also applied: Session year, My bills, New matches, and your search for "water"\.$/)
+      expect(name()).toMatch(/Also applied: Session, My bills, New matches, and your search for "water"\.$/)
     })
 
     it('names a search alone', () => {

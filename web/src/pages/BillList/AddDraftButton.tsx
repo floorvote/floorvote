@@ -35,7 +35,7 @@ type Prefetched<T> = { promise: Promise<T>; value?: { v: T } }
  * tenant from a multi-state one whose bills sit in one state. The menu's
  * options come from GET /bills/draft-states, which is just the state names:
  * GET /bills/facets computes every facet to answer the same question, and
- * draft-defaults waits on central for the session year.
+ * draft-defaults waits on central for the draft's year.
  *
  * Both are read when the button mounts (and again on hover or focus if that
  * failed), so a click answers from what has already landed: the single-state
