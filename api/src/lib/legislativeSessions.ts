@@ -9,9 +9,10 @@ import type { BillsTable } from './teamFields'
  * The instance's copy of central's session order (#1207).
  *
  * Central defines, for each state, the order of its sessions (newest start year,
- * then highest sequence) and which are current: the newest regular session, and
- * any special that has not adjourned (central/src/lib/sessionOrder.ts). It sends
- * both through `GET /tenants/:tenantId/sessions`. The hourly job keeps a copy in
+ * then highest sequence) and which are current: those at or after the state's
+ * current regular session in that order, adjourned or not
+ * (central/src/lib/sessionOrder.ts). It sends both through
+ * `GET /tenants/:tenantId/sessions`. The hourly job keeps a copy in
  * `legislative_sessions`, so a bill list that holds more than one session can sort
  * the next session's bills above an ended session's, and the priority warning
  * (#1209) can tell a session that is over, with no call to central when a page
