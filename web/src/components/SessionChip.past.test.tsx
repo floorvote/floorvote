@@ -5,7 +5,8 @@ import userEvent from '@testing-library/user-event'
 import { SessionChip, PAST_SESSION_HINT } from './SessionChip'
 
 // A past session reads "Past" inside the session chip itself, beside the year, not as a second chip. The whole chip
-// takes a dotted border and explains itself on hover, focus, or tap.
+// takes a dotted border and explains itself on hover. Where it filters, focus shows the explanation too; where it
+// sits inside a row link or card, it adds no button, so a click opens the row.
 
 const chipOf = (text: string) => screen.getByText(text).closest('[data-session-chip]') as HTMLElement
 
