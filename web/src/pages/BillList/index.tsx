@@ -1459,7 +1459,7 @@ export function BillList() {
             }}
           />
         )}
-        <span className="bill-list-sort-desc">{sortDescription(sortCol, orgPositionLabel(orgNoun), 'Relevance', facetCounts.hasDrafts)}</span>
+        <span className="bill-list-sort-desc">{sortDescription(sortCol, orgPositionLabel(orgNoun), 'Relevance', facetCounts.hasDrafts, sortDir)}</span>
         <button
           onClick={handleReset}
           style={{

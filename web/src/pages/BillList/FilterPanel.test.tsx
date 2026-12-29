@@ -966,4 +966,30 @@ describe('Bills sort hint', () => {
     expect(container).not.toHaveTextContent('Year')
     expect(screen.getByRole('button', { name: 'Session' })).toHaveAccessibleDescription(`${HINT} Draft bills are listed with current ones.`)
   })
+
+  const REVERSED = 'Bills from past sessions are listed first, oldest first, then current sessions.'
+
+  it.each(['year', 'session'] as const)('reverses the hover when the %s column is sorted ascending', async col => {
+    const user = userEvent.setup()
+    render(<>{sortDescription(col, 'Position', 'Relevance', false, 'asc')}</>)
+    const session = screen.getByRole('button', { name: 'Session' })
+    expect(session).toHaveAccessibleDescription(REVERSED)
+    await user.click(session)
+    expect(screen.getByRole('tooltip')).toHaveTextContent(REVERSED)
+  })
+
+  it('says drafts sort with current sessions in the reversed hover too', () => {
+    render(<>{sortDescription('year', 'Position', 'Relevance', true, 'asc')}</>)
+    expect(screen.getByRole('button', { name: 'Session' })).toHaveAccessibleDescription(`${REVERSED} Draft bills are listed with current ones.`)
+  })
+
+  it('keeps the default hover when the Session column is sorted descending', () => {
+    render(<>{sortDescription('year', 'Position', 'Relevance', false, 'desc')}</>)
+    expect(screen.getByRole('button', { name: 'Session' })).toHaveAccessibleDescription(HINT)
+  })
+
+  it.each(['priority', 'default'] as const)('keeps the default hover when %s leads, whatever its direction', col => {
+    render(<>{sortDescription(col, 'Position', 'Relevance', false, 'asc')}</>)
+    expect(screen.getByRole('button', { name: 'Session' })).toHaveAccessibleDescription(HINT)
+  })
 })
