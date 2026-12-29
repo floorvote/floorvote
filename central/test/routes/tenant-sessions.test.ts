@@ -41,7 +41,7 @@ describe('GET /tenants/:tenantId/sessions', () => {
       states: {
         AZ: [
           { sessionId: 2, name: '2027 Regular Session', yearStart: 2027, yearEnd: 2027, special: false, sequence: 0, sineDie: false, current: true },
-          { sessionId: 3, name: '2026 First Special Session', yearStart: 2026, yearEnd: 2026, special: true, sequence: 1, sineDie: false, current: true },
+          { sessionId: 3, name: '2026 First Special Session', yearStart: 2026, yearEnd: 2026, special: true, sequence: 1, sineDie: false, current: false },
           { sessionId: 1, name: '2026 Regular Session', yearStart: 2026, yearEnd: 2026, special: false, sequence: 0, sineDie: true, current: false },
         ],
         VA: [
@@ -62,7 +62,7 @@ describe('GET /tenants/:tenantId/sessions', () => {
     expect(res.status).toBe(200)
     const { states } = await res.json() as { states: Record<string, Array<{ sessionId: number; current: boolean }>> }
     expect(Object.keys(states).sort()).toEqual(['AZ', 'NM', 'VA'])
-    expect(states.AZ.map(s => [s.sessionId, s.current])).toEqual([[2, true], [3, true], [1, false]])
+    expect(states.AZ.map(s => [s.sessionId, s.current])).toEqual([[2, true], [3, false], [1, false]])
     expect(states.NM.map(s => s.sessionId)).toEqual([5])
   })
 
