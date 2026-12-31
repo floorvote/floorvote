@@ -3,6 +3,7 @@
 // scrollHeight and clientHeight, which these tests define on the prototype.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { CommentContent } from './CommentContent'
 import { color } from '../styles/tokens'
@@ -102,7 +103,7 @@ describe('hover and focus', () => {
     const { container } = renderComment(LONG)
     const q = quoteIn(container)
     fireEvent.mouseOver(q)
-    fireEvent.mouseOut(q.querySelector('p')!, { relatedTarget: q.querySelector('p:last-child') })
+    fireEvent.mouseOut(q.querySelector('p')!, { relatedTarget: q.querySelector('p:last-of-type') })
     expect(q.getAttribute('data-expanded')).toBe('true')
   })
 
@@ -167,10 +168,10 @@ describe('without hover (touch)', () => {
   it('expands on the first tap and navigates on the second', () => {
     const { container } = renderComment(LONG)
     const q = quoteIn(container)
-    fireEvent.click(q.querySelector('p:last-child')!)
+    fireEvent.click(q.querySelector('p:last-of-type')!)
     expect(q.getAttribute('data-expanded')).toBe('true')
     expect(where()).toBe(HERE)
-    fireEvent.click(q.querySelector('p:last-child')!)
+    fireEvent.click(q.querySelector('p:last-of-type')!)
     expect(where()).toBe(GO)
   })
 
@@ -212,13 +213,9 @@ describe('without hover (touch)', () => {
     expect(where()).toBe(GO)
   })
 
-  it('also takes Enter as first expand, then navigate', () => {
+  it('goes straight to the original from the go-to control, with no first-tap expand', () => {
     const { container } = renderComment(LONG)
-    const q = quoteIn(container)
-    fireEvent.keyDown(q, { key: 'Enter' })
-    expect(q.getAttribute('data-expanded')).toBe('true')
-    expect(where()).toBe(HERE)
-    fireEvent.keyDown(q, { key: 'Enter' })
+    fireEvent.click(container.querySelector('button.reply-quote-go')!)
     expect(where()).toBe(GO)
   })
 })
@@ -228,18 +225,24 @@ describe('with hover', () => {
     const { container } = renderComment(LONG)
     const q = quoteIn(container)
     fireEvent.mouseOver(q)
-    fireEvent.click(q.querySelector('p:last-child')!)
+    fireEvent.click(q.querySelector('p:last-of-type')!)
     expect(where()).toBe(GO)
   })
 
-  it('reaches the quote from the keyboard, and Enter navigates', () => {
+  it('reaches the go-to control with Tab (which opens the quote), and Enter navigates', async () => {
+    const user = userEvent.setup()
     const { container } = renderComment(LONG)
     const q = quoteIn(container)
-    expect(q.getAttribute('tabindex')).toBe('0')
-    fireEvent.focus(q)
+    await user.tab()
+    expect(document.activeElement).toBe(container.querySelector('button.reply-quote-go'))
     expect(q.getAttribute('data-expanded')).toBe('true')
-    fireEvent.keyDown(q, { key: 'Enter' })
+    await user.keyboard('{Enter}')
     expect(where()).toBe(GO)
+  })
+
+  it('does not make the quote itself a tab stop', () => {
+    const { container } = renderComment(LONG)
+    expect(quoteIn(container).hasAttribute('tabindex')).toBe(false)
   })
 })
 
@@ -270,10 +273,9 @@ describe('a deleted original', () => {
     const q = quoteIn(container)
     expect(q.textContent).toContain('original deleted')
     expect(q.getAttribute('data-deleted')).toBe('true')
-    expect(q.hasAttribute('role')).toBe(false)
+    expect(q.querySelector('button.reply-quote-go')).toBeNull()
     fireEvent.click(q)
-    fireEvent.click(q.querySelector('p:last-child')!)
-    fireEvent.keyDown(q, { key: 'Enter' })
+    fireEvent.click(q.querySelector('p:last-of-type')!)
     expect(where()).toBe(HERE)
   })
 
@@ -305,18 +307,89 @@ describe('a deleted original', () => {
 })
 
 describe('accessible name and state', () => {
-  it('names the quote by its author, not by the whole quoted text', () => {
+  it('is a group named for its author, so the quoted text stays readable, with a go-to control inside', () => {
     const { container } = renderComment(LONG)
     const q = quoteIn(container)
-    expect(q.getAttribute('role')).toBe('link')
-    expect(q.getAttribute('aria-label')).toBe("Go to Aaron Greer's comment")
+    expect(q.getAttribute('role')).toBe('group')
+    expect(q.getAttribute('aria-label')).toBe('Quoted comment from Aaron Greer')
     expect(q.hasAttribute('title')).toBe(false)
-    expect(screen.getByRole('link', { name: "Go to Aaron Greer's comment" })).toBe(q)
+    expect(screen.queryByRole('link')).toBeNull()
+    const go = screen.getByRole('button', { name: 'Go to comment by Aaron Greer' })
+    expect(q.contains(go)).toBe(true)
+    expect(go.textContent).toBe('Go to comment')
+    expect(q.getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('falls back to a generic name with no mention pill', () => {
+  it('falls back to generic names with no mention pill', () => {
     const { container } = renderComment(`<blockquote data-comment-id="${ID}"><p>Plain quoted words.</p></blockquote>`)
-    expect(quoteIn(container).getAttribute('aria-label')).toBe('Go to the quoted comment')
+    expect(quoteIn(container).getAttribute('aria-label')).toBe('Quoted comment')
+    expect(screen.getByRole('button', { name: 'Go to comment' })).toBeInTheDocument()
+  })
+
+  it('adds the go-to control once however often the comment re-renders', () => {
+    const { container, rerender } = renderComment(LONG, { knownCommentIds: new Set([ID]) })
+    rerender(
+      <MemoryRouter initialEntries={[HERE]}>
+        <Routes><Route path="*" element={<CommentContent content={LONG} knownCommentIds={new Set([ID, 'x'])} />} /></Routes>
+      </MemoryRouter>,
+    )
+    expect(container.querySelectorAll('button.reply-quote-go')).toHaveLength(1)
+  })
+})
+
+describe('re-rendering with a new set of loaded comments', () => {
+  const again = (container: HTMLElement, ids: string[]) => {
+    // Same content, a new Set: what BillDetail does on each refetch, reaction, or new comment.
+    return render(
+      <MemoryRouter initialEntries={[HERE]}>
+        <Routes><Route path="*" element={<CommentContent content={LONG} knownCommentIds={new Set(ids)} />} /></Routes>
+      </MemoryRouter>,
+      { container },
+    )
+  }
+
+  it('keeps an open quote open, and it still collapses afterwards', () => {
+    const { container } = renderComment(LONG, { knownCommentIds: new Set([ID]) })
+    const q = quoteIn(container)
+    fireEvent.mouseOver(q)
+    expect(q.getAttribute('data-expanded')).toBe('true')
+    again(container, [ID, 'another'])
+    expect(q.getAttribute('data-expanded')).toBe('true')
+    expect(q.style.maxHeight).toBe('60px')
+    expect(q.getAttribute('data-overflow')).toBe('true')
+    fireEvent.mouseOut(q, { relatedTarget: document.body })
+    expect(q.getAttribute('data-expanded')).toBe('false')
+    expect(q.style.maxHeight).toBe('')
+  })
+
+  it('keeps a quote the keyboard holds open, and one a tap opened', () => {
+    media({ hoverNone: true })
+    const { container } = renderComment(LONG, { knownCommentIds: new Set([ID]) })
+    const q = quoteIn(container)
+    fireEvent.click(q)
+    again(container, [ID, 'another'])
+    expect(q.getAttribute('data-expanded')).toBe('true')
+  })
+
+  it('leaves a collapsed quote collapsed, with no stale height', () => {
+    const { container } = renderComment(LONG, { knownCommentIds: new Set([ID]) })
+    const q = quoteIn(container)
+    again(container, [ID, 'another'])
+    expect(q.getAttribute('data-expanded')).toBe('false')
+    expect(q.style.maxHeight).toBe('')
+  })
+})
+
+describe('resizing an open quote', () => {
+  it('recomputes its height so it does not go stale', () => {
+    const { container } = renderComment(LONG)
+    const q = quoteIn(container)
+    fireEvent.mouseOver(q)
+    expect(q.style.maxHeight).toBe('60px')
+    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => 90 })
+    window.dispatchEvent(new Event('resize'))
+    expect(q.style.maxHeight).toBe('90px')
+    expect(q.getAttribute('data-expanded')).toBe('true')
   })
 })
 
@@ -326,7 +399,7 @@ describe('colors', () => {
     const css = container.querySelector('style')!.textContent!
     const rules = css.split('}').filter(r => r.includes('reply-quote')).join('}')
     expect(rules).toContain(color.surfaceMuted)
-    expect(rules).toContain(color.borderStrong)
+    expect(rules).toContain(color.focusRing)
     for (const honey of [color.accentAmber, color.claimGlowBorder, color.claimGlowHalo, color.claimGlowBlur, color.borderAmber]) {
       expect(rules).not.toContain(honey)
     }

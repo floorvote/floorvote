@@ -220,21 +220,17 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
     const quote = target.closest?.<HTMLElement>(REPLY_QUOTE)
     const id = quote?.getAttribute('data-comment-id')
     if (!navigate || !quote || !id || isDeleted(quote) || target.closest('a[href]')) return false
+    const goControl = !!target.closest('.reply-quote-go')
     const selected = window.getSelection()
-    if (selected && !selected.isCollapsed && quote.contains(selected.anchorNode)) return false
+    if (!goControl && selected && !selected.isCollapsed && quote.contains(selected.anchorNode)) return false
     e.preventDefault()
-    if (!canHover() && isCollapsible(quote) && !isOpen(quote)) {
+    // The go-to control always goes; a tap elsewhere in a collapsed quote opens it first.
+    if (!goControl && !canHover() && isCollapsible(quote) && !isOpen(quote)) {
       holdReplyQuote(quote, 'tapped', true)
       return true
     }
     navigate({ pathname: window.location.pathname, search: window.location.search, hash: `#comment-${id}` })
     return true
-  }
-
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key !== 'Enter' || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-    if ((e.target as Element).closest?.(REPLY_QUOTE) !== e.target) return
-    goToQuotedComment(e.target as Element, e)
   }
 
   // A plain click on a link to this page navigates in place (#1129). A modified or middle click keeps the new tab.
@@ -266,7 +262,6 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
       onBlur={handleBlur}
       onMouseLeave={handleMouseLeave}
       onClick={handleClick}
-      onKeyDown={handleKeyDown}
       style={{ position: 'relative' }}
     >
       <style>{`
@@ -301,8 +296,21 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
           background: linear-gradient(to right, transparent, ${color.surfaceMuted});
         }
         .reply-quote[data-deleted="true"] { cursor: default; }
+        .reply-quote .reply-quote-go {
+          position: absolute;
+          top: 4px;
+          right: 8px;
+          padding: 0;
+          border: 0;
+          background: none;
+          font: inherit;
+          font-size: ${fontSize.sm}px;
+          color: ${color.linkBlue};
+          cursor: pointer;
+        }
+        .reply-quote .reply-quote-go:hover { text-decoration: underline; }
+        .reply-quote .reply-quote-go:focus-visible { outline: 2px solid ${color.focusRing}; outline-offset: 1px; }
         .reply-quote .reply-quote-note { font-style: italic; margin-left: 4px; }
-        .reply-quote:focus-visible { outline: 2px solid ${color.focusRing}; outline-offset: 1px; }
         @media (prefers-reduced-motion: reduce) { .reply-quote { transition: none !important; } }
         .comment-html ul, .comment-html ol { margin: 4px 0 4px 18px; padding: 0; }
         .comment-html li { margin: 2px 0; }

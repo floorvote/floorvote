@@ -38,12 +38,20 @@ export function prepareReplyQuote(quote: HTMLElement, opts: { deleted: boolean }
   const author = pill?.getAttribute('data-label') || null
   quote.classList.add('reply-quote')
   quote.removeAttribute('title')
+  quote.removeAttribute('tabindex')
   quote.toggleAttribute('data-has-header', !!pill)
-  quote.setAttribute('data-expanded', 'false')
+  // This runs again whenever the set of loaded comments changes. A quote something is holding open stays open.
+  const held = quote.hasAttribute('data-hover') || quote.hasAttribute('data-focus') || quote.hasAttribute('data-tapped')
+  if (!held) {
+    quote.setAttribute('data-expanded', 'false')
+    quote.style.maxHeight = ''
+  }
+  quote.setAttribute('role', 'group')
+  const go = quote.querySelector<HTMLElement>(':scope > .reply-quote-go')
   if (opts.deleted) {
     quote.setAttribute('data-deleted', 'true')
-    quote.removeAttribute('role')
-    quote.removeAttribute('aria-label')
+    quote.setAttribute('aria-label', author ? `Quoted comment from ${author}, original deleted` : 'Quoted comment, original deleted')
+    go?.remove()
     if (!quote.querySelector('.reply-quote-note')) {
       const note = document.createElement('span')
       note.className = 'reply-quote-note'
@@ -59,21 +67,31 @@ export function prepareReplyQuote(quote: HTMLElement, opts: { deleted: boolean }
     }
   } else {
     quote.removeAttribute('data-deleted')
-    quote.setAttribute('role', 'link')
-    quote.setAttribute('aria-label', author ? `Go to ${author}'s comment` : 'Go to the quoted comment')
-    quote.tabIndex = 0
+    quote.setAttribute('aria-label', author ? `Quoted comment from ${author}` : 'Quoted comment')
+    // The quote is a group, so its text stays readable; this is the one control that goes to the original.
+    const button = go ?? document.createElement('button')
+    button.className = 'reply-quote-go'
+    button.setAttribute('type', 'button')
+    button.textContent = 'Go to comment'
+    button.setAttribute('aria-label', author ? `Go to comment by ${author}` : 'Go to comment')
+    if (!go) quote.appendChild(button)
   }
   measureReplyQuote(quote)
 }
 
-/** Re-read whether the quote needs collapsing. A quote held open is left alone until it closes. */
+/**
+ * Re-read whether the quote needs collapsing. A quote held open keeps its state but
+ * takes the height its text has now, so a resize does not leave it stale.
+ */
 export function measureReplyQuote(quote: HTMLElement): void {
-  if (isOpen(quote)) return
+  if (isOpen(quote)) {
+    quote.style.maxHeight = `${quote.scrollHeight}px`
+    return
+  }
   const overflowing = quoteOverflows(quote)
   quote.setAttribute('data-overflow', String(overflowing))
   if (overflowing) quote.setAttribute('aria-expanded', 'false')
   else quote.removeAttribute('aria-expanded')
-  if (isDeleted(quote)) quote.tabIndex = overflowing ? 0 : -1
 }
 
 /** Set or clear one of the things holding the quote open, then open or close it to match. */

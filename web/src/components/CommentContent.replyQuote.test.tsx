@@ -3,6 +3,7 @@
 // click on the quote navigates in place to the quoted comment's #comment-… anchor.
 import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { CommentContent, sanitize } from './CommentContent'
 
@@ -59,7 +60,7 @@ describe('CommentContent allow-list, reply quotes', () => {
 describe('CommentContent, clicking a posted reply quote', () => {
   it('navigates in place to the quoted comment', () => {
     const { container } = renderComment(QUOTE)
-    fireEvent.click(container.querySelector('blockquote p:last-child')!)
+    fireEvent.click(container.querySelector('blockquote p:last-of-type')!)
     expect(screen.getByTestId('where').textContent).toBe(`/XX/2027-regular-session/HB12#comment-${ID}`)
   })
 
@@ -69,11 +70,12 @@ describe('CommentContent, clicking a posted reply quote', () => {
     expect(screen.getByTestId('where').textContent).toBe(`/XX/2027-regular-session/HB12#comment-${ID}`)
   })
 
-  it('navigates from the keyboard: the quote is focusable and Enter follows it', () => {
-    const { container } = renderComment(QUOTE)
-    const quote = container.querySelector('blockquote')!
-    expect(quote.getAttribute('tabindex')).toBe('0')
-    fireEvent.keyDown(quote, { key: 'Enter' })
+  it('navigates from the keyboard: Tab reaches the go-to control and Enter follows it', async () => {
+    const user = userEvent.setup()
+    renderComment(QUOTE)
+    await user.tab()
+    expect(document.activeElement?.textContent).toBe('Go to comment')
+    await user.keyboard('{Enter}')
     expect(screen.getByTestId('where').textContent).toBe(`/XX/2027-regular-session/HB12#comment-${ID}`)
   })
 
@@ -92,7 +94,7 @@ describe('CommentContent, clicking a posted reply quote', () => {
 
   it('keeps a modified click (new tab, selection) from navigating', () => {
     const { container } = renderComment(QUOTE)
-    const target = container.querySelector('blockquote p:last-child')!
+    const target = container.querySelector('blockquote p:last-of-type')!
     fireEvent.click(target, { metaKey: true })
     fireEvent.click(target, { shiftKey: true })
     fireEvent.click(target, { button: 1 })
@@ -107,9 +109,9 @@ describe('CommentContent, clicking a posted reply quote', () => {
 
   it('does not navigate when a click selects text in the quote', () => {
     const { container } = renderComment(QUOTE)
-    const text = container.querySelector('blockquote p:last-child')!.firstChild!
+    const text = container.querySelector('blockquote p:last-of-type')!.firstChild!
     window.getSelection()!.setBaseAndExtent(text, 0, text, 6)
-    fireEvent.click(container.querySelector('blockquote p:last-child')!)
+    fireEvent.click(container.querySelector('blockquote p:last-of-type')!)
     expect(screen.getByTestId('where').textContent).toBe('/XX/2027-regular-session/HB12')
     window.getSelection()!.removeAllRanges()
   })
