@@ -7,7 +7,7 @@ import { bills, memberVotes, comments, users, commentReactions, feedEvents } fro
 import { extractAndNotifyMentions } from '../mentions'
 import { notifyParticipantsOfReply } from '../replies'
 import { muteBill, unmuteBill } from '../billMutes'
-import { COMMENT_PREVIEW_MAX, commentPreviewText, commentReplyContext, truncateWithEllipsis } from '../../../../shared/feedUtils'
+import { COMMENT_PREVIEW_MAX, commentPreviewText, commentQuotingContext, commentReplyContext, truncateWithEllipsis } from '../../../../shared/feedUtils'
 import { sanitizeCommentHtml } from '../../lib/sanitizeHtml'
 import { attachmentSummaryText, attachToComment, checkAttachable, loadCommentAttachments } from '../attachments'
 import type { AppEnv } from '../../types'
@@ -212,6 +212,7 @@ export function registerBillDiscussionRoutes(router: Hono<AppEnv>) {
     const typed = commentPreviewText(content)
     const preview = typed || attachmentSummaryText(attachments)
     const replyingTo = commentReplyContext(content)
+    const quoting = commentQuotingContext(content)
     const notifyHtml = typed || !preview ? content : sanitizeCommentHtml(`<p>${preview}</p>`)
 
     const mentionedUserIds = await extractAndNotifyMentions(commentId, content, currentUser.id, currentUser.role, id, c.env, c.executionCtx.waitUntil.bind(c.executionCtx))
@@ -227,6 +228,7 @@ export function registerBillDiscussionRoutes(router: Hono<AppEnv>) {
       metadata: JSON.stringify({
         preview: truncateWithEllipsis(preview, COMMENT_PREVIEW_MAX),
         ...(replyingTo ? { replyingTo } : {}),
+        ...(quoting ? { quoting } : {}),
         commentId,
         ...(mentionedUserIds.length > 0 ? { mentionedUserIds } : {}),
       }),

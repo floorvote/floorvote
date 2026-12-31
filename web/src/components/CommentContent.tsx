@@ -5,11 +5,13 @@ import { useInRouterContext, useNavigate } from 'react-router-dom'
 import { sanitizeHtml } from '../lib/sanitizeHtml'
 import { unwrapDeadClaimLinks } from '../lib/claimLinks'
 import { TOOLTIP_STYLE, ROLE_CHIP, tooltipPositionBelow, displayName, sortRoles } from '../lib/chipStyles'
-import { color, fontSize, fontWeight } from '../styles/tokens'
+import { color, fontSize, fontWeight, radius } from '../styles/tokens'
 import { MENTION_STYLE } from '../../../shared/mentionStyle'
+import { QUOTE_ATTRS } from '../../../shared/commentQuoteAttrs'
+import { billQuoteHashOf } from '../lib/billQuote'
 
 const ALLOWED_TAGS = ['p', 'strong', 'em', 'a', 'blockquote', 'ul', 'ol', 'li', 'span', 'br', 's']
-const ALLOWED_ATTR = ['href', 'target', 'rel', 'data-type', 'data-id', 'data-label', 'data-comment-id']
+const ALLOWED_ATTR = ['href', 'target', 'rel', 'data-type', 'data-id', 'data-label', ...QUOTE_ATTRS]
 
 export function sanitize(html: string): string {
   // A summary citation saved from an older build links to a placeholder hash that opens nothing: show its text (#1129).
@@ -97,6 +99,13 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
       q.tabIndex = 0
       q.setAttribute('role', 'link')
       q.title = 'Go to the quoted comment'
+    })
+    // A bill quote (#1347) links to its passage in the bill text.
+    containerRef.current?.querySelectorAll<HTMLElement>('blockquote[data-doc-id]').forEach(q => {
+      if (billQuoteHashOf(q) === null) return
+      q.tabIndex = 0
+      q.setAttribute('role', 'link')
+      q.title = 'Open this passage in the bill text'
     })
   }, [content])
 
@@ -187,15 +196,31 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
     return true
   }
 
+  // A plain click on a bill quote (#1347) opens the bill text at its passage, through the passage hash the
+  // bill page already follows. Inside a reply quote it is a chip, and opens its passage, not the quoted comment.
+  function openBillQuote(target: Element, e: { preventDefault(): void }) {
+    const quote = target.closest?.('blockquote[data-doc-id]')
+    const hash = quote ? billQuoteHashOf(quote) : null
+    if (!navigate || !quote || !hash || target.closest('a[href]')) return false
+    const selected = window.getSelection()
+    if (selected && !selected.isCollapsed && quote.contains(selected.anchorNode)) return false
+    e.preventDefault()
+    navigate({ pathname: window.location.pathname, search: window.location.search, hash })
+    return true
+  }
+
   function handleKeyDown(e: React.KeyboardEvent) {
     if (e.key !== 'Enter' || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-    if ((e.target as Element).closest?.('blockquote[data-comment-id]') !== e.target) return
-    goToQuotedComment(e.target as Element, e)
+    const target = e.target as Element
+    if (target.closest?.('blockquote[data-doc-id]') === target) { openBillQuote(target, e); return }
+    if (target.closest?.('blockquote[data-comment-id]') !== target) return
+    goToQuotedComment(target, e)
   }
 
   // A plain click on a link to this page navigates in place (#1129). A modified or middle click keeps the new tab.
   function handleClick(e: React.MouseEvent) {
     if (!navigate || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    if (openBillQuote(e.target as Element, e)) return
     if (goToQuotedComment(e.target as Element, e)) return
     const link = (e.target as Element).closest?.('a[href]')
     if (!link) return
@@ -231,6 +256,30 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
           border-left: 3px solid ${color.borderStrong};
           color: ${color.textMuted};
         }
+        /* A bill quote (#1347): the Honey citation styling, so it never looks like a comment's gray quote. */
+        .comment-html blockquote[data-doc-id] {
+          border-left: 3px solid ${color.claimUnderline};
+          background: ${color.claimHoverBg};
+          color: ${color.textSlate};
+          border-radius: ${radius.sm}px;
+          padding: 4px 10px;
+          cursor: pointer;
+        }
+        .comment-html blockquote[data-doc-id] > p:first-child {
+          font-size: ${fontSize.sm}px;
+          font-weight: ${fontWeight.semibold};
+          color: ${color.textSecondary};
+        }
+        .comment-html blockquote[data-doc-id]:focus-visible { outline: 2px solid ${color.focusRing}; outline-offset: 1px; }
+        /* Inside a reply quote, a bill quote is a chip: its label, not its passage. */
+        .comment-html blockquote[data-comment-id] blockquote[data-doc-id] {
+          display: inline-block;
+          margin: 2px 0;
+          padding: 0 8px;
+          border: 1px solid ${color.claimUnderlineRest};
+          border-radius: ${radius.xl}px;
+        }
+        .comment-html blockquote[data-comment-id] blockquote[data-doc-id] > p:not(:first-child) { display: none; }
         .comment-html ul, .comment-html ol { margin: 4px 0 4px 18px; padding: 0; }
         .comment-html li { margin: 2px 0; }
         .comment-html a { color: ${color.linkBlue}; text-decoration: none; }

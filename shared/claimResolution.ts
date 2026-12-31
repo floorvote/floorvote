@@ -57,19 +57,37 @@ type Norm = {
   s: string
   /** `map[i]` is where normalized character `i` is in the original. */
   map: number[]
+  /** `ends[i]` is where the original's text behind normalized character `i` ends: past a whole decoded entity. */
+  ends: number[]
 }
+
+/** A named entity, as `billHtmlToText` leaves it when it doesn't decode it. */
+const NAMED_ENTITY = /&[A-Za-z][A-Za-z0-9]{0,31};/y
 
 /**
  * Collapse every run of whitespace to one space, and drop leading whitespace.
  * With `tags`, also drop the retained redline markup (`billHtmlToText` keeps
  * `<u>`, `<strike>`, `<font>`, and the like, so the model and the matcher see
  * it). With `fold`, also fold curly quotes and dashes and drop invisible
- * characters. With `marks`, also drop markdown emphasis asterisks. The map
- * takes any range of the result back to the original.
+ * characters. With `marks`, also drop markdown emphasis asterisks. With
+ * `entity`, a named entity is read as the character it decodes to, as the
+ * rendered page shows it (#1347). The map takes any range of the result back
+ * to the original, a decoded entity whole.
  */
-function normalize(text: string, opts: { tags: boolean; fold: boolean; marks?: boolean }): Norm {
+function normalize(text: string, opts: { tags: boolean; fold: boolean; marks?: boolean; entity?: (token: string) => string }): Norm {
   const out: string[] = []
   const map: number[] = []
+  const ends: number[] = []
+  const emit = (ch: string, from: number, to: number) => {
+    if (/\s/.test(ch)) {
+      if (out.length > 0 && out[out.length - 1] !== ' ') { out.push(' '); map.push(from); ends.push(to) }
+      return
+    }
+    if (opts.fold && INVISIBLE.test(ch)) return
+    out.push(opts.fold ? FOLD[ch] ?? ch : ch)
+    map.push(from)
+    ends.push(to)
+  }
   let i = 0
   while (i < text.length) {
     const ch = text[i]
@@ -78,28 +96,32 @@ function normalize(text: string, opts: { tags: boolean; fold: boolean; marks?: b
       const m = TAG.exec(text)
       if (m && KEEP_TAG.test(m[0])) { i += m[0].length; continue }
     }
+    if (opts.entity && ch === '&') {
+      NAMED_ENTITY.lastIndex = i
+      const m = NAMED_ENTITY.exec(text)
+      const decoded = m ? opts.entity(m[0]) : null
+      if (m && decoded !== null && decoded !== m[0]) {
+        for (const c of decoded) emit(c, i, i + m[0].length)
+        i += m[0].length
+        continue
+      }
+    }
     if (opts.fold && INVISIBLE.test(ch)) { i++; continue }
     if (opts.marks && ch === '*') { i++; continue }
-    if (/\s/.test(ch)) {
-      if (out.length > 0 && out[out.length - 1] !== ' ') { out.push(' '); map.push(i) }
-      i++
-      continue
-    }
-    out.push(opts.fold ? FOLD[ch] ?? ch : ch)
-    map.push(i)
+    emit(ch, i, i + 1)
     i++
   }
-  return { s: out.join(''), map }
+  return { s: out.join(''), map, ends }
 }
 
 /** A normalized string without its trailing space. */
 function trimEnd(n: Norm): Norm {
-  return n.s.endsWith(' ') ? { s: n.s.slice(0, -1), map: n.map.slice(0, -1) } : n
+  return n.s.endsWith(' ') ? { s: n.s.slice(0, -1), map: n.map.slice(0, -1), ends: n.ends.slice(0, -1) } : n
 }
 
 /** The original range a range of a normalized string covers. */
 function original(n: Norm, start: number, end: number): Span {
-  return { start: n.map[start], end: n.map[end - 1] + 1 }
+  return { start: n.map[start], end: n.ends[end - 1] }
 }
 
 /**
@@ -640,4 +662,56 @@ export function pruneClaimSources(items: readonly ResolvedClaimSource[], summary
     if (claimAt) out.push({ ...item, claimAt })
   }
   return out
+}
+
+// ── Finding a pasted passage (#1347) ────────────────────────────────────────
+
+/** How a pasted passage was found in a document's text, and every place it is (offsets into that text). */
+export type PassageMatch = { status: 'exact' | 'normalized' | 'fuzzy'; at: Span[] }
+
+export type FindPassageOptions = {
+  /** Decodes a named entity the text left as written (`&sect;`), as the rendered page shows it. */
+  decodeEntity?: (token: string) => string
+}
+
+/**
+ * The fuzzy search's budget for one paste, a tenth of an analysis's: a paste
+ * waits on it, so a worst case is about half a second, never seconds.
+ */
+const PASTE_WORK_BUDGET = 2_000_000
+
+/** Every place `needle` starts in `hay`, without overlaps. */
+function allIndexes(hay: string, needle: string): number[] {
+  const at: number[] = []
+  for (let i = hay.indexOf(needle); i !== -1; i = hay.indexOf(needle, i + needle.length)) at.push(i)
+  return at
+}
+
+/**
+ * Where a passage someone copied from the bill (#1347) is in the document's
+ * text (`billHtmlToText` of it, the text a passage hash's offsets are into), by
+ * the rules claim sources resolve by: exact, then normalized (whitespace,
+ * curly quotes and dashes, the retained redline markup, and with
+ * `decodeEntity` the named entities the text leaves as written), each with
+ * every place the passage is; then fuzzy, at the same 0.8 similarity, which
+ * finds one place. An end of a long passage matching alone (`anchored`) is
+ * not the passage, so it is no match. Null when it isn't there.
+ */
+export function findPassage(docText: string, quote: string, opts: FindPassageOptions = {}): PassageMatch | null {
+  const q = quote.trim()
+  if (q.length === 0) return null
+  const exact = allIndexes(docText, q)
+  if (exact.length > 0) return { status: 'exact', at: exact.map(start => ({ start, end: start + q.length })) }
+
+  const norm = { tags: true, fold: true, entity: opts.decodeEntity }
+  const nq = trimEnd(normalize(q, norm))
+  if (nq.s.length === 0) return null
+  const nd = normalize(docText, norm)
+  const normalized = allIndexes(nd.s, nq.s)
+  if (normalized.length > 0) return { status: 'normalized', at: normalized.map(i => original(nd, i, i + nq.s.length)) }
+
+  if (nq.s.length > MAX_FUZZY_QUOTE) return null
+  const budget: Budget = { left: PASTE_WORK_BUDGET, skipped: 0, docFactor: widthFactor(nd.s), exactAt: new Map() }
+  const fuzzy = findFuzzy(nd.s, nq.s, budget)
+  return fuzzy?.status === 'fuzzy' ? { status: 'fuzzy', at: [original(nd, fuzzy.at.start, fuzzy.at.end)] } : null
 }

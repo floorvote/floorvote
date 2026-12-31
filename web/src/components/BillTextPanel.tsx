@@ -119,9 +119,14 @@ interface BillTextPanelProps {
   groupTexts?: GroupBillTexts[]
   /** Head each bill's row with its badge: the page bill is in a group. */
   groupBadges?: boolean
+  /**
+   * Called with each HTML document's text once it loads, so the comment composer
+   * can match a paste against it (#1347) without fetching anything itself.
+   */
+  onTextLoaded?: (docId: string, html: string) => void
 }
 
-export function BillTextPanel({ billId, texts, externalOpen, requestedDocId, requestedDocument, passage, groupTexts, groupBadges = false }: BillTextPanelProps) {
+export function BillTextPanel({ billId, texts, externalOpen, requestedDocId, requestedDocument, passage, groupTexts, groupBadges = false, onTextLoaded }: BillTextPanelProps) {
   const [internalOpen, setInternalOpen] = useState(false)
   const open = externalOpen !== undefined ? externalOpen : internalOpen
   // The group's bills as rows, in the order every page in the group shares (#712); null from a server without them.
@@ -384,6 +389,7 @@ export function BillTextPanel({ billId, texts, externalOpen, requestedDocId, req
       const charset = res.headers.get('content-type')?.match(/charset=([^\s;]+)/i)?.[1] ?? 'utf-8'
       const text = new TextDecoder(charset).decode(buf)
       setLoadedContent(prev => new Map(prev).set(docId, text))
+      onTextLoaded?.(docId, text)
     } finally {
       pendingRef.current.delete(docId)
       setLoading(false)

@@ -22,6 +22,9 @@ import { mentionSuggestionItems } from '../lib/mentionItems'
 import { useAuth } from '../hooks/useAuth'
 import { SR_ONLY } from '../lib/textStyles'
 import type { ReplyQuote } from '../lib/replyQuote'
+import { BillQuoteNode } from '../lib/billQuoteNode'
+import { useBillQuotePaste, BillQuoteBar } from './BillQuotePaste'
+import type { BillQuoteSource } from '../lib/billQuoteMatch'
 
 import { Toolbar, ToolbarGroup, ToolbarSeparator } from '@/components/tiptap-ui-primitive/toolbar'
 import { MarkButton } from '@/components/tiptap-ui/mark-button'
@@ -108,6 +111,12 @@ interface RichTextEditorProps {
   allowEmpty?: boolean
   disabled?: boolean
   ref?: React.Ref<RichTextEditorHandle>
+  /**
+   * The open bill's versions and the text the bill text panel has loaded for
+   * them (#1347). A paste that matches one becomes a bill quote, or is offered
+   * as one. Read at each paste; absent, pastes are plain.
+   */
+  billQuoteSource?: () => BillQuoteSource | null
 }
 
 interface MentionTooltipData {
@@ -123,7 +132,7 @@ export interface RichTextEditorHandle {
   insertQuote(quote: ReplyQuote): void
 }
 
-export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a comment…', initialContent, submitLabel = 'Post', onCancel, autoFocus, enableMentions = true, allowEmpty = false, disabled = false, attachments, ref }: RichTextEditorProps) {
+export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a comment…', initialContent, submitLabel = 'Post', onCancel, autoFocus, enableMentions = true, allowEmpty = false, disabled = false, attachments, ref, billQuoteSource }: RichTextEditorProps) {
   const [hasContent, setHasContent] = useState(false)
   const uploads = useAttachmentUploads(attachments)
   const uploadsRef = useRef(uploads)
@@ -152,6 +161,7 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
   const viewer = user ? { id: user.id, role: user.role } : null
   const viewerRef = useRef(viewer)
   viewerRef.current = viewer
+  const billQuotes = useBillQuotePaste(billQuoteSource)
 
   const editor = useEditor({
     immediatelyRender: true,
@@ -171,6 +181,8 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
       }),
       // Blockquote that also records the comment a reply quote came from (#1344).
       ReplyBlockquote,
+      // A passage of the bill pasted in (#1347).
+      BillQuoteNode,
       Placeholder.configure({ placeholder }),
       TabHandler,
       ...(attachmentsOn ? [FileHandler.configure({
@@ -260,12 +272,16 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
     onCreate: ({ editor: e }) => {
       setHasContent(!!e.getText().trim())
     },
+    // The bill quote bar follows the text it is about (#1347).
+    onTransaction: billQuotes.onTransaction,
     editorProps: {
       attributes: {
         class: 'comment-editor',
       },
       // Pasted HTML loses a dead citation link before the editor parses it, keeping its text and marks (#1129).
       transformPastedHTML: unwrapDeadClaimLinks,
+      // Pasted bill text becomes a bill quote, or is offered as one (#1347).
+      handlePaste: billQuotes.handlePaste,
     },
   })
 
@@ -331,8 +347,9 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
     }
     uploadsRef.current.clear()
     editor.commands.clearContent()
+    billQuotes.dismiss()
     setHasContent(false)
-  }, [editor, onSubmit, allowEmpty, disabled, posting])
+  }, [editor, onSubmit, allowEmpty, disabled, posting, billQuotes])
 
   function handleEditorMouseOver(e: React.MouseEvent) {
     const target = e.target as HTMLElement
@@ -477,6 +494,7 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
         </Toolbar>
 
         <EditorContent editor={editor} role="presentation" />
+        <BillQuoteBar state={billQuotes.state} onConvert={billQuotes.convert} onRevert={billQuotes.revert} onDismiss={billQuotes.dismiss} />
         {attachmentsOn && <PendingAttachmentRows items={uploads.items} onRemove={removeRow} />}
         {/* Polite announcements for what the rows show: uploading, then done. Refusals announce themselves. */}
         {attachmentsOn && <div role="status" aria-live="polite" style={SR_ONLY}>{uploads.announcement}</div>}
@@ -647,6 +665,22 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
           margin: 4px 0;
           padding-left: 12px;
           color: ${color.textSecondary};
+        }
+        /* A bill quote (#1347) in the Honey citation styling, as posted comments show it (CommentContent.tsx). */
+        .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id] {
+          border-left: 3px solid ${color.claimUnderline};
+          background: ${color.claimHoverBg};
+          color: ${color.textSlate};
+          border-radius: ${radius.sm}px;
+          padding: 4px 10px;
+        }
+        .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id] > p:first-child {
+          font-size: ${fontSize.sm}px;
+          font-weight: ${fontWeight.semibold};
+          color: ${color.textSecondary};
+        }
+        .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id].ProseMirror-selectednode {
+          outline: 2px solid ${color.focusRing};
         }
         .comment-editor-wrapper .tiptap.ProseMirror p.is-editor-empty:first-child::before {
           content: attr(data-placeholder);

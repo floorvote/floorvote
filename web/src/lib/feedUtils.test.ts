@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { groupEventsByBillAndDay, filterPriorityEvents, formatBillUpdateDetail, stripHtml, commentPreviewText, commentReplyContext, shortenReplyQuotes } from './feedUtils'
+import { groupEventsByBillAndDay, filterPriorityEvents, formatBillUpdateDetail, stripHtml, commentPreviewText, commentReplyContext, shortenReplyQuotes, commentQuotingContext, commentContextPhrase } from './feedUtils'
 import type { FeedEvent, GroupedBillEvents } from './feedUtils'
 
 // Day bucketing/labeling is timezone-sensitive by design — it must read in the
@@ -668,5 +668,82 @@ describe('shortenReplyQuotes', () => {
     const out = shortenReplyQuotes(`<blockquote data-comment-id="c1"><p>${'&lt;script&gt;alert(1)&lt;/script&gt; '.repeat(8)}</p></blockquote>`)
     expect(out).not.toContain('<script')
     expect(out).toContain('&lt;script&gt;')
+  })
+})
+
+// ── Bill quotes in previews (#1347) ─────────────────────────────────────────
+
+const billQuote = (bill: string, text: string, docId = '9001') =>
+  `<blockquote data-doc-id="${docId}" data-start="10" data-end="80" data-bill="${bill}" data-version="Introduced"><p>${bill}, Introduced</p><p>${text}</p></blockquote>`
+
+describe('commentPreviewText, bill quotes', () => {
+  it('leaves out a bill quote and keeps the new text', () => {
+    expect(commentPreviewText(`${billQuote('HB 204', 'Each county shall have a drop box.')}<p>This worries me.</p>`)).toBe('This worries me.')
+  })
+
+  it('reads a comment that is only a bill quote as the quoted passage, without its label', () => {
+    expect(commentPreviewText(billQuote('HB 204', 'Each county shall have a drop box.'))).toBe('Each county shall have a drop box.')
+  })
+
+  it('leaves out both a reply quote and a bill quote', () => {
+    const html = `${replyQuote('Sofia Marino', 'Ten days is plenty.')}${billQuote('HB 204', 'Each county shall have a drop box.')}<p>Read section 2.</p>`
+    expect(commentPreviewText(html)).toBe('Read section 2.')
+  })
+
+  it('treats a blockquote whose bill attributes were dropped as the member\'s own words', () => {
+    expect(commentPreviewText('<blockquote><p>HB 204, Introduced</p><p>Typed.</p></blockquote><p>Mine.</p>')).toBe('HB 204, Introduced Typed. Mine.')
+  })
+})
+
+describe('commentQuotingContext', () => {
+  it('names the bill a bill quote is from', () => {
+    expect(commentQuotingContext(`${billQuote('HB 204', 'x')}<p>Mine.</p>`)).toBe('HB 204')
+  })
+
+  it('names each bill once, joined with "and"', () => {
+    expect(commentQuotingContext(`${billQuote('HB 204', 'x')}${billQuote('HB 204', 'y', '9002')}${billQuote('SB 12', 'z', '9003')}`)).toBe('HB 204 and SB 12')
+  })
+
+  it('is null for a comment with no bill quote, or only a reply quote', () => {
+    expect(commentQuotingContext('<p>Hi.</p>')).toBeNull()
+    expect(commentQuotingContext(`${replyQuote('Sofia Marino', 'x')}<p>Mine.</p>`)).toBeNull()
+  })
+
+  it('takes no context from a bill quote inside a reply quote, which is the quoted comment\'s', () => {
+    const html = `<blockquote data-comment-id="c1">${pill('Sofia Marino')}${billQuote('HB 204', 'x')}<p>Hers.</p></blockquote><p>Mine.</p>`
+    expect(commentQuotingContext(html)).toBeNull()
+    expect(commentReplyContext(html)).toBe('Sofia Marino')
+    expect(commentPreviewText(html)).toBe('Mine.')
+  })
+
+  it('does not name a bill quote as someone the comment replies to', () => {
+    expect(commentReplyContext(`${billQuote('HB 204', 'x')}<p>Mine.</p>`)).toBeNull()
+  })
+
+  it('decodes the bill label as text', () => {
+    expect(commentQuotingContext('<blockquote data-doc-id="9" data-start="1" data-end="2" data-bill="H.B. 5-A"><p>x</p></blockquote>')).toBe('H.B. 5-A')
+  })
+})
+
+describe('commentContextPhrase', () => {
+  it('says whom a comment replies to and which bill it quotes, together', () => {
+    expect(commentContextPhrase({ replyingTo: 'Sofia Marino', quoting: 'HB 204' })).toBe('replying to Sofia Marino and quoting HB 204')
+  })
+
+  it('says either alone', () => {
+    expect(commentContextPhrase({ replyingTo: 'Sofia Marino', quoting: null })).toBe('replying to Sofia Marino')
+    expect(commentContextPhrase({ replyingTo: null, quoting: 'HB 204' })).toBe('quoting HB 204')
+  })
+
+  it('is null with neither', () => {
+    expect(commentContextPhrase({ replyingTo: null, quoting: null })).toBeNull()
+    expect(commentContextPhrase({ replyingTo: '', quoting: '' })).toBeNull()
+  })
+})
+
+describe('shortenReplyQuotes, bill quotes', () => {
+  it('leaves a bill quote whole: only reply quotes are cut', () => {
+    const quote = billQuote('HB 204', Array.from({ length: 30 }, (_, i) => `w${i}`).join(' '))
+    expect(shortenReplyQuotes(`${quote}<p>Mine.</p>`)).toBe(`${quote}<p>Mine.</p>`)
   })
 })

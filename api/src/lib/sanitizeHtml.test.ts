@@ -225,4 +225,53 @@ describe('sanitizeCommentHtml', () => {
       expect(sanitizeCommentHtml(once)).toBe(once)
     })
   })
+
+  describe('bill quotes (#1347)', () => {
+    const quote = '<blockquote data-doc-id="9001" data-start="120" data-end="188" data-bill="HB 204" data-version="Introduced"><p>HB 204, Introduced</p><p>Each county shall have a drop box.</p></blockquote>'
+
+    it('keeps a bill quote\'s attributes on a blockquote', () => {
+      expect(sanitizeCommentHtml(quote)).toBe(quote)
+    })
+
+    it('still strips every other attribute on the blockquote', () => {
+      const out = sanitizeCommentHtml('<blockquote data-doc-id="9001" data-start="1" data-end="9" data-bill="HB 204" data-version="Introduced" onclick="alert(1)" style="x" class="y" data-foo="bar" title="t" id="i"><p>q</p></blockquote>')
+      expect(out).toBe('<blockquote data-doc-id="9001" data-start="1" data-end="9" data-bill="HB 204" data-version="Introduced"><p>q</p></blockquote>')
+    })
+
+    it('drops all of a bill quote\'s attributes when its doc id or offsets are not valid', () => {
+      const bad = [
+        'data-doc-id="90 01" data-start="1" data-end="9" data-bill="HB 204"',
+        'data-doc-id="javascript:alert(1)" data-start="1" data-end="9" data-bill="HB 204"',
+        'data-doc-id="9001" data-start="9" data-end="1" data-bill="HB 204"',
+        'data-doc-id="9001" data-start="4" data-end="4" data-bill="HB 204"',
+        'data-doc-id="9001" data-start="-1" data-end="9" data-bill="HB 204"',
+        'data-doc-id="9001" data-start="1.5" data-end="9" data-bill="HB 204"',
+        'data-doc-id="9001" data-start="01" data-end="9" data-bill="HB 204"',
+        'data-doc-id="9001" data-start="1" data-bill="HB 204"',
+        'data-doc-id="9001" data-start="1" data-end="9"',
+        'data-doc-id="9001" data-start="1" data-end="9" data-bill="&lt;b&gt;HB"',
+        'data-start="1" data-end="9" data-bill="HB 204"',
+      ]
+      for (const attrs of bad) {
+        const out = sanitizeCommentHtml(`<blockquote ${attrs} data-version="Introduced"><p>q</p></blockquote>`)
+        expect(out).toBe('<blockquote><p>q</p></blockquote>')
+      }
+    })
+
+    it('drops a version label carrying markup or a scheme, and keeps the rest of the quote', () => {
+      for (const bad of ['javascript:alert(1)', '"><script>alert(1)</script>', '&lt;img src=x onerror=alert(1)&gt;', '']) {
+        const out = sanitizeCommentHtml(`<blockquote data-doc-id="9001" data-start="1" data-end="9" data-bill="HB 204" data-version='${bad}'><p>q</p></blockquote>`)
+        expect(out).toBe('<blockquote data-doc-id="9001" data-start="1" data-end="9" data-bill="HB 204"><p>q</p></blockquote>')
+      }
+    })
+
+    it('drops a bill quote\'s attributes on any tag but a blockquote', () => {
+      const out = sanitizeCommentHtml('<p data-doc-id="9001" data-start="1" data-end="9" data-bill="HB 204" data-version="Introduced">x</p>')
+      expect(out).toBe('<p>x</p>')
+    })
+
+    it('is idempotent on a bill quote', () => {
+      expect(sanitizeCommentHtml(sanitizeCommentHtml(quote))).toBe(quote)
+    })
+  })
 })
