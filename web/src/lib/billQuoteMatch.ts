@@ -1,7 +1,7 @@
 import { billHtmlToText } from '../../../shared/billHtmlToText'
 import { findPassage, preparePassageDoc, PASTE_WORK_BUDGET, type PassageDoc, type PassageMatch } from '../../../shared/claimResolution'
 import { passageFromOffsets } from './claimLinks'
-import { safeBillLabel, safeVersionLabel, type BillQuote } from './billQuote'
+import { safeBillLabel, safeVersionLabel, type BillQuote, type HtmlBillQuote } from './billQuote'
 
 // What a paste into a comment becomes (#1347). The composer lets the paste land
 // as text, then asks this whether it is a passage of the open bill: matched with
@@ -17,12 +17,12 @@ export type BillQuoteVersion = { docId: string; label: string; html: string | nu
 /** The open bill's versions, newest (the current one) first. */
 export type BillQuoteSource = { billNumber: string; versions: BillQuoteVersion[] }
 
-export type PasteVerdict =
+export type PasteVerdict<Q extends BillQuote = BillQuote> =
   | { kind: 'none' }
   /** Convert by itself. `older`: the passage is only in an older version, which its label names. */
-  | { kind: 'convert'; quote: BillQuote; older: boolean }
+  | { kind: 'convert'; quote: Q; older: boolean }
   /** Offer to convert. `places`: how many places in the version it is; `close`: only a close match. */
-  | { kind: 'offer'; quote: BillQuote; older: boolean; places: number; close: boolean }
+  | { kind: 'offer'; quote: Q; older: boolean; places: number; close: boolean }
 
 /** The fewest words a paste needs to be a bill quote at all, and to convert by itself. */
 export const MIN_OFFER_WORDS = 3
@@ -92,7 +92,7 @@ function docOf(html: string): PassageDoc {
 }
 
 /** What a paste becomes, against the versions of the bill the panel has loaded. */
-export function judgePaste(pasted: string, source: BillQuoteSource | null | undefined): PasteVerdict {
+export function judgePaste(pasted: string, source: BillQuoteSource | null | undefined): PasteVerdict<HtmlBillQuote> {
   const words = wordCount(pasted)
   if (!source || words < MIN_OFFER_WORDS) return { kind: 'none' }
   const loaded = source.versions.map((v, version) => ({ ...v, version })).filter((v): v is BillQuoteVersion & { html: string; version: number } => typeof v.html === 'string')
@@ -111,7 +111,7 @@ export function judgePaste(pasted: string, source: BillQuoteSource | null | unde
   const v = source.versions[d.version]
   const passage = passageFromOffsets(v.html!, d.place)?.matched
   const text = passage === undefined ? pasted.replace(/\s+/g, ' ').trim() : decodeEntities(passage)
-  const quote: BillQuote = { docId: v.docId, start: d.place.start, end: d.place.end, bill: safeBillLabel(source.billNumber), version: safeVersionLabel(v.label), text }
+  const quote: HtmlBillQuote = { docId: v.docId, start: d.place.start, end: d.place.end, bill: safeBillLabel(source.billNumber), version: safeVersionLabel(v.label), text }
   const older = d.version > 0
   return d.kind === 'convert' ? { kind: 'convert', quote, older } : { kind: 'offer', quote, older, places: d.places, close: d.close }
 }

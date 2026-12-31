@@ -281,5 +281,24 @@ describe('sanitizeCommentHtml', () => {
     it('is idempotent on a bill quote', () => {
       expect(sanitizeCommentHtml(sanitizeCommentHtml(quote))).toBe(quote)
     })
+
+    const pdfQuote = '<blockquote data-doc-id="9002" data-page="3" data-bill="HB 204" data-version="Introduced"><p>HB 204, Introduced, p. 3</p><p>Each county shall have a drop box.</p></blockquote>'
+
+    it('keeps a PDF bill quote\'s page, and is idempotent on it (#1348)', () => {
+      expect(sanitizeCommentHtml(pdfQuote)).toBe(pdfQuote)
+      expect(sanitizeCommentHtml(sanitizeCommentHtml(pdfQuote))).toBe(pdfQuote)
+    })
+
+    it('drops a PDF bill quote\'s attributes when the page is not a positive integer, or comes with offsets', () => {
+      for (const page of ['0', '-2', '1.5', 'x', 'javascript:alert(1)', '&lt;b&gt;1&lt;/b&gt;', '3&quot;&gt;&lt;script&gt;']) {
+        const out = sanitizeCommentHtml(`<blockquote data-doc-id="9002" data-page="${page}" data-bill="HB 204"><p>q</p></blockquote>`)
+        expect(out).toBe('<blockquote><p>q</p></blockquote>')
+      }
+      expect(sanitizeCommentHtml('<blockquote data-doc-id="9002" data-page="3" data-start="1" data-end="9" data-bill="HB 204"><p>q</p></blockquote>')).toBe('<blockquote><p>q</p></blockquote>')
+    })
+
+    it('drops data-page on any tag but a blockquote', () => {
+      expect(sanitizeCommentHtml('<p data-page="3">x</p>')).toBe('<p>x</p>')
+    })
   })
 })
