@@ -8,7 +8,22 @@ export interface ReplyQuote {
   paragraphs: string[]
 }
 
-const BLOCKS = 'p, li'
+/**
+ * The blocks that hold text, each counted once. The editor writes a list item as <li><p>…</p></li>, so an
+ * <li> counts only when it has no <p> of its own, and then with its own text, not its nested list's.
+ */
+function leafBlocks(root: ParentNode): string[] {
+  return Array.from(root.querySelectorAll('p, li'))
+    .filter(el => el.tagName === 'P' || !el.querySelector(':scope > p'))
+    .map(el => ownText(el))
+    .filter(Boolean)
+}
+
+function ownText(el: Element): string {
+  const copy = el.cloneNode(true) as Element
+  copy.querySelectorAll('ul, ol').forEach(l => l.remove())
+  return (copy.textContent ?? '').trim()
+}
 
 /**
  * A comment's text as plain paragraphs. A quote the comment holds is left out, so
@@ -19,9 +34,8 @@ export function commentQuoteParagraphs(content: string): string[] {
   if (!/<[a-z][\s\S]*>/i.test(content)) return splitLines(content)
   const doc = new DOMParser().parseFromString(content, 'text/html')
   doc.querySelectorAll('blockquote').forEach(q => q.remove())
-  const blocks = Array.from(doc.body.querySelectorAll(BLOCKS))
-  if (blocks.length === 0) return splitLines(doc.body.textContent ?? '')
-  return blocks.map(b => (b.textContent ?? '').trim()).filter(Boolean)
+  const blocks = leafBlocks(doc.body)
+  return blocks.length > 0 ? blocks : splitLines(doc.body.textContent ?? '')
 }
 
 function splitLines(text: string): string[] {
@@ -49,15 +63,16 @@ export function replyQuoteFor({ comment, body, selection }: {
 function selectedParagraphs(body: Element, selection: Selection): string[] {
   if (selection.rangeCount === 0 || selection.isCollapsed) return []
   const range = selection.getRangeAt(0)
+  // A quote the comment itself holds is not quoted again.
+  const common = range.commonAncestorContainer
+  const within = common.nodeType === Node.ELEMENT_NODE ? (common as Element) : common.parentElement
+  if (within?.closest('blockquote') && body.contains(within.closest('blockquote'))) return []
   if (!body.contains(range.startContainer) || !body.contains(range.endContainer)) return []
   // Range.toString joins blocks without a separator in some engines, so read the fragment's blocks.
   const holder = document.createElement('div')
   holder.appendChild(range.cloneContents())
   holder.querySelectorAll('blockquote').forEach(q => q.remove())
-  const blocks = Array.from(holder.querySelectorAll(BLOCKS))
   // A selection inside one paragraph clones only text.
-  const paragraphs = blocks.length > 0
-    ? blocks.map(b => (b.textContent ?? '').trim())
-    : splitLines(holder.textContent ?? '')
-  return paragraphs.filter(Boolean)
+  const blocks = leafBlocks(holder)
+  return blocks.length > 0 ? blocks : splitLines(holder.textContent ?? '')
 }

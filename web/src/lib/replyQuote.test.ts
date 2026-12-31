@@ -15,6 +15,20 @@ describe('commentQuoteParagraphs', () => {
       .toEqual(['Needs:', 'notice', 'a hearing'])
   })
 
+  it('counts each item of the editor\'s own list shape once: <li><p>', () => {
+    expect(commentQuoteParagraphs('<p>Needs:</p><ul><li><p>notice</p></li><li><p>a hearing</p></li></ul>'))
+      .toEqual(['Needs:', 'notice', 'a hearing'])
+  })
+
+  it('counts a nested list once, each item with only its own text', () => {
+    expect(commentQuoteParagraphs('<p>Needs:</p><ul><li><p>notice</p></li><li><p>a hearing</p><ul><li><p>nested</p></li></ul></li></ul>'))
+      .toEqual(['Needs:', 'notice', 'a hearing', 'nested'])
+  })
+
+  it('takes the own text of a bare <li> that has a nested list', () => {
+    expect(commentQuoteParagraphs('<ul><li>outer<ul><li>inner</li></ul></li></ul>')).toEqual(['outer', 'inner'])
+  })
+
   it('drops a quote the comment itself contains, so quotes never nest', () => {
     const html = `<blockquote data-comment-id="c0"><p>${mention('u9', 'Sofia Marino')}</p><p>Older point.</p></blockquote><p>My answer.</p>`
     expect(commentQuoteParagraphs(html)).toEqual(['My answer.'])
@@ -65,6 +79,49 @@ describe('replyQuoteFor', () => {
     window.getSelection()!.setBaseAndExtent(p1.firstChild!, 6, p2.firstChild!, 5)
     expect(replyQuoteFor({ comment: commentA, body: bodyA, selection: window.getSelection() }).paragraphs)
       .toEqual(['one.', 'Alpha'])
+  })
+
+  describe('with a list in the comment', () => {
+    const list = { ...commentA, content: '<p>Needs:</p><ul><li><p>notice</p></li><li><p>a hearing</p><ul><li><p>nested</p></li></ul></li></ul>' }
+    const whole = ['Needs:', 'notice', 'a hearing', 'nested']
+
+    beforeEach(() => {
+      document.body.innerHTML = '<div id="a"><p>Needs:</p><ul><li><p>notice</p></li><li><p>a hearing</p><ul><li><p>nested</p></li></ul></li></ul></div>'
+      bodyA = document.getElementById('a')!
+    })
+
+    it('quotes the whole comment once per item', () => {
+      expect(replyQuoteFor({ comment: list, body: bodyA, selection: window.getSelection() }).paragraphs).toEqual(whole)
+    })
+
+    it('quotes a selection across a flat list once per item', () => {
+      const ps = bodyA.querySelectorAll('p')
+      window.getSelection()!.setBaseAndExtent(ps[0].firstChild!, 0, ps[2].firstChild!, 3)
+      expect(replyQuoteFor({ comment: list, body: bodyA, selection: window.getSelection() }).paragraphs)
+        .toEqual(['Needs:', 'notice', 'a h'])
+    })
+
+    it('quotes a selection across a nested list once per item, with no item\'s text repeated', () => {
+      const ps = bodyA.querySelectorAll('p')
+      window.getSelection()!.setBaseAndExtent(ps[1].firstChild!, 0, ps[3].firstChild!, 6)
+      expect(replyQuoteFor({ comment: list, body: bodyA, selection: window.getSelection() }).paragraphs)
+        .toEqual(['notice', 'a hearing', 'nested'])
+    })
+
+    it('quotes a selection over the whole list element once per item', () => {
+      window.getSelection()!.selectAllChildren(bodyA.querySelector('ul')!)
+      expect(replyQuoteFor({ comment: list, body: bodyA, selection: window.getSelection() }).paragraphs)
+        .toEqual(['notice', 'a hearing', 'nested'])
+    })
+  })
+
+  it('quotes the whole comment when the selection is entirely inside a quote the comment contains', () => {
+    document.body.innerHTML = '<div id="a"><blockquote data-comment-id="c0"><p>Older point.</p></blockquote><p>My answer.</p></div>'
+    bodyA = document.getElementById('a')!
+    const inside = bodyA.querySelector('blockquote p')!.firstChild!
+    window.getSelection()!.setBaseAndExtent(inside, 0, inside, 5)
+    const c = { ...commentA, content: '<blockquote data-comment-id="c0"><p>Older point.</p></blockquote><p>My answer.</p>' }
+    expect(replyQuoteFor({ comment: c, body: bodyA, selection: window.getSelection() }).paragraphs).toEqual(['My answer.'])
   })
 
   it('quotes the whole comment when the selection is in a different comment', () => {
