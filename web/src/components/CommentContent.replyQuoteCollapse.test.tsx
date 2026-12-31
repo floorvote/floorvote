@@ -29,6 +29,7 @@ function renderComment(content: string, extra: { knownCommentIds?: ReadonlySet<s
   )
 }
 const quoteIn = (c: HTMLElement) => c.querySelector('blockquote') as HTMLElement
+const goIn = (c: HTMLElement) => c.querySelector('button.reply-quote-go') as HTMLElement
 const where = () => screen.getByTestId('where').textContent
 
 /** Make every element measure as holding more than its box shows (or not). */
@@ -91,11 +92,12 @@ describe('hover and focus', () => {
     const q = quoteIn(container)
     fireEvent.mouseOver(q)
     expect(q.getAttribute('data-expanded')).toBe('true')
-    expect(q.getAttribute('aria-expanded')).toBe('true')
+    expect(goIn(container).getAttribute('aria-expanded')).toBe('true')
+    expect(q.hasAttribute('aria-expanded')).toBe(false)
     expect(q.style.maxHeight).toBe('60px')
     fireEvent.mouseOut(q, { relatedTarget: document.body })
     expect(q.getAttribute('data-expanded')).toBe('false')
-    expect(q.getAttribute('aria-expanded')).toBe('false')
+    expect(goIn(container).getAttribute('aria-expanded')).toBe('false')
     expect(q.style.maxHeight).toBe('')
   })
 
@@ -257,6 +259,7 @@ describe('a quote that fits on one line', () => {
     fireEvent.focus(q)
     expect(q.getAttribute('data-expanded')).toBe('false')
     expect(q.hasAttribute('aria-expanded')).toBe(false)
+    expect(goIn(container).hasAttribute('aria-expanded')).toBe(false)
     expect(q.style.maxHeight).toBe('')
   })
 
@@ -317,7 +320,8 @@ describe('accessible name and state', () => {
     const go = screen.getByRole('button', { name: 'Go to comment by Aaron Greer' })
     expect(q.contains(go)).toBe(true)
     expect(go.textContent).toBe('Go to comment')
-    expect(q.getAttribute('aria-expanded')).toBe('false')
+    expect(goIn(container).getAttribute('aria-expanded')).toBe('false')
+    expect(q.hasAttribute('aria-expanded')).toBe(false)
   })
 
   it('falls back to generic names with no mention pill', () => {
@@ -380,7 +384,28 @@ describe('re-rendering with a new set of loaded comments', () => {
   })
 })
 
+describe('the go-to control', () => {
+  it('is not selectable, so a copy across the quote leaves its label out', () => {
+    const { container } = renderComment(LONG)
+    expect(container.querySelector('style')!.textContent).toMatch(/\.reply-quote-go\s*{[^}]*user-select:\s*none/)
+  })
+})
+
 describe('resizing an open quote', () => {
+  it('shrinks when the window widens: the old height is cleared before it is read', () => {
+    const { container } = renderComment(LONG)
+    const q = quoteIn(container)
+    fireEvent.mouseOver(q)
+    expect(q.style.maxHeight).toBe('60px')
+    // A box held at its old max-height cannot report less than it: scrollHeight is the larger of the two.
+    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
+      configurable: true,
+      get(this: HTMLElement) { return this.style.maxHeight ? Math.max(40, parseInt(this.style.maxHeight)) : 40 },
+    })
+    window.dispatchEvent(new Event('resize'))
+    expect(q.style.maxHeight).toBe('40px')
+  })
+
   it('recomputes its height so it does not go stale', () => {
     const { container } = renderComment(LONG)
     const q = quoteIn(container)

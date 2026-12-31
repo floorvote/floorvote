@@ -85,13 +85,23 @@ export function prepareReplyQuote(quote: HTMLElement, opts: { deleted: boolean }
  */
 export function measureReplyQuote(quote: HTMLElement): void {
   if (isOpen(quote)) {
+    // Clear the old height first: a box held at it cannot report less, so it could never shrink.
+    quote.style.maxHeight = ''
     quote.style.maxHeight = `${quote.scrollHeight}px`
     return
   }
   const overflowing = quoteOverflows(quote)
   quote.setAttribute('data-overflow', String(overflowing))
-  if (overflowing) quote.setAttribute('aria-expanded', 'false')
-  else quote.removeAttribute('aria-expanded')
+  setExpandedState(quote, overflowing ? false : null)
+}
+
+/** aria-expanded lives on the go-to control, not the group (ARIA 1.2 does not support it there). Null removes it. */
+function setExpandedState(quote: HTMLElement, open: boolean | null): void {
+  quote.removeAttribute('aria-expanded')
+  const go = quote.querySelector<HTMLElement>(':scope > .reply-quote-go')
+  if (!go) return
+  if (open === null) go.removeAttribute('aria-expanded')
+  else go.setAttribute('aria-expanded', String(open))
 }
 
 /** Set or clear one of the things holding the quote open, then open or close it to match. */
@@ -104,6 +114,6 @@ export function holdReplyQuote(quote: HTMLElement, holder: Holder, on: boolean):
   // Under reduced motion the height changes at once, in this style and in the stylesheet's media query.
   quote.style.transition = prefersReducedMotion() ? 'none' : EASE
   quote.setAttribute('data-expanded', String(open))
-  quote.setAttribute('aria-expanded', String(open))
+  setExpandedState(quote, open)
   quote.style.maxHeight = open ? `${quote.scrollHeight}px` : ''
 }

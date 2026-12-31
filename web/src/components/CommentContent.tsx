@@ -307,6 +307,7 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
           font-size: ${fontSize.sm}px;
           color: ${color.linkBlue};
           cursor: pointer;
+          user-select: none;
         }
         .reply-quote .reply-quote-go:hover { text-decoration: underline; }
         .reply-quote .reply-quote-go:focus-visible { outline: 2px solid ${color.focusRing}; outline-offset: 1px; }
