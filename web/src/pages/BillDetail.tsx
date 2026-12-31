@@ -57,6 +57,8 @@ import { replyQuoteFor } from '../lib/replyQuote'
 import { CommentAttachments } from '../components/CommentAttachments'
 import type { AttachmentLimits, AttachmentSummary } from '../lib/attachments'
 import { CommentContent } from '../components/CommentContent'
+import { ReplyBacklinks } from '../components/ReplyBacklinks'
+import { replyBacklinks } from '../lib/replyBacklinks'
 import { CustomFieldsSection, type CustomFieldDef } from '../components/CustomFieldsSection'
 import { useDemo } from '../context/DemoContext'
 import { useNotifications } from '../context/NotificationsContext'
@@ -786,6 +788,9 @@ export function BillDetail() {
     patchConfig?.({ discussion: data.discussion })
   }, [patchConfig])
   const shownComments = useMemo(() => (discussionOn ? comments : []), [discussionOn, comments])
+  // Who replied to each comment, and which comments are loaded (so a quote of a deleted one says so) (#1345).
+  const backlinks = useMemo(() => replyBacklinks(shownComments), [shownComments])
+  const loadedCommentIds = useMemo(() => new Set(shownComments.map(c => c.id)), [shownComments])
   const thread = useMemo(() => placeThreadLines(shownComments, bill?.groupingEvents ?? [], bill?.fieldEvents ?? []), [shownComments, bill?.groupingEvents, bill?.fieldEvents])
   const hasActivity = thread.before.size > 0 || thread.after.length > 0
   const [openPickerFor, setOpenPickerFor] = useState<string | null>(null)
@@ -3509,9 +3514,10 @@ export function BillDetail() {
                         />
                       </div>
                     )
-                    : comment.content.trim() && <div data-comment-body style={{ margin: '0 0 8px' }}><CommentContent content={comment.content} users={usersData} roles={rolesData} fontSize={COMMENT_STYLE.bodySize} /></div>
+                    : comment.content.trim() && <div data-comment-body style={{ margin: '0 0 8px' }}><CommentContent content={comment.content} users={usersData} roles={rolesData} fontSize={COMMENT_STYLE.bodySize} knownCommentIds={loadedCommentIds} /></div>
                   }
                   <CommentAttachments attachments={comment.attachments} />
+                  <ReplyBacklinks replies={backlinks.get(comment.id) ?? []} onJump={(id) => navigate({ pathname: location.pathname, search: location.search, hash: `#comment-${id}` })} />
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', position: 'relative' }}>
                     {comment.reactions.map((r) => (
                       <span key={r.emoji} style={{ position: 'relative', display: 'inline-block' }}

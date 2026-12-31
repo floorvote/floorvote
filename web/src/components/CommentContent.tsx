@@ -7,6 +7,7 @@ import { unwrapDeadClaimLinks } from '../lib/claimLinks'
 import { TOOLTIP_STYLE, ROLE_CHIP, tooltipPositionBelow, displayName, sortRoles } from '../lib/chipStyles'
 import { color, fontSize, fontWeight } from '../styles/tokens'
 import { MENTION_STYLE } from '../../../shared/mentionStyle'
+import { REPLY_QUOTE, canHover, holdReplyQuote, isCollapsible, isDeleted, isOpen, measureReplyQuote, prepareReplyQuote } from '../lib/replyQuoteCollapse'
 
 const ALLOWED_TAGS = ['p', 'strong', 'em', 'a', 'blockquote', 'ul', 'ol', 'li', 'span', 'br', 's']
 const ALLOWED_ATTR = ['href', 'target', 'rel', 'data-type', 'data-id', 'data-label', 'data-comment-id']
@@ -69,9 +70,15 @@ interface Props {
   users?: UserData[]
   roles?: RoleData[]
   fontSize?: number
+  /**
+   * The ids of the comments loaded for this bill. A reply quote whose original is
+   * not among them says "original deleted" (#1345). Left out where the list is not
+   * known (a preview, a notification), no quote is judged deleted.
+   */
+  knownCommentIds?: ReadonlySet<string>
 }
 
-export function CommentContent({ content, users = [], roles = [], fontSize: fontSizeValue = fontSize.base }: Props) {
+export function CommentContent({ content, users = [], roles = [], fontSize: fontSizeValue = fontSize.base, knownCommentIds }: Props) {
   const [tooltip, setTooltip] = useState<MentionTooltipData | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const navigate = useOptionalNavigate()
@@ -91,14 +98,26 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
     })
   }, [content, roles])
 
-  // A posted reply quote links to the comment it quotes (#1344): reachable from the keyboard too.
+  // A posted reply quote collapses to a preview and links to the comment it quotes (#1344, #1345):
+  // reachable from the keyboard, named for its author, and measured again when the window resizes.
   useEffect(() => {
-    containerRef.current?.querySelectorAll<HTMLElement>('blockquote[data-comment-id]').forEach(q => {
-      q.tabIndex = 0
-      q.setAttribute('role', 'link')
-      q.title = 'Go to the quoted comment'
-    })
-  }, [content])
+    const root = containerRef.current
+    if (!root) return
+    const quotes = Array.from(root.querySelectorAll<HTMLElement>(REPLY_QUOTE))
+    quotes.forEach(q => prepareReplyQuote(q, { deleted: !!knownCommentIds && !knownCommentIds.has(q.getAttribute('data-comment-id') ?? '') }))
+    if (quotes.length === 0) return
+    const remeasure = () => quotes.forEach(measureReplyQuote)
+    // On a touch screen a tap elsewhere closes a quote the first tap opened.
+    const closeTapped = (e: MouseEvent) => {
+      quotes.forEach(q => { if (q.hasAttribute('data-tapped') && !q.contains(e.target as Node)) holdReplyQuote(q, 'tapped', false) })
+    }
+    window.addEventListener('resize', remeasure)
+    document.addEventListener('click', closeTapped)
+    return () => {
+      window.removeEventListener('resize', remeasure)
+      document.removeEventListener('click', closeTapped)
+    }
+  }, [content, knownCommentIds])
 
   // Dismiss the mention tooltip on scroll/resize, and whenever the pointer
   // leaves the mention in ANY direction. The tooltip is position:fixed at the
@@ -148,6 +167,8 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
   // stranded. Here every move re-reads the mention under the pointer; moving off
   // a mention (onto surrounding text, or out of the container) clears it.
   function handleMouseOver(e: React.MouseEvent) {
+    const quote = (e.target as Element).closest?.<HTMLElement>(REPLY_QUOTE)
+    if (quote && canHover() && !(e.relatedTarget instanceof Node && quote.contains(e.relatedTarget))) holdReplyQuote(quote, 'hover', true)
     const mention = (e.target as HTMLElement).closest<HTMLElement>('[data-type="mention"]')
     if (mention === hoveredMentionRef.current) return
     hoveredMentionRef.current = mention
@@ -174,22 +195,45 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
     }
   }
 
+  function handleMouseOut(e: React.MouseEvent) {
+    const quote = (e.target as Element).closest?.<HTMLElement>(REPLY_QUOTE)
+    if (quote && !(e.relatedTarget instanceof Node && quote.contains(e.relatedTarget))) holdReplyQuote(quote, 'hover', false)
+  }
+
+  // Keyboard focus opens a quote like hover does. Where there is no hover the focus a tap brings does not: the tap opens it.
+  function handleFocus(e: React.FocusEvent) {
+    const quote = (e.target as Element).closest?.<HTMLElement>(REPLY_QUOTE)
+    if (quote && canHover()) holdReplyQuote(quote, 'focus', true)
+  }
+
+  function handleBlur(e: React.FocusEvent) {
+    const quote = (e.target as Element).closest?.<HTMLElement>(REPLY_QUOTE)
+    if (!quote || (e.relatedTarget instanceof Node && quote.contains(e.relatedTarget))) return
+    holdReplyQuote(quote, 'focus', false)
+    holdReplyQuote(quote, 'tapped', false)
+  }
+
   // A plain click on a reply quote goes to the comment it quotes (#1344), as a #comment-… link does:
   // the page scrolls to it and flashes it. A link inside the quote and a click that selects text keep their own behavior.
+  // With no hover (#1345) the first activation opens a collapsed quote and the second goes. A quote of a deleted comment goes nowhere.
   function goToQuotedComment(target: Element, e: { preventDefault(): void }) {
-    const quote = target.closest?.('blockquote[data-comment-id]')
+    const quote = target.closest?.<HTMLElement>(REPLY_QUOTE)
     const id = quote?.getAttribute('data-comment-id')
-    if (!navigate || !quote || !id || target.closest('a[href]')) return false
+    if (!navigate || !quote || !id || isDeleted(quote) || target.closest('a[href]')) return false
     const selected = window.getSelection()
     if (selected && !selected.isCollapsed && quote.contains(selected.anchorNode)) return false
     e.preventDefault()
+    if (!canHover() && isCollapsible(quote) && !isOpen(quote)) {
+      holdReplyQuote(quote, 'tapped', true)
+      return true
+    }
     navigate({ pathname: window.location.pathname, search: window.location.search, hash: `#comment-${id}` })
     return true
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
     if (e.key !== 'Enter' || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-    if ((e.target as Element).closest?.('blockquote[data-comment-id]') !== e.target) return
+    if ((e.target as Element).closest?.(REPLY_QUOTE) !== e.target) return
     goToQuotedComment(e.target as Element, e)
   }
 
@@ -217,6 +261,9 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
     <div
       ref={containerRef}
       onMouseOver={handleMouseOver}
+      onMouseOut={handleMouseOut}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
       onMouseLeave={handleMouseLeave}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
@@ -231,6 +278,32 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
           border-left: 3px solid ${color.borderStrong};
           color: ${color.textMuted};
         }
+        /* A reply quote (#1345): a gray preview box, one header line (the author's pill) and one line of text,
+           faded where it is cut off; it opens to its full text. Honey stays with citations and bill quotes. */
+        .comment-html .reply-quote {
+          position: relative;
+          overflow: hidden;
+          padding: 6px 10px;
+          border-radius: 6px;
+          background: ${color.surfaceMuted};
+          cursor: pointer;
+        }
+        .reply-quote[data-expanded="false"] { max-height: calc(1.5em + 12px); }
+        .reply-quote[data-has-header][data-expanded="false"] { max-height: calc(3em + 4px + 12px); }
+        .reply-quote[data-overflow="true"][data-expanded="false"]::after {
+          content: '';
+          position: absolute;
+          right: 0;
+          bottom: 6px;
+          width: 56px;
+          height: 1.5em;
+          pointer-events: none;
+          background: linear-gradient(to right, transparent, ${color.surfaceMuted});
+        }
+        .reply-quote[data-deleted="true"] { cursor: default; }
+        .reply-quote .reply-quote-note { font-style: italic; margin-left: 4px; }
+        .reply-quote:focus-visible { outline: 2px solid ${color.focusRing}; outline-offset: 1px; }
+        @media (prefers-reduced-motion: reduce) { .reply-quote { transition: none !important; } }
         .comment-html ul, .comment-html ol { margin: 4px 0 4px 18px; padding: 0; }
         .comment-html li { margin: 2px 0; }
         .comment-html a { color: ${color.linkBlue}; text-decoration: none; }
