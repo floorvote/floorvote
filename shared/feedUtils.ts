@@ -203,26 +203,31 @@ export const COMMENT_PREVIEW_MAX = 120
 //
 // Each kind of quote is one entry in QUOTE_KINDS: how to find it, and what it
 // says about the comment. A second kind (a bill quote, #1347) joins by adding an
-// entry and a phrase in quoteContext, not by changing the stripping below.
+// entry and a phrase in commentReplyContext, not by changing the stripping below.
 
 type ParsedQuote = { kind: 'reply'; name: string | null; text: string; attrs: string; pill: string | null }
 
 type QuoteKind = {
   kind: ParsedQuote['kind']
+  /** The quote's element, so the scanner can find where it closes. */
+  tag: string
   /** Opening tag of the quote's element. */
   open: RegExp
   /** Reads a quote from its opening tag and inner HTML. */
   parse: (openTag: string, inner: string) => ParsedQuote
 }
 
-const MENTION_PILL = /<span\b(?=[^>]*data-type="mention")(?=[^>]*data-id="user:)[^>]*>[\s\S]*?<\/span>/
+// The header pill: a user mention that is the first content of the quote's first paragraph.
+// A mention inside the quoted words is not the author, and is left where it is.
+const HEADER_PILL = /^\s*<p>\s*(<span\b(?=[^>]*data-type="mention")(?=[^>]*data-id="user:)[^>]*>[\s\S]*?<\/span>)/
 
 const QUOTE_KINDS: QuoteKind[] = [
   {
     kind: 'reply',
+    tag: 'blockquote',
     open: /<blockquote\b[^>]*\sdata-comment-id="[^"]*"[^>]*>/gi,
     parse(openTag, inner) {
-      const pill = inner.match(MENTION_PILL)?.[0] ?? null
+      const pill = inner.match(HEADER_PILL)?.[1] ?? null
       const label = pill?.match(/data-label="([^"]*)"/)?.[1]
       const name = label ? decodeEntities(label).trim() || null : null
       const attrs = openTag.match(/data-comment-id="[^"]*"/)![0]
@@ -233,10 +238,10 @@ const QUOTE_KINDS: QuoteKind[] = [
 
 type QuoteSpan = { start: number; end: number; quote: ParsedQuote }
 
-// The end of the element opened at `from`, counting nested blockquotes. An
+// The end of the `tag` element opened at `from`, counting nested ones. An
 // unterminated quote runs to the end of the input.
-function blockquoteEnd(html: string, from: number): { innerStart: number; innerEnd: number; end: number } {
-  const tags = /<(\/?)blockquote\b[^>]*>/gi
+function elementEnd(html: string, from: number, tag: string): { innerStart: number; innerEnd: number; end: number } {
+  const tags = new RegExp(`<(/?)${tag}\\b[^>]*>`, 'gi')
   tags.lastIndex = from
   const first = tags.exec(html)!
   const innerStart = first.index + first[0].length
@@ -254,12 +259,18 @@ function findQuotes(html: string): QuoteSpan[] {
     const open = new RegExp(kind.open.source, kind.open.flags)
     let m: RegExpExecArray | null
     while ((m = open.exec(html))) {
-      const { innerStart, innerEnd, end } = blockquoteEnd(html, m.index)
+      const { innerStart, innerEnd, end } = elementEnd(html, m.index, kind.tag)
       spans.push({ start: m.index, end, quote: kind.parse(m[0], html.slice(innerStart, innerEnd)) })
       open.lastIndex = end
     }
   }
-  return spans.sort((a, b) => a.start - b.start)
+  // Top-level quotes only: one inside another is part of the outer quote's text
+  // and adds no context of its own.
+  const top: QuoteSpan[] = []
+  for (const span of spans.sort((a, b) => a.start - b.start)) {
+    if (span.start >= (top[top.length - 1]?.end ?? 0)) top.push(span)
+  }
+  return top
 }
 
 function withoutSpans(html: string, spans: QuoteSpan[]): string {
@@ -279,27 +290,23 @@ function listNames(names: string[]): string {
   return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`
 }
 
-/** What the quotes say about the comment, such as "Replying to A and B", or null when nothing is nameable. */
-function quoteContext(quotes: ParsedQuote[]): string | null {
-  const repliedTo = [...new Set(quotes.flatMap(q => (q.kind === 'reply' && q.name ? [q.name] : [])))]
-  return repliedTo.length > 0 ? `Replying to ${listNames(repliedTo)}` : null
+/** Whom the quotes answer, such as "A and B", or null when nothing is nameable. Never in the preview text itself. */
+export function commentReplyContext(html: string): string | null {
+  const names = [...new Set(findQuotes(html).flatMap(({ quote }) => (quote.kind === 'reply' && quote.name ? [quote.name] : [])))]
+  return names.length > 0 ? listNames(names) : null
 }
 
 /**
- * The text a comment is previewed by, before any cut to length. Quotes are left
- * out and the new text is led by whom it answers ("Replying to Sofia Marino: ...").
- * A comment that is only quotes reads as the quotes' text, so a preview is never
- * empty. The context counts toward the cut each caller makes, so a stored preview
- * never outgrows COMMENT_PREVIEW_MAX.
+ * The text a comment is previewed by, before any cut to length: the new text with
+ * quotes left out. A comment that is only quotes reads as the quotes' text, so a
+ * preview is never empty. Whom the comment answers is commentReplyContext, kept
+ * apart so it renders outside the commenter's own words.
  */
 export function commentPreviewText(html: string): string {
   const spans = findQuotes(html)
   if (spans.length === 0) return stripHtml(html)
   const rest = stripHtml(withoutSpans(html, spans))
-  if (rest) {
-    const context = quoteContext(spans.map(s => s.quote))
-    return context ? `${context}: ${rest}` : rest
-  }
+  if (rest) return rest
   const quoted = spans.map(s => s.quote.text).filter(Boolean).join(' ')
   return quoted || stripHtml(html)
 }

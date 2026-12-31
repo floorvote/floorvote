@@ -50,6 +50,18 @@ describe('comment previews and emails with reply quotes', () => {
     return (JSON.parse(event.metadata) as { preview: string }).preview
   }
 
+  async function replyingToOf(commentId: string) {
+    const events = await getDb(env.DB).select().from(feedEvents).where(eq(feedEvents.type, 'comment_added')).all()
+    const event = events.find(e => (JSON.parse(e.metadata) as { commentId: string }).commentId === commentId)!
+    return (JSON.parse(event.metadata) as { replyingTo?: string }).replyingTo
+  }
+
+  async function panelContext(who: string, commentId: string) {
+    const res = await request('/api/notifications', 'GET', who)
+    const body = await res.json() as { notifications: { commentId: string; commentReplyingTo: string | null }[] }
+    return body.notifications.find(n => n.commentId === commentId)?.commentReplyingTo
+  }
+
   async function panelPreview(who: string, commentId: string) {
     const res = await request('/api/notifications', 'GET', who)
     const body = await res.json() as { notifications: { commentId: string; commentPreview: string }[] }
@@ -75,60 +87,76 @@ describe('comment previews and emails with reply quotes', () => {
   })
 
   describe('stored feed preview', () => {
-    it('is the new text, led by whom it replies to', async () => {
+    it('is only the new text, with whom it replies to stored beside it', async () => {
       const id = await post(`${quote('Sofia Marino')}<p>Thirty days is safer.</p>`)
-      expect(await previewOf(id)).toBe('Replying to Sofia Marino: Thirty days is safer.')
+      expect(await previewOf(id)).toBe('Thirty days is safer.')
+      expect(await replyingToOf(id)).toBe('Sofia Marino')
     })
 
     it('names both authors of two quotes', async () => {
       const id = await post(`${quote('Sofia Marino')}${quote('Karen Waters', 'Other.', 'c-2')}<p>Both fair.</p>`)
-      expect(await previewOf(id)).toBe('Replying to Sofia Marino and Karen Waters: Both fair.')
+      expect(await previewOf(id)).toBe('Both fair.')
+      expect(await replyingToOf(id)).toBe('Sofia Marino and Karen Waters')
     })
 
     it('names three authors with an Oxford comma', async () => {
       const id = await post(`${quote('Sofia Marino')}${quote('Karen Waters', 'b', 'c-2')}${quote('Dana Cole', 'c', 'c-3')}<p>All fair.</p>`)
-      expect(await previewOf(id)).toBe('Replying to Sofia Marino, Karen Waters, and Dana Cole: All fair.')
+      expect(await previewOf(id)).toBe('All fair.')
+      expect(await replyingToOf(id)).toBe('Sofia Marino, Karen Waters, and Dana Cole')
     })
 
     it('names a twice-quoted author once', async () => {
       const id = await post(`${quote('Sofia Marino')}${quote('Sofia Marino', 'More.', 'c-2')}<p>Fair.</p>`)
-      expect(await previewOf(id)).toBe('Replying to Sofia Marino: Fair.')
+      expect(await previewOf(id)).toBe('Fair.')
+      expect(await replyingToOf(id)).toBe('Sofia Marino')
     })
 
-    it('is the quote text, without the author name, for a comment that is only a quote', async () => {
+    it('is the quote text, without the author name, for a comment that is only a quote (the author is the context)', async () => {
       const id = await post(quote('Sofia Marino', 'Ten days is plenty.'))
       expect(await previewOf(id)).toBe('Ten days is plenty.')
+      expect(await replyingToOf(id)).toBe('Sofia Marino')
     })
 
     it('skips a quote whose pill was deleted, with no "Replying to"', async () => {
       const id = await post(`<blockquote data-comment-id="${QUOTED}"><p>Ten days is plenty.</p></blockquote><p>Thirty days is safer.</p>`)
       expect(await previewOf(id)).toBe('Thirty days is safer.')
+      expect(await replyingToOf(id)).toBeUndefined()
+    })
+
+    it('does not take a mention inside the quoted words for the author', async () => {
+      const id = await post(`<blockquote data-comment-id="${QUOTED}"><p>I agree with ${pill('Karen Waters')} here.</p></blockquote><p>Mine.</p>`)
+      expect(await previewOf(id)).toBe('Mine.')
+      expect(await replyingToOf(id)).toBeUndefined()
     })
 
     it('keeps a typed blockquote in the preview', async () => {
       const id = await post('<blockquote><p>Section 4 is unclear.</p></blockquote><p>Agreed.</p>')
       expect(await previewOf(id)).toBe('Section 4 is unclear. Agreed.')
+      expect(await replyingToOf(id)).toBeUndefined()
     })
 
-    it('counts the context toward the 120-character limit, cutting with an ellipsis', async () => {
+    it('cuts the new text alone at 120 characters, the context not counting', async () => {
       const id = await post(`${quote('Sofia Marino')}<p>${words(40)}</p>`)
       const preview = await previewOf(id)
-      expect(preview.startsWith('Replying to Sofia Marino: word1 word2')).toBe(true)
+      expect(preview.startsWith('word1 word2')).toBe(true)
       expect(preview.endsWith('…')).toBe(true)
-      expect(preview.length).toBeLessThanOrEqual(121)
-      expect(preview.length).toBeGreaterThan(100)
+      expect(preview.length).toBe(121)
+      expect(await replyingToOf(id)).toBe('Sofia Marino')
     })
 
     it('leaves a short reply uncut', async () => {
       const id = await post(`${quote('Sofia Marino')}<p>${words(8)}</p>`)
-      expect(await previewOf(id)).toBe(`Replying to Sofia Marino: ${words(8)}`)
+      expect(await previewOf(id)).toBe(words(8))
     })
 
     it('rewrites the comment\'s own preview on edit, by the same rule', async () => {
       const id = await post('<p>Plain comment.</p>')
       const res = await request(`/api/comments/${id}`, 'PATCH', 'riley', { content: `${quote('Sofia Marino')}<p>Plain comment, edited.</p>` })
       expect(res.status).toBe(200)
-      expect(await previewOf(id)).toBe('Replying to Sofia Marino: Plain comment, edited.')
+      expect(await previewOf(id)).toBe('Plain comment, edited.')
+      expect(await replyingToOf(id)).toBe('Sofia Marino')
+      await request(`/api/comments/${id}`, 'PATCH', 'riley', { content: '<p>No quote now.</p>' })
+      expect(await replyingToOf(id)).toBeUndefined()
     })
 
     it('does not rewrite previews already stored', async () => {
@@ -145,24 +173,26 @@ describe('comment previews and emails with reply quotes', () => {
     it('puts a name with markup in the preview as plain text, not HTML', async () => {
       const html = `<blockquote data-comment-id="${QUOTED}"><p><span data-type="mention" data-id="user:${ids['Eli Park']}" data-label="&lt;img src=x onerror=alert(1)&gt;">@x</span></p><p>q</p></blockquote><p>Hi.</p>`
       const id = await post(html)
-      expect(await previewOf(id)).toBe('Replying to <img src=x onerror=alert(1)>: Hi.')
+      expect(await previewOf(id)).toBe('Hi.')
     })
   })
 
   describe('notifications preview', () => {
-    it('follows the same rules, cut at 150 characters with the context counted', async () => {
+    it('follows the same rules, the new text cut at 150 characters with the context separate', async () => {
       const content = `${quote('Sofia Marino')}<p>${words(60)}</p>`
       const commentId = await seedComment(billId, ids.riley, content)
       await seedCommentMention(commentId, ids.cara, { sourceType: 'user', sourceId: ids.cara })
       const preview = (await panelPreview('cara', commentId))!
-      expect(preview.startsWith('Replying to Sofia Marino: word1 word2')).toBe(true)
+      expect(preview.startsWith('word1 word2')).toBe(true)
       expect(preview.length).toBe(150)
+      expect(await panelContext('cara', commentId)).toBe('Sofia Marino')
     })
 
-    it('is the new text with context for a reply quote and new text', async () => {
+    it('is the new text, with whom it answers returned beside it, for a reply quote and new text', async () => {
       const commentId = await seedComment(billId, ids.riley, `${quote('Sofia Marino')}<p>Thirty days is safer.</p>`)
       await seedCommentMention(commentId, ids.cara, { sourceType: 'user', sourceId: ids.cara })
-      expect(await panelPreview('cara', commentId)).toBe('Replying to Sofia Marino: Thirty days is safer.')
+      expect(await panelPreview('cara', commentId)).toBe('Thirty days is safer.')
+      expect(await panelContext('cara', commentId)).toBe('Sofia Marino')
     })
 
     it('is the quote text for a comment that is only a quote', async () => {
@@ -223,6 +253,13 @@ describe('comment previews and emails with reply quotes', () => {
       expect(email.html).toContain(`${words(10)}…`)
       expect(email.html).toContain('Short one.')
       expect(email.html.match(/<blockquote/g)).toHaveLength(2)
+    })
+
+    it('keeps a mention inside the quoted words in place when the header pill was deleted', async () => {
+      await post('<p>First.</p>', 'cara')
+      await post(`<blockquote data-comment-id="${QUOTED}"><p>I agree with ${pill('Karen Waters')} here.</p></blockquote><p>New.</p>`)
+      const [email] = emailTo('cara@example.com')
+      expect(email.html).toContain('I agree with @Karen Waters here.')
     })
 
     it('leaves a typed blockquote in full', async () => {
