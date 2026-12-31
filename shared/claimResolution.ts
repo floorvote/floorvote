@@ -53,7 +53,7 @@ const FOLD: Record<string, string> = {
 /** A tag the text may carry. Retained redline markup is capped well below any real tag's length. */
 const TAG = /<[^>]{0,300}>/y
 
-type Norm = {
+export type Norm = {
   s: string
   /** `map[i]` is where normalized character `i` is in the original. */
   map: number[]
@@ -672,13 +672,34 @@ export type PassageMatch = { status: 'exact' | 'normalized' | 'fuzzy'; at: Span[
 export type FindPassageOptions = {
   /** Decodes a named entity the text left as written (`&sect;`), as the rendered page shows it. */
   decodeEntity?: (token: string) => string
+  /**
+   * What is left of a fuzzy budget shared across calls (one paste searching
+   * several versions), taken from as this call searches. Without it a call has
+   * `PASTE_WORK_BUDGET` to itself.
+   */
+  fuzzyBudget?: { left: number }
 }
 
 /**
  * The fuzzy search's budget for one paste, a tenth of an analysis's: a paste
  * waits on it, so a worst case is about half a second, never seconds.
  */
-const PASTE_WORK_BUDGET = 2_000_000
+export const PASTE_WORK_BUDGET = 2_000_000
+
+/**
+ * A document's text with its normalized form, made once by
+ * `preparePassageDoc` so pasting into the same bill again doesn't normalize
+ * the whole text again. Normalizing a long bill is most of what a paste
+ * costs.
+ */
+export type PassageDoc = { readonly text: string; readonly norm: Norm; readonly decodeEntity?: (token: string) => string }
+
+const passageNorm = (decodeEntity?: (token: string) => string) => ({ tags: true, fold: true, entity: decodeEntity })
+
+/** A document's text, prepared for `findPassage`, with the entity decoder its searches will use. */
+export function preparePassageDoc(text: string, decodeEntity?: (token: string) => string): PassageDoc {
+  return { text, norm: normalize(text, passageNorm(decodeEntity)), decodeEntity }
+}
 
 /** Every place `needle` starts in `hay`, without overlaps. */
 function allIndexes(hay: string, needle: string): number[] {
@@ -690,28 +711,37 @@ function allIndexes(hay: string, needle: string): number[] {
 /**
  * Where a passage someone copied from the bill (#1347) is in the document's
  * text (`billHtmlToText` of it, the text a passage hash's offsets are into), by
- * the rules claim sources resolve by: exact, then normalized (whitespace,
- * curly quotes and dashes, the retained redline markup, and with
- * `decodeEntity` the named entities the text leaves as written), each with
- * every place the passage is; then fuzzy, at the same 0.8 similarity, which
- * finds one place. An end of a long passage matching alone (`anchored`) is
- * not the passage, so it is no match. Null when it isn't there.
+ * the rules claim sources resolve by. Its places are counted on the normalized
+ * text (whitespace, curly quotes and dashes, the retained redline markup, and
+ * with `decodeEntity` the named entities the text leaves as written), so a
+ * second copy differing only in whitespace counts; a copy that is in the text
+ * exactly keeps its exact offsets, and makes the match `exact`. Failing both,
+ * fuzzy, at the same 0.8 similarity, which finds one place. An end of a long
+ * passage matching alone (`anchored`) is not the passage, so it is no match.
+ * Null when it isn't there. Takes the text, or a `PassageDoc` prepared once
+ * (whose own decoder it then uses).
  */
-export function findPassage(docText: string, quote: string, opts: FindPassageOptions = {}): PassageMatch | null {
+export function findPassage(doc: string | PassageDoc, quote: string, opts: FindPassageOptions = {}): PassageMatch | null {
   const q = quote.trim()
   if (q.length === 0) return null
-  const exact = allIndexes(docText, q)
-  if (exact.length > 0) return { status: 'exact', at: exact.map(start => ({ start, end: start + q.length })) }
+  const prepared = typeof doc === 'string' ? preparePassageDoc(doc, opts.decodeEntity) : doc
+  const { text, norm: nd } = prepared
+  const exact = allIndexes(text, q).map(start => ({ start, end: start + q.length }))
 
-  const norm = { tags: true, fold: true, entity: opts.decodeEntity }
-  const nq = trimEnd(normalize(q, norm))
-  if (nq.s.length === 0) return null
-  const nd = normalize(docText, norm)
-  const normalized = allIndexes(nd.s, nq.s)
-  if (normalized.length > 0) return { status: 'normalized', at: normalized.map(i => original(nd, i, i + nq.s.length)) }
+  const nq = trimEnd(normalize(q, passageNorm(prepared.decodeEntity)))
+  const normalized = nq.s.length === 0 ? [] : allIndexes(nd.s, nq.s).map(i => original(nd, i, i + nq.s.length))
+  if (exact.length > 0) {
+    // Each exact copy stands in for the normalized place it overlaps.
+    if (normalized.length < exact.length) return { status: 'exact', at: exact }
+    const at = normalized.map(span => exact.find(e => e.start < span.end && span.start < e.end) ?? span)
+    return { status: 'exact', at }
+  }
+  if (normalized.length > 0) return { status: 'normalized', at: normalized }
 
-  if (nq.s.length > MAX_FUZZY_QUOTE) return null
-  const budget: Budget = { left: PASTE_WORK_BUDGET, skipped: 0, docFactor: widthFactor(nd.s), exactAt: new Map() }
+  if (nq.s.length === 0 || nq.s.length > MAX_FUZZY_QUOTE) return null
+  const shared = opts.fuzzyBudget ?? { left: PASTE_WORK_BUDGET }
+  const budget: Budget = { left: shared.left, skipped: 0, docFactor: widthFactor(nd.s), exactAt: new Map() }
   const fuzzy = findFuzzy(nd.s, nq.s, budget)
+  shared.left = budget.left
   return fuzzy?.status === 'fuzzy' ? { status: 'fuzzy', at: [original(nd, fuzzy.at.start, fuzzy.at.end)] } : null
 }

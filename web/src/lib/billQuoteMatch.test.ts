@@ -2,6 +2,12 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { judgePaste, type BillQuoteSource } from './billQuoteMatch'
 import { billHtmlToText } from '../../../shared/billHtmlToText'
 import { passageFromOffsets } from './claimLinks'
+import { preparePassageDoc } from '../../../shared/claimResolution'
+
+vi.mock('../../../shared/claimResolution', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../../shared/claimResolution')>()
+  return { ...actual, preparePassageDoc: vi.fn(actual.preparePassageDoc) }
+})
 
 // Deciding what a paste into a comment becomes (#1347), by the spec's table:
 //
@@ -84,6 +90,29 @@ describe('judgePaste', () => {
     if (v.kind !== 'convert') return
     expect(billHtmlToText(CURRENT).slice(v.quote.start, v.quote.end)).toBe('The board may certify results under &sect; 12 of the election code within ten days.')
     expect(v.quote.docId).toBe('9003')
+    // The quote's text is what the page shows, not the entity as written.
+    expect(v.quote.text).toBe('The board may certify results under \u00a7 12 of the election code within ten days.')
+  })
+
+  it('decodes curly quotes, apostrophes, and dashes written as entities in the quote\'s text', () => {
+    const html = '<p>Section 7. The clerk&rsquo;s office shall publish the &ldquo;voter guide&rdquo; thirty days before the election&mdash;in print.</p>'
+    const pasted = 'The clerk\u2019s office shall publish the \u201cvoter guide\u201d thirty days before the election\u2014in print.'
+    const v = judgePaste(pasted, { billNumber: 'HB 204', versions: [{ docId: '9007', label: 'Enrolled', html }] })
+    expect(v.kind).toBe('convert')
+    if (v.kind !== 'convert') return
+    expect(v.quote.text).toBe(pasted)
+    expect(v.quote.text).not.toMatch(/&[a-z]+;/)
+  })
+
+  it('offers, and does not convert, a passage the bill has twice when only one copy matches exactly', () => {
+    const html = '<p>Section 8. Each precinct shall post a sample ballot at every entrance to the polling place.</p>'
+      + '<p>Section 9. Each precinct shall post a sample ballot at every&nbsp;&nbsp;entrance\nto the polling place.</p>'
+    const pasted = 'Each precinct shall post a sample ballot at every entrance to the polling place.'
+    const v = judgePaste(pasted, { billNumber: 'HB 204', versions: [{ docId: '9008', label: 'Amended', html }] })
+    expect(v).toMatchObject({ kind: 'offer', places: 2, close: false })
+    if (v.kind !== 'offer') return
+    // The exact copy's offsets.
+    expect(billHtmlToText(html).slice(v.quote.start, v.quote.end)).toBe(pasted)
   })
 
   it('offers, and does not convert, a close match', () => {
@@ -156,5 +185,17 @@ describe('judgePaste', () => {
     })
     expect(v.kind === 'convert' && v.quote.bill).toBe('HB 204 script')
     expect(v.kind === 'convert' && v.quote.version).toBe('Amended House b')
+  })
+
+  it('normalizes a document once: a second paste into the same bill reuses it', () => {
+    // A document no other test uses, so the cache starts without it.
+    const html = '<p>Section 11. The secretary shall keep the canvass records for twenty two months after the count.</p>'
+    const src = { billNumber: 'HB 204', versions: [{ docId: '9011', label: 'Introduced', html }] }
+    const prepare = vi.mocked(preparePassageDoc)
+    prepare.mockClear()
+    judgePaste('The secretary shall keep the canvass records for twenty two months after the count.', src)
+    judgePaste('a member\'s own words about something else entirely here', src)
+    judgePaste('keep the canvass records', src)
+    expect(prepare.mock.calls.filter(([text]) => text === billHtmlToText(html))).toHaveLength(1)
   })
 })

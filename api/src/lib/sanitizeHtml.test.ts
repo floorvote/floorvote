@@ -227,6 +227,14 @@ describe('sanitizeCommentHtml', () => {
   })
 
   describe('bill quotes (#1347)', () => {
+    it('keeps only the first of a repeated attribute', () => {
+      expect(sanitizeCommentHtml('<a href="https://a.example" href="https://b.example">x</a>')).toBe('<a href="https://a.example">x</a>')
+    })
+
+    it('judges a repeated quote attribute by its first copy, so a bad first copy keeps neither', () => {
+      expect(sanitizeCommentHtml('<blockquote data-comment-id="bad<" data-comment-id="ok"><p>q</p></blockquote>')).toBe('<blockquote><p>q</p></blockquote>')
+    })
+
     const quote = '<blockquote data-doc-id="9001" data-start="120" data-end="188" data-bill="HB 204" data-version="Introduced"><p>HB 204, Introduced</p><p>Each county shall have a drop box.</p></blockquote>'
 
     it('keeps a bill quote\'s attributes on a blockquote', () => {

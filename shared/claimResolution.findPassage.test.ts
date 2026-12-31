@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { findPassage } from './claimResolution'
+import { findPassage, preparePassageDoc } from './claimResolution'
 import { billHtmlToText } from './billHtmlToText'
 
 // Finding a passage a member pasted into a comment (#1347), with the matcher
@@ -84,5 +84,43 @@ describe('findPassage', () => {
     const text = billHtmlToText('<p>The polls shall close at <strike>seven</strike><u>eight</u> o\'clock in the evening.</p>')
     const m = findPassage(text, 'The polls shall close at seveneight o\'clock in the evening.')
     expect(m?.status).toBe('normalized')
+  })
+
+  it('counts every place on the normalized text, so a second copy differing only in whitespace counts, with the exact copy\'s offsets', () => {
+    const text = billHtmlToText('<p>Section 8. Each precinct shall post a sample ballot at every entrance.</p>'
+      + '<p>Section 9. Each precinct shall post a sample ballot at every\nentrance.</p>')
+    const quote = 'Each precinct shall post a sample ballot at every entrance.'
+    const m = findPassage(text, quote)
+    expect(m?.status).toBe('exact')
+    expect(m?.at).toHaveLength(2)
+    expect(text.slice(m!.at[0].start, m!.at[0].end)).toBe(quote)
+    expect(text.slice(m!.at[1].start, m!.at[1].end).replace(/\s+/g, ' ')).toBe(quote)
+  })
+
+  it('uses the exact copy\'s offsets when it is the second place', () => {
+    const text = billHtmlToText('<p>Section 8. Each precinct shall post a sample ballot at every\nentrance.</p>'
+      + '<p>Section 9. Each precinct shall post a sample ballot at every entrance.</p>')
+    const quote = 'Each precinct shall post a sample ballot at every entrance.'
+    const m = findPassage(text, quote)
+    expect(m?.status).toBe('exact')
+    expect(m?.at).toHaveLength(2)
+    expect(text.slice(m!.at[1].start, m!.at[1].end)).toBe(quote)
+    expect(m!.at[0].start).toBeLessThan(m!.at[1].start)
+  })
+
+  it('takes a prepared document as well as its text, with the same result', () => {
+    const doc = preparePassageDoc(TEXT)
+    for (const quote of ['Each county shall have at least one drop box for ballots.', 'A drop box must be emptied daily by two election workers.', 'not in it at all, these words'])
+      expect(findPassage(doc, quote)).toEqual(findPassage(TEXT, quote))
+  })
+
+  it('spends a fuzzy budget shared across calls, and finds no close match once it is spent', () => {
+    const quote = 'A drop box must be emptied daily by two election workers.'
+    const shared = { left: 2_000_000 }
+    expect(findPassage(TEXT, quote, { fuzzyBudget: shared })?.status).toBe('fuzzy')
+    expect(shared.left).toBeLessThan(2_000_000)
+    expect(findPassage(TEXT, quote, { fuzzyBudget: { left: 0 } })).toBeNull()
+    // Exact and normalized matches don't need the budget.
+    expect(findPassage(TEXT, 'Each county shall have at least one drop box for ballots.', { fuzzyBudget: { left: 0 } })?.status).toBe('exact')
   })
 })

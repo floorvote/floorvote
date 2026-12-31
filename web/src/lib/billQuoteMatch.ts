@@ -1,5 +1,5 @@
 import { billHtmlToText } from '../../../shared/billHtmlToText'
-import { findPassage, type PassageMatch } from '../../../shared/claimResolution'
+import { findPassage, preparePassageDoc, PASTE_WORK_BUDGET, type PassageDoc, type PassageMatch } from '../../../shared/claimResolution'
 import { passageFromOffsets } from './claimLinks'
 import { safeBillLabel, safeVersionLabel, type BillQuote } from './billQuote'
 
@@ -69,16 +69,26 @@ function decodeEntity(token: string): string {
   return ch
 }
 
-/** The last few documents' text, so pasting again into the same bill doesn't convert its HTML again. */
-const TEXT_CACHE = new Map<string, string>()
-function textOf(html: string): string {
-  let text = TEXT_CACHE.get(html)
-  if (text === undefined) {
-    text = billHtmlToText(html)
-    if (TEXT_CACHE.size >= 4) TEXT_CACHE.delete(TEXT_CACHE.keys().next().value!)
-    TEXT_CACHE.set(html, text)
+/** Named entities as the rendered page shows them, in a passage of the text, which leaves them as written. */
+function decodeEntities(text: string): string {
+  return text.replace(/&[A-Za-z][A-Za-z0-9]{0,31};/g, decodeEntity)
+}
+
+/**
+ * The last few documents, prepared for searching: their text and its
+ * normalized form, so pasting again into the same bill neither converts its
+ * HTML nor normalizes its text again. On a long bill the normalizing is most of
+ * what a paste costs.
+ */
+const DOC_CACHE = new Map<string, PassageDoc>()
+function docOf(html: string): PassageDoc {
+  let doc = DOC_CACHE.get(html)
+  if (doc === undefined) {
+    doc = preparePassageDoc(billHtmlToText(html), decodeEntity)
+    if (DOC_CACHE.size >= 4) DOC_CACHE.delete(DOC_CACHE.keys().next().value!)
+    DOC_CACHE.set(html, doc)
   }
-  return text
+  return doc
 }
 
 /** What a paste becomes, against the versions of the bill the panel has loaded. */
@@ -87,8 +97,11 @@ export function judgePaste(pasted: string, source: BillQuoteSource | null | unde
   if (!source || words < MIN_OFFER_WORDS) return { kind: 'none' }
   const loaded = source.versions.map((v, version) => ({ ...v, version })).filter((v): v is BillQuoteVersion & { html: string; version: number } => typeof v.html === 'string')
   const found: FoundIn<{ start: number; end: number }>[] = []
+  // One fuzzy budget for the whole paste, the current version first: a paste
+  // of someone's own words, in no version, waits on one budget, not one per version.
+  const fuzzyBudget = { left: PASTE_WORK_BUDGET }
   for (const v of loaded) {
-    const m = findPassage(textOf(v.html), pasted, { decodeEntity })
+    const m = findPassage(docOf(v.html), pasted, { fuzzyBudget })
     if (m) found.push({ version: v.version, status: m.status, places: m.at })
     // An exact or normalized match in a newer version is the one used: older versions needn't be searched.
     if (m && m.status !== 'fuzzy') break
@@ -96,7 +109,8 @@ export function judgePaste(pasted: string, source: BillQuoteSource | null | unde
   const d = decidePaste(words, found)
   if (d.kind === 'none') return d
   const v = source.versions[d.version]
-  const text = passageFromOffsets(v.html!, d.place)?.matched ?? pasted.replace(/\s+/g, ' ').trim()
+  const passage = passageFromOffsets(v.html!, d.place)?.matched
+  const text = passage === undefined ? pasted.replace(/\s+/g, ' ').trim() : decodeEntities(passage)
   const quote: BillQuote = { docId: v.docId, start: d.place.start, end: d.place.end, bill: safeBillLabel(source.billNumber), version: safeVersionLabel(v.label), text }
   const older = d.version > 0
   return d.kind === 'convert' ? { kind: 'convert', quote, older } : { kind: 'offer', quote, older, places: d.places, close: d.close }
