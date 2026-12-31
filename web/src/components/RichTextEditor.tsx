@@ -277,7 +277,10 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
       const last = doc.lastChild
       // An empty last paragraph (a fresh composer, or the gap left after a quote) is where the quote goes.
       const from = last && last.type.name === 'paragraph' && last.content.size === 0 ? doc.content.size - last.nodeSize : doc.content.size
-      editor.chain().insertContentAt({ from, to: doc.content.size }, replyQuoteContent(quote, enableMentions)).focus('end').scrollIntoView().run()
+      // No tiptap/ProseMirror cursor scroll (it measures the cursor's layout, which a test DOM lacks and which can throw
+      // after the frame that finishes focus()): scroll the composer itself into view.
+      editor.chain().insertContentAt({ from, to: doc.content.size }, replyQuoteContent(quote, enableMentions)).focus('end', { scrollIntoView: false }).run()
+      editor.view.dom.scrollIntoView?.({ block: 'nearest' })
     },
   }), [editor, enableMentions])
 

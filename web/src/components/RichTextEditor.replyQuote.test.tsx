@@ -27,7 +27,11 @@ async function mount(props: Partial<React.ComponentProps<typeof RichTextEditor>>
   )
   await waitFor(() => expect(container.querySelector('.ProseMirror')).not.toBeNull())
   const editor = (container.querySelector('.ProseMirror') as HTMLElement & { editor: Editor }).editor
-  const quoteIn = (q: ReplyQuote) => act(async () => { handle.current?.insertQuote(q) })
+  // tiptap's focus() finishes in the next animation frame (and scrolls the cursor into view then), so wait for it.
+  const quoteIn = (q: ReplyQuote) => act(async () => {
+    handle.current?.insertQuote(q)
+    await new Promise(r => requestAnimationFrame(r))
+  })
   return { editor, html, quoteIn }
 }
 
@@ -71,6 +75,14 @@ describe('RichTextEditor insertQuote', () => {
     const quotes = Array.from(doc(editor.getHTML()).querySelectorAll('blockquote'))
     expect(quotes.map(q => q.getAttribute('data-comment-id'))).toEqual(['c-aaron', 'c-sofia'])
     expect(quotes[0].textContent).toContain('Notice should be thirty days.')
+  })
+
+  it('adds a quote while the composer has focus and the cursor is in it, with no layout engine to measure', async () => {
+    const { editor, quoteIn } = await mount({ initialContent: '<p>Draft so far.</p>' })
+    await act(async () => { editor.commands.focus('start') })
+    window.getSelection()!.collapse(editor.view.dom.querySelector('p')!.firstChild!, 2)
+    await quoteIn(aaron)
+    expect(editor.getHTML()).toContain('data-comment-id="c-aaron"')
   })
 
   it('appends below text already written, without moving it', async () => {
@@ -128,6 +140,29 @@ describe('RichTextEditor insertQuote', () => {
     const html = editor.getHTML()
     expect(html).toContain('data-comment-id="c-aaron"')
     expect(html).not.toContain('data-type="mention"')
+  })
+})
+
+describe('RichTextEditor insertQuote and scrolling', () => {
+  it('scrolls the composer into view without asking ProseMirror to measure the cursor', async () => {
+    // jsdom has no layout: ProseMirror's cursor measuring (Range.getClientRects) throws there, and in a browser
+    // it is needless work for a scroll the element can do itself. Reaching it here would be an unhandled error.
+    const measured = vi.fn(() => { throw new TypeError('target.getClientRects is not a function') })
+    const proto = Range.prototype as unknown as { getClientRects?: unknown }
+    const before = proto.getClientRects
+    proto.getClientRects = measured
+    try {
+      const { editor, quoteIn } = await mount({ initialContent: '<p>Draft so far.</p>' })
+      const scrolled = vi.spyOn(editor.view.dom, 'scrollIntoView')
+      await act(async () => { editor.commands.focus('start') })
+      window.getSelection()!.collapse(editor.view.dom.querySelector('p')!.firstChild!, 2)
+      await quoteIn(aaron)
+      await act(async () => { await new Promise(r => setTimeout(r, 50)) })
+      expect(measured).not.toHaveBeenCalled()
+      expect(scrolled).toHaveBeenCalled()
+    } finally {
+      if (before) proto.getClientRects = before; else delete proto.getClientRects
+    }
   })
 })
 
