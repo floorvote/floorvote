@@ -189,4 +189,40 @@ describe('sanitizeCommentHtml', () => {
       expect(sanitizeCommentHtml(once)).toBe(once)
     })
   })
+  describe('reply quotes (data-comment-id on a blockquote)', () => {
+    const id = '0b6f2f0e-6c1d-4c53-9a53-0d3f4f6f9a11'
+
+    it('keeps data-comment-id on a blockquote', () => {
+      const out = sanitizeCommentHtml(`<blockquote data-comment-id="${id}"><p>quoted</p></blockquote>`)
+      expect(out).toBe(`<blockquote data-comment-id="${id}"><p>quoted</p></blockquote>`)
+    })
+
+    it('still strips every other attribute on the blockquote', () => {
+      const out = sanitizeCommentHtml(
+        `<blockquote data-comment-id="${id}" onclick="alert(1)" style="position:fixed" class="x" data-foo="bar" id="y"><p>q</p></blockquote>`,
+      )
+      expect(out).toBe(`<blockquote data-comment-id="${id}"><p>q</p></blockquote>`)
+    })
+
+    it('drops a data-comment-id value carrying markup or a script payload', () => {
+      for (const bad of ['"><script>alert(1)</script>', 'javascript:alert(1)', '<img src=x onerror=alert(1)>', 'a b', '']) {
+        const out = sanitizeCommentHtml(`<blockquote data-comment-id='${bad.replace(/'/g, '')}'><p>q</p></blockquote>`)
+        expect(out).not.toMatch(/data-comment-id/)
+        expect(out).not.toMatch(/<script|<img|javascript:/i)
+        expect(out).toContain('<p>q</p>')
+      }
+    })
+
+    it('drops data-comment-id on any tag but a blockquote', () => {
+      const out = sanitizeCommentHtml(`<p data-comment-id="${id}">x</p><span data-comment-id="${id}">y</span>`)
+      expect(out).not.toMatch(/data-comment-id/)
+      expect(out).toContain('x')
+      expect(out).toContain('y')
+    })
+
+    it('is idempotent on a quote', () => {
+      const once = sanitizeCommentHtml(`<blockquote data-comment-id="${id}"><p><span data-type="mention" data-id="user:u1" data-label="Jo">@Jo</span></p></blockquote>`)
+      expect(sanitizeCommentHtml(once)).toBe(once)
+    })
+  })
 })

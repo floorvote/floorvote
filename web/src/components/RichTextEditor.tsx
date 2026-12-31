@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { EditorContent, EditorContext, ReactRenderer, useEditor } from '@tiptap/react'
 import { color, radius, fontSize, fontWeight } from '../styles/tokens'
 import { StarterKit } from '@tiptap/starter-kit'
+import { ReplyBlockquote, replyQuoteContent } from '../lib/replyBlockquote'
 import { Extension } from '@tiptap/core'
 import { Placeholder } from '@tiptap/extension-placeholder'
 import { Mention } from '@tiptap/extension-mention'
@@ -20,6 +21,7 @@ import { useUnsavedRegistration } from '../lib/unsavedText'
 import { mentionSuggestionItems } from '../lib/mentionItems'
 import { useAuth } from '../hooks/useAuth'
 import { SR_ONLY } from '../lib/textStyles'
+import type { ReplyQuote } from '../lib/replyQuote'
 
 import { Toolbar, ToolbarGroup, ToolbarSeparator } from '@/components/tiptap-ui-primitive/toolbar'
 import { MarkButton } from '@/components/tiptap-ui/mark-button'
@@ -105,6 +107,7 @@ interface RichTextEditorProps {
   enableMentions?: boolean
   allowEmpty?: boolean
   disabled?: boolean
+  ref?: React.Ref<RichTextEditorHandle>
 }
 
 interface MentionTooltipData {
@@ -116,7 +119,11 @@ interface MentionTooltipData {
   roleMembers?: Array<{ name: string; title: string | null }>
 }
 
-export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a comment…', initialContent, submitLabel = 'Post', onCancel, autoFocus, enableMentions = true, allowEmpty = false, disabled = false, attachments }: RichTextEditorProps) {
+export interface RichTextEditorHandle {
+  insertQuote(quote: ReplyQuote): void
+}
+
+export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a comment…', initialContent, submitLabel = 'Post', onCancel, autoFocus, enableMentions = true, allowEmpty = false, disabled = false, attachments, ref }: RichTextEditorProps) {
   const [hasContent, setHasContent] = useState(false)
   const uploads = useAttachmentUploads(attachments)
   const uploadsRef = useRef(uploads)
@@ -150,6 +157,7 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
     immediatelyRender: true,
     extensions: [
       StarterKit.configure({
+        blockquote: false,
         heading: false,
         codeBlock: false,
         horizontalRule: false,
@@ -161,6 +169,8 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
           isAllowedUri: (url, ctx) => !isDeadClaimHref(url) && ctx.defaultValidate(url),
         },
       }),
+      // Blockquote that also records the comment a reply quote came from (#1344).
+      ReplyBlockquote,
       Placeholder.configure({ placeholder }),
       TabHandler,
       ...(attachmentsOn ? [FileHandler.configure({
@@ -258,6 +268,18 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
       transformPastedHTML: unwrapDeadClaimLinks,
     },
   })
+
+  // A Reply button adds a quote below everything already written (#1344).
+  useImperativeHandle(ref, () => ({
+    insertQuote(quote: ReplyQuote) {
+      if (!editor) return
+      const { doc } = editor.state
+      const last = doc.lastChild
+      // An empty last paragraph (a fresh composer, or the gap left after a quote) is where the quote goes.
+      const from = last && last.type.name === 'paragraph' && last.content.size === 0 ? doc.content.size - last.nodeSize : doc.content.size
+      editor.chain().insertContentAt({ from, to: doc.content.size }, replyQuoteContent(quote, enableMentions)).focus('end').scrollIntoView().run()
+    },
+  }), [editor, enableMentions])
 
   // Capture the dirty baseline from the editor once it exists, using the same
   // getText() the dirty check uses (block-joined with "\n\n"), so multi-paragraph

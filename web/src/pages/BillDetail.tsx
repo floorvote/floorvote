@@ -52,7 +52,8 @@ import { SECTION_LABEL, CHROME_TEXT, FORM_LABEL } from '../lib/textStyles'
 import { HoverTooltip } from '../components/HoverTooltip'
 import { SubjectsTrigger, SubjectsPanel } from '../components/SubjectsDisclosure'
 import { ChangeHistoryTooltip, type ChangeRecord } from '../components/ChangeHistoryTooltip'
-import { RichTextEditor } from '../components/RichTextEditor'
+import { RichTextEditor, type RichTextEditorHandle } from '../components/RichTextEditor'
+import { replyQuoteFor } from '../lib/replyQuote'
 import { CommentAttachments } from '../components/CommentAttachments'
 import type { AttachmentLimits, AttachmentSummary } from '../lib/attachments'
 import { CommentContent } from '../components/CommentContent'
@@ -1317,6 +1318,13 @@ export function BillDetail() {
     refreshSidebar()
   }
 
+  // Reply (#1344): quote the comment, or the part of it selected, in the composer.
+  const composerRef = useRef<RichTextEditorHandle>(null)
+  function handleReply(c: { id: string; userId: string; userName: string; content: string }) {
+    const body = document.getElementById(`comment-${c.id}`)?.querySelector('[data-comment-body]') ?? null
+    composerRef.current?.insertQuote(replyQuoteFor({ comment: c, body, selection: window.getSelection() }))
+  }
+
   async function handlePostComment(content: string, attachmentIds: string[] = []) {
     if (!bill || (!content.trim() && attachmentIds.length === 0)) return
     const result = await apiFetch<{ id: string; content: string; createdAt: string; attachments?: AttachmentSummary[] }>(`/bills/${bill.id}/comments`, {
@@ -1714,6 +1722,9 @@ export function BillDetail() {
           to   { opacity: 1; transform: translateY(0); }
         }
         .comment-new { animation: slideInComment 0.38s cubic-bezier(0.16, 1, 0.3, 1) both; }
+        .comment-reply { opacity: 0.45; transition: opacity 0.15s ease; }
+        .comment-row:hover .comment-reply, .comment-row:focus-within .comment-reply, .comment-reply:focus-visible { opacity: 1; }
+        @media (hover: none) { .comment-reply { opacity: 1; } }
       `}</style>
 
       {/* The overflow menu's "Delete this draft bill" failing, such as the server refusing a draft with engagement. */}
@@ -3406,7 +3417,7 @@ export function BillDetail() {
               return (
                 <Fragment key={comment.id}>
                 {idx > 0 && <ThreadRule />}
-                <div id={`comment-${comment.id}`} className={newCommentIds.has(comment.id) ? 'comment-new' : ''} style={{ borderRadius: radius.md, boxShadow: flashedCommentId === comment.id ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
+                <div id={`comment-${comment.id}`} className={`comment-row${newCommentIds.has(comment.id) ? ' comment-new' : ''}`} style={{ borderRadius: radius.md, boxShadow: flashedCommentId === comment.id ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
                   <div className="comment-header" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                     {/* Comment header (name / title / date) — shared with the
                         @-mention email's card row via COMMENT_STYLE; keep both in sync there.
@@ -3454,6 +3465,18 @@ export function BillDetail() {
                         <CompanionBadge billId={comment.billId} billNumber={comment.billNumber} groupBills={bill.groupBills} sentence={companionSentence('comment', comment.billNumber)} />
                       )}
                       <span className="comment-header-date" title={absoluteTime(comment.createdAt)} style={{ fontSize: COMMENT_STYLE.dateSize, color: COMMENT_STYLE.dateColor, cursor: 'default' }}>{relativeTime(comment.createdAt)}</span>
+                      {discussionOn && editingCommentId !== comment.id && (
+                        <button
+                          type="button"
+                          className="comment-reply"
+                          aria-label={`Reply to ${comment.userName}`}
+                          // Pressing a button can clear the text selected in a comment: Reply quotes that selection.
+                          onMouseDown={e => e.preventDefault()}
+                          onClick={() => handleReply(comment)}
+                          style={{ fontSize: fontSize.sm, color: color.textMuted, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+                          Reply
+                        </button>
+                      )}
                       {(comment.userId === user?.id || user?.role === 'admin' || user?.role === 'owner') && editingCommentId !== comment.id && (
                         <>
                           {comment.userId === user?.id && (
@@ -3486,7 +3509,7 @@ export function BillDetail() {
                         />
                       </div>
                     )
-                    : comment.content.trim() && <div style={{ margin: '0 0 8px' }}><CommentContent content={comment.content} users={usersData} roles={rolesData} fontSize={COMMENT_STYLE.bodySize} /></div>
+                    : comment.content.trim() && <div data-comment-body style={{ margin: '0 0 8px' }}><CommentContent content={comment.content} users={usersData} roles={rolesData} fontSize={COMMENT_STYLE.bodySize} /></div>
                   }
                   <CommentAttachments attachments={comment.attachments} />
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', position: 'relative' }}>
@@ -3585,6 +3608,7 @@ export function BillDetail() {
                 // Attachments are read when the editor is created, so the key also
                 // remounts it once /config says they are on. Never on a demo, whatever /config says.
                 key={`${bill.id}:${commentAttachments ? 'files' : 'text'}`}
+                ref={composerRef}
                 attachments={commentAttachments}
                 onSubmit={handlePostComment}
                 placeholder="Add a comment…"

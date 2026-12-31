@@ -87,7 +87,8 @@ export function tiptapToEmailHtml(rawHtml: string): string {
     .replace(/<em>/g, '<em style="font-style:italic;">')
     .replace(/<s>/g, '<s style="text-decoration:line-through;color:#64748b;">')
     .replace(/<code>/g, '<code style="background:#f1f5f9;color:#0f172a;padding:1px 4px;border-radius:3px;font-size:13px;font-family:monospace;">')
-    .replace(/<blockquote>/g, '<blockquote style="border-left:3px solid #cbd5e1;margin:0 0 12px;padding:4px 12px;color:#64748b;">')
+    // A reply quote carries data-comment-id (kept by the sanitizer): style it like any quote, without the attribute.
+    .replace(/<blockquote(?: data-comment-id="[^"]*")?>/g, '<blockquote style="border-left:3px solid #cbd5e1;margin:0 0 12px;padding:4px 12px;color:#64748b;">')
     .replace(/<ul>/g, '<ul style="margin:0 0 12px;padding-left:20px;color:#334155;">')
     .replace(/<ol>/g, '<ol style="margin:0 0 12px;padding-left:20px;color:#334155;">')
     .replace(/<li>/g, '<li style="margin-bottom:4px;line-height:1.6;">')

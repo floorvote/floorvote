@@ -9,7 +9,7 @@ import { color, fontSize, fontWeight } from '../styles/tokens'
 import { MENTION_STYLE } from '../../../shared/mentionStyle'
 
 const ALLOWED_TAGS = ['p', 'strong', 'em', 'a', 'blockquote', 'ul', 'ol', 'li', 'span', 'br', 's']
-const ALLOWED_ATTR = ['href', 'target', 'rel', 'data-type', 'data-id', 'data-label']
+const ALLOWED_ATTR = ['href', 'target', 'rel', 'data-type', 'data-id', 'data-label', 'data-comment-id']
 
 export function sanitize(html: string): string {
   // A summary citation saved from an older build links to a placeholder hash that opens nothing: show its text (#1129).
@@ -91,6 +91,15 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
     })
   }, [content, roles])
 
+  // A posted reply quote links to the comment it quotes (#1344): reachable from the keyboard too.
+  useEffect(() => {
+    containerRef.current?.querySelectorAll<HTMLElement>('blockquote[data-comment-id]').forEach(q => {
+      q.tabIndex = 0
+      q.setAttribute('role', 'link')
+      q.title = 'Go to the quoted comment'
+    })
+  }, [content])
+
   // Dismiss the mention tooltip on scroll/resize, and whenever the pointer
   // leaves the mention in ANY direction. The tooltip is position:fixed at the
   // anchor's coords captured on hover, so a scroll would otherwise strand it in
@@ -165,9 +174,29 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
     }
   }
 
+  // A plain click on a reply quote goes to the comment it quotes (#1344), as a #comment-… link does:
+  // the page scrolls to it and flashes it. A link inside the quote and a click that selects text keep their own behavior.
+  function goToQuotedComment(target: Element, e: { preventDefault(): void }) {
+    const quote = target.closest?.('blockquote[data-comment-id]')
+    const id = quote?.getAttribute('data-comment-id')
+    if (!navigate || !quote || !id || target.closest('a[href]')) return false
+    const selected = window.getSelection()
+    if (selected && !selected.isCollapsed && quote.contains(selected.anchorNode)) return false
+    e.preventDefault()
+    navigate({ pathname: window.location.pathname, search: window.location.search, hash: `#comment-${id}` })
+    return true
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent) {
+    if (e.key !== 'Enter' || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    if ((e.target as Element).closest?.('blockquote[data-comment-id]') !== e.target) return
+    goToQuotedComment(e.target as Element, e)
+  }
+
   // A plain click on a link to this page navigates in place (#1129). A modified or middle click keeps the new tab.
   function handleClick(e: React.MouseEvent) {
     if (!navigate || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    if (goToQuotedComment(e.target as Element, e)) return
     const link = (e.target as Element).closest?.('a[href]')
     if (!link) return
     const hash = samePageHash(link.getAttribute('href'))
@@ -190,6 +219,7 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
       onMouseOver={handleMouseOver}
       onMouseLeave={handleMouseLeave}
       onClick={handleClick}
+      onKeyDown={handleKeyDown}
       style={{ position: 'relative' }}
     >
       <style>{`
