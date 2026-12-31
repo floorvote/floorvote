@@ -10,7 +10,7 @@ import { nowDb } from '../../lib/dbTime'
 import { demoNowDb } from '../../lib/demoClock'
 import { attachmentSummaryText, loadCommentAttachments, softDeleteCommentAttachments } from '../attachments'
 import { isReactionEmoji } from '../../../../shared/reactionEmojis'
-import { COMMENT_PREVIEW_MAX, stripHtml, truncateWithEllipsis } from '../../../../shared/feedUtils'
+import { COMMENT_PREVIEW_MAX, commentPreviewText, truncateWithEllipsis } from '../../../../shared/feedUtils'
 import type { AppEnv } from '../../types'
 import { requireDiscussion } from './guard'
 
@@ -81,7 +81,7 @@ commentsApiRouter.patch('/:id', async (c) => {
     delete parsed.mentionedUserIds
     const metadata = JSON.stringify({
       ...parsed,
-      preview: truncateWithEllipsis(stripHtml(content) || attachmentSummaryText(files), COMMENT_PREVIEW_MAX),
+      preview: truncateWithEllipsis(commentPreviewText(content) || attachmentSummaryText(files), COMMENT_PREVIEW_MAX),
       ...(mentionedUserIds.length > 0 ? { mentionedUserIds } : {}),
     })
     await db.update(feedEvents).set({ metadata }).where(eq(feedEvents.id, event.id))

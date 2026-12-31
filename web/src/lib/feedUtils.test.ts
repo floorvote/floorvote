@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { groupEventsByBillAndDay, filterPriorityEvents, formatBillUpdateDetail, stripHtml } from './feedUtils'
+import { groupEventsByBillAndDay, filterPriorityEvents, formatBillUpdateDetail, stripHtml, commentPreviewText, shortenReplyQuotes } from './feedUtils'
 import type { FeedEvent, GroupedBillEvents } from './feedUtils'
 
 // Day bucketing/labeling is timezone-sensitive by design — it must read in the
@@ -470,5 +470,149 @@ describe('groupEventsByBillAndDay: companion groups', () => {
       makeEvent({ billId: 'b9', billNumber: 'HB 9', createdAt: '2026-04-20T09:00:00Z' }),
     ])
     expect(groups.map(g => g.billNumber)).toEqual(['S 202', 'HB 9'])
+  })
+})
+
+// ── commentPreviewText (#1346) ──────────────────────────────────────────────
+//
+// A reply quote is a blockquote with data-comment-id whose first paragraph is the
+// quoted author's mention pill. Previews skip it and say whom the comment answers.
+
+const pill = (name: string) => `<p><span data-type="mention" data-id="user:u-${name.length}" data-label="${name}">@${name}</span></p>`
+const replyQuote = (name: string | null, text: string, id = 'c1') =>
+  `<blockquote data-comment-id="${id}">${name ? pill(name) : ''}<p>${text}</p></blockquote>`
+
+describe('commentPreviewText', () => {
+  it('leaves a plain comment as stripHtml reads it', () => {
+    expect(commentPreviewText('<p>Hello &amp; welcome</p>')).toBe('Hello & welcome')
+  })
+
+  it('skips a reply quote and names its author before the new text', () => {
+    const html = `${replyQuote('Sofia Marino', 'Ten days is plenty.')}<p>Thirty days is safer.</p>`
+    expect(commentPreviewText(html)).toBe('Replying to Sofia Marino: Thirty days is safer.')
+  })
+
+  it('names two authors with "and"', () => {
+    const html = `${replyQuote('Sofia Marino', 'One.', 'c1')}${replyQuote('Karen Waters', 'Two.', 'c2')}<p>I agree with both.</p>`
+    expect(commentPreviewText(html)).toBe('Replying to Sofia Marino and Karen Waters: I agree with both.')
+  })
+
+  it('names three authors with an Oxford comma', () => {
+    const html = `${replyQuote('Ann Lee', 'a', 'c1')}${replyQuote('Bo Chen', 'b', 'c2')}${replyQuote('Cy Diaz', 'c', 'c3')}<p>Thanks all.</p>`
+    expect(commentPreviewText(html)).toBe('Replying to Ann Lee, Bo Chen, and Cy Diaz: Thanks all.')
+  })
+
+  it('names four authors in a list with an Oxford comma', () => {
+    const html = ['Ann Lee', 'Bo Chen', 'Cy Diaz', 'Di Ng'].map((n, i) => replyQuote(n, 'x', `c${i}`)).join('') + '<p>Hi.</p>'
+    expect(commentPreviewText(html)).toBe('Replying to Ann Lee, Bo Chen, Cy Diaz, and Di Ng: Hi.')
+  })
+
+  it('names an author once when two quotes are by the same author', () => {
+    const html = `${replyQuote('Sofia Marino', 'One.', 'c1')}${replyQuote('Sofia Marino', 'Two.', 'c2')}<p>Fair point.</p>`
+    expect(commentPreviewText(html)).toBe('Replying to Sofia Marino: Fair point.')
+  })
+
+  it('skips a quote whose mention pill was deleted, with no "Replying to"', () => {
+    const html = `${replyQuote(null, 'Ten days is plenty.')}<p>Thirty days is safer.</p>`
+    expect(commentPreviewText(html)).toBe('Thirty days is safer.')
+  })
+
+  it('names only the authors that have a pill when one pill was deleted', () => {
+    const html = `${replyQuote('Sofia Marino', 'One.', 'c1')}${replyQuote(null, 'Two.', 'c2')}<p>Both fair.</p>`
+    expect(commentPreviewText(html)).toBe('Replying to Sofia Marino: Both fair.')
+  })
+
+  it('falls back to the quote text, without the author name, when the comment is only a quote', () => {
+    expect(commentPreviewText(replyQuote('Sofia Marino', 'Ten days is plenty.'))).toBe('Ten days is plenty.')
+  })
+
+  it('falls back to every quote text when the comment is only quotes', () => {
+    const html = `${replyQuote('Sofia Marino', 'One.', 'c1')}${replyQuote('Karen Waters', 'Two.', 'c2')}`
+    expect(commentPreviewText(html)).toBe('One. Two.')
+  })
+
+  it('falls back to the quote text when its pill was deleted and nothing else is there', () => {
+    expect(commentPreviewText(replyQuote(null, 'Ten days is plenty.'))).toBe('Ten days is plenty.')
+  })
+
+  it('is never empty for a quote holding only a pill', () => {
+    expect(commentPreviewText(`<blockquote data-comment-id="c1">${pill('Sofia Marino')}</blockquote>`)).toBe('@Sofia Marino')
+  })
+
+  it('keeps a typed blockquote (no data-comment-id) in the preview', () => {
+    expect(commentPreviewText('<blockquote><p>Section 4 is unclear.</p></blockquote><p>Agreed.</p>')).toBe('Section 4 is unclear. Agreed.')
+  })
+
+  it('keeps a typed blockquote while skipping a reply quote beside it', () => {
+    const html = `${replyQuote('Sofia Marino', 'Hidden.')}<blockquote><p>Typed.</p></blockquote><p>Mine.</p>`
+    expect(commentPreviewText(html)).toBe('Replying to Sofia Marino: Typed. Mine.')
+  })
+
+  it('skips the whole reply quote when a typed blockquote is nested inside it', () => {
+    const html = `<blockquote data-comment-id="c1">${pill('Sofia Marino')}<blockquote><p>Inner.</p></blockquote><p>Outer.</p></blockquote><p>Mine.</p>`
+    expect(commentPreviewText(html)).toBe('Replying to Sofia Marino: Mine.')
+  })
+
+  it('keeps a mention in the new text', () => {
+    const html = `${replyQuote('Sofia Marino', 'x')}<p>Thanks <span data-type="mention" data-id="user:u9" data-label="Jo">@Jo</span>.</p>`
+    expect(commentPreviewText(html)).toBe('Replying to Sofia Marino: Thanks @Jo.')
+  })
+
+  it('decodes entities in the author name and keeps it as text, not markup', () => {
+    const html = `<blockquote data-comment-id="c1"><p><span data-type="mention" data-id="user:u1" data-label="R&amp;D &lt;b&gt;Lee">@R&amp;D</span></p><p>x</p></blockquote><p>Yes.</p>`
+    expect(commentPreviewText(html)).toBe('Replying to R&D <b>Lee: Yes.')
+  })
+
+  it('handles an unterminated reply quote without throwing', () => {
+    expect(commentPreviewText(`<p>Before.</p><blockquote data-comment-id="c1">${pill('Sofia Marino')}<p>cut off`)).toBe('Replying to Sofia Marino: Before.')
+  })
+})
+
+describe('shortenReplyQuotes', () => {
+  const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i + 1}`).join(' ')
+  const quoteBody = (html: string) => html.match(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/)![1]
+
+  it('cuts a long quote to ten words ending with an ellipsis', () => {
+    const out = shortenReplyQuotes(replyQuote('Sofia Marino', words(25)))
+    expect(stripHtml(quoteBody(out))).toBe(`@Sofia Marino ${words(10)}…`)
+  })
+
+  it('leaves a quote of ten words or fewer without an ellipsis', () => {
+    const out = shortenReplyQuotes(replyQuote('Sofia Marino', words(10)))
+    expect(stripHtml(quoteBody(out))).toBe(`@Sofia Marino ${words(10)}`)
+  })
+
+  it('cuts eleven words', () => {
+    const out = shortenReplyQuotes(replyQuote('Sofia Marino', words(11)))
+    expect(stripHtml(quoteBody(out))).toBe(`@Sofia Marino ${words(10)}…`)
+  })
+
+  it('keeps the pill and the data-comment-id', () => {
+    const out = shortenReplyQuotes(replyQuote('Sofia Marino', words(25), 'c-9'))
+    expect(out).toContain('data-comment-id="c-9"')
+    expect(out).toContain('data-label="Sofia Marino"')
+  })
+
+  it('collapses a multi-paragraph quote to one line', () => {
+    const out = shortenReplyQuotes(`<blockquote data-comment-id="c1">${pill('Sofia Marino')}<p>First point here.</p><p>Second point here.</p></blockquote>`)
+    expect(quoteBody(out).match(/<p>/g)!.length).toBe(2)
+    expect(stripHtml(quoteBody(out))).toBe('@Sofia Marino First point here. Second point here.')
+  })
+
+  it('leaves new text and typed blockquotes untouched', () => {
+    const typed = `<blockquote><p>${words(25)}</p></blockquote>`
+    const html = `${typed}<p>${words(25)}</p>`
+    expect(shortenReplyQuotes(html)).toBe(html)
+  })
+
+  it('cuts each quote on its own', () => {
+    const out = shortenReplyQuotes(`${replyQuote('Ann Lee', words(20), 'c1')}${replyQuote('Bo Chen', words(3), 'c2')}<p>Mine.</p>`)
+    expect(stripHtml(out)).toBe(`@Ann Lee ${words(10)}… @Bo Chen ${words(3)} Mine.`)
+  })
+
+  it('escapes what it cuts: no markup survives from quote text', () => {
+    const out = shortenReplyQuotes(`<blockquote data-comment-id="c1"><p>${'&lt;script&gt;alert(1)&lt;/script&gt; '.repeat(8)}</p></blockquote>`)
+    expect(out).not.toContain('<script')
+    expect(out).toContain('&lt;script&gt;')
   })
 })

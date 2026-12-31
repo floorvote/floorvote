@@ -12,7 +12,7 @@ import { and, desc, eq, inArray, isNull, lte, ne, sql } from 'drizzle-orm'
 import type { getDb } from '../db/client'
 import { notifications, comments, users, bills, roles, type MentionNotificationData, type ReplyNotificationData, type ReactionNotificationData, type NotificationKind } from '../db/schema'
 import { filedSlug } from '../lib/sessionSlug'
-import { stripHtml } from '../../../shared/feedUtils'
+import { commentPreviewText, stripHtml } from '../../../shared/feedUtils'
 import { chunk, D1_MAX_PARAMS } from '../lib/chunk'
 import { nowDb } from '../lib/dbTime'
 import { attachmentSummaryText, loadCommentAttachments } from './attachments'
@@ -177,7 +177,7 @@ const REACTORS_NAMED = 2
  */
 function commentBody(commentId: string, content: string, fileBodies: Map<string, string>) {
   const html = stripHtml(content) ? content : fileBodies.get(commentId) ?? content
-  return { commentPreview: stripHtml(html).slice(0, 150), commentHtml: html }
+  return { commentPreview: commentPreviewText(html).slice(0, 150), commentHtml: html }
 }
 
 /** For the comments on a page with no text, their files' summary as HTML, loaded in one query. */

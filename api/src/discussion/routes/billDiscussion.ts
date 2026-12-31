@@ -7,7 +7,7 @@ import { bills, memberVotes, comments, users, commentReactions, feedEvents } fro
 import { extractAndNotifyMentions } from '../mentions'
 import { notifyParticipantsOfReply } from '../replies'
 import { muteBill, unmuteBill } from '../billMutes'
-import { COMMENT_PREVIEW_MAX, stripHtml, truncateWithEllipsis } from '../../../../shared/feedUtils'
+import { COMMENT_PREVIEW_MAX, commentPreviewText, truncateWithEllipsis } from '../../../../shared/feedUtils'
 import { sanitizeCommentHtml } from '../../lib/sanitizeHtml'
 import { attachmentSummaryText, attachToComment, checkAttachable, loadCommentAttachments } from '../attachments'
 import type { AppEnv } from '../../types'
@@ -209,7 +209,7 @@ export function registerBillDiscussionRoutes(router: Hono<AppEnv>) {
 
     // A file-only comment has no body to preview, so notifications and the feed
     // say what was attached instead. This is not stored as the comment's content.
-    const typed = stripHtml(content)
+    const typed = commentPreviewText(content)
     const preview = typed || attachmentSummaryText(attachments)
     const notifyHtml = typed || !preview ? content : sanitizeCommentHtml(`<p>${preview}</p>`)
 
