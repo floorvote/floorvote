@@ -4,6 +4,7 @@
 // to. Invented bill HB 204 and its text.
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, act, fireEvent, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { Editor } from '@tiptap/core'
 import { RichTextEditor } from './RichTextEditor'
 import { sanitize } from './CommentContent'
@@ -16,6 +17,10 @@ vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'u2', role: '
 beforeAll(() => {
   document.elementFromPoint = () => null
   Element.prototype.scrollIntoView = vi.fn()
+  // The test DOM has no layout: ProseMirror's scroll after an undo asks for a node's rects.
+  Element.prototype.getClientRects = () => [] as unknown as DOMRectList
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList
+  Range.prototype.getBoundingClientRect = () => new DOMRect()
 })
 
 const CURRENT = '<html><body><p>Section 1. Each county shall have at least one drop box for ballots.</p>'
@@ -63,9 +68,13 @@ const billQuoteIn = (editor: Editor) => body(editor.getHTML()).querySelector('bl
 const bar = () => screen.queryByTestId('bill-quote-bar')
 /** A button in the bar (the toolbar has an Undo of its own). */
 const barButton = (name: string) => within(bar()!).getByRole('button', { name })
+/** The bill quote as the composer shows it, and its header line. */
+const shown = (pm: HTMLElement) => pm.querySelector('blockquote[data-doc-id]') as HTMLElement
+const shownHeader = (pm: HTMLElement) => shown(pm).querySelector(':scope > p:first-child') as HTMLElement
+const optionsButton = (pm: HTMLElement) => within(shown(pm)).getByRole('button', { name: 'Bill quote options' })
 
 describe('pasting bill text: automatic conversion', () => {
-  it('converts an exact passage of 8 words or more to a bill quote with its document and offsets, and shows Undo', async () => {
+  it('converts an exact passage of 8 words or more to a bill quote with its document and offsets', async () => {
     const { pm, editor } = await mount()
     paste(pm, EXACT)
     const q = billQuoteIn(editor)!
@@ -77,9 +86,6 @@ describe('pasting bill text: automatic conversion', () => {
     expect(q.getAttribute('data-bill')).toBe('HB 204')
     expect(q.getAttribute('data-version')).toBe('Amended')
     expect(Array.from(q.querySelectorAll('p')).map(p => p.textContent)).toEqual(['HB 204, Amended', EXACT])
-    expect(bar()!.textContent).toMatch(/bill quote/i)
-    expect(barButton('Undo')).toBeTruthy()
-    expect(barButton('Keep as text')).toBeTruthy()
   })
 
   it('converts a passage whose whitespace differs in the source', async () => {
@@ -96,17 +102,6 @@ describe('pasting bill text: automatic conversion', () => {
     expect(q.getAttribute('data-doc-id')).toBe('9001')
     expect(q.getAttribute('data-version')).toBe('Introduced')
     expect(q.querySelector('p')!.textContent).toBe('HB 204, Introduced')
-    expect(bar()!.textContent).toContain('Introduced')
-    expect(bar()!.textContent).toMatch(/older version/)
-  })
-
-  it('leaves the pasted plain text after Undo, and closes the bar', async () => {
-    const { pm, editor } = await mount()
-    paste(pm, EXACT)
-    fireEvent.click(barButton('Undo'))
-    expect(billQuoteIn(editor)).toBeNull()
-    expect(editor.getText()).toBe(EXACT)
-    expect(bar()).toBeNull()
   })
 
   it('takes one undo step to go from the bill quote back to the plain text, and a second to remove the paste', async () => {
@@ -122,14 +117,6 @@ describe('pasting bill text: automatic conversion', () => {
     expect(editor.getText()).not.toContain('drop box')
   })
 
-  it('leaves plain text and closes the bar on "Keep as text"', async () => {
-    const { pm, editor } = await mount()
-    paste(pm, EXACT)
-    fireEvent.click(barButton('Keep as text'))
-    expect(billQuoteIn(editor)).toBeNull()
-    expect(editor.getText()).toBe(EXACT)
-    expect(bar()).toBeNull()
-  })
 
   it('posts the bill quote with attributes the sanitizer keeps', async () => {
     const { pm, onSubmit } = await mount()
@@ -246,5 +233,179 @@ describe('pasting text that is not a bill quote', () => {
     await act(async () => { await new Promise(r => setTimeout(r, 0)) })
     expect(vi.mocked(apiFetch).mock.calls.length).toBe(apiCalls)
     expect(fetchSpy.mock.calls.length).toBe(fetches)
+  })
+})
+
+/** Paste, and wait for the composer to draw the bill quote it makes (its view is drawn just after the conversion). */
+async function pasteShown(pm: HTMLElement, text: string) {
+  paste(pm, text)
+  await waitFor(() => expect(shown(pm)).not.toBeNull())
+}
+
+// What the product owner asked for after trying it on staging.
+describe('a converted bill quote in the composer', () => {
+  it('shows the header "From the bill text (<version>)", with no bill number, as posted comments do', async () => {
+    const { pm } = await mount()
+    await pasteShown(pm, EXACT)
+    expect(shownHeader(pm).textContent).toBe('From the bill text (Amended)')
+    expect(shown(pm).querySelector('[data-bill-chip]')).toBeNull()
+  })
+
+  it('shows the version of an older text it was found in', async () => {
+    const { pm } = await mount()
+    await pasteShown(pm, OLD_ONLY)
+    expect(shownHeader(pm).textContent).toBe('From the bill text (Introduced)')
+  })
+
+  it('shows a bill chip with the version for a quote from a different bill, as when editing a comment that holds one', async () => {
+    const stored = '<blockquote data-doc-id="9003" data-start="70" data-end="150" data-bill="SB 88" data-version="Amended"><p>SB 88, Amended</p><p>Quoted words.</p></blockquote><p>Mine.</p>'
+    const { pm } = await mount(() => SOURCE, { initialContent: stored })
+    expect(shownHeader(pm).textContent).toBe('From the bill text of SB 88 (Amended)')
+    expect(shown(pm).querySelector('[data-bill-chip]')!.textContent).toBe('SB 88')
+  })
+
+  it('stores the quote as before: the attributes and the label paragraph are unchanged', async () => {
+    const { pm, editor } = await mount()
+    await pasteShown(pm, EXACT)
+    const q = billQuoteIn(editor)!
+    expect(q.getAttributeNames()).toEqual(['data-doc-id', 'data-start', 'data-end', 'data-bill', 'data-version'])
+    expect(q.querySelector('p')!.textContent).toBe('HB 204, Amended')
+  })
+
+  it('shows no confirmation bar, and no Undo button of its own', async () => {
+    const { pm } = await mount()
+    await pasteShown(pm, EXACT)
+    expect(bar()).toBeNull()
+    expect(screen.queryByText(/Made a bill quote/i)).toBeNull()
+    // The toolbar's own Undo is the only one.
+    expect(screen.getAllByRole('button', { name: /^Undo$/ })).toHaveLength(1)
+    expect(within(shown(pm)).queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+
+  it('has no outline around it after it converts, and none is set for a selected quote', async () => {
+    const { pm, container } = await mount()
+    await pasteShown(pm, EXACT)
+    const css = Array.from(container.querySelectorAll('style')).map(s => s.textContent).join('\n')
+    expect(css).not.toMatch(/ProseMirror-selectednode[^{]*\{[^}]*outline\s*:\s*[^;}]*(solid|\dpx)/)
+    expect(getComputedStyle(shown(pm)).outlineStyle || 'none').toBe('none')
+  })
+
+  it('has an options button at its top right with an accessible name, that opens a menu with "Keep as text"', async () => {
+    const user = userEvent.setup()
+    const { pm } = await mount()
+    await pasteShown(pm, EXACT)
+    const button = optionsButton(pm)
+    expect(button.textContent).toMatch(/…|\.\.\./)
+    expect(button.getAttribute('aria-haspopup')).toBe('menu')
+    await user.click(button)
+    const items = await screen.findAllByRole('menuitem')
+    expect(items.map(i => i.textContent)).toEqual(['Keep as text'])
+  })
+
+  it('opens the menu from the keyboard', async () => {
+    const user = userEvent.setup()
+    const { pm, editor } = await mount()
+    await pasteShown(pm, EXACT)
+    optionsButton(pm).focus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('menuitem', { name: 'Keep as text' })).toBeTruthy()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull())
+    expect(billQuoteIn(editor)).not.toBeNull()
+  })
+
+  it('turns the quote back into the pasted text on "Keep as text"', async () => {
+    const user = userEvent.setup()
+    const { pm, editor } = await mount()
+    await pasteShown(pm, EXACT)
+    await user.click(optionsButton(pm))
+    await user.click(await screen.findByRole('menuitem', { name: 'Keep as text' }))
+    expect(billQuoteIn(editor)).toBeNull()
+    expect(editor.getText()).toBe(EXACT)
+    expect(pm.querySelector('blockquote')).toBeNull()
+  })
+
+  it('gives back the words that were pasted, not the bill\'s, for a close match that was made a quote', async () => {
+    const user = userEvent.setup()
+    const { pm, editor } = await mount()
+    paste(pm, CLOSE)
+    fireEvent.click(barButton('Make it a bill quote'))
+    await waitFor(() => expect(shown(pm)).not.toBeNull())
+    await user.click(optionsButton(pm))
+    await user.click(await screen.findByRole('menuitem', { name: 'Keep as text' }))
+    expect(editor.getText()).toBe(CLOSE)
+  })
+
+  it('keeps what was typed around it when it goes back to text', async () => {
+    const user = userEvent.setup()
+    const { pm, editor } = await mount()
+    await pasteShown(pm, EXACT)
+    await act(async () => { editor.chain().setTextSelection(1).insertContent('So: ').run() })
+    await user.click(optionsButton(pm))
+    await user.click(await screen.findByRole('menuitem', { name: 'Keep as text' }))
+    expect(billQuoteIn(editor)).toBeNull()
+    expect(editor.getText()).toContain('So:')
+    expect(editor.getText()).toContain(EXACT)
+  })
+
+  it('puts the words back in the line they were pasted into, rejoining what the conversion split', async () => {
+    const user = userEvent.setup()
+    const { pm, editor } = await mount()
+    await act(async () => { editor.commands.insertContent('Look: and more') })
+    await act(async () => { editor.commands.setTextSelection(7) })
+    await pasteShown(pm, EXACT)
+    await user.click(optionsButton(pm))
+    await user.click(await screen.findByRole('menuitem', { name: 'Keep as text' }))
+    expect(editor.getHTML()).toBe(`<p>Look: ${EXACT}and more</p>`)
+  })
+
+  it('returns to the quote with the editor\'s normal undo after "Keep as text"', async () => {
+    const user = userEvent.setup()
+    const { pm, editor } = await mount()
+    await pasteShown(pm, EXACT)
+    await user.click(optionsButton(pm))
+    await user.click(await screen.findByRole('menuitem', { name: 'Keep as text' }))
+    act(() => { editor.commands.undo() })
+    expect(billQuoteIn(editor)).not.toBeNull()
+  })
+
+  it('is removed by Backspace when it is selected', async () => {
+    const { pm, editor } = await mount()
+    await pasteShown(pm, EXACT)
+    let at = -1
+    editor.state.doc.descendants((n, p) => { if (n.type.name === 'billQuote') at = p })
+    act(() => { editor.commands.setNodeSelection(at) })
+    fireEvent.keyDown(pm, { key: 'Backspace' })
+    expect(billQuoteIn(editor)).toBeNull()
+    expect(editor.getText()).not.toContain('drop box')
+  })
+
+  it('is removed by Delete when it is selected', async () => {
+    const { pm, editor } = await mount()
+    await pasteShown(pm, EXACT)
+    let at = -1
+    editor.state.doc.descendants((n, p) => { if (n.type.name === 'billQuote') at = p })
+    act(() => { editor.commands.setNodeSelection(at) })
+    fireEvent.keyDown(pm, { key: 'Delete' })
+    expect(billQuoteIn(editor)).toBeNull()
+  })
+
+  it('goes back to the plain text with the editor\'s undo, with no bar or button involved', async () => {
+    const { pm, editor } = await mount()
+    await pasteShown(pm, EXACT)
+    act(() => { editor.commands.undo() })
+    expect(billQuoteIn(editor)).toBeNull()
+    expect(editor.getText()).toBe(EXACT)
+    expect(pm.querySelector('[aria-label="Bill quote options"]')).toBeNull()
+  })
+
+  it('still posts with the passage, and the menu button is not in what is posted', async () => {
+    const { pm, onSubmit } = await mount()
+    await pasteShown(pm, EXACT)
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+    const html = onSubmit.mock.calls[0][0] as string
+    expect(html).not.toMatch(/button|Bill quote options|…/)
+    expect(body(html).querySelectorAll('blockquote p')[1].textContent).toBe(EXACT)
   })
 })

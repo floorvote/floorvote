@@ -3,7 +3,8 @@
 // order in a file of their own: first the pastes that must not load pdf.js, then the one
 // that does. Invented bill HB 204 and generated PDFs.
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { Editor } from '@tiptap/core'
 import { RichTextEditor } from './RichTextEditor'
 import { pdfResponse } from '../test/pdfFixture'
@@ -20,6 +21,10 @@ vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'u2', role: '
 beforeAll(() => {
   document.elementFromPoint = () => null
   Element.prototype.scrollIntoView = vi.fn()
+  // The test DOM has no layout: ProseMirror's scroll after an edit asks for rects.
+  Element.prototype.getClientRects = () => [] as unknown as DOMRectList
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList
+  Range.prototype.getBoundingClientRect = () => new DOMRect()
 })
 
 const PAGES = [
@@ -103,7 +108,8 @@ describe('pdf.js is loaded only by a paste on a PDF bill', () => {
     paste(pm, EXACT)
     await waitFor(() => expect(billQuoteIn(editor)).not.toBeNull())
     expect(pdfjs.loaded).toBe(1)
-    fireEvent.click(within(screen.getByTestId('bill-quote-bar')).getByRole('button', { name: 'Keep as text' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Bill quote options' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Keep as text' }))
     paste(pm, 'Each county shall have at least one drop box for ballots in every precinct.')
     await waitFor(() => expect(billQuoteIn(editor)).not.toBeNull())
     expect(pdfjs.loaded).toBe(1)
