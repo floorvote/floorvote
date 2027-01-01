@@ -133,14 +133,14 @@ afterEach(() => { vi.restoreAllMocks() })
 const latestSource = () => (composer.props[composer.props.length - 1].billQuoteSource as () => BillQuoteSource | null)()
 
 describe('the composer\'s bill quote source', () => {
-  it('lists the bill\'s versions newest first: HTML with no text before the panel loads any, and a PDF with the URL the viewer uses (#1348)', async () => {
+  it('lists the bill\'s versions newest first, HTML with no text before the panel loads any, and a PDF that is not read left bare (#1348)', async () => {
     setup({ texts: [TEXT_A2, PDF_A, TEXT_A] })
     await waitFor(() => expect(composer.props.length).toBeGreaterThan(0))
     expect(latestSource()).toEqual({
       billNumber: 'A100',
       versions: [
         { docId: '9003', label: 'Amended', html: null },
-        { docId: '9101', label: 'Printed', html: null, pdf: { url: '/api/bills/42/text/9101' } },
+        { docId: '9101', label: 'Printed', html: null },
         { docId: '9001', label: 'Introduced', html: null },
       ],
     })
@@ -186,5 +186,30 @@ describe('opening a PDF bill quote (#1348)', () => {
     setup({ texts: [PDF_A] })
     await screen.findByTitle('Bill text', undefined, { timeout: 3000 })
     expect(screen.queryByRole('group', { name: /quote behind the claim/i })).toBeNull()
+  })
+})
+
+describe('which PDFs the composer may read (#1348)', () => {
+  const PDF_B = { docId: '9102', type: 'Enrolled', date: '2026-01-04', mime: 'application/pdf', stateLink: null, altStateLink: null }
+  const PDF_C = { docId: '9103', type: 'Engrossed', date: '2026-01-02', mime: 'application/pdf', stateLink: null, altStateLink: null }
+
+  it('offers the newest version when it is a PDF, and no older PDF the panel is not showing', async () => {
+    setup({ texts: [PDF_B, PDF_A, PDF_C, TEXT_A] })
+    await waitFor(() => expect(composer.props.length).toBeGreaterThan(0))
+    const versions = latestSource()!.versions
+    expect(versions.map(v => [v.docId, v.pdf !== undefined])).toEqual([['9102', true], ['9101', false], ['9103', false], ['9001', false]])
+    expect(versions[0].pdf).toEqual({ url: '/api/bills/42/text/9102' })
+  })
+
+  it('offers no PDF when the newest version is HTML and the panel shows that', async () => {
+    setup({ texts: [TEXT_A2, PDF_A, TEXT_A] })
+    await waitFor(() => expect(composer.props.length).toBeGreaterThan(0))
+    expect(latestSource()!.versions.some(v => v.pdf)).toBe(false)
+  })
+
+  it('offers the PDF the panel shows as well as the newest PDF', async () => {
+    routerMock.location = { state: null, pathname: '/bills/42', hash: '#text-9103', search: '' }
+    setup({ texts: [PDF_B, PDF_A, PDF_C, TEXT_A] })
+    await waitFor(() => expect(latestSource()!.versions.filter(v => v.pdf).map(v => v.docId)).toEqual(['9102', '9103']), { timeout: 3000 })
   })
 })

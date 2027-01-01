@@ -93,6 +93,20 @@ describe('buildPdfText', () => {
     expect(t.hasText).toBe(true)
   })
 
+  it('has no text layer when most pages have only a stamp, header, or footer line', () => {
+    const stamped = Array.from({ length: 6 }, (_, i) => `Clerk received 01/05/2026 page ${i + 1}`)
+    expect(buildPdfText(stamped).hasText).toBe(false)
+  })
+
+  it('keeps a text layer when most pages have text, though a cover sheet has only a stamp', () => {
+    expect(buildPdfText(['Clerk received 01/05/2026', P1, P2, P3]).hasText).toBe(true)
+  })
+
+  it('counts every page of the file as the page count, though only some pages were read', () => {
+    expect(buildPdfText([P1, P2], 2400).pageCount).toBe(2400)
+    expect(buildPdfText([P1, P2]).pageCount).toBe(2)
+  })
+
   it('has no text layer when no page has text, or only a stray mark', () => {
     expect(buildPdfText(['', '', '']).hasText).toBe(false)
     expect(buildPdfText([' \n ', '1', '']).hasText).toBe(false)
@@ -170,6 +184,44 @@ describe('loadPdfText', () => {
     const pdf = await loadPdfText('/api/bills/b1/text/9006')
     expect(fetched).toHaveLength(2)
     expect(pdf?.pageCount).toBe(1)
+  })
+
+  it('reads a PDF whose every page has only a stamp as having no text layer', async () => {
+    respond = () => pdfResponse([['Clerk received 01/05/2026'], ['Clerk received 01/05/2026'], ['Clerk received 01/05/2026']])
+    expect(await loadPdfText('/api/bills/b1/text/9011')).toMatchObject({ pageCount: 3, hasText: false })
+  })
+
+  it('keeps only the last 4 documents it read: a fifth evicts the first, which is fetched again', async () => {
+    const urls = [1, 2, 3, 4, 5].map(n => `/api/bills/b1/text/90${n}0`)
+    for (const u of urls) await loadPdfText(u)
+    expect(fetched).toHaveLength(5)
+    for (const u of urls.slice(1)) await loadPdfText(u)
+    expect(fetched).toHaveLength(5)
+    await loadPdfText(urls[0])
+    expect(fetched).toHaveLength(6)
+  })
+
+  it('aborts the fetch after the timeout, is null, leaves no timer running, and reads again once the wait has passed', async () => {
+    vi.useFakeTimers()
+    let signal: AbortSignal | undefined
+    vi.stubGlobal('fetch', vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      signal = init?.signal ?? undefined
+      fetched.push('x')
+      return new Promise<Response>((_resolve, reject) => signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))
+    }))
+    const pending = loadPdfText('/api/bills/b1/text/9012')
+    await vi.advanceTimersByTimeAsync(30_001)
+    expect(signal?.aborted).toBe(true)
+    expect(await pending).toBeNull()
+    expect(vi.getTimerCount()).toBe(0)
+    expect(await loadPdfText('/api/bills/b1/text/9012')).toBeNull()
+    expect(fetched).toHaveLength(1)
+  })
+
+  it('clears its timeout timer once a read finishes', async () => {
+    vi.useFakeTimers()
+    await loadPdfText('/api/bills/b1/text/9013')
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('fixture sanity: the generated PDF is a PDF', () => {

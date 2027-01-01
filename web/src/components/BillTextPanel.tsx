@@ -124,9 +124,11 @@ interface BillTextPanelProps {
    * can match a paste against it (#1347) without fetching anything itself.
    */
   onTextLoaded?: (docId: string, html: string) => void
+  /** Called with the document the panel shows, and null once it is gone, so the composer reads only the PDF being looked at (#1348). */
+  onVersionShown?: (docId: string | null) => void
 }
 
-export function BillTextPanel({ billId, texts, externalOpen, requestedDocId, requestedDocument, passage, groupTexts, groupBadges = false, onTextLoaded }: BillTextPanelProps) {
+export function BillTextPanel({ billId, texts, externalOpen, requestedDocId, requestedDocument, passage, groupTexts, groupBadges = false, onTextLoaded, onVersionShown }: BillTextPanelProps) {
   const [internalOpen, setInternalOpen] = useState(false)
   const open = externalOpen !== undefined ? externalOpen : internalOpen
   // The group's bills as rows, in the order every page in the group shares (#712); null from a server without them.
@@ -136,6 +138,12 @@ export function BillTextPanel({ billId, texts, externalOpen, requestedDocId, req
   const [selectedDocId, setSelectedDocId] = useState<string | null>(
     texts.length > 0 ? texts[0].docId : (baseTexts[0]?.docId ?? null)
   )
+  const versionShownRef = useRef(onVersionShown)
+  versionShownRef.current = onVersionShown
+  useEffect(() => {
+    versionShownRef.current?.(selectedDocId)
+    return () => versionShownRef.current?.(null)
+  }, [selectedDocId])
   const [loadedContent, setLoadedContent] = useState<Map<string, string>>(new Map())
   const [pdfBlobUrls, setPdfBlobUrls] = useState<Map<string, string>>(new Map())
   const [failedDocIds, setFailedDocIds] = useState<Set<string>>(new Set())

@@ -59,6 +59,8 @@ export function useBillQuotePaste(source: (() => BillQuoteSource | null) | undef
     const tr = closeHistory(view.state.tr.replaceRangeWith(from, to, billQuoteNode(view.state.schema, quote)))
     const pos = tr.mapping.map(from, 1)
     view.dispatch(tr)
+    // Close the undo step after it too: text typed in the next moments (a PDF's conversion lands late) starts its own.
+    view.dispatch(closeHistory(view.state.tr))
     // Where the quote landed: at or just after where the text started.
     let at = -1
     view.state.doc.nodesBetween(Math.max(0, pos - 2), Math.min(view.state.doc.content.size, pos + 2), (node, p) => {

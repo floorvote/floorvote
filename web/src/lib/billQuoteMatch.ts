@@ -194,3 +194,17 @@ export async function judgePasteAsync(
   }
   return d.kind === 'convert' ? { kind: 'convert', quote, older } : { kind: 'offer', quote, older, places: d.places, close: d.close }
 }
+
+/**
+ * Which PDF versions a paste may read (#1348): the one the bill text panel is
+ * showing, and the newest version when that is a different PDF. Pasting a
+ * member's own words on a bill with many PDF versions would otherwise download
+ * and parse each of them. `docs` are the bill's versions, newest first.
+ */
+export function readablePdfDocIds(docs: readonly { docId: string; pdf: boolean }[], shownDocId: string | null): Set<string> {
+  const ids = new Set<string>()
+  if (docs[0]?.pdf) ids.add(docs[0].docId)
+  const shown = docs.find(d => d.docId === shownDocId)
+  if (shown?.pdf) ids.add(shown.docId)
+  return ids
+}

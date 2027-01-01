@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { judgePasteAsync, sourceHasPdf, type BillQuoteSource } from './billQuoteMatch'
+import { judgePasteAsync, readablePdfDocIds, sourceHasPdf, type BillQuoteSource } from './billQuoteMatch'
 import { buildPdfText, type PdfText } from './pdfText'
 
 // What a paste becomes on a PDF bill (#1348): the spec's rules for HTML bill
@@ -145,5 +145,27 @@ describe('judgePasteAsync, a PDF with no text layer', () => {
   it('collapses whitespace in the text it quotes', async () => {
     const v = await judgePasteAsync('The board   shall certify the results\nof each election within ten days.', scan, load)
     expect(v).toMatchObject({ kind: 'ask-page', text: 'The board shall certify the results of each election within ten days.' })
+  })
+})
+
+describe('readablePdfDocIds', () => {
+  const docs = [{ docId: 'a', pdf: false }, { docId: 'b', pdf: true }, { docId: 'c', pdf: true }, { docId: 'd', pdf: true }]
+
+  it('is the PDF the panel shows, and the newest version when that is a different PDF', () => {
+    expect(readablePdfDocIds([{ docId: 'n', pdf: true }, ...docs], 'c')).toEqual(new Set(['n', 'c']))
+    expect(readablePdfDocIds([{ docId: 'n', pdf: true }, ...docs], 'n')).toEqual(new Set(['n']))
+  })
+
+  it('leaves out a newest version that is HTML, and a shown version that is HTML', () => {
+    expect(readablePdfDocIds(docs, 'd')).toEqual(new Set(['d']))
+    expect(readablePdfDocIds(docs, 'a')).toEqual(new Set())
+  })
+
+  it('reads no PDF when the panel shows none and the newest is not one', () => {
+    expect(readablePdfDocIds(docs, null)).toEqual(new Set())
+  })
+
+  it('never includes the other PDF versions', () => {
+    expect(readablePdfDocIds([{ docId: 'n', pdf: true }, ...docs], 'c').has('b')).toBe(false)
   })
 })

@@ -16,8 +16,14 @@ import { looksLikePdf } from './pdfPages'
 export const PDF_RETRY_AFTER_MS = 30_000
 /** The longest a fetch and read may take before it counts as failed. */
 const LOAD_TIMEOUT_MS = 30_000
-/** Fewer non-space characters than this in a whole PDF means no text layer (a scan, or a page number stamped on one). */
-const NO_TEXT_LAYER_CHARS = 10
+/**
+ * A page with fewer non-space characters than this has no text of its own: a
+ * scan, or a scan with a stamp, a page number, or a header on it. A PDF has no
+ * text layer when fewer than half its pages have more.
+ */
+const TEXT_PAGE_CHARS = 40
+/** The most documents kept read, oldest dropped first: a long bill's text and its index are tens of megabytes. */
+const MAX_CACHED = 4
 /** The most pages read. A longer file's later pages are left unread. */
 const MAX_PAGES = 1500
 
@@ -48,8 +54,8 @@ export function normalizePdfText(text: string): string {
     .replace(/(\p{L})[-\u2010\u2011]\s+(?=\p{Ll})/gu, '$1')
 }
 
-/** Pages' text as one searchable document. */
-export function buildPdfText(pages: readonly string[]): PdfText {
+/** Pages' text as one searchable document. `pageCount` is the file's, when it has more pages than were read. */
+export function buildPdfText(pages: readonly string[], pageCount: number = pages.length): PdfText {
   const normalized = pages.map(normalizePdfText)
   const pageStarts: number[] = []
   let text = ''
@@ -57,8 +63,8 @@ export function buildPdfText(pages: readonly string[]): PdfText {
     pageStarts.push(text.length)
     text += `${page}\n`
   }
-  const characters = normalized.reduce((n, page) => n + page.replace(/\s/g, '').length, 0)
-  return { pageCount: pages.length, hasText: characters >= NO_TEXT_LAYER_CHARS, doc: preparePassageDoc(text), pageStarts }
+  const textPages = normalized.filter(page => page.replace(/\s/g, '').length >= TEXT_PAGE_CHARS).length
+  return { pageCount, hasText: textPages > 0 && textPages * 2 >= pages.length, doc: preparePassageDoc(text), pageStarts }
 }
 
 /** The page (counting from 1) the character at `offset` of a PDF's text is on. */
@@ -107,24 +113,27 @@ async function loadPdfjs() {
   return pdfjs
 }
 
-async function readPdf(url: string): Promise<PdfText | null> {
-  const res = await fetch(url, { credentials: 'include' })
+async function readPdf(url: string, signal: AbortSignal): Promise<PdfText | null> {
+  const res = await fetch(url, { credentials: 'include', signal })
   if (!res.ok) return null
   const bytes = await res.arrayBuffer()
   // A legislature's HTML error page under a PDF's key is no PDF, as the panel decides too.
   if (!looksLikePdf(bytes)) return null
   const pdfjs = await loadPdfjs()
+  if (signal.aborted) return null
   // Quiet: a warning about a font that reading text doesn't need is noise.
   const task = pdfjs.getDocument({ data: new Uint8Array(bytes), verbosity: 0 })
+  // Giving up (the timeout) stops the parse, so a later paste doesn't start a second beside it.
+  signal.addEventListener('abort', () => { void task.destroy() }, { once: true })
   try {
     const doc = await task.promise
     const pages: string[] = []
-    for (let n = 1; n <= Math.min(doc.numPages, MAX_PAGES); n++) {
+    for (let n = 1; n <= Math.min(doc.numPages, MAX_PAGES) && !signal.aborted; n++) {
       const page = await doc.getPage(n)
       const content = await page.getTextContent()
       pages.push(content.items.map(item => ('str' in item ? item.str + (item.hasEOL ? '\n' : '') : '')).join(''))
     }
-    return buildPdfText(pages)
+    return signal.aborted ? null : buildPdfText(pages, doc.numPages)
   } finally {
     void task.destroy()
   }
@@ -132,20 +141,23 @@ async function readPdf(url: string): Promise<PdfText | null> {
 
 /**
  * A PDF's text, fetched from `url` (the one the viewer uses) and read with
- * pdf.js, once per document. Null when it couldn't be: the answer is kept for
- * `PDF_RETRY_AFTER_MS`, so a paste while it fails doesn't fetch again.
+ * pdf.js, once per document, the last few kept. Null when it couldn't be: the
+ * answer is kept for `PDF_RETRY_AFTER_MS`, so a paste while it fails doesn't
+ * fetch again. A read that takes longer than `LOAD_TIMEOUT_MS` is aborted.
  */
 export function loadPdfText(url: string): Promise<PdfText | null> {
   const kept = CACHE.get(url)
   if (kept && !(kept.failed && Date.now() - kept.at > PDF_RETRY_AFTER_MS)) return kept.result
   const entry: Entry = { at: Date.now(), failed: false, result: Promise.resolve(null) }
-  entry.result = Promise.race([
-    readPdf(url),
-    new Promise<null>(resolve => setTimeout(resolve, LOAD_TIMEOUT_MS, null)),
-  ]).catch(() => null).then(pdf => {
+  const abort = new AbortController()
+  const timer = setTimeout(() => abort.abort(), LOAD_TIMEOUT_MS)
+  entry.result = readPdf(url, abort.signal).catch(() => null).then(pdf => {
+    clearTimeout(timer)
     if (pdf === null) { entry.failed = true; entry.at = Date.now() }
     return pdf
   })
+  CACHE.delete(url)
   CACHE.set(url, entry)
+  while (CACHE.size > MAX_CACHED) CACHE.delete(CACHE.keys().next().value!)
   return entry.result
 }

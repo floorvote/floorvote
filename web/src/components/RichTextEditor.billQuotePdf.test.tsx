@@ -256,6 +256,25 @@ describe('pasting from a PDF with no text layer', () => {
   })
 })
 
+describe('undo after a late conversion', () => {
+  it('leaves what was typed right after the conversion as its own undo step, so one undo removes only that', async () => {
+    const { pm, editor } = await mount()
+    paste(pm, EXACT)
+    await waitFor(() => expect(billQuoteIn(editor)).not.toBeNull())
+    // Where the caret is after a paste: just after the quote that replaced it.
+    let after = 0
+    editor.state.doc.descendants((node, pos) => { if (node.type.name === 'billQuote') after = pos + node.nodeSize })
+    act(() => { editor.chain().insertContentAt(after, { type: 'paragraph', content: [{ type: 'text', text: 'x' }] }).run() })
+    expect(textIn(editor)).toContain('x')
+    act(() => { editor.commands.undo() })
+    expect(textIn(editor)).not.toMatch(/x$/)
+    expect(billQuoteIn(editor)).not.toBeNull()
+    act(() => { editor.commands.undo() })
+    expect(billQuoteIn(editor)).toBeNull()
+    expect(textIn(editor)).toContain(EXACT)
+  })
+})
+
 describe('a PDF that cannot be read', () => {
   it('is a plain paste when the fetch fails, with no error, and the next paste does not fetch again', async () => {
     answer = () => { throw new TypeError('Failed to fetch') }
