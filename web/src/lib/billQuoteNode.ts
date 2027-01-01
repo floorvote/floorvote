@@ -1,6 +1,8 @@
 import { Node } from '@tiptap/core'
+import { ReactNodeViewRenderer } from '@tiptap/react'
 import type { Node as PmNode, Schema } from '@tiptap/pm/model'
 import { billQuoteHashOf, billQuoteLabel, readBillQuote, type BillQuote } from './billQuote'
+import { BillQuoteNodeView } from '../components/BillQuoteNodeView'
 
 /**
  * A bill quote in the composer (#1347): one block that can't be edited inside,
@@ -9,6 +11,11 @@ import { billQuoteHashOf, billQuoteLabel, readBillQuote, type BillQuote } from '
  * editing a comment that holds one keeps it. Its rule goes before the
  * blockquote's, and a blockquote whose attributes don't make a whole bill
  * quote stays a plain blockquote.
+ *
+ * It is stored as the blockquote above, its label paragraph included, but shown
+ * (BillQuoteNodeView) with a header made from the bill and version, as a posted
+ * comment shows it, and a "…" menu. `currentBill` gives the number of the bill the
+ * composer is on, so the header shows a chip only for another bill's text.
  */
 export const BillQuoteNode = Node.create({
   name: 'billQuote',
@@ -16,6 +23,14 @@ export const BillQuoteNode = Node.create({
   atom: true,
   selectable: true,
   draggable: false,
+
+  addOptions() {
+    return { currentBill: (() => null) as () => string | null }
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(BillQuoteNodeView)
+  },
 
   addAttributes() {
     const attr = (read: (el: HTMLElement) => unknown, fallback: unknown) => ({ default: fallback, rendered: false, parseHTML: read })
@@ -27,6 +42,10 @@ export const BillQuoteNode = Node.create({
       bill: attr(el => el.getAttribute('data-bill') ?? '', ''),
       version: attr(el => el.getAttribute('data-version') ?? '', ''),
       text: attr(el => readBillQuote(el)?.text ?? '', ''),
+      // The words as they were pasted, kept while the quote is in the composer so "Keep as text" gives them back. Never stored.
+      pasted: attr(() => '', ''),
+      // Whether text came before the paste in its paragraph, so the conversion split that paragraph and "Keep as text" rejoins it.
+      joinBefore: attr(() => false, false),
     }
   },
 
@@ -51,6 +70,6 @@ export const BillQuoteNode = Node.create({
 })
 
 /** A bill quote node for the composer's schema. */
-export function billQuoteNode(schema: Schema, quote: BillQuote): PmNode {
-  return schema.nodes.billQuote.create({ ...quote })
+export function billQuoteNode(schema: Schema, quote: BillQuote, pasted = '', joinBefore = false): PmNode {
+  return schema.nodes.billQuote.create({ ...quote, pasted, joinBefore })
 }
