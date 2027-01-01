@@ -4,7 +4,7 @@ import { EditorContent, EditorContext, ReactRenderer, useEditor } from '@tiptap/
 import { color, radius, fontSize, fontWeight } from '../styles/tokens'
 import { StarterKit } from '@tiptap/starter-kit'
 import { ReplyBlockquote, replyQuoteContent } from '../lib/replyBlockquote'
-import { REPLY_QUOTE_INSERT, ReplyQuoteLock, quoteDatesOf, setQuoteDates } from '../lib/replyQuoteLock'
+import { REPLY_QUOTE_ALLOW, ReplyQuoteLock, quoteDatesOf, setQuoteDates } from '../lib/replyQuoteLock'
 import { closeHistory } from '@tiptap/pm/history'
 import { Extension } from '@tiptap/core'
 import { Placeholder } from '@tiptap/extension-placeholder'
@@ -287,7 +287,7 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
       // after the frame that finishes focus()): scroll the composer itself into view.
       // The quote lock lets only this insert add to a quote. The insert is its own undo step, apart from typing before or after it.
       editor.chain()
-        .command(({ tr }) => { closeHistory(tr.setMeta(REPLY_QUOTE_INSERT, true)); return true })
+        .command(({ tr }) => { closeHistory(tr.setMeta(REPLY_QUOTE_ALLOW, true)); return true })
         .insertContentAt({ from, to: doc.content.size }, replyQuoteContent(quote, enableMentions))
         .focus('end', { scrollIntoView: false })
         .run()

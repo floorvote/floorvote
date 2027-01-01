@@ -7,6 +7,7 @@ import { createRef } from 'react'
 import { render, waitFor, act } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
 import { NodeSelection, TextSelection } from '@tiptap/pm/state'
+import { closeHistory } from '@tiptap/pm/history'
 import { RichTextEditor, type RichTextEditorHandle } from './RichTextEditor'
 import type { ReplyQuote } from '../lib/replyQuote'
 
@@ -484,5 +485,177 @@ describe('undo and redo with a locked quote', () => {
     await act(async () => { editor.commands.undo() })
     expect(editor.getHTML()).toContain('data-comment-id="c-aaron"')
     expect(editor.getHTML()).toContain('data-type="mention"')
+  })
+})
+
+// Review round (#1344): a selection that crosses a quote's edge deletes normally; one that takes in the
+// header takes the whole quote; typing or pasting over either lands outside the quote.
+describe('selections that cross a reply quote\'s edge', () => {
+  /** A quote, then "Reply here." below it, with the selection from inside "Or more." to inside "Reply here.". */
+  async function crossEdge() {
+    const m = await mount()
+    await m.quoteIn(aaron)
+    await act(async () => { m.editor.commands.insertContent('Reply here.') })
+    // What comes next is its own undo step, as it would be after a pause.
+    dispatch(m.editor, tr => closeHistory(tr))
+    const from = textPos(m.editor, 'Or more.') + 2
+    const to = textPos(m.editor, 'Reply here.') + 'Reply '.length
+    dispatch(m.editor, tr => tr.setSelection(TextSelection.create(tr.doc, from, to)))
+    return m
+  }
+  const quoteParas = (editor: Editor) => Array.from(new DOMParser().parseFromString(editor.getHTML(), 'text/html').querySelectorAll('blockquote > p')).map(p => p.textContent)
+  const after = (editor: Editor) => {
+    const body = new DOMParser().parseFromString(editor.getHTML(), 'text/html').body
+    return Array.from(body.children).filter(c => c.tagName === 'P').map(p => p.textContent)
+  }
+  function cut(editor: Editor): void {
+    const data = new Map<string, string>()
+    const event = new Event('cut', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'clipboardData', { value: { clearData: () => data.clear(), setData: (t: string, v: string) => data.set(t, v), getData: (t: string) => data.get(t) ?? '' } })
+    act(() => { editor.view.dom.dispatchEvent(event) })
+  }
+  async function flush() { await act(async () => { await Promise.resolve() }) }
+
+  it('Backspace deletes the selected end of the quote and the start of the text below, keeping both apart', async () => {
+    const { editor } = await crossEdge()
+    key(editor, 'Backspace')
+    expect(quoteParas(editor)).toEqual(['@Aaron Greer', 'Notice should be thirty days.', 'Or'])
+    expect(after(editor)).toEqual(['here.'])
+  })
+
+  it('Delete does the same', async () => {
+    const { editor } = await crossEdge()
+    key(editor, 'Delete')
+    expect(quoteParas(editor)).toEqual(['@Aaron Greer', 'Notice should be thirty days.', 'Or'])
+    expect(after(editor)).toEqual(['here.'])
+  })
+
+  it('Cut does the same', async () => {
+    const { editor } = await crossEdge()
+    cut(editor)
+    await flush()
+    expect(quoteParas(editor)).toEqual(['@Aaron Greer', 'Notice should be thirty days.', 'Or'])
+    expect(after(editor)).toEqual(['here.'])
+  })
+
+  it('typing over the selection writes below the quote, never inside it', async () => {
+    const { editor } = await crossEdge()
+    act(() => { editor.view.dom.dispatchEvent(new KeyboardEvent('keypress', { key: 'X', charCode: 88, bubbles: true, cancelable: true })) })
+    expect(quoteParas(editor)).toEqual(['@Aaron Greer', 'Notice should be thirty days.', 'Or'])
+    expect(after(editor)).toEqual(['Xhere.'])
+  })
+
+  it('pasting over the selection writes below the quote, never inside it', async () => {
+    const { editor } = await crossEdge()
+    act(() => { editor.view.pasteText('Pasted ') })
+    expect(quoteParas(editor)).toEqual(['@Aaron Greer', 'Notice should be thirty days.', 'Or'])
+    expect(after(editor)).toEqual(['Pasted here.'])
+  })
+
+  it('undo brings back what a cross-edge delete took', async () => {
+    const { editor } = await crossEdge()
+    const before = editor.getHTML()
+    key(editor, 'Backspace')
+    await act(async () => { editor.commands.undo() })
+    expect(editor.getHTML()).toBe(before)
+  })
+
+  it('a selection from the text above into the quoted text takes the whole quote, as it takes in the header', async () => {
+    const { editor, quoteIn } = await mount({ initialContent: '<p>Above.</p>' })
+    await quoteIn(aaron)
+    dispatch(editor, tr => tr.setSelection(TextSelection.create(tr.doc, textPos(editor, 'Above.') + 3, textPos(editor, 'Or more.') + 2)))
+    key(editor, 'Backspace')
+    expect(editor.getHTML()).not.toContain('blockquote')
+    expect(editor.getText()).toContain('Abo')
+    // None of the quoted text is left behind as the writer's own.
+    expect(editor.getText()).not.toContain('more.')
+  })
+
+  it('composing (IME) over the selection clears it first and composes below the quote', async () => {
+    const { editor } = await crossEdge()
+    act(() => { editor.view.dom.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' })) })
+    expect(quoteParas(editor)).toEqual(['@Aaron Greer', 'Notice should be thirty days.', 'Or'])
+    expect(after(editor)).toEqual(['here.'])
+    expect(cursorBlock(editor)).toBe('top:1')
+  })
+
+  it('Cut of a selection starting on the header line deletes the whole quote', async () => {
+    const { editor, quoteIn } = await mount({ initialContent: '<p>Above.</p>' })
+    await quoteIn(aaron)
+    const { pos, size } = quoteAt(editor)
+    dispatch(editor, tr => tr.setSelection(TextSelection.create(tr.doc, pos + 2, pos + size - 2)))
+    cut(editor)
+    await flush()
+    expect(editor.getHTML()).not.toContain('blockquote')
+    expect(editor.getHTML()).not.toContain('data-type="mention"')
+    expect(editor.getText()).toContain('Above.')
+  })
+
+  it('typing over a selection that takes in the header replaces the whole quote with the text, outside any quote', async () => {
+    const { editor, quoteIn } = await mount({ initialContent: '<p>Above.</p>' })
+    await quoteIn(aaron)
+    await act(async () => { editor.commands.insertContent('Reply here.') })
+    const { pos } = quoteAt(editor)
+    dispatch(editor, tr => tr.setSelection(TextSelection.create(tr.doc, pos + 2, textPos(editor, 'Reply here.') + 'Reply '.length)))
+    act(() => { editor.view.dom.dispatchEvent(new KeyboardEvent('keypress', { key: 'X', charCode: 88, bubbles: true, cancelable: true })) })
+    expect(editor.getHTML()).not.toContain('blockquote')
+    expect(after(editor)).toEqual(['Above.', 'Xhere.'])
+  })
+
+  it('typing over a selection from the text above into the quote writes where the selection began', async () => {
+    const { editor, quoteIn } = await mount({ initialContent: '<p>Above.</p>' })
+    await quoteIn(aaron)
+    dispatch(editor, tr => tr.setSelection(TextSelection.create(tr.doc, textPos(editor, 'Above.') + 3, textPos(editor, 'Or more.') + 2)))
+    act(() => { editor.view.dom.dispatchEvent(new KeyboardEvent('keypress', { key: 'X', charCode: 88, bubbles: true, cancelable: true })) })
+    expect(editor.getHTML()).not.toContain('blockquote')
+    expect(after(editor)[0]).toBe('AboX')
+  })
+
+  it('deleting all of the quoted text takes the whole quote, so no empty "said:" quote is left', async () => {
+    const { editor, quoteIn } = await mount()
+    await quoteIn(aaron)
+    const from = textPos(editor, 'Notice should be thirty days.')
+    const to = textPos(editor, 'Or more.') + 'Or more.'.length
+    dispatch(editor, tr => tr.setSelection(TextSelection.create(tr.doc, from, to)))
+    key(editor, 'Backspace')
+    expect(editor.getHTML()).not.toContain('blockquote')
+  })
+
+  it('still rejects typing over a selection inside the quoted text', async () => {
+    const { editor, quoteIn } = await mount()
+    await quoteIn(aaron)
+    const before = editor.getHTML()
+    const at = textPos(editor, 'Notice should be thirty days.')
+    dispatch(editor, tr => tr.setSelection(TextSelection.create(tr.doc, at, textPos(editor, 'Or more.') + 2)))
+    act(() => { editor.view.dom.dispatchEvent(new KeyboardEvent('keypress', { key: 'X', charCode: 88, bubbles: true, cancelable: true })) })
+    expect(editor.getHTML()).toBe(before)
+  })
+})
+
+describe('marks that change what quoted words say', () => {
+  it('rejects a link on quoted words', async () => {
+    const { editor, quoteIn } = await mount()
+    await quoteIn(aaron)
+    const at = textPos(editor, 'Or more.')
+    await act(async () => { editor.chain().setTextSelection({ from: at, to: at + 2 }).setLink({ href: 'https://example.com' }).run() })
+    expect(editor.getHTML()).not.toContain('href')
+  })
+
+  it('rejects strikethrough on quoted words', async () => {
+    const { editor, quoteIn } = await mount()
+    await quoteIn(aaron)
+    const at = textPos(editor, 'Or more.')
+    await act(async () => { editor.chain().setTextSelection({ from: at, to: at + 2 }).toggleStrike().run() })
+    expect(editor.getHTML()).not.toContain('<s>')
+  })
+})
+
+describe('the reply quote for screen readers', () => {
+  it('names whose quote it is on the quote itself', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-31T17:00:00Z'))
+    const { editor, quoteIn } = await mount({ quoteDates: new Map([['c-aaron', '2026-12-30 17:00:00']]) })
+    await quoteIn(aaron)
+    expect(editor.view.dom.querySelector('blockquote')!.getAttribute('aria-label')).toBe('Quote from Aaron Greer, Dec 30')
   })
 })

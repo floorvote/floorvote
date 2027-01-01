@@ -16,7 +16,7 @@ import { plainDate } from './time'
  * Meta on a transaction allowed to add to reply quotes: the Reply button's insert
  * and the plugin's own fixes. Every other change may only take quoted text away.
  */
-export const REPLY_QUOTE_INSERT = 'replyQuoteInsert'
+export const REPLY_QUOTE_ALLOW = 'replyQuoteInsert'
 
 interface LockState {
   /** When each quoted comment was posted (a stored timestamp), by comment id. */
@@ -56,11 +56,17 @@ function replyQuotes(doc: PMNode): Array<{ node: PMNode; pos: number }> {
   return found
 }
 
-/** The quote as a sequence: each character, each inline node, and the start of each block. */
+/** Marks that change what quoted words say or where they point. Bold and italic only emphasize, and are allowed. */
+const MEANING_MARKS = new Set(['link', 'strike'])
+
+/** The quote as a sequence: each character (with any meaning mark on it), each inline node, and the start of each block. */
 function tokens(quote: PMNode): string[] {
   const out: string[] = []
   quote.descendants(node => {
-    if (node.isText) out.push(...Array.from(node.text!))
+    if (node.isText) {
+      const marks = node.marks.filter(m => MEANING_MARKS.has(m.type.name)).map(m => `${m.type.name}:${JSON.stringify(m.attrs)}`).join(',')
+      out.push(...Array.from(node.text!, ch => (marks ? `${ch}|${marks}` : ch)))
+    }
     else if (node.isBlock) out.push(`<${node.type.name}>`)
     else out.push(`@${node.type.name}:${JSON.stringify(node.attrs)}`)
   })
@@ -155,6 +161,9 @@ function buildDecorations(doc: PMNode, dates: ReadonlyMap<string, string>): Deco
     const postedAt = dates.get(node.attrs.commentId as string)
     const said = postedAt ? ` said on ${plainDate(postedAt)}:` : ' said:'
     decorations.push(Decoration.node(from, to, { contenteditable: 'false', class: 'reply-quote-header' }))
+    // A screen reader's caret skips the read-only header line, so the quote itself says whose it is.
+    const author = header.firstChild!.attrs.label as string | null
+    if (author) decorations.push(Decoration.node(pos, pos + node.nodeSize, { 'aria-label': `Quote from ${author}${postedAt ? `, ${plainDate(postedAt)}` : ''}` }))
     decorations.push(Decoration.widget(to - 1, () => {
       const span = document.createElement('span')
       span.className = 'reply-quote-said'
@@ -168,34 +177,84 @@ function buildDecorations(doc: PMNode, dates: ReadonlyMap<string, string>): Deco
 /** Put the cursor at the start of the paragraph after a quote, making one if there is none. */
 function moveBelow(view: EditorView, quote: { node: PMNode; pos: number }): void {
   const end = quote.pos + quote.node.nodeSize
-  const tr = view.state.tr.setMeta(REPLY_QUOTE_INSERT, true)
+  const tr = view.state.tr.setMeta(REPLY_QUOTE_ALLOW, true)
   if (tr.doc.nodeAt(end)?.type.name !== 'paragraph') tr.insert(end, view.state.schema.nodes.paragraph.create())
   view.dispatch(tr.setSelection(TextSelection.create(tr.doc, end + 1)))
 }
 
 /**
- * A selection covering all of a quote's text deletes the whole quote (its header
- * included), as a selection of the node itself would. Returns false to leave the
- * key to the editor.
+ * Delete a selection that touches a reply quote without ever joining anything
+ * into the quote, which the lock would reject (the delete would then do nothing):
+ * - a selection that takes in any of the header line, or all of the quoted text,
+ *   takes the whole quote, since the header can't be partly removed;
+ * - one that runs from the quoted text out below the quote deletes the two parts
+ *   separately, so the text below stays below.
+ * Returns null when the editor's own delete is fine: a selection inside one quote
+ * (it only trims) or one not touching a quote. With the transaction comes the
+ * place outside any quote where text typed or pasted over the selection goes.
  */
-function deleteCoveredQuotes(view: EditorView): boolean {
-  const { from, to, empty } = view.state.selection
-  if (empty || view.state.selection instanceof NodeSelection) return false
+export function deleteAroundQuotes(state: EditorState): { tr: Transaction; outside: number } | null {
+  const sel = state.selection
+  if (sel.empty || sel instanceof NodeSelection) return null
+  const { from, to } = sel
   let start = from
   let end = to
-  for (const { node, pos } of replyQuotes(view.state.doc)) {
-    if (from <= pos + 2 && to >= pos + node.nodeSize - 2 && to > pos && from < pos + node.nodeSize) {
+  let split: number | null = null
+  for (const { node, pos } of replyQuotes(state.doc)) {
+    const quoteEnd = pos + node.nodeSize
+    if (to <= pos + 1 || from >= quoteEnd - 1) continue
+    const header = headerOf(node)
+    const bodyStart = pos + 1 + (header ? header.nodeSize : 0)
+    const takesHeader = !!header && from < bodyStart && to > pos + 1
+    const takesAllText = from <= bodyStart + 1 && to >= quoteEnd - 2
+    if (takesHeader || takesAllText) {
       start = Math.min(start, pos)
-      end = Math.max(end, pos + node.nodeSize)
+      end = Math.max(end, quoteEnd)
+    } else if (from > pos && to >= quoteEnd) {
+      split = quoteEnd
     }
   }
-  if (start === from && end === to) return false
-  view.dispatch(view.state.tr.delete(start, end))
+  if (split === null && start === from && end === to) return null
+  const tr = state.tr
+  if (split !== null && split < end) tr.delete(split, end)
+  tr.delete(start, split !== null ? Math.min(split - 1, end) : end)
+  // Text typed over the selection goes where it began, when that is outside a quote; else where it ended.
+  const fromOutside = !quoteAround(state.doc.resolve(from)) && start === from
+  const at = fromOutside ? tr.mapping.map(from, -1) : tr.mapping.map(end, 1)
+  return { tr, outside: outsidePos(tr.doc, at) }
+}
+
+/** A text position at or after `pos` that is not inside a reply quote. */
+function outsidePos(doc: PMNode, pos: number): number {
+  const $pos = doc.resolve(pos)
+  if ($pos.parent.inlineContent && !quoteAround($pos)) return pos
+  let found = Selection.findFrom($pos, 1, true)
+  while (found && quoteAround(found.$from)) {
+    const quote = quoteAround(found.$from)!
+    found = Selection.findFrom(doc.resolve(quote.pos + quote.node.nodeSize), 1, true)
+  }
+  return found ? found.from : pos
+}
+
+function deleteWithQuotes(view: EditorView): boolean {
+  const result = deleteAroundQuotes(view.state)
+  if (!result) return false
+  view.dispatch(result.tr)
+  return true
+}
+
+/** Replace a selection touching a quote with typed or pasted content, put outside the quote. */
+function replaceAroundQuotes(view: EditorView, insert: (tr: Transaction, at: number) => void): boolean {
+  const result = deleteAroundQuotes(view.state)
+  if (!result) return false
+  const { tr, outside } = result
+  insert(tr, outside)
+  view.dispatch(tr.scrollIntoView())
   return true
 }
 
 function handleBackspace(view: EditorView): boolean {
-  if (deleteCoveredQuotes(view)) return true
+  if (deleteWithQuotes(view)) return true
   const { selection, doc } = view.state
   if (!selection.empty || !(selection instanceof TextSelection)) return false
   const $from = selection.$from
@@ -248,7 +307,7 @@ export const ReplyQuoteLock = Extension.create({
         return true
       },
       Backspace: () => handleBackspace(this.editor.view),
-      Delete: () => deleteCoveredQuotes(this.editor.view),
+      Delete: () => deleteWithQuotes(this.editor.view),
     }
   },
 
@@ -267,9 +326,39 @@ export const ReplyQuoteLock = Extension.create({
         },
         props: {
           decorations: state => replyQuoteKey.getState(state)?.decorations,
+          // Typing or pasting over a selection that touches a quote: delete it as the keys do, then write outside the quote.
+          handleTextInput: (view, from, to, text) => {
+            const { selection } = view.state
+            if (selection.empty || from !== selection.from || to !== selection.to) return false
+            return replaceAroundQuotes(view, (tr, at) => {
+              tr.insertText(text, at)
+              tr.setSelection(TextSelection.create(tr.doc, at + text.length))
+            })
+          },
+          handlePaste: (view, _event, slice) => replaceAroundQuotes(view, (tr, at) => {
+            tr.setSelection(TextSelection.create(tr.doc, at)).replaceSelection(slice)
+          }),
+          handleDOMEvents: {
+            // The editor copies the selection, then deletes it in a way the lock rejects: delete it as the keys do.
+            cut: view => {
+              const before = view.state
+              const result = deleteAroundQuotes(before)
+              if (!result) return false
+              queueMicrotask(() => {
+                if (!view.isDestroyed && view.state === before) view.dispatch(result.tr)
+              })
+              return false
+            },
+            // Composing over such a selection: clear it first, and compose outside the quote.
+            compositionstart: view => {
+              const result = deleteAroundQuotes(view.state)
+              if (result) view.dispatch(result.tr.setSelection(TextSelection.create(result.tr.doc, result.outside)))
+              return false
+            },
+          },
         },
         filterTransaction: (tr, state) => {
-          if (!tr.docChanged || tr.getMeta(REPLY_QUOTE_INSERT) || isHistoryTransaction(tr)) return true
+          if (!tr.docChanged || tr.getMeta(REPLY_QUOTE_ALLOW) || isHistoryTransaction(tr)) return true
           return onlyTrims(state.doc, tr.doc)
         },
         appendTransaction: (trs, oldState, newState) => {
@@ -281,14 +370,14 @@ export const ReplyQuoteLock = Extension.create({
             tr.setSelection(moved)
             changed = true
           }
-          return changed ? tr.setMeta(REPLY_QUOTE_INSERT, true) : null
+          return changed ? tr.setMeta(REPLY_QUOTE_ALLOW, true) : null
         },
         // Content loaded with a quote at its end gets its paragraph too, once the editor is up.
         view: view => {
           queueMicrotask(() => {
             if (view.isDestroyed) return
             const tr = view.state.tr
-            if (withParagraphsAfterQuotes(view.state, tr)) view.dispatch(tr.setMeta(REPLY_QUOTE_INSERT, true).setMeta('addToHistory', false))
+            if (withParagraphsAfterQuotes(view.state, tr)) view.dispatch(tr.setMeta(REPLY_QUOTE_ALLOW, true).setMeta('addToHistory', false))
           })
           return {}
         },
