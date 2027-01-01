@@ -1,5 +1,5 @@
 // Pasting text from a PDF bill makes a bill quote with a page (#1348). The same
-// rules as an HTML bill: the paste lands as text, then converts (its "..." menu has Keep as text) or is
+// rules as an HTML bill: the paste lands as text, then converts (its options menu has Keep as text) or is
 // offered. pdf.js reads the PDF, and loads only when a paste needs it. A PDF with
 // no text layer asks for the page. Invented bill HB 204 and generated PDFs.
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
@@ -73,7 +73,7 @@ const billQuoteIn = (editor: Editor) => body(editor.getHTML()).querySelector('bl
 const bar = () => screen.queryByTestId('bill-quote-bar')
 const barButton = (name: string | RegExp) => within(bar()!).getByRole('button', { name })
 const textIn = (editor: Editor) => editor.getText()
-/** The bill quote as the composer shows it (its view is drawn just after the conversion), its header, and its "..." button. */
+/** The bill quote as the composer shows it (its view is drawn just after the conversion), its header, and its options button. */
 const shown = (pm: HTMLElement) => pm.querySelector('blockquote[data-doc-id]') as HTMLElement
 const shownHeader = (pm: HTMLElement) => shown(pm).querySelector(':scope > p:first-child') as HTMLElement
 const optionsButton = (pm: HTMLElement) => within(shown(pm)).getByRole('button', { name: 'Bill quote options' })
@@ -95,7 +95,7 @@ describe('pasting from a text PDF', () => {
     expect(fetched).toEqual([URLS.current])
   })
 
-  it('shows the header "From the bill text (<version>, p. N)", with no bill number, and a "..." menu', async () => {
+  it('shows the header "From the bill text (<version>, p. N)", with no bill number, and an options menu', async () => {
     const { pm } = await mount()
     paste(pm, EXACT)
     await waitFor(() => expect(shown(pm)).not.toBeNull())
@@ -104,6 +104,7 @@ describe('pasting from a text PDF', () => {
     expect(shown(pm).getAttribute('data-page')).toBe('2')
     expect(shown(pm).hasAttribute('data-start')).toBe(false)
     expect(optionsButton(pm).getAttribute('aria-haspopup')).toBe('menu')
+    expect(optionsButton(pm).querySelector('.material-symbols-outlined')?.textContent).toBe('more_vert')
   })
 
   it('shows a bill chip, the version, and the page for a PDF quote from a different bill, as when editing a comment that holds one', async () => {
@@ -150,7 +151,7 @@ describe('pasting from a text PDF', () => {
     expect(textIn(editor)).toContain(EXACT)
   })
 
-  it('gives back the pasted text on "Keep as text" in the quote\'s "..." menu', async () => {
+  it('gives back the pasted text on "Keep as text" in the quote\'s options menu', async () => {
     const user = userEvent.setup()
     const { pm, editor } = await mount()
     paste(pm, EXACT)
@@ -176,7 +177,7 @@ describe('pasting from a text PDF', () => {
     expect(pm.editor.getHTML()).toBe(`<p>Hello</p><p>${EXACT}</p>`)
   })
 
-  it('returns focus to the "..." button when the menu is closed with Escape', async () => {
+  it('returns focus to the options button when the menu is closed with Escape', async () => {
     const user = userEvent.setup()
     const { pm } = await mount()
     paste(pm, EXACT)
