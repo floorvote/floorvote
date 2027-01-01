@@ -28,9 +28,10 @@ vi.mock('react-router-dom', async () => {
 vi.mock('../lib/scrollUtils', () => ({ getScrollContainer: () => ({ scrollTo: vi.fn() }) }))
 
 // The composer's handle, so the test sees what Reply hands it.
-const composer = vi.hoisted(() => ({ insertQuote: vi.fn() }))
+const composer = vi.hoisted(() => ({ insertQuote: vi.fn(), quoteDates: new Map<string, ReadonlyMap<string, string> | undefined>() }))
 vi.mock('../components/RichTextEditor', () => ({
-  RichTextEditor: ({ ref, initialContent }: { ref?: React.Ref<{ insertQuote: (q: unknown) => void }>; initialContent?: string }) => {
+  RichTextEditor: ({ ref, initialContent, quoteDates }: { ref?: React.Ref<{ insertQuote: (q: unknown) => void }>; initialContent?: string; quoteDates?: ReadonlyMap<string, string> }) => {
+    composer.quoteDates.set(initialContent ? 'edit' : 'new', quoteDates)
     if (typeof ref === 'function') ref(composer)
     else if (ref) (ref as React.RefObject<unknown>).current = composer
     return <textarea data-testid={initialContent ? 'edit-composer' : 'comment-composer'} defaultValue="" />
@@ -81,6 +82,7 @@ beforeEach(() => {
   vi.restoreAllMocks()
   authMock.emailRepliesEnabled = true
   composer.insertQuote.mockClear()
+  composer.quoteDates.clear()
   routerMock.params = { billId: '42' }
   routerMock.location = { state: null, pathname: '/bills/42', hash: '', search: '' }
   routerMock.loaderData = makeBill('42', 'HB 1')
@@ -193,6 +195,23 @@ describe('BillDetail Reply button', () => {
     renderWithComments()
     await screen.findByText('Bill HB 1')
     expect(reply('c-aaron').className).not.toContain('comment-reply')
+  })
+
+  it('gives the composer each comment\'s date, for the quote header "said on <date>:"', async () => {
+    renderWithComments()
+    await screen.findByText('Bill HB 1')
+    const dates = composer.quoteDates.get('new')
+    expect(dates?.get('c-aaron')).toBe('2026-12-01 10:00:00')
+    expect(dates?.get('c-sofia')).toBe('2026-12-01 11:00:00')
+  })
+
+  it('gives the edit composer the dates too, for quotes in the comment being edited', async () => {
+    const mine = { ...sofia, id: 'c-mine', userId: 'u1', userName: 'Alice', content: '<p>My own point.</p>', createdAt: '2026-12-02 09:00:00' }
+    routerMock.loaderData = { ...makeBill('42', 'HB 1'), comments: [aaron, mine], commentsTotal: 2 }
+    render(<MemoryRouter><BillDetail /></MemoryRouter>)
+    await screen.findByText('Bill HB 1')
+    fireEvent.click(within(commentEl('c-mine')).getByRole('button', { name: 'Edit' }))
+    expect(composer.quoteDates.get('edit')?.get('c-aaron')).toBe('2026-12-01 10:00:00')
   })
 
   it('keeps an accessible name naming the author', async () => {
