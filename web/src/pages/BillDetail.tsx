@@ -53,6 +53,9 @@ import { HoverTooltip } from '../components/HoverTooltip'
 import { SubjectsTrigger, SubjectsPanel } from '../components/SubjectsDisclosure'
 import { ChangeHistoryTooltip, type ChangeRecord } from '../components/ChangeHistoryTooltip'
 import { RichTextEditor, type RichTextEditorHandle } from '../components/RichTextEditor'
+import { readablePdfDocIds, type BillQuoteSource } from '../lib/billQuoteMatch'
+import { quotedTextOf } from '../lib/billQuote'
+import { normalizeVersionNote } from '../lib/billText'
 import { replyQuoteFor } from '../lib/replyQuote'
 import { CommentAttachments } from '../components/CommentAttachments'
 import type { AttachmentLimits, AttachmentSummary } from '../lib/attachments'
@@ -1043,7 +1046,8 @@ export function BillDetail() {
           setPassage({ ...base, matched: '', quoteAt: target.range, fromOffsets: true })
         } else if (target?.page && isPdf) {
           setRequestBillId(bill.id)
-          setPassage({ ...base, quote: '', page: target.page })
+          // A PDF bill quote hands over its text with the click (#1348), to show above the page.
+          setPassage({ ...base, quote: quotedTextOf(location.state), page: target.page })
         } else if (found.via === 'analysis') {
           setRequestBillId(bill.id)
           setDocRequest(base)
@@ -1087,7 +1091,7 @@ export function BillDetail() {
       }, 1500)
     }, 0)
     return () => clearTimeout(timerId)
-  }, [location.hash, location.key, bill, hasPanelExtras])
+  }, [location.hash, location.key, location.state, bill, hasPanelExtras])
 
   // Value-stable key: refresh() hands back a new array every time (a fresh parse
   // of the response, NotificationsContext.tsx), so depending on `notifications` itself
@@ -1325,6 +1329,30 @@ export function BillDetail() {
 
   // Reply (#1344): quote the comment, or the part of it selected, in the composer.
   const composerRef = useRef<RichTextEditorHandle>(null)
+
+  // Bill quotes (#1347): the composer matches a paste against the text the bill text panel has loaded, newest
+  // version first, so it fetches nothing itself. The panel is keyed on the bill, and so is what it loaded.
+  const loadedTextsRef = useRef(new Map<string, string>())
+  const billQuoteBillRef = useRef(bill)
+  billQuoteBillRef.current = bill
+  // The panel reports the document it shows, and null when it unmounts, so this needs no reset of its own per bill.
+  const shownDocIdRef = useRef<string | null>(null)
+  useEffect(() => { loadedTextsRef.current = new Map() }, [bill?.id])
+  const handleVersionShown = useCallback((docId: string | null) => { shownDocIdRef.current = docId }, [])
+  const handleTextLoaded = useCallback((docId: string, html: string) => { loadedTextsRef.current.set(docId, html) }, [])
+  const billQuoteSource = useCallback((): BillQuoteSource | null => {
+    const b = billQuoteBillRef.current
+    if (!b) return null
+    // Only the PDF being looked at, and the newest version, are read: not every PDF on a paste of one's own words.
+    const readable = readablePdfDocIds((b.texts ?? []).map(t => ({ docId: t.docId, pdf: t.mime === 'application/pdf' })), shownDocIdRef.current)
+    return {
+      billNumber: b.billNumber,
+      // A PDF's text is read by pdf.js only when a paste needs it (#1348), from the URL the bill text panel shows it by.
+      versions: (b.texts ?? []).map(t => t.mime === 'application/pdf' && readable.has(t.docId)
+        ? { docId: t.docId, label: normalizeVersionNote(t.type), html: null, pdf: { url: `/api/bills/${b.id}/text/${t.docId}` } }
+        : { docId: t.docId, label: normalizeVersionNote(t.type), html: loadedTextsRef.current.get(t.docId) ?? null }),
+    }
+  }, [])
   function handleReply(c: { id: string; userId: string; userName: string; content: string }) {
     const body = document.getElementById(`comment-${c.id}`)?.querySelector('[data-comment-body]') ?? null
     composerRef.current?.insertQuote(replyQuoteFor({ comment: c, body, selection: window.getSelection() }))
@@ -3108,7 +3136,7 @@ export function BillDetail() {
             open={showBillText}
             onToggle={() => setShowBillText(v => !v)}
           >
-            <BillTextPanel key={bill.id} billId={bill.id} texts={bill.texts ?? []} groupTexts={bill.groupTexts} groupBadges={(bill.groupBills ?? []).length > 1} externalOpen={showBillText} requestedDocId={requestedDocId} requestedDocument={shownDocRequest} passage={shownPassage} />
+            <BillTextPanel key={bill.id} billId={bill.id} texts={bill.texts ?? []} groupTexts={bill.groupTexts} groupBadges={(bill.groupBills ?? []).length > 1} externalOpen={showBillText} requestedDocId={requestedDocId} requestedDocument={shownDocRequest} passage={shownPassage} onTextLoaded={handleTextLoaded} onVersionShown={handleVersionShown} />
           </CollapsibleSection>
         )}
 
@@ -3509,6 +3537,7 @@ export function BillDetail() {
                           submitLabel="Save"
                           allowEmpty={(comment.attachments?.length ?? 0) > 0}
                           placeholder="Edit comment…"
+                          billQuoteSource={billQuoteSource}
                           // eslint-disable-next-line jsx-a11y/no-autofocus -- pre-existing: focus follows the user's own click/Enter into edit mode, out of scope for this task's focus-management redesign
                           autoFocus
                         />
@@ -3616,6 +3645,7 @@ export function BillDetail() {
                 key={`${bill.id}:${commentAttachments ? 'files' : 'text'}`}
                 ref={composerRef}
                 attachments={commentAttachments}
+                billQuoteSource={billQuoteSource}
                 onSubmit={handlePostComment}
                 placeholder="Add a comment…"
                 submitLabel="Post"

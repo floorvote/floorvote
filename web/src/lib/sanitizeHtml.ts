@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify'
+import { rejectedQuoteAttrs } from '../../../shared/commentQuoteAttrs'
 
 // Explicit URI allowlist: restrict link schemes to http(s)/mailto/tel. The shape
 // (a scheme branch PLUS a non-scheme branch for plain/relative values) intentionally
@@ -15,14 +16,12 @@ export function forceLinkRel(node: Element) {
   }
 }
 
-// A reply quote's `data-comment-id` (#1344): only on a blockquote, only as a plain id.
-// Mirror of COMMENT_ID_VALUE in api/src/lib/sanitizeHtml.ts, which sanitizes on write.
-const COMMENT_ID_VALUE = /^[A-Za-z0-9_-]{1,64}$/
-
-export function restrictCommentId(node: Element) {
-  const value = node.getAttribute?.('data-comment-id')
-  if (value === null || value === undefined) return
-  if (node.tagName !== 'BLOCKQUOTE' || !COMMENT_ID_VALUE.test(value)) node.removeAttribute('data-comment-id')
+// A quote's attributes (a reply quote's data-comment-id, #1344, and a bill quote's, #1347):
+// only on a blockquote, only as plain values. shared/commentQuoteAttrs.ts holds the rules,
+// which the server's sanitizer (api/src/lib/sanitizeHtml.ts) uses on write.
+export function restrictQuoteAttrs(node: Element) {
+  if (!node.getAttribute) return
+  for (const name of rejectedQuoteAttrs(node.tagName.toLowerCase(), n => node.getAttribute(n))) node.removeAttribute(name)
 }
 
 // DOMPurify keeps any data-* attribute by default, and turning that off also stops it passing a listed one
@@ -48,7 +47,7 @@ export function sanitizeHtml(html: string, { allowedTags, allowedAttr }: Sanitiz
   const afterSanitizeAttributes = (node: Element) => {
     forceLinkRel(node)
     dropUnlistedDataAttrs(node, allowedAttr)
-    restrictCommentId(node)
+    restrictQuoteAttrs(node)
   }
   DOMPurify.addHook('afterSanitizeAttributes', afterSanitizeAttributes)
   try {

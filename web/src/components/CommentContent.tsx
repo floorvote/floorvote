@@ -5,12 +5,14 @@ import { useInRouterContext, useNavigate } from 'react-router-dom'
 import { sanitizeHtml } from '../lib/sanitizeHtml'
 import { unwrapDeadClaimLinks } from '../lib/claimLinks'
 import { TOOLTIP_STYLE, ROLE_CHIP, tooltipPositionBelow, displayName, sortRoles } from '../lib/chipStyles'
-import { color, fontSize, fontWeight } from '../styles/tokens'
+import { color, fontSize, fontWeight, radius } from '../styles/tokens'
 import { MENTION_STYLE } from '../../../shared/mentionStyle'
 import { REPLY_QUOTE, canHover, holdReplyQuote, isCollapsible, isDeleted, isOpen, measureReplyQuote, prepareReplyQuote } from '../lib/replyQuoteCollapse'
+import { QUOTE_ATTRS } from '../../../shared/commentQuoteAttrs'
+import { billQuoteHashOf, readBillQuote } from '../lib/billQuote'
 
 const ALLOWED_TAGS = ['p', 'strong', 'em', 'a', 'blockquote', 'ul', 'ol', 'li', 'span', 'br', 's']
-const ALLOWED_ATTR = ['href', 'target', 'rel', 'data-type', 'data-id', 'data-label', 'data-comment-id']
+const ALLOWED_ATTR = ['href', 'target', 'rel', 'data-type', 'data-id', 'data-label', ...QUOTE_ATTRS]
 
 export function sanitize(html: string): string {
   // A summary citation saved from an older build links to a placeholder hash that opens nothing: show its text (#1129).
@@ -103,6 +105,14 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
   useEffect(() => {
     const root = containerRef.current
     if (!root) return
+    // A bill quote (#1347) links to its passage in the bill text. Set up before the reply-quote early return below,
+    // so a comment with a bill quote and no reply quote keeps its keyboard access.
+    root.querySelectorAll<HTMLElement>('blockquote[data-doc-id]').forEach(q => {
+      if (billQuoteHashOf(q) === null) return
+      q.tabIndex = 0
+      q.setAttribute('role', 'link')
+      q.title = 'Open this passage in the bill text'
+    })
     const quotes = Array.from(root.querySelectorAll<HTMLElement>(REPLY_QUOTE))
     quotes.forEach(q => prepareReplyQuote(q, { deleted: !!knownCommentIds && !knownCommentIds.has(q.getAttribute('data-comment-id') ?? '') }))
     if (quotes.length === 0) return
@@ -233,9 +243,38 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
     return true
   }
 
+  // A plain click on a bill quote (#1347) opens the bill text at its passage, through the passage hash the
+  // bill page already follows. Inside a reply quote it is a chip, and opens its passage, not the quoted comment.
+  function openBillQuote(target: Element, e: { preventDefault(): void }) {
+    const quote = target.closest?.('blockquote[data-doc-id]')
+    const hash = quote ? billQuoteHashOf(quote) : null
+    if (!navigate || !quote || !hash || target.closest('a[href]')) return false
+    const selected = window.getSelection()
+    if (selected && !selected.isCollapsed && quote.contains(selected.anchorNode)) return false
+    e.preventDefault()
+    // Without hover, a chip in a collapsed reply quote follows the quote's two-step rule (#1345): the first tap opens the quote, the second opens the passage.
+    const outer = quote.parentElement?.closest<HTMLElement>(REPLY_QUOTE)
+    if (outer && !canHover() && isCollapsible(outer) && !isOpen(outer)) {
+      holdReplyQuote(outer, 'tapped', true)
+      return true
+    }
+    // A PDF can't highlight its passage (#1348), so the panel shows the quoted text above the page it opens at:
+    // handed over with the navigation, since the hash names only the page.
+    const read = quote.hasAttribute('data-page') ? readBillQuote(quote) : null
+    navigate({ pathname: window.location.pathname, search: window.location.search, hash }, read ? { state: { billQuote: { text: read.text } } } : undefined)
+    return true
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent) {
+    if (e.key !== 'Enter' || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    const target = e.target as Element
+    if (target.closest?.('blockquote[data-doc-id]') === target) openBillQuote(target, e)
+  }
+
   // A plain click on a link to this page navigates in place (#1129). A modified or middle click keeps the new tab.
   function handleClick(e: React.MouseEvent) {
     if (!navigate || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    if (openBillQuote(e.target as Element, e)) return
     if (goToQuotedComment(e.target as Element, e)) return
     const link = (e.target as Element).closest?.('a[href]')
     if (!link) return
@@ -262,6 +301,7 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
       onBlur={handleBlur}
       onMouseLeave={handleMouseLeave}
       onClick={handleClick}
+      onKeyDown={handleKeyDown}
       style={{ position: 'relative' }}
     >
       <style>{`
@@ -313,6 +353,30 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
         .reply-quote .reply-quote-go:focus-visible { outline: 2px solid ${color.focusRing}; outline-offset: 1px; }
         .reply-quote .reply-quote-note { font-style: italic; margin-left: 4px; }
         @media (prefers-reduced-motion: reduce) { .reply-quote { transition: none !important; } }
+        /* A bill quote (#1347): the Honey citation styling, so it never looks like a comment's gray quote. */
+        .comment-html blockquote[data-doc-id] {
+          border-left: 3px solid ${color.claimUnderline};
+          background: ${color.claimHoverBg};
+          color: ${color.textSlate};
+          border-radius: ${radius.sm}px;
+          padding: 4px 10px;
+          cursor: pointer;
+        }
+        .comment-html blockquote[data-doc-id] > p:first-child {
+          font-size: ${fontSize.sm}px;
+          font-weight: ${fontWeight.semibold};
+          color: ${color.textSecondary};
+        }
+        .comment-html blockquote[data-doc-id]:focus-visible { outline: 2px solid ${color.focusRing}; outline-offset: 1px; }
+        /* Inside a reply quote, a bill quote is a chip: its label, not its passage. */
+        .comment-html blockquote[data-comment-id] blockquote[data-doc-id] {
+          display: inline-block;
+          margin: 2px 0;
+          padding: 0 8px;
+          border: 1px solid ${color.claimUnderlineRest};
+          border-radius: ${radius.xl}px;
+        }
+        .comment-html blockquote[data-comment-id] blockquote[data-doc-id] > p:not(:first-child) { display: none; }
         .comment-html ul, .comment-html ol { margin: 4px 0 4px 18px; padding: 0; }
         .comment-html li { margin: 2px 0; }
         .comment-html a { color: ${color.linkBlue}; text-decoration: none; }

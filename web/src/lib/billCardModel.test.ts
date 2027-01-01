@@ -168,6 +168,34 @@ describe('buildBillCardModel: companion groups', () => {
     ])
   })
 
+  it('puts whom a comment answers outside the quotation marks, not in the commenter\'s words', () => {
+    const m = buildBillCardModel(grouped([
+      member('h1', 'H 101', { type: 'comment_added', userName: 'Karen Waters', metadata: { preview: 'Thirty days is safer.', replyingTo: 'Sofia Marino and Dana Cole' } }),
+    ]))
+    expect(m.rows[0].text).toBe('Karen Waters, replying to Sofia Marino and Dana Cole: "Thirty days is safer."')
+  })
+
+  it('says which bill a comment quotes, outside the quotation marks (#1347)', () => {
+    const m = buildBillCardModel(grouped([
+      member('h1', 'H 101', { type: 'comment_added', userName: 'Karen Waters', metadata: { preview: 'This worries me.', quoting: 'HB 204' } }),
+    ]))
+    expect(m.rows[0].text).toBe('Karen Waters, quoting HB 204: "This worries me."')
+  })
+
+  it('says whom a comment replies to and which bill it quotes, together (#1347)', () => {
+    const m = buildBillCardModel(grouped([
+      member('h1', 'H 101', { type: 'comment_added', userName: 'Karen Waters', metadata: { preview: 'Read section 2.', replyingTo: 'Sofia Marino', quoting: 'HB 204' } }),
+    ]))
+    expect(m.rows[0].text).toBe('Karen Waters, replying to Sofia Marino and quoting HB 204: "Read section 2."')
+  })
+
+  it('renders a legacy comment row, with no replyingTo, as before', () => {
+    const m = buildBillCardModel(grouped([
+      member('h1', 'H 101', { type: 'comment_added', userName: 'Karen Waters', metadata: { preview: 'hello' } }),
+    ]))
+    expect(m.rows[0].text).toBe('Karen Waters: "hello"')
+  })
+
   it('labels every kind of row: a hearing, a comment, a priority change', () => {
     const m = buildBillCardModel(grouped([
       member('s1', 'S 202', { type: 'hearing_added', metadata: { date: '2026-06-10', description: 'Senate Cmte' } }),
