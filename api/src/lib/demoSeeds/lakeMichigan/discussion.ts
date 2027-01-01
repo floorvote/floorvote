@@ -60,7 +60,7 @@ const hb4427Reactions: DemoSeedReaction[] = [
   { id: 'lm-r-35', commentId: 'lm-c-6', userId: 'lm-user-comms', emoji: '👍', daysAgo: 31 },
   { id: 'lm-r-36', commentId: 'lm-c-6', userId: 'lm-user-wq', emoji: '👍', daysAgo: 31 },
   { id: 'lm-r-37', commentId: 'lm-c-6', userId: 'lm-user-dep', emoji: '👍', daysAgo: 31 },
-  { id: 'lm-r-50', commentId: 'lm-c-5', userId: 'lm-user-ed', emoji: '❤️', daysAgo: 32 },
+  { id: 'lm-r-50', commentId: 'lm-c-5', userId: 'lm-user-ed', emoji: '❤️', daysAgo: 31 },
 ]
 
 // Karen asks by name the analyst who volunteered the written testimony in

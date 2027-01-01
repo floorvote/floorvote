@@ -120,8 +120,9 @@ for (const [slug, least] of [['lake-michigan-2026-03', 6], ['lake-michigan', 2]]
         }
         // Every mention row comes from a pill or an @mention the comment's own words hold, never a quoted mention.
         const ids = [...c.content.matchAll(/data-id="(user|role):([^"]+)"/g)].map(m => m[2])
-        const expected = new Set(ids.filter(id => id !== c.userId))
-        expect(new Set(seed.mentions.filter(m => m.commentId === c.id).map(m => m.sourceId))).toEqual(expected)
+        // One row per person or team: a duplicated row would notify twice.
+        const expected = [...new Set(ids.filter(id => id !== c.userId))].sort()
+        expect(seed.mentions.filter(m => m.commentId === c.id).map(m => m.sourceId).sort()).toEqual(expected)
       }
     })
   })

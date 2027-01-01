@@ -389,7 +389,7 @@ exports[`demo reset golden snapshot > matches the recorded snapshot, identically
 {"id":"lm-r-48","comment_id":"lm-c-34","user_id":"lm-user-wq","emoji":"😭","created_at":"<d-139>","deleted_at":null}
 {"id":"lm-r-49","comment_id":"lm-c-38","user_id":"lm-user-gov","emoji":"😭","created_at":"<d-141>","deleted_at":null}
 {"id":"lm-r-5","comment_id":"lm-c-13","user_id":"lm-user-dep","emoji":"👍","created_at":"<d-77>","deleted_at":null}
-{"id":"lm-r-50","comment_id":"lm-c-5","user_id":"lm-user-ed","emoji":"❤️","created_at":"<d-32>","deleted_at":null}
+{"id":"lm-r-50","comment_id":"lm-c-5","user_id":"lm-user-ed","emoji":"❤️","created_at":"<d-31>","deleted_at":null}
 {"id":"lm-r-51","comment_id":"lm-c-7","user_id":"lm-user-la1","emoji":"💯","created_at":"<d-5>","deleted_at":null}
 {"id":"lm-r-6","comment_id":"lm-c-13","user_id":"lm-user-gc","emoji":"👍","created_at":"<d-77>","deleted_at":null}
 {"id":"lm-r-7","comment_id":"lm-c-19","user_id":"demo-user","emoji":"👍","created_at":"<d-4>","deleted_at":null}
