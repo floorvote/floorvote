@@ -720,6 +720,20 @@ function draftSaveStyle(disabled: boolean): React.CSSProperties {
 }
 const DRAFT_CANCEL_STYLE: React.CSSProperties = { fontSize: fontSize.sm, color: color.textMuted, background: 'none', border: 'none', cursor: 'pointer', padding: '4px 6px' }
 
+/** The pill look shared by a comment's add-reaction and Reply buttons. */
+const REACTION_PILL_STYLE: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 1,
+  background: 'none',
+  border: `1px solid ${color.borderDefault}`,
+  borderRadius: radius.xl,
+  padding: '2px 8px',
+  cursor: 'pointer',
+  color: color.textMuted,
+  fontSize: fontSize.sm,
+}
+
 export function BillDetail() {
   const { billId, state: stateParam, sessionSlug: slugParam, billNumber: billNumberParam } = useParams<{ billId?: string; state?: string; sessionSlug?: string; billNumber?: string }>()
   const navigate = useNavigate()
@@ -1722,9 +1736,6 @@ export function BillDetail() {
           to   { opacity: 1; transform: translateY(0); }
         }
         .comment-new { animation: slideInComment 0.38s cubic-bezier(0.16, 1, 0.3, 1) both; }
-        .comment-reply { opacity: 0.45; transition: opacity 0.15s ease; }
-        .comment-row:hover .comment-reply, .comment-row:focus-within .comment-reply, .comment-reply:focus-visible { opacity: 1; }
-        @media (hover: none) { .comment-reply { opacity: 1; } }
       `}</style>
 
       {/* The overflow menu's "Delete this draft bill" failing, such as the server refusing a draft with engagement. */}
@@ -3465,18 +3476,6 @@ export function BillDetail() {
                         <CompanionBadge billId={comment.billId} billNumber={comment.billNumber} groupBills={bill.groupBills} sentence={companionSentence('comment', comment.billNumber)} />
                       )}
                       <span className="comment-header-date" title={absoluteTime(comment.createdAt)} style={{ fontSize: COMMENT_STYLE.dateSize, color: COMMENT_STYLE.dateColor, cursor: 'default' }}>{relativeTime(comment.createdAt)}</span>
-                      {discussionOn && editingCommentId !== comment.id && (
-                        <button
-                          type="button"
-                          className="comment-reply"
-                          aria-label={`Reply to ${comment.userName}`}
-                          // Pressing a button can clear the text selected in a comment: Reply quotes that selection.
-                          onMouseDown={e => e.preventDefault()}
-                          onClick={() => handleReply(comment)}
-                          style={{ fontSize: fontSize.sm, color: color.textMuted, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-                          Reply
-                        </button>
-                      )}
                       {(comment.userId === user?.id || user?.role === 'admin' || user?.role === 'owner') && editingCommentId !== comment.id && (
                         <>
                           {comment.userId === user?.id && (
@@ -3572,21 +3571,23 @@ export function BillDetail() {
                     <button
                       aria-label="Add reaction"
                       onClick={() => setOpenPickerFor(openPickerFor === comment.id ? null : comment.id)}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 1,
-                        background: 'none',
-                        border: `1px solid ${color.borderDefault}`,
-                        borderRadius: radius.xl,
-                        padding: '2px 8px',
-                        cursor: 'pointer',
-                        color: color.textMuted,
-                        fontSize: fontSize.sm,
-                      }}
+                      style={REACTION_PILL_STYLE}
                     >
                       <span className="material-symbols-outlined" style={{ fontSize: fontSize.lg }}>add_reaction</span>
                     </button>
+                    {discussionOn && editingCommentId !== comment.id && (
+                      <button
+                        type="button"
+                        aria-label={`Reply to ${comment.userName}`}
+                        // Pressing a button can clear the text selected in a comment: Reply quotes that selection.
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => handleReply(comment)}
+                        style={{ ...REACTION_PILL_STYLE, gap: 4 }}
+                      >
+                        <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: fontSize.lg }}>reply</span>
+                        Reply
+                      </button>
+                    )}
                     {openPickerFor === comment.id && (
                       <div style={{ position: 'absolute', bottom: '100%', left: 0, zIndex: 20, marginBottom: 4 }}>
                         <ReactionPicker
