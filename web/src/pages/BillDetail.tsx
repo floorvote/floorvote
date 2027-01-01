@@ -720,7 +720,6 @@ function draftSaveStyle(disabled: boolean): React.CSSProperties {
 }
 const DRAFT_CANCEL_STYLE: React.CSSProperties = { fontSize: fontSize.sm, color: color.textMuted, background: 'none', border: 'none', cursor: 'pointer', padding: '4px 6px' }
 
-
 /** The pill look shared by a comment's add-reaction and Reply buttons. */
 const REACTION_PILL_STYLE: React.CSSProperties = {
   display: 'inline-flex',

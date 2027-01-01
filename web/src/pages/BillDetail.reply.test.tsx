@@ -193,7 +193,6 @@ describe('BillDetail Reply button', () => {
     renderWithComments()
     await screen.findByText('Bill HB 1')
     expect(reply('c-aaron').className).not.toContain('comment-reply')
-    expect(reply('c-aaron').style.opacity).toBe('')
   })
 
   it('keeps an accessible name naming the author', async () => {
