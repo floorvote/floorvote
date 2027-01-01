@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
 import { closeHistory } from '@tiptap/pm/history'
 import { billQuoteHeader } from '../lib/billQuote'
@@ -18,29 +18,36 @@ const collapse = (s: string) => s.replace(/\s+/g, ' ').trim()
  */
 export function BillQuoteNodeView({ node, editor, getPos, extension }: NodeViewProps) {
   const [open, setOpen] = useState(false)
-  const { docId, start, end, page, bill, version, text, pasted } = node.attrs as { docId: string; start: number | null; end: number | null; page: number | null; bill: string; version: string; text: string; pasted: string }
+  const trigger = useRef<HTMLButtonElement>(null)
+  // Set when "Keep as text" closes the menu: the quote is gone, so focus goes to the editor, not the button.
+  const selected = useRef(false)
+  const { docId, start, end, page, bill, version, text, pasted, joinBefore } = node.attrs as { docId: string; start: number | null; end: number | null; page: number | null; bill: string; version: string; text: string; pasted: string; joinBefore: boolean }
   const { chip, detail } = billQuoteHeader({ bill, version, page }, (extension.options as { currentBill?: () => string | null }).currentBill?.() ?? null)
 
   /**
-   * The pasted words back where the quote is. Converting split the paragraph the paste landed in, so the words
-   * go back into the paragraph before the quote and the paragraph after it is joined on again; with no paragraph
-   * beside it, the words become a paragraph of their own.
+   * The pasted words back where the quote is. Converting a paste made the paragraph it landed in the
+   * text before it (when there was any), the quote, and the text after it (always a paragraph, maybe empty):
+   * so the words go back on the end of the text before, when there was some, else the start of the paragraph
+   * after, and those are joined again. A quote with no pasted words (one loaded from a comment) gets a
+   * paragraph of its own, touching nothing around it.
    */
   const keepAsText = () => {
+    selected.current = true
     const pos = getPos()
     if (typeof pos !== 'number') return
     const words = collapse(pasted || text)
     const { schema, doc } = editor.state
+    const para = schema.nodes.paragraph
     const before = doc.resolve(pos).nodeBefore
     const after = doc.resolve(pos + node.nodeSize).nodeAfter
     const tr = editor.state.tr.delete(pos, pos + node.nodeSize)
-    if (before?.type === schema.nodes.paragraph) {
+    if (pasted && joinBefore && before?.type === para) {
       if (words) tr.insertText(words, pos - 1)
-      if (after?.type === schema.nodes.paragraph) tr.join(pos + words.length)
-    } else if (after?.type === schema.nodes.paragraph) {
+      if (after?.type === para) tr.join(pos + words.length)
+    } else if (pasted && after?.type === para) {
       if (words) tr.insertText(words, pos + 1)
     } else {
-      tr.insert(pos, schema.nodes.paragraph.create(null, words ? schema.text(words) : undefined))
+      tr.insert(pos, para.create(null, words ? schema.text(words) : undefined))
     }
     // Its own undo step, so the editor's undo returns to the quote.
     editor.view.dispatch(closeHistory(tr).scrollIntoView())
@@ -68,6 +75,7 @@ export function BillQuoteNodeView({ node, editor, getPos, extension }: NodeViewP
         <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
           <DropdownMenuTrigger asChild>
             <button
+              ref={trigger}
               type="button"
               className="bill-quote-options"
               aria-label="Bill quote options"
@@ -80,7 +88,11 @@ export function BillQuoteNodeView({ node, editor, getPos, extension }: NodeViewP
               …
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent
+            align="end"
+            // Closing the menu without choosing (Escape, a click away) puts focus back on the button.
+            onCloseAutoFocus={e => { e.preventDefault(); if (!selected.current) trigger.current?.focus() }}
+          >
             <DropdownMenuItem onSelect={keepAsText}>Keep as text</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
