@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { billQuoteHash, billQuoteHashOf, billQuoteLabel, readBillQuote } from './billQuote'
+import { billQuoteHash, billQuoteHashOf, billQuoteLabel, quotedTextOf, readBillQuote } from './billQuote'
 
 // A bill quote of a PDF page (#1348): `data-page` in place of the offsets, opening `#text-{docId}:p{page}`.
 
@@ -32,5 +32,21 @@ describe('a PDF bill quote', () => {
     }
     expect(billQuoteHashOf(el('<blockquote data-doc-id="9002" data-page="3" data-start="1" data-end="9" data-bill="HB 204"><p>q</p></blockquote>'))).toBeNull()
     expect(readBillQuote(el('<blockquote data-doc-id="9002" data-page="0" data-bill="HB 204"><p>q</p></blockquote>'))).toBeNull()
+  })
+})
+
+describe('quotedTextOf', () => {
+  it('reads the text a PDF quote\'s click handed over', () => {
+    expect(quotedTextOf({ billQuote: { text: '  Each county shall have a drop box.  ' } })).toBe('Each county shall have a drop box.')
+  })
+
+  it('is empty when there is no state, or it is not text', () => {
+    for (const state of [null, undefined, {}, 'x', 7, { billQuote: null }, { billQuote: {} }, { billQuote: { text: 42 } }, { billQuote: { text: { toString: 'x' } } }, { billQuote: { text: ['a'] } }]) {
+      expect(quotedTextOf(state), JSON.stringify(state)).toBe('')
+    }
+  })
+
+  it('cuts a very long text', () => {
+    expect(quotedTextOf({ billQuote: { text: 'a'.repeat(10000) } }).length).toBe(4000)
   })
 })

@@ -114,8 +114,8 @@ async function readPdf(url: string): Promise<PdfText | null> {
   // A legislature's HTML error page under a PDF's key is no PDF, as the panel decides too.
   if (!looksLikePdf(bytes)) return null
   const pdfjs = await loadPdfjs()
-  // Never `eval` (the page's CSP has none), and quiet: a warning about a font it doesn't need is noise.
-  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, verbosity: 0 })
+  // Quiet: a warning about a font that reading text doesn't need is noise.
+  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), verbosity: 0 })
   try {
     const doc = await task.promise
     const pages: string[] = []

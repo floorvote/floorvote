@@ -133,13 +133,14 @@ afterEach(() => { vi.restoreAllMocks() })
 const latestSource = () => (composer.props[composer.props.length - 1].billQuoteSource as () => BillQuoteSource | null)()
 
 describe('the composer\'s bill quote source', () => {
-  it('lists the bill\'s HTML versions newest first, with no text before the panel loads any', async () => {
+  it('lists the bill\'s versions newest first: HTML with no text before the panel loads any, and a PDF with the URL the viewer uses (#1348)', async () => {
     setup({ texts: [TEXT_A2, PDF_A, TEXT_A] })
     await waitFor(() => expect(composer.props.length).toBeGreaterThan(0))
     expect(latestSource()).toEqual({
       billNumber: 'A100',
       versions: [
         { docId: '9003', label: 'Amended', html: null },
+        { docId: '9101', label: 'Printed', html: null, pdf: { url: '/api/bills/42/text/9101' } },
         { docId: '9001', label: 'Introduced', html: null },
       ],
     })
@@ -158,5 +159,32 @@ describe('the composer\'s bill quote source', () => {
     await waitFor(() => expect(latestSource()?.versions[0].html).toBe(A_HTML), { timeout: 3000 })
     latestSource()
     expect(fetched.filter(u => u.includes('/text/'))).toEqual(['/api/bills/42/text/9001'])
+  })
+})
+
+describe('opening a PDF bill quote (#1348)', () => {
+  it('opens the PDF at the quote\'s page, with the quoted text in the box above it', async () => {
+    routerMock.location = { state: { billQuote: { text: 'Each county shall have a drop box.' } }, pathname: '/bills/42', hash: '#text-9101:p3', search: '' }
+    setup({ texts: [PDF_A] })
+    const frame = await screen.findByTitle('Bill text', undefined, { timeout: 3000 })
+    expect(frame.getAttribute('src')).toBe('blob:test/1#page=3')
+    const box = screen.getByRole('group', { name: /quote behind the claim/i })
+    expect(box.textContent).toContain('Page 3')
+    expect(box.textContent).toContain('Each county shall have a drop box.')
+  })
+
+  it('opens the PDF at the page with no quote box when the link has no quote, as a copied link does', async () => {
+    routerMock.location = { state: null, pathname: '/bills/42', hash: '#text-9101:p3', search: '' }
+    setup({ texts: [PDF_A] })
+    const frame = await screen.findByTitle('Bill text', undefined, { timeout: 3000 })
+    expect(frame.getAttribute('src')).toBe('blob:test/1#page=3')
+    expect(screen.queryByRole('group', { name: /quote behind the claim/i })).toBeNull()
+  })
+
+  it('shows no quote that is not text, or is far too long to be one', async () => {
+    routerMock.location = { state: { billQuote: { text: 42 } }, pathname: '/bills/42', hash: '#text-9101:p3', search: '' }
+    setup({ texts: [PDF_A] })
+    await screen.findByTitle('Bill text', undefined, { timeout: 3000 })
+    expect(screen.queryByRole('group', { name: /quote behind the claim/i })).toBeNull()
   })
 })

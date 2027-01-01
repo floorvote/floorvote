@@ -91,3 +91,16 @@ function safeLabel(raw: string, allowed: RegExp, keep: RegExp, max: number): str
 
 export const safeBillLabel = (raw: string) => safeLabel(raw, BILL_LABEL_VALUE, /[^A-Za-z0-9 ./-]/g, 32)
 export const safeVersionLabel = (raw: string) => safeLabel(raw, VERSION_LABEL_VALUE, /[^\p{L}\p{N} .,()'/&-]/gu, 80)
+
+/** The longest quoted text the bill text panel shows above a PDF page. */
+const MAX_QUOTED_TEXT = 4000
+
+/**
+ * The quoted text a PDF bill quote's click handed over in the router's state
+ * (#1348), or '' when there is none or it isn't text. The state is only ever
+ * shown as text, never as markup.
+ */
+export function quotedTextOf(state: unknown): string {
+  const text = (state as { billQuote?: { text?: unknown } } | null)?.billQuote?.text
+  return typeof text === 'string' ? text.trim().slice(0, MAX_QUOTED_TEXT) : ''
+}

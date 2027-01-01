@@ -345,6 +345,34 @@ describe('comment previews and emails with reply quotes', () => {
       expect(email.html).toContain('<blockquote style="border-left:3px solid #e8a33d')
     })
 
+    const pdfQuote = (text = 'Each county shall have at least one drop box for ballots.') =>
+      `<blockquote data-doc-id="9002" data-page="3" data-bill="HB 204" data-version="Introduced"><p>HB 204, Introduced, p. 3</p><p>${text}</p></blockquote>`
+
+    it('treats a PDF bill quote like an HTML one in previews: skipped, with the bill it quotes beside it (#1348)', async () => {
+      const id = await post(`${pdfQuote()}<p>This worries me.</p>`)
+      expect(await previewOf(id)).toBe('This worries me.')
+      expect(await quotingOf(id)).toBe('HB 204')
+      const only = await post(pdfQuote())
+      expect(await previewOf(only)).toBe('Each county shall have at least one drop box for ballots.')
+      expect(await quotingOf(only)).toBe('HB 204')
+    })
+
+    it('keeps a PDF bill quote\'s page through the server sanitizer, and drops a bad page, so no bill is stored for it (#1348)', async () => {
+      const id = await post(`${pdfQuote()}<p>Fine.</p>`)
+      expect(await quotingOf(id)).toBe('HB 204')
+      const bad = await post('<blockquote data-doc-id="9002" data-page="3.5" data-bill="HB 204"><p>q</p></blockquote><p>Mine.</p>')
+      expect(await quotingOf(bad)).toBeUndefined()
+    })
+
+    it('shows a PDF bill quote whole in an email, in the Honey style, without its attributes', async () => {
+      await post('<p>First.</p>', 'cara')
+      await post(`${pdfQuote()}<p>New.</p>`)
+      const [email] = emailTo('cara@example.com')
+      expect(email.html).toContain('HB 204, Introduced, p. 3')
+      expect(email.html).not.toMatch(/data-(doc-id|page|bill|version)=/)
+      expect(email.html).toContain('<blockquote style="border-left:3px solid #e8a33d')
+    })
+
     it('styles a reply quote as before beside a bill quote', async () => {
       await post('<p>First.</p>', 'cara')
       await post(`${quote('Sofia Marino', 'Short one.')}${billQuote()}<p>New.</p>`)

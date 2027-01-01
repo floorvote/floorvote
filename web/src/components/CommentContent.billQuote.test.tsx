@@ -17,7 +17,7 @@ const REPLY = `<blockquote data-comment-id="${REPLY_ID}"><p>${pill}</p>${BILL_QU
 
 function Where() {
   const loc = useLocation()
-  return <output data-testid="where">{`${loc.pathname}${loc.hash}`}</output>
+  return <><output data-testid="where">{`${loc.pathname}${loc.hash}`}</output><output data-testid="state">{JSON.stringify(loc.state)}</output></>
 }
 
 function renderComment(content: string) {
@@ -133,6 +133,49 @@ describe('CommentContent, a posted bill quote', () => {
     fireEvent.click(screen.getByText('q'))
     expect(where()).toBe('/XX/2027-regular-session/HB204')
     expect(container.querySelector('blockquote')!.hasAttribute('tabindex')).toBe(false)
+  })
+})
+
+describe('CommentContent, a posted PDF bill quote (#1348)', () => {
+  const PDF_QUOTE = '<blockquote data-doc-id="9002" data-page="3" data-bill="HB 204" data-version="Introduced"><p>HB 204, Introduced, p. 3</p><p>Each county shall have a drop box.</p></blockquote>'
+  const state = () => JSON.parse(screen.getByTestId('state').textContent || 'null')
+
+  it('opens the PDF at its page on a plain click, handing the page its quoted text to show above it', () => {
+    renderComment(`${PDF_QUOTE}<p>Worrying.</p>`)
+    fireEvent.click(screen.getByText('Each county shall have a drop box.'))
+    expect(where()).toBe('/XX/2027-regular-session/HB204#text-9002:p3')
+    expect(state()).toEqual({ billQuote: { text: 'Each county shall have a drop box.' } })
+  })
+
+  it('opens on Enter, from the keyboard, and is a link', () => {
+    const { container } = renderComment(PDF_QUOTE)
+    const quote = container.querySelector('blockquote')!
+    expect(quote.getAttribute('role')).toBe('link')
+    fireEvent.keyDown(quote, { key: 'Enter' })
+    expect(where()).toBe('/XX/2027-regular-session/HB204#text-9002:p3')
+  })
+
+  it('wears the same Honey styling as an HTML bill quote, and its label names the page', () => {
+    renderComment(PDF_QUOTE)
+    expect(screen.getByText('HB 204, Introduced, p. 3')).toBeTruthy()
+  })
+
+  it('hands an HTML quote\'s click no text: the panel highlights it itself', () => {
+    renderComment(COMMENT)
+    fireEvent.click(screen.getByText('Each county shall have at least one drop box for ballots.'))
+    expect(state()).toBeNull()
+  })
+
+  it('opens nothing for a PDF quote whose page was dropped by the sanitizer', () => {
+    renderComment('<blockquote data-doc-id="9002" data-page="0" data-bill="HB 204"><p>q</p></blockquote>')
+    fireEvent.click(screen.getByText('q'))
+    expect(where()).toBe('/XX/2027-regular-session/HB204')
+  })
+
+  it('shows a PDF quote inside a reply quote as a chip that opens its page', () => {
+    renderComment(`<blockquote data-comment-id="${REPLY_ID}"><p>${pill}</p>${PDF_QUOTE}<p>Agreed.</p></blockquote>`)
+    fireEvent.click(screen.getByText('HB 204, Introduced, p. 3'))
+    expect(where()).toBe('/XX/2027-regular-session/HB204#text-9002:p3')
   })
 })
 
