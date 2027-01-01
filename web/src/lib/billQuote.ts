@@ -42,17 +42,17 @@ export function billQuoteLabel(q: { bill: string; version: string; page?: number
 }
 
 /**
- * A bill number as it is compared: letters and digits only, lowercase, leading zeros in a number dropped.
- * A stored label (safeBillLabel) loses some characters and a bill may have been re-spelled since,
- * so "HB 0204", "HB204", and "H.B. 204" are one bill.
+ * A bill number as it is compared: lowercase, spacing removed, and leading zeros in a number dropped
+ * ("HB 0204", "HB204", and "hb 204" are one bill). Punctuation stays, so "HB 1-2" is not "HB 12".
  */
 function billKey(n: string): string {
-  return n.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/([a-z]|^)0+(?=\d)/g, '$1')
+  return n.toLowerCase().replace(/\s+/g, '').replace(/(^|[^0-9])0+(?=[0-9])/g, '$1')
 }
 
-/** Whether two bill numbers name the same bill, ignoring case, spacing, punctuation, and leading zeros. */
+/** Whether two bill numbers name the same bill, ignoring case, spacing, and leading zeros. */
 export function sameBill(a: string, b: string | null | undefined): boolean {
   if (!b) return false
+  // A stored label lost the characters safeBillLabel refuses, so the page's number is also compared as it would be stored.
   return billKey(a) === billKey(b) || billKey(a) === billKey(safeBillLabel(b))
 }
 

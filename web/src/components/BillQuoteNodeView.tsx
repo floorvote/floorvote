@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
 import { closeHistory } from '@tiptap/pm/history'
+import { TextSelection } from '@tiptap/pm/state'
 import { billQuoteHeader } from '../lib/billQuote'
 import { BillBadge } from './BillBadge'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from './tiptap-ui-primitive/dropdown-menu'
@@ -21,6 +22,8 @@ export function BillQuoteNodeView({ node, editor, getPos, extension }: NodeViewP
   const trigger = useRef<HTMLButtonElement>(null)
   // Set when "Keep as text" closes the menu: the quote is gone, so focus goes to the editor, not the button.
   const selected = useRef(false)
+  // Set when a click or focus outside closes the menu: focus stays where the user put it.
+  const outside = useRef(false)
   const { docId, start, end, page, bill, version, text, pasted, joinBefore } = node.attrs as { docId: string; start: number | null; end: number | null; page: number | null; bill: string; version: string; text: string; pasted: string; joinBefore: boolean }
   const { chip, detail } = billQuoteHeader({ bill, version, page }, (extension.options as { currentBill?: () => string | null }).currentBill?.() ?? null)
 
@@ -41,14 +44,20 @@ export function BillQuoteNodeView({ node, editor, getPos, extension }: NodeViewP
     const before = doc.resolve(pos).nodeBefore
     const after = doc.resolve(pos + node.nodeSize).nodeAfter
     const tr = editor.state.tr.delete(pos, pos + node.nodeSize)
+    let end: number
     if (pasted && joinBefore && before?.type === para) {
       if (words) tr.insertText(words, pos - 1)
       if (after?.type === para) tr.join(pos + words.length)
+      end = pos - 1 + words.length
     } else if (pasted && after?.type === para) {
       if (words) tr.insertText(words, pos + 1)
+      end = pos + 1 + words.length
     } else {
       tr.insert(pos, para.create(null, words ? schema.text(words) : undefined))
+      end = pos + 1 + words.length
     }
+    // The cursor at the end of the restored words.
+    tr.setSelection(TextSelection.create(tr.doc, end))
     // Its own undo step, so the editor's undo returns to the quote.
     editor.view.dispatch(closeHistory(tr).scrollIntoView())
     editor.view.focus()
@@ -90,8 +99,14 @@ export function BillQuoteNodeView({ node, editor, getPos, extension }: NodeViewP
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="end"
-            // Closing the menu without choosing (Escape, a click away) puts focus back on the button.
-            onCloseAutoFocus={e => { e.preventDefault(); if (!selected.current) trigger.current?.focus() }}
+            // Escape puts focus back on the button. A click away leaves it where the user clicked, and Keep as text
+            // has put it in the editor.
+            onInteractOutside={() => { outside.current = true }}
+            onCloseAutoFocus={e => {
+              e.preventDefault()
+              if (!selected.current && !outside.current) trigger.current?.focus()
+              outside.current = false
+            }}
           >
             <DropdownMenuItem onSelect={keepAsText}>Keep as text</DropdownMenuItem>
           </DropdownMenuContent>
