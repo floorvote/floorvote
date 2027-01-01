@@ -15,12 +15,18 @@
 // web/src/components/CommentContent.tsx. Keep the two in sync.
 
 import { decodeEntities } from '../../../shared/decodeEntities'
+import { QUOTE_ATTRS, rejectedQuoteAttrs } from '../../../shared/commentQuoteAttrs'
 
 /** Tags allowed in stored comment HTML (mirror of CommentContent.tsx ALLOWED_TAGS). */
 const ALLOWED_TAGS = new Set(['p', 'strong', 'em', 'a', 'blockquote', 'ul', 'ol', 'li', 'span', 'br', 's'])
 
 /** Attributes allowed on any allowed tag (mirror of CommentContent.tsx ALLOWED_ATTR). */
-const ALLOWED_ATTR = new Set(['href', 'target', 'rel', 'data-type', 'data-id', 'data-label'])
+const ALLOWED_ATTR = new Set(['href', 'target', 'rel', 'data-type', 'data-id', 'data-label', ...QUOTE_ATTRS])
+
+// A quote's attributes (a reply quote's data-comment-id, #1344, and a bill quote's
+// data-doc-id, data-start, data-end, data-bill, and data-version, #1347) are allowed
+// only on a blockquote and only as plain values: shared/commentQuoteAttrs.ts holds the
+// rules, which the client's sanitizer (web/src/lib/sanitizeHtml.ts) uses too.
 
 /**
  * Tags whose entire contents must be discarded when the tag is removed (raw-text /
@@ -84,14 +90,20 @@ function parseAttributes(attrStr: string): Array<{ name: string; value: string }
 }
 
 function buildAttrString(tag: string, attrs: Array<{ name: string; value: string }>): string {
-  const parts: string[] = []
+  const kept: Array<{ name: string; value: string }> = []
   for (const { name, value } of attrs) {
     // Drop anything not on the allowlist. This also drops every on* handler,
-    // style, src, etc. since none are listed.
-    if (!ALLOWED_ATTR.has(name)) continue
+    // style, src, etc. since none are listed. A repeated attribute counts once, as a browser reads it.
+    if (!ALLOWED_ATTR.has(name) || kept.some(a => a.name === name)) continue
     const decoded = decode(value)
     if (name === 'href' && !isSafeHref(decoded)) continue
-    parts.push(`${name}="${escapeAttr(decoded)}"`)
+    kept.push({ name, value: decoded })
+  }
+  const rejected = rejectedQuoteAttrs(tag, name => kept.find(a => a.name === name)?.value ?? null)
+  const parts: string[] = []
+  for (const { name, value } of kept) {
+    if (rejected.has(name)) continue
+    parts.push(`${name}="${escapeAttr(value)}"`)
   }
   return parts.length ? ' ' + parts.join(' ') : ''
 }

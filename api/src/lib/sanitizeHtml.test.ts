@@ -189,4 +189,116 @@ describe('sanitizeCommentHtml', () => {
       expect(sanitizeCommentHtml(once)).toBe(once)
     })
   })
+  describe('reply quotes (data-comment-id on a blockquote)', () => {
+    const id = '0b6f2f0e-6c1d-4c53-9a53-0d3f4f6f9a11'
+
+    it('keeps data-comment-id on a blockquote', () => {
+      const out = sanitizeCommentHtml(`<blockquote data-comment-id="${id}"><p>quoted</p></blockquote>`)
+      expect(out).toBe(`<blockquote data-comment-id="${id}"><p>quoted</p></blockquote>`)
+    })
+
+    it('still strips every other attribute on the blockquote', () => {
+      const out = sanitizeCommentHtml(
+        `<blockquote data-comment-id="${id}" onclick="alert(1)" style="position:fixed" class="x" data-foo="bar" id="y"><p>q</p></blockquote>`,
+      )
+      expect(out).toBe(`<blockquote data-comment-id="${id}"><p>q</p></blockquote>`)
+    })
+
+    it('drops a data-comment-id value carrying markup or a script payload', () => {
+      for (const bad of ['"><script>alert(1)</script>', 'javascript:alert(1)', '<img src=x onerror=alert(1)>', 'a b', '']) {
+        const out = sanitizeCommentHtml(`<blockquote data-comment-id='${bad.replace(/'/g, '')}'><p>q</p></blockquote>`)
+        expect(out).not.toMatch(/data-comment-id/)
+        expect(out).not.toMatch(/<script|<img|javascript:/i)
+        expect(out).toContain('<p>q</p>')
+      }
+    })
+
+    it('drops data-comment-id on any tag but a blockquote', () => {
+      const out = sanitizeCommentHtml(`<p data-comment-id="${id}">x</p><span data-comment-id="${id}">y</span>`)
+      expect(out).not.toMatch(/data-comment-id/)
+      expect(out).toContain('x')
+      expect(out).toContain('y')
+    })
+
+    it('is idempotent on a quote', () => {
+      const once = sanitizeCommentHtml(`<blockquote data-comment-id="${id}"><p><span data-type="mention" data-id="user:u1" data-label="Jo">@Jo</span></p></blockquote>`)
+      expect(sanitizeCommentHtml(once)).toBe(once)
+    })
+  })
+
+  describe('bill quotes (#1347)', () => {
+    it('keeps only the first of a repeated attribute', () => {
+      expect(sanitizeCommentHtml('<a href="https://a.example" href="https://b.example">x</a>')).toBe('<a href="https://a.example">x</a>')
+    })
+
+    it('judges a repeated quote attribute by its first copy, so a bad first copy keeps neither', () => {
+      expect(sanitizeCommentHtml('<blockquote data-comment-id="bad<" data-comment-id="ok"><p>q</p></blockquote>')).toBe('<blockquote><p>q</p></blockquote>')
+    })
+
+    const quote = '<blockquote data-doc-id="9001" data-start="120" data-end="188" data-bill="HB 204" data-version="Introduced"><p>HB 204, Introduced</p><p>Each county shall have a drop box.</p></blockquote>'
+
+    it('keeps a bill quote\'s attributes on a blockquote', () => {
+      expect(sanitizeCommentHtml(quote)).toBe(quote)
+    })
+
+    it('still strips every other attribute on the blockquote', () => {
+      const out = sanitizeCommentHtml('<blockquote data-doc-id="9001" data-start="1" data-end="9" data-bill="HB 204" data-version="Introduced" onclick="alert(1)" style="x" class="y" data-foo="bar" title="t" id="i"><p>q</p></blockquote>')
+      expect(out).toBe('<blockquote data-doc-id="9001" data-start="1" data-end="9" data-bill="HB 204" data-version="Introduced"><p>q</p></blockquote>')
+    })
+
+    it('drops all of a bill quote\'s attributes when its doc id or offsets are not valid', () => {
+      const bad = [
+        'data-doc-id="90 01" data-start="1" data-end="9" data-bill="HB 204"',
+        'data-doc-id="javascript:alert(1)" data-start="1" data-end="9" data-bill="HB 204"',
+        'data-doc-id="9001" data-start="9" data-end="1" data-bill="HB 204"',
+        'data-doc-id="9001" data-start="4" data-end="4" data-bill="HB 204"',
+        'data-doc-id="9001" data-start="-1" data-end="9" data-bill="HB 204"',
+        'data-doc-id="9001" data-start="1.5" data-end="9" data-bill="HB 204"',
+        'data-doc-id="9001" data-start="01" data-end="9" data-bill="HB 204"',
+        'data-doc-id="9001" data-start="1" data-bill="HB 204"',
+        'data-doc-id="9001" data-start="1" data-end="9"',
+        'data-doc-id="9001" data-start="1" data-end="9" data-bill="&lt;b&gt;HB"',
+        'data-start="1" data-end="9" data-bill="HB 204"',
+      ]
+      for (const attrs of bad) {
+        const out = sanitizeCommentHtml(`<blockquote ${attrs} data-version="Introduced"><p>q</p></blockquote>`)
+        expect(out).toBe('<blockquote><p>q</p></blockquote>')
+      }
+    })
+
+    it('drops a version label carrying markup or a scheme, and keeps the rest of the quote', () => {
+      for (const bad of ['javascript:alert(1)', '"><script>alert(1)</script>', '&lt;img src=x onerror=alert(1)&gt;', '']) {
+        const out = sanitizeCommentHtml(`<blockquote data-doc-id="9001" data-start="1" data-end="9" data-bill="HB 204" data-version='${bad}'><p>q</p></blockquote>`)
+        expect(out).toBe('<blockquote data-doc-id="9001" data-start="1" data-end="9" data-bill="HB 204"><p>q</p></blockquote>')
+      }
+    })
+
+    it('drops a bill quote\'s attributes on any tag but a blockquote', () => {
+      const out = sanitizeCommentHtml('<p data-doc-id="9001" data-start="1" data-end="9" data-bill="HB 204" data-version="Introduced">x</p>')
+      expect(out).toBe('<p>x</p>')
+    })
+
+    it('is idempotent on a bill quote', () => {
+      expect(sanitizeCommentHtml(sanitizeCommentHtml(quote))).toBe(quote)
+    })
+
+    const pdfQuote = '<blockquote data-doc-id="9002" data-page="3" data-bill="HB 204" data-version="Introduced"><p>HB 204, Introduced, p. 3</p><p>Each county shall have a drop box.</p></blockquote>'
+
+    it('keeps a PDF bill quote\'s page, and is idempotent on it (#1348)', () => {
+      expect(sanitizeCommentHtml(pdfQuote)).toBe(pdfQuote)
+      expect(sanitizeCommentHtml(sanitizeCommentHtml(pdfQuote))).toBe(pdfQuote)
+    })
+
+    it('drops a PDF bill quote\'s attributes when the page is not a positive integer, or comes with offsets', () => {
+      for (const page of ['0', '-2', '1.5', 'x', 'javascript:alert(1)', '&lt;b&gt;1&lt;/b&gt;', '3&quot;&gt;&lt;script&gt;']) {
+        const out = sanitizeCommentHtml(`<blockquote data-doc-id="9002" data-page="${page}" data-bill="HB 204"><p>q</p></blockquote>`)
+        expect(out).toBe('<blockquote><p>q</p></blockquote>')
+      }
+      expect(sanitizeCommentHtml('<blockquote data-doc-id="9002" data-page="3" data-start="1" data-end="9" data-bill="HB 204"><p>q</p></blockquote>')).toBe('<blockquote><p>q</p></blockquote>')
+    })
+
+    it('drops data-page on any tag but a blockquote', () => {
+      expect(sanitizeCommentHtml('<p data-page="3">x</p>')).toBe('<p>x</p>')
+    })
+  })
 })

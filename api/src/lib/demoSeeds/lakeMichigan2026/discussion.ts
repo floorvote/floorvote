@@ -12,6 +12,9 @@ import { AFTER_THE_DAY, daysBefore, on, weekdayOf } from './dates'
 // had not happened yet: nothing here knows how a bill ended up after 2026-03-06. Nobody
 // writes before they joined (roster.ts), and the team works weekdays.
 //
+// A reply to the demo visitor's own comment stays within 14 days of the date, because it rings the visitor's bell
+// (a quote notifies its author, like a mention) and the bell should not open on old news.
+//
 // The week before the date is the busy one, as it really was: Indiana SB0006 signed on
 // March 4, Wisconsin AB131 through the Assembly 93 to 0 and into a Senate committee, a new
 // Michigan bill on March 5, and two hearings to get ready for on March 11.
@@ -57,12 +60,44 @@ const atTeam = (roleId: string): string => {
  * day (which order a comment against a field change or a reply, see `on`), and what they
  * wrote. A comment gets its id from its place in the thread: `lm26-c-wi-ab131-2`.
  */
-type Line = [userId: string, date: string, minutes: number, text: string]
+type Line = [userId: string, date: string, minutes: number, text: string | (() => string)]
+/** Every comment built so far, so a reply can quote one that came before it. */
+const BUILT = new Map<string, DemoSeedComment>()
 const thread = (externalId: string, slug: string, lines: Line[]): DemoSeedComment[] =>
-  lines.map(([userId, date, minutes, text], i) => ({
-    id: `lm26-c-${slug}-${i + 1}`, externalId, userId, content: `<p>${text}</p>`,
-    ...on(date, minutes),
-  }))
+  lines.map(([userId, date, minutes, text], i) => {
+    // A reply's text is a function, read here so it sees only the comments before it.
+    const comment: DemoSeedComment = {
+      id: `lm26-c-${slug}-${i + 1}`, externalId, userId, content: typeof text === 'function' ? text() : `<p>${text}</p>`,
+      ...on(date, minutes),
+    }
+    BUILT.set(comment.id, comment)
+    return comment
+  })
+
+const escapeText = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+/** A comment's own words as the Reply button quotes them: quotes left out, a mention as plain "@Name", one entry per paragraph. */
+const quotedParagraphs = (html: string): string[] =>
+  [...html.replace(/<blockquote\b[\s\S]*?<\/blockquote>/g, '').matchAll(/<p>([\s\S]*?)<\/p>/g)]
+    .map(([, p]) => p.replace(/<span[^>]*data-label="([^"]*)"[^>]*>[^<]*<\/span>/g, '@$1').replace(/<[^>]+>/g, '').trim())
+    .filter(Boolean)
+
+/**
+ * The reply quote the editor makes for `commentId` (web/src/lib/replyBlockquote.ts): a blockquote
+ * recording the comment, the author's mention pill as its first paragraph, then the quoted words.
+ * It quotes the whole comment, or `quotedText`, a selection that must sit inside it.
+ */
+const replyTo = (commentId: string, quotedText?: string): string => {
+  const quoted = BUILT.get(commentId)
+  if (!quoted) throw new Error(`No earlier comment ${commentId} to reply to`)
+  const whole = quotedParagraphs(quoted.content)
+  if (quotedText !== undefined && !whole.join(' ').includes(quotedText)) throw new Error(`${commentId} does not say "${quotedText}"`)
+  const paragraphs = quotedText === undefined ? whole : [quotedText]
+  return `<blockquote data-comment-id="${commentId}"><p>${at(quoted.userId)}</p>${paragraphs.map(p => `<p>${escapeText(p)}</p>`).join('')}</blockquote>`
+}
+/** A comment's content: its reply quotes, then its own words. */
+const reply = (quotes: () => string | string[], text: string): (() => string) =>
+  () => `${[quotes()].flat().join('')}<p>${escapeText(text)}</p>`
 
 export const LM26_COMMENTS: DemoSeedComment[] = [
   // MI HB4427: passed the House in October, waiting in a Senate committee.
@@ -70,7 +105,7 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [JOSH, '2025-12-08', 0, 'Adding this now that we are on FloorVote. It passed the House 94 to 10 and sits in Senate Local Government.'],
     [RENEE, '2026-01-16', 0, 'If the Senate moves it, the brown alert name makes an easy press release. People get it immediately.'],
     [DEVON, '2026-02-10', 0, 'Still no Senate hearing set. I asked committee staff and they have nothing scheduled.'],
-    [JOSH, '2026-02-10', 8, 'Thanks. Our House testimony still stands, so we wait.'],
+    [JOSH, '2026-02-10', 8, reply(() => replyTo('lm26-c-mi-hb4427-3', 'I asked committee staff and they have nothing scheduled.'), 'Thanks. Our House testimony still stands, so we wait.')],
   ]),
 
   // MI HB4768: nothing since August.
@@ -85,8 +120,8 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [JOSH, '2025-12-08', 20, 'Introduced last week: invasive species decals for watercraft registration. Medium until it gets a hearing.'],
     [DEVON, '2026-01-08', 0, 'No hearing yet in House Natural Resources and Tourism. I am watching the committee notices.'],
     [JOSH, '2026-03-04', 0, 'The committee hears this March 11 at noon. Moving it to High and taking a Support position.'],
-    [DEVON, '2026-03-04', 12, 'I will draft testimony by Monday. The prevention and remediation decals are our main point.'],
-    [RENEE, '2026-03-04', 40, 'I will come to Lansing on the 11th and handle any press.'],
+    [DEVON, '2026-03-04', 12, reply(() => replyTo('lm26-c-mi-hb5308-3'), 'I will draft testimony by Monday. The prevention and remediation decals are our main point.')],
+    [RENEE, '2026-03-04', 40, reply(() => [replyTo('lm26-c-mi-hb5308-3', 'The committee hears this March 11 at noon.'), replyTo('lm26-c-mi-hb5308-4')], 'I will come to Lansing on the 11th and handle any press.')],
   ]),
 
   // MI HB5674: a day old.
@@ -103,14 +138,14 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [SOFIA, '2026-02-05', 15, 'Agreed. I would want the cost answer before we go to Support.'],
     [DEVON, '2026-02-27', LATE + 10, 'Prep call done. Wade has our testimony for the hearing on Tuesday.'],
     [JOSH, '2026-03-03', LATE + 10, 'Testified at the hearing today. Our testimony is on file, and I marked it submitted here.'],
-    [RENEE, '2026-03-03', LATE + 25, 'Nice work. I will post a short recap for members tomorrow.'],
+    [RENEE, '2026-03-03', LATE + 25, reply(() => replyTo('lm26-c-mi-sb0771-5'), 'Nice work. I will post a short recap for members tomorrow.')],
   ]),
 
   // WI AB129: in committee for a year.
   ...thread(BILL.wiAb129, 'wi-ab129', [
     [KAREN, '2026-01-05', 0, 'Safe drinking water in schools. It has sat in committee since last March, so Low, but we support it.'],
     [VARSHA, '2026-02-09', 0, 'Raising this to Medium to track alongside Indiana HB1124. Same issue, two states.'],
-    [TREVOR, '2026-02-09', 10, 'Makes sense. No hearing on either one yet.'],
+    [TREVOR, '2026-02-09', 10, reply(() => replyTo('lm26-c-wi-ab129-2'), 'Makes sense. No hearing on either one yet.')],
   ]),
 
   // WI AB131: the bill that moved most. Hearing, committee vote, 93 to 0, and a Senate committee, in seven weeks.
@@ -138,7 +173,7 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [VARSHA, '2026-01-06', 0, 'Taking Support. Notice to counties and tribes is a simple ask.'],
     [TREVOR, '2026-02-19', LATE, 'Out of committee 4 to 1 with Senate Amendment 1. Available for scheduling.'],
     [VARSHA, '2026-02-20', 30, 'Moving to Medium now that it is out of committee.'],
-    [NINA, '2026-02-20', 45, 'I will map the counties this would reach in case it gets a floor date.'],
+    [NINA, '2026-02-20', 45, reply(() => replyTo('lm26-c-wi-sb628-3'), 'I will map the counties this would reach in case it gets a floor date.')],
   ]),
 
   // IL HB1175: out of Rules in February after ten months.
@@ -146,8 +181,8 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [VARSHA, '2025-12-15', 0, 'Coal ash protections for the Great Lakes. Back in Rules since last April, but High for us.'],
     [MARINA, '2026-02-11', LATE, 'Rules approved it for consideration today, 5 to 0. First movement in ten months.'],
     [MARINA, '2026-02-13', LATE, 'On the calendar for second reading. I will check in with the sponsor\'s office.'],
-    [PAUL, '2026-02-13', LATE + 15, 'Good. Send me the current text and I will reread it before it is called.'],
-    [VARSHA, '2026-03-02', 0, 'Moving this to Medium. It has sat on the second reading calendar since February 13 with no floor date.'],
+    [PAUL, '2026-02-13', LATE + 15, reply(() => replyTo('lm26-c-il-hb1175-3'), 'Good. Send me the current text and I will reread it before it is called.')],
+    [VARSHA, '2026-03-02', 0, reply(() => replyTo('lm26-c-il-hb1175-3', 'On the calendar for second reading.'), 'Moving this to Medium. It has sat on the second reading calendar since February 13 with no floor date.')],
   ]),
 
   // IL HB2516: law since August 2025.
@@ -160,7 +195,7 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
   // IL HB5268: a month old. Its March hearings are left off the calendar (see bills.ts).
   ...thread(BILL.ilHb5268, 'il-hb5268', [
     [VARSHA, '2026-02-06', 0, 'Filed yesterday by Rep. Gabel, on the sale of Lake Michigan water. Medium until we have read it.'],
-    [MARINA, '2026-02-24', LATE, 'Assigned to Energy & Environment today.'],
+    [MARINA, '2026-02-24', LATE, 'Assigned to Energy &amp; Environment today.'],
     [PAUL, '2026-03-02', LATE, 'Rep. Gabel filed a committee amendment today. I will read it tonight.'],
     [PAUL, '2026-03-03', 0, 'Read the amendment. I would hold off on a position until we see what the committee does with it.'],
   ]),
@@ -172,9 +207,9 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [VARSHA, '2026-02-24', LATE, 'Assigned to Appropriations today. Taking Amend: disadvantaged communities should go first.'],
     [MARINA, '2026-03-03', LATE, 'Re-referred to Assignments today. It looks like it is changing committees.'],
     [MARINA, '2026-03-04', LATE, 'Re-assigned to Local Government.'],
-    [PAUL, '2026-03-04', LATE + 20, 'Now that it is in Local Government, I will reread the bill before it is heard.'],
+    [PAUL, '2026-03-04', LATE + 20, reply(() => replyTo('lm26-c-il-sb4025-4'), 'Now that it is in Local Government, I will reread the bill before it is heard.')],
     [MARINA, '2026-03-04', LATE + 35, 'I will file our witness slip with our amendment request.'],
-    [VARSHA, '2026-03-04', LATE + 50, 'Thank you, Marina. I will be in Springfield for the hearing.'],
+    [VARSHA, '2026-03-04', LATE + 50, reply(() => replyTo('lm26-c-il-sb4025-6'), 'Thank you, Marina. I will be in Springfield for the hearing.')],
   ]),
 
   // IN HB1124: referred in January and never heard.
@@ -182,8 +217,8 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [JOSH, '2026-01-13', 0, 'Lead testing for drinking water in school buildings. High, and we support it.'],
     [GRACE, '2026-01-13', 12, 'I will pull what the state already requires of schools so we can show the gap.'],
     [JOSH, '2026-02-27', 0, 'Nearly eight weeks and no hearing in House Public Health. Moving this down to Medium.'],
-    [MARCUS, '2026-03-03', 10, `${at(JOSH)} parents in Lake County keep asking about this one. Should I tell them it has stalled?`],
-    [JOSH, '2026-03-03', 30, 'Yes. Tell them it has not had a hearing and we are still asking for one.'],
+    [MARCUS, '2026-03-03', 10, reply(() => replyTo('lm26-c-in-hb1124-3', 'no hearing in House Public Health'), 'Parents in Lake County keep asking about this one. Should I tell them it has stalled?')],
+    [JOSH, '2026-03-03', 30, reply(() => replyTo('lm26-c-in-hb1124-4'), 'Yes. Tell them it has not had a hearing and we are still asking for one.')],
   ]),
 
   // IN SB0006: first reading to the Governor's signature in under three months.
@@ -195,8 +230,8 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [MIGUEL, '2026-02-23', LATE, 'Passed the House 91 to 2.'],
     [GRACE, '2026-02-25', LATE, 'The Senate concurred 45 to 0. Next stop is the Governor.'],
     [GRACE, '2026-03-04', LATE + 5, 'Signed today as Public Law 65.'],
-    [KAREN, '2026-03-04', LATE + 15, 'Congratulations, all. Grace, can you draft a note to members?'],
-    [GRACE, '2026-03-04', LATE + 45, 'The member note is drafted. Renee has it for an edit.'],
+    [KAREN, '2026-03-04', LATE + 15, reply(() => replyTo('lm26-c-in-sb0006-7'), 'Congratulations, all. Grace, can you draft a note to members?')],
+    [GRACE, '2026-03-04', LATE + 45, reply(() => replyTo('lm26-c-in-sb0006-8'), 'The member note is drafted. Renee has it for an edit.')],
   ]),
 
   // IN SB0188: filed and withdrawn in a week.
@@ -212,7 +247,7 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [KAREN, '2026-01-07', 0, 'Support, officially. This is the core federal program for our work.'],
     [TANYA, '2026-01-28', 0, 'Several of our partner grants depend on GLRI funding, so I am watching this closely.'],
     [AARON, '2026-03-04', 30, `${at(JOSH)} should we have a sign-on letter ready for when the subcommittee takes this up?`],
-    [JOSH, '2026-03-04', 50, 'Yes. Draft it and I will send it around to the partners.'],
+    [JOSH, '2026-03-04', 50, reply(() => replyTo('lm26-c-us-hb284-4'), 'Yes. Draft it and I will send it around to the partners.')],
     [AARON, '2026-03-05', LATE + 20, 'Asked the subcommittee staff about a date for HB284. Nothing is set yet, so we keep watching.'],
   ]),
 
@@ -228,7 +263,7 @@ export const LM26_COMMENTS: DemoSeedComment[] = [
     [TREVOR, '2026-01-12', 0, 'Introduced in December: federal clean water standards for PFAS. Medium, for the Contaminants group.'],
     [AARON, '2026-02-02', LATE, 'Referred to the Water Resources and Environment Subcommittee today.'],
     [VARSHA, '2026-03-03', 25, 'Taking Monitor. I want to see how it fits with the Wisconsin PFAS bill before we go further.'],
-    [TREVOR, '2026-03-03', 40, 'Fair. I will compare the two next week.'],
+    [TREVOR, '2026-03-03', 40, reply(() => replyTo('lm26-c-us-hb6668-3'), 'Fair. I will compare the two next week.')],
   ]),
   // US SB1523: reported in October 2025 and waiting on the Senate calendar.
   ...thread(BILL.usSb1523, 'us-sb1523', [

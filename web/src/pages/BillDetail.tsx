@@ -52,10 +52,16 @@ import { SECTION_LABEL, CHROME_TEXT, FORM_LABEL } from '../lib/textStyles'
 import { HoverTooltip } from '../components/HoverTooltip'
 import { SubjectsTrigger, SubjectsPanel } from '../components/SubjectsDisclosure'
 import { ChangeHistoryTooltip, type ChangeRecord } from '../components/ChangeHistoryTooltip'
-import { RichTextEditor } from '../components/RichTextEditor'
+import { RichTextEditor, type RichTextEditorHandle } from '../components/RichTextEditor'
+import { readablePdfDocIds, type BillQuoteSource } from '../lib/billQuoteMatch'
+import { quotedTextOf } from '../lib/billQuote'
+import { normalizeVersionNote } from '../lib/billText'
+import { replyQuoteFor } from '../lib/replyQuote'
 import { CommentAttachments } from '../components/CommentAttachments'
 import type { AttachmentLimits, AttachmentSummary } from '../lib/attachments'
 import { CommentContent } from '../components/CommentContent'
+import { ReplyBacklinks } from '../components/ReplyBacklinks'
+import { replyBacklinks } from '../lib/replyBacklinks'
 import { CustomFieldsSection, type CustomFieldDef } from '../components/CustomFieldsSection'
 import { useDemo } from '../context/DemoContext'
 import { useNotifications } from '../context/NotificationsContext'
@@ -719,6 +725,20 @@ function draftSaveStyle(disabled: boolean): React.CSSProperties {
 }
 const DRAFT_CANCEL_STYLE: React.CSSProperties = { fontSize: fontSize.sm, color: color.textMuted, background: 'none', border: 'none', cursor: 'pointer', padding: '4px 6px' }
 
+/** The pill look shared by a comment's add-reaction and Reply buttons. */
+const REACTION_PILL_STYLE: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 1,
+  background: 'none',
+  border: `1px solid ${color.borderDefault}`,
+  borderRadius: radius.xl,
+  padding: '2px 8px',
+  cursor: 'pointer',
+  color: color.textMuted,
+  fontSize: fontSize.sm,
+}
+
 export function BillDetail() {
   const { billId, state: stateParam, sessionSlug: slugParam, billNumber: billNumberParam } = useParams<{ billId?: string; state?: string; sessionSlug?: string; billNumber?: string }>()
   const navigate = useNavigate()
@@ -785,6 +805,9 @@ export function BillDetail() {
     patchConfig?.({ discussion: data.discussion })
   }, [patchConfig])
   const shownComments = useMemo(() => (discussionOn ? comments : []), [discussionOn, comments])
+  // Who replied to each comment, and which comments are loaded (so a quote of a deleted one says so) (#1345).
+  const backlinks = useMemo(() => replyBacklinks(shownComments), [shownComments])
+  const loadedComments = useMemo(() => new Map(shownComments.map(c => [c.id, { createdAt: c.createdAt }])), [shownComments])
   const thread = useMemo(() => placeThreadLines(shownComments, bill?.groupingEvents ?? [], bill?.fieldEvents ?? []), [shownComments, bill?.groupingEvents, bill?.fieldEvents])
   const hasActivity = thread.before.size > 0 || thread.after.length > 0
   const [openPickerFor, setOpenPickerFor] = useState<string | null>(null)
@@ -858,7 +881,11 @@ export function BillDetail() {
   const [hoveredCommentUser, setHoveredCommentUser] = useState<string | null>(null)
   const [flashedCommentId, setFlashedCommentId] = useState<string | null>(null)
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const handledCommentHashRef = useRef<string | null>(null)
+  // The navigation (location key) whose #comment-… hash was last scrolled to. A key, not the hash: clicking the
+  // same backlink or "Go to comment" again navigates to the same hash, and that must scroll and flash again.
+  const handledCommentJumpRef = useRef<string | null>(null)
+  // The reply a backlink name is hovered or focused on (#1345): shown with the jump highlight, never scrolled to.
+  const [backlinkHoverId, setBacklinkHoverId] = useState<string | null>(null)
   const [flashedSectionId, setFlashedSectionId] = useState<string | null>(null)
   const flashSectionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const handledSectionHashRef = useRef<string | null>(null)
@@ -991,22 +1018,24 @@ export function BillDetail() {
   // Scroll to and flash a comment when the URL hash is #comment-{id}
   useEffect(() => {
     if (!location.hash.startsWith('#comment-')) return
-    if (handledCommentHashRef.current === location.hash) return
+    const jump = `${location.key}${location.hash}`
+    if (handledCommentJumpRef.current === jump) return
     const commentId = location.hash.slice('#comment-'.length)
     const el = document.getElementById(`comment-${commentId}`)
     if (!el) return // comments not yet rendered — will retry when comments.length changes
-    handledCommentHashRef.current = location.hash
+    handledCommentJumpRef.current = jump
     const rafId = requestAnimationFrame(() => {
       const rect = el.getBoundingClientRect()
       const container = getScrollContainer()
       const isInView = rect.top >= 64 && rect.bottom <= window.innerHeight
-      if (!isInView) container.scrollTo({ top: container.scrollTop + rect.top - 80, behavior: 'smooth' })
+      const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (!isInView) container.scrollTo({ top: container.scrollTop + rect.top - 80, behavior: reduce ? 'auto' : 'smooth' })
       setFlashedCommentId(commentId)
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current)
       flashTimerRef.current = setTimeout(() => { setFlashedCommentId(null); flashTimerRef.current = null }, 1500)
     })
     return () => cancelAnimationFrame(rafId)
-  }, [location.hash, comments.length])
+  }, [location.key, location.hash, comments.length])
 
   // Whether the bill has extras for the "Additional information" fold-out: those placed in `panel`.
   const hasPanelExtras = placeExtras(bill?.extras?.fields ?? []).panel.length > 0
@@ -1037,7 +1066,8 @@ export function BillDetail() {
           setPassage({ ...base, matched: '', quoteAt: target.range, fromOffsets: true })
         } else if (target?.page && isPdf) {
           setRequestBillId(bill.id)
-          setPassage({ ...base, quote: '', page: target.page })
+          // A PDF bill quote hands over its text with the click (#1348), to show above the page.
+          setPassage({ ...base, quote: quotedTextOf(location.state), page: target.page })
         } else if (found.via === 'analysis') {
           setRequestBillId(bill.id)
           setDocRequest(base)
@@ -1081,7 +1111,7 @@ export function BillDetail() {
       }, 1500)
     }, 0)
     return () => clearTimeout(timerId)
-  }, [location.hash, location.key, bill, hasPanelExtras])
+  }, [location.hash, location.key, location.state, bill, hasPanelExtras])
 
   // Value-stable key: refresh() hands back a new array every time (a fresh parse
   // of the response, NotificationsContext.tsx), so depending on `notifications` itself
@@ -1315,6 +1345,39 @@ export function BillDetail() {
       return
     }
     refreshSidebar()
+  }
+
+  // Reply (#1344): quote the comment, or the part of it selected, in the composer.
+  const composerRef = useRef<RichTextEditorHandle>(null)
+
+  // Bill quotes (#1347): the composer matches a paste against the text the bill text panel has loaded, newest
+  // version first, so it fetches nothing itself. The panel is keyed on the bill, and so is what it loaded.
+  const loadedTextsRef = useRef(new Map<string, string>())
+  const billQuoteBillRef = useRef(bill)
+  billQuoteBillRef.current = bill
+  // The panel reports the document it shows, and null when it unmounts, so this needs no reset of its own per bill.
+  const shownDocIdRef = useRef<string | null>(null)
+  useEffect(() => { loadedTextsRef.current = new Map() }, [bill?.id])
+  const handleVersionShown = useCallback((docId: string | null) => { shownDocIdRef.current = docId }, [])
+  const handleTextLoaded = useCallback((docId: string, html: string) => { loadedTextsRef.current.set(docId, html) }, [])
+  const billQuoteSource = useCallback((): BillQuoteSource | null => {
+    const b = billQuoteBillRef.current
+    if (!b) return null
+    // Only the PDF being looked at, and the newest version, are read: not every PDF on a paste of one's own words.
+    const readable = readablePdfDocIds((b.texts ?? []).map(t => ({ docId: t.docId, pdf: t.mime === 'application/pdf' })), shownDocIdRef.current)
+    return {
+      billNumber: b.billNumber,
+      // A PDF's text is read by pdf.js only when a paste needs it (#1348), from the URL the bill text panel shows it by.
+      versions: (b.texts ?? []).map(t => t.mime === 'application/pdf' && readable.has(t.docId)
+        ? { docId: t.docId, label: normalizeVersionNote(t.type), html: null, pdf: { url: `/api/bills/${b.id}/text/${t.docId}` } }
+        : { docId: t.docId, label: normalizeVersionNote(t.type), html: loadedTextsRef.current.get(t.docId) ?? null }),
+    }
+  }, [])
+  // When each comment was posted, for a reply quote's header in the composer: "@Name said on Dec 30:".
+  const quoteDates = useMemo(() => new Map(comments.map(c => [c.id, c.createdAt])), [comments])
+  function handleReply(c: { id: string; userId: string; userName: string; content: string }) {
+    const body = document.getElementById(`comment-${c.id}`)?.querySelector('[data-comment-body]') ?? null
+    composerRef.current?.insertQuote(replyQuoteFor({ comment: c, body, selection: window.getSelection() }))
   }
 
   async function handlePostComment(content: string, attachmentIds: string[] = []) {
@@ -3092,7 +3155,7 @@ export function BillDetail() {
             open={showBillText}
             onToggle={() => setShowBillText(v => !v)}
           >
-            <BillTextPanel key={bill.id} billId={bill.id} texts={bill.texts ?? []} groupTexts={bill.groupTexts} groupBadges={(bill.groupBills ?? []).length > 1} externalOpen={showBillText} requestedDocId={requestedDocId} requestedDocument={shownDocRequest} passage={shownPassage} />
+            <BillTextPanel key={bill.id} billId={bill.id} texts={bill.texts ?? []} groupTexts={bill.groupTexts} groupBadges={(bill.groupBills ?? []).length > 1} externalOpen={showBillText} requestedDocId={requestedDocId} requestedDocument={shownDocRequest} passage={shownPassage} onTextLoaded={handleTextLoaded} onVersionShown={handleVersionShown} />
           </CollapsibleSection>
         )}
 
@@ -3406,7 +3469,7 @@ export function BillDetail() {
               return (
                 <Fragment key={comment.id}>
                 {idx > 0 && <ThreadRule />}
-                <div id={`comment-${comment.id}`} className={newCommentIds.has(comment.id) ? 'comment-new' : ''} style={{ borderRadius: radius.md, boxShadow: flashedCommentId === comment.id ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
+                <div id={`comment-${comment.id}`} className={`comment-row${newCommentIds.has(comment.id) ? ' comment-new' : ''}`} style={{ borderRadius: radius.md, boxShadow: flashedCommentId === comment.id || backlinkHoverId === comment.id ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
                   <div className="comment-header" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                     {/* Comment header (name / title / date) — shared with the
                         @-mention email's card row via COMMENT_STYLE; keep both in sync there.
@@ -3481,14 +3544,17 @@ export function BillDetail() {
                           submitLabel="Save"
                           allowEmpty={(comment.attachments?.length ?? 0) > 0}
                           placeholder="Edit comment…"
+                          billQuoteSource={billQuoteSource}
+                          quoteDates={quoteDates}
                           // eslint-disable-next-line jsx-a11y/no-autofocus -- pre-existing: focus follows the user's own click/Enter into edit mode, out of scope for this task's focus-management redesign
                           autoFocus
                         />
                       </div>
                     )
-                    : comment.content.trim() && <div style={{ margin: '0 0 8px' }}><CommentContent content={comment.content} users={usersData} roles={rolesData} fontSize={COMMENT_STYLE.bodySize} /></div>
+                    : comment.content.trim() && <div data-comment-body style={{ margin: '0 0 8px' }}><CommentContent content={comment.content} users={usersData} roles={rolesData} fontSize={COMMENT_STYLE.bodySize} knownComments={loadedComments} currentBill={bill?.billNumber} /></div>
                   }
                   <CommentAttachments attachments={comment.attachments} />
+                  <ReplyBacklinks replies={backlinks.get(comment.id) ?? []} onHighlight={setBacklinkHoverId} onJump={(id) => navigate({ pathname: location.pathname, search: location.search, hash: `#comment-${id}` })} />
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', position: 'relative' }}>
                     {comment.reactions.map((r) => (
                       <span key={r.emoji} style={{ position: 'relative', display: 'inline-block' }}
@@ -3549,21 +3615,23 @@ export function BillDetail() {
                     <button
                       aria-label="Add reaction"
                       onClick={() => setOpenPickerFor(openPickerFor === comment.id ? null : comment.id)}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 1,
-                        background: 'none',
-                        border: `1px solid ${color.borderDefault}`,
-                        borderRadius: radius.xl,
-                        padding: '2px 8px',
-                        cursor: 'pointer',
-                        color: color.textMuted,
-                        fontSize: fontSize.sm,
-                      }}
+                      style={REACTION_PILL_STYLE}
                     >
                       <span className="material-symbols-outlined" style={{ fontSize: fontSize.lg }}>add_reaction</span>
                     </button>
+                    {discussionOn && editingCommentId !== comment.id && (
+                      <button
+                        type="button"
+                        aria-label={`Reply to ${comment.userName}`}
+                        // Pressing a button can clear the text selected in a comment: Reply quotes that selection.
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => handleReply(comment)}
+                        style={{ ...REACTION_PILL_STYLE, gap: 4 }}
+                      >
+                        <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: fontSize.lg }}>reply</span>
+                        Reply
+                      </button>
+                    )}
                     {openPickerFor === comment.id && (
                       <div style={{ position: 'absolute', bottom: '100%', left: 0, zIndex: 20, marginBottom: 4 }}>
                         <ReactionPicker
@@ -3585,7 +3653,10 @@ export function BillDetail() {
                 // Attachments are read when the editor is created, so the key also
                 // remounts it once /config says they are on. Never on a demo, whatever /config says.
                 key={`${bill.id}:${commentAttachments ? 'files' : 'text'}`}
+                ref={composerRef}
+                quoteDates={quoteDates}
                 attachments={commentAttachments}
+                billQuoteSource={billQuoteSource}
                 onSubmit={handlePostComment}
                 placeholder="Add a comment…"
                 submitLabel="Post"

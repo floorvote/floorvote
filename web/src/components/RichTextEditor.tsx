@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { EditorContent, EditorContext, ReactRenderer, useEditor } from '@tiptap/react'
 import { color, radius, fontSize, fontWeight } from '../styles/tokens'
 import { StarterKit } from '@tiptap/starter-kit'
+import { ReplyBlockquote, dropEmptyReplyQuotes, replyQuoteContent } from '../lib/replyBlockquote'
+import { REPLY_QUOTE_ALLOW, ReplyQuoteLock, quoteDatesOf, setQuoteDates } from '../lib/replyQuoteLock'
+import { closeHistory } from '@tiptap/pm/history'
 import { Extension } from '@tiptap/core'
 import { Placeholder } from '@tiptap/extension-placeholder'
 import { Mention } from '@tiptap/extension-mention'
@@ -20,6 +23,10 @@ import { useUnsavedRegistration } from '../lib/unsavedText'
 import { mentionSuggestionItems } from '../lib/mentionItems'
 import { useAuth } from '../hooks/useAuth'
 import { SR_ONLY } from '../lib/textStyles'
+import type { ReplyQuote } from '../lib/replyQuote'
+import { BillQuoteNode } from '../lib/billQuoteNode'
+import { useBillQuotePaste, BillQuoteBar } from './BillQuotePaste'
+import type { BillQuoteSource } from '../lib/billQuoteMatch'
 
 import { Toolbar, ToolbarGroup, ToolbarSeparator } from '@/components/tiptap-ui-primitive/toolbar'
 import { MarkButton } from '@/components/tiptap-ui/mark-button'
@@ -105,6 +112,15 @@ interface RichTextEditorProps {
   enableMentions?: boolean
   allowEmpty?: boolean
   disabled?: boolean
+  ref?: React.Ref<RichTextEditorHandle>
+  /**
+   * The open bill's versions and the text the bill text panel has loaded for
+   * them (#1347). A paste that matches one becomes a bill quote, or is offered
+   * as one. Read at each paste; absent, pastes are plain.
+   */
+  billQuoteSource?: () => BillQuoteSource | null
+  /** When each comment a reply quote may quote was posted, by comment id: the quote's header reads "said on <date>:" (#1344). */
+  quoteDates?: ReadonlyMap<string, string>
 }
 
 interface MentionTooltipData {
@@ -116,7 +132,11 @@ interface MentionTooltipData {
   roleMembers?: Array<{ name: string; title: string | null }>
 }
 
-export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a comment…', initialContent, submitLabel = 'Post', onCancel, autoFocus, enableMentions = true, allowEmpty = false, disabled = false, attachments }: RichTextEditorProps) {
+export interface RichTextEditorHandle {
+  insertQuote(quote: ReplyQuote): void
+}
+
+export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a comment…', initialContent, submitLabel = 'Post', onCancel, autoFocus, enableMentions = true, allowEmpty = false, disabled = false, attachments, ref, billQuoteSource, quoteDates }: RichTextEditorProps) {
   const [hasContent, setHasContent] = useState(false)
   const uploads = useAttachmentUploads(attachments)
   const uploadsRef = useRef(uploads)
@@ -145,11 +165,15 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
   const viewer = user ? { id: user.id, role: user.role } : null
   const viewerRef = useRef(viewer)
   viewerRef.current = viewer
+  const billQuotes = useBillQuotePaste(billQuoteSource)
+  const billQuoteSourceRef = useRef(billQuoteSource)
+  billQuoteSourceRef.current = billQuoteSource
 
   const editor = useEditor({
     immediatelyRender: true,
     extensions: [
       StarterKit.configure({
+        blockquote: false,
         heading: false,
         codeBlock: false,
         horizontalRule: false,
@@ -161,6 +185,12 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
           isAllowedUri: (url, ctx) => !isDeadClaimHref(url) && ctx.defaultValidate(url),
         },
       }),
+      // Blockquote that also records the comment a reply quote came from (#1344).
+      ReplyBlockquote,
+      // A passage of the bill pasted in (#1347). Its header names the bill only when it isn't the one this composer is on.
+      BillQuoteNode.configure({ currentBill: () => billQuoteSourceRef.current?.()?.billNumber ?? null }),
+      // A reply quote's header line and dates, and quoted text that can be trimmed but not added to.
+      ReplyQuoteLock,
       Placeholder.configure({ placeholder }),
       TabHandler,
       ...(attachmentsOn ? [FileHandler.configure({
@@ -250,14 +280,46 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
     onCreate: ({ editor: e }) => {
       setHasContent(!!e.getText().trim())
     },
+    // The bill quote offer follows the text it is about (#1347).
+    onTransaction: billQuotes.onTransaction,
     editorProps: {
       attributes: {
         class: 'comment-editor',
       },
       // Pasted HTML loses a dead citation link before the editor parses it, keeping its text and marks (#1129).
       transformPastedHTML: unwrapDeadClaimLinks,
+      // Pasted bill text becomes a bill quote, or is offered as one (#1347).
+      handlePaste: billQuotes.handlePaste,
     },
   })
+
+  // A Reply button adds a quote below everything already written (#1344).
+  useImperativeHandle(ref, () => ({
+    insertQuote(quote: ReplyQuote) {
+      if (!editor) return
+      const { doc } = editor.state
+      const last = doc.lastChild
+      // An empty last paragraph (a fresh composer, or the gap left after a quote) is where the quote goes.
+      const from = last && last.type.name === 'paragraph' && last.content.size === 0 ? doc.content.size - last.nodeSize : doc.content.size
+      // No tiptap/ProseMirror cursor scroll (it measures the cursor's layout, which a test DOM lacks and which can throw
+      // after the frame that finishes focus()): scroll the composer itself into view.
+      // The quote lock lets only this insert add to a quote. The insert is its own undo step, apart from typing before or after it.
+      editor.chain()
+        .command(({ tr }) => { closeHistory(tr.setMeta(REPLY_QUOTE_ALLOW, true)); return true })
+        .insertContentAt({ from, to: doc.content.size }, replyQuoteContent(quote, enableMentions))
+        .focus('end', { scrollIntoView: false })
+        .run()
+      editor.view.dispatch(closeHistory(editor.state.tr))
+      editor.view.dom.scrollIntoView?.({ block: 'nearest' })
+    },
+  }), [editor, enableMentions])
+
+  // The dates a reply quote's header shows come from the page, not the stored HTML.
+  // No transaction when there are none to give, so loading content alone changes nothing.
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || (!quoteDates?.size && !quoteDatesOf(editor.state).size)) return
+    editor.view.dispatch(setQuoteDates(editor.state.tr, quoteDates ?? new Map()))
+  }, [editor, quoteDates])
 
   // Capture the dirty baseline from the editor once it exists, using the same
   // getText() the dirty check uses (block-joined with "\n\n"), so multi-paragraph
@@ -286,11 +348,12 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
 
   const handleSubmit = useCallback(async () => {
     if (!editor || !onSubmit || disabled || posting) return
-    const text = editor.getText().trim()
+    // A reply quote with no text left doesn't post (#1344).
+    const html = trimEdgeParagraphs(dropEmptyReplyQuotes(editor.getHTML()))
+    const text = (new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '').trim()
     if (!text && !allowEmpty && !uploadsRef.current.ids().length) return
     // The comment can't post while a file is still going up: it would post without it.
     if (uploadsRef.current.uploading) return
-    const html = trimEdgeParagraphs(editor.getHTML())
     setPosting(true)
     uploadsRef.current.setPosting(true)
     setPostError(false)
@@ -306,8 +369,9 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
     }
     uploadsRef.current.clear()
     editor.commands.clearContent()
+    billQuotes.dismiss()
     setHasContent(false)
-  }, [editor, onSubmit, allowEmpty, disabled, posting])
+  }, [editor, onSubmit, allowEmpty, disabled, posting, billQuotes])
 
   function handleEditorMouseOver(e: React.MouseEvent) {
     const target = e.target as HTMLElement
@@ -452,6 +516,7 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
         </Toolbar>
 
         <EditorContent editor={editor} role="presentation" />
+        <BillQuoteBar state={billQuotes.state} onConvert={billQuotes.convert} onConvertPage={billQuotes.convertPage} onDismiss={billQuotes.dismiss} />
         {attachmentsOn && <PendingAttachmentRows items={uploads.items} onRemove={removeRow} />}
         {/* Polite announcements for what the rows show: uploading, then done. Refusals announce themselves. */}
         {attachmentsOn && <div role="status" aria-live="polite" style={SR_ONLY}>{uploads.announcement}</div>}
@@ -623,11 +688,36 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
           padding-left: 12px;
           color: ${color.textSecondary};
         }
+        /* A bill quote (#1347) in the Honey citation styling, as posted comments show it (CommentContent.tsx). */
+        .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id] {
+          border-left: 3px solid ${color.claimUnderline};
+          background: ${color.claimHoverBg};
+          color: ${color.textSlate};
+          border-radius: ${radius.sm}px;
+          padding: 4px 10px;
+        }
+        .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id] > p:first-child {
+          font-size: ${fontSize.sm}px;
+          font-weight: ${fontWeight.semibold};
+          color: ${color.textSecondary};
+        }
+        /* No outline on a selected bill quote: right after it converts it is the selection, and it should look as posted.
+           Its one control, the options button, shows a focus ring when the keyboard reaches it. */
+        .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id] { position: relative; padding-right: 36px; }
+        .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id].ProseMirror-selectednode { outline: none; }
+        .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id] .bill-quote-options:focus-visible { outline: 2px solid ${color.focusRing}; outline-offset: 1px; }
         /* The editor template draws its own bar with blockquote::before (and an
            .is-empty variant); the border-left above is the only bar here. */
         .comment-editor-wrapper .tiptap.ProseMirror blockquote::before,
         .comment-editor-wrapper .tiptap.ProseMirror blockquote.is-empty::before {
           content: none;
+        }
+        /* A reply quote's header line (#1344): the author's pill, then " said on Dec 30:", read-only. */
+        .comment-editor-wrapper .tiptap.ProseMirror .reply-quote-header {
+          cursor: default;
+        }
+        .comment-editor-wrapper .tiptap.ProseMirror .reply-quote-said {
+          color: ${color.textMuted};
         }
         .comment-editor-wrapper .tiptap.ProseMirror p.is-editor-empty:first-child::before {
           content: attr(data-placeholder);

@@ -1,6 +1,6 @@
 import { color, fontSize, fontWeight } from './tokens'
 import { PRIORITY_COLORS, POSITION_FEED_ICON } from './billChipColors'
-import { COMMENT_PREVIEW_MAX, formatBillUpdateDetail, type ChangeRecord, type FeedEvent, type GroupedBill, type GroupedBillEvents } from './feedUtils'
+import { COMMENT_PREVIEW_MAX, commentContextPhrase, formatBillUpdateDetail, type ChangeRecord, type FeedEvent, type GroupedBill, type GroupedBillEvents } from './feedUtils'
 import { formatHearingTime } from './hearingTime'
 import { billDisplayTitle } from './billTitle'
 
@@ -136,7 +136,10 @@ export function userDetailLine(event: FeedEvent): string {
       // text, and a second pass would read it as a tag and drop it.
       const preview = stored
       const cut = !preview.endsWith('…') && stored.length >= COMMENT_PREVIEW_MAX
-      return `${userName}: "${preview}${cut ? '…' : ''}"`
+      // Whom the comment answers (#1346) and which bill it quotes (#1347) sit outside the quotation marks:
+      // they are not the commenter's own words.
+      const context = commentContextPhrase({ replyingTo: String(metadata.replyingTo ?? ''), quoting: String(metadata.quoting ?? '') })
+      return `${userName}${context ? `, ${context}` : ''}: "${preview}${cut ? '…' : ''}"`
     }
     case 'vote_milestone': return String(metadata.message ?? '')
     default: return ''

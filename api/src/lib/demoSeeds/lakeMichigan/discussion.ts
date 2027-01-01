@@ -1,4 +1,5 @@
 import type { DemoSeed, DemoSeedComment, DemoSeedMention, DemoSeedReaction } from '../types'
+import { LM_USERS } from './roster'
 
 /**
  * Comments, reactions, mentions, votes, and notes for all 20 Lake Michigan bills.
@@ -59,7 +60,7 @@ const hb4427Reactions: DemoSeedReaction[] = [
   { id: 'lm-r-35', commentId: 'lm-c-6', userId: 'lm-user-comms', emoji: '👍', daysAgo: 31 },
   { id: 'lm-r-36', commentId: 'lm-c-6', userId: 'lm-user-wq', emoji: '👍', daysAgo: 31 },
   { id: 'lm-r-37', commentId: 'lm-c-6', userId: 'lm-user-dep', emoji: '👍', daysAgo: 31 },
-  { id: 'lm-r-50', commentId: 'lm-c-5', userId: 'lm-user-ed', emoji: '❤️', daysAgo: 32 },
+  { id: 'lm-r-50', commentId: 'lm-c-5', userId: 'lm-user-ed', emoji: '❤️', daysAgo: 31 },
 ]
 
 // Karen asks by name the analyst who volunteered the written testimony in
@@ -843,7 +844,7 @@ const hearingCoordinationMentions: DemoSeedMention[] = [
   { id: 'lm-m-43', commentId: 'lm-c-hc3', userId: 'lm-user-comms', sourceType: 'role', sourceId: 'lm-role-mi', daysAgo: 2 },
 ]
 
-export const LM_COMMENTS: DemoSeedComment[] = [
+const unquotedComments: DemoSeedComment[] = [
   ...hb4427, ...hb5308, ...sb0771, ...hb5674, ...hb4768, ...sb56, ...ab131, ...ab129, ...sb628,
   ...ilHb1175, ...ilSb4025, ...ilHb5268, ...ilHb2516,
   ...inHb1124, ...inSb0006, ...inSb0188,
@@ -851,6 +852,46 @@ export const LM_COMMENTS: DemoSeedComment[] = [
   ...hearingCoordination,
   ...sb128, ...ab59, ...usSb528, ...usSb3457,
 ]
+
+// ── Reply quotes ─────────────────────────────────────────────────────────────
+// A few answers quote the comment they answer, as the Reply button does (#1342): a blockquote
+// recording the comment, the author's mention pill, then the quoted words, ahead of the reply's own.
+// The quote notifies its author like a mention, so each reply has a mention row below.
+const REPLIES: Array<{ id: string; quotes: string }> = [
+  { id: 'lm-c-5', quotes: 'lm-c-4' },
+  { id: 'lm-c-16', quotes: 'lm-c-15' },
+  { id: 'lm-c-12', quotes: 'lm-c-11' },
+]
+
+/** A comment's own words as the Reply button quotes them: quotes left out, a mention as plain "@Name". */
+const quotedText = (html: string): string[] =>
+  [...html.replace(/<blockquote\b[\s\S]*?<\/blockquote>/g, '').matchAll(/<p>([\s\S]*?)<\/p>/g)]
+    .map(([, p]) => p.replace(/<span[^>]*data-label="([^"]*)"[^>]*>[^<]*<\/span>/g, '@$1').replace(/<[^>]+>/g, '').trim())
+    .filter(Boolean)
+
+const withReplyQuotes = (comments: DemoSeedComment[]): DemoSeedComment[] => {
+  const byId = new Map(comments.map(c => [c.id, c]))
+  return comments.map((c) => {
+    const reply = REPLIES.find(r => r.id === c.id)
+    if (!reply) return c
+    const quoted = byId.get(reply.quotes)!
+    const name = LM_USERS.find(u => u.id === quoted.userId)!.name
+    const pill = `<span data-type="mention" data-id="user:${quoted.userId}" data-label="${name}">@${name}</span>`
+    const paragraphs = quotedText(quoted.content).map(p => `<p>${p.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`).join('')
+    // Same day as the comment it answers: the reply comes minutes after, so the order does not rest on a tie.
+    const after = quoted.daysAgo === c.daysAgo ? { minutesLater: Math.max(c.minutesLater ?? 0, (quoted.minutesLater ?? 0) + 5) } : {}
+    return { ...c, ...after, content: `<blockquote data-comment-id="${quoted.id}"><p>${pill}</p>${paragraphs}</blockquote>${c.content}` }
+  })
+}
+
+export const LM_COMMENTS: DemoSeedComment[] = withReplyQuotes(unquotedComments)
+
+/** The notification each reply quote sends its quoted author. */
+const replyQuoteMentions: DemoSeedMention[] = REPLIES.map(({ id, quotes }) => {
+  const reply = unquotedComments.find(c => c.id === id)!
+  const quoted = unquotedComments.find(c => c.id === quotes)!
+  return { id: `lm-m-${id.replace('lm-c-', 'reply-')}`, commentId: id, userId: quoted.userId, sourceType: 'user' as const, sourceId: quoted.userId, daysAgo: reply.daysAgo }
+})
 
 export const LM_REACTIONS: DemoSeedReaction[] = [
   ...hb4427Reactions, ...hb5308Reactions, ...sb0771Reactions, ...hb5674Reactions, ...hb4768Reactions,
@@ -867,6 +908,7 @@ export const LM_MENTIONS: DemoSeedMention[] = [
   ...ilHb1175Mentions, ...ilHb2516Mentions, ...inHb1124Mentions, ...usHb284Mentions, ...usHb6668Mentions,
   ...usHb8876Mentions,
   ...hearingCoordinationMentions,
+  ...replyQuoteMentions,
 ]
 
 export const LM_VOTES: DemoSeed['votes'] = [

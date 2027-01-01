@@ -7,6 +7,7 @@ import { eq, inArray, exists, and } from 'drizzle-orm'
 import { activeUser } from '../lib/accountDeletion'
 import { billUrl } from '../../../shared/sessionSlug'
 import { PRODUCT_NAME } from '../../../shared/brand'
+import { shortenReplyQuotes } from '../../../shared/feedUtils'
 import { senderFor, resolveAssocName } from '../lib/email'
 import type { NotificationMessage } from '../../../shared/emailSender'
 import { color, fontSize, fontWeight, radius } from '../../../shared/tokens'
@@ -81,13 +82,16 @@ export function tiptapToEmailHtml(rawHtml: string): string {
   // Sanitization preserves the known tiptap tags + mention spans the styling
   // replacements below target.
   const html = sanitizeCommentHtml(rawHtml)
-  return html
+  return shortenReplyQuotes(html)
     .replace(/<p>/g, '<p style="margin:0 0 12px;line-height:1.6;color:#334155;">')
     .replace(/<strong>/g, '<strong style="font-weight:600;color:#0f172a;">')
     .replace(/<em>/g, '<em style="font-style:italic;">')
     .replace(/<s>/g, '<s style="text-decoration:line-through;color:#64748b;">')
     .replace(/<code>/g, '<code style="background:#f1f5f9;color:#0f172a;padding:1px 4px;border-radius:3px;font-size:13px;font-family:monospace;">')
-    .replace(/<blockquote>/g, '<blockquote style="border-left:3px solid #cbd5e1;margin:0 0 12px;padding:4px 12px;color:#64748b;">')
+    // A reply quote carries data-comment-id (kept by the sanitizer): style it like any quote, without the attribute.
+    // A bill quote (#1347) carries its passage's document and offsets: the Honey citation style, without the attributes.
+    .replace(/<blockquote\b[^>]*\sdata-doc-id="[^"]*"[^>]*>/g, `<blockquote style="border-left:3px solid ${color.claimUnderline};background:${color.claimHoverBg};margin:0 0 12px;padding:4px 12px;color:#334155;">`)
+    .replace(/<blockquote(?: data-comment-id="[^"]*")?>/g, '<blockquote style="border-left:3px solid #cbd5e1;margin:0 0 12px;padding:4px 12px;color:#64748b;">')
     .replace(/<ul>/g, '<ul style="margin:0 0 12px;padding-left:20px;color:#334155;">')
     .replace(/<ol>/g, '<ol style="margin:0 0 12px;padding-left:20px;color:#334155;">')
     .replace(/<li>/g, '<li style="margin-bottom:4px;line-height:1.6;">')
