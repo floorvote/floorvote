@@ -295,11 +295,31 @@ describe('a converted bill quote in the composer', () => {
     const { pm } = await mount()
     await pasteShown(pm, EXACT)
     const button = optionsButton(pm)
-    expect(button.textContent).toMatch(/…|\.\.\./)
+    // The same vertical, centered kebab as the options button on the bill page (the shared KebabButton).
+    expect(button.textContent).not.toMatch(/…|\.\.\./)
+    expect(button.querySelector('.material-symbols-outlined')?.textContent).toBe('more_vert')
+    expect(button.getAttribute('data-kebab-button')).not.toBeNull()
     expect(button.getAttribute('aria-haspopup')).toBe('menu')
     await user.click(button)
     const items = await screen.findAllByRole('menuitem')
     expect(items.map(i => i.textContent)).toEqual(['Keep as text'])
+  })
+
+  it('styles the menu like the app\'s other short menus (white panel, 1px border, sm items), not the editor toolbar\'s', async () => {
+    const user = userEvent.setup()
+    const { pm } = await mount()
+    await pasteShown(pm, EXACT)
+    await user.click(optionsButton(pm))
+    const item = await screen.findByRole('menuitem', { name: 'Keep as text' })
+    const menu = screen.getByRole('menu')
+    expect(menu.hasAttribute('data-app-menu')).toBe(true)
+    expect(menu.className).not.toMatch(/tiptap-dropdown-menu-content/)
+    expect(menu.style.border).toMatch(/^1px solid/)
+    expect(menu.style.minWidth).toBe('140px')
+    expect(menu.style.padding).toBe('4px 0px')
+    expect(item.className).not.toMatch(/tiptap-dropdown-menu-item/)
+    expect(item.style.fontSize).toBe('12px')
+    expect(item.style.padding).toBe('6px 14px')
   })
 
   it('opens the menu from the keyboard', async () => {
