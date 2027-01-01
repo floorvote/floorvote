@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { GOVINFO_TYPES, readBillStatusZip } from '../../central/src/providers/govinfo/client'
 import { parseBillFile, govinfoNativeKey, type CongressBillType } from '../../central/src/providers/govinfo/map'
 import { govinfoStubStatements, type StubBill } from '../../central/src/providers/govinfo/stubSql'
-import { readZip } from '../../central/src/providers/govinfo/zip'
+import { readZip } from '../../central/src/lib/zip'
 
 /**
  * The library of scripts/seed-govinfo-stubs.ts (#1150): reads a Congress's

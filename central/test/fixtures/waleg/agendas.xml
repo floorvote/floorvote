@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ArrayOfCommitteeMeetingItem xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://WSLWebServices.leg.wa.gov/">
+  <CommitteeMeetingItem>
+    <AgendaId>34348</AgendaId>
+    <HearingType>Work</HearingType>
+    <HearingTypeDescription>Work Session</HearingTypeDescription>
+    <BillId />
+    <ItemDescription>Overview of the 2027-29 Master Collective Bargaining Agreements and Awards.</ItemDescription>
+    <Order>1</Order>
+    <Biennium>2027-28</Biennium>
+    <SortOrderString>1</SortOrderString>
+  </CommitteeMeetingItem>
+  <CommitteeMeetingItem>
+    <AgendaId>34348</AgendaId>
+    <HearingType>Work</HearingType>
+    <HearingTypeDescription>Work Session</HearingTypeDescription>
+    <BillId />
+    <ItemDescription>Joint Committee on Employment Relations Structure and Objectives.</ItemDescription>
+    <Order>2</Order>
+    <Biennium>2027-28</Biennium>
+    <SortOrderString>2</SortOrderString>
+  </CommitteeMeetingItem>
+  <CommitteeMeetingItem>
+    <AgendaId>34348</AgendaId>
+    <HearingType>Executive</HearingType>
+    <HearingTypeDescription>Executive Session</HearingTypeDescription>
+    <BillId />
+    <ItemDescription>Modifications to Joint Committee on Employment Relations Structure and Objectives.</ItemDescription>
+    <Order>1</Order>
+    <Biennium>2027-28</Biennium>
+    <SortOrderString>1</SortOrderString>
+  </CommitteeMeetingItem>
+  <CommitteeMeetingItem>
+    <AgendaId>34082</AgendaId>
+    <HearingType>Public</HearingType>
+    <HearingTypeDescription>Public Hearing</HearingTypeDescription>
+    <BillId>HB 2721</BillId>
+    <ItemDescription>Concerning registered commercial interior designers. (Remote Testimony Available).</ItemDescription>
+    <Order>1</Order>
+    <Biennium>2025-26</Biennium>
+    <SortOrderString>1</SortOrderString>
+  </CommitteeMeetingItem>
+  <CommitteeMeetingItem>
+    <AgendaId>34082</AgendaId>
+    <HearingType>Public</HearingType>
+    <HearingTypeDescription>Public Hearing</HearingTypeDescription>
+    <BillId>HB 2616</BillId>
+    <ItemDescription>Concerning agriculture. (Remote Testimony Available).</ItemDescription>
+    <Order>2</Order>
+    <Biennium>2025-26</Biennium>
+    <SortOrderString>2</SortOrderString>
+  </CommitteeMeetingItem>
+</ArrayOfCommitteeMeetingItem>

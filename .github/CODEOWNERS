@@ -13,9 +13,18 @@
 /central/eslint.config.mjs                   @wtadler
 /central/eslint-provider-boundary.mjs        @wtadler
 /central/scripts/check-provider-boundary.mjs @wtadler
+# alison: Alabama Legislature (Alabama)
+/central/src/providers/alison/               @anotherpanacea-eng @wtadler
+/central/test/providers/alison/              @anotherpanacea-eng @wtadler
+# cga: Connecticut General Assembly (Connecticut)
+/central/src/providers/cga/                  @anotherpanacea-eng @wtadler
+/central/test/providers/cga/                 @anotherpanacea-eng @wtadler
 # govinfo: GovInfo Bill Status (United States (Congress))
 /central/src/providers/govinfo/              @wtadler
 /central/test/providers/govinfo/             @wtadler
+# leginfo: California Legislative Information (California)
+/central/src/providers/leginfo/              @anotherpanacea-eng @wtadler
+/central/test/providers/leginfo/             @anotherpanacea-eng @wtadler
 # legiscan: LegiScan (all states, the District of Columbia, and Congress)
 /central/src/providers/legiscan/             @wtadler
 /central/test/providers/legiscan/            @wtadler
@@ -28,3 +37,21 @@
 # mga: Maryland General Assembly (Maryland)
 /central/src/providers/mga/                  @anotherpanacea-eng @wtadler
 /central/test/providers/mga/                 @anotherpanacea-eng @wtadler
+# mileg: Michigan Legislature (Michigan)
+/central/src/providers/mileg/                @anotherpanacea-eng @wtadler
+/central/test/providers/mileg/               @anotherpanacea-eng @wtadler
+# mnleg: Minnesota Revisor of Statutes (Minnesota)
+/central/src/providers/mnleg/                @anotherpanacea-eng @wtadler
+/central/test/providers/mnleg/               @anotherpanacea-eng @wtadler
+# mtleg: Montana Legislature (Montana)
+/central/src/providers/mtleg/                @anotherpanacea-eng @wtadler
+/central/test/providers/mtleg/               @anotherpanacea-eng @wtadler
+# ndleg: North Dakota Legislative Assembly (North Dakota)
+/central/src/providers/ndleg/                @anotherpanacea-eng @wtadler
+/central/test/providers/ndleg/               @anotherpanacea-eng @wtadler
+# palegis: Pennsylvania General Assembly (Pennsylvania)
+/central/src/providers/palegis/              @anotherpanacea-eng @wtadler
+/central/test/providers/palegis/             @anotherpanacea-eng @wtadler
+# waleg: Washington State Legislature (Washington)
+/central/src/providers/waleg/                @anotherpanacea-eng @wtadler
+/central/test/providers/waleg/               @anotherpanacea-eng @wtadler

@@ -1,0 +1,336 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ArrayOfRollCall xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://WSLWebServices.leg.wa.gov/">
+  <RollCall>
+    <Agency>House</Agency>
+    <BillId>EHB 1217</BillId>
+    <Biennium>2025-26</Biennium>
+    <Motion>3rd Reading &amp; Final Passage</Motion>
+    <SequenceNumber>15</SequenceNumber>
+    <VoteDate>2025-03-10T00:00:00</VoteDate>
+    <YeaVotes>
+      <Count>53</Count>
+      <MembersVoting>Berg, Bergquist, Bernbaum</MembersVoting>
+    </YeaVotes>
+    <NayVotes>
+      <Count>42</Count>
+      <MembersVoting>Abbarno, Abell, Barkis</MembersVoting>
+    </NayVotes>
+    <AbsentVotes>
+      <Count>0</Count>
+      <MembersVoting />
+    </AbsentVotes>
+    <ExcusedVotes>
+      <Count>3</Count>
+      <MembersVoting>Graham, Hackney, Volz</MembersVoting>
+    </ExcusedVotes>
+    <Votes>
+      <Vote>
+        <MemberId>31526</MemberId>
+        <Name>Abbarno</Name>
+        <VOte>Nay</VOte>
+      </Vote>
+      <Vote>
+        <MemberId>35407</MemberId>
+        <Name>Abell</Name>
+        <VOte>Nay</VOte>
+      </Vote>
+      <Vote>
+        <MemberId>31534</MemberId>
+        <Name>Berg</Name>
+        <VOte>Yea</VOte>
+      </Vote>
+      <Vote>
+        <MemberId>29093</MemberId>
+        <Name>Graham</Name>
+        <VOte>Excused</VOte>
+      </Vote>
+    </Votes>
+  </RollCall>
+  <RollCall>
+    <Agency>House</Agency>
+    <BillId>EHB 1217</BillId>
+    <Biennium>2025-26</Biennium>
+    <Motion>Concur in Senate Amendment(s)</Motion>
+    <SequenceNumber>1</SequenceNumber>
+    <VoteDate>2025-04-23T00:00:00</VoteDate>
+    <YeaVotes>
+      <Count>48</Count>
+      <MembersVoting>Abbarno, Abell, Barkis</MembersVoting>
+    </YeaVotes>
+    <NayVotes>
+      <Count>50</Count>
+      <MembersVoting>Berg, Bergquist, Bernbaum</MembersVoting>
+    </NayVotes>
+    <AbsentVotes>
+      <Count>0</Count>
+      <MembersVoting />
+    </AbsentVotes>
+    <ExcusedVotes>
+      <Count>0</Count>
+      <MembersVoting />
+    </ExcusedVotes>
+    <Votes>
+      <Vote>
+        <MemberId>31526</MemberId>
+        <Name>Abbarno</Name>
+        <VOte>Yea</VOte>
+      </Vote>
+      <Vote>
+        <MemberId>35407</MemberId>
+        <Name>Abell</Name>
+        <VOte>Yea</VOte>
+      </Vote>
+      <Vote>
+        <MemberId>31534</MemberId>
+        <Name>Berg</Name>
+        <VOte>Nay</VOte>
+      </Vote>
+    </Votes>
+  </RollCall>
+  <RollCall>
+    <Agency>House</Agency>
+    <BillId>EHB 1217</BillId>
+    <Biennium>2025-26</Biennium>
+    <Motion>Grant Conference</Motion>
+    <SequenceNumber>4</SequenceNumber>
+    <VoteDate>2025-04-25T00:00:00</VoteDate>
+    <YeaVotes>
+      <Count>58</Count>
+      <MembersVoting>Berg, Bergquist, Bernbaum</MembersVoting>
+    </YeaVotes>
+    <NayVotes>
+      <Count>40</Count>
+      <MembersVoting>Abbarno, Abell, Barkis</MembersVoting>
+    </NayVotes>
+    <AbsentVotes>
+      <Count>0</Count>
+      <MembersVoting />
+    </AbsentVotes>
+    <ExcusedVotes>
+      <Count>0</Count>
+      <MembersVoting />
+    </ExcusedVotes>
+    <Votes>
+      <Vote>
+        <MemberId>31526</MemberId>
+        <Name>Abbarno</Name>
+        <VOte>Nay</VOte>
+      </Vote>
+      <Vote>
+        <MemberId>35407</MemberId>
+        <Name>Abell</Name>
+        <VOte>Nay</VOte>
+      </Vote>
+      <Vote>
+        <MemberId>31534</MemberId>
+        <Name>Berg</Name>
+        <VOte>Yea</VOte>
+      </Vote>
+    </Votes>
+  </RollCall>
+  <RollCall>
+    <Agency>Senate</Agency>
+    <BillId>EHB 1217</BillId>
+    <Biennium>2025-26</Biennium>
+    <Motion>3rd Reading &amp; Final Passage as Amended by the Senate</Motion>
+    <SequenceNumber>25</SequenceNumber>
+    <VoteDate>2025-04-10T00:00:00</VoteDate>
+    <YeaVotes>
+      <Count>29</Count>
+      <MembersVoting>Alvarado, Bateman, Chapman</MembersVoting>
+    </YeaVotes>
+    <NayVotes>
+      <Count>20</Count>
+      <MembersVoting>Boehnke, Braun, Christian</MembersVoting>
+    </NayVotes>
+    <AbsentVotes>
+      <Count>0</Count>
+      <MembersVoting />
+    </AbsentVotes>
+    <ExcusedVotes>
+      <Count>0</Count>
+      <MembersVoting />
+    </ExcusedVotes>
+    <Votes>
+      <Vote>
+        <MemberId>34024</MemberId>
+        <Name>Alvarado</Name>
+        <VOte>Yea</VOte>
+      </Vote>
+      <Vote>
+        <MemberId>17117</MemberId>
+        <Name>Bateman</Name>
+        <VOte>Yea</VOte>
+      </Vote>
+      <Vote>
+        <MemberId>29094</MemberId>
+        <Name>Boehnke</Name>
+        <VOte>Nay</VOte>
+      </Vote>
+    </Votes>
+  </RollCall>
+  <RollCall>
+    <Agency>Senate</Agency>
+    <BillId>EHB 1217</BillId>
+    <Biennium>2025-26</Biennium>
+    <Motion>353  Cleveland  Pg 21 Ln 8</Motion>
+    <SequenceNumber>24</SequenceNumber>
+    <VoteDate>2025-04-10T00:00:00</VoteDate>
+    <YeaVotes>
+      <Count>23</Count>
+      <MembersVoting>Boehnke, Braun, Christian</MembersVoting>
+    </YeaVotes>
+    <NayVotes>
+      <Count>26</Count>
+      <MembersVoting>Alvarado, Bateman, Chapman</MembersVoting>
+    </NayVotes>
+    <AbsentVotes>
+      <Count>0</Count>
+      <MembersVoting />
+    </AbsentVotes>
+    <ExcusedVotes>
+      <Count>0</Count>
+      <MembersVoting />
+    </ExcusedVotes>
+    <Votes>
+      <Vote>
+        <MemberId>34024</MemberId>
+        <Name>Alvarado</Name>
+        <VOte>Nay</VOte>
+      </Vote>
+      <Vote>
+        <MemberId>17117</MemberId>
+        <Name>Bateman</Name>
+        <VOte>Nay</VOte>
+      </Vote>
+      <Vote>
+        <MemberId>29094</MemberId>
+        <Name>Boehnke</Name>
+        <VOte>Yea</VOte>
+      </Vote>
+    </Votes>
+  </RollCall>
+  <RollCall>
+    <Agency>House</Agency>
+    <BillId>ESHB 2168</BillId>
+    <Biennium>2025-26</Biennium>
+    <Motion>3rd Reading &amp; Final Passage</Motion>
+    <SequenceNumber>20</SequenceNumber>
+    <VoteDate>2026-02-17T00:00:00</VoteDate>
+    <YeaVotes>
+      <Count>81</Count>
+      <MembersVoting>Abbarno, Abell, Barkis</MembersVoting>
+    </YeaVotes>
+    <NayVotes>
+      <Count>16</Count>
+      <MembersVoting>Cortes, Entenman, Farivar</MembersVoting>
+    </NayVotes>
+    <AbsentVotes>
+      <Count>0</Count>
+      <MembersVoting />
+    </AbsentVotes>
+    <ExcusedVotes>
+      <Count>1</Count>
+      <MembersVoting>Tharinger</MembersVoting>
+    </ExcusedVotes>
+    <Votes>
+      <Vote>
+        <MemberId>31526</MemberId>
+        <Name>Abbarno</Name>
+        <VOte>Yea</VOte>
+      </Vote>
+      <Vote>
+        <MemberId>35407</MemberId>
+        <Name>Abell</Name>
+        <VOte>Yea</VOte>
+      </Vote>
+      <Vote>
+        <MemberId>34028</MemberId>
+        <Name>Cortes</Name>
+        <VOte>Nay</VOte>
+      </Vote>
+      <Vote>
+        <MemberId>15816</MemberId>
+        <Name>Tharinger</Name>
+        <VOte>Excused</VOte>
+      </Vote>
+    </Votes>
+  </RollCall>
+  <RollCall>
+    <Agency>Senate</Agency>
+    <BillId>ESHB 2168</BillId>
+    <Biennium>2025-26</Biennium>
+    <Motion>3rd Reading &amp; Final Passage as Amended by the Senate</Motion>
+    <SequenceNumber>35</SequenceNumber>
+    <VoteDate>2026-03-06T00:00:00</VoteDate>
+    <YeaVotes>
+      <Count>42</Count>
+      <MembersVoting>Bateman, Boehnke, Braun</MembersVoting>
+    </YeaVotes>
+    <NayVotes>
+      <Count>6</Count>
+      <MembersVoting>Alvarado, Cortes, Hasegawa</MembersVoting>
+    </NayVotes>
+    <AbsentVotes>
+      <Count>0</Count>
+      <MembersVoting />
+    </AbsentVotes>
+    <ExcusedVotes>
+      <Count>1</Count>
+      <MembersVoting>Wilson, J.</MembersVoting>
+    </ExcusedVotes>
+    <Votes>
+      <Vote>
+        <MemberId>34024</MemberId>
+        <Name>Alvarado</Name>
+        <VOte>Nay</VOte>
+      </Vote>
+      <Vote>
+        <MemberId>17117</MemberId>
+        <Name>Bateman</Name>
+        <VOte>Yea</VOte>
+      </Vote>
+      <Vote>
+        <MemberId>31537</MemberId>
+        <Name>Wilson, J.</Name>
+        <VOte>Excused</VOte>
+      </Vote>
+    </Votes>
+  </RollCall>
+  <RollCall>
+    <Agency>Senate</Agency>
+    <BillId>SGA 9005</BillId>
+    <Biennium>2025-26</Biennium>
+    <Motion>The Appointment be Confirmed</Motion>
+    <SequenceNumber>2</SequenceNumber>
+    <VoteDate>2025-03-06T00:00:00</VoteDate>
+    <YeaVotes>
+      <Count>49</Count>
+      <MembersVoting>Alvarado, Bateman, Boehnke</MembersVoting>
+    </YeaVotes>
+    <NayVotes>
+      <Count>0</Count>
+      <MembersVoting />
+    </NayVotes>
+    <AbsentVotes>
+      <Count>0</Count>
+      <MembersVoting />
+    </AbsentVotes>
+    <ExcusedVotes>
+      <Count>0</Count>
+      <MembersVoting />
+    </ExcusedVotes>
+    <Votes>
+      <Vote>
+        <MemberId>34024</MemberId>
+        <Name>Alvarado</Name>
+        <VOte>Yea</VOte>
+      </Vote>
+      <Vote>
+        <MemberId>17117</MemberId>
+        <Name>Bateman</Name>
+        <VOte>Yea</VOte>
+      </Vote>
+    </Votes>
+  </RollCall>
+</ArrayOfRollCall>

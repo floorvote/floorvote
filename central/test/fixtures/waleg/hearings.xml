@@ -1,0 +1,477 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ArrayOfHearing xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://WSLWebServices.leg.wa.gov/">
+  <Hearing>
+    <BillId>HB 1217</BillId>
+    <Biennium>2025-26</Biennium>
+    <CommitteeMeeting>
+      <AgendaId>32398</AgendaId>
+      <Agency>House</Agency>
+      <Committees>
+        <Committee>
+          <Id>31633</Id>
+          <Name>Housing</Name>
+          <LongName>House Housing</LongName>
+          <Agency>House</Agency>
+          <Acronym>HOUS</Acronym>
+          <Phone />
+        </Committee>
+      </Committees>
+      <Room>House Hearing Rm C and Virtual</Room>
+      <Building>John L. O'Brien Building</Building>
+      <Address>Olympia, WA</Address>
+      <City>Olympia</City>
+      <State>WA</State>
+      <ZipCode>0</ZipCode>
+      <Date>2025-01-13T13:30:00</Date>
+      <Cancelled>false</Cancelled>
+      <RevisedDate>2025-01-09T12:41:09.097</RevisedDate>
+      <ContactInformation />
+      <CommitteeType>Full Committee</CommitteeType>
+      <Notes>See https://app.leg.wa.gov/csi/house for information about viewing and providing public testimony at committee meetings.
+
+To view committee meetings or access the committee meeting documents, visit the Legislature's committee schedules, agendas, and documents website:  https://app.leg.wa.gov/committeeschedules</Notes>
+    </CommitteeMeeting>
+    <HearingType>Public</HearingType>
+    <HearingTypeDescription>Improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement. (Remote Testimony Available).</HearingTypeDescription>
+  </Hearing>
+  <Hearing>
+    <BillId>HB 1217</BillId>
+    <Biennium>2025-26</Biennium>
+    <CommitteeMeeting>
+      <AgendaId>32455</AgendaId>
+      <Agency>House</Agency>
+      <Committees>
+        <Committee>
+          <Id>31633</Id>
+          <Name>Housing</Name>
+          <LongName>House Housing</LongName>
+          <Agency>House</Agency>
+          <Acronym>HOUS</Acronym>
+          <Phone />
+        </Committee>
+      </Committees>
+      <Room>House Hearing Rm C and Virtual</Room>
+      <Building>John L. O'Brien Building</Building>
+      <Address>Olympia, WA</Address>
+      <City>Olympia</City>
+      <State>WA</State>
+      <ZipCode>0</ZipCode>
+      <Date>2025-01-20T13:30:00</Date>
+      <Cancelled>false</Cancelled>
+      <RevisedDate>0001-01-01T00:00:00</RevisedDate>
+      <ContactInformation />
+      <CommitteeType>Full Committee</CommitteeType>
+      <Notes>To view committee meetings or access the committee meeting documents, visit the Legislature's committee schedules, agendas, and documents website:  https://app.leg.wa.gov/committeeschedules</Notes>
+    </CommitteeMeeting>
+    <HearingType>Executive</HearingType>
+    <HearingTypeDescription>Improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement.</HearingTypeDescription>
+  </Hearing>
+  <Hearing>
+    <BillId>HB 1217</BillId>
+    <Biennium>2025-26</Biennium>
+    <CommitteeMeeting>
+      <AgendaId>32685</AgendaId>
+      <Agency>House</Agency>
+      <Committees>
+        <Committee>
+          <Id>31634</Id>
+          <Name>Appropriations</Name>
+          <LongName>House Appropriations</LongName>
+          <Agency>House</Agency>
+          <Acronym>APP</Acronym>
+          <Phone />
+        </Committee>
+      </Committees>
+      <Room>House Hearing Rm A and Virtual</Room>
+      <Building>John L. O'Brien Building</Building>
+      <Address>Olympia, WA</Address>
+      <City>Olympia</City>
+      <State>WA</State>
+      <ZipCode>0</ZipCode>
+      <Date>2025-02-03T16:00:00</Date>
+      <Cancelled>false</Cancelled>
+      <RevisedDate>0001-01-01T00:00:00</RevisedDate>
+      <ContactInformation />
+      <CommitteeType>Full Committee</CommitteeType>
+      <Notes>See https://app.leg.wa.gov/csi/house for information about viewing and providing public testimony at committee meetings.
+
+To view committee meetings or access the committee meeting documents, visit the Legislature's committee schedules, agendas, and documents website:  https://app.leg.wa.gov/committeeschedules</Notes>
+    </CommitteeMeeting>
+    <HearingType>Public</HearingType>
+    <HearingTypeDescription>Improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement. (Remote Testimony Available).</HearingTypeDescription>
+  </Hearing>
+  <Hearing>
+    <BillId>HB 1217</BillId>
+    <Biennium>2025-26</Biennium>
+    <CommitteeMeeting>
+      <AgendaId>32772</AgendaId>
+      <Agency>House</Agency>
+      <Committees>
+        <Committee>
+          <Id>31634</Id>
+          <Name>Appropriations</Name>
+          <LongName>House Appropriations</LongName>
+          <Agency>House</Agency>
+          <Acronym>APP</Acronym>
+          <Phone />
+        </Committee>
+      </Committees>
+      <Room>House Hearing Rm A and Virtual</Room>
+      <Building>John L. O'Brien Building</Building>
+      <Address>Olympia, WA</Address>
+      <City>Olympia</City>
+      <State>WA</State>
+      <ZipCode>0</ZipCode>
+      <Date>2025-02-10T16:00:00</Date>
+      <Cancelled>false</Cancelled>
+      <RevisedDate>0001-01-01T00:00:00</RevisedDate>
+      <ContactInformation />
+      <CommitteeType>Full Committee</CommitteeType>
+      <Notes>See https://app.leg.wa.gov/csi/house for information about viewing and providing public testimony at committee meetings.
+
+To view committee meetings or access the committee meeting documents, visit the Legislature's committee schedules, agendas, and documents website:  https://app.leg.wa.gov/committeeschedules</Notes>
+    </CommitteeMeeting>
+    <HearingType>Executive</HearingType>
+    <HearingTypeDescription>Improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement.</HearingTypeDescription>
+  </Hearing>
+  <Hearing>
+    <BillId>EHB 1217</BillId>
+    <Biennium>2025-26</Biennium>
+    <CommitteeMeeting>
+      <AgendaId>33077</AgendaId>
+      <Agency>Senate</Agency>
+      <Committees>
+        <Committee>
+          <Id>34078</Id>
+          <Name>Housing</Name>
+          <LongName>Senate Housing</LongName>
+          <Agency>Senate</Agency>
+          <Acronym>HSG</Acronym>
+          <Phone />
+        </Committee>
+      </Committees>
+      <Room>Senate Hearing Rm 4 and Virtual</Room>
+      <Building>J.A. Cherberg Building</Building>
+      <Address>Olympia, WA</Address>
+      <City>Olympia</City>
+      <State>WA</State>
+      <ZipCode>0</ZipCode>
+      <Date>2025-03-19T13:30:00</Date>
+      <Cancelled>false</Cancelled>
+      <RevisedDate>2025-03-18T13:54:53.077</RevisedDate>
+      <ContactInformation />
+      <CommitteeType>Full Committee</CommitteeType>
+      <Notes>Possible executive session on bills heard in committee. Possible other business.
+
+See https://app.leg.wa.gov/CSI/Senate for testimony options. To view committee meetings or access the committee meeting documents, visit the Legislature's committee schedules, agendas, and documents website:  https://app.leg.wa.gov/committeeschedules</Notes>
+    </CommitteeMeeting>
+    <HearingType>Public</HearingType>
+    <HearingTypeDescription>Improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement. (Remote Testimony Available).</HearingTypeDescription>
+  </Hearing>
+  <Hearing>
+    <BillId>EHB 1217</BillId>
+    <Biennium>2025-26</Biennium>
+    <CommitteeMeeting>
+      <AgendaId>33180</AgendaId>
+      <Agency>Senate</Agency>
+      <Committees>
+        <Committee>
+          <Id>34078</Id>
+          <Name>Housing</Name>
+          <LongName>Senate Housing</LongName>
+          <Agency>Senate</Agency>
+          <Acronym>HSG</Acronym>
+          <Phone />
+        </Committee>
+      </Committees>
+      <Room>Senate Hearing Rm 4 and Virtual</Room>
+      <Building>J.A. Cherberg Building</Building>
+      <Address>Olympia, WA</Address>
+      <City>Olympia</City>
+      <State>WA</State>
+      <ZipCode>0</ZipCode>
+      <Date>2025-03-26T10:30:00</Date>
+      <Cancelled>false</Cancelled>
+      <RevisedDate>2025-03-21T15:29:31.89</RevisedDate>
+      <ContactInformation />
+      <CommitteeType>Full Committee</CommitteeType>
+      <Notes>Possible other business.
+
+See https://app.leg.wa.gov/CSI/Senate for testimony options. To view committee meetings or access the committee meeting documents, visit the Legislature's committee schedules, agendas, and documents website:  https://app.leg.wa.gov/committeeschedules</Notes>
+    </CommitteeMeeting>
+    <HearingType>Executive</HearingType>
+    <HearingTypeDescription>Improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement.</HearingTypeDescription>
+  </Hearing>
+  <Hearing>
+    <BillId>EHB 1217</BillId>
+    <Biennium>2025-26</Biennium>
+    <CommitteeMeeting>
+      <AgendaId>33216</AgendaId>
+      <Agency>Senate</Agency>
+      <Committees>
+        <Committee>
+          <Id>456</Id>
+          <Name>Ways &amp; Means</Name>
+          <LongName>Senate Ways &amp; Means</LongName>
+          <Agency>Senate</Agency>
+          <Acronym>WM</Acronym>
+          <Phone />
+        </Committee>
+      </Committees>
+      <Room>Senate Hearing Rm 4 and Virtual</Room>
+      <Building>J.A. Cherberg Building</Building>
+      <Address>Olympia, WA</Address>
+      <City>Olympia</City>
+      <State>WA</State>
+      <ZipCode>0</ZipCode>
+      <Date>2025-04-04T13:30:00</Date>
+      <Cancelled>false</Cancelled>
+      <RevisedDate>2025-04-01T14:27:22.497</RevisedDate>
+      <ContactInformation />
+      <CommitteeType>Full Committee</CommitteeType>
+      <Notes>Possible executive session on bills heard in committee. Possible other business.
+
+See https://app.leg.wa.gov/CSI/Senate for testimony options. To view committee meetings or access the committee meeting documents, visit the Legislature's committee schedules, agendas, and documents website:  https://app.leg.wa.gov/committeeschedules</Notes>
+    </CommitteeMeeting>
+    <HearingType>Public</HearingType>
+    <HearingTypeDescription>Improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement. (Remote Testimony Available).</HearingTypeDescription>
+  </Hearing>
+  <Hearing>
+    <BillId>EHB 1217</BillId>
+    <Biennium>2025-26</Biennium>
+    <CommitteeMeeting>
+      <AgendaId>33277</AgendaId>
+      <Agency>Senate</Agency>
+      <Committees>
+        <Committee>
+          <Id>456</Id>
+          <Name>Ways &amp; Means</Name>
+          <LongName>Senate Ways &amp; Means</LongName>
+          <Agency>Senate</Agency>
+          <Acronym>WM</Acronym>
+          <Phone />
+        </Committee>
+      </Committees>
+      <Room>Senate Hearing Rm 4 and Virtual</Room>
+      <Building>J.A. Cherberg Building</Building>
+      <Address>Olympia, WA</Address>
+      <City>Olympia</City>
+      <State>WA</State>
+      <ZipCode>0</ZipCode>
+      <Date>2025-04-07T13:30:00</Date>
+      <Cancelled>false</Cancelled>
+      <RevisedDate>0001-01-01T00:00:00</RevisedDate>
+      <ContactInformation />
+      <CommitteeType>Full Committee</CommitteeType>
+      <Notes>Possible other business.
+
+See https://app.leg.wa.gov/CSI/Senate for testimony options. To view committee meetings or access the committee meeting documents, visit the Legislature's committee schedules, agendas, and documents website:  https://app.leg.wa.gov/committeeschedules</Notes>
+    </CommitteeMeeting>
+    <HearingType>Executive</HearingType>
+    <HearingTypeDescription>Improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement.</HearingTypeDescription>
+  </Hearing>
+  <Hearing>
+    <BillId>HB 2168</BillId>
+    <Biennium>2025-26</Biennium>
+    <CommitteeMeeting>
+      <AgendaId>33573</AgendaId>
+      <Agency>House</Agency>
+      <Committees>
+        <Committee>
+          <Id>31644</Id>
+          <Name>Health Care &amp; Wellness</Name>
+          <LongName>House Health Care &amp; Wellness</LongName>
+          <Agency>House</Agency>
+          <Acronym>HCW</Acronym>
+          <Phone />
+        </Committee>
+      </Committees>
+      <Room>House Hearing Rm A and Virtual</Room>
+      <Building>John L. O'Brien Building</Building>
+      <Address>Olympia, WA</Address>
+      <City>Olympia</City>
+      <State>WA</State>
+      <ZipCode>0</ZipCode>
+      <Date>2026-01-13T13:30:00</Date>
+      <Cancelled>false</Cancelled>
+      <RevisedDate>0001-01-01T00:00:00</RevisedDate>
+      <ContactInformation />
+      <CommitteeType>Full Committee</CommitteeType>
+      <Notes>See https://app.leg.wa.gov/csi/house for information about viewing and providing public testimony at committee meetings.
+
+To view committee meetings or access the committee meeting documents, visit the Legislature's committee schedules, agendas, and documents website:  https://app.leg.wa.gov/committeeschedules</Notes>
+    </CommitteeMeeting>
+    <HearingType>Public</HearingType>
+    <HearingTypeDescription>Facilitating the rapid sharing of overdose mapping information for overdose prevention. (Remote Testimony Available).</HearingTypeDescription>
+  </Hearing>
+  <Hearing>
+    <BillId>HB 2168</BillId>
+    <Biennium>2025-26</Biennium>
+    <CommitteeMeeting>
+      <AgendaId>33840</AgendaId>
+      <Agency>House</Agency>
+      <Committees>
+        <Committee>
+          <Id>31644</Id>
+          <Name>Health Care &amp; Wellness</Name>
+          <LongName>House Health Care &amp; Wellness</LongName>
+          <Agency>House</Agency>
+          <Acronym>HCW</Acronym>
+          <Phone />
+        </Committee>
+      </Committees>
+      <Room>House Hearing Rm A and Virtual</Room>
+      <Building>John L. O'Brien Building</Building>
+      <Address>Olympia, WA</Address>
+      <City>Olympia</City>
+      <State>WA</State>
+      <ZipCode>0</ZipCode>
+      <Date>2026-02-03T13:30:00</Date>
+      <Cancelled>false</Cancelled>
+      <RevisedDate>2026-01-30T15:18:11.503</RevisedDate>
+      <ContactInformation />
+      <CommitteeType>Full Committee</CommitteeType>
+      <Notes>See https://app.leg.wa.gov/csi/house for information about viewing and providing public testimony at committee meetings.
+
+To view committee meetings or access the committee meeting documents, visit the Legislature's committee schedules, agendas, and documents website:  https://app.leg.wa.gov/committeeschedules</Notes>
+    </CommitteeMeeting>
+    <HearingType>Executive</HearingType>
+    <HearingTypeDescription>Facilitating the rapid sharing of overdose mapping information for overdose prevention.</HearingTypeDescription>
+  </Hearing>
+  <Hearing>
+    <BillId>ESHB 2168</BillId>
+    <Biennium>2025-26</Biennium>
+    <CommitteeMeeting>
+      <AgendaId>33970</AgendaId>
+      <Agency>Senate</Agency>
+      <Committees>
+        <Committee>
+          <Id>28241</Id>
+          <Name>Health &amp; Long-Term Care</Name>
+          <LongName>Senate Health &amp; Long-Term Care</LongName>
+          <Agency>Senate</Agency>
+          <Acronym>HLTC</Acronym>
+          <Phone />
+        </Committee>
+      </Committees>
+      <Room>Senate Hearing Rm 4 and Virtual</Room>
+      <Building>J.A. Cherberg Building</Building>
+      <Address>Olympia, WA</Address>
+      <City>Olympia</City>
+      <State>WA</State>
+      <ZipCode>0</ZipCode>
+      <Date>2026-02-20T08:00:00</Date>
+      <Cancelled>false</Cancelled>
+      <RevisedDate>2026-02-18T15:14:01.23</RevisedDate>
+      <ContactInformation />
+      <CommitteeType>Full Committee</CommitteeType>
+      <Notes>Possible other business.
+
+See https://app.leg.wa.gov/CSI/Senate for testimony options. To view committee meetings or access the committee meeting documents, visit the Legislature's committee schedules, agendas, and documents website:  https://app.leg.wa.gov/committeeschedules</Notes>
+    </CommitteeMeeting>
+    <HearingType>Executive</HearingType>
+    <HearingTypeDescription>Facilitating the rapid sharing of overdose mapping information for overdose prevention.</HearingTypeDescription>
+  </Hearing>
+  <Hearing>
+    <BillId>ESHB 2168</BillId>
+    <Biennium>2025-26</Biennium>
+    <CommitteeMeeting>
+      <AgendaId>34008</AgendaId>
+      <Agency>Senate</Agency>
+      <Committees>
+        <Committee>
+          <Id>456</Id>
+          <Name>Ways &amp; Means</Name>
+          <LongName>Senate Ways &amp; Means</LongName>
+          <Agency>Senate</Agency>
+          <Acronym>WM</Acronym>
+          <Phone />
+        </Committee>
+      </Committees>
+      <Room>Senate Hearing Rm 4 and Virtual</Room>
+      <Building>J.A. Cherberg Building</Building>
+      <Address>Olympia, WA</Address>
+      <City>Olympia</City>
+      <State>WA</State>
+      <ZipCode>0</ZipCode>
+      <Date>2026-02-26T13:30:00</Date>
+      <Cancelled>false</Cancelled>
+      <RevisedDate>2026-02-25T14:31:16.14</RevisedDate>
+      <ContactInformation />
+      <CommitteeType>Full Committee</CommitteeType>
+      <Notes>Possible other business.
+
+See https://app.leg.wa.gov/CSI/Senate for testimony options. To view committee meetings or access the committee meeting documents, visit the Legislature's committee schedules, agendas, and documents website:  https://app.leg.wa.gov/committeeschedules</Notes>
+    </CommitteeMeeting>
+    <HearingType>Public</HearingType>
+    <HearingTypeDescription>Facilitating the rapid sharing of overdose mapping information for overdose prevention. (Remote Testimony Available).</HearingTypeDescription>
+  </Hearing>
+  <Hearing>
+    <BillId>ESHB 2168</BillId>
+    <Biennium>2025-26</Biennium>
+    <CommitteeMeeting>
+      <AgendaId>34076</AgendaId>
+      <Agency>Senate</Agency>
+      <Committees>
+        <Committee>
+          <Id>456</Id>
+          <Name>Ways &amp; Means</Name>
+          <LongName>Senate Ways &amp; Means</LongName>
+          <Agency>Senate</Agency>
+          <Acronym>WM</Acronym>
+          <Phone />
+        </Committee>
+      </Committees>
+      <Room>Senate Hearing Rm 4 and Virtual</Room>
+      <Building>J.A. Cherberg Building</Building>
+      <Address>Olympia, WA</Address>
+      <City>Olympia</City>
+      <State>WA</State>
+      <ZipCode>0</ZipCode>
+      <Date>2026-03-02T10:30:00</Date>
+      <Cancelled>false</Cancelled>
+      <RevisedDate>2026-02-28T10:04:47.617</RevisedDate>
+      <ContactInformation />
+      <CommitteeType>Full Committee</CommitteeType>
+      <Notes>Possible other business.
+
+See https://app.leg.wa.gov/CSI/Senate for testimony options. To view committee meetings or access the committee meeting documents, visit the Legislature's committee schedules, agendas, and documents website:  https://app.leg.wa.gov/committeeschedules</Notes>
+    </CommitteeMeeting>
+    <HearingType>Executive</HearingType>
+    <HearingTypeDescription>Facilitating the rapid sharing of overdose mapping information for overdose prevention.</HearingTypeDescription>
+  </Hearing>
+  <Hearing>
+    <BillId>SGA 9005</BillId>
+    <Biennium>2025-26</Biennium>
+    <CommitteeMeeting>
+      <AgendaId>32691</AgendaId>
+      <Agency>Senate</Agency>
+      <Committees>
+        <Committee>
+          <Id>28242</Id>
+          <Name>Higher Education &amp; Workforce Development</Name>
+          <LongName>Senate Higher Education &amp; Workforce Development</LongName>
+          <Agency>Senate</Agency>
+          <Acronym>HEWD</Acronym>
+          <Phone />
+        </Committee>
+      </Committees>
+      <Room>Senate Hearing Rm 2 and Virtual</Room>
+      <Building>J.A. Cherberg</Building>
+      <Address>Olympia, WA</Address>
+      <City>Olympia</City>
+      <State>WA</State>
+      <ZipCode>0</ZipCode>
+      <Date>2025-02-03T10:30:00</Date>
+      <Cancelled>false</Cancelled>
+      <RevisedDate>2025-01-30T08:24:02.16</RevisedDate>
+      <ContactInformation />
+      <CommitteeType>Full Committee</CommitteeType>
+      <Notes>Possible other business.
+
+See https://app.leg.wa.gov/CSI/Senate for testimony options. To view committee meetings or access the committee meeting documents, visit the Legislature's committee schedules, agendas, and documents website:  https://app.leg.wa.gov/committeeschedules</Notes>
+    </CommitteeMeeting>
+    <HearingType>Executive</HearingType>
+    <HearingTypeDescription>Richard E Leigh, Member, Bellevue College Board of Trustees.</HearingTypeDescription>
+  </Hearing>
+</ArrayOfHearing>

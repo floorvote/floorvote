@@ -49,26 +49,28 @@ describe('bill matching', () => {
       expect(key('HJR 12')).not.toBe(key('HJ 12', { yearStart: 2026, special: 1 }))
     })
 
-    it('only folds the R of a joint resolution prefix, not other numbers', () => {
+    it('only folds the R of a joint, concurrent, or memorial resolution prefix, not other numbers', () => {
       expect(comparableNumber('HJR 12')).toBe('HJ12')
       expect(comparableNumber('SJR0003')).toBe('SJ3')
       expect(comparableNumber('HJ 12')).toBe('HJ12')
       expect(comparableNumber('HJRES 12')).toBe('HJRES12')
       expect(comparableNumber('AJR 12')).toBe('AJR12')
-      expect(comparableNumber('HCR 12')).toBe('HCR12')
+      expect(comparableNumber('HCR 3001')).toBe('HC3001')
+      expect(comparableNumber('HC 3001')).toBe('HC3001')
+      expect(comparableNumber('HMR7001')).toBe('HM7001')
       expect(comparableNumber('HR 12')).toBe('HR12')
       expect(comparableNumber('B26-0400')).toBe('B26-400')
     })
   })
 
-  it('leaves the keys of existing matches as they were', () => {
+  it('keys a bill by the year and kind of its session, and its number', () => {
     const s = { yearStart: 2026, special: 0 }
     expect(billMatchKey(s, 'HB0001')).toBe('2026|0|HB1')
     expect(billMatchKey(s, ' hb 0010 ')).toBe('2026|0|HB10')
     expect(billMatchKey({ yearStart: 2025, special: 1 }, 'SB 100')).toBe('2025|1|SB100')
     expect(billMatchKey(s, 'HR0007')).toBe('2026|0|HR7')
     expect(billMatchKey(s, 'B26-0400')).toBe('2026|0|B26-400')
-    expect(billMatchKey(s, 'HCR 5')).toBe('2026|0|HCR5')
+    expect(billMatchKey(s, 'HCR 5')).toBe('2026|0|HC5')
   })
 })
 

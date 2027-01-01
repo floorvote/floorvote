@@ -67,6 +67,69 @@ export type Env = {
    * back to INGESTOR_QUEUE when unset.
    */
   GOVINFO_INGESTOR_QUEUE?: Queue
+  /**
+   * Ingestor queue for Pennsylvania bills, for the same reason as
+   * MGA_INGESTOR_QUEUE: a two-year session has more than 5,000 measures, and
+   * each one's text is a separate download. Run its consumer at
+   * max_concurrency = 1. Falls back to INGESTOR_QUEUE when unset.
+   */
+  PALEGIS_INGESTOR_QUEUE?: Queue
+  /**
+   * Ingestor queue for California bills, for the same reason as
+   * MGA_INGESTOR_QUEUE: a two-year session has more than 5,000 measures and
+   * 19,000 texts, each a separate download. Run its consumer at
+   * max_concurrency = 1. Falls back to INGESTOR_QUEUE when unset.
+   */
+  LEGINFO_INGESTOR_QUEUE?: Queue
+  /**
+   * Ingestor queue for Alabama bills, for the same reason as
+   * MGA_INGESTOR_QUEUE: a session has more than 1,600 measures and 2,900
+   * texts, each a separate download. Run its consumer at max_concurrency = 1.
+   * Falls back to INGESTOR_QUEUE when unset.
+   */
+  ALISON_INGESTOR_QUEUE?: Queue
+  /**
+   * Ingestor queue for Montana bills. The Legislature asks for ten seconds
+   * between requests, and a bill takes several, so on the shared queue
+   * Montana's would hold up every other state's. Run its consumer at
+   * max_concurrency = 1. Falls back to INGESTOR_QUEUE when unset.
+   */
+  MTLEG_INGESTOR_QUEUE?: Queue
+  /**
+   * Ingestor queue for Michigan bills. The Legislature allows one request a
+   * second, and a bill takes several, so on the shared queue a session's
+   * thousands would hold up every other state's. Run its consumer at
+   * max_concurrency = 1. Falls back to INGESTOR_QUEUE when unset.
+   */
+  MILEG_INGESTOR_QUEUE?: Queue
+  /**
+   * Ingestor queue for Minnesota bills. A session has some 10,600, read at one
+   * request a second, so on the shared queue they would hold up every other
+   * state's. Run its consumer at max_concurrency = 1. Falls back to
+   * INGESTOR_QUEUE when unset.
+   */
+  MNLEG_INGESTOR_QUEUE?: Queue
+  /**
+   * Ingestor queue for Washington bills. Each is about six requests, a second
+   * apart, so on the shared queue they would hold up every other state's. Run
+   * its consumer at max_concurrency = 1. Falls back to INGESTOR_QUEUE when
+   * unset.
+   */
+  WALEG_INGESTOR_QUEUE?: Queue
+  /**
+   * Ingestor queue for Connecticut bills, for the same reason as
+   * MGA_INGESTOR_QUEUE: a session has 1,300 to 4,000 measures, and each of
+   * their texts is a separate download. Run its consumer at
+   * max_concurrency = 1. Falls back to INGESTOR_QUEUE when unset.
+   */
+  CGA_INGESTOR_QUEUE?: Queue
+  /**
+   * Ingestor queue for North Dakota bills, for the same reason as
+   * MGA_INGESTOR_QUEUE: a session has about 1,000 bills, and each of their
+   * versions is a separate download. Run its consumer at max_concurrency = 1.
+   * Falls back to INGESTOR_QUEUE when unset.
+   */
+  NDLEG_INGESTOR_QUEUE?: Queue
   ADMIN_SECRET: string
   OPERATOR_NAME: string
   RESEND_API_KEY?: string

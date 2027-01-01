@@ -5,6 +5,7 @@ import { EXTRA_DISPLAYS, EXTRA_PLACEMENTS } from '../../../shared/providerExtras
 import { CALENDAR_KINDS } from '../../../shared/calendarKinds'
 import { RELATIONSHIP_KINDS } from '../../../shared/relationshipKinds'
 import { limsStatusCode } from '../../src/providers/lims/map'
+import { PA_STATUS } from '../../src/providers/palegis/map'
 import { example } from './example'
 import { LEGACY_STATUS_ORDER, LEGISCAN_CODE_WORDS } from '../../../shared/legacyStatusOrder'
 
@@ -89,6 +90,43 @@ describe('the codes each provider writes', () => {
   it('covers every code the Maryland and Virginia mappings derive', () => {
     expect(codes('mga')).toEqual([201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216])
     expect(codes('lis')).toEqual([301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312])
+  })
+
+  it('covers every code the Pennsylvania mapping derives, in the 500s', () => {
+    expect(codes('palegis')).toEqual(Object.values(PA_STATUS).sort((a, b) => a - b))
+    expect(codes('palegis')).toEqual([501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511, 512, 513, 514, 515, 516])
+  })
+
+  it('covers every code the California mapping derives, in the 600s', () => {
+    expect(codes('leginfo')).toEqual(Array.from({ length: 16 }, (_, i) => 601 + i))
+  })
+
+  it('covers every code the Alabama mapping writes, in the 700s', () => {
+    expect(codes('alison')).toEqual(Array.from({ length: 25 }, (_, i) => 701 + i))
+  })
+
+  it('covers every code the Montana mapping writes, in the 800s', () => {
+    expect(codes('mtleg')).toEqual(Array.from({ length: 17 }, (_, i) => 801 + i))
+  })
+
+  it('covers every code the Michigan mapping writes, in the 900s', () => {
+    expect(codes('mileg')).toEqual(Array.from({ length: 15 }, (_, i) => 901 + i))
+  })
+
+  it('covers every code the Minnesota mapping writes, in the 1000s', () => {
+    expect(codes('mnleg')).toEqual(Array.from({ length: 17 }, (_, i) => 1001 + i))
+  })
+
+  it('covers every code the Washington mapping writes, in the 1100s', () => {
+    expect(codes('waleg')).toEqual(Array.from({ length: 22 }, (_, i) => 1101 + i))
+  })
+
+  it('covers every code the Connecticut mapping writes, in the 1200s', () => {
+    expect(codes('cga')).toEqual(Array.from({ length: 13 }, (_, i) => 1201 + i))
+  })
+
+  it('covers every code the North Dakota mapping writes, in the 1300s', () => {
+    expect(codes('ndleg')).toEqual(Array.from({ length: 22 }, (_, i) => 1301 + i))
   })
 
   it('covers the eleven statuses the GovInfo derivation writes, in the 400s', () => {
@@ -224,6 +262,46 @@ describe('where each provider\'s extras go on the bill page', () => {
       meta: ['lawNumber', 'actNumber', 'resolutionNumber', 'requestedBy', 'lawEffective', 'withdrawnBy'],
       detail: ['commentCommittees'], flag: [], panel: [],
     })
+  })
+
+  it('declares Pennsylvania\'s act number as meta, its co-sponsorship memo\'s title as detail, and the memo\'s link in the panel', () => {
+    expect(placements('palegis')).toEqual({ meta: ['act'], detail: ['memo'], flag: [], panel: ['memoLink'] })
+  })
+
+  it('declares California\'s chapter as meta, the vote it needs as detail, and what its digest key says as flags', () => {
+    expect(placements('leginfo')).toEqual({
+      meta: ['chapter'], detail: ['voteRequired'], flag: ['urgency', 'taxLevy', 'appropriation', 'localProgram'], panel: ['fiscalCommittee'],
+    })
+  })
+
+  it('declares Alabama\'s act number as meta, when it takes effect and what a nominee is nominated to as detail', () => {
+    expect(placements('alison')).toEqual({
+      meta: ['act'], detail: ['effective', 'effectiveOther', 'board', 'appointedBy'], flag: [], panel: ['actSummary', 'actLink'],
+    })
+  })
+
+  it('declares Montana\'s chapter number as meta and its draft number in the panel', () => {
+    expect(placements('mtleg')).toEqual({ meta: ['chapter'], detail: [], flag: [], panel: ['draft'] })
+  })
+
+  it('declares Michigan\'s act number and effective date as meta', () => {
+    expect(placements('mileg')).toEqual({ meta: ['act', 'effective'], detail: [], flag: [], panel: [] })
+  })
+
+  it('declares Minnesota\'s law and effective date as meta', () => {
+    expect(placements('mnleg')).toEqual({ meta: ['act', 'effective'], detail: [], flag: [], panel: [] })
+  })
+
+  it('declares Washington\'s law and effective date as meta, and who asked for a bill and its fiscal note as detail', () => {
+    expect(placements('waleg')).toEqual({ meta: ['act', 'effective'], detail: ['requestedBy', 'fiscalNote'], flag: [], panel: [] })
+  })
+
+  it('declares Connecticut\'s act as meta, and a bill\'s LCO number in the panel', () => {
+    expect(placements('cga')).toEqual({ meta: ['act'], detail: [], flag: [], panel: ['lco'] })
+  })
+
+  it('declares North Dakota\'s agency, testimony, and video as detail lines', () => {
+    expect(placements('ndleg')).toEqual({ meta: [], detail: ['agency', 'testimony', 'video'], flag: [], panel: [] })
   })
 
   it('declares GovInfo\'s public law number and policy area as meta, and its CRS summary in the panel', () => {

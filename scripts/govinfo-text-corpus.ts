@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { unzipSync } from 'fflate'
-import { parseXml } from '../central/src/providers/govinfo/xml'
+import { parseXml } from '../central/src/lib/xml'
 import { unregisteredMarks } from '../shared/renderMarks'
 import { BillXmlError, checkTextPreserved, renderBillXml, type RenderReport } from '../central/src/providers/govinfo/render'
 

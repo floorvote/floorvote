@@ -1,0 +1,688 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ArrayOfLegislation xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://WSLWebServices.leg.wa.gov/">
+  <Legislation>
+    <Biennium>2025-26</Biennium>
+    <BillId>EHB 1217</BillId>
+    <BillNumber>1217</BillNumber>
+    <SubstituteVersion>0</SubstituteVersion>
+    <EngrossedVersion>1</EngrossedVersion>
+    <ShortLegislationType>
+      <ShortLegislationType>B</ShortLegislationType>
+      <LongLegislationType>Bill</LongLegislationType>
+    </ShortLegislationType>
+    <OriginalAgency>House</OriginalAgency>
+    <Active>true</Active>
+    <StateFiscalNote>true</StateFiscalNote>
+    <LocalFiscalNote>true</LocalFiscalNote>
+    <Appropriations>false</Appropriations>
+    <RequestedByGovernor>false</RequestedByGovernor>
+    <RequestedByBudgetCommittee>false</RequestedByBudgetCommittee>
+    <RequestedByDepartment>false</RequestedByDepartment>
+    <RequestedByOther>false</RequestedByOther>
+    <ShortDescription>Residential tenants</ShortDescription>
+    <Request>H-0385.4</Request>
+    <IntroducedDate>2025-01-13T00:00:00</IntroducedDate>
+    <CurrentStatus>
+      <BillId>EHB 1217</BillId>
+      <HistoryLine>Effective date 5/7/2025.</HistoryLine>
+      <ActionDate>2025-05-07T00:00:00</ActionDate>
+      <AmendedByOppositeBody>true</AmendedByOppositeBody>
+      <PartialVeto>false</PartialVeto>
+      <Veto>false</Veto>
+      <AmendmentsExist>true</AmendmentsExist>
+      <Status>C 209 L 25</Status>
+    </CurrentStatus>
+    <Sponsor>(Alvarado)</Sponsor>
+    <PrimeSponsorID>34024</PrimeSponsorID>
+    <LongDescription>Improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement.</LongDescription>
+    <LegalTitle>AN ACT Relating to improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement;</LegalTitle>
+    <Companions>
+      <Companion>
+        <Biennium>2025-26</Biennium>
+        <BillId>SB 5222</BillId>
+        <Status>SWays &amp; Means</Status>
+      </Companion>
+    </Companions>
+  </Legislation>
+  <Legislation>
+    <Biennium>2025-26</Biennium>
+    <BillId>SHB 1217</BillId>
+    <BillNumber>1217</BillNumber>
+    <SubstituteVersion>1</SubstituteVersion>
+    <EngrossedVersion>0</EngrossedVersion>
+    <ShortLegislationType>
+      <ShortLegislationType>B</ShortLegislationType>
+      <LongLegislationType>Bill</LongLegislationType>
+    </ShortLegislationType>
+    <OriginalAgency>House</OriginalAgency>
+    <Active>false</Active>
+    <StateFiscalNote>true</StateFiscalNote>
+    <LocalFiscalNote>true</LocalFiscalNote>
+    <Appropriations>false</Appropriations>
+    <RequestedByGovernor>false</RequestedByGovernor>
+    <RequestedByBudgetCommittee>false</RequestedByBudgetCommittee>
+    <RequestedByDepartment>false</RequestedByDepartment>
+    <RequestedByOther>false</RequestedByOther>
+    <ShortDescription>Residential tenants</ShortDescription>
+    <Request>H-0707.1</Request>
+    <IntroducedDate>2025-01-20T00:00:00</IntroducedDate>
+    <CurrentStatus>
+      <BillId>SHB 1217</BillId>
+      <HistoryLine>1st substitute bill not substituted.</HistoryLine>
+      <ActionDate>2025-03-10T00:00:00</ActionDate>
+      <AmendedByOppositeBody>false</AmendedByOppositeBody>
+      <PartialVeto>false</PartialVeto>
+      <Veto>false</Veto>
+      <AmendmentsExist>false</AmendmentsExist>
+      <Status>H not subst </Status>
+    </CurrentStatus>
+    <Sponsor>HOUS(Alvarado)</Sponsor>
+    <PrimeSponsorID>34024</PrimeSponsorID>
+    <LongDescription>Improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement.</LongDescription>
+    <LegalTitle>AN ACT Relating to improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement;</LegalTitle>
+    <Companions />
+  </Legislation>
+  <Legislation>
+    <Biennium>2025-26</Biennium>
+    <BillId>2SHB 1217</BillId>
+    <BillNumber>1217</BillNumber>
+    <SubstituteVersion>2</SubstituteVersion>
+    <EngrossedVersion>0</EngrossedVersion>
+    <ShortLegislationType>
+      <ShortLegislationType>B</ShortLegislationType>
+      <LongLegislationType>Bill</LongLegislationType>
+    </ShortLegislationType>
+    <OriginalAgency>House</OriginalAgency>
+    <Active>false</Active>
+    <StateFiscalNote>true</StateFiscalNote>
+    <LocalFiscalNote>true</LocalFiscalNote>
+    <Appropriations>false</Appropriations>
+    <RequestedByGovernor>false</RequestedByGovernor>
+    <RequestedByBudgetCommittee>false</RequestedByBudgetCommittee>
+    <RequestedByDepartment>false</RequestedByDepartment>
+    <RequestedByOther>false</RequestedByOther>
+    <ShortDescription>Residential tenants</ShortDescription>
+    <Request>H-1143.2</Request>
+    <IntroducedDate>2025-02-10T00:00:00</IntroducedDate>
+    <CurrentStatus>
+      <BillId>2SHB 1217</BillId>
+      <HistoryLine>1st substitute bill not substituted.</HistoryLine>
+      <ActionDate>2025-03-10T00:00:00</ActionDate>
+      <AmendedByOppositeBody>false</AmendedByOppositeBody>
+      <PartialVeto>false</PartialVeto>
+      <Veto>false</Veto>
+      <AmendmentsExist>true</AmendmentsExist>
+      <Status>H not subst </Status>
+    </CurrentStatus>
+    <Sponsor>APP(Alvarado)</Sponsor>
+    <PrimeSponsorID>34024</PrimeSponsorID>
+    <LongDescription>Improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement.</LongDescription>
+    <LegalTitle>AN ACT Relating to improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement;</LegalTitle>
+    <Companions />
+  </Legislation>
+  <Legislation>
+    <Biennium>2025-26</Biennium>
+    <BillId>HB 1217</BillId>
+    <BillNumber>1217</BillNumber>
+    <SubstituteVersion>0</SubstituteVersion>
+    <EngrossedVersion>0</EngrossedVersion>
+    <ShortLegislationType>
+      <ShortLegislationType>B</ShortLegislationType>
+      <LongLegislationType>Bill</LongLegislationType>
+    </ShortLegislationType>
+    <OriginalAgency>House</OriginalAgency>
+    <Active>false</Active>
+    <StateFiscalNote>true</StateFiscalNote>
+    <LocalFiscalNote>true</LocalFiscalNote>
+    <Appropriations>false</Appropriations>
+    <RequestedByGovernor>false</RequestedByGovernor>
+    <RequestedByBudgetCommittee>false</RequestedByBudgetCommittee>
+    <RequestedByDepartment>false</RequestedByDepartment>
+    <RequestedByOther>false</RequestedByOther>
+    <ShortDescription>Residential tenants</ShortDescription>
+    <IntroducedDate>2025-01-13T00:00:00</IntroducedDate>
+    <CurrentStatus>
+      <BillId>HB 1217</BillId>
+      <ActionDate>0001-01-01T00:00:00</ActionDate>
+      <AmendedByOppositeBody>false</AmendedByOppositeBody>
+      <PartialVeto>false</PartialVeto>
+      <Veto>false</Veto>
+      <AmendmentsExist>false</AmendmentsExist>
+      <Status>H 2nd Reading</Status>
+    </CurrentStatus>
+    <Sponsor>(Alvarado)</Sponsor>
+    <PrimeSponsorID>34024</PrimeSponsorID>
+    <LongDescription>Improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement.</LongDescription>
+    <LegalTitle>AN ACT Relating to improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement;</LegalTitle>
+    <Companions />
+  </Legislation>
+  <Legislation>
+    <Biennium>2025-26</Biennium>
+    <BillId>HB 1217</BillId>
+    <BillNumber>1217</BillNumber>
+    <SubstituteVersion>0</SubstituteVersion>
+    <EngrossedVersion>0</EngrossedVersion>
+    <ShortLegislationType>
+      <ShortLegislationType>B</ShortLegislationType>
+      <LongLegislationType>Bill</LongLegislationType>
+    </ShortLegislationType>
+    <OriginalAgency>House</OriginalAgency>
+    <Active>false</Active>
+    <StateFiscalNote>true</StateFiscalNote>
+    <LocalFiscalNote>true</LocalFiscalNote>
+    <Appropriations>false</Appropriations>
+    <RequestedByGovernor>false</RequestedByGovernor>
+    <RequestedByBudgetCommittee>false</RequestedByBudgetCommittee>
+    <RequestedByDepartment>false</RequestedByDepartment>
+    <RequestedByOther>false</RequestedByOther>
+    <ShortDescription>Residential tenants</ShortDescription>
+    <IntroducedDate>2025-01-13T00:00:00</IntroducedDate>
+    <CurrentStatus>
+      <BillId>HB 1217</BillId>
+      <ActionDate>0001-01-01T00:00:00</ActionDate>
+      <AmendedByOppositeBody>false</AmendedByOppositeBody>
+      <PartialVeto>false</PartialVeto>
+      <Veto>false</Veto>
+      <AmendmentsExist>false</AmendmentsExist>
+      <Status>H not subst </Status>
+    </CurrentStatus>
+    <Sponsor>(Alvarado)</Sponsor>
+    <PrimeSponsorID>34024</PrimeSponsorID>
+    <LongDescription>Improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement.</LongDescription>
+    <LegalTitle>AN ACT Relating to improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement;</LegalTitle>
+    <Companions />
+  </Legislation>
+  <Legislation>
+    <Biennium>2025-26</Biennium>
+    <BillId>HB 1217</BillId>
+    <BillNumber>1217</BillNumber>
+    <SubstituteVersion>0</SubstituteVersion>
+    <EngrossedVersion>0</EngrossedVersion>
+    <ShortLegislationType>
+      <ShortLegislationType>B</ShortLegislationType>
+      <LongLegislationType>Bill</LongLegislationType>
+    </ShortLegislationType>
+    <OriginalAgency>House</OriginalAgency>
+    <Active>false</Active>
+    <StateFiscalNote>true</StateFiscalNote>
+    <LocalFiscalNote>true</LocalFiscalNote>
+    <Appropriations>false</Appropriations>
+    <RequestedByGovernor>false</RequestedByGovernor>
+    <RequestedByBudgetCommittee>false</RequestedByBudgetCommittee>
+    <RequestedByDepartment>false</RequestedByDepartment>
+    <RequestedByOther>false</RequestedByOther>
+    <ShortDescription>Residential tenants</ShortDescription>
+    <IntroducedDate>2025-01-13T00:00:00</IntroducedDate>
+    <CurrentStatus>
+      <BillId>HB 1217</BillId>
+      <ActionDate>0001-01-01T00:00:00</ActionDate>
+      <AmendedByOppositeBody>false</AmendedByOppositeBody>
+      <PartialVeto>false</PartialVeto>
+      <Veto>false</Veto>
+      <AmendmentsExist>false</AmendmentsExist>
+      <Status>H not subst </Status>
+    </CurrentStatus>
+    <Sponsor>(Alvarado)</Sponsor>
+    <PrimeSponsorID>34024</PrimeSponsorID>
+    <LongDescription>Improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement.</LongDescription>
+    <LegalTitle>AN ACT Relating to improving housing stability for tenants subject to the residential landlord-tenant act and the manufactured/mobile home landlord-tenant act by limiting rent and fee increases, requiring notice of rent and fee increases, limiting fees and deposits, establishing a landlord resource center and associated services, authorizing tenant lease termination, creating parity between lease types, and providing for attorney general enforcement;</LegalTitle>
+    <Companions />
+  </Legislation>
+  <Legislation>
+    <Biennium>2025-26</Biennium>
+    <BillId>HB 2168</BillId>
+    <BillNumber>2168</BillNumber>
+    <SubstituteVersion>0</SubstituteVersion>
+    <EngrossedVersion>0</EngrossedVersion>
+    <ShortLegislationType>
+      <ShortLegislationType>B</ShortLegislationType>
+      <LongLegislationType>Bill</LongLegislationType>
+    </ShortLegislationType>
+    <OriginalAgency>House</OriginalAgency>
+    <Active>false</Active>
+    <StateFiscalNote>true</StateFiscalNote>
+    <LocalFiscalNote>false</LocalFiscalNote>
+    <Appropriations>false</Appropriations>
+    <RequestedByGovernor>false</RequestedByGovernor>
+    <RequestedByBudgetCommittee>false</RequestedByBudgetCommittee>
+    <RequestedByDepartment>false</RequestedByDepartment>
+    <RequestedByOther>false</RequestedByOther>
+    <ShortDescription>Overdose mapping information</ShortDescription>
+    <Request>H-2488.3</Request>
+    <IntroducedDate>2026-01-12T00:00:00</IntroducedDate>
+    <CurrentStatus>
+      <BillId>HB 2168</BillId>
+      <HistoryLine>1st substitute bill substituted.</HistoryLine>
+      <ActionDate>2026-02-17T00:00:00</ActionDate>
+      <AmendedByOppositeBody>false</AmendedByOppositeBody>
+      <PartialVeto>false</PartialVeto>
+      <Veto>false</Veto>
+      <AmendmentsExist>false</AmendmentsExist>
+      <Status>H subst for</Status>
+    </CurrentStatus>
+    <Sponsor>(Manjarrez)</Sponsor>
+    <PrimeSponsorID>35412</PrimeSponsorID>
+    <LongDescription>Facilitating the rapid sharing of overdose mapping information for overdose prevention.</LongDescription>
+    <LegalTitle>AN ACT Relating to the facilitation of rapid sharing of overdose mapping information for overdose prevention;</LegalTitle>
+    <Companions>
+      <Companion>
+        <Biennium>2025-26</Biennium>
+        <BillId>SB 5933</BillId>
+        <Status>SRules X</Status>
+      </Companion>
+    </Companions>
+  </Legislation>
+  <Legislation>
+    <Biennium>2025-26</Biennium>
+    <BillId>ESHB 2168</BillId>
+    <BillNumber>2168</BillNumber>
+    <SubstituteVersion>1</SubstituteVersion>
+    <EngrossedVersion>1</EngrossedVersion>
+    <ShortLegislationType>
+      <ShortLegislationType>B</ShortLegislationType>
+      <LongLegislationType>Bill</LongLegislationType>
+    </ShortLegislationType>
+    <OriginalAgency>House</OriginalAgency>
+    <Active>true</Active>
+    <StateFiscalNote>true</StateFiscalNote>
+    <LocalFiscalNote>false</LocalFiscalNote>
+    <Appropriations>false</Appropriations>
+    <RequestedByGovernor>false</RequestedByGovernor>
+    <RequestedByBudgetCommittee>false</RequestedByBudgetCommittee>
+    <RequestedByDepartment>false</RequestedByDepartment>
+    <RequestedByOther>false</RequestedByOther>
+    <ShortDescription>Overdose mapping information</ShortDescription>
+    <Request>H-3411.1</Request>
+    <IntroducedDate>2026-02-03T00:00:00</IntroducedDate>
+    <CurrentStatus>
+      <BillId>ESHB 2168</BillId>
+      <HistoryLine>Third reading, passed; yeas, 42; nays, 6; absent, 0; excused, 1.</HistoryLine>
+      <ActionDate>2026-03-06T00:00:00</ActionDate>
+      <AmendedByOppositeBody>true</AmendedByOppositeBody>
+      <PartialVeto>false</PartialVeto>
+      <Veto>false</Veto>
+      <AmendmentsExist>true</AmendmentsExist>
+      <Status>S Passed 3rd</Status>
+    </CurrentStatus>
+    <Sponsor>HCW(Manjarrez)</Sponsor>
+    <PrimeSponsorID>35412</PrimeSponsorID>
+    <LongDescription>Facilitating the rapid sharing of overdose mapping information for overdose prevention.</LongDescription>
+    <LegalTitle>AN ACT Relating to the facilitation of rapid sharing of overdose mapping information for overdose prevention;</LegalTitle>
+    <Companions />
+  </Legislation>
+  <Legislation>
+    <Biennium>2025-26</Biennium>
+    <BillId>SHB 2168</BillId>
+    <BillNumber>2168</BillNumber>
+    <SubstituteVersion>1</SubstituteVersion>
+    <EngrossedVersion>0</EngrossedVersion>
+    <ShortLegislationType>
+      <ShortLegislationType>B</ShortLegislationType>
+      <LongLegislationType>Bill</LongLegislationType>
+    </ShortLegislationType>
+    <OriginalAgency>House</OriginalAgency>
+    <Active>false</Active>
+    <StateFiscalNote>true</StateFiscalNote>
+    <LocalFiscalNote>false</LocalFiscalNote>
+    <Appropriations>false</Appropriations>
+    <RequestedByGovernor>false</RequestedByGovernor>
+    <RequestedByBudgetCommittee>false</RequestedByBudgetCommittee>
+    <RequestedByDepartment>false</RequestedByDepartment>
+    <RequestedByOther>false</RequestedByOther>
+    <ShortDescription>Overdose mapping information</ShortDescription>
+    <IntroducedDate>2026-02-03T00:00:00</IntroducedDate>
+    <CurrentStatus>
+      <BillId>SHB 2168</BillId>
+      <ActionDate>0001-01-01T00:00:00</ActionDate>
+      <AmendedByOppositeBody>false</AmendedByOppositeBody>
+      <PartialVeto>false</PartialVeto>
+      <Veto>false</Veto>
+      <AmendmentsExist>false</AmendmentsExist>
+      <Status>H subst for</Status>
+    </CurrentStatus>
+    <Sponsor>HCW(Manjarrez)</Sponsor>
+    <PrimeSponsorID>35412</PrimeSponsorID>
+    <LongDescription>Facilitating the rapid sharing of overdose mapping information for overdose prevention.</LongDescription>
+    <LegalTitle>AN ACT Relating to the facilitation of rapid sharing of overdose mapping information for overdose prevention;</LegalTitle>
+    <Companions />
+  </Legislation>
+  <Legislation>
+    <Biennium>2025-26</Biennium>
+    <BillId>HB 1923</BillId>
+    <BillNumber>1923</BillNumber>
+    <SubstituteVersion>0</SubstituteVersion>
+    <EngrossedVersion>0</EngrossedVersion>
+    <ShortLegislationType>
+      <ShortLegislationType>B</ShortLegislationType>
+      <LongLegislationType>Bill</LongLegislationType>
+    </ShortLegislationType>
+    <OriginalAgency>House</OriginalAgency>
+    <Active>false</Active>
+    <StateFiscalNote>true</StateFiscalNote>
+    <LocalFiscalNote>true</LocalFiscalNote>
+    <Appropriations>false</Appropriations>
+    <RequestedByGovernor>false</RequestedByGovernor>
+    <RequestedByBudgetCommittee>false</RequestedByBudgetCommittee>
+    <RequestedByDepartment>false</RequestedByDepartment>
+    <RequestedByOther>false</RequestedByOther>
+    <ShortDescription>Passenger-only ferries</ShortDescription>
+    <Request>H-1184.3</Request>
+    <IntroducedDate>2025-02-10T00:00:00</IntroducedDate>
+    <CurrentStatus>
+      <BillId>HB 1923</BillId>
+      <HistoryLine>1st substitute bill substituted.</HistoryLine>
+      <ActionDate>2025-03-07T00:00:00</ActionDate>
+      <AmendedByOppositeBody>false</AmendedByOppositeBody>
+      <PartialVeto>false</PartialVeto>
+      <Veto>false</Veto>
+      <AmendmentsExist>false</AmendmentsExist>
+      <Status>H subst for</Status>
+    </CurrentStatus>
+    <Sponsor>(Nance)</Sponsor>
+    <PrimeSponsorID>34760</PrimeSponsorID>
+    <LongDescription>Increasing the availability of passenger-only ferries by establishing the mosquito fleet act.</LongDescription>
+    <LegalTitle>AN ACT Relating to increasing the availability of passenger-only ferries by establishing the mosquito fleet act;</LegalTitle>
+    <Companions />
+  </Legislation>
+  <Legislation>
+    <Biennium>2025-26</Biennium>
+    <BillId>ESHB 1923</BillId>
+    <BillNumber>1923</BillNumber>
+    <SubstituteVersion>1</SubstituteVersion>
+    <EngrossedVersion>1</EngrossedVersion>
+    <ShortLegislationType>
+      <ShortLegislationType>B</ShortLegislationType>
+      <LongLegislationType>Bill</LongLegislationType>
+    </ShortLegislationType>
+    <OriginalAgency>House</OriginalAgency>
+    <Active>false</Active>
+    <StateFiscalNote>true</StateFiscalNote>
+    <LocalFiscalNote>true</LocalFiscalNote>
+    <Appropriations>false</Appropriations>
+    <RequestedByGovernor>false</RequestedByGovernor>
+    <RequestedByBudgetCommittee>false</RequestedByBudgetCommittee>
+    <RequestedByDepartment>false</RequestedByDepartment>
+    <RequestedByOther>false</RequestedByOther>
+    <ShortDescription>Passenger-only ferries</ShortDescription>
+    <Request>H-1713.1</Request>
+    <IntroducedDate>2025-02-27T00:00:00</IntroducedDate>
+    <CurrentStatus>
+      <BillId>ESHB 1923</BillId>
+      <HistoryLine>2nd substitute bill substituted.</HistoryLine>
+      <ActionDate>2026-02-16T00:00:00</ActionDate>
+      <AmendedByOppositeBody>false</AmendedByOppositeBody>
+      <PartialVeto>false</PartialVeto>
+      <Veto>false</Veto>
+      <AmendmentsExist>true</AmendmentsExist>
+      <Status>H subst for</Status>
+    </CurrentStatus>
+    <Sponsor>TR(Nance)</Sponsor>
+    <PrimeSponsorID>34760</PrimeSponsorID>
+    <LongDescription>Increasing the availability of passenger-only ferries by establishing the mosquito fleet act.</LongDescription>
+    <LegalTitle>AN ACT Relating to increasing the availability of passenger-only ferries by establishing the mosquito fleet act;</LegalTitle>
+    <Companions />
+  </Legislation>
+  <Legislation>
+    <Biennium>2025-26</Biennium>
+    <BillId>SHB 1923</BillId>
+    <BillNumber>1923</BillNumber>
+    <SubstituteVersion>1</SubstituteVersion>
+    <EngrossedVersion>0</EngrossedVersion>
+    <ShortLegislationType>
+      <ShortLegislationType>B</ShortLegislationType>
+      <LongLegislationType>Bill</LongLegislationType>
+    </ShortLegislationType>
+    <OriginalAgency>House</OriginalAgency>
+    <Active>false</Active>
+    <StateFiscalNote>true</StateFiscalNote>
+    <LocalFiscalNote>true</LocalFiscalNote>
+    <Appropriations>false</Appropriations>
+    <RequestedByGovernor>false</RequestedByGovernor>
+    <RequestedByBudgetCommittee>false</RequestedByBudgetCommittee>
+    <RequestedByDepartment>false</RequestedByDepartment>
+    <RequestedByOther>false</RequestedByOther>
+    <ShortDescription>Passenger-only ferries</ShortDescription>
+    <IntroducedDate>2025-02-27T00:00:00</IntroducedDate>
+    <CurrentStatus>
+      <BillId>SHB 1923</BillId>
+      <ActionDate>0001-01-01T00:00:00</ActionDate>
+      <AmendedByOppositeBody>false</AmendedByOppositeBody>
+      <PartialVeto>false</PartialVeto>
+      <Veto>false</Veto>
+      <AmendmentsExist>false</AmendmentsExist>
+      <Status>H subst for</Status>
+    </CurrentStatus>
+    <Sponsor>TR(Nance)</Sponsor>
+    <PrimeSponsorID>34760</PrimeSponsorID>
+    <LongDescription>Increasing the availability of passenger-only ferries by establishing the mosquito fleet act.</LongDescription>
+    <LegalTitle>AN ACT Relating to increasing the availability of passenger-only ferries by establishing the mosquito fleet act;</LegalTitle>
+    <Companions />
+  </Legislation>
+  <Legislation>
+    <Biennium>2025-26</Biennium>
+    <BillId>2SHB 1923</BillId>
+    <BillNumber>1923</BillNumber>
+    <SubstituteVersion>2</SubstituteVersion>
+    <EngrossedVersion>0</EngrossedVersion>
+    <ShortLegislationType>
+      <ShortLegislationType>B</ShortLegislationType>
+      <LongLegislationType>Bill</LongLegislationType>
+    </ShortLegislationType>
+    <OriginalAgency>House</OriginalAgency>
+    <Active>true</Active>
+    <StateFiscalNote>true</StateFiscalNote>
+    <LocalFiscalNote>true</LocalFiscalNote>
+    <Appropriations>false</Appropriations>
+    <RequestedByGovernor>false</RequestedByGovernor>
+    <RequestedByBudgetCommittee>false</RequestedByBudgetCommittee>
+    <RequestedByDepartment>false</RequestedByDepartment>
+    <RequestedByOther>false</RequestedByOther>
+    <ShortDescription>Passenger-only ferries</ShortDescription>
+    <Request>H-3321.1</Request>
+    <IntroducedDate>2026-02-06T00:00:00</IntroducedDate>
+    <CurrentStatus>
+      <BillId>2SHB 1923</BillId>
+      <HistoryLine>Senate refuses to recede and insists on its position.</HistoryLine>
+      <ActionDate>2026-03-12T00:00:00</ActionDate>
+      <AmendedByOppositeBody>true</AmendedByOppositeBody>
+      <PartialVeto>false</PartialVeto>
+      <Veto>false</Veto>
+      <AmendmentsExist>true</AmendmentsExist>
+      <Status>S insists</Status>
+    </CurrentStatus>
+    <Sponsor>TR(Nance)</Sponsor>
+    <PrimeSponsorID>34760</PrimeSponsorID>
+    <LongDescription>Increasing the availability of passenger-only ferries by establishing the mosquito fleet act.</LongDescription>
+    <LegalTitle>AN ACT Relating to increasing the availability of passenger-only ferries by establishing the mosquito fleet act;</LegalTitle>
+    <Companions />
+  </Legislation>
+  <Legislation>
+    <Biennium>2025-26</Biennium>
+    <BillId>SGA 9005</BillId>
+    <BillNumber>9005</BillNumber>
+    <SubstituteVersion>0</SubstituteVersion>
+    <EngrossedVersion>0</EngrossedVersion>
+    <ShortLegislationType>
+      <ShortLegislationType>GA</ShortLegislationType>
+      <LongLegislationType>Gubernatorial Appointment</LongLegislationType>
+    </ShortLegislationType>
+    <OriginalAgency>Senate</OriginalAgency>
+    <Active>true</Active>
+    <StateFiscalNote>false</StateFiscalNote>
+    <LocalFiscalNote>false</LocalFiscalNote>
+    <Appropriations>false</Appropriations>
+    <RequestedByGovernor>false</RequestedByGovernor>
+    <RequestedByBudgetCommittee>false</RequestedByBudgetCommittee>
+    <RequestedByDepartment>false</RequestedByDepartment>
+    <RequestedByOther>false</RequestedByOther>
+    <ShortDescription>RICHARD, JR. E. LEIGH</ShortDescription>
+    <IntroducedDate>2025-01-15T00:00:00</IntroducedDate>
+    <CurrentStatus>
+      <BillId>SGA 9005</BillId>
+      <HistoryLine>Confirmed; yeas, 49; nays, 0; absent, 0; excused, 0.</HistoryLine>
+      <ActionDate>2025-03-06T00:00:00</ActionDate>
+      <AmendedByOppositeBody>false</AmendedByOppositeBody>
+      <PartialVeto>false</PartialVeto>
+      <Veto>false</Veto>
+      <AmendmentsExist>false</AmendmentsExist>
+      <Status>S Confirmed</Status>
+    </CurrentStatus>
+    <Sponsor>()</Sponsor>
+    <PrimeSponsorID>0</PrimeSponsorID>
+    <LongDescription />
+    <LegalTitle />
+    <Companions />
+  </Legislation>
+  <Legislation>
+    <Biennium>2025-26</Biennium>
+    <BillId>HR 4612</BillId>
+    <BillNumber>4612</BillNumber>
+    <SubstituteVersion>0</SubstituteVersion>
+    <EngrossedVersion>0</EngrossedVersion>
+    <ShortLegislationType>
+      <ShortLegislationType>R</ShortLegislationType>
+      <LongLegislationType>Resolution</LongLegislationType>
+    </ShortLegislationType>
+    <OriginalAgency>House</OriginalAgency>
+    <Active>true</Active>
+    <StateFiscalNote>false</StateFiscalNote>
+    <LocalFiscalNote>false</LocalFiscalNote>
+    <Appropriations>false</Appropriations>
+    <RequestedByGovernor>false</RequestedByGovernor>
+    <RequestedByBudgetCommittee>false</RequestedByBudgetCommittee>
+    <RequestedByDepartment>false</RequestedByDepartment>
+    <RequestedByOther>false</RequestedByOther>
+    <ShortDescription>Keri Rawlings Rooney</ShortDescription>
+    <Request>H-0982.1</Request>
+    <IntroducedDate>2025-02-04T00:00:00</IntroducedDate>
+    <CurrentStatus>
+      <BillId>HR 4612</BillId>
+      <HistoryLine>Adopted.</HistoryLine>
+      <ActionDate>2025-02-04T00:00:00</ActionDate>
+      <AmendedByOppositeBody>false</AmendedByOppositeBody>
+      <PartialVeto>false</PartialVeto>
+      <Veto>false</Veto>
+      <AmendmentsExist>false</AmendmentsExist>
+      <Status>H Adopted</Status>
+    </CurrentStatus>
+    <Sponsor>(Leavitt)</Sponsor>
+    <PrimeSponsorID>29102</PrimeSponsorID>
+    <LongDescription>Honoring Keri Rawlings Rooney.</LongDescription>
+    <LegalTitle />
+    <Companions />
+  </Legislation>
+  <Legislation>
+    <Biennium>2025-26</Biennium>
+    <BillId>HI IL26-638</BillId>
+    <BillNumber>26638</BillNumber>
+    <SubstituteVersion>0</SubstituteVersion>
+    <EngrossedVersion>0</EngrossedVersion>
+    <ShortLegislationType>
+      <ShortLegislationType>I</ShortLegislationType>
+      <LongLegislationType>Initiative</LongLegislationType>
+    </ShortLegislationType>
+    <OriginalAgency>House</OriginalAgency>
+    <Active>true</Active>
+    <StateFiscalNote>false</StateFiscalNote>
+    <LocalFiscalNote>false</LocalFiscalNote>
+    <Appropriations>false</Appropriations>
+    <RequestedByGovernor>false</RequestedByGovernor>
+    <RequestedByBudgetCommittee>false</RequestedByBudgetCommittee>
+    <RequestedByDepartment>false</RequestedByDepartment>
+    <RequestedByOther>false</RequestedByOther>
+    <ShortDescription>K-12 athletics participation</ShortDescription>
+    <Request>I-4972.1</Request>
+    <IntroducedDate>2026-01-28T00:00:00</IntroducedDate>
+    <CurrentStatus>
+      <BillId>HI IL26-638</BillId>
+      <HistoryLine>First reading, referred to Education.</HistoryLine>
+      <ActionDate>2026-01-28T00:00:00</ActionDate>
+      <AmendedByOppositeBody>false</AmendedByOppositeBody>
+      <PartialVeto>false</PartialVeto>
+      <Veto>false</Veto>
+      <AmendmentsExist>false</AmendmentsExist>
+      <Status>H Education</Status>
+    </CurrentStatus>
+    <Sponsor>(People of the State of Washington)</Sponsor>
+    <PrimeSponsorID>5592</PrimeSponsorID>
+    <LongDescription>K-12 athletics participation</LongDescription>
+    <LegalTitle />
+    <Companions />
+  </Legislation>
+  <Legislation>
+    <Biennium>2025-26</Biennium>
+    <BillId>SI IL26-638</BillId>
+    <BillNumber>26638</BillNumber>
+    <SubstituteVersion>0</SubstituteVersion>
+    <EngrossedVersion>0</EngrossedVersion>
+    <ShortLegislationType>
+      <ShortLegislationType>I</ShortLegislationType>
+      <LongLegislationType>Initiative</LongLegislationType>
+    </ShortLegislationType>
+    <OriginalAgency>Senate</OriginalAgency>
+    <Active>true</Active>
+    <StateFiscalNote>false</StateFiscalNote>
+    <LocalFiscalNote>false</LocalFiscalNote>
+    <Appropriations>false</Appropriations>
+    <RequestedByGovernor>false</RequestedByGovernor>
+    <RequestedByBudgetCommittee>false</RequestedByBudgetCommittee>
+    <RequestedByDepartment>false</RequestedByDepartment>
+    <RequestedByOther>false</RequestedByOther>
+    <ShortDescription>K-12 athletics participation</ShortDescription>
+    <Request>I-4972.1</Request>
+    <IntroducedDate>2026-01-23T00:00:00</IntroducedDate>
+    <CurrentStatus>
+      <BillId>SI IL26-638</BillId>
+      <HistoryLine>First reading, referred to Early Learning &amp; K-12 Education.</HistoryLine>
+      <ActionDate>2026-01-23T00:00:00</ActionDate>
+      <AmendedByOppositeBody>false</AmendedByOppositeBody>
+      <PartialVeto>false</PartialVeto>
+      <Veto>false</Veto>
+      <AmendmentsExist>false</AmendmentsExist>
+      <Status>S EL/K-12</Status>
+    </CurrentStatus>
+    <Sponsor>(People of the State of Washington)</Sponsor>
+    <PrimeSponsorID>5592</PrimeSponsorID>
+    <LongDescription>K-12 athletics participation</LongDescription>
+    <LegalTitle />
+    <Companions />
+  </Legislation>
+  <Legislation>
+    <Biennium>2027-28</Biennium>
+    <BillId>HB 1000</BillId>
+    <BillNumber>1000</BillNumber>
+    <SubstituteVersion>0</SubstituteVersion>
+    <EngrossedVersion>0</EngrossedVersion>
+    <ShortLegislationType>
+      <ShortLegislationType>B</ShortLegislationType>
+      <LongLegislationType>Bill</LongLegislationType>
+    </ShortLegislationType>
+    <OriginalAgency>House</OriginalAgency>
+    <Active>true</Active>
+    <StateFiscalNote>false</StateFiscalNote>
+    <LocalFiscalNote>false</LocalFiscalNote>
+    <Appropriations>false</Appropriations>
+    <RequestedByGovernor>false</RequestedByGovernor>
+    <RequestedByBudgetCommittee>false</RequestedByBudgetCommittee>
+    <RequestedByDepartment>false</RequestedByDepartment>
+    <RequestedByOther>false</RequestedByOther>
+    <ShortDescription>Prescription drugs/B&amp;O tax</ShortDescription>
+    <Request>H-0081.1</Request>
+    <IntroducedDate>0001-01-01T00:00:00</IntroducedDate>
+    <CurrentStatus>
+      <BillId>HB 1000</BillId>
+      <HistoryLine>Prefiled for introduction.</HistoryLine>
+      <ActionDate>2026-12-07T00:00:00</ActionDate>
+      <AmendedByOppositeBody>false</AmendedByOppositeBody>
+      <PartialVeto>false</PartialVeto>
+      <Veto>false</Veto>
+      <AmendmentsExist>false</AmendmentsExist>
+      <Status>H Prefiled</Status>
+    </CurrentStatus>
+    <Sponsor>(Scott, S.)</Sponsor>
+    <PrimeSponsorID>35430</PrimeSponsorID>
+    <LongDescription>Providing debt and tax relief through the imposition of a business and occupation surcharge on businesses that engage in warehousing and reselling prescription drugs.</LongDescription>
+    <LegalTitle>AN ACT Relating to providing debt and tax relief through the imposition of a business and occupation surcharge on businesses that engage in warehousing and reselling prescription drugs;</LegalTitle>
+    <Companions />
+  </Legislation>
+</ArrayOfLegislation>

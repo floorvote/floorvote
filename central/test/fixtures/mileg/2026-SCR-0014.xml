@@ -1,0 +1,273 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Bill xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <fromfile>D:\mileg\mileg-files\drop\2026-mrs-12-08-11-54-31-910727451.json</fromfile>
+  <version>As Adopted by the Senate</version>
+  <APN>M2|Legislature|16|-1|17515|24987|70661|R0286'26_SCR14_AAS_1|Introduced| |FileFormat|As Adopted by the Senate</APN>
+  <identifier>14</identifier>
+  <year>2026</year>
+  <prefix>SCR</prefix>
+  <type>resolution</type>
+  <objectname>2026-SCR-0014</objectname>
+  <requestnumber>286</requestnumber>
+  <session>2025-2026</session>
+  <initials>EMB</initials>
+  <digesttitle>A concurrent resolution to approve an extension of the state of energy emergency declared on April 2, 2026.</digesttitle>
+  <amends />
+  <created>2026-06-24T10:59:38</created>
+  <chamber>senate</chamber>
+  <introduced_by>Sen. Darrin Camilleri</introduced_by>
+  <introduced_date>2026-06-24T14:00:00</introduced_date>
+  <lsb_request_id>17515</lsb_request_id>
+  <lsb_document_id xsi:nil="true" />
+  <lsb_attorney_id xsi:nil="true" />
+  <lsb_requestor_id xsi:nil="true" />
+  <document_name>R0286'26_SCR14_AAS_1</document_name>
+  <current_oob />
+  <sponsors>
+    <Sponsor>
+      <sequence>1</sequence>
+      <sponsorid>S004A</sponsorid>
+      <name>Sen. Darrin Camilleri</name>
+    </Sponsor>
+    <Sponsor>
+      <sequence>2</sequence>
+      <sponsorid>S012A</sponsorid>
+      <name>Sen. Kevin Hertel</name>
+    </Sponsor>
+    <Sponsor>
+      <sequence>3</sequence>
+      <sponsorid>S028A</sponsorid>
+      <name>Sen. Sam Singh</name>
+    </Sponsor>
+  </sponsors>
+  <publicact />
+  <tiebars />
+  <categories />
+  <historyitems>
+    <HistoryItem>
+      <statuscode>A1</statuscode>
+      <sequence>1</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>714</page>
+        <number>57</number>
+        <date>2026-06-24 00:00:00</date>
+      </journal>
+      <historydate>2026-06-24 10:00:00</historydate>
+      <historyaction>INTRODUCED BY SENATOR DARRIN CAMILLERI</historyaction>
+      <cvfilename />
+      <cvtemplate />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>J93</statuscode>
+      <sequence>2</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>714</page>
+        <number>57</number>
+        <date>2026-06-24 00:00:00</date>
+      </journal>
+      <historydate>2026-06-24 10:00:00</historydate>
+      <historyaction>RULES SUSPENDED</historyaction>
+      <cvfilename />
+      <cvtemplate />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>E28</statuscode>
+      <sequence>3</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>715</page>
+        <number>57</number>
+        <date>2026-06-24 00:00:00</date>
+      </journal>
+      <historydate>2026-06-24 10:00:00</historydate>
+      <historyaction>ROLL CALL: ROLL CALL # 153 YEAS 36 NAYS 1 EXCUSED 1 NOT VOTING 0</historyaction>
+      <cvfilename />
+      <cvtemplate />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>E43</statuscode>
+      <sequence>4</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>715</page>
+        <number>57</number>
+        <date>2026-06-24 00:00:00</date>
+      </journal>
+      <historydate>2026-06-24 10:00:00</historydate>
+      <historyaction>ADOPTED</historyaction>
+      <cvfilename />
+      <cvtemplate />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>T5</statuscode>
+      <sequence>6</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>905</page>
+        <number>51</number>
+        <date>2026-06-24 13:08:30</date>
+      </journal>
+      <historydate>2026-06-24 13:08:30</historydate>
+      <historyaction>received in House</historyaction>
+      <cvfilename />
+      <cvtemplate />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>M29</statuscode>
+      <sequence>7</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>905</page>
+        <number>51</number>
+        <date>2026-06-24 16:29:05</date>
+      </journal>
+      <historydate>2026-06-24 16:29:05</historydate>
+      <historyaction>referred to Committee on Government Operations</historyaction>
+      <cvfilename />
+      <cvtemplate />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>U59</statuscode>
+      <sequence>8</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>956</page>
+        <number>54</number>
+        <date>2026-07-01 16:22:47</date>
+      </journal>
+      <historydate>2026-07-01 16:22:47</historydate>
+      <historyaction>rule suspended</historyaction>
+      <cvfilename />
+      <cvtemplate />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>N63</statuscode>
+      <sequence>9</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>956</page>
+        <number>54</number>
+        <date>2026-07-01 16:25:20</date>
+      </journal>
+      <historydate>2026-07-01 16:25:20</historydate>
+      <historyaction>motion to discharge committee approved</historyaction>
+      <cvfilename />
+      <cvtemplate />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>O33</statuscode>
+      <sequence>10</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>956</page>
+        <number>54</number>
+        <date>2026-07-01 16:27:46</date>
+      </journal>
+      <historydate>2026-07-01 16:27:46</historydate>
+      <historyaction>substitute (H-2) adopted</historyaction>
+      <cvfilename>M2|Legislature|16|2|17515|25003|71096|R0286'26 (H-2)|Chamber Ready|Resolution|CHAMBER_PDF1|VersionName</cvfilename>
+      <cvtemplate />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>P80</statuscode>
+      <sequence>11</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>956</page>
+        <number>54</number>
+        <date>2026-07-01 16:36:33</date>
+      </journal>
+      <historydate>2026-07-01 16:36:33</historydate>
+      <historyaction>adopted</historyaction>
+      <cvfilename />
+      <cvtemplate />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>Q99</statuscode>
+      <sequence>12</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>956</page>
+        <number>54</number>
+        <date>2026-07-01 16:36:35</date>
+      </journal>
+      <historydate>2026-07-01 16:36:35</historydate>
+      <historyaction>roll call Roll Call #281 Yeas 103 Nays 2 Excused 0 Not Voting 5</historyaction>
+      <cvfilename />
+      <cvtemplate />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>P78</statuscode>
+      <sequence>13</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>956</page>
+        <number>54</number>
+        <date>2026-07-01 16:36:43</date>
+      </journal>
+      <historydate>2026-07-01 16:36:43</historydate>
+      <historyaction>returned to Senate</historyaction>
+      <cvfilename />
+      <cvtemplate />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>F65</statuscode>
+      <sequence>14</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>758</page>
+        <number>60</number>
+        <date>2026-07-01 00:00:00</date>
+      </journal>
+      <historydate>2026-07-01 10:00:00</historydate>
+      <historyaction>RETURNED FROM HOUSE WITH SUBSTITUTE (H-2)</historyaction>
+      <cvfilename>M2|Legislature|16|2|17515|25003|71105|R0286'26 (H-2)|Chamber Ready|Resolution|CHAMBER_PDF1|VersionName</cvfilename>
+      <cvtemplate />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>J93</statuscode>
+      <sequence>15</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>758</page>
+        <number>60</number>
+        <date>2026-07-01 00:00:00</date>
+      </journal>
+      <historydate>2026-07-01 10:00:00</historydate>
+      <historyaction>RULES SUSPENDED</historyaction>
+      <cvfilename />
+      <cvtemplate />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>G25</statuscode>
+      <sequence>16</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>758</page>
+        <number>60</number>
+        <date>2026-07-01 00:00:00</date>
+      </journal>
+      <historydate>2026-07-01 10:00:00</historydate>
+      <historyaction>HOUSE SUBSTITUTE (H-2) CONCURRED IN</historyaction>
+      <cvfilename>M2|Legislature|16|2|17515|25003|71105|R0286'26 (H-2)|Chamber Ready|Resolution|CHAMBER_PDF1|VersionName</cvfilename>
+      <cvtemplate />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>E28</statuscode>
+      <sequence>17</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>759</page>
+        <number>60</number>
+        <date>2026-07-01 10:00:00</date>
+      </journal>
+      <historydate>2026-07-01 10:00:00</historydate>
+      <historyaction>ROLL CALL: ROLL CALL # 167 YEAS 33 NAYS 1 EXCUSED 4 NOT VOTING 0</historyaction>
+      <cvfilename />
+      <cvtemplate />
+    </HistoryItem>
+  </historyitems>
+  <sections />
+</Bill>

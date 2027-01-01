@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { billInventory, houseRollCallInventory, senateRollCallInventory } from '../../../src/providers/govinfo/inventory'
 import { vocabulary } from '../../../src/providers/govinfo/vocabulary'
-import { parseXml } from '../../../src/providers/govinfo/xml'
+import { parseXml } from '../../../src/lib/xml'
 import { inventoryProblems, unfedExtras } from '../../helpers/fieldInventory'
 import { xmlObject } from '../../helpers/xmlObject'
 import { parseBillFile } from '../../../src/providers/govinfo/map'

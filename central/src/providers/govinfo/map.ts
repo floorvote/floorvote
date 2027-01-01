@@ -1,8 +1,7 @@
-import { sha256Hex, type CentralMeasure, type MeasureCalendarEntry, type SyncEntry } from '../sdk'
+import { parseXml, sha256Hex, XmlError, type CentralMeasure, type MeasureCalendarEntry, type SyncEntry, type XmlNode } from '../sdk'
 import { actionItems, child, childText, deriveStatus } from './status'
 import type { ResolvedDetail } from './detail'
 import type { ResolvedVotes } from './votes'
-import { parseXml, XmlError, type XmlNode } from './xml'
 
 /**
  * Pure mapping from GovInfo Bill Status files (client.ts) to the shapes the

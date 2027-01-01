@@ -1,6 +1,6 @@
 import { fetchWithRetry } from './retry'
 import { parseHistoricalMembers, parseHouseRollCall, parseSenateMembers, parseSenateRollCall, type RecordedVote, type RollCall } from './rollcalls'
-import { readZip } from './zip'
+import { readZip } from '../sdk'
 
 /**
  * Client for GovInfo's Bill Status bulk data: one zip of XML files per bill

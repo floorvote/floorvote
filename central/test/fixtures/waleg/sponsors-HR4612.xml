@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ArrayOfSponsor xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://WSLWebServices.leg.wa.gov/">
+  <Sponsor>
+    <Id>29102</Id>
+    <Name>Leavitt</Name>
+    <LongName>Representative Leavitt</LongName>
+    <Agency>House</Agency>
+    <Acronym>LEAV</Acronym>
+    <Type>Primary</Type>
+    <Order>0</Order>
+    <Phone>(360) 786-7890</Phone>
+    <Email>mari.leavitt@leg.wa.gov</Email>
+    <FirstName>Mari</FirstName>
+    <LastName>Leavitt</LastName>
+  </Sponsor>
+  <Sponsor>
+    <Id>31529</Id>
+    <Name>Bronoske</Name>
+    <LongName>Representative Bronoske</LongName>
+    <Agency>House</Agency>
+    <Acronym>BRON</Acronym>
+    <Type>Secondary</Type>
+    <Order>1</Order>
+    <Phone>(360) 786-7958</Phone>
+    <Email>Dan.Bronoske@leg.wa.gov</Email>
+    <FirstName>Dan</FirstName>
+    <LastName>Bronoske</LastName>
+  </Sponsor>
+</ArrayOfSponsor>

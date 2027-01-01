@@ -1,0 +1,763 @@
+==> BILL_TBL.dat
+`202520260SR8`	`20252026`	`0`	`SR`	8	`Introduced`	NULL	NULL	NULL	NULL	`20250SR899INT`	`Y`	`LEG_ESI`	2024-12-02 16:35:30	`CS58`	`Committee`	`Senate`	`In Committee Process`	NULL
+`202520261SB1`	`20252026`	`1`	`SB`	1	`Chaptered`	`2025`	`CHP`	`1`	`3`	`20251SB196CHP`	`Y`	`LEG_ESI`	2025-02-18 12:57:55	NULL	NULL	`Secretary of State`	`Chaptered`	NULL
+`202520260HR1`	`20252026`	`0`	`HR`	1	`Introduced`	NULL	NULL	NULL	NULL	`20250HR199INT`	`Y`	`LEG_ESI`	2025-03-21 10:04:10	NULL	`Desk`	`Assembly`	`Passed`	NULL
+`202520260SB298`	`20252026`	`0`	`SB`	298	`Enrolled`	NULL	NULL	NULL	NULL	`20250SB29895ENR`	`Y`	`LEG_ESI`	2026-03-02 14:55:28	NULL	`Desk`	`Senate`	`Vetoed`	2025-03-13 00:00:00
+`202520260AB507`	`20252026`	`0`	`AB`	507	`Chaptered`	`2025`	`CHP`	`0`	`493`	`20250AB50794CHP`	`Y`	`LEG_ESI`	2025-11-18 15:27:12	NULL	NULL	`Secretary of State`	`Chaptered`	2025-03-13 00:00:00
+`202520260GRP1`	`20252026`	`0`	`GRP`	1	`Introduced`	NULL	NULL	NULL	NULL	`20250GRP199INT`	`Y`	`LEG_ESI`	2025-05-05 19:31:38	NULL	NULL	NULL	NULL	NULL
+`202520260AJR15`	`20252026`	`0`	`AJR`	15	`Chaptered`	`2025`	`CHR`	`0`	`169`	`20250AJR1597CHP`	`Y`	`LEG_ESI`	2025-10-29 16:38:34	NULL	NULL	`Secretary of State`	`Chaptered`	NULL
+`202520260SB734`	`20252026`	`0`	`SB`	734	`Chaptered`	`2025`	`CHP`	`0`	`784`	`20250SB73492CHP`	`Y`	`LEG_ESI`	2025-11-07 14:09:46	NULL	NULL	`Secretary of State`	`Chaptered`	2025-03-24 00:00:00
+`202520260AB2221`	`20252026`	`0`	`AB`	2221	`Chaptered`	`2026`	`CHP`	`0`	`590`	`20250AB222194CHP`	`Y`	`LEG_ESI`	2026-11-17 11:59:49	NULL	NULL	`Secretary of State`	`Chaptered`	2026-03-22 00:00:00
+`202520260SJR15`	`20252026`	`0`	`SJR`	15	`Introduced`	NULL	NULL	NULL	NULL	`20250SJR1599INT`	`Y`	`LEG_ESI`	2026-08-14 11:53:30	`CS56`	`Committee`	`Senate`	`Failed Passage in Committee`	NULL
+==> BILL_HISTORY_TBL.dat
+`202520260SB734`	118200892	2025-02-21 00:00:00	`Introduced.  To Com. on RLS. for assignment.  To print.`	`LEG_ESI`	2025-11-07 14:09:46	1	`1`	`Applied`	`Senate`	`Rules`	NULL	`Pending Referral`
+`202520260SB734`	118200894	2025-02-24 00:00:00	`From printer. May be acted upon on or after March  24.`	`LEG_ESI`	2025-11-07 14:09:46	2	`4`	`Applied`	`Senate`	`Rules`	NULL	`Pending Referral`
+`202520260SB734`	118200895	2025-02-24 00:00:00	`Read first time.`	`LEG_ESI`	2025-11-07 14:09:46	2	`3`	`Applied`	`Senate`	`Rules`	NULL	`Pending Referral`
+`202520260SB734`	118200896	2025-03-12 00:00:00	`Referred to Com. on  PUB. S.`	`LEG_ESI`	2025-11-07 14:09:46	3	`5`	`Applied`	`Senate`	`Committee`	`CS72`	`In Committee Process`
+`202520260SB734`	118200898	2025-03-18 00:00:00	`Set for hearing April  1.`	`LEG_ESI`	2025-11-07 14:09:46	4	`124`	`Applied`	`Senate`	`Committee`	`CS72`	`In Committee Process`
+`202520260SB734`	118200900	2025-03-24 00:00:00	`From committee with author's amendments. Read second time and amended. Re-referred to Com. on  PUB. S.`	`LEG_ESI`	2025-11-07 14:09:46	5	`39`	`Applied`	`Senate`	`Committee`	`CS72`	`In Committee Process`
+`202520260SB734`	118200902	2025-04-01 00:00:00	`From committee: Do pass as amended and re-refer to Com. on  APPR. (Ayes  6. Noes  0. Page 612.) (April  1).`	`LEG_ESI`	2025-11-07 14:09:46	6	`22`	`Applied`	`Senate`	`Floor`	`Second Reading`	`In Floor Process`
+`202520260SB734`	118200904	2025-04-02 00:00:00	`Read second time and amended. Re-referred to Com. on  APPR.`	`LEG_ESI`	2025-11-07 14:09:46	7	`37`	`Applied`	`Senate`	`Committee`	`CS61`	`In Committee Process`
+`202520260SB734`	118200906	2025-04-04 00:00:00	`Set for hearing April  21.`	`LEG_ESI`	2025-11-07 14:09:46	8	`124`	`Applied`	`Senate`	`Committee`	`CS61`	`In Committee Process`
+`202520260SB734`	118200908	2025-04-21 00:00:00	`From committee: Be ordered to second reading pursuant to Senate Rule 28.8.`	`LEG_ESI`	2025-11-07 14:09:46	9	`40`	`Applied`	`Senate`	`Floor`	`Second Reading`	`In Floor Process`
+`202520260SB734`	118200910	2025-04-22 00:00:00	`Read second time. Ordered to third reading.`	`LEG_ESI`	2025-11-07 14:09:46	10	`32`	`Applied`	`Senate`	`Floor`	`Third Reading`	`In Floor Process`
+`202520260SB734`	118200912	2025-05-08 00:00:00	`Read third time and amended.`	`LEG_ESI`	2025-11-07 14:09:46	11	`855`	`Applied`	`Senate`	`Desk`	NULL	`In Floor Process`
+`202520260SB734`	118200914	2025-05-08 00:00:00	`Ordered to second reading.`	`LEG_ESI`	2025-11-07 14:09:46	11	`850`	`Applied`	`Senate`	`Floor`	`Second Reading`	`In Floor Process`
+`202520260SB734`	118200935	2025-05-28 00:00:00	`Read third time. Passed. (Ayes 38. Noes  0. Page 1271.) Ordered to the Assembly.`	`LEG_ESI`	2025-11-07 14:09:46	13	`45`	`Reconsidered`	`Senate`	`Floor`	`Third Reading`	`In Floor Process`
+`202520260SB734`	118200937	2025-05-28 00:00:00	`Motion to reconsider made by Senator Caballero.`	`LEG_ESI`	2025-11-07 14:09:46	13	`52`	`Applied`	`Senate`	`Floor`	`Third Reading`	`In Floor Process`
+`202520260SB734`	118200939	2025-05-28 00:00:00	`Reconsideration granted. (Ayes 38. Noes  0. Page 1271.)`	`LEG_ESI`	2025-11-07 14:09:46	13	`54`	`Applied`	`Senate`	`Floor`	`Third Reading`	`In Floor Process`
+`202520260SB734`	118200940	2025-05-28 00:00:00	`Read third time. Passed. (Ayes 36. Noes  0. Page 1272.) Ordered to the Assembly.`	`LEG_ESI`	2025-11-07 14:09:46	13	`45`	`Applied`	`Senate`	`Desk`	NULL	`Passed`
+`202520260SB734`	118200941	2025-05-28 00:00:00	`In Assembly.  Read first time.  Held at Desk.`	`LEG_ESI`	2025-11-07 14:09:46	14	`56`	`Applied`	`Assembly`	`Desk`	NULL	`Pending Referral`
+`202520260SB734`	118200942	2025-06-05 00:00:00	`Referred to Com. on  PUB. S.`	`LEG_ESI`	2025-11-07 14:09:46	15	`5`	`Applied`	`Assembly`	`Committee`	`CX18`	`In Committee Process`
+`202520260SB734`	118200943	2025-06-17 00:00:00	`From committee: Do pass and re-refer to Com. on  APPR. (Ayes  9. Noes  0.) (June  17). Re-referred to Com. on  APPR.`	`LEG_ESI`	2025-11-07 14:09:46	16	`21`	`Applied`	`Assembly`	`Committee`	`CX25`	`In Committee Process`
+`202520260SB734`	118200944	2025-07-02 00:00:00	`From committee: Do pass. (Ayes 14. Noes  0.) (July  2).`	`LEG_ESI`	2025-11-07 14:09:46	17	`7`	`Applied`	`Assembly`	`Floor`	`Second Reading`	`In Floor Process`
+`202520260SB734`	118200916	2025-05-12 00:00:00	`Read second time. Ordered to third reading.`	`LEG_ESI`	2025-11-07 14:09:46	12	`32`	`Applied`	`Senate`	`Floor`	`Third Reading`	`In Floor Process`
+`202520260AB507`	118210970	2025-02-11 00:00:00	`From printer.  May be heard in committee  March  13.`	`LEG_ESI`	2025-11-18 15:27:12	2	`3`	`Applied`	`Assembly`	`Desk`	NULL	`Pending Referral`
+`202520260AB507`	118210971	2025-02-24 00:00:00	`Referred to Coms. on  H. & C.D. and  L. GOV.`	`LEG_ESI`	2025-11-18 15:27:12	3	`504`	`Applied`	`Assembly`	`Committee`	`CX10`	`In Committee Process`
+`202520260AB507`	118210972	2025-04-24 00:00:00	`Assembly Rule 56 suspended. (Page 1265.)`	`LEG_ESI`	2025-11-18 15:27:12	4	`111`	`Applied`	`Assembly`	`Committee`	`CX10`	`In Committee Process`
+`202520260AB507`	118210973	2025-04-24 00:00:00	`(Pending re-refer to Com. on L. GOV.)`	`LEG_ESI`	2025-11-18 15:27:12	4	`999`	`Applied`	`Assembly`	`Committee`	`CX10`	`In Committee Process`
+`202520260AB507`	118210974	2025-04-28 00:00:00	`From committee: Do pass and re-refer to Com. on  L. GOV. (Ayes 10. Noes  0.) (April  24). Re-referred to Com. on  L. GOV.`	`LEG_ESI`	2025-11-18 15:27:12	5	`6`	`Applied`	`Assembly`	`Committee`	`CX15`	`In Committee Process`
+`202520260AB507`	118210975	2025-05-01 00:00:00	`Coauthors revised.`	`LEG_ESI`	2025-11-18 15:27:12	6	`29`	`Applied`	`Assembly`	`Committee`	`CX25`	`In Committee Process`
+`202520260AB507`	118210976	2025-05-01 00:00:00	`From committee: Do pass and re-refer to Com. on  APPR. (Ayes  9. Noes  0.) (April  30). Re-referred to Com. on  APPR.`	`LEG_ESI`	2025-11-18 15:27:12	6	`6`	`Applied`	`Assembly`	`Committee`	`CX25`	`In Committee Process`
+`202520260AB507`	118210977	2025-05-14 00:00:00	`From committee:  Do pass. (Ayes 10. Noes  0.) (May  14).`	`LEG_ESI`	2025-11-18 15:27:12	7	`8`	`Applied`	`Assembly`	`Floor`	`Second Reading`	`In Floor Process`
+`202520260AB507`	118210978	2025-05-15 00:00:00	`Read second time. Ordered to third reading.`	`LEG_ESI`	2025-11-18 15:27:12	8	`23`	`Applied`	`Assembly`	`Floor`	`Third Reading`	`In Floor Process`
+`202520260AB507`	118210979	2025-05-23 00:00:00	`Read third time. Passed. Ordered to the Senate. (Ayes 64. Noes  1. Page 1651.)`	`LEG_ESI`	2025-11-18 15:27:12	9	`41`	`Applied`	`Assembly`	`E&E`	`Engrossing`	`Passed`
+`202520260AB507`	118210980	2025-05-23 00:00:00	`In Senate.  Read first time.  To Com. on RLS. for assignment.`	`LEG_ESI`	2025-11-18 15:27:12	10	`112`	`Applied`	`Senate`	`Rules`	NULL	`Pending Referral`
+`202520260AB507`	118210981	2025-06-04 00:00:00	`Referred to Coms. on  L. GOV. and  HOUSING.`	`LEG_ESI`	2025-11-18 15:27:12	11	`504`	`Applied`	`Senate`	`Committee`	`CS82`	`In Committee Process`
+`202520260AB507`	118210982	2025-07-02 00:00:00	`From committee: Amend, and do pass as amended and re-refer to Com. on  HOUSING. (Ayes  5. Noes  2.) (July  2).`	`LEG_ESI`	2025-11-18 15:27:12	12	`11`	`Applied`	`Senate`	`Floor`	`Second Reading`	`In Floor Process`
+`202520260AB507`	118210983	2025-07-03 00:00:00	`Read second time and amended.  Re-referred to Com. on  HOUSING.`	`LEG_ESI`	2025-11-18 15:27:12	13	`320`	`Applied`	`Senate`	`Committee`	`CS75`	`In Committee Process`
+`202520260AB507`	118210984	2025-07-16 00:00:00	`From committee: Do pass and re-refer to Com. on  APPR. (Ayes  8. Noes  2.) (July  15). Re-referred to Com. on  APPR.`	`LEG_ESI`	2025-11-18 15:27:12	14	`6`	`Applied`	`Senate`	`Committee`	`CS61`	`In Committee Process`
+`202520260AB507`	118210985	2025-08-18 00:00:00	`In committee:  Referred to   suspense file.`	`LEG_ESI`	2025-11-18 15:27:12	15	`300`	`Applied`	`Senate`	`Committee`	`CS61`	`In Committee Process`
+`202520260AB507`	118210986	2025-08-29 00:00:00	`From committee: Amend, and do pass as amended. (Ayes  6. Noes  1.) (August  29).`	`LEG_ESI`	2025-11-18 15:27:12	16	`13`	`Applied`	`Senate`	`Floor`	`Second Reading`	`In Floor Process`
+`202520260AB507`	118210987	2025-08-29 00:00:00	`Read second time and amended.  Ordered returned to second reading.`	`LEG_ESI`	2025-11-18 15:27:12	16	`22`	`Applied`	`Senate`	`Floor`	`Second Reading`	`In Floor Process`
+`202520260AB507`	118210988	2025-09-02 00:00:00	`Read second time. Ordered to third reading.`	`LEG_ESI`	2025-11-18 15:27:12	17	`23`	`Applied`	`Senate`	`Floor`	`Third Reading`	`In Floor Process`
+`202520260AB507`	118210969	2025-02-10 00:00:00	`Read first time.  To print.`	`LEG_ESI`	2025-11-18 15:27:12	1	`1`	`Applied`	`Assembly`	`Desk`	NULL	`Pending Referral`
+`202520260AB2221`	119137808	2026-02-19 00:00:00	`Read first time.  To print.`	`LEG_ESI`	2026-11-17 11:59:49	1	`1`	`Applied`	`Assembly`	`Desk`	NULL	`Pending Referral`
+`202520260AB2221`	119137826	2026-08-13 00:00:00	`Read second time. Ordered to third reading.`	`LEG_ESI`	2026-11-17 11:59:49	17	`23`	`Applied`	`Senate`	`Floor`	`Third Reading`	`In Floor Process`
+`202520260AB2221`	119137827	2026-08-18 00:00:00	`Ordered to special consent calendar.`	`LEG_ESI`	2026-11-17 11:59:49	18	`97`	`Applied`	`Senate`	`Floor`	`Special Consent`	`In Floor Process`
+`202520260AB2221`	119137828	2026-08-20 00:00:00	`Read third time. Passed. Ordered to the Assembly. (Ayes 39. Noes  0. Page 5591.).`	`LEG_ESI`	2026-11-17 11:59:49	19	`124`	`Rescinded`	`Senate`	`Desk`	NULL	`Passed`
+`202520260AB2221`	119137829	2026-08-20 00:00:00	`In Assembly. Ordered to Engrossing and Enrolling.`	`LEG_ESI`	2026-11-17 11:59:49	20	`63`	`Applied`	`Assembly`	`E&E`	`Enrollment`	`Passed`
+`202520260AB2221`	119137830	2026-08-24 00:00:00	`Withdrawn from Engrossing and Enrolling.`	`LEG_ESI`	2026-11-17 11:59:49	21	`348`	`Applied`	`Assembly`	`Desk`	NULL	`Passed`
+`202520260AB2221`	119137831	2026-08-24 00:00:00	`Ordered to the Senate.`	`LEG_ESI`	2026-11-17 11:59:49	21	`399`	`Applied`	`Assembly`	`Desk`	NULL	`Passed`
+`202520260AB2221`	119137832	2026-08-24 00:00:00	`In Senate.  Held at Desk.`	`LEG_ESI`	2026-11-17 11:59:49	22	`333`	`Applied`	`Senate`	`Desk`	NULL	`In Desk Process`
+`202520260AB2221`	119137833	2026-08-27 00:00:00	`Action rescinded whereby the bill was read third time, passed, and to Assembly.`	`LEG_ESI`	2026-11-17 11:59:49	23	`289`	`Applied`	`Senate`	`Floor`	`Third Reading`	`In Floor Process`
+`202520260AB2221`	119137834	2026-08-27 00:00:00	`Ordered to third reading.`	`LEG_ESI`	2026-11-17 11:59:49	23	`100`	`Applied`	`Senate`	`Floor`	`Third Reading`	`In Floor Process`
+`202520260AB2221`	119137825	2026-08-13 00:00:00	`From committee:  Do pass. (Ayes  7. Noes  0.) (August  13).`	`LEG_ESI`	2026-11-17 11:59:49	17	`8`	`Applied`	`Senate`	`Floor`	`Second Reading`	`In Floor Process`
+`202520260AB2221`	119137835	2026-08-27 00:00:00	`Read third time and amended. Ordered to second reading.`	`LEG_ESI`	2026-11-17 11:59:49	23	`126`	`Applied`	`Senate`	`Floor`	`Second Reading`	`In Floor Process`
+`202520260AB2221`	119137836	2026-08-28 00:00:00	`Read second time. Ordered to third reading.`	`LEG_ESI`	2026-11-17 11:59:49	24	`23`	`Applied`	`Senate`	`Floor`	`Third Reading`	`In Floor Process`
+`202520260AB2221`	119137837	2026-08-30 00:00:00	`Read third time. Passed. Ordered to the Assembly. (Ayes 40. Noes  0. Page 6132.).`	`LEG_ESI`	2026-11-17 11:59:49	25	`124`	`Applied`	`Senate`	`Desk`	NULL	`Passed`
+`202520260AB2221`	119137838	2026-08-30 00:00:00	`In Assembly.  Concurrence in Senate amendments pending.`	`LEG_ESI`	2026-11-17 11:59:49	26	`64`	`Applied`	`Assembly`	`Desk`	NULL	`In Floor Process`
+`202520260AB2221`	119137839	2026-08-30 00:00:00	`Senate amendments concurred in. To Engrossing and Enrolling. (Ayes 78. Noes  0. Page 6918.).`	`LEG_ESI`	2026-11-17 11:59:49	26	`65`	`Applied`	`Assembly`	`E&E`	`Enrollment`	`Passed`
+`202520260AB2221`	119137840	2026-09-10 00:00:00	`Enrolled and presented to the Governor at  3 p.m.`	`LEG_ESI`	2026-11-17 11:59:49	27	`77`	`Applied`	`Governor`	NULL	NULL	`Enrolled`
+`202520260AB2221`	119137841	2026-09-27 00:00:00	`Approved by the Governor.`	`LEG_ESI`	2026-11-17 11:59:49	28	`80`	`Applied`	`Governor`	NULL	NULL	`Signed by Governor`
+`202520260AB2221`	119137842	2026-09-27 00:00:00	`Chaptered by Secretary of State - Chapter 590, Statutes of 2026.`	`LEG_ESI`	2026-11-17 11:59:49	29	`79`	`Applied`	`Secretary of State`	NULL	NULL	`Chaptered`
+`202520260AB507`	118210990	2025-09-08 00:00:00	`Read second time. Ordered to third reading.`	`LEG_ESI`	2025-11-18 15:27:12	19	`23`	`Applied`	`Senate`	`Floor`	`Third Reading`	`In Floor Process`
+`202520260AB507`	118210991	2025-09-10 00:00:00	`Read third time. Passed. Ordered to the Assembly. (Ayes 30. Noes  9. Page 2816.).`	`LEG_ESI`	2025-11-18 15:27:12	20	`124`	`Applied`	`Senate`	`Desk`	NULL	`Passed`
+`202520260AB507`	118210992	2025-09-10 00:00:00	`In Assembly.  Concurrence in Senate amendments pending.`	`LEG_ESI`	2025-11-18 15:27:12	21	`64`	`Applied`	`Assembly`	`Desk`	NULL	`In Floor Process`
+`202520260AB507`	118210993	2025-09-11 00:00:00	`Senate amendments concurred in. To Engrossing and Enrolling. (Ayes 70. Noes  4. Page 3293.).`	`LEG_ESI`	2025-11-18 15:27:12	22	`65`	`Applied`	`Assembly`	`E&E`	`Enrollment`	`Passed`
+`202520260AB507`	118210994	2025-09-23 00:00:00	`Enrolled and presented to the Governor at  4 p.m.`	`LEG_ESI`	2025-11-18 15:27:12	23	`77`	`Applied`	`Governor`	NULL	NULL	`Enrolled`
+`202520260AB507`	118210995	2025-10-10 00:00:00	`Approved by the Governor.`	`LEG_ESI`	2025-11-18 15:27:12	24	`80`	`Applied`	`Governor`	NULL	NULL	`Signed by Governor`
+`202520260AB507`	118210996	2025-10-10 00:00:00	`Chaptered by Secretary of State - Chapter 493, Statutes of 2025.`	`LEG_ESI`	2025-11-18 15:27:12	25	`79`	`Applied`	`Secretary of State`	NULL	NULL	`Chaptered`
+`202520260AB507`	118210989	2025-09-05 00:00:00	`Read third time and amended. Ordered to second reading.`	`LEG_ESI`	2025-11-18 15:27:12	18	`126`	`Applied`	`Senate`	`Floor`	`Second Reading`	`In Floor Process`
+`202520260AB2221`	119137817	2026-05-14 00:00:00	`Joint Rule 62(a), file notice suspended. (Page 5030.)`	`LEG_ESI`	2026-11-17 11:59:49	10	`508`	`Applied`	`Assembly`	`Committee`	`CX25`	`In Committee Process`
+`202520260AB2221`	119137818	2026-05-14 00:00:00	`From committee:  Do pass. (Ayes 15. Noes  0.) (May  14).`	`LEG_ESI`	2026-11-17 11:59:49	10	`8`	`Applied`	`Assembly`	`Floor`	`Second Reading`	`In Floor Process`
+`202520260AB2221`	119137819	2026-05-18 00:00:00	`Read second time. Ordered to third reading.`	`LEG_ESI`	2026-11-17 11:59:49	11	`23`	`Applied`	`Assembly`	`Floor`	`Third Reading`	`In Floor Process`
+`202520260AB2221`	119137820	2026-05-22 00:00:00	`Read third time. Passed. Ordered to the Senate. (Ayes 73. Noes  0. Page 5265.)`	`LEG_ESI`	2026-11-17 11:59:49	12	`41`	`Applied`	`Assembly`	`E&E`	`Engrossing`	`Passed`
+`202520260AB2221`	119137821	2026-05-22 00:00:00	`In Senate.  Read first time.  To Com. on RLS. for assignment.`	`LEG_ESI`	2026-11-17 11:59:49	13	`112`	`Applied`	`Senate`	`Rules`	NULL	`Pending Referral`
+`202520260AB2221`	119137822	2026-06-03 00:00:00	`Referred to Com. on  JUD.`	`LEG_ESI`	2026-11-17 11:59:49	14	`2`	`Applied`	`Senate`	`Committee`	`CS53`	`In Committee Process`
+`202520260AB2221`	119137823	2026-06-24 00:00:00	`From committee: Do pass and re-refer to Com. on  APPR. with recommendation: To Consent Calendar. (Ayes 13. Noes  0.) (June  23). Re-referred to Com. on  APPR.`	`LEG_ESI`	2026-11-17 11:59:49	15	`7`	`Applied`	`Senate`	`Committee`	`CS61`	`In Committee Process`
+`202520260AB2221`	119137824	2026-08-03 00:00:00	`In committee:  Referred to  APPR. suspense file.`	`LEG_ESI`	2026-11-17 11:59:49	16	`300`	`Applied`	`Senate`	`Committee`	`CS61`	`In Committee Process`
+`202520260AB2221`	119137809	2026-02-20 00:00:00	`From printer.  May be heard in committee  March  22.`	`LEG_ESI`	2026-11-17 11:59:49	2	`3`	`Applied`	`Assembly`	`Desk`	NULL	`Pending Referral`
+`202520260AB2221`	119137810	2026-03-16 00:00:00	`Referred to Com. on  P. & C.P.`	`LEG_ESI`	2026-11-17 11:59:49	3	`2`	`Applied`	`Assembly`	`Committee`	`CX32`	`In Committee Process`
+`202520260AB2221`	119137811	2026-04-13 00:00:00	`From committee chair, with author's amendments:  Amend, and re-refer to Com. on  P. & C.P. Read second time and amended.`	`LEG_ESI`	2026-11-17 11:59:49	4	`5`	`Applied`	`Assembly`	`E&E`	`Engrossing`	`In Desk Process`
+`202520260AB2221`	119137812	2026-04-14 00:00:00	`Re-referred to Com. on  P. & C.P.`	`LEG_ESI`	2026-11-17 11:59:49	5	`30`	`Applied`	`Assembly`	`Committee`	`CX32`	`In Committee Process`
+`202520260AB2221`	119137813	2026-04-22 00:00:00	`From committee: Amend, and do pass as amended and re-refer to Com. on  APPR. (Ayes 15. Noes  0.) (April  21).`	`LEG_ESI`	2026-11-17 11:59:49	6	`11`	`Applied`	`Assembly`	`Floor`	`Second Reading`	`In Floor Process`
+`202520260AB2221`	119137814	2026-04-23 00:00:00	`Read second time and amended.`	`LEG_ESI`	2026-11-17 11:59:49	7	`21`	`Applied`	`Assembly`	`E&E`	`Engrossing`	`In Floor Process`
+`202520260AB2221`	119137815	2026-04-27 00:00:00	`Re-referred to Com. on  APPR.`	`LEG_ESI`	2026-11-17 11:59:49	8	`30`	`Applied`	`Assembly`	`Committee`	`CX25`	`In Committee Process`
+`202520260AB2221`	119137816	2026-05-13 00:00:00	`In committee: Set,  first hearing. Referred to  APPR. suspense file.`	`LEG_ESI`	2026-11-17 11:59:49	9	`304`	`Applied`	`Assembly`	`Committee`	`CX25`	`In Committee Process`
+`202520260SB734`	118200945	2025-07-03 00:00:00	`Read second time. Ordered to third reading.`	`LEG_ESI`	2025-11-07 14:09:46	18	`32`	`Applied`	`Assembly`	`Floor`	`Third Reading`	`In Floor Process`
+`202520260SB734`	118200946	2025-08-26 00:00:00	`Read third time and amended.`	`LEG_ESI`	2025-11-07 14:09:46	19	`855`	`Applied`	`Assembly`	`Desk`	NULL	`In Floor Process`
+`202520260SB734`	118200947	2025-08-26 00:00:00	`Ordered to third reading.`	`LEG_ESI`	2025-11-07 14:09:46	19	`851`	`Applied`	`Assembly`	`Floor`	`Third Reading`	`In Floor Process`
+`202520260SB734`	118200948	2025-09-04 00:00:00	`Read third time and amended.`	`LEG_ESI`	2025-11-07 14:09:46	20	`855`	`Applied`	`Assembly`	`Desk`	NULL	`In Floor Process`
+`202520260SB734`	118200950	2025-09-08 00:00:00	`Read third time. Passed. (Ayes 76. Noes  0. Page 2977.) Ordered to the Senate.`	`LEG_ESI`	2025-11-07 14:09:46	21	`61`	`Applied`	`Assembly`	`Desk`	NULL	`Passed`
+`202520260SB734`	118200951	2025-09-08 00:00:00	`In Senate. Concurrence in Assembly amendments pending.`	`LEG_ESI`	2025-11-07 14:09:46	22	`76`	`Applied`	`Senate`	`Floor`	`Unfinished Business`	`In Floor Process`
+`202520260SB734`	118200952	2025-09-09 00:00:00	`Assembly amendments concurred in. (Ayes 40. Noes  0. Page 2733.) Ordered to engrossing and enrolling.`	`LEG_ESI`	2025-11-07 14:09:46	23	`77`	`Applied`	`Senate`	`E&E`	`Enrollment`	`Passed`
+`202520260SB734`	118200953	2025-09-17 00:00:00	`Enrolled and presented to the Governor at  2 p.m.`	`LEG_ESI`	2025-11-07 14:09:46	24	`86`	`Applied`	`Governor`	NULL	NULL	`Enrolled`
+`202520260SB734`	118200949	2025-09-04 00:00:00	`Ordered to third reading.`	`LEG_ESI`	2025-11-07 14:09:46	20	`851`	`Applied`	`Assembly`	`Floor`	`Third Reading`	`In Floor Process`
+`202520260HR1`	117430517	2024-12-02 00:00:00	`Introduced.`	`LEG_ESI`	2025-03-21 10:04:10	1	`197`	`Applied`	`Assembly`	`Desk`	NULL	`Pending Referral`
+`202520260HR1`	117430518	2024-12-02 00:00:00	`Read. Adopted. (Ayes 58. Noes 19. Page 62.).`	`LEG_ESI`	2025-03-21 10:04:10	1	`225`	`Applied`	`Assembly`	`Desk`	NULL	`Passed`
+`202520260SR8`	117322567	2024-12-02 00:00:00	`Introduced. Referred to Com. on  RLS.`	`LEG_ESI`	2024-12-02 16:35:25	1	`2`	`Applied`	`Senate`	`Committee`	`CS58`	`In Committee Process`
+`202520260GRP1`	117826223	2025-07-05 00:00:00	`Plan takes effect.`	`LEG_ESI`	2025-07-25 00:00:00	1	`554`	`Applied`	NULL	NULL	NULL	NULL
+`202520260GRP1`	117826222	2025-07-04 00:00:00	`Statutory period expires pursuant to Government Code Section 12080.5`	`LEG_ESI`	2025-07-25 00:00:00	1	`553`	`Applied`	NULL	NULL	NULL	NULL
+`202520261SB1`	117398378	2025-02-07 00:00:00	`Approved by the Governor.`	`LEG_ESI`	2025-02-18 12:57:55	16	`90`	`Applied`	`Governor`	NULL	NULL	`Signed by Governor`
+`202520261SB1`	117398379	2025-02-07 00:00:00	`Chaptered by Secretary of State.  Chapter 3, Statutes of 2025.`	`LEG_ESI`	2025-02-18 12:57:55	17	`94`	`Applied`	`Secretary of State`	NULL	NULL	`Chaptered`
+`202520260GRP1`	117531797	2025-05-05 00:00:00	`Received by the Senate. Sixty-day statutory period ends July 4, 2025. (Government Code Section 12080.5.)`	`LEG_ESI`	2025-05-05 00:00:00	2	`555`	`Applied`	`Senate`	`Desk`	NULL	`Pending Referral`
+`202520260GRP1`	117531798	2025-05-05 00:00:00	`Senate – To Com. on RLS`	`LEG_ESI`	2025-07-25 00:00:00	3	`2`	`Applied`	`Assembly`	`Committee`	`CX20`	`In Committee Process`
+`202520260GRP1`	117531796	2025-05-05 00:00:00	`Received by the Assembly. (Sixty day mandatory period ends July 4, 2025, pursuant to Government Code Section 12080.5).`	`LEG_ESI`	2025-05-05 00:00:00	1	`104`	`Applied`	`Assembly`	`Desk`	NULL	`Pending Referral`
+`202520261SB1`	117398360	2024-12-02 00:00:00	`Introduced. Read first time. Referred to Com. on  RLS.`	`LEG_ESI`	2025-02-18 12:57:55	1	`133`	`Applied`	`Senate`	`Committee`	`CS58`	`In Committee Process`
+`202520261SB1`	117398361	2024-12-03 00:00:00	`From printer.`	`LEG_ESI`	2025-02-18 12:57:55	2	`999`	`Applied`	`Senate`	`Committee`	`CS58`	`In Committee Process`
+`202520261SB1`	117398362	2025-01-09 00:00:00	`Referred to Com. on  B. & F.R.`	`LEG_ESI`	2025-02-18 12:57:55	3	`5`	`Applied`	`Senate`	`Committee`	`CS62`	`In Committee Process`
+`202520261SB1`	117398363	2025-01-10 00:00:00	`From committee with author's amendments. Read second time and amended. Re-referred to Com. on  B. & F.R.`	`LEG_ESI`	2025-02-18 12:57:55	4	`39`	`Applied`	`Senate`	`Committee`	`CS62`	`In Committee Process`
+`202520261SB1`	117398364	2025-01-14 00:00:00	`Set for hearing January  14.`	`LEG_ESI`	2025-02-18 12:57:55	5	`124`	`Applied`	`Senate`	`Committee`	`CS62`	`In Committee Process`
+`202520261SB1`	117398365	2025-01-14 00:00:00	`January  14 hearing postponed by committee.`	`LEG_ESI`	2025-02-18 12:57:55	6	`117`	`Applied`	`Senate`	`Committee`	`CS62`	`In Committee Process`
+`202520261SB1`	117398366	2025-01-16 00:00:00	`Set for hearing January  22.`	`LEG_ESI`	2025-02-18 12:57:55	7	`124`	`Applied`	`Senate`	`Committee`	`CS62`	`In Committee Process`
+`202520261SB1`	117398367	2025-01-22 00:00:00	`From committee: Do pass. (Ayes  8. Noes  2. Page 30.) (January  22).`	`LEG_ESI`	2025-02-18 12:57:55	8	`7`	`Applied`	`Senate`	`Floor`	`Second Reading`	`In Floor Process`
+`202520261SB1`	117398368	2025-01-22 00:00:00	`Read second time. Ordered to third reading.`	`LEG_ESI`	2025-02-18 12:57:55	8	`32`	`Applied`	`Senate`	`Floor`	`Third Reading`	`In Floor Process`
+`202520261SB1`	117398369	2025-01-23 00:00:00	`Read third time. Passed. (Ayes 27. Noes  9. Page 36.) Ordered to the Assembly.`	`LEG_ESI`	2025-02-18 12:57:55	9	`45`	`Applied`	`Senate`	`Desk`	NULL	`Passed`
+`202520261SB1`	117398370	2025-01-23 00:00:00	`In Assembly.  Read first time.  Held at Desk.`	`LEG_ESI`	2025-02-18 12:57:55	10	`56`	`Applied`	`Assembly`	`Desk`	NULL	`Pending Referral`
+`202520261SB1`	117398371	2025-01-27 00:00:00	`Ordered to second reading.`	`LEG_ESI`	2025-02-18 12:57:55	11	`850`	`Applied`	`Assembly`	`Floor`	`Second Reading`	`In Floor Process`
+`202520261SB1`	117398372	2025-01-27 00:00:00	`(Ayes 59. Noes 15. Page 62.)`	`LEG_ESI`	2025-02-18 12:57:55	11	`342`	`Applied`	`Assembly`	`Floor`	`Second Reading`	`In Floor Process`
+`202520261SB1`	117398373	2025-01-28 00:00:00	`Read second time. Ordered to third reading.`	`LEG_ESI`	2025-02-18 12:57:55	12	`32`	`Applied`	`Assembly`	`Floor`	`Third Reading`	`In Floor Process`
+`202520261SB1`	117398374	2025-02-03 00:00:00	`Amendments by Assembly Member DeMaio tabled on motion by Assembly Member Aguiar-Curry. (Ayes 56. Noes 17. Page 77.)`	`LEG_ESI`	2025-02-18 12:57:55	13	`983`	`Applied`	`Assembly`	`Floor`	`Third Reading`	`In Floor Process`
+`202520261SB1`	117398375	2025-02-03 00:00:00	`Read third time. Passed. (Ayes 58. Noes 17. Page 78.) Ordered to the Senate.`	`LEG_ESI`	2025-02-18 12:57:55	13	`61`	`Applied`	`Assembly`	`Desk`	NULL	`Passed`
+`202520261SB1`	117398376	2025-02-03 00:00:00	`In Senate. Ordered to engrossing and enrolling.`	`LEG_ESI`	2025-02-18 12:57:55	14	`75`	`Applied`	`Senate`	`E&E`	`Enrollment`	`Passed`
+`202520261SB1`	117398377	2025-02-04 00:00:00	`Enrolled and presented to the Governor at 10 a.m.`	`LEG_ESI`	2025-02-18 12:57:55	15	`86`	`Applied`	`Governor`	NULL	NULL	`Enrolled`
+`202520260SB298`	118279076	2025-02-10 00:00:00	`Introduced.  Read first time.  To Com. on RLS. for assignment.  To print.`	`LEG_ESI`	2026-03-02 14:55:28	1	`126`	`Applied`	`Senate`	`Rules`	NULL	`Pending Referral`
+`202520260SB298`	118279077	2025-02-11 00:00:00	`From printer. May be acted upon on or after March  13.`	`LEG_ESI`	2026-03-02 14:55:28	2	`4`	`Applied`	`Senate`	`Rules`	NULL	`Pending Referral`
+`202520260SB298`	118279078	2025-02-19 00:00:00	`Referred to Coms. on  E., U & C. and  E.Q.`	`LEG_ESI`	2026-03-02 14:55:28	3	`144`	`Applied`	`Senate`	`Committee`	`CS71`	`In Committee Process`
+`202520260SB298`	118279079	2025-03-24 00:00:00	`Set for hearing April  7.`	`LEG_ESI`	2026-03-02 14:55:28	4	`124`	`Applied`	`Senate`	`Committee`	`CS71`	`In Committee Process`
+`202520260SB298`	118279081	2025-04-10 00:00:00	`Read second time and amended. Re-referred to Com. on  E.Q.`	`LEG_ESI`	2026-03-02 14:55:28	6	`37`	`Applied`	`Senate`	`Committee`	`CS64`	`In Committee Process`
+`202520260SB298`	118279082	2025-04-17 00:00:00	`Set for hearing April  30.`	`LEG_ESI`	2026-03-02 14:55:28	7	`124`	`Applied`	`Senate`	`Committee`	`CS64`	`In Committee Process`
+`202520260SB298`	118279083	2025-05-01 00:00:00	`From committee: Do pass and re-refer to Com. on  APPR. (Ayes  8. Noes  0. Page 963.) (April  30). Re-referred to Com. on  APPR.`	`LEG_ESI`	2026-03-02 14:55:28	8	`21`	`Applied`	`Senate`	`Committee`	`CS61`	`In Committee Process`
+`202520260SB298`	118279084	2025-05-02 00:00:00	`Set for hearing May  12.`	`LEG_ESI`	2026-03-02 14:55:28	9	`124`	`Applied`	`Senate`	`Committee`	`CS61`	`In Committee Process`
+`202520260SB298`	118279085	2025-05-12 00:00:00	`May  12 hearing: Placed on  APPR. suspense file.`	`LEG_ESI`	2026-03-02 14:55:28	10	`343`	`Applied`	`Senate`	`Committee`	`CS61`	`In Committee Process`
+`202520260SB298`	118279086	2025-05-16 00:00:00	`Set for hearing May  23.`	`LEG_ESI`	2026-03-02 14:55:28	11	`124`	`Applied`	`Senate`	`Committee`	`CS61`	`In Committee Process`
+`202520260SB298`	118279087	2025-05-23 00:00:00	`From committee: Do pass. (Ayes  6. Noes  0. Page 1195.) (May  23).`	`LEG_ESI`	2026-03-02 14:55:28	12	`7`	`Applied`	`Senate`	`Floor`	`Second Reading`	`In Floor Process`
+`202520260SB298`	118279088	2025-05-23 00:00:00	`Read second time. Ordered to third reading.`	`LEG_ESI`	2026-03-02 14:55:28	12	`32`	`Applied`	`Senate`	`Floor`	`Third Reading`	`In Floor Process`
+`202520260SB298`	118279089	2025-06-02 00:00:00	`Read third time. Passed. (Ayes 34. Noes  0. Page 1392.) Ordered to the Assembly.`	`LEG_ESI`	2026-03-02 14:55:28	13	`45`	`Applied`	`Senate`	`Desk`	NULL	`Passed`
+`202520260SB298`	118279090	2025-06-03 00:00:00	`In Assembly.  Read first time.  Held at Desk.`	`LEG_ESI`	2026-03-02 14:55:28	14	`56`	`Applied`	`Assembly`	`Desk`	NULL	`Pending Referral`
+`202520260SB298`	118279080	2025-04-09 00:00:00	`From committee: Do pass as amended and re-refer to Com. on  E.Q. (Ayes 14. Noes  0. Page 681.) (April  7).`	`LEG_ESI`	2026-03-02 14:55:28	5	`22`	`Applied`	`Senate`	`Floor`	`Second Reading`	`In Floor Process`
+`202520260SB298`	118279091	2025-06-16 00:00:00	`Referred to Coms. on  TRANS. and  NAT. RES.`	`LEG_ESI`	2026-03-02 14:55:28	15	`144`	`Applied`	`Assembly`	`Committee`	`CX22`	`In Committee Process`
+`202520260SB298`	118279092	2025-06-27 00:00:00	`From committee with author's amendments. Read second time and amended. Re-referred to Com. on  TRANS.`	`LEG_ESI`	2026-03-02 14:55:28	16	`39`	`Applied`	`Assembly`	`Committee`	`CX22`	`In Committee Process`
+`202520260SB298`	118279093	2025-07-08 00:00:00	`From committee: Do pass and re-refer to Com. on  NAT. RES. with recommendation: To consent calendar. (Ayes 16. Noes  0.) (July  7). Re-referred to Com. on  NAT. RES.`	`LEG_ESI`	2026-03-02 14:55:28	17	`27`	`Applied`	`Assembly`	`Committee`	`CX16`	`In Committee Process`
+`202520260SB298`	118279094	2025-07-15 00:00:00	`From committee: Do pass and re-refer to Com. on  APPR. (Ayes 12. Noes  0.) (July  14). Re-referred to Com. on  APPR.`	`LEG_ESI`	2026-03-02 14:55:28	18	`21`	`Applied`	`Assembly`	`Committee`	`CX25`	`In Committee Process`
+`202520260SB298`	118279095	2025-08-20 00:00:00	`August  20 set for first hearing. Placed on  APPR. suspense file.`	`LEG_ESI`	2026-03-02 14:55:28	19	`969`	`Applied`	`Assembly`	`Committee`	`CX25`	`In Committee Process`
+`202520260SB298`	118279096	2025-08-29 00:00:00	`From committee: Do pass. (Ayes 15. Noes  0.) (August  29).`	`LEG_ESI`	2026-03-02 14:55:28	20	`7`	`Applied`	`Assembly`	`Floor`	`Second Reading`	`In Floor Process`
+`202520260SB298`	118279097	2025-09-02 00:00:00	`Read second time. Ordered to third reading.`	`LEG_ESI`	2026-03-02 14:55:28	21	`32`	`Applied`	`Assembly`	`Floor`	`Third Reading`	`In Floor Process`
+`202520260SB298`	118279098	2025-09-02 00:00:00	`Read third time and amended.`	`LEG_ESI`	2026-03-02 14:55:28	21	`855`	`Applied`	`Assembly`	`Desk`	NULL	`In Floor Process`
+`202520260SB298`	118279099	2025-09-02 00:00:00	`Ordered to third reading.`	`LEG_ESI`	2026-03-02 14:55:28	21	`851`	`Applied`	`Assembly`	`Floor`	`Third Reading`	`In Floor Process`
+`202520260SB298`	118279100	2025-09-09 00:00:00	`Read third time. Passed. (Ayes 80. Noes  0. Page 3073.) Ordered to the Senate.`	`LEG_ESI`	2026-03-02 14:55:28	22	`61`	`Applied`	`Assembly`	`Desk`	NULL	`Passed`
+`202520260SB298`	118279101	2025-09-09 00:00:00	`In Senate. Concurrence in Assembly amendments pending.`	`LEG_ESI`	2026-03-02 14:55:28	23	`76`	`Applied`	`Senate`	`Floor`	`Unfinished Business`	`In Floor Process`
+`202520260SB298`	118279102	2025-09-11 00:00:00	`Assembly amendments concurred in. (Ayes 38. Noes  0. Page 2873.) Ordered to engrossing and enrolling.`	`LEG_ESI`	2026-03-02 14:55:28	24	`77`	`Applied`	`Senate`	`E&E`	`Enrollment`	`Passed`
+`202520260SB298`	118279103	2025-09-22 00:00:00	`Enrolled and presented to the Governor at 11 a.m.`	`LEG_ESI`	2026-03-02 14:55:28	25	`86`	`Applied`	`Governor`	NULL	NULL	`Enrolled`
+`202520260SB298`	118279104	2025-10-13 00:00:00	`Vetoed by the Governor.`	`LEG_ESI`	2026-03-02 14:55:28	26	`96`	`Applied`	`Senate`	`Desk`	NULL	`Vetoed`
+`202520260SB298`	118279105	2025-10-13 00:00:00	`In Senate. Consideration of Governor's veto pending.`	`LEG_ESI`	2026-03-02 14:55:28	27	`376`	`Applied`	`Senate`	`Floor`	`Unfinished Business`	`In Floor Process`
+`202520260SB298`	118279106	2026-03-02 00:00:00	`Stricken from file.`	`LEG_ESI`	2026-03-02 14:55:28	28	`130`	`Applied`	`Senate`	`Desk`	NULL	`In Desk Process`
+`202520260SB298`	118279107	2026-03-02 00:00:00	`Veto sustained.`	`LEG_ESI`	2026-03-02 14:55:28	28	`97`	`Applied`	`Senate`	`Desk`	NULL	`Vetoed`
+`202520260SB734`	118200954	2025-10-13 00:00:00	`Approved by the Governor.`	`LEG_ESI`	2025-11-07 14:09:46	25	`90`	`Applied`	`Governor`	NULL	NULL	`Signed by Governor`
+`202520260SB734`	118200955	2025-10-13 00:00:00	`Chaptered by Secretary of State.  Chapter 784, Statutes of 2025.`	`LEG_ESI`	2025-11-07 14:09:46	26	`94`	`Applied`	`Secretary of State`	NULL	NULL	`Chaptered`
+`202520260AJR15`	118193471	2025-06-11 00:00:00	`Introduced.  To print.`	`LEG_ESI`	2025-10-29 16:38:34	1	`104`	`Applied`	`Assembly`	`Desk`	NULL	`Pending Referral`
+`202520260AJR15`	118193472	2025-06-12 00:00:00	`From printer.`	`LEG_ESI`	2025-10-29 16:38:34	2	`4`	`Applied`	`Assembly`	`Desk`	NULL	`Pending Referral`
+`202520260AJR15`	118193473	2025-06-16 00:00:00	`Referred to Com. on  M. & V.A.`	`LEG_ESI`	2025-10-29 16:38:34	3	`2`	`Applied`	`Assembly`	`Committee`	`CX38`	`In Committee Process`
+`202520260AJR15`	118193474	2025-07-02 00:00:00	`From committee: Be adopted. To Consent Calendar. (Ayes  8. Noes  0.) (July  1).`	`LEG_ESI`	2025-10-29 16:38:34	4	`189`	`Applied`	`Assembly`	`Floor`	`Consent`	`In Floor Process`
+`202520260AJR15`	118193475	2025-07-07 00:00:00	`Adopted and to Senate. (Ayes 75. Noes  0. Page 2452.)`	`LEG_ESI`	2025-10-29 16:38:34	5	`213`	`Applied`	`Assembly`	`Desk`	NULL	`Passed`
+`202520260AJR15`	118193476	2025-07-08 00:00:00	`In Senate. To Com. on  RLS.`	`LEG_ESI`	2025-10-29 16:38:34	6	`113`	`Applied`	`Senate`	`Committee`	`CS58`	`In Committee Process`
+`202520260AJR15`	118193477	2025-07-16 00:00:00	`Referred to Com. on  M. & V.A.`	`LEG_ESI`	2025-10-29 16:38:34	7	`2`	`Applied`	`Senate`	`Committee`	`CS66`	`In Committee Process`
+`202520260AJR15`	118193478	2025-08-26 00:00:00	`From committee: Be adopted. To Consent Calendar. (Ayes  4. Noes  0.) (August  25).`	`LEG_ESI`	2025-10-29 16:38:34	8	`189`	`Applied`	`Senate`	`Floor`	`Consent`	`In Floor Process`
+`202520260AJR15`	118193479	2025-08-27 00:00:00	`Read second time. Ordered to Consent Calendar.`	`LEG_ESI`	2025-10-29 16:38:34	9	`24`	`Applied`	`Senate`	`Floor`	`Consent`	`In Floor Process`
+`202520260AJR15`	118193480	2025-08-29 00:00:00	`Adopted and to Assembly. (Ayes 37. Noes  0. Page 2287.)`	`LEG_ESI`	2025-10-29 16:38:34	10	`134`	`Applied`	`Senate`	`Desk`	NULL	`Passed`
+`202520260AJR15`	118193481	2025-08-29 00:00:00	`In Assembly. Ordered to Engrossing and Enrolling.`	`LEG_ESI`	2025-10-29 16:38:34	11	`63`	`Applied`	`Assembly`	`E&E`	`Enrollment`	`Passed`
+`202520260AJR15`	118193482	2025-09-05 00:00:00	`Enrolled and filed with the Secretary of State at  3 p.m.`	`LEG_ESI`	2025-10-29 16:38:34	12	`218`	`Applied`	`Secretary of State`	NULL	NULL	`Enrolled`
+`202520260AJR15`	118193483	2025-09-05 00:00:00	`Chaptered by Secretary of State - Res. Chapter  169, Statutes of  2025.`	`LEG_ESI`	2025-10-29 16:38:34	13	`219`	`Applied`	`Secretary of State`	NULL	NULL	`Chaptered`
+`202520260SJR15`	118735473	2026-05-07 00:00:00	`Introduced. Referred to Com. on  RLS.`	`LEG_ESI`	2026-08-14 11:53:30	1	`2`	`Applied`	`Senate`	`Committee`	`CS58`	`In Committee Process`
+`202520260SJR15`	118735475	2026-05-20 00:00:00	`Re-referred to Com. on  L., P.E. & R.`	`LEG_ESI`	2026-08-14 11:53:30	2	`6`	`Applied`	`Senate`	`Committee`	`CS56`	`In Committee Process`
+`202520260SJR15`	118735477	2026-07-01 00:00:00	`July  1 hearing: Failed passage in committee. (Ayes  1. Noes  3. Page 5165.)`	`LEG_ESI`	2026-08-14 11:53:30	3	`123`	`Applied`	`Senate`	`Committee`	`CS56`	`Failed Passage in Committee`
+==> BILL_VERSION_TBL.dat
+`20250HR199INT`	`202520260HR1`	99	2024-12-02 00:00:00	`Introduced`	NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL	BILL_VERSION_TBL_2.lob	`Y`	`LEG_ESI`	2024-12-02 09:45:06
+`20251SB199INT`	`202520261SB1`	99	2024-12-02 00:00:00	`Introduced`	NULL	`Budget Act of 2024.`	`Majority`	`Yes`	`Yes`	`No`	NULL	`Yes`	`No`	BILL_VERSION_TBL_28.lob	`Y`	`LEG_ESI`	2024-12-02 15:12:18
+`20250SR899INT`	`202520260SR8`	99	2024-12-02 00:00:00	`Introduced`	NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL	BILL_VERSION_TBL_29.lob	`Y`	`LEG_ESI`	2024-12-02 16:35:19
+`20251SB198AMD`	`202520261SB1`	98	2025-01-10 00:00:00	`Amended Senate`	NULL	`Budget Act of 2024.`	`Majority`	`Yes`	`Yes`	`No`	NULL	`Yes`	`No`	BILL_VERSION_TBL_330.lob	`Y`	`LEG_ESI`	2025-01-10 20:58:05
+`20251SB197ENR`	`202520261SB1`	97	2025-02-03 00:00:00	`Enrolled`	NULL	`Budget Act of 2024.`	`Majority`	`Yes`	`Yes`	`No`	NULL	`Yes`	`No`	BILL_VERSION_TBL_804.lob	`Y`	`LEG_ESI`	2025-02-04 11:20:11
+`20251SB196CHP`	`202520261SB1`	96	2025-02-07 00:00:00	`Chaptered`	NULL	`Budget Act of 2024.`	`Majority`	`Yes`	`Yes`	`No`	NULL	`Yes`	`No`	BILL_VERSION_TBL_860.lob	`Y`	`LEG_ESI`	2025-02-07 20:17:18
+`20250SB29899INT`	`202520260SB298`	99	2025-02-10 00:00:00	`Introduced`	NULL	`State Energy Resources Conservation and Development Commission: seaports: plan: alternative fuels.`	`Majority`	`No`	`Yes`	`No`	NULL	`No`	`No`	BILL_VERSION_TBL_951.lob	`Y`	`LEG_ESI`	2025-02-10 16:46:35
+`20250SB73499INT`	`202520260SB734`	99	2025-02-21 00:00:00	`Introduced`	NULL	`Criminal procedure: discrimination.`	`Majority`	`No`	`Yes`	`No`	NULL	`No`	`No`	BILL_VERSION_TBL_2260.lob	`Y`	`LEG_ESI`	2025-02-21 14:52:40
+`20250SB73498AMD`	`202520260SB734`	98	2025-03-24 00:00:00	`Amended Senate`	NULL	`Criminal procedure: discrimination.`	`Majority`	`No`	`Yes`	`No`	NULL	`No`	`No`	BILL_VERSION_TBL_3481.lob	`Y`	`LEG_ESI`	2025-03-24 20:01:00
+`20250SB73497AMD`	`202520260SB734`	97	2025-04-02 00:00:00	`Amended Senate`	NULL	`Criminal procedure: discrimination.`	`Majority`	`No`	`Yes`	`No`	NULL	`No`	`No`	BILL_VERSION_TBL_3928.lob	`Y`	`LEG_ESI`	2025-04-02 20:01:39
+`20250SB29898AMD`	`202520260SB298`	98	2025-04-10 00:00:00	`Amended Senate`	NULL	`State Energy Resources Conservation and Development Commission: seaports: plan: alternative fuels.`	`Majority`	`No`	`Yes`	`No`	NULL	`No`	`No`	BILL_VERSION_TBL_4211.lob	`Y`	`LEG_ESI`	2025-04-10 18:31:05
+`20250AB50799INT`	`202520260AB507`	99	2025-02-10 00:00:00	`Introduced`	NULL	`Adaptive reuse: streamlining: incentives.`	`Majority`	`No`	`Yes`	`Yes`	NULL	`No`	`No`	BILL_VERSION_TBL_5017.lob	`Y`	`LEG_ESI`	2025-05-01 15:59:09
+`20250GRP199INT`	`202520260GRP1`	99	2025-05-05 00:00:00	`Introduced`	NULL	`Governor’s reorganization plan: reorganization of executive branch of state government.`	NULL	NULL	NULL	NULL	NULL	NULL	NULL	BILL_VERSION_TBL_5190.lob	`Y`	`LEG_ESI`	2025-05-05 19:31:38
+`20250SB73496AMD`	`202520260SB734`	96	2025-05-08 00:00:00	`Amended Senate`	NULL	`Criminal procedure: discrimination.`	`Majority`	`No`	`Yes`	`No`	NULL	`No`	`No`	BILL_VERSION_TBL_5264.lob	`Y`	`LEG_ESI`	2025-05-08 18:53:37
+`20250AJR1599INT`	`202520260AJR15`	99	2025-06-11 00:00:00	`Introduced`	NULL	`The Major Richard Star Act.`	NULL	NULL	`No`	NULL	NULL	NULL	NULL	BILL_VERSION_TBL_5842.lob	`Y`	`LEG_ESI`	2025-06-11 16:27:39
+`20250SB29897AMD`	`202520260SB298`	97	2025-06-27 00:00:00	`Amended Assembly`	NULL	`State Energy Resources Conservation and Development Commission: seaports: plan: alternative fuels.`	`Majority`	`No`	`Yes`	`No`	NULL	`No`	`No`	BILL_VERSION_TBL_6281.lob	`Y`	`LEG_ESI`	2025-06-27 20:12:11
+`20250AB50798AMD`	`202520260AB507`	98	2025-07-03 00:00:00	`Amended Senate`	NULL	`Adaptive reuse: streamlining: incentives.`	`Majority`	`No`	`Yes`	`Yes`	NULL	`No`	`No`	BILL_VERSION_TBL_6621.lob	`Y`	`LEG_ESI`	2025-07-03 18:44:39
+`20250SB73495AMD`	`202520260SB734`	95	2025-08-26 00:00:00	`Amended Assembly`	NULL	`Criminal procedure: discrimination.`	`Majority`	`No`	`Yes`	`No`	NULL	`No`	`No`	BILL_VERSION_TBL_7377.lob	`Y`	`LEG_ESI`	2025-08-26 17:48:17
+`20250AB50797AMD`	`202520260AB507`	97	2025-08-29 00:00:00	`Amended Senate`	NULL	`Adaptive reuse: streamlining: incentives.`	`Majority`	`No`	`Yes`	`Yes`	NULL	`No`	`No`	BILL_VERSION_TBL_7559.lob	`Y`	`LEG_ESI`	2025-08-29 21:32:23
+`20250SB29896AMD`	`202520260SB298`	96	2025-09-02 00:00:00	`Amended Assembly`	NULL	`State Energy Resources Conservation and Development Commission: seaports: plan: alternative fuels.`	`Majority`	`No`	`Yes`	`No`	NULL	`No`	`No`	BILL_VERSION_TBL_7634.lob	`Y`	`LEG_ESI`	2025-09-02 20:02:34
+`20250SB73494AMD`	`202520260SB734`	94	2025-09-04 00:00:00	`Amended Assembly`	NULL	`Criminal procedure: discrimination.`	`Majority`	`No`	`Yes`	`No`	NULL	`No`	`No`	BILL_VERSION_TBL_7825.lob	`Y`	`LEG_ESI`	2025-09-04 20:25:23
+`20250AJR1598ENR`	`202520260AJR15`	98	2025-09-03 00:00:00	`Enrolled`	NULL	`The Major Richard Star Act.`	NULL	NULL	`No`	NULL	NULL	NULL	NULL	BILL_VERSION_TBL_7915.lob	`Y`	`LEG_ESI`	2025-09-03 15:57:04
+`20250AB50796AMD`	`202520260AB507`	96	2025-09-05 00:00:00	`Amended Senate`	NULL	`Adaptive reuse: streamlining: incentives.`	`Majority`	`No`	`Yes`	`Yes`	NULL	`No`	`No`	BILL_VERSION_TBL_8038.lob	`Y`	`LEG_ESI`	2025-09-05 20:16:59
+`20250AJR1597CHP`	`202520260AJR15`	97	2025-09-05 00:00:00	`Chaptered`	NULL	`The Major Richard Star Act.`	NULL	NULL	`No`	NULL	NULL	NULL	NULL	BILL_VERSION_TBL_8183.lob	`Y`	`LEG_ESI`	2025-09-05 17:49:42
+`20250AB50795ENR`	`202520260AB507`	95	2025-09-15 00:00:00	`Enrolled`	NULL	`Adaptive reuse: streamlining: incentives.`	`Majority`	`No`	`Yes`	`Yes`	NULL	`No`	`No`	BILL_VERSION_TBL_8599.lob	`Y`	`LEG_ESI`	2025-09-15 12:52:55
+`20250SB73493ENR`	`202520260SB734`	93	2025-09-12 00:00:00	`Enrolled`	NULL	`Criminal procedure: discrimination.`	`Majority`	`No`	`Yes`	`No`	NULL	`No`	`No`	BILL_VERSION_TBL_8750.lob	`Y`	`LEG_ESI`	2025-09-13 02:46:27
+`20250SB29895ENR`	`202520260SB298`	95	2025-09-13 00:00:00	`Enrolled`	NULL	`State Energy Resources Conservation and Development Commission: seaports: plan: alternative fuels.`	`Majority`	`No`	`Yes`	`No`	NULL	`No`	`No`	BILL_VERSION_TBL_8759.lob	`Y`	`LEG_ESI`	2025-09-13 15:18:49
+`20250SB73492CHP`	`202520260SB734`	92	2025-10-13 00:00:00	`Chaptered`	NULL	`Criminal procedure: discrimination.`	`Majority`	`No`	`Yes`	`No`	NULL	`No`	`No`	BILL_VERSION_TBL_9530.lob	`Y`	`LEG_ESI`	2025-10-14 10:35:16
+`20250AB50794CHP`	`202520260AB507`	94	2025-10-10 00:00:00	`Chaptered`	NULL	`Adaptive reuse: streamlining: incentives.`	`Majority`	`No`	`Yes`	`Yes`	NULL	`No`	`No`	BILL_VERSION_TBL_9611.lob	`Y`	`LEG_ESI`	2025-10-13 09:58:07
+`20250AB222199INT`	`202520260AB2221`	99	2026-02-19 00:00:00	`Introduced`	NULL	`Supervision of Trustees and Fundraisers for Charitable Purposes Act.`	`Majority`	`No`	`Yes`	`No`	NULL	`No`	`No`	BILL_VERSION_TBL_10958.lob	`Y`	`LEG_ESI`	2026-02-19 14:02:53
+`20250AB222198AMD`	`202520260AB2221`	98	2026-04-13 00:00:00	`Amended Assembly`	NULL	`Supervision of Trustees and Fundraisers for Charitable Purposes Act.`	`Majority`	`No`	`Yes`	`No`	NULL	`No`	`No`	BILL_VERSION_TBL_13361.lob	`Y`	`LEG_ESI`	2026-04-13 13:32:02
+`20250SJR1599INT`	`202520260SJR15`	99	2026-05-07 00:00:00	`Introduced`	NULL	`The federal Unemployment Trust Fund: debt.`	NULL	NULL	`Yes`	NULL	NULL	NULL	NULL	BILL_VERSION_TBL_13390.lob	`Y`	`LEG_ESI`	2026-05-07 15:48:27
+`20250AB222197AMD`	`202520260AB2221`	97	2026-04-23 00:00:00	`Amended Assembly`	NULL	`Supervision of Trustees and Fundraisers for Charitable Purposes Act.`	`Majority`	`No`	`Yes`	`No`	NULL	`No`	`No`	BILL_VERSION_TBL_13471.lob	`Y`	`LEG_ESI`	2026-04-23 20:21:01
+`20250AB222196AMD`	`202520260AB2221`	96	2026-08-27 00:00:00	`Amended Senate`	NULL	`Supervision of Trustees and Fundraisers for Charitable Purposes Act.`	`Majority`	`No`	`Yes`	`No`	NULL	`No`	`No`	BILL_VERSION_TBL_17690.lob	`Y`	`LEG_ESI`	2026-08-27 12:10:37
+`20250AB222195ENR`	`202520260AB2221`	95	2026-09-03 00:00:00	`Enrolled`	NULL	`Supervision of Trustees and Fundraisers for Charitable Purposes Act.`	`Majority`	`No`	`Yes`	`No`	NULL	`No`	`No`	BILL_VERSION_TBL_18464.lob	`Y`	`LEG_ESI`	2026-09-03 12:48:45
+`20250AB222194CHP`	`202520260AB2221`	94	2026-09-27 00:00:00	`Chaptered`	NULL	`Supervision of Trustees and Fundraisers for Charitable Purposes Act.`	`Majority`	`No`	`Yes`	`No`	NULL	`No`	`No`	BILL_VERSION_TBL_18976.lob	`Y`	`LEG_ESI`	2026-09-28 16:18:03
+==> BILL_VERSION_AUTHORS_TBL.dat
+`20250HR199INT`	`Legislator`	`ASSEMBLY`	`Pacheco`	`LEAD_AUTHOR`	NULL	`Y`	`LEG_ESI`	2024-12-02 09:45:07	`Y`
+`20250SR899INT`	`Legislator`	`SENATE`	`Cortese`	`LEAD_AUTHOR`	NULL	`Y`	`LEG_ESI`	2024-12-02 16:35:19	`Y`
+`20250SR899INT`	`Legislator`	`SENATE`	`Allen`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2024-12-02 16:35:19	`N`
+`20250SR899INT`	`Legislator`	`SENATE`	`Ashby`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2024-12-02 16:35:19	`N`
+`20250SR899INT`	`Legislator`	`SENATE`	`Caballero`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2024-12-02 16:35:19	`N`
+`20250SR899INT`	`Legislator`	`SENATE`	`Durazo`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2024-12-02 16:35:19	`N`
+`20250SR899INT`	`Legislator`	`SENATE`	`Hurtado`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2024-12-02 16:35:19	`N`
+`20250SR899INT`	`Legislator`	`SENATE`	`Laird`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2024-12-02 16:35:19	`N`
+`20250SR899INT`	`Legislator`	`SENATE`	`Smallwood-Cuevas`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2024-12-02 16:35:19	`N`
+`20250SR899INT`	`Legislator`	`SENATE`	`Stern`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2024-12-02 16:35:19	`N`
+`20250SR899INT`	`Legislator`	`SENATE`	`Umberg`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2024-12-02 16:35:19	`N`
+`20250SR899INT`	`Legislator`	`SENATE`	`Wahab`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2024-12-02 16:35:19	`N`
+`20250SR899INT`	`Legislator`	`SENATE`	`Wiener`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2024-12-02 16:35:19	`N`
+`20251SB196CHP`	`Legislator`	`SENATE`	`Wiener`	`LEAD_AUTHOR`	NULL	`Y`	`LEG_ESI`	2025-02-07 20:17:18	`Y`
+`20251SB196CHP`	`Legislator`	`ASSEMBLY`	`Gabriel`	`LEAD_AUTHOR`	NULL	`Y`	`LEG_ESI`	2025-02-07 20:17:18	`N`
+`20250AJR1597CHP`	`Legislator`	`ASSEMBLY`	`Alanis`	`LEAD_AUTHOR`	NULL	`Y`	`LEG_ESI`	2025-09-05 17:49:42	`Y`
+`20250AJR1597CHP`	`Legislator`	`ASSEMBLY`	`Jeff Gonzalez`	`PRINCIPAL_COAUTHOR`	NULL	`Y`	`LEG_ESI`	2025-09-05 17:49:42	`N`
+`20250SB29895ENR`	`Legislator`	`SENATE`	`Caballero`	`LEAD_AUTHOR`	NULL	`Y`	`LEG_ESI`	2025-09-13 15:18:49	`Y`
+`20250SB29895ENR`	`Legislator`	`SENATE`	`Arreguín`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2025-09-13 15:18:49	`N`
+`20250SB29895ENR`	`Legislator`	`SENATE`	`Richardson`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2025-09-13 15:18:49	`N`
+`20250SB29895ENR`	`Legislator`	`ASSEMBLY`	`Ransom`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2025-09-13 15:18:49	`N`
+`20250AB50794CHP`	`Legislator`	`ASSEMBLY`	`Haney`	`LEAD_AUTHOR`	NULL	`Y`	`LEG_ESI`	2025-10-13 09:58:08	`Y`
+`20250AB50794CHP`	`Legislator`	`ASSEMBLY`	`Mark González`	`PRINCIPAL_COAUTHOR`	NULL	`Y`	`LEG_ESI`	2025-10-13 09:58:08	`N`
+`20250AB50794CHP`	`Legislator`	`ASSEMBLY`	`Stefani`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2025-10-13 09:58:08	`N`
+`20250SB73492CHP`	`Legislator`	`SENATE`	`Caballero`	`LEAD_AUTHOR`	NULL	`Y`	`LEG_ESI`	2025-10-14 10:35:16	`Y`
+`20250SJR1599INT`	`Legislator`	`SENATE`	`Choi`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2026-05-07 15:48:27	`N`
+`20250SJR1599INT`	`Legislator`	`SENATE`	`Jones`	`LEAD_AUTHOR`	NULL	`Y`	`LEG_ESI`	2026-05-07 15:48:27	`Y`
+`20250SJR1599INT`	`Legislator`	`SENATE`	`Alvarado-Gil`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2026-05-07 15:48:27	`N`
+`20250SJR1599INT`	`Legislator`	`SENATE`	`Dahle`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2026-05-07 15:48:27	`N`
+`20250SJR1599INT`	`Legislator`	`SENATE`	`Grove`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2026-05-07 15:48:27	`N`
+`20250SJR1599INT`	`Legislator`	`SENATE`	`Niello`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2026-05-07 15:48:27	`N`
+`20250SJR1599INT`	`Legislator`	`SENATE`	`Ochoa Bogh`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2026-05-07 15:48:27	`N`
+`20250SJR1599INT`	`Legislator`	`SENATE`	`Seyarto`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2026-05-07 15:48:27	`N`
+`20250SJR1599INT`	`Legislator`	`SENATE`	`Strickland`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2026-05-07 15:48:27	`N`
+`20250SJR1599INT`	`Legislator`	`SENATE`	`Valladares`	`COAUTHOR`	NULL	`Y`	`LEG_ESI`	2026-05-07 15:48:27	`N`
+`20250AB222194CHP`	`Legislator`	`ASSEMBLY`	`Irwin`	`LEAD_AUTHOR`	NULL	`Y`	`LEG_ESI`	2026-09-28 16:18:03	`Y`
+==> BILL_SUMMARY_VOTE_TBL.dat
+`202520260HR1`	`AFLOOR`	2024-12-02 00:00:00	1003	183702	58	19	2	`(PASS)`	`LEG_ESI`	2024-12-16 11:04:06	`1`	`AF0240`	`<BR>File 1</BR><BR>HR 1 PACHECO</BR><BR>Assembly Third Reading</BR><BR/><BR/><BR/><BR/><BR/><BR/><BR/>`	2024-12-02 00:00:00
+`202520261SB1`	`CS62`	2025-01-22 00:00:00	1	147633	8	2	0	`(PASS)`	`LEG_ESI`	2025-01-22 16:35:35	NULL	NULL	NULL	2025-01-22 00:00:00
+`202520260SB734`	`CS72`	2025-04-01 00:00:00	1	147504	6	0	0	`(PASS)`	`LEG_ESI`	2025-04-01 13:19:21	NULL	NULL	NULL	2025-04-01 00:00:00
+`202520260SB298`	`CS71`	2025-04-07 00:00:00	1	147670	14	0	3	`(PASS)`	`LEG_ESI`	2025-04-07 18:37:36	NULL	NULL	NULL	2025-04-07 00:00:00
+`202520260AB507`	`CX10`	2025-04-24 00:00:00	1	147573	10	0	2	`(PASS)`	`LEG_ESI`	2025-04-25 12:52:10	NULL	NULL	NULL	2025-04-24 00:00:00
+`202520260SB734`	`CX18`	2025-06-17 00:00:00	1	147510	9	0	0	`(PASS)`	`LEG_ESI`	2025-06-17 11:14:50	NULL	NULL	NULL	2025-06-17 00:00:00
+`202520260AB507`	`CS82`	2025-07-02 00:00:00	1	163108	5	2	0	`(PASS)`	`LEG_ESI`	2025-07-02 13:38:06	NULL	NULL	NULL	2025-07-02 00:00:00
+`202520260AJR15`	`CX38`	2025-07-01 00:00:00	1	147493	8	0	0	`(PASS)`	`LEG_ESI`	2025-07-01 17:35:27	NULL	NULL	NULL	2025-07-01 00:00:00
+`202520260SB298`	`CX22`	2025-07-07 00:00:00	1	151467	16	0	0	`(PASS)`	`LEG_ESI`	2025-07-07 17:33:02	NULL	NULL	NULL	2025-07-07 00:00:00
+`202520260AJR15`	`CS66`	2025-08-25 00:00:00	1	147658	4	0	0	`(PASS)`	`LEG_ESI`	2025-08-26 09:07:05	NULL	NULL	NULL	2025-08-25 00:00:00
+`202520260AB2221`	`CX32`	2026-04-21 00:00:00	1	147519	15	0	0	`(PASS)`	`LEG_ESI`	2026-04-22 10:50:32	NULL	NULL	NULL	2026-04-21 00:00:00
+`202520260AB2221`	`CS53`	2026-06-23 00:00:00	1	147622	13	0	0	`(PASS)`	`LEG_ESI`	2026-06-24 12:24:15	NULL	NULL	NULL	2026-06-23 00:00:00
+`202520260SJR15`	`CS56`	2026-07-01 00:00:00	1	149399	1	3	1	`(FAIL)`	`LEG_ESI`	2026-07-01 12:39:02	NULL	NULL	NULL	2026-07-01 00:00:00
+==> BILL_DETAIL_VOTE_TBL.dat
+`202520260HR1`	`AFLOOR`	`Lowenthal`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	68	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Ta`	2024-12-02 00:00:00	1003	`NOE`	183702	`LEG_ESI`	2024-12-16 11:04:06	69	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Sanchez`	2024-12-02 00:00:00	1003	`NOE`	183702	`LEG_ESI`	2024-12-16 11:04:06	70	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Dixon`	2024-12-02 00:00:00	1003	`NOE`	183702	`LEG_ESI`	2024-12-16 11:04:06	71	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Petrie-Norris`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	72	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Davies`	2024-12-02 00:00:00	1003	`NOE`	183702	`LEG_ESI`	2024-12-16 11:04:06	73	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`DeMaio`	2024-12-02 00:00:00	1003	`NOE`	183702	`LEG_ESI`	2024-12-16 11:04:06	74	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Patel`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	75	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Boerner`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	76	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Ward`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	77	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Sharp-Collins`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	78	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Alvarez`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	79	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Hadwick`	2024-12-02 00:00:00	1003	`NOE`	183702	`LEG_ESI`	2024-12-16 11:04:06	1	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Rogers`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	2	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Gallagher`	2024-12-02 00:00:00	1003	`NOE`	183702	`LEG_ESI`	2024-12-16 11:04:06	3	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Aguiar-Curry`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	4	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Patterson`	2024-12-02 00:00:00	1003	`NOE`	183702	`LEG_ESI`	2024-12-16 11:04:06	5	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Krell`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	6	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Hoover`	2024-12-02 00:00:00	1003	`NOE`	183702	`LEG_ESI`	2024-12-16 11:04:06	7	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Tangipa`	2024-12-02 00:00:00	1003	`NOE`	183702	`LEG_ESI`	2024-12-16 11:04:06	8	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Flora`	2024-12-02 00:00:00	1003	`NOE`	183702	`LEG_ESI`	2024-12-16 11:04:06	9	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Nguyen`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	10	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Wilson`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	11	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Connolly`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	12	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Ransom`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	13	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Wicks`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	14	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Avila Farias`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	15	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Bauer-Kahan`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	16	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Haney`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	17	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Bonta`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	18	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Stefani`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	19	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Ortega`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	20	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Papan`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	21	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Alanis`	2024-12-02 00:00:00	1003	`NOE`	183702	`LEG_ESI`	2024-12-16 11:04:06	22	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Berman`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	23	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Lee`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	24	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Kalra`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	25	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Ahrens`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	26	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Soria`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	27	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Pellerin`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	28	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Rivas`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	29	2024-12-02 00:00:00	`Y`
+`202520260HR1`	`AFLOOR`	`Addis`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	30	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Arambula`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	31	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Macedo`	2024-12-02 00:00:00	1003	`NOE`	183702	`LEG_ESI`	2024-12-16 11:04:06	32	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Lackey`	2024-12-02 00:00:00	1003	`NOE`	183702	`LEG_ESI`	2024-12-16 11:04:06	33	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Bains`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	34	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Jeff Gonzalez`	2024-12-02 00:00:00	1003	`NOE`	183702	`LEG_ESI`	2024-12-16 11:04:06	35	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Hart`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	36	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Bennett`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	37	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Carrillo`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	38	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Schiavo`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	39	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Harabedian`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	40	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Irwin`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	41	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Celeste Rodriguez`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	42	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Schultz`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	43	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Ramos`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	44	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Gabriel`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	45	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Wallis`	2024-12-02 00:00:00	1003	`NOE`	183702	`LEG_ESI`	2024-12-16 11:04:06	46	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Blanca Rubio`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	47	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Fong`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	48	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Garcia`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	49	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Zbur`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	50	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Caloza`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	51	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Michelle Rodriguez`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	52	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Mark González`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	53	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Bryan`	2024-12-02 00:00:00	1003	`ABS`	183702	`LEG_ESI`	2024-12-16 11:04:06	54	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Calderon`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	55	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Elhawary`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	56	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Castillo`	2024-12-02 00:00:00	1003	`NOE`	183702	`LEG_ESI`	2024-12-16 11:04:06	57	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Chen`	2024-12-02 00:00:00	1003	`NOE`	183702	`LEG_ESI`	2024-12-16 11:04:06	58	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Jackson`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	59	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`McKinnor`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	60	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Solache`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	61	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Essayli`	2024-12-02 00:00:00	1003	`NOE`	183702	`LEG_ESI`	2024-12-16 11:04:06	62	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Pacheco`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	63	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Gipson`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	64	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Muratsuchi`	2024-12-02 00:00:00	1003	`ABS`	183702	`LEG_ESI`	2024-12-16 11:04:06	65	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Quirk-Silva`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	66	2024-12-02 00:00:00	NULL
+`202520260HR1`	`AFLOOR`	`Valencia`	2024-12-02 00:00:00	1003	`AYE`	183702	`LEG_ESI`	2024-12-16 11:04:06	67	2024-12-02 00:00:00	NULL
+`202520261SB1`	`CS62`	`Wiener`	2025-01-22 00:00:00	1	`AYE`	147633	`LEG_ESI`	2025-01-22 16:35:35	1	2025-01-22 00:00:00	NULL
+`202520261SB1`	`CS62`	`Niello`	2025-01-22 00:00:00	1	`NOE`	147633	`LEG_ESI`	2025-01-22 16:35:35	2	2025-01-22 00:00:00	NULL
+`202520261SB1`	`CS62`	`Allen`	2025-01-22 00:00:00	1	`AYE`	147633	`LEG_ESI`	2025-01-22 16:35:35	3	2025-01-22 00:00:00	NULL
+`202520261SB1`	`CS62`	`Cabaldon`	2025-01-22 00:00:00	1	`AYE`	147633	`LEG_ESI`	2025-01-22 16:35:35	4	2025-01-22 00:00:00	NULL
+`202520261SB1`	`CS62`	`Gonzalez`	2025-01-22 00:00:00	1	`AYE`	147633	`LEG_ESI`	2025-01-22 16:35:35	5	2025-01-22 00:00:00	NULL
+`202520261SB1`	`CS62`	`Laird`	2025-01-22 00:00:00	1	`AYE`	147633	`LEG_ESI`	2025-01-22 16:35:35	6	2025-01-22 00:00:00	NULL
+`202520261SB1`	`CS62`	`Ochoa Bogh`	2025-01-22 00:00:00	1	`NOE`	147633	`LEG_ESI`	2025-01-22 16:35:35	7	2025-01-22 00:00:00	NULL
+`202520261SB1`	`CS62`	`Richardson`	2025-01-22 00:00:00	1	`AYE`	147633	`LEG_ESI`	2025-01-22 16:35:35	8	2025-01-22 00:00:00	NULL
+`202520261SB1`	`CS62`	`Wahab`	2025-01-22 00:00:00	1	`AYE`	147633	`LEG_ESI`	2025-01-22 16:35:35	9	2025-01-22 00:00:00	NULL
+`202520261SB1`	`CS62`	`Weber Pierson`	2025-01-22 00:00:00	1	`AYE`	147633	`LEG_ESI`	2025-01-22 16:35:35	10	2025-01-22 00:00:00	NULL
+`202520260SB734`	`CS72`	`Arreguín`	2025-04-01 00:00:00	1	`AYE`	147504	`LEG_ESI`	2025-04-01 13:19:21	1	2025-04-01 00:00:00	NULL
+`202520260SB734`	`CS72`	`Seyarto`	2025-04-01 00:00:00	1	`AYE`	147504	`LEG_ESI`	2025-04-01 13:19:21	2	2025-04-01 00:00:00	NULL
+`202520260SB734`	`CS72`	`Caballero`	2025-04-01 00:00:00	1	`AYE`	147504	`LEG_ESI`	2025-04-01 13:19:21	3	2025-04-01 00:00:00	NULL
+`202520260SB734`	`CS72`	`Gonzalez`	2025-04-01 00:00:00	1	`AYE`	147504	`LEG_ESI`	2025-04-01 13:19:21	4	2025-04-01 00:00:00	NULL
+`202520260SB734`	`CS72`	`Pérez`	2025-04-01 00:00:00	1	`AYE`	147504	`LEG_ESI`	2025-04-01 13:19:21	5	2025-04-01 00:00:00	NULL
+`202520260SB734`	`CS72`	`Wiener`	2025-04-01 00:00:00	1	`AYE`	147504	`LEG_ESI`	2025-04-01 13:19:21	6	2025-04-01 00:00:00	NULL
+`202520260SB298`	`CS71`	`Becker`	2025-04-07 00:00:00	1	`AYE`	147670	`LEG_ESI`	2025-04-07 18:37:36	1	2025-04-07 00:00:00	NULL
+`202520260SB298`	`CS71`	`Ochoa Bogh`	2025-04-07 00:00:00	1	`ABS`	147670	`LEG_ESI`	2025-04-07 18:37:36	2	2025-04-07 00:00:00	NULL
+`202520260SB298`	`CS71`	`Allen`	2025-04-07 00:00:00	1	`AYE`	147670	`LEG_ESI`	2025-04-07 18:37:36	3	2025-04-07 00:00:00	NULL
+`202520260SB298`	`CS71`	`Archuleta`	2025-04-07 00:00:00	1	`AYE`	147670	`LEG_ESI`	2025-04-07 18:37:36	4	2025-04-07 00:00:00	NULL
+`202520260SB298`	`CS71`	`Arreguín`	2025-04-07 00:00:00	1	`AYE`	147670	`LEG_ESI`	2025-04-07 18:37:36	5	2025-04-07 00:00:00	NULL
+`202520260SB298`	`CS71`	`Ashby`	2025-04-07 00:00:00	1	`AYE`	147670	`LEG_ESI`	2025-04-07 18:37:36	6	2025-04-07 00:00:00	NULL
+`202520260SB298`	`CS71`	`Caballero`	2025-04-07 00:00:00	1	`AYE`	147670	`LEG_ESI`	2025-04-07 18:37:36	7	2025-04-07 00:00:00	NULL
+`202520260SB298`	`CS71`	`Dahle`	2025-04-07 00:00:00	1	`ABS`	147670	`LEG_ESI`	2025-04-07 18:37:36	8	2025-04-07 00:00:00	NULL
+`202520260SB298`	`CS71`	`Gonzalez`	2025-04-07 00:00:00	1	`AYE`	147670	`LEG_ESI`	2025-04-07 18:37:36	9	2025-04-07 00:00:00	NULL
+`202520260SB298`	`CS71`	`Grove`	2025-04-07 00:00:00	1	`AYE`	147670	`LEG_ESI`	2025-04-07 18:37:36	10	2025-04-07 00:00:00	NULL
+`202520260SB298`	`CS71`	`Hurtado`	2025-04-07 00:00:00	1	`AYE`	147670	`LEG_ESI`	2025-04-07 18:37:36	11	2025-04-07 00:00:00	NULL
+`202520260SB298`	`CS71`	`Limón`	2025-04-07 00:00:00	1	`AYE`	147670	`LEG_ESI`	2025-04-07 18:37:36	12	2025-04-07 00:00:00	NULL
+`202520260SB298`	`CS71`	`McNerney`	2025-04-07 00:00:00	1	`AYE`	147670	`LEG_ESI`	2025-04-07 18:37:36	13	2025-04-07 00:00:00	NULL
+`202520260SB298`	`CS71`	`Rubio`	2025-04-07 00:00:00	1	`AYE`	147670	`LEG_ESI`	2025-04-07 18:37:36	14	2025-04-07 00:00:00	NULL
+`202520260SB298`	`CS71`	`Stern`	2025-04-07 00:00:00	1	`AYE`	147670	`LEG_ESI`	2025-04-07 18:37:36	15	2025-04-07 00:00:00	NULL
+`202520260SB298`	`CS71`	`Strickland`	2025-04-07 00:00:00	1	`ABS`	147670	`LEG_ESI`	2025-04-07 18:37:36	16	2025-04-07 00:00:00	NULL
+`202520260SB298`	`CS71`	`Wahab`	2025-04-07 00:00:00	1	`AYE`	147670	`LEG_ESI`	2025-04-07 18:37:36	17	2025-04-07 00:00:00	NULL
+`202520260AB507`	`CX10`	`Haney`	2025-04-24 00:00:00	1	`AYE`	147573	`LEG_ESI`	2025-04-25 12:52:10	1	2025-04-24 00:00:00	NULL
+`202520260AB507`	`CX10`	`Patterson`	2025-04-24 00:00:00	1	`AYE`	147573	`LEG_ESI`	2025-04-25 12:52:10	2	2025-04-24 00:00:00	NULL
+`202520260AB507`	`CX10`	`Ávila Farías`	2025-04-24 00:00:00	1	`AYE`	147573	`LEG_ESI`	2025-04-25 12:52:10	3	2025-04-24 00:00:00	NULL
+`202520260AB507`	`CX10`	`Caloza`	2025-04-24 00:00:00	1	`AYE`	147573	`LEG_ESI`	2025-04-25 12:52:10	4	2025-04-24 00:00:00	NULL
+`202520260AB507`	`CX10`	`Garcia`	2025-04-24 00:00:00	1	`AYE`	147573	`LEG_ESI`	2025-04-25 12:52:10	5	2025-04-24 00:00:00	NULL
+`202520260AB507`	`CX10`	`Kalra`	2025-04-24 00:00:00	1	`AYE`	147573	`LEG_ESI`	2025-04-25 12:52:10	6	2025-04-24 00:00:00	NULL
+`202520260AB507`	`CX10`	`Lee`	2025-04-24 00:00:00	1	`AYE`	147573	`LEG_ESI`	2025-04-25 12:52:10	7	2025-04-24 00:00:00	NULL
+`202520260AB507`	`CX10`	`Quirk-Silva`	2025-04-24 00:00:00	1	`AYE`	147573	`LEG_ESI`	2025-04-25 12:52:10	8	2025-04-24 00:00:00	NULL
+`202520260AB507`	`CX10`	`Ta`	2025-04-24 00:00:00	1	`ABS`	147573	`LEG_ESI`	2025-04-25 12:52:10	9	2025-04-24 00:00:00	NULL
+`202520260AB507`	`CX10`	`Tangipa`	2025-04-24 00:00:00	1	`ABS`	147573	`LEG_ESI`	2025-04-25 12:52:10	10	2025-04-24 00:00:00	NULL
+`202520260AB507`	`CX10`	`Wicks`	2025-04-24 00:00:00	1	`AYE`	147573	`LEG_ESI`	2025-04-25 12:52:10	11	2025-04-24 00:00:00	NULL
+`202520260AB507`	`CX10`	`Wilson`	2025-04-24 00:00:00	1	`AYE`	147573	`LEG_ESI`	2025-04-25 12:52:10	12	2025-04-24 00:00:00	NULL
+`202520260SB734`	`CX18`	`Schultz`	2025-06-17 00:00:00	1	`AYE`	147510	`LEG_ESI`	2025-06-17 11:14:50	1	2025-06-17 00:00:00	NULL
+`202520260SB734`	`CX18`	`Alanis`	2025-06-17 00:00:00	1	`AYE`	147510	`LEG_ESI`	2025-06-17 11:14:50	2	2025-06-17 00:00:00	NULL
+`202520260SB734`	`CX18`	`Mark González`	2025-06-17 00:00:00	1	`AYE`	147510	`LEG_ESI`	2025-06-17 11:14:50	3	2025-06-17 00:00:00	NULL
+`202520260SB734`	`CX18`	`Haney`	2025-06-17 00:00:00	1	`AYE`	147510	`LEG_ESI`	2025-06-17 11:14:50	4	2025-06-17 00:00:00	NULL
+`202520260SB734`	`CX18`	`Harabedian`	2025-06-17 00:00:00	1	`AYE`	147510	`LEG_ESI`	2025-06-17 11:14:50	5	2025-06-17 00:00:00	NULL
+`202520260SB734`	`CX18`	`Lackey`	2025-06-17 00:00:00	1	`AYE`	147510	`LEG_ESI`	2025-06-17 11:14:50	6	2025-06-17 00:00:00	NULL
+`202520260SB734`	`CX18`	`Nguyen`	2025-06-17 00:00:00	1	`AYE`	147510	`LEG_ESI`	2025-06-17 11:14:50	7	2025-06-17 00:00:00	NULL
+`202520260SB734`	`CX18`	`Ramos`	2025-06-17 00:00:00	1	`AYE`	147510	`LEG_ESI`	2025-06-17 11:14:50	8	2025-06-17 00:00:00	NULL
+`202520260SB734`	`CX18`	`Sharp-Collins`	2025-06-17 00:00:00	1	`AYE`	147510	`LEG_ESI`	2025-06-17 11:14:50	9	2025-06-17 00:00:00	NULL
+`202520260AJR15`	`CX38`	`Schiavo`	2025-07-01 00:00:00	1	`AYE`	147493	`LEG_ESI`	2025-07-01 17:35:27	1	2025-07-01 00:00:00	NULL
+`202520260AJR15`	`CX38`	`Jeff Gonzalez`	2025-07-01 00:00:00	1	`AYE`	147493	`LEG_ESI`	2025-07-01 17:35:27	2	2025-07-01 00:00:00	NULL
+`202520260AJR15`	`CX38`	`Ávila Farías`	2025-07-01 00:00:00	1	`AYE`	147493	`LEG_ESI`	2025-07-01 17:35:27	3	2025-07-01 00:00:00	NULL
+`202520260AJR15`	`CX38`	`Carrillo`	2025-07-01 00:00:00	1	`AYE`	147493	`LEG_ESI`	2025-07-01 17:35:27	4	2025-07-01 00:00:00	NULL
+`202520260AJR15`	`CX38`	`Davies`	2025-07-01 00:00:00	1	`AYE`	147493	`LEG_ESI`	2025-07-01 17:35:27	5	2025-07-01 00:00:00	NULL
+`202520260AJR15`	`CX38`	`Michelle Rodriguez`	2025-07-01 00:00:00	1	`AYE`	147493	`LEG_ESI`	2025-07-01 17:35:27	6	2025-07-01 00:00:00	NULL
+`202520260AJR15`	`CX38`	`Sharp-Collins`	2025-07-01 00:00:00	1	`AYE`	147493	`LEG_ESI`	2025-07-01 17:35:27	7	2025-07-01 00:00:00	NULL
+`202520260AJR15`	`CX38`	`Valencia`	2025-07-01 00:00:00	1	`AYE`	147493	`LEG_ESI`	2025-07-01 17:35:27	8	2025-07-01 00:00:00	NULL
+`202520260AB507`	`CS82`	`Durazo`	2025-07-02 00:00:00	1	`AYE`	163108	`LEG_ESI`	2025-07-02 13:38:06	1	2025-07-02 00:00:00	NULL
+`202520260AB507`	`CS82`	`Choi`	2025-07-02 00:00:00	1	`NOE`	163108	`LEG_ESI`	2025-07-02 13:38:06	2	2025-07-02 00:00:00	NULL
+`202520260AB507`	`CS82`	`Arreguín`	2025-07-02 00:00:00	1	`AYE`	163108	`LEG_ESI`	2025-07-02 13:38:06	3	2025-07-02 00:00:00	NULL
+`202520260AB507`	`CS82`	`Cabaldon`	2025-07-02 00:00:00	1	`AYE`	163108	`LEG_ESI`	2025-07-02 13:38:06	4	2025-07-02 00:00:00	NULL
+`202520260AB507`	`CS82`	`Laird`	2025-07-02 00:00:00	1	`AYE`	163108	`LEG_ESI`	2025-07-02 13:38:06	5	2025-07-02 00:00:00	NULL
+`202520260AB507`	`CS82`	`Seyarto`	2025-07-02 00:00:00	1	`NOE`	163108	`LEG_ESI`	2025-07-02 13:38:06	6	2025-07-02 00:00:00	NULL
+`202520260AB507`	`CS82`	`Wiener`	2025-07-02 00:00:00	1	`AYE`	163108	`LEG_ESI`	2025-07-02 13:38:06	7	2025-07-02 00:00:00	NULL
+`202520260SB298`	`CX22`	`Wilson`	2025-07-07 00:00:00	1	`AYE`	151467	`LEG_ESI`	2025-07-07 17:33:02	1	2025-07-07 00:00:00	NULL
+`202520260SB298`	`CX22`	`Davies`	2025-07-07 00:00:00	1	`AYE`	151467	`LEG_ESI`	2025-07-07 17:33:02	2	2025-07-07 00:00:00	NULL
+`202520260SB298`	`CX22`	`Ahrens`	2025-07-07 00:00:00	1	`AYE`	151467	`LEG_ESI`	2025-07-07 17:33:02	3	2025-07-07 00:00:00	NULL
+`202520260SB298`	`CX22`	`Bennett`	2025-07-07 00:00:00	1	`AYE`	151467	`LEG_ESI`	2025-07-07 17:33:02	4	2025-07-07 00:00:00	NULL
+`202520260SB298`	`CX22`	`Caloza`	2025-07-07 00:00:00	1	`AYE`	151467	`LEG_ESI`	2025-07-07 17:33:02	5	2025-07-07 00:00:00	NULL
+`202520260SB298`	`CX22`	`Carrillo`	2025-07-07 00:00:00	1	`AYE`	151467	`LEG_ESI`	2025-07-07 17:33:02	6	2025-07-07 00:00:00	NULL
+`202520260SB298`	`CX22`	`Hart`	2025-07-07 00:00:00	1	`AYE`	151467	`LEG_ESI`	2025-07-07 17:33:02	7	2025-07-07 00:00:00	NULL
+`202520260SB298`	`CX22`	`Hoover`	2025-07-07 00:00:00	1	`AYE`	151467	`LEG_ESI`	2025-07-07 17:33:02	8	2025-07-07 00:00:00	NULL
+`202520260SB298`	`CX22`	`Jackson`	2025-07-07 00:00:00	1	`AYE`	151467	`LEG_ESI`	2025-07-07 17:33:02	9	2025-07-07 00:00:00	NULL
+`202520260SB298`	`CX22`	`Lackey`	2025-07-07 00:00:00	1	`AYE`	151467	`LEG_ESI`	2025-07-07 17:33:02	10	2025-07-07 00:00:00	NULL
+`202520260SB298`	`CX22`	`Lowenthal`	2025-07-07 00:00:00	1	`AYE`	151467	`LEG_ESI`	2025-07-07 17:33:02	11	2025-07-07 00:00:00	NULL
+`202520260SB298`	`CX22`	`Macedo`	2025-07-07 00:00:00	1	`AYE`	151467	`LEG_ESI`	2025-07-07 17:33:02	12	2025-07-07 00:00:00	NULL
+`202520260SB298`	`CX22`	`Papan`	2025-07-07 00:00:00	1	`AYE`	151467	`LEG_ESI`	2025-07-07 17:33:02	13	2025-07-07 00:00:00	NULL
+`202520260SB298`	`CX22`	`Ransom`	2025-07-07 00:00:00	1	`AYE`	151467	`LEG_ESI`	2025-07-07 17:33:02	14	2025-07-07 00:00:00	NULL
+`202520260SB298`	`CX22`	`Rogers`	2025-07-07 00:00:00	1	`AYE`	151467	`LEG_ESI`	2025-07-07 17:33:02	15	2025-07-07 00:00:00	NULL
+`202520260SB298`	`CX22`	`Ward`	2025-07-07 00:00:00	1	`AYE`	151467	`LEG_ESI`	2025-07-07 17:33:02	16	2025-07-07 00:00:00	NULL
+`202520260AJR15`	`CS66`	`Archuleta`	2025-08-25 00:00:00	1	`AYE`	147658	`LEG_ESI`	2025-08-26 09:07:05	1	2025-08-25 00:00:00	NULL
+`202520260AJR15`	`CS66`	`Grove`	2025-08-25 00:00:00	1	`ABS`	147658	`LEG_ESI`	2025-08-26 09:07:05	2	2025-08-25 00:00:00	NULL
+`202520260AJR15`	`CS66`	`McNerney`	2025-08-25 00:00:00	1	`AYE`	147658	`LEG_ESI`	2025-08-26 09:07:05	3	2025-08-25 00:00:00	NULL
+`202520260AJR15`	`CS66`	`Menjivar`	2025-08-25 00:00:00	1	`AYE`	147658	`LEG_ESI`	2025-08-26 09:07:05	4	2025-08-25 00:00:00	NULL
+`202520260AJR15`	`CS66`	`Umberg`	2025-08-25 00:00:00	1	`AYE`	147658	`LEG_ESI`	2025-08-26 09:07:05	5	2025-08-25 00:00:00	NULL
+`202520260AB2221`	`CX32`	`Bauer-Kahan`	2026-04-21 00:00:00	1	`AYE`	147519	`LEG_ESI`	2026-04-22 10:50:32	1	2026-04-21 00:00:00	NULL
+`202520260AB2221`	`CX32`	`Macedo`	2026-04-21 00:00:00	1	`AYE`	147519	`LEG_ESI`	2026-04-22 10:50:32	2	2026-04-21 00:00:00	NULL
+`202520260AB2221`	`CX32`	`Bryan`	2026-04-21 00:00:00	1	`AYE`	147519	`LEG_ESI`	2026-04-22 10:50:32	3	2026-04-21 00:00:00	NULL
+`202520260AB2221`	`CX32`	`DeMaio`	2026-04-21 00:00:00	1	`AYE`	147519	`LEG_ESI`	2026-04-22 10:50:32	4	2026-04-21 00:00:00	NULL
+`202520260AB2221`	`CX32`	`Hoover`	2026-04-21 00:00:00	1	`AYE`	147519	`LEG_ESI`	2026-04-22 10:50:32	5	2026-04-21 00:00:00	NULL
+`202520260AB2221`	`CX32`	`Irwin`	2026-04-21 00:00:00	1	`AYE`	147519	`LEG_ESI`	2026-04-22 10:50:32	6	2026-04-21 00:00:00	NULL
+`202520260AB2221`	`CX32`	`Lowenthal`	2026-04-21 00:00:00	1	`AYE`	147519	`LEG_ESI`	2026-04-22 10:50:32	7	2026-04-21 00:00:00	NULL
+`202520260AB2221`	`CX32`	`McKinnor`	2026-04-21 00:00:00	1	`AYE`	147519	`LEG_ESI`	2026-04-22 10:50:32	8	2026-04-21 00:00:00	NULL
+`202520260AB2221`	`CX32`	`Ortega`	2026-04-21 00:00:00	1	`AYE`	147519	`LEG_ESI`	2026-04-22 10:50:32	9	2026-04-21 00:00:00	NULL
+`202520260AB2221`	`CX32`	`Patterson`	2026-04-21 00:00:00	1	`AYE`	147519	`LEG_ESI`	2026-04-22 10:50:32	10	2026-04-21 00:00:00	NULL
+`202520260AB2221`	`CX32`	`Pellerin`	2026-04-21 00:00:00	1	`AYE`	147519	`LEG_ESI`	2026-04-22 10:50:32	11	2026-04-21 00:00:00	NULL
+`202520260AB2221`	`CX32`	`Petrie-Norris`	2026-04-21 00:00:00	1	`AYE`	147519	`LEG_ESI`	2026-04-22 10:50:32	12	2026-04-21 00:00:00	NULL
+`202520260AB2221`	`CX32`	`Ward`	2026-04-21 00:00:00	1	`AYE`	147519	`LEG_ESI`	2026-04-22 10:50:32	13	2026-04-21 00:00:00	NULL
+`202520260AB2221`	`CX32`	`Wicks`	2026-04-21 00:00:00	1	`AYE`	147519	`LEG_ESI`	2026-04-22 10:50:32	14	2026-04-21 00:00:00	NULL
+`202520260AB2221`	`CX32`	`Wilson`	2026-04-21 00:00:00	1	`AYE`	147519	`LEG_ESI`	2026-04-22 10:50:32	15	2026-04-21 00:00:00	NULL
+`202520260AB2221`	`CS53`	`Umberg`	2026-06-23 00:00:00	1	`AYE`	147622	`LEG_ESI`	2026-06-24 12:24:15	1	2026-06-23 00:00:00	NULL
+`202520260AB2221`	`CS53`	`Niello`	2026-06-23 00:00:00	1	`AYE`	147622	`LEG_ESI`	2026-06-24 12:24:15	2	2026-06-23 00:00:00	NULL
+`202520260AB2221`	`CS53`	`Allen`	2026-06-23 00:00:00	1	`AYE`	147622	`LEG_ESI`	2026-06-24 12:24:15	3	2026-06-23 00:00:00	NULL
+`202520260AB2221`	`CS53`	`Ashby`	2026-06-23 00:00:00	1	`AYE`	147622	`LEG_ESI`	2026-06-24 12:24:15	4	2026-06-23 00:00:00	NULL
+`202520260AB2221`	`CS53`	`Caballero`	2026-06-23 00:00:00	1	`AYE`	147622	`LEG_ESI`	2026-06-24 12:24:15	5	2026-06-23 00:00:00	NULL
+`202520260AB2221`	`CS53`	`Durazo`	2026-06-23 00:00:00	1	`AYE`	147622	`LEG_ESI`	2026-06-24 12:24:15	6	2026-06-23 00:00:00	NULL
+`202520260AB2221`	`CS53`	`Laird`	2026-06-23 00:00:00	1	`AYE`	147622	`LEG_ESI`	2026-06-24 12:24:15	7	2026-06-23 00:00:00	NULL
+`202520260AB2221`	`CS53`	`Reyes`	2026-06-23 00:00:00	1	`AYE`	147622	`LEG_ESI`	2026-06-24 12:24:15	8	2026-06-23 00:00:00	NULL
+`202520260AB2221`	`CS53`	`Stern`	2026-06-23 00:00:00	1	`AYE`	147622	`LEG_ESI`	2026-06-24 12:24:15	9	2026-06-23 00:00:00	NULL
+`202520260AB2221`	`CS53`	`Valladares`	2026-06-23 00:00:00	1	`AYE`	147622	`LEG_ESI`	2026-06-24 12:24:15	10	2026-06-23 00:00:00	NULL
+`202520260AB2221`	`CS53`	`Wahab`	2026-06-23 00:00:00	1	`AYE`	147622	`LEG_ESI`	2026-06-24 12:24:15	11	2026-06-23 00:00:00	NULL
+`202520260AB2221`	`CS53`	`Weber Pierson`	2026-06-23 00:00:00	1	`AYE`	147622	`LEG_ESI`	2026-06-24 12:24:15	12	2026-06-23 00:00:00	NULL
+`202520260AB2221`	`CS53`	`Wiener`	2026-06-23 00:00:00	1	`AYE`	147622	`LEG_ESI`	2026-06-24 12:24:15	13	2026-06-23 00:00:00	NULL
+`202520260SJR15`	`CS56`	`Smallwood-Cuevas`	2026-07-01 00:00:00	1	`NOE`	149399	`LEG_ESI`	2026-07-01 12:39:02	1	2026-07-01 00:00:00	NULL
+`202520260SJR15`	`CS56`	`Strickland`	2026-07-01 00:00:00	1	`AYE`	149399	`LEG_ESI`	2026-07-01 12:39:02	2	2026-07-01 00:00:00	NULL
+`202520260SJR15`	`CS56`	`Cortese`	2026-07-01 00:00:00	1	`ABS`	149399	`LEG_ESI`	2026-07-01 12:39:02	3	2026-07-01 00:00:00	NULL
+`202520260SJR15`	`CS56`	`Durazo`	2026-07-01 00:00:00	1	`NOE`	149399	`LEG_ESI`	2026-07-01 12:39:02	4	2026-07-01 00:00:00	NULL
+`202520260SJR15`	`CS56`	`Laird`	2026-07-01 00:00:00	1	`NOE`	149399	`LEG_ESI`	2026-07-01 12:39:02	5	2026-07-01 00:00:00	NULL
+==> BILL_MOTION_TBL.dat
+147493	`Be adopted. To Consent Calendar.`	`LEG_ESI`	2015-02-09 12:03:54
+147573	`Do pass and be re-referred to the Committee on [Local Government]`	`LEG_ESI`	2015-03-23 15:55:58
+147633	`Do pass`	`LEG_ESI`	2015-03-25 13:09:20
+147510	`Do pass and be re-referred to the Committee on [Appropriations]`	`LEG_ESI`	2015-03-04 16:17:25
+147519	`Do pass as amended and be re-referred to the Committee on [Appropriations]`	`LEG_ESI`	2015-03-11 10:59:39
+147622	`Do pass, but first be re-referred to the Committee on [Appropriations] with the recommendation: To Consent Calendar`	`LEG_ESI`	2015-03-24 13:01:30
+147658	`Be adopted and be ordered to the Consent Calendar`	`LEG_ESI`	2015-04-06 14:21:30
+147670	`Do pass as amended, but first amend, and re-refer to the Committee on [Environmental Quality]`	`LEG_ESI`	2015-04-07 13:55:49
+147504	`Do pass as amended, but first amend, and re-refer to the Committee on [Appropriations]`	`LEG_ESI`	2015-02-25 14:46:57
+149399	`Be adopted, but first be re-referred to the Committee on [Appropriations]`	`LEG_ESI`	2015-06-29 15:18:29
+151467	`Do pass and be re-referred to the Committee on [Natural Resources] with recommendation: To Consent Calendar`	`LEG_ESI`	2016-04-06 14:08:58
+163108	`Do pass as amended, but first amend, and re-refer to the Committee on [Housing]`	`LEG_ESI`	2019-03-20 14:24:26
+183702	`HR 1 PACHECO Assembly Third Reading`	`LEG_ESI`	2024-12-02 15:48:06
+==> COMMITTEE_HEARING_TBL.dat
+`202520261SB1`	`CS`	62	2025-01-22 00:00:00	`CS62`	`LEG_ESI`	2025-01-21 11:21:56
+`202520260SB734`	`CS`	72	2025-04-01 00:00:00	`CS72`	`LEG_ESI`	2025-03-25 15:24:06
+`202520260AB507`	`CX`	10	2025-04-24 00:00:00	`CX10`	`LEG_ESI`	2025-04-25 10:32:57
+`202520260SB298`	`CS`	61	2025-05-12 00:00:00	`CS61`	`LEG_ESI`	2025-05-08 14:53:49
+`202520260SB298`	`CS`	71	2025-04-07 00:00:00	`CS71`	`LEG_ESI`	2025-04-04 09:49:39
+`202520260AB507`	`CX`	15	2025-04-30 00:00:00	`CX15`	`LEG_ESI`	2025-05-21 09:10:07
+`202520260AB507`	`CX`	25	2025-05-14 00:00:00	`CX25`	`LEG_ESI`	2025-05-12 17:12:15
+`202520260SB298`	`CS`	64	2025-04-30 00:00:00	`CS64`	`LEG_ESI`	2025-04-29 16:40:49
+`202520260SB298`	`CS`	61	2025-05-23 00:00:00	`CS61`	`LEG_ESI`	2025-05-19 14:49:17
+`202520260AJR15`	`CX`	38	2025-07-01 00:00:00	`CX38`	`LEG_ESI`	2025-06-19 10:49:13
+`202520260SB734`	`CX`	25	2025-07-02 00:00:00	`CX25`	`LEG_ESI`	2025-06-26 15:11:46
+`202520260SB298`	`CX`	16	2025-07-14 00:00:00	`CX16`	`LEG_ESI`	2025-07-10 11:37:52
+`202520260SB734`	`CX`	18	2025-06-17 00:00:00	`CX18`	`LEG_ESI`	2025-06-12 15:04:59
+`202520260SB298`	`CX`	22	2025-07-07 00:00:00	`CX22`	`LEG_ESI`	2025-07-02 09:22:18
+`202520260SB298`	`CX`	25	2025-08-29 00:00:00	`CX25`	`LEG_ESI`	2025-08-21 14:06:58
+`202520260AJR15`	`CS`	66	2025-08-25 00:00:00	`CS66`	`LEG_ESI`	2025-08-18 10:32:03
+`202520260SB298`	`CX`	25	2025-08-20 00:00:00	`CX25`	`LEG_ESI`	2025-08-18 15:24:50
+`202520260AB507`	`CS`	82	2025-07-02 00:00:00	`CS82`	`LEG_ESI`	2025-06-30 14:22:35
+`202520260AB507`	`CS`	75	2025-07-15 00:00:00	`CS75`	`LEG_ESI`	2025-07-14 15:22:39
+`202520260AB507`	`CS`	61	2025-08-18 00:00:00	`CS61`	`LEG_ESI`	2025-08-15 10:39:02
+`202520260AB507`	`CS`	61	2025-08-29 00:00:00	`CS61`	`LEG_ESI`	2025-08-25 14:48:32
+`202520260AB2221`	`CX`	32	2026-04-21 00:00:00	`CX32`	`LEG_ESI`	2026-04-20 15:03:48
+`202520260AB2221`	`CX`	32	2026-04-21 00:00:00	`CX32`	`LEG_ESI`	2026-04-17 11:47:23
+`202520260AB2221`	`CX`	25	2026-05-13 00:00:00	`CX25`	`LEG_ESI`	2026-05-07 14:28:33
+`202520260AB2221`	`CX`	25	2026-05-14 00:00:00	`CX25`	`LEG_ESI`	2026-05-14 09:55:09
+`202520260AB2221`	`CS`	53	2026-06-23 00:00:00	`CS53`	`LEG_ESI`	2026-06-22 15:39:27
+`202520260AB2221`	`CS`	61	2026-08-13 00:00:00	`CS61`	`LEG_ESI`	2026-08-12 14:54:27
+`202520260SJR15`	`CS`	56	2026-07-01 00:00:00	`CS56`	`LEG_ESI`	2026-06-30 10:22:16
+`202520260AB2221`	`CS`	61	2026-08-03 00:00:00	`CS61`	`LEG_ESI`	2026-07-29 11:30:27
+==> COMMITTEE_AGENDA_TBL.dat
+`CS61`	`Appropriations`	2025-05-12 00:00:00	`10 a.m.`	`1021 O Street, Room 2200`	NULL	NULL	NULL	NULL
+`CS72`	`Public Safety`	2025-04-01 00:00:00	`9:30 a.m.`	`1021 O Street, Room 2200`	NULL	NULL	NULL	NULL
+`CS62`	`Budget and Fiscal Review`	2025-01-22 00:00:00	`2 p.m.`	`1021 O Street, Room 1200`	NULL	NULL	NULL	NULL
+`CS71`	`Energy, Utilities and Communications`	2025-04-07 00:00:00	`3 p.m. or upon adjournment of Session`	`1021 O Street, Room 1200`	NULL	NULL	NULL	NULL
+`CS61`	`Appropriations`	2025-05-23 00:00:00	`Upon adjournment of Session`	`1021 O Street, Room 2200`	NULL	NULL	NULL	NULL
+`CX25`	`Appropriations`	2025-05-14 00:00:00	`9 a.m.`	`1021 O Street, Room 1100`	NULL	NULL	NULL	NULL
+`CX10`	`Housing and Community Development`	2025-04-24 00:00:00	`Upon adjournment of Session`	`State Capitol, Room 126`	NULL	NULL	NULL	NULL
+`CX15`	`Local Government`	2025-04-30 00:00:00	`1:30 p.m.`	`State Capitol, Room 447`	NULL	NULL	NULL	NULL
+`CS82`	`Local Government`	2025-07-02 00:00:00	`9:30 a.m.`	`State Capitol, Room 113`	NULL	NULL	NULL	NULL
+`CX22`	`Transportation`	2025-07-07 00:00:00	`2:30 p.m.`	`1021 O Street, Room 1100`	NULL	NULL	NULL	NULL
+`CX25`	`Appropriations`	2025-07-02 00:00:00	`9 a.m.`	`1021 O Street, Room 1100`	NULL	NULL	NULL	NULL
+`CX16`	`Natural Resources`	2025-07-14 00:00:00	`2:30 p.m.`	`State Capitol, Room 437`	NULL	NULL	NULL	NULL
+`CS75`	`Housing`	2025-07-15 00:00:00	`1:30 p.m.`	`1021 O Street, Room 2100`	NULL	NULL	NULL	NULL
+`CS61`	`Appropriations`	2025-08-18 00:00:00	`10 a.m.`	`1021 O Street, Room 2200`	NULL	NULL	NULL	NULL
+`CS66`	`Military and Veterans Affairs`	2025-08-25 00:00:00	`3 p.m. or upon adjournment of Session`	`1021 O Street, Room 2200`	NULL	NULL	NULL	NULL
+`CX25`	`Appropriations`	2025-08-20 00:00:00	`9 a.m.`	`1021 O Street, Room 1100`	NULL	NULL	NULL	NULL
+`CS61`	`Appropriations`	2025-08-29 00:00:00	`Upon adjournment of Session`	`1021 O Street, Room 2200`	NULL	NULL	NULL	NULL
+`CX25`	`Appropriations`	2025-08-29 00:00:00	`Upon adjournment of Session`	`1021 O Street, Room 1100`	NULL	NULL	NULL	NULL
+`CX38`	`Military and Veterans Affairs`	2025-07-01 00:00:00	`4 p.m.`	`State Capitol, Room 126`	NULL	NULL	NULL	NULL
+`CS64`	`Environmental Quality`	2025-04-30 00:00:00	`9 a.m.`	`State Capitol, Room 113`	NULL	NULL	NULL	NULL
+`CX18`	`Public Safety`	2025-06-17 00:00:00	`9 a.m.`	`State Capitol, Room 126`	NULL	NULL	NULL	NULL
+`CX32`	`Privacy and Consumer Protection`	2026-04-21 00:00:00	`1:30 p.m.`	`State Capitol, Room 437`	NULL	NULL	NULL	NULL
+`CX25`	`Appropriations`	2026-05-13 00:00:00	`9 a.m.`	`1021 O Street, Room 1100`	NULL	NULL	NULL	NULL
+`CS61`	`Appropriations`	2026-08-13 00:00:00	`Upon adjournment of Session`	`1021 O Street, Room 2200`	NULL	NULL	NULL	NULL
+`CS53`	`Judiciary`	2026-06-23 00:00:00	`9:30 a.m.`	`1021 O Street, Room 2100`	NULL	NULL	NULL	NULL
+`CS61`	`Appropriations`	2026-08-03 00:00:00	`10 a.m.`	`1021 O Street, Room 2200`	NULL	NULL	NULL	NULL
+`CX32`	`Privacy and Consumer Protection`	2026-04-21 00:00:00	`1:30 p.m.`	`State Capitol, Room 437`	NULL	NULL	NULL	NULL
+`CS56`	`Labor, Public Employment and Retirement`	2026-07-01 00:00:00	`9:30 a.m.`	`1021 O Street, Room 2200`	NULL	NULL	NULL	NULL
+`CX25`	`Appropriations`	2026-05-14 00:00:00	`Upon adjournment of Session`	`1021 O Street, Room 1100`	NULL	NULL	NULL	NULL
+==> BILL_ANALYSIS_TBL.dat
+382130	`202520261SB1`	`A`	`STR`	`CZ01`	`ASSEMBLY FLOOR ANALYSIS`	`WIENER`	2025-01-29 00:00:00	2025-01-10 00:00:00	NULL	BILL_ANALYSIS_TBL_71.lob	`Y`	`Y`	`LEG_ESI`	2025-01-29 16:48:02
+387319	`202520260SB298`	`S`	`FLOOR`	`CZ09`	`Sen. Floor Analyses`	`Caballero`	2025-05-25 00:00:00	2025-04-10 00:00:00	NULL	BILL_ANALYSIS_TBL_292.lob	`Y`	`Y`	`LEG_ESI`	2025-05-25 15:24:02
+388357	`202520260SB734`	`A`	`SBPCA`	`CX18`	`Assembly Public Safety`	`Caballero`	2025-06-16 09:31:04	2025-05-08 00:00:00	NULL	BILL_ANALYSIS_TBL_1274.lob	`Y`	`Y`	`LEG_ESI`	2025-06-16 09:31:04
+386860	`202520260AB507`	`A`	`ATR`	`CZ01`	`ASSEMBLY FLOOR ANALYSIS`	`HANEY`	2025-05-15 00:00:00	2025-02-10 00:00:00	NULL	BILL_ANALYSIS_TBL_2171.lob	`Y`	`Y`	`LEG_ESI`	2025-05-22 10:57:08
+382057	`202520260HR1`	`A`	`ATR`	`CZ01`	`ASSEMBLY FLOOR ANALYSIS`	`PACHECO`	2024-12-02 00:00:00	2024-12-02 00:00:00	NULL	BILL_ANALYSIS_TBL_2387.lob	`Y`	`Y`	`LEG_ESI`	2024-12-02 10:50:03
+386527	`202520260AB507`	`A`	`ABPCA`	`CX25`	`Assembly Appropriations`	`Haney`	2025-05-12 22:16:21	2025-02-10 00:00:00	NULL	BILL_ANALYSIS_TBL_2900.lob	`Y`	`Y`	`LEG_ESI`	2025-05-12 22:16:21
+382088	`202520261SB1`	`S`	`CMTE`	`CS62`	`Senate Committee on Budget and Fiscal Review`	`Wiener`	2025-01-20 18:44:49	2025-01-10 00:00:00	NULL	BILL_ANALYSIS_TBL_3370.lob	`Y`	`Y`	`LEG_ESI`	2025-01-20 18:44:49
+383036	`202520260SB734`	`S`	`CMTE`	`CS72`	`Senate Public Safety`	`Caballero`	2025-03-28 16:14:48	2025-03-24 00:00:00	NULL	BILL_ANALYSIS_TBL_3441.lob	`Y`	`Y`	`LEG_ESI`	2025-03-28 16:14:48
+384812	`202520260SB734`	`S`	`FLOOR`	`CZ09`	`Sen. Floor Analyses`	`Caballero`	2025-04-23 00:00:00	2025-04-02 00:00:00	NULL	BILL_ANALYSIS_TBL_3526.lob	`Y`	`Y`	`LEG_ESI`	2025-04-23 16:32:02
+385383	`202520260SB298`	`S`	`CMTE`	`CS64`	`Senate Environmental Quality`	`Caballero`	2025-04-28 12:04:01	2025-04-10 00:00:00	NULL	BILL_ANALYSIS_TBL_3647.lob	`Y`	`Y`	`LEG_ESI`	2025-04-28 12:04:01
+385621	`202520260AB507`	`A`	`ABPCA`	`CX15`	`Assembly Local Government`	`Haney`	2025-04-29 11:40:43	2025-02-10 00:00:00	NULL	BILL_ANALYSIS_TBL_3816.lob	`Y`	`Y`	`LEG_ESI`	2025-04-29 11:40:43
+384771	`202520260AB507`	`A`	`ABPCA`	`CX10`	`Assembly Housing and Community Development`	`Haney`	2025-04-22 16:42:37	2025-02-10 00:00:00	NULL	BILL_ANALYSIS_TBL_3927.lob	`Y`	`Y`	`LEG_ESI`	2025-04-22 16:42:37
+389125	`202520260AB507`	`S`	`CMTE`	`CS82`	`Senate Local Government`	`Haney`	2025-06-27 17:05:39	2025-02-10 00:00:00	NULL	BILL_ANALYSIS_TBL_4127.lob	`Y`	`Y`	`LEG_ESI`	2025-06-27 17:05:39
+388954	`202520260AJR15`	`A`	`ABPCA`	`CX38`	`Assembly Military and Veterans Affairs`	`Alanis`	2025-06-27 11:03:15	2025-06-11 00:00:00	NULL	BILL_ANALYSIS_TBL_4694.lob	`Y`	`Y`	`LEG_ESI`	2025-06-27 11:03:15
+386456	`202520260SB734`	`S`	`FLOOR`	`CZ09`	`Sen. Floor Analyses`	`Caballero`	2025-05-12 00:00:00	2025-05-08 00:00:00	NULL	BILL_ANALYSIS_TBL_4905.lob	`Y`	`Y`	`LEG_ESI`	2025-05-12 16:08:02
+382114	`202520261SB1`	`S`	`FLOOR`	`CZ09`	`Sen. Floor Analyses`	`Wiener`	2025-01-22 00:00:00	2025-01-10 00:00:00	NULL	BILL_ANALYSIS_TBL_4974.lob	`Y`	`Y`	`LEG_ESI`	2025-01-22 17:40:02
+386313	`202520260SB298`	`S`	`CMTE`	`CS61`	`Senate Appropriations`	`Caballero`	2025-05-09 14:28:16	2025-04-10 00:00:00	NULL	BILL_ANALYSIS_TBL_5733.lob	`Y`	`Y`	`LEG_ESI`	2025-05-09 14:28:16
+383509	`202520260SB298`	`S`	`CMTE`	`CS71`	`Senate Energy, Utilities and Communications`	`Caballero`	2025-04-04 17:11:59	2025-02-10 00:00:00	NULL	BILL_ANALYSIS_TBL_6630.lob	`Y`	`Y`	`LEG_ESI`	2025-04-04 17:11:59
+389467	`202520260SB298`	`A`	`SBPCA`	`CX22`	`Assembly Transportation`	`Caballero`	2025-07-03 14:18:54	2025-04-10 00:00:00	NULL	BILL_ANALYSIS_TBL_7027.lob	`Y`	`Y`	`LEG_ESI`	2025-07-03 14:18:54
+392094	`202520260SB298`	`A`	`STR`	`CZ01`	`ASSEMBLY FLOOR ANALYSIS`	`CABALLERO`	2025-09-02 00:00:00	2025-06-27 00:00:00	NULL	BILL_ANALYSIS_TBL_7299.lob	`Y`	`Y`	`LEG_ESI`	2025-09-02 17:02:03
+398209	`202520260AB2221`	`A`	`ABPCA`	`CX25`	`Assembly Appropriations`	`Irwin`	2026-05-12 12:19:29	2026-04-23 00:00:00	NULL	BILL_ANALYSIS_TBL_7782.lob	`Y`	`Y`	`LEG_ESI`	2026-05-12 12:19:29
+390067	`202520260SB298`	`A`	`SBPCA`	`CX16`	`Assembly Natural Resources`	`Caballero`	2025-07-11 14:28:17	2025-06-27 00:00:00	NULL	BILL_ANALYSIS_TBL_10660.lob	`Y`	`Y`	`LEG_ESI`	2025-07-11 14:28:17
+392262	`202520260SB298`	`A`	`STR`	`CZ01`	`ASSEMBLY FLOOR ANALYSIS`	`CABALLERO`	2025-09-02 00:00:00	2025-09-02 00:00:00	NULL	BILL_ANALYSIS_TBL_11132.lob	`Y`	`Y`	`LEG_ESI`	2025-09-09 11:44:27
+392223	`202520260AB507`	`S`	`FLOOR`	`CZ09`	`Sen. Floor Analyses`	`Haney`	2025-09-02 00:00:00	2025-08-29 00:00:00	NULL	BILL_ANALYSIS_TBL_11230.lob	`Y`	`Y`	`LEG_ESI`	2025-09-02 18:02:03
+389506	`202520260SB734`	`A`	`STR`	`CZ01`	`ASSEMBLY FLOOR ANALYSIS`	`CABALLERO`	2025-07-03 00:00:00	2025-05-08 00:00:00	NULL	BILL_ANALYSIS_TBL_11291.lob	`Y`	`Y`	`LEG_ESI`	2025-07-07 12:36:59
+391746	`202520260AB507`	`S`	`CMTE`	`CS61`	`Senate Appropriations`	`Haney`	2025-08-29 13:18:08	2025-07-03 00:00:00	NULL	BILL_ANALYSIS_TBL_13036.lob	`Y`	`Y`	`LEG_ESI`	2025-08-29 13:18:08
+401965	`202520260SJR15`	`S`	`CMTE`	`CS56`	`Senate Committee on Labor, Public Employment and Retirement`	`Jones`	2026-06-30 16:02:53	2026-05-07 00:00:00	NULL	BILL_ANALYSIS_TBL_13565.lob	`Y`	`Y`	`LEG_ESI`	2026-06-30 16:02:53
+402499	`202520260AB2221`	`S`	`CMTE`	`CS61`	`Senate Appropriations`	`Irwin`	2026-07-31 16:53:14	2026-04-23 00:00:00	NULL	BILL_ANALYSIS_TBL_13709.lob	`Y`	`Y`	`LEG_ESI`	2026-07-31 16:53:14
+393638	`202520260SB298`	`S`	`FLOOR`	`CZ09`	`Sen. Floor Analyses`	`Caballero`	2025-10-15 00:00:00	2025-09-13 00:00:00	NULL	BILL_ANALYSIS_TBL_15211.lob	`Y`	`Y`	`LEG_ESI`	2025-10-15 12:44:02
+392776	`202520260SB734`	`S`	`FLOOR`	`CZ09`	`Sen. Floor Analyses`	`Caballero`	2025-09-08 00:00:00	2025-09-04 00:00:00	NULL	BILL_ANALYSIS_TBL_15335.lob	`Y`	`Y`	`LEG_ESI`	2025-09-08 19:34:03
+392859	`202520260AB507`	`S`	`FLOOR`	`CZ09`	`Sen. Floor Analyses`	`Haney`	2025-09-08 00:00:00	2025-09-05 00:00:00	NULL	BILL_ANALYSIS_TBL_15351.lob	`Y`	`Y`	`LEG_ESI`	2025-09-08 21:16:03
+391111	`202520260SB298`	`A`	`SBPCA`	`CX25`	`Assembly Appropriations`	`Caballero`	2025-08-18 19:25:57	2025-06-27 00:00:00	NULL	BILL_ANALYSIS_TBL_16892.lob	`Y`	`Y`	`LEG_ESI`	2025-08-18 19:25:57
+391476	`202520260AJR15`	`S`	`CMTE`	`CS66`	`Senate Committee on Military and Veterans Affairs`	`Alanis`	2025-08-22 10:34:01	2025-06-11 00:00:00	NULL	BILL_ANALYSIS_TBL_17167.lob	`Y`	`Y`	`LEG_ESI`	2025-08-22 10:34:01
+390814	`202520260AB507`	`S`	`CMTE`	`CS61`	`Senate Appropriations`	`Haney`	2025-08-15 16:03:08	2025-07-03 00:00:00	NULL	BILL_ANALYSIS_TBL_18348.lob	`Y`	`Y`	`LEG_ESI`	2025-08-15 16:03:08
+389974	`202520260AB507`	`S`	`CMTE`	`CS75`	`Senate Housing`	`Haney`	2025-07-10 12:38:14	2025-07-03 00:00:00	NULL	BILL_ANALYSIS_TBL_18875.lob	`Y`	`Y`	`LEG_ESI`	2025-07-10 12:38:14
+405762	`202520260AB2221`	`S`	`FLOOR`	`CZ09`	`Sen. Floor Analyses`	`Irwin`	2026-08-28 00:00:00	2026-08-27 00:00:00	NULL	BILL_ANALYSIS_TBL_18908.lob	`Y`	`Y`	`LEG_ESI`	2026-08-28 12:44:02
+405928	`202520260AB2221`	`A`	`CSA1`	`CZ01`	`ASSEMBLY FLOOR ANALYSIS`	`IRWIN`	2026-08-30 00:00:00	2026-08-27 00:00:00	NULL	BILL_ANALYSIS_TBL_19197.lob	`Y`	`Y`	`LEG_ESI`	2026-08-30 20:50:56
+393040	`202520260SB298`	`S`	`FLOOR`	`CZ09`	`Sen. Floor Analyses`	`Caballero`	2025-09-09 00:00:00	2025-09-02 00:00:00	NULL	BILL_ANALYSIS_TBL_19214.lob	`Y`	`Y`	`LEG_ESI`	2025-09-09 12:38:03
+393260	`202520260AB507`	`A`	`CSA1`	`CZ01`	`ASSEMBLY FLOOR ANALYSIS`	`HANEY`	2025-09-10 00:00:00	2025-09-05 00:00:00	NULL	BILL_ANALYSIS_TBL_19515.lob	`Y`	`Y`	`LEG_ESI`	2025-09-11 11:57:07
+403867	`202520260AB2221`	`S`	`FLOOR`	`CZ09`	`Sen. Floor Analyses`	`Irwin`	2026-08-14 00:00:00	2026-04-23 00:00:00	NULL	BILL_ANALYSIS_TBL_20960.lob	`Y`	`Y`	`LEG_ESI`	2026-08-14 15:26:03
+396394	`202520260AB2221`	`A`	`ABPCA`	`CX32`	`Assembly Privacy and Consumer Protection`	`Irwin`	2026-04-19 23:45:14	2026-04-13 00:00:00	NULL	BILL_ANALYSIS_TBL_21960.lob	`Y`	`Y`	`LEG_ESI`	2026-04-19 23:45:14
+391641	`202520260SB734`	`A`	`STR`	`CZ01`	`ASSEMBLY FLOOR ANALYSIS`	`CABALLERO`	2025-08-27 00:00:00	2025-08-26 00:00:00	NULL	BILL_ANALYSIS_TBL_22145.lob	`Y`	`Y`	`LEG_ESI`	2025-08-28 16:36:11
+391676	`202520260AJR15`	`S`	`FLOOR`	`CZ09`	`Sen. Floor Analyses`	`Alanis`	2025-08-28 00:00:00	2025-06-11 00:00:00	NULL	BILL_ANALYSIS_TBL_22287.lob	`Y`	`Y`	`LEG_ESI`	2025-08-28 16:52:03
+400444	`202520260AB2221`	`S`	`CMTE`	`CS53`	`Senate Judiciary`	`Irwin`	2026-06-19 12:58:43	2026-04-23 00:00:00	NULL	BILL_ANALYSIS_TBL_22324.lob	`Y`	`Y`	`LEG_ESI`	2026-06-19 12:58:43
+398990	`202520260AB2221`	`A`	`ATR`	`CZ01`	`ASSEMBLY FLOOR ANALYSIS`	`IRWIN`	2026-05-20 00:00:00	2026-04-23 00:00:00	NULL	BILL_ANALYSIS_TBL_22600.lob	`Y`	`Y`	`LEG_ESI`	2026-05-21 22:32:28
+392693	`202520260SB734`	`A`	`STR`	`CZ01`	`ASSEMBLY FLOOR ANALYSIS`	`CABALLERO`	2025-09-05 00:00:00	2025-09-04 00:00:00	NULL	BILL_ANALYSIS_TBL_22649.lob	`Y`	`Y`	`LEG_ESI`	2025-09-08 14:12:12
+389316	`202520260SB734`	`A`	`SBPCA`	`CX25`	`Assembly Appropriations`	`Caballero`	2025-06-30 14:41:22	2025-05-08 00:00:00	NULL	BILL_ANALYSIS_TBL_22673.lob	`Y`	`Y`	`LEG_ESI`	2025-06-30 14:41:22
+==> LEGISLATOR_TBL.dat
+`SD02`	`20252026`	`McGuire, Mike`	`S`	`McGuire`	`Mike`	`McGuire`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2025-11-17 12:05:30	`Y`
+`AD03`	`20252026`	NULL	`A`	NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL	`Y`	`LEG_ESI`	2026-06-09 17:17:01	`Y`
+`AD78`	`20252026`	`Ward, Christopher M.`	`A`	`Ward`	`Christopher`	`Ward`	`M`	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2024-01-03 14:41:37	`Y`
+`SD13`	`20252026`	`Becker, Josh`	`S`	`Becker`	`Josh`	`Becker`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-05 15:25:52	`Y`
+`SD15`	`20252026`	`Cortese, Dave`	`S`	`Cortese`	`Dave`	`Cortese`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-05 15:53:12	`Y`
+`SD17`	`20252026`	`Laird, John`	`S`	`Laird`	`John`	`Laird`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-05 15:55:24	`Y`
+`SD33`	`20252026`	`Gonzalez, Lena A.`	`S`	`Gonzalez`	`Lena`	`Gonzalez`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2025-05-05 12:28:51	`Y`
+`SD27`	`20252026`	`Stern, Henry I.`	`S`	`Stern`	`Henry`	`Stern`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-05 15:23:45	`Y`
+`AD17`	`20252026`	`Haney, Matt`	`A`	`Haney`	`Matt`	`Haney`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:05:42	`Y`
+`AD11`	`20252026`	`Wilson, Lori D.`	`A`	`Wilson`	`Lori`	`Wilson`	`D`	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2022-12-29 13:49:54	`Y`
+`AD80`	`20252026`	`Alvarez, David`	`A`	`Alvarez`	`David`	`Alvarez`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2022-12-29 14:01:56	`Y`
+`AD59`	`20252026`	`Chen, Phillip`	`A`	`Chen`	`Phillip`	`Chen`	NULL	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2022-12-29 11:07:54	`Y`
+`AD22`	`20252026`	`Alanis, Juan`	`A`	`Alanis`	`Juan`	`Alanis`	NULL	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2022-12-29 13:51:03	`Y`
+`AD73`	`20252026`	`Petrie-Norris, Cottie`	`A`	`Petrie-Norris`	`Cottie`	`Petrie-Norris`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2022-12-29 11:21:12	`Y`
+`AD74`	`20252026`	`Davies, Laurie`	`A`	`Davies`	`Laurie`	`Davies`	NULL	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2022-12-29 13:47:49	`Y`
+`AD72`	`20252026`	`Dixon, Diane`	`A`	`Dixon`	`Diane`	`Dixon`	NULL	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2024-01-03 14:30:55	`Y`
+`AD77`	`20252026`	`Boerner, Tasha`	`A`	`Boerner`	`Tasha`	`Boerner`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2023-04-20 12:01:06	`Y`
+`AD04`	`20252026`	`Aguiar-Curry, Cecilia M.`	`A`	`Aguiar-Curry`	`Cecilia`	`Aguiar-Curry`	NULL	NULL	`Assemblymember`	`Assemblymember`	`DEM`	`Y`	`LEG_ESI`	2025-05-05 12:18:06	`Y`
+`AD31`	`20252026`	`Arambula, Joaquin`	`A`	`Arambula`	`Joaquin`	`Arambula`	NULL	NULL	`Assemblymember`	`Assemblymember`	`DEM`	`Y`	`LEG_ESI`	2025-05-05 12:25:24	`Y`
+`SD36`	`20252026`	`Strickland, Tony`	`S`	`Strickland`	`Tony`	`Strickland`	NULL	NULL	`Senator`	`Senator`	`REP`	`Y`	`LEG_ESI`	2025-03-10 15:17:39	`Y`
+`AD16`	`20252026`	`Bauer-Kahan, Rebecca`	`A`	`Bauer-Kahan`	`Rebecca`	`Bauer-Kahan`	NULL	NULL	`Assemblymember`	`Assemblymember`	`DEM`	`Y`	`LEG_ESI`	2025-05-05 12:23:41	`Y`
+`AD48`	`20252026`	`Rubio, Blanca E.`	`A`	`Blanca Rubio`	`Blanca`	`Rubio`	NULL	NULL	`Assemblymember`	`Assemblymember`	`DEM`	`Y`	`LEG_ESI`	2025-05-05 12:24:23	`Y`
+`AD15`	`20252026`	`Ávila Farías, Anamarie`	`A`	`Ávila Farías`	`Anamarie`	`Ávila Farías`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-01-30 08:19:08	`Y`
+`AD03`	`20252026`	`Gallagher, James`	`A`	`Gallagher`	`James`	`Gallagher`	NULL	NULL	`Assemblymember`	`Assemblymember`	`REP`	`Y`	`LEG_ESI`	2026-06-09 17:17:01	`N`
+`AD01`	`20252026`	`Hadwick, Heather`	`A`	`Hadwick`	`Heather`	`Hadwick`	NULL	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2025-02-28 17:01:40	`Y`
+`AD02`	`20252026`	`Rogers, Chris`	`A`	`Rogers`	`Chris`	`Rogers`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:05:29	`Y`
+`AD06`	`20252026`	`Krell, Maggy`	`A`	`Krell`	`Maggy`	`Krell`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:06:24	`Y`
+`AD08`	`20252026`	`Tangipa, David J.`	`A`	`Tangipa`	`David`	`Tangipa`	`J`	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2026-08-06 12:58:41	`Y`
+`AD13`	`20252026`	`Ransom, Rhodesia`	`A`	`Ransom`	`Rhodesia`	`Ransom`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:02:55	`Y`
+`AD19`	`20252026`	`Stefani, Catherine`	`A`	`Stefani`	`Catherine`	`Stefani`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:04:06	`Y`
+`AD66`	`20252026`	`Muratsuchi, Al`	`A`	`Muratsuchi`	`Al`	`Muratsuchi`	NULL	NULL	`Assemblymember`	`Assemblymember`	`DEM`	`Y`	`LEG_ESI`	2025-05-05 12:26:06	`Y`
+`AD20`	`20252026`	`Ortega, Liz`	`A`	`Ortega`	`Liz`	`Ortega`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2022-12-29 13:58:26	`Y`
+`AD38`	`20252026`	`Bennett, Steve`	`A`	`Bennett`	`Steve`	`Bennett`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:07:08	`Y`
+`AD68`	`20252026`	`Valencia, Avelino`	`A`	`Valencia`	`Avelino`	`Valencia`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:07:00	`Y`
+`AD69`	`20252026`	`Lowenthal, Josh`	`A`	`Lowenthal`	`Josh`	`Lowenthal`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:06:52	`Y`
+`AD71`	`20252026`	`Sanchez, Kate`	`A`	`Sanchez`	`Kate`	`Sanchez`	NULL	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2026-08-06 12:56:58	`Y`
+`AD07`	`20252026`	`Hoover, Josh`	`A`	`Hoover`	`Josh`	`Hoover`	NULL	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2026-08-06 12:57:55	`Y`
+`AD23`	`20252026`	`Berman, Marc`	`A`	`Berman`	`Marc`	`Berman`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2023-05-01 08:41:24	`Y`
+`AD14`	`20252026`	`Wicks, Buffy`	`A`	`Wicks`	`Buffy`	`Wicks`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2024-01-03 14:43:37	`Y`
+`AD28`	`20252026`	`Pellerin, Gail`	`A`	`Pellerin`	`Gail`	`Pellerin`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2022-12-29 14:00:35	`Y`
+`AD34`	`20252026`	`Lackey, Tom`	`A`	`Lackey`	`Tom`	`Lackey`	NULL	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2024-01-03 14:31:52	`Y`
+`AD18`	`20252026`	`Bonta, Mia`	`A`	`Bonta`	`Mia`	`Bonta`	NULL	NULL	`Assemblymember`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2023-07-03 15:43:25	`Y`
+`SD24`	`20252026`	`Allen, Benjamin`	`S`	`Allen`	`Benjamin`	`Allen`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-05 15:26:34	`Y`
+`AD09`	`20252026`	`Flora, Heath`	`A`	`Flora`	`Heath`	`Flora`	NULL	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2026-08-04 07:26:07	`Y`
+`AD21`	`20252026`	`Papan, Diane`	`A`	`Papan`	`Diane`	`Papan`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:03:48	`Y`
+`AD35`	`20252026`	`Bains, Jasmeet`	`A`	`Bains`	`Jasmeet`	`Bains`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:05:05	`Y`
+`AD42`	`20252026`	`Irwin, Jacqui`	`A`	`Irwin`	`Jacqui`	`Irwin`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2022-12-29 11:22:01	`Y`
+`AD46`	`20252026`	`Gabriel, Jesse`	`A`	`Gabriel`	`Jesse`	`Gabriel`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2022-12-29 13:56:30	`Y`
+`AD61`	`20252026`	`McKinnor, Tina`	`A`	`McKinnor`	`Tina`	`McKinnor`	`S`	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2022-12-29 11:56:12	`Y`
+`AD67`	`20252026`	`Quirk-Silva, Sharon`	`A`	`Quirk-Silva`	`Sharon`	`Quirk-Silva`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2022-12-29 13:52:24	`Y`
+`AD12`	`20252026`	`Connolly, Damon`	`A`	`Connolly`	`Damon`	`Connolly`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2022-12-29 13:59:24	`Y`
+`AD24`	`20252026`	`Lee, Alex`	`A`	`Lee`	`Alex`	`Lee`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:06:03	`Y`
+`AD25`	`20252026`	`Kalra, Ash`	`A`	`Kalra`	`Ash`	`Kalra`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2022-12-29 12:01:18	`Y`
+`AD27`	`20252026`	`Soria, Esmeralda`	`A`	`Soria`	`Esmeralda`	`Soria`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2023-07-03 15:43:45	`Y`
+`AD56`	`20252026`	`Calderon, Lisa`	`A`	`Calderon`	`Lisa`	`Calderon`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2022-12-29 11:18:47	`Y`
+`AD37`	`20252026`	`Hart, Gregg`	`A`	`Hart`	`Gregg`	`Hart`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:06:41	`Y`
+`AD10`	`20252026`	`Nguyen, Stephanie`	`A`	`Nguyen`	`Stephanie`	`Nguyen`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2024-12-10 11:29:18	`Y`
+`AD51`	`20252026`	`Zbur, Rick Chavez`	`A`	`Zbur`	`Rick Chavez`	`Zbur`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2024-12-02 14:49:00	`Y`
+`AD64`	`20252026`	`Pacheco, Blanca`	`A`	`Pacheco`	`Blanca`	`Pacheco`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:04:35	`Y`
+`AD65`	`20252026`	`Gipson, Mike A.`	`A`	`Gipson`	`Mike`	`Gipson`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2023-07-03 15:23:38	`Y`
+`AD70`	`20252026`	`Ta, Tri`	`A`	`Ta`	`Tri`	`Ta`	NULL	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2022-12-29 13:48:00	`Y`
+`SD04`	`20252026`	`Alvarado-Gil, Marie`	`S`	`Alvarado-Gil`	`Marie`	`Alvarado-Gil`	NULL	NULL	`Senator`	`Senator`	`REP`	`Y`	`LEG_ESI`	2024-12-05 15:48:40	`Y`
+`SD18`	`20252026`	`Padilla, Stephen C.`	`S`	`Padilla`	`Stephen`	`Padilla`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2025-07-15 17:31:42	`Y`
+`SD20`	`20252026`	`Menjivar, Caroline`	`S`	`Menjivar`	`Caroline`	`Menjivar`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-05 15:49:41	`Y`
+`SD28`	`20252026`	`Smallwood-Cuevas, Lola`	`S`	`Smallwood-Cuevas`	`Lola`	`Smallwood-Cuevas`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-05 15:22:35	`Y`
+`SD10`	`20252026`	`Wahab, Aisha`	`S`	`Wahab`	`Aisha`	`Wahab`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2026-09-01 18:50:42	`N`
+`AD32`	`20252026`	`Ellis, Stan`	`A`	`Ellis`	`Stan`	`Ellis`	NULL	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2025-02-28 17:03:14	`Y`
+`SD30`	`20252026`	`Archuleta, Bob`	`S`	`Archuleta`	`Bob`	`Archuleta`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-05 15:22:10	`Y`
+`SD40`	`20252026`	`Jones, Brian W.`	`S`	`Jones`	`Brian`	`Jones`	`W`	NULL	`Senator`	`Senator`	`REP`	`Y`	`LEG_ESI`	2024-12-05 15:57:47	`Y`
+`SD16`	`20252026`	`Hurtado, Melissa`	`S`	`Hurtado`	`Melissa`	`Hurtado`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-05 15:21:45	`Y`
+`SD12`	`20252026`	`Grove, Shannon`	`S`	`Grove`	`Shannon`	`Grove`	NULL	NULL	`Senator`	`Senator`	`REP`	`Y`	`LEG_ESI`	2024-12-05 15:48:19	`Y`
+`AD49`	`20252026`	`Fong, Mike`	`A`	`Fong`	`Mike`	`Fong`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2024-12-03 15:57:16	`Y`
+`AD30`	`20252026`	`Addis, Dawn`	`A`	`Addis`	`Dawn`	`Addis`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2022-12-29 13:54:34	`Y`
+`SD14`	`20252026`	`Caballero, Anna M.`	`S`	`Caballero`	`Anna`	`Caballero`	`M`	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-05 15:26:14	`Y`
+`AD40`	`20252026`	`Schiavo, Pilar`	`A`	`Schiavo`	`Pilar`	`Schiavo`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:06:45	`Y`
+`AD45`	`20252026`	`Ramos, James C.`	`A`	`Ramos`	`James`	`Ramos`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:06:57	`Y`
+`AD47`	`20252026`	`Wallis, Greg`	`A`	`Wallis`	`Greg`	`Wallis`	NULL	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2023-02-09 09:22:13	`Y`
+`AD55`	`20252026`	`Bryan, Isaac G.`	`A`	`Bryan`	`Isaac`	`Bryan`	`G`	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:04:54	`Y`
+`SD06`	`20252026`	`Niello, Roger W.`	`S`	`Niello`	`Roger`	`Niello`	NULL	NULL	`Senator`	`Senator`	`REP`	`Y`	`LEG_ESI`	2024-12-05 15:16:12	`Y`
+`AD60`	`20252026`	`Jackson, Corey A.`	`A`	`Jackson`	`Corey`	`Jackson`	`A`	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2023-08-10 09:38:23	`Y`
+`AD63`	`20252026`	`Essayli, Bill`	`A`	`Essayli`	`Bill`	`Essayli`	NULL	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2025-04-02 12:57:38	`N`
+`SD26`	`20252026`	`Durazo, Maria Elena`	`S`	`Durazo`	`Maria Elena`	`Durazo`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-05 15:25:11	`Y`
+`SD32`	`20252026`	`Seyarto, Kelly`	`S`	`Seyarto`	`Kelly`	`Seyarto`	NULL	NULL	`Senator`	`Senator`	`REP`	`Y`	`LEG_ESI`	2024-12-05 15:57:19	`Y`
+`SD38`	`20252026`	`Blakespear, Catherine S.`	`S`	`Blakespear`	`Catherine`	`Blakespear`	`S`	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2025-10-02 13:08:40	`Y`
+`SD08`	`20252026`	`Ashby, Angelique V.`	`S`	`Ashby`	`Angelique`	`Ashby`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-05 15:50:14	`Y`
+`SD22`	`20252026`	`Rubio, Susan`	`S`	`Rubio`	`Susan`	`Rubio`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2025-05-05 12:26:44	`Y`
+`SD34`	`20252026`	`Umberg, Thomas J.`	`S`	`Umberg`	`Thomas`	`Umberg`	`J`	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2025-05-05 12:27:26	`Y`
+`SD11`	`20252026`	`Wiener, Scott D.`	`S`	`Wiener`	`Scott`	`Wiener`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2025-05-05 12:28:02	`Y`
+`AD41`	`20252026`	`Harabedian, John`	`A`	`Harabedian`	`John`	`Harabedian`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:06:10	`Y`
+`AD44`	`20252026`	`Schultz, Nick`	`A`	`Schultz`	`Nick`	`Schultz`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:05:37	`Y`
+`AD50`	`20252026`	`Garcia, Robert`	`A`	`Garcia`	`Robert`	`Garcia`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:05:16	`Y`
+`AD15`	`20252026`	`Avila Farias, Anamarie`	`A`	`Avila Farias`	`Anamarie`	`Avila Farias`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-01-30 08:19:02	`N`
+`SD21`	`20252026`	`Limón, Monique`	`S`	`Limón`	`Monique`	`Limón`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2025-11-17 12:05:41	`Y`
+`SD09`	`20252026`	`Grayson, Timothy S.`	`S`	`Grayson`	`Timothy`	`Grayson`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-05 15:56:12	`Y`
+`SD31`	`20252026`	`Cervantes, Sabrina`	`S`	`Cervantes`	`Sabrina`	`Cervantes`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-05 15:51:50	`Y`
+`SD39`	`20252026`	`Weber Pierson, M.D., Akilah`	`S`	`Weber Pierson`	`Akilah`	`Weber Pierson`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-30 17:08:07	`Y`
+`AD33`	`20252026`	`Macedo, Alexandra`	`A`	`Macedo`	`Alexandra`	`Macedo`	NULL	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2026-08-04 07:26:37	`Y`
+`AD43`	`20252026`	`Rodriguez, Celeste`	`A`	`Celeste Rodriguez`	`Celeste`	`Rodriguez`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:07:13	`Y`
+`AD62`	`20252026`	`Solache, Jr., José Luis`	`A`	`Solache`	`José Luis`	`Solache`	NULL	`Jr.`	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-04-21 16:34:11	`Y`
+`AD75`	`20252026`	`DeMaio, Carl`	`A`	`DeMaio`	`Carl`	`DeMaio`	NULL	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2025-02-28 17:01:14	`Y`
+`AD05`	`20252026`	`Patterson, Joe`	`A`	`Patterson`	`Joe`	`Patterson`	NULL	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2024-11-27 12:40:02	`Y`
+`AD39`	`20252026`	`Carrillo, Juan`	`A`	`Carrillo`	`Juan`	`Carrillo`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:05:51	`Y`
+`SD05`	`20252026`	`McNerney, Jerry`	`S`	`McNerney`	`Jerry`	`McNerney`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-05 15:52:42	`Y`
+`SD07`	`20252026`	`Arreguín, Jesse`	`S`	`Arreguín`	`Jesse`	`Arreguín`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-05 15:48:59	`Y`
+`SD25`	`20252026`	`Pérez, Sasha Renée`	`S`	`Pérez`	`Sasha Renée`	`Pérez`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-05 15:24:40	`Y`
+`SD29`	`20252026`	`Reyes, Eloise Gómez`	`S`	`Reyes`	`Eloise Gómez`	`Reyes`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-05 15:26:58	`Y`
+`SD35`	`20252026`	`Richardson, Laura`	`S`	`Richardson`	`Laura`	`Richardson`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2024-12-05 15:53:57	`Y`
+`SD37`	`20252026`	`Choi, Steven S.`	`S`	`Choi`	`Steven`	`Choi`	`S`	`Ph.D.`	`Senator`	`Senator`	`REP`	`Y`	`LEG_ESI`	2024-12-05 15:47:53	`Y`
+`SD10`	`20252026`	NULL	`S`	NULL	NULL	NULL	NULL	NULL	NULL	NULL	NULL	`Y`	`LEG_ESI`	2026-09-01 18:50:42	`Y`
+`AD26`	`20252026`	`Ahrens, Patrick`	`A`	`Ahrens`	`Patrick`	`Ahrens`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:07:05	`Y`
+`AD36`	`20252026`	`Gonzalez, Jeff`	`A`	`Jeff Gonzalez`	`Jeff`	`Gonzalez`	NULL	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2025-02-28 17:01:24	`Y`
+`AD52`	`20252026`	`Caloza, Jessica`	`A`	`Caloza`	`Jessica`	`Caloza`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:02:10	`Y`
+`AD53`	`20252026`	`Rodriguez, Michelle`	`A`	`Michelle Rodriguez`	`Michelle`	`Rodriguez`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:05:55	`Y`
+`AD54`	`20252026`	`González, Mark`	`A`	`Mark González`	`Mark`	`González`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:04:25	`Y`
+`AD57`	`20252026`	`Elhawary, Sade`	`A`	`Elhawary`	`Sade`	`Elhawary`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:04:43	`Y`
+`AD76`	`20252026`	`Patel, Darshana R.`	`A`	`Patel`	`Darshana R.`	`Patel`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:07:13	`Y`
+`AD79`	`20252026`	`Sharp-Collins, LaShae`	`A`	`Sharp-Collins`	`LaShae`	`Sharp-Collins`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2025-02-28 17:03:41	`Y`
+`AD29`	`20252026`	`Rivas, Robert`	`A`	`Rivas`	`Robert`	`Rivas`	NULL	NULL	`Assembly Member`	`Assembly Member`	`DEM`	`Y`	`LEG_ESI`	2024-11-27 12:40:31	`Y`
+`SD23`	`20252026`	`Valladares, Suzette Martinez`	`S`	`Valladares`	`Suzette Martinez`	`Valladares`	NULL	NULL	`Senator`	`Senator`	`REP`	`Y`	`LEG_ESI`	2024-12-05 15:58:11	`Y`
+`SD19`	`20252026`	`Ochoa Bogh, Rosilicie`	`S`	`Ochoa Bogh`	`Rosilicie`	`Ochoa Bogh`	NULL	NULL	`Senator`	`Senator`	`REP`	`Y`	`LEG_ESI`	2024-12-05 15:19:56	`Y`
+`SD01`	`20252026`	`Dahle, Megan`	`S`	`Dahle`	`Megan`	`Dahle`	NULL	NULL	`Senator`	`Senator`	`REP`	`Y`	`LEG_ESI`	2024-12-05 15:56:55	`Y`
+`SD03`	`20252026`	`Cabaldon, Christopher`	`S`	`Cabaldon`	`Christopher`	`Cabaldon`	NULL	NULL	`Senator`	`Senator`	`DEM`	`Y`	`LEG_ESI`	2025-05-27 16:37:22	`Y`
+`AD58`	`20252026`	`Castillo, Leticia`	`A`	`Castillo`	`Leticia`	`Castillo`	NULL	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2025-02-28 17:00:40	`Y`
+`AD63`	`20252026`	`Johnson, Natasha`	`A`	`Johnson`	`Natasha`	`Johnson`	NULL	NULL	`Assembly Member`	`Assembly Member`	`REP`	`Y`	`LEG_ESI`	2025-09-08 08:09:43	`Y`
+==> LOCATION_CODE_TBL.dat
+`20252026`	`CS64`	`B`	NULL	`Sen Environmental Quality`	`Environmental Quality`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`CX32`	`B`	NULL	`Asm Privacy and Consumer Protection`	`Privacy and Consumer Protection`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`CS72`	`B`	NULL	`Sen Public Safety`	`Public Safety`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`CS56`	`B`	NULL	`Sen Labor, Public Employment and Retirement`	`Labor, Public Employment and Retirement`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`CS58`	`B`	NULL	`Sen Rules`	`Rules`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`CS61`	`B`	NULL	`Sen Appropriations`	`Appropriations`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`CS71`	`B`	NULL	`Sen Energy, Utilities and Communications`	`Energy, Utilities and Communications`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`CX10`	`B`	NULL	`Asm Housing and Community Development`	`Housing and Community Development`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`CX15`	`B`	NULL	`Asm Local Government`	`Local Government`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`CX18`	`B`	NULL	`Asm Public Safety`	`Public Safety`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`CX20`	`B`	NULL	`Asm Rules`	`Rules`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`CX22`	`B`	NULL	`Asm Transportation`	`Transportation`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`CS82`	`B`	NULL	`Sen Local Government`	`Local Government`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`CS75`	`B`	NULL	`Sen Housing`	`Housing`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`AFLOOR`	`V`	NULL	`Assembly Floor`	`Assembly Floor`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`CX25`	`B`	NULL	`Asm Appropriations`	`Appropriations`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`CX38`	`B`	NULL	`Asm Military and Veterans Affairs`	`Military and Veterans Affairs`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`CX16`	`B`	NULL	`Asm Natural Resources`	`Natural Resources`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`CS62`	`B`	NULL	`Sen Budget and Fiscal Review`	`Budget and Fiscal Review`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`CS53`	`B`	NULL	`Sen Judiciary`	`Judiciary`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+`20252026`	`CS66`	`B`	NULL	`Sen Military and Veterans Affairs`	`Military and Veterans Affairs`	`Y`	`LEG_ESI`	2024-11-29 11:37:47	NULL
+==> BILL_VERSION_TBL_29.lob
+<?xml version="1.0" encoding="UTF-8"?><caml:MeasureDoc version="1.0" xsi:schemaLocation="http://lc.ca.gov/legalservices/schemas/caml.1# xca.1.xsd" xmlns:caml="http://lc.ca.gov/legalservices/schemas/caml.1#" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<!-- Copyright © Legislative Counsel Bureau, State of California. -->
+<caml:Description xmlns="http://www.w3.org/1999/xhtml"><caml:Id>20250SR__000899INT</caml:Id><caml:VersionNum>99</caml:VersionNum><caml:History><caml:Action><caml:ActionText>INTRODUCED</caml:ActionText><caml:ActionDate>2024-12-02</caml:ActionDate></caml:Action></caml:History><caml:LegislativeInfo><caml:SessionYear>2025</caml:SessionYear><caml:SessionNum>0</caml:SessionNum><caml:MeasureType>SR</caml:MeasureType><caml:MeasureNum>8</caml:MeasureNum><caml:MeasureState>INT</caml:MeasureState></caml:LegislativeInfo><caml:AuthorText authorType="LEAD_AUTHOR">Introduced by Senator Cortese</caml:AuthorText><caml:AuthorText authorType="COAUTHOR_ORIGINATING">(Coauthors: Senators Allen, Ashby, Caballero, Durazo, Hurtado, Laird, Smallwood-Cuevas, Stern, Umberg, Wahab, and Wiener)</caml:AuthorText><caml:Authors><caml:Legislator><caml:Contribution>LEAD_AUTHOR</caml:Contribution><caml:House>SENATE</caml:House><caml:Name>Cortese</caml:Name></caml:Legislator><caml:Legislator><caml:Contribution>COAUTHOR</caml:Contribution><caml:House>SENATE</caml:House><caml:Name>Allen</caml:Name></caml:Legislator><caml:Legislator><caml:Contribution>COAUTHOR</caml:Contribution><caml:House>SENATE</caml:House><caml:Name>Ashby</caml:Name></caml:Legislator><caml:Legislator><caml:Contribution>COAUTHOR</caml:Contribution><caml:House>SENATE</caml:House><caml:Name>Caballero</caml:Name></caml:Legislator><caml:Legislator><caml:Contribution>COAUTHOR</caml:Contribution><caml:House>SENATE</caml:House><caml:Name>Durazo</caml:Name></caml:Legislator><caml:Legislator><caml:Contribution>COAUTHOR</caml:Contribution><caml:House>SENATE</caml:House><caml:Name>Hurtado</caml:Name></caml:Legislator><caml:Legislator><caml:Contribution>COAUTHOR</caml:Contribution><caml:House>SENATE</caml:House><caml:Name>Laird</caml:Name></caml:Legislator><caml:Legislator><caml:Contribution>COAUTHOR</caml:Contribution><caml:House>SENATE</caml:House><caml:Name>Smallwood-Cuevas</caml:Name></caml:Legislator><caml:Legislator><caml:Contribution>COAUTHOR</caml:Contribution><caml:House>SENATE</caml:House><caml:Name>Stern</caml:Name></caml:Legislator><caml:Legislator><caml:Contribution>COAUTHOR</caml:Contribution><caml:House>SENATE</caml:House><caml:Name>Umberg</caml:Name></caml:Legislator><caml:Legislator><caml:Contribution>COAUTHOR</caml:Contribution><caml:House>SENATE</caml:House><caml:Name>Wahab</caml:Name></caml:Legislator><caml:Legislator><caml:Contribution>COAUTHOR</caml:Contribution><caml:House>SENATE</caml:House><caml:Name>Wiener</caml:Name></caml:Legislator></caml:Authors><caml:Title> Relative to Jim Plunkett. </caml:Title><caml:RelatingClause>Jim Plunkett</caml:RelatingClause></caml:Description><caml:Resolution id="resolution" xmlns="http://www.w3.org/1999/xhtml"><caml:Whereas id="id_79BA3AA5-F0C9-426A-838B-F65DC20F2727"><caml:Content><p>WHEREAS, Jim Plunkett, age 76, has one of the most prolific records in National Football League (NFL) history as a quarterback winning two Super Bowls, the only Latino player to ever do so, and has not yet been inducted into the Pro Football Hall of Fame based in Canton, Ohio; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_22C325FF-2652-4F18-AF37-007A49B653C4"><caml:Content><p>WHEREAS, Jim Plunkett, who wore jersey number 16, is a source of pride for California residents and his resilience and life story continue to be an inspiration about overcoming all odds; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_6E111193-3988-4B0C-9CB2-9AC7E663850D"><caml:Content><p>WHEREAS, Jim Plunkett was born on December 5, 1947, in San Jose, California, to Mexican American parents, William Gutierrez Plunkett and Carmen Blea. His mother was also of Cherokee Native American ancestry and his paternal grandfather was Irish-German. Both of his parents suffered from blindness and his family faced much economic hardship while growing up. His father died at 56 years of age after Jim Plunkett’s sophomore year in college; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_62F53218-DE25-4F67-A605-F2ED466514C4"><caml:Content><p>WHEREAS, Jim Plunkett graduated from James Lick High School in east San Jose in 1967, where he was a star athlete competing in basketball, baseball, track, and wrestling, winning a California high school wrestling championship title; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_56B35737-6664-4020-A0A0-6E5CF14D0A50"><caml:Content><p>WHEREAS, Jim Plunkett graduated from Stanford University in 1971 and, as quarterback, led the Stanford football team to a Rose Bowl victory, defeating number-one-ranked Ohio State 27-17. He was also awarded the Heisman Trophy in 1970, becoming the first Latino and the only Stanford player to ever win the prestigious honor; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_D9005495-1FC7-44C0-B3CF-FAE0FD845D35"><caml:Content><p>WHEREAS, In 1971, Jim Plunkett was the first overall pick in the NFL Draft by the New England Patriots (at that time named the Boston Patriots), becoming the first Latino player to ever be drafted with the first overall pick. Jim Plunkett later played for the San Francisco 49ers from 1976 to 1978, inclusive; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_EA71EE19-FC48-47A5-A108-C4416787842B"><caml:Content><p>WHEREAS, Jim Plunkett joined the Oakland Raiders in 1978, where he and legendary coach Tom Flores would lead the Raiders to four playoff victories, including the first-ever victory by a wild card team in Super Bowl XV on January 25, 1981, over the Philadelphia Eagles. Plunkett was named game Most Valuable Player (MVP) and became the first person of color to quarterback a team to a Super Bowl victory. He became the second of only four players to win the Heisman Trophy and Super Bowl MVP; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_E1C373A4-399D-4533-92D3-D6CA34BEC68B"><caml:Content><p>WHEREAS, During the 1983 season, Jim Plunkett led the Los Angeles Raiders to Super Bowl XVIII, where the team defeated the Washington D.C. team on January 22, 1984. He became the only NFL quarterback to win two Super Bowls with the same franchise in different cities, Oakland and Los Angeles; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_475B6BC6-D4F4-4C12-8905-E91C726FD302"><caml:Content><p>WHEREAS, Jim Plunkett retired in the 1988 preseason after a serious shoulder injury. During his 17-year NFL career, he completed 25,882 yards and 164 touchdowns, and he rushed for 1,337 yards and 14 touchdowns; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_0A3B07EE-C006-492A-A75E-D04547E8EEA8"><caml:Content><p>WHEREAS, Jim Plunkett was inducted into the College Football Hall of Fame in 1990, the National Football Foundation Hall of Fame in 1990, the Bay Area Sports Hall of Fame in 1992, and the California Sports Hall of Fame in 2007; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_337BBC2D-004D-43DB-A542-7DB0D382C24E"><caml:Content><p>WHEREAS, Jim Plunkett has previously been nominated to be inducted into the Pro Football Hall of Fame, yet he remains the only starting quarterback with two Super Bowl rings who has not yet been inducted; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_F70357E6-BA10-4091-A64D-10BEBAC2BABA"><caml:Content><p>WHEREAS, Any person, including the 50 members of the Pro Football Hall of Fame Selection Committee, may nominate any eligible players, coaches, or contributors; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_97F183E9-260B-4564-AEA9-74F3E836786E"><caml:Content><p>WHEREAS, The Pro Football Hall of Fame Selection Committee will be voting in early 2025 and Jim Plunkett must receive 80 percent of the votes from the 50-member panel to be inducted; now, therefore, be it</p></caml:Content></caml:Whereas><caml:Resolved id="id_1D535164-E361-42F9-AC67-9418693BC4F9"><caml:Content><p><i>Resolved by the Senate of the State of California,</i> That the Senate urges the Pro Football Hall of Fame Selection Committee to induct legendary NFL quarterback Jim Plunkett into its Pro Football Hall of Fame for the Class of 2025, an honor that is long overdue; and be it further</p></caml:Content></caml:Resolved><caml:Resolved id="id_42F390F5-96D8-42F1-AB35-F378145C8963"><caml:Content><p><i>Resolved,</i> That the Secretary of the Senate transmit copies of this resolution to the Pro Football Hall of Fame Selection Committee, to NFL Commissioner Roger Goodell, and to the author for appropriate distribution. </p></caml:Content></caml:Resolved></caml:Resolution></caml:MeasureDoc>
+==> BILL_VERSION_TBL_860.lob
+<?xml version="1.0" encoding="UTF-8"?><caml:MeasureDoc version="1.0" xsi:schemaLocation="http://lc.ca.gov/legalservices/schemas/caml.1# xca.1.xsd" xmlns:caml="http://lc.ca.gov/legalservices/schemas/caml.1#" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<!-- Copyright © Legislative Counsel Bureau, State of California. -->
+<caml:Description xmlns="http://www.w3.org/1999/xhtml"><caml:Id>20251SB__000196CHP</caml:Id><caml:VersionNum>96</caml:VersionNum><caml:History><caml:Action><caml:ActionText>INTRODUCED</caml:ActionText><caml:ActionDate>2024-12-02</caml:ActionDate></caml:Action><caml:Action><caml:ActionText>AMENDED_SENATE</caml:ActionText><caml:ActionDate>2025-01-10</caml:ActionDate></caml:Action><caml:Action><caml:ActionText>PASSED_ASSEMBLY</caml:ActionText><caml:ActionDate>2025-02-03</caml:ActionDate></caml:Action><caml:Action><caml:ActionText>PASSED_SENATE</caml:ActionText><caml:ActionDate>2025-01-23</caml:ActionDate></caml:Action><caml:Action><caml:ActionText>ENROLLED</caml:ActionText><caml:ActionDate>2025-02-03</caml:ActionDate></caml:Action><caml:Action><caml:ActionText>CHAPTERED</caml:ActionText><caml:ActionDate>2025-02-07</caml:ActionDate></caml:Action><caml:Action><caml:ActionText>APPROVED</caml:ActionText><caml:ActionDate>2025-02-07</caml:ActionDate></caml:Action><caml:Action><caml:ActionText>FILED</caml:ActionText><caml:ActionDate>2025-02-07</caml:ActionDate></caml:Action></caml:History><caml:LegislativeInfo><caml:SessionYear>2025</caml:SessionYear><caml:SessionNum>1</caml:SessionNum><caml:MeasureType>SB</caml:MeasureType><caml:MeasureNum>1</caml:MeasureNum><caml:MeasureState>CHP</caml:MeasureState><caml:ChapterYear>2025</caml:ChapterYear><caml:ChapterType>CHP</caml:ChapterType><caml:ChapterSessionNum>1</caml:ChapterSessionNum><caml:ChapterNum>3</caml:ChapterNum></caml:LegislativeInfo><caml:AuthorText authorType="LEAD_AUTHOR">Introduced by Senator Wiener and Assembly Member Gabriel</caml:AuthorText><caml:Authors><caml:Legislator><caml:Contribution>LEAD_AUTHOR</caml:Contribution><caml:House>SENATE</caml:House><caml:Name>Wiener</caml:Name></caml:Legislator><caml:Legislator><caml:Contribution>LEAD_AUTHOR</caml:Contribution><caml:House>ASSEMBLY</caml:House><caml:Name>Gabriel</caml:Name></caml:Legislator></caml:Authors><caml:Title> An act to amend the Budget Act of 2024 (Chs. 22, 35, and 994, Stats. 2024), by amending Sections 5.25 and 39.10 of that act, relating to the state budget, and making an appropriation therefor, to take effect immediately, budget bill. </caml:Title><caml:RelatingClause>the state budget, and making an appropriation therefor, to take effect immediately, budget bill</caml:RelatingClause><caml:GeneralSubject><caml:Subject>Budget Act of 2024.</caml:Subject></caml:GeneralSubject><caml:DigestText><p>The Budget Act of 2024 made appropriations for the support of state government for the 2024–25 fiscal year.</p><p>This bill would amend the Budget Act of 2024 by making changes to existing appropriations, as provided.</p><p>This bill would declare that it is to take effect immediately as a Budget Bill.</p></caml:DigestText><caml:DigestKey><caml:VoteRequired>MAJORITY</caml:VoteRequired><caml:Appropriation>YES</caml:Appropriation><caml:FiscalCommittee>YES</caml:FiscalCommittee><caml:LocalProgram>NO</caml:LocalProgram></caml:DigestKey><caml:MeasureIndicators><caml:ImmediateEffect>YES</caml:ImmediateEffect><caml:ImmediateEffectFlags><caml:Urgency>NO</caml:Urgency><caml:TaxLevy>NO</caml:TaxLevy><caml:Election>NO</caml:Election><caml:UsualCurrentExpenses>NO</caml:UsualCurrentExpenses><caml:BudgetBill>YES</caml:BudgetBill><caml:Prop25TrailerBill>NO</caml:Prop25TrailerBill></caml:ImmediateEffectFlags></caml:MeasureIndicators></caml:Description><caml:Bill id="bill" xmlns="http://www.w3.org/1999/xhtml"><caml:Preamble>The people of the State of California do enact as follows:</caml:Preamble><caml:BillSection id="id_629DC22D-CB66-416C-AAB9-2A82EE0FFD4E"><caml:Num>SECTION 1.</caml:Num><caml:ActionLine action="IS_AMENDED" xlink:href="urn:caml:statutes2024:CHP202400022:caml#xpointer(%2Fcaml%3AMeasureDoc%2Fcaml%3ABill%2F%2Fcaml%3AAct%2F%2Fcaml%3ALawSection%5Bcaml%3ANum%3D'5.25'%5D)" xlink:label="fractionType: LAW_SECTION" xlink:type="locator">Section 5.25 of the <caml:DocName>Budget Act of 2024</caml:DocName> is amended to read:</caml:ActionLine><caml:Fragment><caml:BillSection id="id_67CAE7EA-1810-4842-855E-0D020E356480"><caml:Num>SEC. 5.25.</caml:Num><caml:Content><p>(a)<span class="EnSpace"/>Payment of the attorney’s fees specified in paragraphs (1) and (2) arising from actions in state courts against the state, its officers, and officers and employees of state agencies, departments, boards, bureaus, or commissions shall be paid from items of appropriation that support the state operations of the affected agency, department, board, bureau, or commission:</p><p>(1)<span class="EnSpace"/>State court actions filed pursuant to Section 1021.5 of the Code of Civil Procedure, the “private attorney general” doctrine, or the “substantial benefit” doctrine.</p><p>(2)<span class="EnSpace"/>Writ of mandate actions filed pursuant to Section 10962 of the Welfare and Institutions Code.</p><p>(b)<span class="EnSpace"/>Expenditures pursuant to subdivision (a) shall be made by the Controller, subject to the approval of the Director of Finance, and shall be charged to the fiscal year in which the disbursement is issued.</p><p>(c)<span class="EnSpace"/>A payment shall not be made by the Controller for expenditures pursuant to subdivision (a) except in full and final satisfaction of the claim, settlement, compromise, or judgment for attorney’s fees incurred in connection with a single action.</p><p>(d)<span class="EnSpace"/>The Director of Finance shall notify the Chairperson of the Joint Legislative Budget Committee, the Chairperson of the Senate Committee on Budget and Fiscal Review, and the Chairperson of the Assembly Committee on Budget pursuant to Items 9840-001-0001, 9840-001-0494, and 9840-001-0988 of Section 2.00 when there are insufficient funds appropriated in support of the state operations of the affected agency, department,
+					 board, bureau, or commission to satisfy the claim completely.</p><p>(e)<span class="EnSpace"/>(1)<span class="EnSpace"/>Notwithstanding any other law, the Department of Finance, upon providing advance notice of at least 10 days to the Joint Legislative Budget Committee, may augment any item of appropriation in Section 2.00 for the purpose of defending the state against enforcement and legal actions taken by the federal government, filing affirmative litigation challenging actions taken by the federal government, and taking administrative action authorized under state law to mitigate the impacts of actions taken by the federal government. Total augmentations authorized by this subdivision shall not exceed $25,000,000, and funds allocated pursuant to this subdivision shall be available for encumbrance until June 30, 2026, and for expenditure until June 30, 2028.</p><p>(2)<span class="EnSpace"/>If an item number for an appropriation for the applicable state entity does not exist, and an item number is required in order to make the allocation, the Department of Finance may create an item number for purposes of this subdivision.</p><p>(3)<span class="EnSpace"/>(A)<span class="EnSpace"/>The Department of Justice shall report to the Department of Finance and the Joint Legislative Budget Committee on the use of funds allocated pursuant to this subdivision on or before August 1 annually through August 1, 2028.</p><p>(B)<span class="EnSpace"/>The report required by subparagraph (A) shall include, but is not limited to, all of the following:</p><p>(i)<span class="EnSpace"/>Whether the state is contracting with outside counsel,
+					 and the costs, if any.</p><p>(ii)<span class="EnSpace"/>Each instance in which the Department of Justice is taking administrative action authorized under state law to mitigate the impacts of actions taken by the federal government.</p><p>(4)<span class="EnSpace"/>(A)<span class="EnSpace"/>The Department of Justice shall create and maintain an internet website that details litigation against the federal government paid for pursuant to this act.</p><p>(B)<span class="EnSpace"/>The internet website required by subparagraph (A) shall include, but is not limited to, descriptive narratives and supporting documents as needed.</p><p>(C)<span class="EnSpace"/>The internet website required by subparagraph (A) shall be updated as soon as feasible each time a court
+					 filing is made using the funding provided in this subdivision, and no less frequently than monthly.</p><p>(D)<span class="EnSpace"/>This paragraph shall become inoperative on January 20, 2029.</p></caml:Content></caml:BillSection></caml:Fragment></caml:BillSection><caml:BillSection id="id_9AFC2FAF-D50C-4CFF-9FD6-46DEB3154D98"><caml:Num>SEC. 2.</caml:Num><caml:ActionLine action="IS_AMENDED" xlink:href="urn:caml:statutes2024:CHP202400022:caml#xpointer(%2Fcaml%3AMeasureDoc%2Fcaml%3ABill%2Fcaml%3ABillSection%5Bcaml%3ANum%3D'SEC.%2039.10.'%5D)" xlink:label="fractionType: BILL_SECTION" xlink:type="locator">Section 39.10 of the <caml:DocName>Budget Act of 2024</caml:DocName> is amended to read:</caml:ActionLine><caml:Fragment><caml:BillSection id="id_DFBE4DB0-3AE6-48F9-96B0-297135F48EDB"><caml:Num>SEC. 39.10.</caml:Num><caml:Content><p>In addition to this act, the Budget Act of 2024 consists of the following statutes:</p><p>(a)<span class="EnSpace"/>Chapter 22 of the Statutes of 2024 (Assembly Bill No. 107).</p><p>(b)<span class="EnSpace"/>Chapter 35 of the Statutes of 2024 (Senate Bill No. 108).</p><p>(c)<span class="EnSpace"/>Chapter 994 of the Statutes of 2024 (Assembly Bill No. 157).</p><p>(d)<span class="EnSpace"/>Chapter 995 of the Statutes of 2024 (Assembly Bill No. 180).</p></caml:Content></caml:BillSection></caml:Fragment></caml:BillSection><caml:BillSection id="id_D0C1D3D7-60AD-4082-A074-B170691766BE"><caml:Num>SEC. 3.</caml:Num><caml:Content><p>This act is a Budget Bill within the meaning of subdivision (e) of Section 12 of Article IV of the California Constitution and shall take effect immediately.</p></caml:Content></caml:BillSection></caml:Bill></caml:MeasureDoc>
+==> BILL_VERSION_TBL_5842.lob
+<?xml version="1.0" encoding="UTF-8"?><caml:MeasureDoc version="1.0" xsi:schemaLocation="http://lc.ca.gov/legalservices/schemas/caml.1# xca.1.xsd" xmlns:caml="http://lc.ca.gov/legalservices/schemas/caml.1#" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<!-- Copyright © Legislative Counsel Bureau, State of California. -->
+<caml:Description xmlns="http://www.w3.org/1999/xhtml"><caml:Id>20250AJR_001599INT</caml:Id><caml:VersionNum>99</caml:VersionNum><caml:History><caml:Action><caml:ActionText>INTRODUCED</caml:ActionText><caml:ActionDate>2025-06-11</caml:ActionDate></caml:Action></caml:History><caml:LegislativeInfo><caml:SessionYear>2025</caml:SessionYear><caml:SessionNum>0</caml:SessionNum><caml:MeasureType>AJR</caml:MeasureType><caml:MeasureNum>15</caml:MeasureNum><caml:MeasureState>INT</caml:MeasureState></caml:LegislativeInfo><caml:AuthorText authorType="LEAD_AUTHOR">Introduced by Assembly Member Alanis</caml:AuthorText><caml:AuthorText authorType="PRINCIPAL_COAUTHOR_ORIGINATING">(Principal coauthor: Assembly Member Jeff Gonzalez)</caml:AuthorText><caml:Authors><caml:Legislator><caml:Contribution>LEAD_AUTHOR</caml:Contribution><caml:House>ASSEMBLY</caml:House><caml:Name>Alanis</caml:Name></caml:Legislator><caml:Legislator><caml:Contribution>PRINCIPAL_COAUTHOR</caml:Contribution><caml:House>ASSEMBLY</caml:House><caml:Name>Jeff Gonzalez</caml:Name></caml:Legislator></caml:Authors><caml:Title> Relative to Veterans.</caml:Title><caml:RelatingClause>Veterans</caml:RelatingClause><caml:GeneralSubject><caml:Subject>The Major Richard Star Act.</caml:Subject></caml:GeneralSubject><caml:DigestText><p>This measure would urge the United States Congress to pass the Major Richard Star Act to ensure veterans with disabilities receive their full United States Department of Defense retirement pay and United States Department of Veterans Affairs disability compensation without offset.</p></caml:DigestText><caml:DigestKey><caml:FiscalCommittee>NO</caml:FiscalCommittee></caml:DigestKey></caml:Description><caml:Resolution id="resolution" xmlns="http://www.w3.org/1999/xhtml"><caml:Whereas id="id_36184A0F-AF56-473B-A9AA-E7A116B28EA5"><caml:Content><p>WHEREAS, The Major Richard Star Act (H.R. 2102, S. 1032), presented by the United States House of Representatives and the United States Senate, seeks to amend federal law to expand eligibility for concurrent receipt of disability compensation and retirement pay for veterans; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_009B5A43-AF8D-400D-BDCF-F9731F5C1EC0"><caml:Content><p>WHEREAS, Current federal law requires a dollar-for-dollar offset of disability compensation and retirement pay for a veteran with a disability who was medically retired with fewer than 20 years of service, denying them the full benefits they earned through their service and sacrifice; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_BBE82E18-ADFF-4DCD-A145-67EC44FA90B0"><caml:Content><p>WHEREAS, Approximately 50,000 veterans with disabilities, including those who sustained combat-related injuries, are affected by this offset, resulting in significant financial hardship, with an average loss of $1,200 per month in earned benefits; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_203A67DF-85D2-4879-89B1-370F1F52E1BF"><caml:Content><p>WHEREAS, The Major Richard Star Act aims to correct this injustice by allowing an eligible veteran with a disability to receive both their full United States Department of Defense retirement pay and United States Department of Veterans Affairs disability compensation; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_D987A36A-C6E5-4BBB-9FC9-08A3B9517B4C"><caml:Content><p>WHEREAS, The bill has garnered significant bipartisan support in Congress, with substantial cosponsorship in both the House of Representatives and the Senate; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_15EEE099-81F2-40E2-9E3E-D4B8CD4AAC79"><caml:Content><p>WHEREAS, California is home to one of the largest veteran populations in the nation, with many veterans with disabilities who have served honorably and who are impacted by the current offset policy; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_64BB57FF-EEEB-4F21-A2DC-6BC9067ABEDB"><caml:Content><p>WHEREAS, Numerous veterans’ organizations have endorsed the Major Richard Star Act, highlighting its importance in ensuring that a veteran with a disability receives the benefits they rightfully earned; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_C317D061-11C6-4E58-9D22-818404AC552B"><caml:Content><p>WHEREAS, Congress has a duty to care for veterans with disabilities, ensuring they receive the support and benefits earned through their service; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_73E8ECC9-7F92-46C1-8EC2-72A4672FE3BB"><caml:Content><p>WHEREAS, Veterans with disabilities have advocated for the elimination of this offset, underscoring the physical, psychological, and financial burdens they face due to this policy; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_29E24D9D-DFCC-47C3-90DE-A8E9FE1F692C"><caml:Content><p>WHEREAS, The Major Richard Star Act aligns with the nation’s commitment to honor and support all veterans, including those in California, by ensuring they receive the full benefits they earned through their service, regardless of their length of service or immigration status; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_B7EA0386-DDB9-4B8E-8AE6-DDF1C723C204"><caml:Content><p>WHEREAS, The California Legislature recognizes the urgent need to address this injustice and support veterans with disabilities who have sacrificed for our nation; now, therefore, be it</p></caml:Content></caml:Whereas><caml:Resolved id="id_E2108D83-A775-49C7-97EA-C2910D181032"><caml:Content><p><i>Resolved,</i> by the Assembly and the Senate of the State of California, jointly, That the Legislature urges the United States Congress to pass the Major Richard Star Act (H.R. 2102, S. 1032) to ensure that veterans with disabilities receive their full United States Department of Defense retirement pay and United States Department of Veterans Affairs disability compensation without offset; and be it further</p></caml:Content></caml:Resolved><caml:Resolved id="id_D3982357-2A20-4A92-A3A5-E13FF6956CB2"><caml:Content><p><i>Resolved,</i> That the Chief Clerk of the Assembly transmit copies of this resolution to the President and Vice President of the United States, to the Speaker of the House of Representatives, to the Majority Leader of the United States Senate, to each Senator and Representative from California in the Congress of the United States, and to the author, for appropriate distribution.</p></caml:Content></caml:Resolved></caml:Resolution></caml:MeasureDoc>
+==> BILL_VERSION_TBL_8183.lob
+<?xml version="1.0" encoding="UTF-8"?><caml:MeasureDoc version="1.0" xsi:schemaLocation="http://lc.ca.gov/legalservices/schemas/caml.1# xca.1.xsd" xmlns:caml="http://lc.ca.gov/legalservices/schemas/caml.1#" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<!-- Copyright © Legislative Counsel Bureau, State of California. -->
+<caml:Description xmlns="http://www.w3.org/1999/xhtml"><caml:Id>20250AJR_001597CHP</caml:Id><caml:VersionNum>97</caml:VersionNum><caml:History><caml:Action><caml:ActionText>INTRODUCED</caml:ActionText><caml:ActionDate>2025-06-11</caml:ActionDate></caml:Action><caml:Action><caml:ActionText>PASSED_ASSEMBLY</caml:ActionText><caml:ActionDate>2025-07-07</caml:ActionDate></caml:Action><caml:Action><caml:ActionText>PASSED_SENATE</caml:ActionText><caml:ActionDate>2025-08-29</caml:ActionDate></caml:Action><caml:Action><caml:ActionText>ENROLLED</caml:ActionText><caml:ActionDate>2025-09-03</caml:ActionDate></caml:Action><caml:Action><caml:ActionText>CHAPTERED</caml:ActionText><caml:ActionDate>2025-09-05</caml:ActionDate></caml:Action><caml:Action><caml:ActionText>FILED</caml:ActionText><caml:ActionDate>2025-09-05</caml:ActionDate></caml:Action></caml:History><caml:LegislativeInfo><caml:SessionYear>2025</caml:SessionYear><caml:SessionNum>0</caml:SessionNum><caml:MeasureType>AJR</caml:MeasureType><caml:MeasureNum>15</caml:MeasureNum><caml:MeasureState>CHP</caml:MeasureState><caml:ChapterYear>2025</caml:ChapterYear><caml:ChapterType>CHR</caml:ChapterType><caml:ChapterSessionNum>0</caml:ChapterSessionNum><caml:ChapterNum>169</caml:ChapterNum></caml:LegislativeInfo><caml:AuthorText authorType="LEAD_AUTHOR">Introduced by Assembly Member Alanis</caml:AuthorText><caml:AuthorText authorType="PRINCIPAL_COAUTHOR_ORIGINATING">(Principal coauthor: Assembly Member Jeff Gonzalez)</caml:AuthorText><caml:Authors><caml:Legislator><caml:Contribution>LEAD_AUTHOR</caml:Contribution><caml:House>ASSEMBLY</caml:House><caml:Name>Alanis</caml:Name></caml:Legislator><caml:Legislator><caml:Contribution>PRINCIPAL_COAUTHOR</caml:Contribution><caml:House>ASSEMBLY</caml:House><caml:Name>Jeff Gonzalez</caml:Name></caml:Legislator></caml:Authors><caml:Title> Relative to Veterans.</caml:Title><caml:RelatingClause>Veterans</caml:RelatingClause><caml:GeneralSubject><caml:Subject>The Major Richard Star Act.</caml:Subject></caml:GeneralSubject><caml:DigestText><p>This measure would urge the United States Congress to pass the Major Richard Star Act to ensure veterans with disabilities receive their full United States Department of Defense retirement pay and United States Department of Veterans Affairs disability compensation without offset.</p></caml:DigestText><caml:DigestKey><caml:FiscalCommittee>NO</caml:FiscalCommittee></caml:DigestKey></caml:Description><caml:Resolution id="resolution" xmlns="http://www.w3.org/1999/xhtml"><caml:Whereas id="id_36184A0F-AF56-473B-A9AA-E7A116B28EA5"><caml:Content><p>WHEREAS, The Major Richard Star Act (H.R. 2102, S. 1032), presented by the United States House of Representatives and the United States Senate, seeks to amend federal law to expand eligibility for concurrent receipt of disability compensation and retirement pay for veterans; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_009B5A43-AF8D-400D-BDCF-F9731F5C1EC0"><caml:Content><p>WHEREAS, Current federal law requires a dollar-for-dollar offset of disability compensation and retirement pay for a veteran with a disability who was medically retired with fewer than 20 years of service, denying them the full benefits they earned through their service and sacrifice; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_BBE82E18-ADFF-4DCD-A145-67EC44FA90B0"><caml:Content><p>WHEREAS, Approximately 50,000 veterans with disabilities, including those who sustained combat-related injuries, are affected by this offset, resulting in significant financial hardship, with an average loss of $1,200 per month in earned benefits; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_203A67DF-85D2-4879-89B1-370F1F52E1BF"><caml:Content><p>WHEREAS, The Major Richard Star Act aims to correct this injustice by allowing an eligible veteran with a disability to receive both their full United States Department of Defense retirement pay and United States Department of Veterans Affairs disability compensation; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_D987A36A-C6E5-4BBB-9FC9-08A3B9517B4C"><caml:Content><p>WHEREAS, The bill has garnered significant bipartisan support in Congress, with substantial cosponsorship in both the House of Representatives and the Senate; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_15EEE099-81F2-40E2-9E3E-D4B8CD4AAC79"><caml:Content><p>WHEREAS, California is home to one of the largest veteran populations in the nation, with many veterans with disabilities who have served honorably and who are impacted by the current offset policy; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_64BB57FF-EEEB-4F21-A2DC-6BC9067ABEDB"><caml:Content><p>WHEREAS, Numerous veterans’ organizations have endorsed the Major Richard Star Act, highlighting its importance in ensuring that a veteran with a disability receives the benefits they rightfully earned; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_C317D061-11C6-4E58-9D22-818404AC552B"><caml:Content><p>WHEREAS, Congress has a duty to care for veterans with disabilities, ensuring they receive the support and benefits earned through their service; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_73E8ECC9-7F92-46C1-8EC2-72A4672FE3BB"><caml:Content><p>WHEREAS, Veterans with disabilities have advocated for the elimination of this offset, underscoring the physical, psychological, and financial burdens they face due to this policy; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_29E24D9D-DFCC-47C3-90DE-A8E9FE1F692C"><caml:Content><p>WHEREAS, The Major Richard Star Act aligns with the nation’s commitment to honor and support all veterans, including those in California, by ensuring they receive the full benefits they earned through their service, regardless of their length of service or immigration status; and</p></caml:Content></caml:Whereas><caml:Whereas id="id_B7EA0386-DDB9-4B8E-8AE6-DDF1C723C204"><caml:Content><p>WHEREAS, The California Legislature recognizes the urgent need to address this injustice and support veterans with disabilities who have sacrificed for our nation; now, therefore, be it</p></caml:Content></caml:Whereas><caml:Resolved id="id_E2108D83-A775-49C7-97EA-C2910D181032"><caml:Content><p><i>Resolved,</i> by the Assembly and the Senate of the State of California, jointly, That the Legislature urges the United States Congress to pass the Major Richard Star Act (H.R. 2102, S. 1032) to ensure that veterans with disabilities receive their full United States Department of Defense retirement pay and United States Department of Veterans Affairs disability compensation without offset; and be it further</p></caml:Content></caml:Resolved><caml:Resolved id="id_D3982357-2A20-4A92-A3A5-E13FF6956CB2"><caml:Content><p><i>Resolved,</i> That the Chief Clerk of the Assembly transmit copies of this resolution to the President and Vice President of the United States, to the Speaker of the House of Representatives, to the Majority Leader of the United States Senate, to each Senator and Representative from California in the Congress of the United States, and to the author, for appropriate distribution.</p></caml:Content></caml:Resolved></caml:Resolution></caml:MeasureDoc>

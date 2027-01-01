@@ -1,0 +1,276 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ArrayOfMember xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://WSLWebServices.leg.wa.gov/">
+  <Member>
+    <Id>31526</Id>
+    <Name>Peter Abbarno</Name>
+    <LongName>Representative Abbarno</LongName>
+    <Agency>House</Agency>
+    <Acronym>ABBA</Acronym>
+    <Party>R</Party>
+    <District>20</District>
+    <Phone>(360) 786-7896</Phone>
+    <Email>Peter.Abbarno@leg.wa.gov</Email>
+    <FirstName>Peter</FirstName>
+    <LastName>Abbarno</LastName>
+  </Member>
+  <Member>
+    <Id>35407</Id>
+    <Name>Hunter Abell</Name>
+    <LongName>Representative Abell</LongName>
+    <Agency>House</Agency>
+    <Acronym>ABEL</Acronym>
+    <Party>R</Party>
+    <District>7</District>
+    <Phone>(360) 786-7988</Phone>
+    <Email>Hunter.Abell@leg.wa.gov</Email>
+    <FirstName>Hunter</FirstName>
+    <LastName>Abell</LastName>
+  </Member>
+  <Member>
+    <Id>34024</Id>
+    <Name>Emily Alvarado</Name>
+    <LongName>Representative Alvarado</LongName>
+    <Agency>House</Agency>
+    <Acronym>ALVA</Acronym>
+    <Party>D</Party>
+    <District>34</District>
+    <Phone>(360) 786-7978</Phone>
+    <Email>Emily.Alvarado@leg.wa.gov</Email>
+    <FirstName>Emily</FirstName>
+    <LastName>Alvarado</LastName>
+  </Member>
+  <Member>
+    <Id>31534</Id>
+    <Name>April Berg</Name>
+    <LongName>Representative Berg</LongName>
+    <Agency>House</Agency>
+    <Acronym>BER</Acronym>
+    <Party>D</Party>
+    <District>44</District>
+    <Phone>(360) 786-7892</Phone>
+    <Email>April.Berg@leg.wa.gov</Email>
+    <FirstName>April</FirstName>
+    <LastName>Berg</LastName>
+  </Member>
+  <Member>
+    <Id>31529</Id>
+    <Name>Dan Bronoske</Name>
+    <LongName>Representative Bronoske</LongName>
+    <Agency>House</Agency>
+    <Acronym>BRON</Acronym>
+    <Party>D</Party>
+    <District>28</District>
+    <Phone>(360) 786-7958</Phone>
+    <Email>Dan.Bronoske@leg.wa.gov</Email>
+    <FirstName>Dan</FirstName>
+    <LastName>Bronoske</LastName>
+  </Member>
+  <Member>
+    <Id>34028</Id>
+    <Name>Julio Cortes</Name>
+    <LongName>Representative Cortes</LongName>
+    <Agency>House</Agency>
+    <Acronym>CORT</Acronym>
+    <Party>D</Party>
+    <District>38</District>
+    <Phone>(360) 786-7840</Phone>
+    <Email>Julio.Cortes@leg.wa.gov</Email>
+    <FirstName>Julio</FirstName>
+    <LastName>Cortes</LastName>
+  </Member>
+  <Member>
+    <Id>20761</Id>
+    <Name>Tom Dent</Name>
+    <LongName>Representative Dent</LongName>
+    <Agency>House</Agency>
+    <Acronym>DENT</Acronym>
+    <Party>R</Party>
+    <District>13</District>
+    <Phone>(360) 786-7932</Phone>
+    <Email>tom.dent@leg.wa.gov</Email>
+    <FirstName>Tom</FirstName>
+    <LastName>Dent</LastName>
+  </Member>
+  <Member>
+    <Id>29098</Id>
+    <Name>Jeremie Dufault</Name>
+    <LongName>Representative Dufault</LongName>
+    <Agency>House</Agency>
+    <Acronym>DUFA</Acronym>
+    <Party>R</Party>
+    <District>15</District>
+    <Phone>(360) 786-7874</Phone>
+    <Email>DUFAULT_JE@leg.wa.gov</Email>
+    <FirstName>Jeremie</FirstName>
+    <LastName>Dufault</LastName>
+  </Member>
+  <Member>
+    <Id>29093</Id>
+    <Name>Jenny Graham</Name>
+    <LongName>Representative Graham</LongName>
+    <Agency>House</Agency>
+    <Acronym>GRAH</Acronym>
+    <Party>R</Party>
+    <District>6</District>
+    <Phone>(360) 786-7962</Phone>
+    <Email>jenny.graham@leg.wa.gov</Email>
+    <FirstName>Jenny</FirstName>
+    <LastName>Graham</LastName>
+  </Member>
+  <Member>
+    <Id>29102</Id>
+    <Name>Mari Leavitt</Name>
+    <LongName>Representative Leavitt</LongName>
+    <Agency>House</Agency>
+    <Acronym>LEAV</Acronym>
+    <Party>D</Party>
+    <District>28</District>
+    <Phone>(360) 786-7890</Phone>
+    <Email>mari.leavitt@leg.wa.gov</Email>
+    <FirstName>Mari</FirstName>
+    <LastName>Leavitt</LastName>
+  </Member>
+  <Member>
+    <Id>26178</Id>
+    <Name>Nicole Macri</Name>
+    <LongName>Representative Macri</LongName>
+    <Agency>House</Agency>
+    <Acronym>MACR</Acronym>
+    <Party>D</Party>
+    <District>43</District>
+    <Phone>(360) 786-7826</Phone>
+    <Email>nicole.macri@leg.wa.gov</Email>
+    <FirstName>Nicole</FirstName>
+    <LastName>Macri</LastName>
+  </Member>
+  <Member>
+    <Id>35412</Id>
+    <Name>Deb Manjarrez</Name>
+    <LongName>Representative Manjarrez</LongName>
+    <Agency>House</Agency>
+    <Acronym>MANJ</Acronym>
+    <Party>R</Party>
+    <District>14</District>
+    <Phone>(360) 786-7856</Phone>
+    <Email>Deb.Manjarrez@leg.wa.gov</Email>
+    <FirstName>Deb</FirstName>
+    <LastName>Manjarrez</LastName>
+  </Member>
+  <Member>
+    <Id>14205</Id>
+    <Name> </Name>
+    <LongName>Representative </LongName>
+    <Agency>House</Agency>
+    <Acronym />
+    <Party />
+    <District />
+    <Phone />
+    <Email />
+    <FirstName />
+    <LastName />
+  </Member>
+  <Member>
+    <Id>30127</Id>
+    <Name>Alex Ramel</Name>
+    <LongName>Representative Ramel</LongName>
+    <Agency>House</Agency>
+    <Acronym>RAME</Acronym>
+    <Party>D</Party>
+    <District>40</District>
+    <Phone>(360) 786-7970</Phone>
+    <Email>alex.ramel@leg.wa.gov</Email>
+    <FirstName>Alex</FirstName>
+    <LastName>Ramel</LastName>
+  </Member>
+  <Member>
+    <Id>35430</Id>
+    <Name>Shaun Scott</Name>
+    <LongName>Representative Scott</LongName>
+    <Agency>House</Agency>
+    <Acronym>SCOT</Acronym>
+    <Party>D</Party>
+    <District>43</District>
+    <Phone>(360) 786-7920</Phone>
+    <Email>Shaun.Scott@leg.wa.gov</Email>
+    <FirstName>Shaun</FirstName>
+    <LastName>Scott</LastName>
+  </Member>
+  <Member>
+    <Id>15816</Id>
+    <Name>Steve Tharinger</Name>
+    <LongName>Representative Tharinger</LongName>
+    <Agency>House</Agency>
+    <Acronym>THAR</Acronym>
+    <Party>D</Party>
+    <District>24</District>
+    <Phone>(360) 786-7904</Phone>
+    <Email>steve.tharinger@leg.wa.gov</Email>
+    <FirstName>Steve</FirstName>
+    <LastName>Tharinger</LastName>
+  </Member>
+  <Member>
+    <Id>34024</Id>
+    <Name>Emily Alvarado</Name>
+    <LongName>Senator Alvarado</LongName>
+    <Agency>Senate</Agency>
+    <Acronym>ALVA</Acronym>
+    <Party>D</Party>
+    <District>34</District>
+    <Phone>(360) 786-7667</Phone>
+    <Email>Emily.Alvarado@leg.wa.gov</Email>
+    <FirstName>Emily</FirstName>
+    <LastName>Alvarado</LastName>
+  </Member>
+  <Member>
+    <Id>17117</Id>
+    <Name>Jessica Bateman</Name>
+    <LongName>Senator Bateman</LongName>
+    <Agency>Senate</Agency>
+    <Acronym>BATE</Acronym>
+    <Party>D</Party>
+    <District>22</District>
+    <Phone>(360) 786-7642</Phone>
+    <Email>jessica.bateman@leg.wa.gov</Email>
+    <FirstName>Jessica</FirstName>
+    <LastName>Bateman</LastName>
+  </Member>
+  <Member>
+    <Id>29094</Id>
+    <Name>Matt Boehnke</Name>
+    <LongName>Senator Boehnke</LongName>
+    <Agency>Senate</Agency>
+    <Acronym>BOEH</Acronym>
+    <Party>R</Party>
+    <District>8</District>
+    <Phone>(360) 786-7614</Phone>
+    <Email>matt.boehnke@leg.wa.gov</Email>
+    <FirstName>Matt</FirstName>
+    <LastName>Boehnke</LastName>
+  </Member>
+  <Member>
+    <Id>31537</Id>
+    <Name>Jeff Wilson</Name>
+    <LongName>Senator Wilson</LongName>
+    <Agency>Senate</Agency>
+    <Acronym>WILJ</Acronym>
+    <Party>R</Party>
+    <District>19</District>
+    <Phone>(360) 786-7636</Phone>
+    <Email>Jeff.Wilson@leg.wa.gov</Email>
+    <FirstName>Jeff</FirstName>
+    <LastName>Wilson</LastName>
+  </Member>
+  <Member>
+    <Id>14205</Id>
+    <Name>Tina Orwall</Name>
+    <LongName>Senator Orwall</LongName>
+    <Agency>Senate</Agency>
+    <Acronym>ORWA</Acronym>
+    <Party>D</Party>
+    <District>33</District>
+    <Phone>(360) 786-7664</Phone>
+    <Email>tina.orwall@leg.wa.gov</Email>
+    <FirstName>Tina</FirstName>
+    <LastName>Orwall</LastName>
+  </Member>
+</ArrayOfMember>

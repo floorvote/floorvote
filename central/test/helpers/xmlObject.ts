@@ -1,4 +1,4 @@
-import type { XmlNode } from '../../src/providers/govinfo/xml'
+import type { XmlNode } from '../../src/lib/xml'
 
 /**
  * A parsed XML file as a plain object, for the field inventory check

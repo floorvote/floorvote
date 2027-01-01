@@ -1,0 +1,683 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Bill xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <fromfile>D:\mileg\mileg-files\drop\2026-mbs-01-05-12-20-03-1499025159.json</fromfile>
+  <version>Enrolled</version>
+  <APN>M2|Legislature|16|-1|335232|317770|58085|S01533'25 (S-3) CR-1_SB166_E1|Public Act| |FileFormat|Enrolled</APN>
+  <identifier>166</identifier>
+  <year>2025</year>
+  <prefix>SB</prefix>
+  <type>bill</type>
+  <objectname>2025-SB-0166</objectname>
+  <requestnumber>S01533'25</requestnumber>
+  <session>2025-2026</session>
+  <initials>CRM</initials>
+  <digesttitle>Appropriations: school aid; fiscal year 2025-2026 appropriations for K-12 school aid; provide for.</digesttitle>
+  <amends>Amends, adds &amp;amp; repeals (See bill).</amends>
+  <created>3/13/2025 2:17:14 PM</created>
+  <chamber>senate</chamber>
+  <introduced_by>Sen. Darrin Camilleri</introduced_by>
+  <introduced_date>5/14/2025 12:00:00 AM</introduced_date>
+  <lsb_request_id>335232</lsb_request_id>
+  <lsb_document_id>317770</lsb_document_id>
+  <lsb_attorney_id>23258</lsb_attorney_id>
+  <lsb_requestor_id>3849</lsb_requestor_id>
+  <document_name>S01533'25 (S-3) CR-1_SB166_E1</document_name>
+  <sponsors>
+    <Sponsor>
+      <sequence>1</sequence>
+      <sponsorid>S004A</sponsorid>
+      <name>Sen. Darrin Camilleri</name>
+    </Sponsor>
+  </sponsors>
+  <publicact>
+    <payear>2025</payear>
+    <panumber>15</panumber>
+    <effective>10/07/2025</effective>
+  </publicact>
+  <tiebars />
+  <categories>
+    <Category>
+      <maincategory>Appropriations</maincategory>
+      <subcategory>school aid</subcategory>
+    </Category>
+  </categories>
+  <historyitems>
+    <HistoryItem>
+      <statuscode>A1</statuscode>
+      <sequence>1</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>234</page>
+        <number>25</number>
+        <date>2025-03-18 00:00:00</date>
+      </journal>
+      <historydate>2025-03-18 00:00:00</historydate>
+      <historyaction>INTRODUCED BY SENATOR DARRIN CAMILLERI</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>A22</statuscode>
+      <sequence>2</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>234</page>
+        <number>25</number>
+        <date>2025-03-18 00:00:00</date>
+      </journal>
+      <historydate>2025-03-18 00:00:00</historydate>
+      <historyaction>REFERRED TO COMMITTEE ON APPROPRIATIONS</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>B7</statuscode>
+      <sequence>4</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>429</page>
+        <number>42</number>
+        <date>2025-05-08 00:00:00</date>
+      </journal>
+      <historydate>2025-05-08 00:00:00</historydate>
+      <historyaction>REPORTED FAVORABLY WITH SUBSTITUTE (S-3) 5/6/2025</historyaction>
+      <cvfilename>M2|Legislature|16|1|335232|311598|51845|S01533'25 (S-3)|Chamber Ready|Bill|CHAMBER_PDF1|VersionName</cvfilename>
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>B8</statuscode>
+      <sequence>5</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>429</page>
+        <number>42</number>
+        <date>2025-05-08 00:00:00</date>
+      </journal>
+      <historydate>2025-05-08 00:00:00</historydate>
+      <historyaction>COMMITTEE RECOMMENDED IMMEDIATE EFFECT</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>B73</statuscode>
+      <sequence>6</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>429</page>
+        <number>42</number>
+        <date>2025-05-08 00:00:00</date>
+      </journal>
+      <historydate>2025-05-08 00:00:00</historydate>
+      <historyaction>REFERRED TO COMMITTEE OF THE WHOLE WITH SUBSTITUTE (S-3)</historyaction>
+      <cvfilename>M2|Legislature|16|1|335232|311598|51845|S01533'25 (S-3)|Chamber Ready|Bill|CHAMBER_PDF1|VersionName</cvfilename>
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>C10</statuscode>
+      <sequence>7</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>495</page>
+        <number>43</number>
+        <date>2025-05-13 00:00:00</date>
+      </journal>
+      <historydate>2025-05-13 00:00:00</historydate>
+      <historyaction>REPORTED BY COMMITTEE OF THE WHOLE FAVORABLY WITH SUBSTITUTE (S-3) AND AMENDMENT(S)</historyaction>
+      <cvfilename>M2|Legislature|16|1|335232|311598|51845|S01533'25 (S-3)|Chamber Ready|Bill|CHAMBER_PDF1|VersionName</cvfilename>
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>D7</statuscode>
+      <sequence>8</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>495</page>
+        <number>43</number>
+        <date>2025-05-13 00:00:00</date>
+      </journal>
+      <historydate>2025-05-13 00:00:00</historydate>
+      <historyaction>SUBSTITUTE (S-3) AS AMENDED CONCURRED IN</historyaction>
+      <cvfilename>M2|Legislature|16|1|335232|311598|51845|S01533'25 (S-3)|Chamber Ready|Bill|CHAMBER_PDF1|VersionName</cvfilename>
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>D31</statuscode>
+      <sequence>9</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>495</page>
+        <number>43</number>
+        <date>2025-05-13 00:00:00</date>
+      </journal>
+      <historydate>2025-05-13 00:00:00</historydate>
+      <historyaction>PLACED ON ORDER OF THIRD READING WITH SUBSTITUTE (S-3) AS AMENDED</historyaction>
+      <cvfilename>M2|Legislature|16|1|335232|311598|51845|S01533'25 (S-3)|Chamber Ready|Bill|CHAMBER_PDF1|VersionName</cvfilename>
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>J5</statuscode>
+      <sequence>10</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>511</page>
+        <number>44</number>
+        <date>2025-05-14 00:00:00</date>
+      </journal>
+      <historydate>2025-05-14 00:00:00</historydate>
+      <historyaction>AMENDMENT(S) DEFEATED</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>J13</statuscode>
+      <sequence>11</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>522</page>
+        <number>44</number>
+        <date>2025-05-14 00:00:00</date>
+      </journal>
+      <historydate>2025-05-14 00:00:00</historydate>
+      <historyaction>AMENDMENT(S) WITHDRAWN</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>E1</statuscode>
+      <sequence>12</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>539</page>
+        <number>44</number>
+        <date>2025-05-14 00:00:00</date>
+      </journal>
+      <historydate>2025-05-14 00:00:00</historydate>
+      <historyaction>PASSED ROLL CALL # 127 YEAS 19 NAYS 17 EXCUSED 1 NOT VOTING 0</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>M13</statuscode>
+      <sequence>14</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>558</page>
+        <number>47</number>
+        <date>2025-05-14 13:24:18</date>
+      </journal>
+      <historydate>2025-05-14 13:24:18</historydate>
+      <historyaction>received on 05/14/2025</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>M21</statuscode>
+      <sequence>15</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>559</page>
+        <number>47</number>
+        <date>2025-05-14 14:00:37</date>
+      </journal>
+      <historydate>2025-05-14 14:00:37</historydate>
+      <historyaction>read a first time</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>M29</statuscode>
+      <sequence>16</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>559</page>
+        <number>47</number>
+        <date>2025-05-14 14:00:37</date>
+      </journal>
+      <historydate>2025-05-14 14:00:37</historydate>
+      <historyaction>referred to Committee on Appropriations</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>U59</statuscode>
+      <sequence>17</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>767</page>
+        <number>62</number>
+        <date>2025-06-26 14:13:30</date>
+      </journal>
+      <historydate>2025-06-26 14:13:30</historydate>
+      <historyaction>rule suspended</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>N63</statuscode>
+      <sequence>18</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>767</page>
+        <number>62</number>
+        <date>2025-06-26 14:13:34</date>
+      </journal>
+      <historydate>2025-06-26 14:13:34</historydate>
+      <historyaction>motion to discharge committee approved</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>N68</statuscode>
+      <sequence>19</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>767</page>
+        <number>62</number>
+        <date>2025-06-26 14:13:37</date>
+      </journal>
+      <historydate>2025-06-26 14:13:37</historydate>
+      <historyaction>placed on second reading</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>O19</statuscode>
+      <sequence>20</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>1069</page>
+        <number>91</number>
+        <date>2025-10-01 14:42:49</date>
+      </journal>
+      <historydate>2025-10-01 14:42:49</historydate>
+      <historyaction>read a second time</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>O33</statuscode>
+      <sequence>21</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>1069</page>
+        <number>91</number>
+        <date>2025-10-01 14:43:00</date>
+      </journal>
+      <historydate>2025-10-01 14:43:00</historydate>
+      <historyaction>substitute (H-5) adopted</historyaction>
+      <cvfilename>M2|Legislature|16|1|335232|317704|58017|S01533'25 (H-5)|Chamber Ready|Bill|CHAMBER_PDF1|VersionName</cvfilename>
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>O61</statuscode>
+      <sequence>22</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>1069</page>
+        <number>91</number>
+        <date>2025-10-01 14:43:17</date>
+      </journal>
+      <historydate>2025-10-01 14:43:17</historydate>
+      <historyaction>placed on third reading</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>O75</statuscode>
+      <sequence>23</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>1070</page>
+        <number>91</number>
+        <date>2025-10-01 14:53:59</date>
+      </journal>
+      <historydate>2025-10-01 14:53:59</historydate>
+      <historyaction>placed on immediate passage</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>P5</statuscode>
+      <sequence>24</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>1070</page>
+        <number>91</number>
+        <date>2025-10-01 14:54:03</date>
+      </journal>
+      <historydate>2025-10-01 14:54:03</historydate>
+      <historyaction>read a third time</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>P35</statuscode>
+      <sequence>25</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>1070</page>
+        <number>91</number>
+        <date>2025-10-01 14:57:18</date>
+      </journal>
+      <historydate>2025-10-01 14:57:18</historydate>
+      <historyaction>passed; given immediate effect Roll Call #236 Yeas 108 Nays 1 Excused 0 Not Voting 1</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>P65</statuscode>
+      <sequence>26</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>1070</page>
+        <number>91</number>
+        <date>2025-10-01 14:57:26</date>
+      </journal>
+      <historydate>2025-10-01 14:57:26</historydate>
+      <historyaction>title amended</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>P78</statuscode>
+      <sequence>27</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>1070</page>
+        <number>91</number>
+        <date>2025-10-01 10:26:34</date>
+      </journal>
+      <historydate>2025-10-01 10:26:34</historydate>
+      <historyaction>returned to Senate</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>F11</statuscode>
+      <sequence>29</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>1032</page>
+        <number>86</number>
+        <date>2025-10-01 00:00:00</date>
+      </journal>
+      <historydate>2025-10-01 00:00:00</historydate>
+      <historyaction>PASSED BY HOUSE WITH SUBSTITUTE (H-5)</historyaction>
+      <cvfilename>M2|Legislature|16|1|335232|317704|58017|S01533'25 (H-5)|Chamber Ready|Bill|CHAMBER_PDF1|VersionName</cvfilename>
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>F57</statuscode>
+      <sequence>30</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>1032</page>
+        <number>86</number>
+        <date>2025-10-01 00:00:00</date>
+      </journal>
+      <historydate>2025-10-01 00:00:00</historydate>
+      <historyaction>HOUSE AMENDED TITLE</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>J95</statuscode>
+      <sequence>31</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>1033</page>
+        <number>86</number>
+        <date>2025-10-01 00:00:00</date>
+      </journal>
+      <historydate>2025-10-01 00:00:00</historydate>
+      <historyaction>RULES SUSPENDED FOR IMMEDIATE CONSIDERATION</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>G71</statuscode>
+      <sequence>32</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>1033</page>
+        <number>86</number>
+        <date>2025-10-01 00:00:00</date>
+      </journal>
+      <historydate>2025-10-01 00:00:00</historydate>
+      <historyaction>HOUSE SUBSTITUTE (H-5) NONCONCURRED IN</historyaction>
+      <cvfilename>M2|Legislature|16|1|335232|317704|58017|S01533'25 (H-5)|Chamber Ready|Bill|CHAMBER_PDF1|VersionName</cvfilename>
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>H1</statuscode>
+      <sequence>33</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>1033</page>
+        <number>86</number>
+        <date>2025-10-01 00:00:00</date>
+      </journal>
+      <historydate>2025-10-01 00:00:00</historydate>
+      <historyaction>SENATE NAMED CONFEREES 10/1/2025: SENS. DARRIN CAMILLERI, SARAH ANTHONY, JON BUMSTEAD</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>T61</statuscode>
+      <sequence>34</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>1081</page>
+        <number>92</number>
+        <date>2025-10-02 16:33:04</date>
+      </journal>
+      <historydate>2025-10-02 16:33:04</historydate>
+      <historyaction>re-received from Senate with notice of nonconcurrence in House substitute (H-5)</historyaction>
+      <cvfilename>M2|Legislature|16|3|335232|317704|58026|S01533'25 (H-5)_SB166_APH_1|Scan Ready|Substitute|CHAMBER_PDF1|VersionName</cvfilename>
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>R10</statuscode>
+      <sequence>35</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>1081</page>
+        <number>92</number>
+        <date>2025-10-02 16:33:43</date>
+      </journal>
+      <historydate>2025-10-02 16:33:43</historydate>
+      <historyaction>Senate conferees named 10/01/2025: Sens. Darrin Camilleri Sarah Anthony Jon Bumstead</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>R5</statuscode>
+      <sequence>36</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>1081</page>
+        <number>92</number>
+        <date>2025-10-02 16:34:09</date>
+      </journal>
+      <historydate>2025-10-02 16:34:09</historydate>
+      <historyaction>House conferees named 10/01/2025: Reps. Ann Bollin Tim Kelly Carol Glanville</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>H4</statuscode>
+      <sequence>37</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>1039</page>
+        <number>87</number>
+        <date>2025-10-02 00:00:00</date>
+      </journal>
+      <historydate>2025-10-02 00:00:00</historydate>
+      <historyaction>HOUSE NAMED CONFEREES 10/1/2025: REPS. ANN BOLLIN, TIM KELLY, CAROL GLANVILLE</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>H19</statuscode>
+      <sequence>38</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>1039</page>
+        <number>87</number>
+        <date>2025-10-02 00:00:00</date>
+      </journal>
+      <historydate>2025-10-02 00:00:00</historydate>
+      <historyaction>REFERRED TO CONFERENCE COMMITTEE</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>H22</statuscode>
+      <sequence>39</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>1046</page>
+        <number>88</number>
+        <date>2025-10-03 00:00:00</date>
+      </journal>
+      <historydate>2025-10-03 00:00:00</historydate>
+      <historyaction>CONFERENCE REPORT RECEIVED IN SENATE</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>H31</statuscode>
+      <sequence>40</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>1048</page>
+        <number>88</number>
+        <date>2025-10-03 00:00:00</date>
+      </journal>
+      <historydate>2025-10-03 00:00:00</historydate>
+      <historyaction>SENATE ADOPTED CONFERENCE REPORT WITH IMMEDIATE EFFECT ROLL CALL # 257 YEAS 31 NAYS 5 EXCUSED 1 NOT VOTING 0</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>R15</statuscode>
+      <sequence>42</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>1448</page>
+        <number>93</number>
+        <date>2025-10-03 01:36:18</date>
+      </journal>
+      <historydate>2025-10-03 01:36:18</historydate>
+      <historyaction>conference report received</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>R65</statuscode>
+      <sequence>43</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>1448</page>
+        <number>93</number>
+        <date>2025-10-03 11:32:47</date>
+      </journal>
+      <historydate>2025-10-03 11:32:47</historydate>
+      <historyaction>conference report adopted by Senate with immediate effect</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>U59</statuscode>
+      <sequence>44</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>1448</page>
+        <number>93</number>
+        <date>2025-10-03 01:37:00</date>
+      </journal>
+      <historydate>2025-10-03 01:37:00</historydate>
+      <historyaction>rule suspended</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>R45</statuscode>
+      <sequence>45</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>1448</page>
+        <number>93</number>
+        <date>2025-10-03 01:46:55</date>
+      </journal>
+      <historydate>2025-10-03 01:46:55</historydate>
+      <historyaction>conference report adopted Roll Call #247 Yeas 104 Nays 5 Excused 0 Not Voting 1</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>P79</statuscode>
+      <sequence>46</sequence>
+      <journal>
+        <chamber>house</chamber>
+        <page>1448</page>
+        <number>93</number>
+        <date>2025-10-03 09:12:12</date>
+      </journal>
+      <historydate>2025-10-03 09:12:12</historydate>
+      <historyaction>re-returned to Senate</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>H37</statuscode>
+      <sequence>48</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>1063</page>
+        <number>88</number>
+        <date>2025-10-03 00:00:00</date>
+      </journal>
+      <historydate>2025-10-03 00:00:00</historydate>
+      <historyaction>HOUSE ADOPTED CONFERENCE REPORT WITH IMMEDIATE EFFECT</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>G93</statuscode>
+      <sequence>49</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>1063</page>
+        <number>88</number>
+        <date>2025-10-03 00:00:00</date>
+      </journal>
+      <historydate>2025-10-03 00:00:00</historydate>
+      <historyaction>ORDERED ENROLLED</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>I1</statuscode>
+      <sequence>50</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>1109</page>
+        <number>89</number>
+        <date>2025-10-07 00:00:00</date>
+      </journal>
+      <historydate>2025-10-07 00:00:00</historydate>
+      <historyaction>PRESENTED TO GOVERNOR 10/4/2025 8:50 AM</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>I4</statuscode>
+      <sequence>51</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>1586</page>
+        <number>90</number>
+        <date>2025-10-08 00:00:00</date>
+      </journal>
+      <historydate>2025-10-08 00:00:00</historydate>
+      <historyaction>APPROVED BY GOVERNOR 10/7/2025 12:00 PM</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>I7</statuscode>
+      <sequence>52</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>1587</page>
+        <number>90</number>
+        <date>2025-10-08 00:00:00</date>
+      </journal>
+      <historydate>2025-10-08 00:00:00</historydate>
+      <historyaction>FILED WITH SECRETARY OF STATE 10/7/2025 1:16 PM</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>I19</statuscode>
+      <sequence>53</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>1586</page>
+        <number>90</number>
+        <date>2025-10-08 00:00:00</date>
+      </journal>
+      <historydate>2025-10-08 00:00:00</historydate>
+      <historyaction>ASSIGNED PA 0015'25 WITH IMMEDIATE EFFECT</historyaction>
+      <cvfilename />
+    </HistoryItem>
+    <HistoryItem>
+      <statuscode>J90</statuscode>
+      <sequence>54</sequence>
+      <journal>
+        <chamber>senate</chamber>
+        <page>1063</page>
+        <number>88</number>
+        <date>2025-10-03 00:00:00</date>
+      </journal>
+      <historydate>2025-10-03 00:00:00</historydate>
+      <historyaction>FOR FINAL DISPOSITION OF BUDGET, SEE HB 4706</historyaction>
+      <cvfilename />
+    </HistoryItem>
+  </historyitems>
+</Bill>

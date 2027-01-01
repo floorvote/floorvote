@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ArrayOfCommitteeMeeting xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://WSLWebServices.leg.wa.gov/">
+  <CommitteeMeeting>
+    <AgendaId>34348</AgendaId>
+    <Agency>Joint</Agency>
+    <Committees>
+      <Committee>
+        <Id>27992</Id>
+        <Name>Joint Committee on Employment Relations</Name>
+        <LongName>Joint Joint Committee on Employment Relations</LongName>
+        <Agency>Joint</Agency>
+        <Acronym>JCER</Acronym>
+        <Phone />
+      </Committee>
+    </Committees>
+    <Room>House Hearing Rm E and Virtual</Room>
+    <Building>John L. O'Brien Building</Building>
+    <Address>Olympia, WA</Address>
+    <City>Olympia</City>
+    <State>WA</State>
+    <ZipCode>0</ZipCode>
+    <Date>2027-01-11T09:00:00</Date>
+    <Cancelled>false</Cancelled>
+    <RevisedDate>0001-01-01T00:00:00</RevisedDate>
+    <ContactInformation />
+    <CommitteeType>Full Committee</CommitteeType>
+    <Notes>Meeting is scheduled to end at 11:00 am.  
+To view committee meetings or access the committee meeting documents, visit the Legislature's committee schedules, agendas, and documents website: https://app.leg.wa.gov/committeeschedules  See https://app.leg.wa.gov/CSI/Joint for how to register for remote public testimony.</Notes>
+  </CommitteeMeeting>
+  <CommitteeMeeting>
+    <AgendaId>34329</AgendaId>
+    <Agency>Senate</Agency>
+    <Committees>
+      <Committee>
+        <Id>29195</Id>
+        <Name>Business, Trade &amp; Economic Development</Name>
+        <LongName>Senate Business, Trade &amp; Economic Development</LongName>
+        <Agency>Senate</Agency>
+        <Acronym>BTE</Acronym>
+        <Phone />
+      </Committee>
+      <Committee>
+        <Id>31650</Id>
+        <Name>State Government &amp; Tribal Relations</Name>
+        <LongName>House State Government &amp; Tribal Relations</LongName>
+        <Agency>House</Agency>
+        <Acronym>SGOV</Acronym>
+        <Phone />
+      </Committee>
+    </Committees>
+    <Room>Virtual</Room>
+    <Building />
+    <Address>,   </Address>
+    <City />
+    <State>  </State>
+    <ZipCode>0</ZipCode>
+    <Date>2027-01-07T10:00:00</Date>
+    <Cancelled>false</Cancelled>
+    <RevisedDate>2026-12-21T09:46:49.723</RevisedDate>
+    <ContactInformation />
+    <CommitteeType>Full Committee</CommitteeType>
+    <Notes>Meeting is scheduled to end at 11:30 a.m.
+
+See https://app.leg.wa.gov/csi/house for information about viewing and providing public testimony at committee meetings.
+
+To view committee meetings or access the committee meeting documents, visit the Legislature's committee schedules, agendas, and documents website:  https://app.leg.wa.gov/committeeschedules</Notes>
+  </CommitteeMeeting>
+  <CommitteeMeeting>
+    <AgendaId>33490</AgendaId>
+    <Agency>Other</Agency>
+    <Committees>
+      <Committee>
+        <Id>21488</Id>
+        <Name>Committee to Hear SAO Performance Audits</Name>
+        <LongName>Other Committee to Hear SAO Performance Audits</LongName>
+        <Agency>Other</Agency>
+        <Acronym>I900</Acronym>
+        <Phone />
+      </Committee>
+    </Committees>
+    <Room>House Hearing Rm A and Virtual</Room>
+    <Building>John L. O'Brien Building</Building>
+    <Address>Olympia, WA</Address>
+    <City>Olympia</City>
+    <State>WA</State>
+    <ZipCode>0</ZipCode>
+    <Date>2026-02-04T12:00:00</Date>
+    <Cancelled>true</Cancelled>
+    <RevisedDate>2026-01-12T09:53:00.473</RevisedDate>
+    <ContactInformation />
+    <CommitteeType>Full Committee</CommitteeType>
+    <Notes />
+  </CommitteeMeeting>
+</ArrayOfCommitteeMeeting>

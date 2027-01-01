@@ -71,6 +71,124 @@ max_concurrency = 1
 # max_batch_timeout = 30
 # max_concurrency = 1
 
+# Optional: a separate ingestor queue for Pennsylvania bills, so a Pennsylvania
+# cutover's 5,000 or more bills never hold up the default provider's. Without it they share
+# INGESTOR_QUEUE. Keep max_concurrency at 1, since each bill's text is a download
+# from the General Assembly's site. Bind it before claiming Pennsylvania.
+# [[env.legiscan.queues.producers]]
+# binding = "PALEGIS_INGESTOR_QUEUE"
+# queue = "central-palegis-ingestor"
+# [[env.legiscan.queues.consumers]]
+# queue = "central-palegis-ingestor"
+# max_batch_size = 5
+# max_batch_timeout = 30
+# max_concurrency = 1
+
+# Optional: a separate ingestor queue for California bills, so a California
+# cutover's 5,000 or more bills never hold up the default provider's. Without it they share
+# INGESTOR_QUEUE. Keep max_concurrency at 1, since each bill's texts are downloads
+# from the Legislature's file server. Bind it before claiming California.
+# [[env.legiscan.queues.producers]]
+# binding = "LEGINFO_INGESTOR_QUEUE"
+# queue = "central-leginfo-ingestor"
+# [[env.legiscan.queues.consumers]]
+# queue = "central-leginfo-ingestor"
+# max_batch_size = 5
+# max_batch_timeout = 30
+# max_concurrency = 1
+
+# Optional: a separate ingestor queue for Alabama bills, so an Alabama
+# cutover's 1,600 or more measures never hold up the default provider's. Without it they
+# share INGESTOR_QUEUE. Keep max_concurrency at 1, since each bill's texts are
+# downloads from the Legislature's website. Bind it before claiming Alabama.
+# [[env.legiscan.queues.producers]]
+# binding = "ALISON_INGESTOR_QUEUE"
+# queue = "central-alison-ingestor"
+# [[env.legiscan.queues.consumers]]
+# queue = "central-alison-ingestor"
+# max_batch_size = 5
+# max_batch_timeout = 30
+# max_concurrency = 1
+
+# Optional: a separate ingestor queue for Montana bills. The Legislature asks
+# for ten seconds between requests and a bill takes about a minute, so on the
+# shared INGESTOR_QUEUE a Montana cutover's 1,700 or more bills would hold up
+# the default provider's for more than a day. Keep max_concurrency at 1. Bind it before
+# claiming Montana.
+# [[env.legiscan.queues.producers]]
+# binding = "MTLEG_INGESTOR_QUEUE"
+# queue = "central-mtleg-ingestor"
+# [[env.legiscan.queues.consumers]]
+# queue = "central-mtleg-ingestor"
+# max_batch_size = 5
+# max_batch_timeout = 30
+# max_concurrency = 1
+
+# Optional: a separate ingestor queue for Michigan bills. The Legislature allows
+# one request a second and a session has about 4,500 bills and resolutions, so on
+# the shared INGESTOR_QUEUE a Michigan cutover would hold up the default provider's for most
+# of a day. Keep max_concurrency at 1. Bind it before claiming Michigan.
+# [[env.legiscan.queues.producers]]
+# binding = "MILEG_INGESTOR_QUEUE"
+# queue = "central-mileg-ingestor"
+# [[env.legiscan.queues.consumers]]
+# queue = "central-mileg-ingestor"
+# max_batch_size = 5
+# max_batch_timeout = 30
+# max_concurrency = 1
+
+# Optional: a separate ingestor queue for Minnesota bills. A session has some
+# 10,600 bills and resolutions, read at one request a second, so on the shared
+# INGESTOR_QUEUE a Minnesota cutover would hold up the default provider's for most of a day.
+# Keep max_concurrency at 1. Bind it before claiming Minnesota.
+# [[env.legiscan.queues.producers]]
+# binding = "MNLEG_INGESTOR_QUEUE"
+# queue = "central-mnleg-ingestor"
+# [[env.legiscan.queues.consumers]]
+# queue = "central-mnleg-ingestor"
+# max_batch_size = 5
+# max_batch_timeout = 30
+# max_concurrency = 1
+
+# Optional: a separate ingestor queue for Washington bills. Each is about six
+# requests, a second apart, and a biennium has some 3,600 measures, so on the
+# shared INGESTOR_QUEUE a Washington cutover would hold up the default provider's for most
+# of a day. Keep max_concurrency at 1. Bind it before claiming Washington.
+# [[env.legiscan.queues.producers]]
+# binding = "WALEG_INGESTOR_QUEUE"
+# queue = "central-waleg-ingestor"
+# [[env.legiscan.queues.consumers]]
+# queue = "central-waleg-ingestor"
+# max_batch_size = 5
+# max_batch_timeout = 30
+# max_concurrency = 1
+
+# Optional: a separate ingestor queue for Connecticut bills, for the same reason
+# as Maryland's: a session has 1,300 to 4,000 measures, and each of their texts
+# is a separate download. Keep max_concurrency at 1. Bind it before claiming
+# Connecticut.
+# [[env.legiscan.queues.producers]]
+# binding = "CGA_INGESTOR_QUEUE"
+# queue = "central-cga-ingestor"
+# [[env.legiscan.queues.consumers]]
+# queue = "central-cga-ingestor"
+# max_batch_size = 5
+# max_batch_timeout = 30
+# max_concurrency = 1
+
+# Optional: a separate ingestor queue for North Dakota bills, for the same reason
+# as Maryland's: a session has about 1,100 measures, and each of their texts is
+# a separate download. Keep max_concurrency at 1. Bind it before claiming North
+# Dakota.
+# [[env.legiscan.queues.producers]]
+# binding = "NDLEG_INGESTOR_QUEUE"
+# queue = "central-ndleg-ingestor"
+# [[env.legiscan.queues.consumers]]
+# queue = "central-ndleg-ingestor"
+# max_batch_size = 5
+# max_batch_timeout = 30
+# max_concurrency = 1
+
 # Optional: a separate ingestor queue for Virginia (LIS) bills, so a Virginia
 # cutover's thousands of bills never hold up LegiScan's. Without it they share
 # INGESTOR_QUEUE. The LIS client paces itself at two requests a second per
@@ -152,7 +270,7 @@ EMAIL_PROVIDER = "cloudflare"
 # CF_FLOORVOTE_ZONE_ID = "REPLACE_WITH_ZONE_ID"      # zone ID (not account ID) — only for Login Activity delivery-status lookups
 # Opt-in providers. A state syncs from LegiScan unless an admin claim gives it
 # to another provider: POST /api/admin/state-providers/<STATE> with
-# {"provider": "lims"}, "mga", "lis", or "govinfo" (docs/internal/sync-pipeline.md).
+# {"provider": "lims"}, "mga", "lis", "govinfo", "palegis", "leginfo", "alison", "mtleg", "mileg", "mnleg", "waleg", "cga", or "ndleg" (docs/internal/sync-pipeline.md).
 # DC Council LIMS (lims.dccouncil.gov) needs the LIMS_API_KEY secret too.
 # See src/providers/lims.
 # LIMS_CATEGORIES = "1,6,13,14,18"   # bills, resolutions, grant budget mods, reprogrammings, oversight hearing notices
@@ -162,6 +280,15 @@ EMAIL_PROVIDER = "cloudflare"
 # as does each bill's current history (the LIS history file stopped updating
 # in 2026). Without it Virginia bills have no text. The API's terms allow
 # non-commercial use only, so setting the key accepts them.
+# Pennsylvania (www.palegis.us, src/providers/palegis) needs no key.
+# California (downloads.leginfo.legislature.ca.gov, src/providers/leginfo) needs no key.
+# Alabama (alaleg.gov/api, src/providers/alison) needs no key.
+# Montana (api-public.legmt.gov, src/providers/mtleg) needs no key.
+# Michigan (legislature.mi.gov, src/providers/mileg) needs no key.
+# Minnesota (api.revisor.mn.gov, src/providers/mnleg) needs no key.
+# Washington (wslwebservices.leg.wa.gov, src/providers/waleg) needs no key.
+# Connecticut (www.cga.ct.gov, src/providers/cga) needs no key.
+# North Dakota (ndlegis.gov, src/providers/ndleg) needs no key.
 # Congress (US) from GovInfo Bill Status (www.govinfo.gov, src/providers/govinfo)
 # needs no key for bills and votes. A full read of the 119th Congress takes about
 # 5.5 seconds of CPU in a Worker, so no [limits] cpu_ms is needed for it.

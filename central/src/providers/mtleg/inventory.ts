@@ -1,0 +1,161 @@
+import type { FieldInventory } from '../sdk'
+
+/**
+ * Every field of the answers the provider reads from Montana's APIs, and what
+ * it does with each. The mapping test checks recorded rows against it, so a
+ * field the Legislature adds fails the test until someone decides what to do
+ * with it. The record central stores holds only the mapped fields (map.ts).
+ */
+export const billInventory: FieldInventory = {
+  'id': 'mapped',
+  'sessionId': 'mapped',
+  'billNumber': 'mapped',
+  'billType.code': 'mapped',
+  'billType': { ignored: 'The type\'s name and chamber, which its code says.' },
+  'sponsorId': 'mapped',
+  'versionNumber': 'mapped',
+  'sessionLawChapterNumber': { extra: 'chapter' },
+  'sessionLawChapter': { ignored: 'The chapter number again, with a date that is always empty.' },
+  'carrierId': { ignored: 'The member who carries the bill on the other chamber\'s floor. The history and votes don\'t depend on it.' },
+  'deadlineCodeId': { ignored: 'Which transmittal deadline applies, by a number.' },
+  'drafterStaffMemberId': { ignored: 'The staff drafter.' },
+  'enrolled': { ignored: 'Always empty. The statuses have it.' },
+  'draft.draftNumber': { extra: 'draft' },
+  'draft.shortTitle': 'mapped',
+  'draft.subjects[].subjectCode.description': 'mapped',
+  'draft.subjects': { ignored: 'Each subject\'s code and number.' },
+  'draft.billStatuses[].id': 'mapped',
+  'draft.billStatuses[].timeStamp': 'mapped',
+  'draft.billStatuses[].result': 'mapped',
+  'draft.billStatuses[].standingCommitteeId': 'mapped',
+  'draft.billStatuses[].executiveActionId': 'mapped',
+  'draft.billStatuses[].vote': { ignored: 'The vote without its members\' votes. Whether there is one says to ask the votes API, which has it whole.' },
+  'draft.billStatuses[].billStatusCode.name': 'mapped',
+  'draft.billStatuses[].billProgressCategory.description': 'mapped',
+  'draft.billStatuses[].billStatusCode': { ignored: 'The status\'s code, chamber, and weight. Its own progress category can differ from the row\'s, which is the one the Legislature\'s site shows.' },
+  'draft.billStatuses[].billProgressCategory': { ignored: 'The category\'s code, number, and order.' },
+  'draft.billStatuses[].propylonUuid': { ignored: 'Always empty.' },
+  'draft.billStatuses[].scheduledBillHearingId': { ignored: 'Always empty.' },
+  'draft.byRequestOfs': { ignored: 'Who asked for the draft, as a number in another list.' },
+  'draft.requesterId': { ignored: 'The member who asked for the draft, who is almost always the sponsor.' },
+  'draft.requesterType': { ignored: 'Whether a member or a committee asked for the draft.' },
+  'draft.id': { ignored: 'The draft\'s number in the API. Its own number is draftNumber.' },
+  'draft.sessionId': { ignored: 'The bill\'s session.' },
+  'draft.date': { ignored: 'When the draft was asked for, before the bill had a number.' },
+  'draft.description': { ignored: 'Always empty.' },
+  'draft.fiscalAnalystId': { ignored: 'Always empty.' },
+  'draft.fiscalNote': { ignored: 'False on every bill of 2025, those with fiscal notes included.' },
+  'draft.legalNote': { ignored: 'False on every bill of 2025.' },
+  'draft.preIntroRequired': { ignored: 'A drafting-office flag.' },
+}
+
+export const cosponsorInventory: FieldInventory = {
+  'id': 'mapped',
+  'cosponsorId': 'mapped',
+  'bill.id': 'mapped',
+  'bill': { ignored: 'The bill again, without its draft.' },
+}
+
+export const legislatorInventory: FieldInventory = {
+  'id': 'mapped',
+  'firstName': 'mapped',
+  'middleName': 'mapped',
+  'lastName': 'mapped',
+  'nameSuffix': 'mapped',
+  'chamber': 'mapped',
+  'politicalParty.code': 'mapped',
+  'district.number': 'mapped',
+  'namePrefix': { ignored: 'Always empty.' },
+  'displayName': { ignored: 'Always empty.' },
+  'politicalParty': { ignored: 'The party\'s name and number.' },
+  'district': { ignored: 'The district\'s name, number in the API, and chamber.' },
+  'emailAddress': { ignored: 'Contact details, which central doesn\'t keep.' },
+  'phoneNumber': { ignored: 'Contact details, which central doesn\'t keep.' },
+  'city': { ignored: 'Contact details, which central doesn\'t keep.' },
+  'poBox': { ignored: 'Contact details, which central doesn\'t keep.' },
+  'roomNumber': { ignored: 'Contact details, which central doesn\'t keep.' },
+  'parkingSpace': { ignored: 'Contact details, which central doesn\'t keep.' },
+  'floorSeatNumber': { ignored: 'The member\'s seat on the floor.' },
+  'position': { ignored: 'A leadership post.' },
+  'electionStatus': { ignored: 'Elected or appointed, given for three members of 2025.' },
+  'startDate': { ignored: 'When the term began.' },
+  'endDate': { ignored: 'When the term ends.' },
+  'legislature': { ignored: 'The Legislature the term is in, which the request names.' },
+  'sessionMemberships': { ignored: 'The sessions the member sat in.' },
+}
+
+export const committeeInventory: FieldInventory = {
+  'id': 'mapped',
+  'chamber': 'mapped',
+  'committeeDetails.committeeCode.name': 'mapped',
+  'committeeDetails': { ignored: 'The committee\'s code, usual room, and usual time.' },
+  'defaultDays': { ignored: 'The days it usually meets.' },
+  'memberships': { ignored: 'Its members.' },
+  'staffMemberships': { ignored: 'Its staff.' },
+  'propylonUuid': { ignored: 'Its id in another system.' },
+  'sessionId': { ignored: 'The session, which the request names.' },
+}
+
+export const hearingInventory: FieldInventory = {
+  'id': 'mapped',
+  'billId': 'mapped',
+  'status': 'mapped',
+  'propylonUuid': { ignored: 'Its id in another system.' },
+  'committeeMeeting.meetingTime': 'mapped',
+  'committeeMeeting.location': 'mapped',
+  'committeeMeeting.status': 'mapped',
+  'committeeMeeting.standingCommittee.id': 'mapped',
+  'committeeMeeting.standingCommittee.chamber': 'mapped',
+  'committeeMeeting.standingCommittee.committeeDetails.committeeCode.name': 'mapped',
+  'committeeMeeting.standingCommittee': { ignored: 'The committee again, as the committees list has it.' },
+  'committeeMeeting': { ignored: 'The meeting\'s end, agenda, comments, and flags, which most meetings leave empty.' },
+}
+
+export const voteInventory: FieldInventory = {
+  'id': 'mapped',
+  'dateTime': 'mapped',
+  'motion': 'mapped',
+  'systemId.chamber': 'mapped',
+  'systemId.sequence': { ignored: 'The chamber\'s count of its votes.' },
+  'billStatus.result': 'mapped',
+  'billStatus.billStatusCode.name': 'mapped',
+  'billStatus.billStatusCode.chamber': 'mapped',
+  'billStatus': { ignored: 'The status the vote gave the bill, which the bill has.' },
+  'legislatorVotes[].legislatorId': 'mapped',
+  'legislatorVotes[].voteType': 'mapped',
+  'legislatorVotes': { ignored: 'Each member vote\'s own number, and a status that is always empty.' },
+  'bill': { ignored: 'The bill again, without its draft.' },
+  'sessionId': { ignored: 'The bill\'s session.' },
+  'orderOfBusinessId': { ignored: 'Where the vote came in the day\'s business.' },
+  'amendmentNumber': { ignored: 'Always empty in the votes seen.' },
+  'voteMotion': { ignored: 'Always empty in the votes seen.' },
+}
+
+export const committeeVoteInventory: FieldInventory = {
+  'id': 'mapped',
+  'motion': 'mapped',
+  'voteTime': 'mapped',
+  'standingCommitteeMeeting.meetingTime': 'mapped',
+  'standingCommitteeMeeting.standingCommittee.id': 'mapped',
+  'standingCommitteeMeeting.standingCommittee.chamber': 'mapped',
+  'standingCommitteeMeeting.standingCommittee.committeeDetails.committeeCode.name': 'mapped',
+  'standingCommitteeMeeting': { ignored: 'The rest of the meeting, as a hearing has it.' },
+  'legislatorVotes[].committeeVote': 'mapped',
+  'legislatorVotes[].membership.legislatorId': 'mapped',
+  'legislatorVotes': { ignored: 'Each member vote\'s own number, and the rest of the membership.' },
+  'amendmentId': { ignored: 'The amendment voted on, by its number.' },
+  'amendments': { ignored: 'The amendments voted on, by their numbers.' },
+  'freeConferenceCommitteeReports': { ignored: 'Always empty in the votes seen.' },
+  'billId': { ignored: 'The bill, which the request names.' },
+  'billStatusId': { ignored: 'The status the vote gave the bill, which the bill has.' },
+}
+
+export const versionInventory: FieldInventory = {
+  id: 'mapped',
+  fileName: 'mapped',
+  creation: 'mapped',
+  date: 'mapped',
+  folderId: { ignored: 'The folder it is kept in.' },
+  templateId: { ignored: 'The kind of folder.' },
+  attributes: { ignored: 'A link to download it, which is a ticket that changes on every request.' },
+}

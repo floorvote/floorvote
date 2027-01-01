@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ArrayOfLegislativeDocument xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://WSLWebServices.leg.wa.gov/">
+  <LegislativeDocument>
+    <Name>1217</Name>
+    <ShortFriendlyName>Original Bill</ShortFriendlyName>
+    <Biennium>2025-26</Biennium>
+    <LongFriendlyName>House Bill 1217</LongFriendlyName>
+    <Description />
+    <Type>House Bills</Type>
+    <Class>Bills</Class>
+    <HtmUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Htm/Bills/House Bills/1217.htm</HtmUrl>
+    <HtmCreateDate>2025-01-09T12:05:34.177</HtmCreateDate>
+    <HtmLastModifiedDate>2025-01-09T12:05:34.177</HtmLastModifiedDate>
+    <PdfUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Pdf/Bills/House Bills/1217.pdf</PdfUrl>
+    <PdfCreateDate>2025-01-09T12:05:34.38</PdfCreateDate>
+    <PdfLastModifiedDate>2025-01-09T12:05:34.38</PdfLastModifiedDate>
+    <BillId>EHB 1217</BillId>
+  </LegislativeDocument>
+  <LegislativeDocument>
+    <Name>1217-S</Name>
+    <ShortFriendlyName>Substitute Bill</ShortFriendlyName>
+    <Biennium>2025-26</Biennium>
+    <LongFriendlyName>Substitute House Bill 1217 as Recommended by Housing</LongFriendlyName>
+    <Description />
+    <Type>House Bills</Type>
+    <Class>Bills</Class>
+    <HtmUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Htm/Bills/House Bills/1217-S.htm</HtmUrl>
+    <HtmCreateDate>2025-01-23T07:57:11.45</HtmCreateDate>
+    <HtmLastModifiedDate>2025-01-23T07:57:11.45</HtmLastModifiedDate>
+    <PdfUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Pdf/Bills/House Bills/1217-S.pdf</PdfUrl>
+    <PdfCreateDate>2025-01-23T07:57:11.823</PdfCreateDate>
+    <PdfLastModifiedDate>2025-01-23T07:57:11.823</PdfLastModifiedDate>
+    <BillId>SHB 1217</BillId>
+  </LegislativeDocument>
+  <LegislativeDocument>
+    <Name>1217-S2</Name>
+    <ShortFriendlyName>Second Substitute</ShortFriendlyName>
+    <Biennium>2025-26</Biennium>
+    <LongFriendlyName>Second Substitute House Bill 1217 as Recommended by Appropriations</LongFriendlyName>
+    <Description />
+    <Type>House Bills</Type>
+    <Class>Bills</Class>
+    <HtmUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Htm/Bills/House Bills/1217-S2.htm</HtmUrl>
+    <HtmCreateDate>2025-02-12T08:24:21.47</HtmCreateDate>
+    <HtmLastModifiedDate>2025-02-12T08:24:21.47</HtmLastModifiedDate>
+    <PdfUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Pdf/Bills/House Bills/1217-S2.pdf</PdfUrl>
+    <PdfCreateDate>2025-02-12T08:24:21.69</PdfCreateDate>
+    <PdfLastModifiedDate>2025-02-12T08:24:21.69</PdfLastModifiedDate>
+    <BillId>2SHB 1217</BillId>
+  </LegislativeDocument>
+  <LegislativeDocument>
+    <Name>1217.E</Name>
+    <ShortFriendlyName>Engrossed Bill</ShortFriendlyName>
+    <Biennium>2025-26</Biennium>
+    <LongFriendlyName>Engrossed House Bill 1217</LongFriendlyName>
+    <Description />
+    <Type>House Bills</Type>
+    <Class>Bills</Class>
+    <HtmUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Htm/Bills/House Bills/1217.E.htm</HtmUrl>
+    <HtmCreateDate>2025-03-10T19:28:05.087</HtmCreateDate>
+    <HtmLastModifiedDate>2025-03-10T19:28:05.087</HtmLastModifiedDate>
+    <PdfUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Pdf/Bills/House Bills/1217.E.pdf</PdfUrl>
+    <PdfCreateDate>2025-03-10T19:28:05.337</PdfCreateDate>
+    <PdfLastModifiedDate>2025-03-10T19:28:05.337</PdfLastModifiedDate>
+    <BillId>EHB 1217</BillId>
+  </LegislativeDocument>
+  <LegislativeDocument>
+    <Name>1217.PL</Name>
+    <ShortFriendlyName>Bill as Passed Legislature</ShortFriendlyName>
+    <Biennium>2025-26</Biennium>
+    <LongFriendlyName>Engrossed House Bill 1217 - as passed by the Legislature</LongFriendlyName>
+    <Description />
+    <Type>House Passed Legislature</Type>
+    <Class>Bills</Class>
+    <HtmUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Htm/Bills/House Passed Legislature/1217.PL.htm</HtmUrl>
+    <HtmCreateDate>2025-04-27T14:09:40.18</HtmCreateDate>
+    <HtmLastModifiedDate>2025-04-27T14:09:40.18</HtmLastModifiedDate>
+    <PdfUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Pdf/Bills/House Passed Legislature/1217.PL.pdf</PdfUrl>
+    <PdfCreateDate>2025-04-27T14:09:40.397</PdfCreateDate>
+    <PdfLastModifiedDate>2025-04-27T14:09:40.397</PdfLastModifiedDate>
+    <BillId>EHB 1217</BillId>
+  </LegislativeDocument>
+  <LegislativeDocument>
+    <Name>1217.SL</Name>
+    <ShortFriendlyName>Session Law</ShortFriendlyName>
+    <Biennium>2025-26</Biennium>
+    <LongFriendlyName>Engrossed House Bill 1217 - Session Law Chapter 209 Year 2025</LongFriendlyName>
+    <Description>C 209 L 25</Description>
+    <Type>Session Laws</Type>
+    <Class>Bills</Class>
+    <HtmUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Htm/Bills/Session Laws/House/1217.SL.htm</HtmUrl>
+    <HtmCreateDate>2025-05-13T13:29:01.267</HtmCreateDate>
+    <HtmLastModifiedDate>2025-05-13T13:29:01.267</HtmLastModifiedDate>
+    <PdfUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Pdf/Bills/Session Laws/House/1217.SL.pdf</PdfUrl>
+    <PdfCreateDate>2025-05-13T13:29:01.583</PdfCreateDate>
+    <PdfLastModifiedDate>2025-05-13T13:29:01.583</PdfLastModifiedDate>
+    <BillId>EHB 1217</BillId>
+  </LegislativeDocument>
+  <LegislativeDocument>
+    <Name>1217 AMH MACR H1924.2</Name>
+    <ShortFriendlyName>House amd to orig by Rep. Macri (H1924.2)</ShortFriendlyName>
+    <Biennium>2025-26</Biennium>
+    <LongFriendlyName>House Amendment by Rep. Macri (H1924.2) to House Bill 1217</LongFriendlyName>
+    <Description>AMD 670 ADOPTED 03/10/2025</Description>
+    <Type>House Amendments</Type>
+    <Class>Amendments</Class>
+    <HtmUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Htm/Amendments/House/1217 AMH MACR H1924.2.htm</HtmUrl>
+    <HtmCreateDate>2025-03-10T09:48:55.97</HtmCreateDate>
+    <HtmLastModifiedDate>2025-03-10T09:48:55.97</HtmLastModifiedDate>
+    <PdfUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Pdf/Amendments/House/1217 AMH MACR H1924.2.pdf</PdfUrl>
+    <PdfCreateDate>2025-03-10T09:48:56.157</PdfCreateDate>
+    <PdfLastModifiedDate>2025-03-10T09:48:56.157</PdfLastModifiedDate>
+    <BillId>EHB 1217</BillId>
+  </LegislativeDocument>
+  <LegislativeDocument>
+    <Name>1217 AMH DUFA REIN 420</Name>
+    <ShortFriendlyName>House amd to orig by Rep. Dufault (REIN 420)</ShortFriendlyName>
+    <Biennium>2025-26</Biennium>
+    <LongFriendlyName>House Amendment by Rep. Dufault (REIN 420) to House Amendment by Rep. Macri (H1924.2) to House Bill 1217</LongFriendlyName>
+    <Description>AMD 674 NOT ADOPTED 03/10/2025</Description>
+    <Type>House Amendments</Type>
+    <Class>Amendments</Class>
+    <HtmUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Htm/Amendments/House/1217 AMH DUFA REIN 420.htm</HtmUrl>
+    <HtmCreateDate>2025-03-10T10:41:49.98</HtmCreateDate>
+    <HtmLastModifiedDate>2025-03-10T10:41:49.98</HtmLastModifiedDate>
+    <PdfUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Pdf/Amendments/House/1217 AMH DUFA REIN 420.pdf</PdfUrl>
+    <PdfCreateDate>2025-03-10T10:41:49.743</PdfCreateDate>
+    <PdfLastModifiedDate>2025-03-10T10:41:49.743</PdfLastModifiedDate>
+    <BillId>EHB 1217</BillId>
+  </LegislativeDocument>
+  <LegislativeDocument>
+    <Name>1217 AMH DUFA MORI 220</Name>
+    <ShortFriendlyName>House amd to orig by Rep. Dufault (MORI 220)</ShortFriendlyName>
+    <Biennium>2025-26</Biennium>
+    <LongFriendlyName>House Amendment by Rep. Dufault (MORI 220) to House Amendment by Rep. Macri (H1924.2) to House Bill 1217</LongFriendlyName>
+    <Description>AMD 677 WITHDRAWN 03/10/2025</Description>
+    <Type>House Amendments</Type>
+    <Class>Amendments</Class>
+    <HtmUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Htm/Amendments/House/1217 AMH DUFA MORI 220.htm</HtmUrl>
+    <HtmCreateDate>2025-03-10T10:45:53.707</HtmCreateDate>
+    <HtmLastModifiedDate>2025-03-10T10:45:53.707</HtmLastModifiedDate>
+    <PdfUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Pdf/Amendments/House/1217 AMH DUFA MORI 220.pdf</PdfUrl>
+    <PdfCreateDate>2025-03-10T10:45:53.44</PdfCreateDate>
+    <PdfLastModifiedDate>2025-03-10T10:45:53.44</PdfLastModifiedDate>
+    <BillId>EHB 1217</BillId>
+  </LegislativeDocument>
+  <LegislativeDocument>
+    <Name>1217 HBA HOUS 25</Name>
+    <ShortFriendlyName>House Bill Analysis 2025</ShortFriendlyName>
+    <Biennium>2025-26</Biennium>
+    <LongFriendlyName>Initial House Analysis of House Bill 1217</LongFriendlyName>
+    <Description>Initial House Analysis 01-13-25</Description>
+    <Type>House Bill Reports</Type>
+    <Class>Bill Reports</Class>
+    <HtmUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Htm/Bill Reports/House/1217 HBA HOUS 25.htm</HtmUrl>
+    <HtmCreateDate>2025-01-13T00:00:00</HtmCreateDate>
+    <HtmLastModifiedDate>2025-01-13T00:00:00</HtmLastModifiedDate>
+    <PdfUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Pdf/Bill Reports/House/1217 HBA HOUS 25.pdf</PdfUrl>
+    <PdfCreateDate>2025-01-13T00:00:00</PdfCreateDate>
+    <PdfLastModifiedDate>2025-01-13T00:00:00</PdfLastModifiedDate>
+    <BillId>EHB 1217</BillId>
+  </LegislativeDocument>
+  <LegislativeDocument>
+    <Name>1217.E SBR WM TA 25</Name>
+    <ShortFriendlyName>Engrossed Senate Bill Report</ShortFriendlyName>
+    <Biennium>2025-26</Biennium>
+    <LongFriendlyName>Senate Bill Report on Engrossed House Bill 1217 with Testimony Added on 04-04-2025</LongFriendlyName>
+    <Description>Testimony Added 04-04-25</Description>
+    <Type>Senate Bill Reports</Type>
+    <Class>Bill Reports</Class>
+    <HtmUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Htm/Bill Reports/Senate/1217.E SBR WM TA 25.htm</HtmUrl>
+    <HtmCreateDate>2025-04-04T00:00:00</HtmCreateDate>
+    <HtmLastModifiedDate>2025-04-04T00:00:00</HtmLastModifiedDate>
+    <PdfUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Pdf/Bill Reports/Senate/1217.E SBR WM TA 25.pdf</PdfUrl>
+    <PdfCreateDate>2025-04-04T00:00:00</PdfCreateDate>
+    <PdfLastModifiedDate>2025-04-04T00:00:00</PdfLastModifiedDate>
+    <BillId>EHB 1217</BillId>
+  </LegislativeDocument>
+  <LegislativeDocument>
+    <Name>2168</Name>
+    <ShortFriendlyName>Original Bill</ShortFriendlyName>
+    <Biennium>2025-26</Biennium>
+    <LongFriendlyName>House Bill 2168</LongFriendlyName>
+    <Description />
+    <Type>House Bills</Type>
+    <Class>Bills</Class>
+    <HtmUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Htm/Bills/House Bills/2168.htm</HtmUrl>
+    <HtmCreateDate>2025-12-18T11:25:34.003</HtmCreateDate>
+    <HtmLastModifiedDate>2025-12-18T11:25:34.003</HtmLastModifiedDate>
+    <PdfUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Pdf/Bills/House Bills/2168.pdf</PdfUrl>
+    <PdfCreateDate>2025-12-18T11:25:34.143</PdfCreateDate>
+    <PdfLastModifiedDate>2025-12-18T11:25:34.143</PdfLastModifiedDate>
+    <BillId>HB 2168</BillId>
+  </LegislativeDocument>
+  <LegislativeDocument>
+    <Name>2168-S</Name>
+    <ShortFriendlyName>Substitute Bill</ShortFriendlyName>
+    <Biennium>2025-26</Biennium>
+    <LongFriendlyName>Substitute House Bill 2168 as Recommended by Health Care &amp; Wellness</LongFriendlyName>
+    <Description />
+    <Type>House Bills</Type>
+    <Class>Bills</Class>
+    <HtmUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Htm/Bills/House Bills/2168-S.htm</HtmUrl>
+    <HtmCreateDate>2026-02-04T17:20:55.21</HtmCreateDate>
+    <HtmLastModifiedDate>2026-02-04T17:20:55.21</HtmLastModifiedDate>
+    <PdfUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Pdf/Bills/House Bills/2168-S.pdf</PdfUrl>
+    <PdfCreateDate>2026-02-04T17:20:55.373</PdfCreateDate>
+    <PdfLastModifiedDate>2026-02-04T17:20:55.373</PdfLastModifiedDate>
+    <BillId>ESHB 2168</BillId>
+  </LegislativeDocument>
+  <LegislativeDocument>
+    <Name>2168-S.E</Name>
+    <ShortFriendlyName>Engrossed Substitute</ShortFriendlyName>
+    <Biennium>2025-26</Biennium>
+    <LongFriendlyName>Engrossed Substitute House Bill 2168 as Recommended by Health Care &amp; Wellness</LongFriendlyName>
+    <Description />
+    <Type>House Bills</Type>
+    <Class>Bills</Class>
+    <HtmUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Htm/Bills/House Bills/2168-S.E.htm</HtmUrl>
+    <HtmCreateDate>2026-02-17T17:10:18.713</HtmCreateDate>
+    <HtmLastModifiedDate>2026-02-17T17:10:18.713</HtmLastModifiedDate>
+    <PdfUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Pdf/Bills/House Bills/2168-S.E.pdf</PdfUrl>
+    <PdfCreateDate>2026-02-17T17:10:18.883</PdfCreateDate>
+    <PdfLastModifiedDate>2026-02-17T17:10:18.883</PdfLastModifiedDate>
+    <BillId>ESHB 2168</BillId>
+  </LegislativeDocument>
+  <LegislativeDocument>
+    <Name>4612</Name>
+    <ShortFriendlyName>Original Bill</ShortFriendlyName>
+    <Biennium>2025-26</Biennium>
+    <LongFriendlyName>House Resolution 4612</LongFriendlyName>
+    <Description />
+    <Type>House Resolutions</Type>
+    <Class>Bills</Class>
+    <HtmUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Htm/Bills/House Resolutions/4612-Keri Rawlings Rooney.htm</HtmUrl>
+    <HtmCreateDate>2025-01-29T11:31:31.457</HtmCreateDate>
+    <HtmLastModifiedDate>2025-01-29T11:31:31.457</HtmLastModifiedDate>
+    <PdfUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Pdf/Bills/House Resolutions/4612-Keri Rawlings Rooney.pdf</PdfUrl>
+    <PdfCreateDate>2025-01-29T11:31:31.657</PdfCreateDate>
+    <PdfLastModifiedDate>2025-01-29T11:31:31.657</PdfLastModifiedDate>
+    <BillId>HR 4612</BillId>
+  </LegislativeDocument>
+  <LegislativeDocument>
+    <Name>9005.DIG</Name>
+    <ShortFriendlyName>Bill Digest</ShortFriendlyName>
+    <Biennium>2025-26</Biennium>
+    <LongFriendlyName>Digest of Senate Gubernatorial Appointment 9005</LongFriendlyName>
+    <Description />
+    <Type>Digests</Type>
+    <Class>Digests</Class>
+    <HtmUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Htm/Digests/Senate/9005.DIG.htm</HtmUrl>
+    <HtmCreateDate>2025-01-15T13:30:28.263</HtmCreateDate>
+    <HtmLastModifiedDate>2025-01-15T13:30:28.263</HtmLastModifiedDate>
+    <PdfUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Pdf/Digests/Senate/9005.DIG.pdf</PdfUrl>
+    <PdfCreateDate>2025-01-15T13:30:28.47</PdfCreateDate>
+    <PdfLastModifiedDate>2025-01-15T13:30:28.47</PdfLastModifiedDate>
+    <BillId>SGA 9005</BillId>
+  </LegislativeDocument>
+  <LegislativeDocument>
+    <Name>INITIATIVE IL26-638</Name>
+    <ShortFriendlyName>Initiative IL26-638</ShortFriendlyName>
+    <Biennium>2025-26</Biennium>
+    <LongFriendlyName>Initiative IL26-638 - </LongFriendlyName>
+    <Description />
+    <Type>Initiatives</Type>
+    <Class>Initiatives</Class>
+    <HtmUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Htm/Initiatives/Initiatives/INITIATIVE IL26-638.htm</HtmUrl>
+    <HtmCreateDate>2026-01-06T12:26:38.263</HtmCreateDate>
+    <HtmLastModifiedDate>2026-01-06T12:26:38.263</HtmLastModifiedDate>
+    <PdfUrl>http://lawfilesext.leg.wa.gov/biennium/2025-26/Pdf/Initiatives/Initiatives/INITIATIVE IL26-638.pdf</PdfUrl>
+    <PdfCreateDate>2026-01-06T12:26:38.413</PdfCreateDate>
+    <PdfLastModifiedDate>2026-01-06T12:26:38.413</PdfLastModifiedDate>
+    <BillId />
+  </LegislativeDocument>
+  <LegislativeDocument>
+    <Name>1000</Name>
+    <ShortFriendlyName>Original Bill</ShortFriendlyName>
+    <Biennium>2027-28</Biennium>
+    <LongFriendlyName>House Bill 1000</LongFriendlyName>
+    <Description />
+    <Type>House Bills</Type>
+    <Class>Bills</Class>
+    <HtmUrl>http://lawfilesext.leg.wa.gov/biennium/2027-28/Htm/Bills/House Bills/1000.htm</HtmUrl>
+    <HtmCreateDate>2026-12-08T11:39:13.58</HtmCreateDate>
+    <HtmLastModifiedDate>2026-12-08T11:39:13.58</HtmLastModifiedDate>
+    <PdfUrl>http://lawfilesext.leg.wa.gov/biennium/2027-28/Pdf/Bills/House Bills/1000.pdf</PdfUrl>
+    <PdfCreateDate>2026-12-08T11:39:13.767</PdfCreateDate>
+    <PdfLastModifiedDate>2026-12-08T11:39:13.767</PdfLastModifiedDate>
+    <BillId>HB 1000</BillId>
+  </LegislativeDocument>
+</ArrayOfLegislativeDocument>

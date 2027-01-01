@@ -16,6 +16,7 @@ const PROVENANCE_EXTRA_HOVERS: Record<string, string> = {
   'lis.summaryPassedSenate': 'The summary of the bill as the Senate passed it.',
   'lis.summaryPassedHouse': 'The summary of the bill as the House of Delegates passed it.',
   'lis.summaryIntroduced': 'The Division of Legislative Services\' summary of the bill as it was introduced. The bill\'s description is its latest summary.',
+  'palegis.memo': 'The title of the memo the General Assembly publishes with the bill.',
 }
 
 const providers = [...PROVIDERS, example]
