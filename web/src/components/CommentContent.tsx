@@ -7,9 +7,12 @@ import { unwrapDeadClaimLinks } from '../lib/claimLinks'
 import { TOOLTIP_STYLE, ROLE_CHIP, tooltipPositionBelow, displayName, sortRoles } from '../lib/chipStyles'
 import { color, fontSize, fontWeight, radius } from '../styles/tokens'
 import { MENTION_STYLE } from '../../../shared/mentionStyle'
-import { REPLY_QUOTE, canHover, holdReplyQuote, isCollapsible, isDeleted, isOpen, measureReplyQuote, prepareReplyQuote } from '../lib/replyQuoteCollapse'
+import { EASE_MS, MOVING_ATTR, REPLY_QUOTE, releaseScrollHolds, canHover, holdReplyQuote, isCollapsible, isDeleted, isOpen, measureReplyQuote, prepareReplyQuote } from '../lib/replyQuoteCollapse'
+import { FOLD_FADE_HEIGHT } from './Fold'
 import { QUOTE_ATTRS } from '../../../shared/commentQuoteAttrs'
 import { billQuoteHashOf, readBillQuote } from '../lib/billQuote'
+import { renderBillQuoteHeaders, BILL_CHIP_ATTR } from '../lib/billQuoteHeaders'
+import { BillBadge } from './BillBadge'
 
 const ALLOWED_TAGS = ['p', 'strong', 'em', 'a', 'blockquote', 'ul', 'ol', 'li', 'span', 'br', 's']
 const ALLOWED_ATTR = ['href', 'target', 'rel', 'data-type', 'data-id', 'data-label', ...QUOTE_ATTRS]
@@ -73,15 +76,20 @@ interface Props {
   roles?: RoleData[]
   fontSize?: number
   /**
-   * The ids of the comments loaded for this bill. A reply quote whose original is
-   * not among them says "original deleted" (#1345). Left out where the list is not
-   * known (a preview, a notification), no quote is judged deleted.
+   * The comments loaded for this bill, by id, with when each was posted. A reply
+   * quote whose original is among them reads "@Name said on Dec 30:"; one whose
+   * original is not says "original deleted" (#1345). Left out where the list is not
+   * known (a preview, a notification), no quote is judged deleted and none is dated.
    */
-  knownCommentIds?: ReadonlySet<string>
+  knownComments?: ReadonlyMap<string, { createdAt: string }>
+  /** The number of the bill whose page this is shown on. A bill quote from another bill shows that bill's chip (#1347). */
+  currentBill?: string | null
 }
 
-export function CommentContent({ content, users = [], roles = [], fontSize: fontSizeValue = fontSize.base, knownCommentIds }: Props) {
+export function CommentContent({ content, users = [], roles = [], fontSize: fontSizeValue = fontSize.base, knownComments, currentBill }: Props) {
   const [tooltip, setTooltip] = useState<MentionTooltipData | null>(null)
+  // The empty spans a bill quote header leaves for its bill chip, each filled with the app's chip below.
+  const [billChips, setBillChips] = useState<Array<{ el: HTMLElement; bill: string }>>([])
   const containerRef = useRef<HTMLDivElement>(null)
   const navigate = useOptionalNavigate()
   // The mention the pointer is currently over, so we recompute the tooltip only
@@ -100,6 +108,13 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
     })
   }, [content, roles])
 
+  // A comment leaving mid-move gives scroll anchoring back and leaves no timer behind. Unmount only: the effect
+  // below re-runs whenever the loaded comments change, which must not cut a move short.
+  useEffect(() => {
+    const root = containerRef.current
+    return () => { if (root) releaseScrollHolds(root) }
+  }, [])
+
   // A posted reply quote collapses to a preview and links to the comment it quotes (#1344, #1345):
   // reachable from the keyboard, named for its author, and measured again when the window resizes.
   useEffect(() => {
@@ -114,7 +129,10 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
       q.title = 'Open this passage in the bill text'
     })
     const quotes = Array.from(root.querySelectorAll<HTMLElement>(REPLY_QUOTE))
-    quotes.forEach(q => prepareReplyQuote(q, { deleted: !!knownCommentIds && !knownCommentIds.has(q.getAttribute('data-comment-id') ?? '') }))
+    quotes.forEach(q => {
+      const original = knownComments?.get(q.getAttribute('data-comment-id') ?? '')
+      prepareReplyQuote(q, { deleted: !!knownComments && !original, postedAt: original?.createdAt ?? null })
+    })
     if (quotes.length === 0) return
     const remeasure = () => quotes.forEach(measureReplyQuote)
     // On a touch screen a tap elsewhere closes a quote the first tap opened.
@@ -127,7 +145,12 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
       window.removeEventListener('resize', remeasure)
       document.removeEventListener('click', closeTapped)
     }
-  }, [content, knownCommentIds])
+  }, [content, knownComments])
+
+  useEffect(() => {
+    const spans = Array.from(containerRef.current?.querySelectorAll<HTMLElement>(`span[${BILL_CHIP_ATTR}]`) ?? [])
+    setBillChips(prev => (prev.length === 0 && spans.length === 0 ? prev : spans.map(el => ({ el, bill: el.getAttribute(BILL_CHIP_ATTR) ?? '' }))))
+  }, [content, currentBill])
 
   // Dismiss the mention tooltip on scroll/resize, and whenever the pointer
   // leaves the mention in ANY direction. The tooltip is position:fixed at the
@@ -169,7 +192,7 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
     return <MarkdownSummary fontSize={fontSizeValue} color={color.textSlate} lineHeight={1.5} fontFamily="inherit">{content}</MarkdownSummary>
   }
 
-  const html = sanitize(content)
+  const html = renderBillQuoteHeaders(sanitize(content), currentBill)
 
   // Drive the tooltip off mouseover + closest() rather than a per-element
   // mouseout: a tiptap mention can wrap a nested child, so mouseout fires with
@@ -313,28 +336,38 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
           border-left: 3px solid ${color.borderStrong};
           color: ${color.textMuted};
         }
-        /* A reply quote (#1345): a gray preview box, one header line (the author's pill) and one line of text,
-           faded where it is cut off; it opens to its full text. Honey stays with citations and bill quotes. */
+        /* A reply quote (#1345): a gray preview box, one header line ("@Name said on Dec 30:") and three lines
+           of text, the text faded where it is cut off as a bill summary's preview is; it opens to its full text.
+           Border-box, so the max-height counts the padding once and matches the scrollHeight it opens to.
+           Honey stays with citations and bill quotes. */
         .comment-html .reply-quote {
           position: relative;
+          box-sizing: border-box;
           overflow: hidden;
           padding: 6px 10px;
           border-radius: 6px;
           background: ${color.surfaceMuted};
           cursor: pointer;
         }
-        .reply-quote[data-expanded="false"] { max-height: calc(1.5em + 12px); }
-        .reply-quote[data-has-header][data-expanded="false"] { max-height: calc(3em + 4px + 12px); }
-        .reply-quote[data-overflow="true"][data-expanded="false"]::after {
+        .reply-quote[data-expanded="false"] { max-height: calc(4.5em + 12px); }
+        .reply-quote[data-has-header][data-expanded="false"] { max-height: calc(1.5em + 4px + 4.5em + 12px); }
+        /* The fade covers only the last lines of text: an overlay in the box's own color over the bottom padding and
+           the bill summary's fade height, so the box's edge, background, and border stay crisp. It eases out while the
+           quote opens and back in while it closes, over the height's own duration. */
+        .reply-quote[data-overflow="true"]::after {
           content: '';
           position: absolute;
+          left: 0;
           right: 0;
-          bottom: 6px;
-          width: 56px;
-          height: 1.5em;
+          bottom: 0;
+          height: calc(${FOLD_FADE_HEIGHT} + 6px);
+          background: linear-gradient(to bottom, transparent, ${color.surfaceMuted});
           pointer-events: none;
-          background: linear-gradient(to right, transparent, ${color.surfaceMuted});
+          transition: opacity ${EASE_MS}ms ease;
         }
+        .reply-quote[data-expanded="true"]::after { opacity: 0; }
+        /* While a quote opens or closes, no scroll anchoring on its scroll container: it grows downward. */
+        [${MOVING_ATTR}] { overflow-anchor: none; }
         .reply-quote[data-deleted="true"] { cursor: default; }
         .reply-quote .reply-quote-go {
           position: absolute;
@@ -352,7 +385,7 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
         .reply-quote .reply-quote-go:hover { text-decoration: underline; }
         .reply-quote .reply-quote-go:focus-visible { outline: 2px solid ${color.focusRing}; outline-offset: 1px; }
         .reply-quote .reply-quote-note { font-style: italic; margin-left: 4px; }
-        @media (prefers-reduced-motion: reduce) { .reply-quote { transition: none !important; } }
+        @media (prefers-reduced-motion: reduce) { .reply-quote, .reply-quote::after { transition: none !important; } }
         /* A bill quote (#1347): the Honey citation styling, so it never looks like a comment's gray quote. */
         .comment-html blockquote[data-doc-id] {
           border-left: 3px solid ${color.claimUnderline};
@@ -408,6 +441,7 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
         style={{ fontSize: fontSizeValue, color: color.textSlate, lineHeight: 1.5, fontFamily: 'inherit' }}
         dangerouslySetInnerHTML={{ __html: html }}
       />
+      {billChips.map(({ el, bill }, i) => el.isConnected && createPortal(<BillBadge billNumber={bill} mini />, el, `${bill}-${i}`))}
       {tooltip && containerRect && createPortal(
         <div style={{
           ...TOOLTIP_STYLE,

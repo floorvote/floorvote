@@ -725,6 +725,20 @@ function draftSaveStyle(disabled: boolean): React.CSSProperties {
 }
 const DRAFT_CANCEL_STYLE: React.CSSProperties = { fontSize: fontSize.sm, color: color.textMuted, background: 'none', border: 'none', cursor: 'pointer', padding: '4px 6px' }
 
+/** The pill look shared by a comment's add-reaction and Reply buttons. */
+const REACTION_PILL_STYLE: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 1,
+  background: 'none',
+  border: `1px solid ${color.borderDefault}`,
+  borderRadius: radius.xl,
+  padding: '2px 8px',
+  cursor: 'pointer',
+  color: color.textMuted,
+  fontSize: fontSize.sm,
+}
+
 export function BillDetail() {
   const { billId, state: stateParam, sessionSlug: slugParam, billNumber: billNumberParam } = useParams<{ billId?: string; state?: string; sessionSlug?: string; billNumber?: string }>()
   const navigate = useNavigate()
@@ -793,7 +807,7 @@ export function BillDetail() {
   const shownComments = useMemo(() => (discussionOn ? comments : []), [discussionOn, comments])
   // Who replied to each comment, and which comments are loaded (so a quote of a deleted one says so) (#1345).
   const backlinks = useMemo(() => replyBacklinks(shownComments), [shownComments])
-  const loadedCommentIds = useMemo(() => new Set(shownComments.map(c => c.id)), [shownComments])
+  const loadedComments = useMemo(() => new Map(shownComments.map(c => [c.id, { createdAt: c.createdAt }])), [shownComments])
   const thread = useMemo(() => placeThreadLines(shownComments, bill?.groupingEvents ?? [], bill?.fieldEvents ?? []), [shownComments, bill?.groupingEvents, bill?.fieldEvents])
   const hasActivity = thread.before.size > 0 || thread.after.length > 0
   const [openPickerFor, setOpenPickerFor] = useState<string | null>(null)
@@ -867,7 +881,11 @@ export function BillDetail() {
   const [hoveredCommentUser, setHoveredCommentUser] = useState<string | null>(null)
   const [flashedCommentId, setFlashedCommentId] = useState<string | null>(null)
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const handledCommentHashRef = useRef<string | null>(null)
+  // The navigation (location key) whose #comment-… hash was last scrolled to. A key, not the hash: clicking the
+  // same backlink or "Go to comment" again navigates to the same hash, and that must scroll and flash again.
+  const handledCommentJumpRef = useRef<string | null>(null)
+  // The reply a backlink name is hovered or focused on (#1345): shown with the jump highlight, never scrolled to.
+  const [backlinkHoverId, setBacklinkHoverId] = useState<string | null>(null)
   const [flashedSectionId, setFlashedSectionId] = useState<string | null>(null)
   const flashSectionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const handledSectionHashRef = useRef<string | null>(null)
@@ -1000,22 +1018,24 @@ export function BillDetail() {
   // Scroll to and flash a comment when the URL hash is #comment-{id}
   useEffect(() => {
     if (!location.hash.startsWith('#comment-')) return
-    if (handledCommentHashRef.current === location.hash) return
+    const jump = `${location.key}${location.hash}`
+    if (handledCommentJumpRef.current === jump) return
     const commentId = location.hash.slice('#comment-'.length)
     const el = document.getElementById(`comment-${commentId}`)
     if (!el) return // comments not yet rendered — will retry when comments.length changes
-    handledCommentHashRef.current = location.hash
+    handledCommentJumpRef.current = jump
     const rafId = requestAnimationFrame(() => {
       const rect = el.getBoundingClientRect()
       const container = getScrollContainer()
       const isInView = rect.top >= 64 && rect.bottom <= window.innerHeight
-      if (!isInView) container.scrollTo({ top: container.scrollTop + rect.top - 80, behavior: 'smooth' })
+      const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (!isInView) container.scrollTo({ top: container.scrollTop + rect.top - 80, behavior: reduce ? 'auto' : 'smooth' })
       setFlashedCommentId(commentId)
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current)
       flashTimerRef.current = setTimeout(() => { setFlashedCommentId(null); flashTimerRef.current = null }, 1500)
     })
     return () => cancelAnimationFrame(rafId)
-  }, [location.hash, comments.length])
+  }, [location.key, location.hash, comments.length])
 
   // Whether the bill has extras for the "Additional information" fold-out: those placed in `panel`.
   const hasPanelExtras = placeExtras(bill?.extras?.fields ?? []).panel.length > 0
@@ -1755,9 +1775,6 @@ export function BillDetail() {
           to   { opacity: 1; transform: translateY(0); }
         }
         .comment-new { animation: slideInComment 0.38s cubic-bezier(0.16, 1, 0.3, 1) both; }
-        .comment-reply { opacity: 0.45; transition: opacity 0.15s ease; }
-        .comment-row:hover .comment-reply, .comment-row:focus-within .comment-reply, .comment-reply:focus-visible { opacity: 1; }
-        @media (hover: none) { .comment-reply { opacity: 1; } }
       `}</style>
 
       {/* The overflow menu's "Delete this draft bill" failing, such as the server refusing a draft with engagement. */}
@@ -3450,7 +3467,7 @@ export function BillDetail() {
               return (
                 <Fragment key={comment.id}>
                 {idx > 0 && <ThreadRule />}
-                <div id={`comment-${comment.id}`} className={`comment-row${newCommentIds.has(comment.id) ? ' comment-new' : ''}`} style={{ borderRadius: radius.md, boxShadow: flashedCommentId === comment.id ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
+                <div id={`comment-${comment.id}`} className={`comment-row${newCommentIds.has(comment.id) ? ' comment-new' : ''}`} style={{ borderRadius: radius.md, boxShadow: flashedCommentId === comment.id || backlinkHoverId === comment.id ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
                   <div className="comment-header" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                     {/* Comment header (name / title / date) — shared with the
                         @-mention email's card row via COMMENT_STYLE; keep both in sync there.
@@ -3498,18 +3515,6 @@ export function BillDetail() {
                         <CompanionBadge billId={comment.billId} billNumber={comment.billNumber} groupBills={bill.groupBills} sentence={companionSentence('comment', comment.billNumber)} />
                       )}
                       <span className="comment-header-date" title={absoluteTime(comment.createdAt)} style={{ fontSize: COMMENT_STYLE.dateSize, color: COMMENT_STYLE.dateColor, cursor: 'default' }}>{relativeTime(comment.createdAt)}</span>
-                      {discussionOn && editingCommentId !== comment.id && (
-                        <button
-                          type="button"
-                          className="comment-reply"
-                          aria-label={`Reply to ${comment.userName}`}
-                          // Pressing a button can clear the text selected in a comment: Reply quotes that selection.
-                          onMouseDown={e => e.preventDefault()}
-                          onClick={() => handleReply(comment)}
-                          style={{ fontSize: fontSize.sm, color: color.textMuted, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-                          Reply
-                        </button>
-                      )}
                       {(comment.userId === user?.id || user?.role === 'admin' || user?.role === 'owner') && editingCommentId !== comment.id && (
                         <>
                           {comment.userId === user?.id && (
@@ -3543,10 +3548,10 @@ export function BillDetail() {
                         />
                       </div>
                     )
-                    : comment.content.trim() && <div data-comment-body style={{ margin: '0 0 8px' }}><CommentContent content={comment.content} users={usersData} roles={rolesData} fontSize={COMMENT_STYLE.bodySize} knownCommentIds={loadedCommentIds} /></div>
+                    : comment.content.trim() && <div data-comment-body style={{ margin: '0 0 8px' }}><CommentContent content={comment.content} users={usersData} roles={rolesData} fontSize={COMMENT_STYLE.bodySize} knownComments={loadedComments} currentBill={bill?.billNumber} /></div>
                   }
                   <CommentAttachments attachments={comment.attachments} />
-                  <ReplyBacklinks replies={backlinks.get(comment.id) ?? []} onJump={(id) => navigate({ pathname: location.pathname, search: location.search, hash: `#comment-${id}` })} />
+                  <ReplyBacklinks replies={backlinks.get(comment.id) ?? []} onHighlight={setBacklinkHoverId} onJump={(id) => navigate({ pathname: location.pathname, search: location.search, hash: `#comment-${id}` })} />
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', position: 'relative' }}>
                     {comment.reactions.map((r) => (
                       <span key={r.emoji} style={{ position: 'relative', display: 'inline-block' }}
@@ -3607,21 +3612,23 @@ export function BillDetail() {
                     <button
                       aria-label="Add reaction"
                       onClick={() => setOpenPickerFor(openPickerFor === comment.id ? null : comment.id)}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 1,
-                        background: 'none',
-                        border: `1px solid ${color.borderDefault}`,
-                        borderRadius: radius.xl,
-                        padding: '2px 8px',
-                        cursor: 'pointer',
-                        color: color.textMuted,
-                        fontSize: fontSize.sm,
-                      }}
+                      style={REACTION_PILL_STYLE}
                     >
                       <span className="material-symbols-outlined" style={{ fontSize: fontSize.lg }}>add_reaction</span>
                     </button>
+                    {discussionOn && editingCommentId !== comment.id && (
+                      <button
+                        type="button"
+                        aria-label={`Reply to ${comment.userName}`}
+                        // Pressing a button can clear the text selected in a comment: Reply quotes that selection.
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => handleReply(comment)}
+                        style={{ ...REACTION_PILL_STYLE, gap: 4 }}
+                      >
+                        <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: fontSize.lg }}>reply</span>
+                        Reply
+                      </button>
+                    )}
                     {openPickerFor === comment.id && (
                       <div style={{ position: 'absolute', bottom: '100%', left: 0, zIndex: 20, marginBottom: 4 }}>
                         <ReactionPicker

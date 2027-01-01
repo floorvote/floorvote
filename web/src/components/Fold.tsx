@@ -183,7 +183,9 @@ export type FoldCollapse =
   | { lines: number }
   | { maxHeight: number | string; fade?: boolean }
 
-const FADE_MASK = 'linear-gradient(to bottom, black calc(100% - 1.4em), transparent)'
+/** How tall the fade at the bottom of folded content (a bill summary's preview) is. Reply quotes (#1345) fade over the same height. */
+export const FOLD_FADE_HEIGHT = '1.4em'
+const FADE_MASK = `linear-gradient(to bottom, black calc(100% - ${FOLD_FADE_HEIGHT}), transparent)`
 
 /**
  * Content that folds to a few lines or a fixed height and opens in place. The toggle shows

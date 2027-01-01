@@ -41,6 +41,44 @@ export function billQuoteLabel(q: { bill: string; version: string; page?: number
   return q.page ? `${named}, p. ${q.page}` : named
 }
 
+/**
+ * A bill number as it is compared: lowercase, spacing removed, and leading zeros in a number dropped
+ * ("HB 0204", "HB204", and "hb 204" are one bill). Punctuation stays, so "HB 1-2" is not "HB 12".
+ */
+function billKey(n: string): string {
+  return n.toLowerCase().replace(/\s+/g, '').replace(/(^|[^0-9])0+(?=[0-9])/g, '$1')
+}
+
+/** Whether two bill numbers name the same bill, ignoring case, spacing, and leading zeros. */
+export function sameBill(a: string, b: string | null | undefined): boolean {
+  if (!b) return false
+  // A stored label lost the characters safeBillLabel refuses, so the page's number is also compared as it would be stored.
+  return billKey(a) === billKey(b) || billKey(a) === billKey(safeBillLabel(b))
+}
+
+/**
+ * What a bill quote's header shows, made when it is shown from its data-bill, data-version and (a PDF's)
+ * data-page; the stored first paragraph is left as it is. "From the bill text (Introduced)" on the quote's own
+ * bill page, "From the bill text (Introduced, p. 3)" for a PDF's, and with the bill's chip, "From the bill text
+ * of [HB 205] (Introduced)", anywhere else or when the page's bill isn't known. `chip` is the bill number for
+ * that chip, or null; `detail` is what goes in the parentheses, or '' for none.
+ */
+export function billQuoteHeader(
+  q: { bill: string; version: string; page?: number | null },
+  currentBill: string | null | undefined,
+): { chip: string | null; detail: string } {
+  return {
+    chip: q.bill && !sameBill(q.bill, currentBill) ? q.bill : null,
+    detail: [q.version, q.page ? `p. ${q.page}` : ''].filter(Boolean).join(', '),
+  }
+}
+
+/** The header as plain text. */
+export function billQuoteHeaderText(q: { bill: string; version: string; page?: number | null }, currentBill: string | null | undefined): string {
+  const { chip, detail } = billQuoteHeader(q, currentBill)
+  return `From the bill text${chip ? ` of ${chip}` : ''}${detail ? ` (${detail})` : ''}`
+}
+
 /** The passage hash a bill quote opens: its offsets, or its PDF page. */
 export function billQuoteHash(q: { docId: string; start?: number; end?: number; page?: number }): string {
   return q.page !== undefined ? `#text-${q.docId}:p${q.page}` : `#text-${q.docId}:${q.start}-${q.end}`

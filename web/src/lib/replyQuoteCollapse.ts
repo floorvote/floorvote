@@ -7,8 +7,20 @@
 // The quote is open while any of the three holds, so leaving with the pointer
 // does not close a quote the keyboard still has.
 
+import { plainDate } from './time'
+
 export const REPLY_QUOTE = 'blockquote[data-comment-id]'
-const EASE = 'max-height 250ms ease'
+/** How long a quote's height eases. The fade eases over the same time (CommentContent's stylesheet). */
+export const EASE_MS = 250
+const EASE = `max-height ${EASE_MS}ms ease`
+/**
+ * Set on the scroll container while a quote opens or closes; the stylesheet turns scroll anchoring off there.
+ * Otherwise, when the browser's anchor node sits below a growing quote (the quote's top is scrolled past),
+ * it moves the page to keep that node still, and the quote looks as if it grew upward.
+ */
+export const MOVING_ATTR = 'data-reply-quote-moving'
+/** Per scroll container: the pending restore, and the quotes whose move it is waiting out. */
+const holds = new Map<Element, { timer: ReturnType<typeof setTimeout>; quotes: Set<HTMLElement> }>()
 
 type Holder = 'hover' | 'focus' | 'tapped'
 
@@ -29,17 +41,27 @@ export const isDeleted = (quote: HTMLElement): boolean => quote.getAttribute('da
 
 /**
  * Turn a posted reply quote into the preview: the class the stylesheet keys on,
- * its accessible name (short, naming the author, not the quoted text), and, when
- * the caller knows which comments are loaded and this one's original is not,
- * the "original deleted" note and no way to navigate.
+ * its accessible name (short, naming the author, not the quoted text), the header
+ * "@Name said on Dec 30:" (the date when the original is loaded, else "said:"), and,
+ * when the caller knows which comments are loaded and this one's original is not,
+ * the "original deleted" note and no way to navigate. The stored HTML is not changed.
  */
-export function prepareReplyQuote(quote: HTMLElement, opts: { deleted: boolean }): void {
+export function prepareReplyQuote(quote: HTMLElement, opts: { deleted: boolean; postedAt?: string | null }): void {
   const pill = quote.querySelector<HTMLElement>('span[data-type="mention"]')
   const author = pill?.getAttribute('data-label') || null
   quote.classList.add('reply-quote')
   quote.removeAttribute('title')
   quote.removeAttribute('tabindex')
   quote.toggleAttribute('data-has-header', !!pill)
+  if (pill) {
+    let said = quote.querySelector<HTMLElement>('.reply-quote-said')
+    if (!said) {
+      said = document.createElement('span')
+      said.className = 'reply-quote-said'
+      pill.after(said)
+    }
+    said.textContent = !opts.deleted && opts.postedAt ? ` said on ${plainDate(opts.postedAt)}:` : ' said:'
+  }
   // This runs again whenever the set of loaded comments changes. A quote something is holding open stays open.
   const held = quote.hasAttribute('data-hover') || quote.hasAttribute('data-focus') || quote.hasAttribute('data-tapped')
   if (!held) {
@@ -111,9 +133,57 @@ export function holdReplyQuote(quote: HTMLElement, holder: Holder, on: boolean):
   if (!isCollapsible(quote)) return
   const open = quote.hasAttribute('data-hover') || quote.hasAttribute('data-focus') || quote.hasAttribute('data-tapped')
   if (open === isOpen(quote)) return
-  // Under reduced motion the height changes at once, in this style and in the stylesheet's media query.
-  quote.style.transition = prefersReducedMotion() ? 'none' : EASE
-  quote.setAttribute('data-expanded', String(open))
-  setExpandedState(quote, open)
-  quote.style.maxHeight = open ? `${quote.scrollHeight}px` : ''
+  const reduce = prefersReducedMotion()
+  holdScrollStill(quote)
+  if (open) {
+    // Measured while still collapsed. Reading it after the collapsed rule stopped applying would lay the
+    // quote out at max-height: none, which cannot be eased, and the quote would pop open.
+    const full = quote.scrollHeight
+    if (!reduce) {
+      // Pin the height it has now in px and flush it, so the ease has a start it can interpolate from.
+      quote.style.transition = 'none'
+      quote.style.maxHeight = `${quote.clientHeight}px`
+      void quote.offsetHeight
+    }
+    // Under reduced motion the height changes at once, in this style and in the stylesheet's media query.
+    quote.style.transition = reduce ? 'none' : EASE
+    quote.setAttribute('data-expanded', 'true')
+    setExpandedState(quote, true)
+    quote.style.maxHeight = `${full}px`
+    return
+  }
+  quote.style.transition = reduce ? 'none' : EASE
+  quote.setAttribute('data-expanded', 'false')
+  setExpandedState(quote, false)
+  quote.style.maxHeight = ''
+}
+
+/** Turn scroll anchoring off on the quote's scroll container until its height has settled, so it grows downward. */
+function holdScrollStill(quote: HTMLElement): void {
+  const scroller = quote.closest('.app-main') ?? document.documentElement
+  scroller.setAttribute(MOVING_ATTR, '')
+  const hold = holds.get(scroller)
+  if (hold) clearTimeout(hold.timer)
+  const quotes = hold?.quotes ?? new Set<HTMLElement>()
+  quotes.add(quote)
+  holds.set(scroller, { quotes, timer: setTimeout(() => endHold(scroller), EASE_MS + 100) })
+}
+
+function endHold(scroller: Element): void {
+  const hold = holds.get(scroller)
+  if (hold) clearTimeout(hold.timer)
+  holds.delete(scroller)
+  scroller.removeAttribute(MOVING_ATTR)
+}
+
+/**
+ * For a comment leaving the page: forget its quotes' holds on scroll anchoring. A container none of
+ * whose moving quotes remain gets anchoring back now, with no timer left behind; one where another
+ * comment's quote is still moving keeps its hold until that settles.
+ */
+export function releaseScrollHolds(root: Element): void {
+  for (const [scroller, hold] of [...holds]) {
+    for (const q of hold.quotes) if (root.contains(q)) hold.quotes.delete(q)
+    if (hold.quotes.size === 0) endHold(scroller)
+  }
 }

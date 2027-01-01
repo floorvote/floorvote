@@ -7,6 +7,9 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { CommentContent } from './CommentContent'
 import { color } from '../styles/tokens'
+import { FOLD_FADE_HEIGHT } from './Fold'
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 const ID = '0b6f2f0e-6c1d-4c53-9a53-0d3f4f6f9a11'
 const HERE = '/XX/2027-regular-session/HB12'
@@ -19,7 +22,10 @@ function Where() {
   return <output data-testid="where">{`${loc.pathname}${loc.hash}`}</output>
 }
 
-function renderComment(content: string, extra: { knownCommentIds?: ReadonlySet<string> } = {}) {
+/** The loaded comments BillDetail hands a comment: each id with when it was posted. */
+const known = (ids: string[], createdAt = '2026-12-30 15:00:00') => new Map(ids.map(id => [id, { createdAt }]))
+
+function renderComment(content: string, extra: { knownComments?: ReadonlyMap<string, { createdAt: string }> } = {}) {
   return render(
     <MemoryRouter initialEntries={[HERE]}>
       <Routes>
@@ -73,7 +79,7 @@ describe('collapsed by default', () => {
     expect(plain.style.maxHeight).toBe('')
   })
 
-  it('shows the fade hook only on a quote that overflows its one line', () => {
+  it('shows the fade hook only on a quote that overflows its three lines', () => {
     const { container } = renderComment(LONG)
     expect(quoteIn(container).getAttribute('data-overflow')).toBe('true')
   })
@@ -81,7 +87,16 @@ describe('collapsed by default', () => {
   it('styles the fade and the collapsed height in CSS keyed on those attributes', () => {
     const { container } = renderComment(LONG)
     const css = container.querySelector('style')!.textContent!
-    expect(css).toMatch(/\.reply-quote\[data-overflow="true"\]\[data-expanded="false"\]::after\s*{[^}]*linear-gradient/)
+    // The bill summary's fade, over the last lines of text only: an overlay in the box's own color, as tall as
+    // Fold's fade plus the bottom padding, so the box's edge, background, and border stay crisp.
+    const overlay = css.match(/\.reply-quote\[data-overflow="true"\]::after\s*{([^}]*)}/)
+    expect(overlay).not.toBeNull()
+    expect(overlay![1]).toMatch(new RegExp(`background:\\s*linear-gradient\\(to bottom, transparent, ${escapeRe(color.surfaceMuted)}\\)`))
+    expect(overlay![1]).toMatch(new RegExp(`height:\\s*calc\\(${escapeRe(FOLD_FADE_HEIGHT)} \\+ 6px\\)`))
+    expect(overlay![1]).toMatch(/left:\s*0;[\s\S]*right:\s*0;[\s\S]*bottom:\s*0;/)
+    expect(overlay![1]).toMatch(/pointer-events:\s*none/)
+    // Nothing masks or fades the quote box itself.
+    expect(css).not.toMatch(/mask-image/)
     expect(css).toMatch(/\.reply-quote\[data-expanded="false"\]\s*{[^}]*max-height/)
   })
 })
@@ -208,7 +223,7 @@ describe('without hover (touch)', () => {
     expect(where()).toBe(HERE)
   })
 
-  it('navigates on the first tap of a quote that fits on one line', () => {
+  it('navigates on the first tap of a quote that fits in three lines', () => {
     stubLayout(false)
     const { container } = renderComment(LONG)
     fireEvent.click(quoteIn(container))
@@ -248,7 +263,7 @@ describe('with hover', () => {
   })
 })
 
-describe('a quote that fits on one line', () => {
+describe('a quote that fits in three lines', () => {
   beforeEach(() => stubLayout(false))
 
   it('shows no fade, does not open and does not animate', () => {
@@ -272,7 +287,7 @@ describe('a quote that fits on one line', () => {
 
 describe('a deleted original', () => {
   it('says "original deleted" and does not navigate, for an id no loaded comment has', () => {
-    const { container } = renderComment(LONG, { knownCommentIds: new Set(['someone-else']) })
+    const { container } = renderComment(LONG, { knownComments: known(['someone-else']) })
     const q = quoteIn(container)
     expect(q.textContent).toContain('original deleted')
     expect(q.getAttribute('data-deleted')).toBe('true')
@@ -283,17 +298,17 @@ describe('a deleted original', () => {
   })
 
   it('shows the note once however many times the comment re-renders', () => {
-    const { container, rerender } = renderComment(LONG, { knownCommentIds: new Set() })
+    const { container, rerender } = renderComment(LONG, { knownComments: known([]) })
     rerender(
       <MemoryRouter initialEntries={[HERE]}>
-        <Routes><Route path="*" element={<CommentContent content={LONG} knownCommentIds={new Set(['x'])} />} /></Routes>
+        <Routes><Route path="*" element={<CommentContent content={LONG} knownComments={known(['x'])} />} /></Routes>
       </MemoryRouter>,
     )
     expect((container.textContent!.match(/original deleted/g) ?? []).length).toBe(1)
   })
 
   it('shows no note for a quoted comment that is loaded', () => {
-    const { container } = renderComment(LONG, { knownCommentIds: new Set([ID]) })
+    const { container } = renderComment(LONG, { knownComments: known([ID]) })
     expect(quoteIn(container).textContent).not.toContain('original deleted')
     expect(quoteIn(container).hasAttribute('data-deleted')).toBe(false)
   })
@@ -304,7 +319,7 @@ describe('a deleted original', () => {
   })
 
   it('puts the note on a quote with no mention pill too', () => {
-    const { container } = renderComment(`<blockquote data-comment-id="${ID}"><p>Plain quoted words.</p></blockquote>`, { knownCommentIds: new Set() })
+    const { container } = renderComment(`<blockquote data-comment-id="${ID}"><p>Plain quoted words.</p></blockquote>`, { knownComments: known([]) })
     expect(quoteIn(container).textContent).toContain('original deleted')
   })
 })
@@ -331,10 +346,10 @@ describe('accessible name and state', () => {
   })
 
   it('adds the go-to control once however often the comment re-renders', () => {
-    const { container, rerender } = renderComment(LONG, { knownCommentIds: new Set([ID]) })
+    const { container, rerender } = renderComment(LONG, { knownComments: known([ID]) })
     rerender(
       <MemoryRouter initialEntries={[HERE]}>
-        <Routes><Route path="*" element={<CommentContent content={LONG} knownCommentIds={new Set([ID, 'x'])} />} /></Routes>
+        <Routes><Route path="*" element={<CommentContent content={LONG} knownComments={known([ID, 'x'])} />} /></Routes>
       </MemoryRouter>,
     )
     expect(container.querySelectorAll('button.reply-quote-go')).toHaveLength(1)
@@ -346,14 +361,14 @@ describe('re-rendering with a new set of loaded comments', () => {
     // Same content, a new Set: what BillDetail does on each refetch, reaction, or new comment.
     return render(
       <MemoryRouter initialEntries={[HERE]}>
-        <Routes><Route path="*" element={<CommentContent content={LONG} knownCommentIds={new Set(ids)} />} /></Routes>
+        <Routes><Route path="*" element={<CommentContent content={LONG} knownComments={known(ids)} />} /></Routes>
       </MemoryRouter>,
       { container },
     )
   }
 
   it('keeps an open quote open, and it still collapses afterwards', () => {
-    const { container } = renderComment(LONG, { knownCommentIds: new Set([ID]) })
+    const { container } = renderComment(LONG, { knownComments: known([ID]) })
     const q = quoteIn(container)
     fireEvent.mouseOver(q)
     expect(q.getAttribute('data-expanded')).toBe('true')
@@ -368,7 +383,7 @@ describe('re-rendering with a new set of loaded comments', () => {
 
   it('keeps a quote the keyboard holds open, and one a tap opened', () => {
     media({ hoverNone: true })
-    const { container } = renderComment(LONG, { knownCommentIds: new Set([ID]) })
+    const { container } = renderComment(LONG, { knownComments: known([ID]) })
     const q = quoteIn(container)
     fireEvent.click(q)
     again(container, [ID, 'another'])
@@ -376,7 +391,7 @@ describe('re-rendering with a new set of loaded comments', () => {
   })
 
   it('leaves a collapsed quote collapsed, with no stale height', () => {
-    const { container } = renderComment(LONG, { knownCommentIds: new Set([ID]) })
+    const { container } = renderComment(LONG, { knownComments: known([ID]) })
     const q = quoteIn(container)
     again(container, [ID, 'another'])
     expect(q.getAttribute('data-expanded')).toBe('false')
@@ -443,4 +458,195 @@ describe('re-measuring', () => {
   })
 })
 
-void vi
+// Staging feedback on #1352.
+describe('the header: "@Name said on <date>:"', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-31T12:00:00Z')) })
+  afterEach(() => vi.useRealTimers())
+  const header = (c: HTMLElement) => quoteIn(c).querySelector('p')!.textContent
+
+  it('names when the quoted comment was posted, in the comment date format', () => {
+    const { container } = renderComment(LONG, { knownComments: known([ID], '2026-12-30 15:00:00') })
+    expect(header(container)).toBe('@Aaron Greer said on Dec 30:')
+  })
+
+  it('adds the year for a comment from another year, as comment dates do', () => {
+    const { container } = renderComment(LONG, { knownComments: known([ID], '2025-06-14 15:00:00') })
+    expect(header(container)).toBe('@Aaron Greer said on Jun 14, 2025:')
+  })
+
+  it('says "said:" with no date beside the note when the original is deleted', () => {
+    const { container } = renderComment(LONG, { knownComments: known(['someone-else']) })
+    expect(header(container)).toBe('@Aaron Greer said: original deleted')
+  })
+
+  it('says "said:" with no date where the loaded comments are not known', () => {
+    const { container } = renderComment(LONG)
+    expect(header(container)).toBe('@Aaron Greer said:')
+  })
+
+  it('writes the header once however often the comment re-renders, and follows a new date', () => {
+    const { container, rerender } = renderComment(LONG, { knownComments: known([ID], '2026-12-30 15:00:00') })
+    rerender(
+      <MemoryRouter initialEntries={[HERE]}>
+        <Routes><Route path="*" element={<CommentContent content={LONG} knownComments={known([ID, 'x'], '2026-12-29 15:00:00')} />} /></Routes>
+      </MemoryRouter>,
+    )
+    expect(header(container)).toBe('@Aaron Greer said on Dec 29:')
+  })
+
+  it('adds nothing to a quote with no mention pill', () => {
+    const { container } = renderComment(`<blockquote data-comment-id="${ID}"><p>Plain quoted words.</p></blockquote>`, { knownComments: known([ID]) })
+    expect(quoteIn(container).textContent).not.toContain('said')
+  })
+
+  it('leaves the stored content alone: the header is added to the page, not the HTML', () => {
+    const { container } = renderComment(LONG, { knownComments: known([ID]) })
+    expect(container.textContent).toContain('said on')
+    expect(LONG).not.toContain('said')
+  })
+})
+
+describe('the collapsed height: three lines of quoted text under the header', () => {
+  it('collapses to the header plus three lines, in border-box so the padding is counted once', () => {
+    const { container } = renderComment(LONG)
+    const css = container.querySelector('style')!.textContent!
+    expect(css).toMatch(/\.reply-quote\[data-has-header\]\[data-expanded="false"\]\s*{\s*max-height:\s*calc\(1\.5em \+ 4px \+ 4\.5em \+ 12px\);/)
+    expect(css).toMatch(/\.reply-quote\[data-expanded="false"\]\s*{\s*max-height:\s*calc\(4\.5em \+ 12px\);/)
+    expect(css).toMatch(/\.comment-html \.reply-quote\s*{[^}]*box-sizing:\s*border-box/)
+  })
+})
+
+describe('opening animates like closing', () => {
+  // The bug: reading scrollHeight after the collapsed rule stopped applying forced a style flush with
+  // max-height: none, which is not animatable, so the quote popped open. Record every layout read.
+  function recordReads(q: HTMLElement) {
+    const reads: { prop: string; expanded: string | null; maxHeight: string; transition: string }[] = []
+    for (const prop of ['scrollHeight', 'clientHeight', 'offsetHeight']) {
+      Object.defineProperty(q, prop, {
+        configurable: true,
+        get() {
+          reads.push({ prop, expanded: q.getAttribute('data-expanded'), maxHeight: q.style.maxHeight, transition: q.style.transition })
+          return prop === 'scrollHeight' ? 60 : 24
+        },
+      })
+    }
+    return reads
+  }
+
+  it('never lays the quote out uncollapsed with no explicit height, so the browser has a px start to ease from', () => {
+    const { container } = renderComment(LONG)
+    const q = quoteIn(container)
+    const reads = recordReads(q)
+    fireEvent.mouseOver(q)
+    expect(reads.length).toBeGreaterThan(0)
+    expect(reads.filter(r => r.expanded === 'true' && r.maxHeight === '')).toEqual([])
+    expect(q.style.maxHeight).toBe('60px')
+  })
+
+  it('pins the collapsed height in px and flushes it before easing to the full height', () => {
+    const { container } = renderComment(LONG)
+    const q = quoteIn(container)
+    const reads = recordReads(q)
+    fireEvent.mouseOver(q)
+    // A flush happened with the start height pinned and no transition yet, then the target was set with the ease.
+    expect(reads.some(r => r.maxHeight === '24px' && r.transition === 'none')).toBe(true)
+    expect(q.style.transition).toMatch(/max-height 250ms/)
+    expect(q.style.maxHeight).toBe('60px')
+  })
+
+  it('stays instant under prefers-reduced-motion', () => {
+    media({ reduced: true })
+    const { container } = renderComment(LONG)
+    const q = quoteIn(container)
+    recordReads(q)
+    fireEvent.mouseOver(q)
+    expect(q.style.transition).toBe('none')
+    expect(q.style.maxHeight).toBe('60px')
+  })
+})
+
+describe('expanding pushes content down, never up', () => {
+  afterEach(() => { document.documentElement.removeAttribute('data-reply-quote-moving'); document.querySelector('.app-main')?.remove() })
+
+  it('turns scroll anchoring off on the scroll container while a quote opens or closes', () => {
+    vi.useFakeTimers()
+    try {
+      const { container } = renderComment(LONG)
+      const q = quoteIn(container)
+      fireEvent.mouseOver(q)
+      expect(document.documentElement.hasAttribute('data-reply-quote-moving')).toBe(true)
+      const css = container.querySelector('style')!.textContent!
+      expect(css).toMatch(/\[data-reply-quote-moving\]\s*{\s*overflow-anchor:\s*none;?\s*}/)
+      vi.advanceTimersByTime(400)
+      expect(document.documentElement.hasAttribute('data-reply-quote-moving')).toBe(false)
+      fireEvent.mouseOut(q, { relatedTarget: document.body })
+      expect(document.documentElement.hasAttribute('data-reply-quote-moving')).toBe(true)
+      vi.advanceTimersByTime(400)
+      expect(document.documentElement.hasAttribute('data-reply-quote-moving')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('uses the app scroll container when the page has one', () => {
+    const main = document.createElement('div')
+    main.className = 'app-main'
+    document.body.appendChild(main)
+    const { container } = render(
+      <MemoryRouter initialEntries={[HERE]}><Routes><Route path="*" element={<CommentContent content={LONG} />} /></Routes></MemoryRouter>,
+      { container: main.appendChild(document.createElement('div')) },
+    )
+    fireEvent.mouseOver(quoteIn(container))
+    expect(main.hasAttribute('data-reply-quote-moving')).toBe(true)
+  })
+})
+
+describe('review follow-ups on #1352', () => {
+  it('eases the fade out while a quote opens and back in while it closes, in step with the height', () => {
+    const { container } = renderComment(LONG)
+    const css = container.querySelector('style')!.textContent!
+    const overlay = css.match(/\.reply-quote\[data-overflow="true"\]::after\s*{([^}]*)}/)![1]
+    expect(overlay).toMatch(/transition:\s*opacity 250ms ease/)
+    expect(overlay).not.toMatch(/opacity:\s*0/)
+    expect(css).toMatch(/\.reply-quote\[data-expanded="true"\]::after\s*{\s*opacity:\s*0;?\s*}/)
+    // The height eases over the same 250ms.
+    const q = quoteIn(container)
+    fireEvent.mouseOver(q)
+    expect(q.style.transition).toBe('max-height 250ms ease')
+  })
+
+  it('makes the fade instant under prefers-reduced-motion, like the height', () => {
+    const { container } = renderComment(LONG)
+    expect(container.querySelector('style')!.textContent).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*{[^}]*\.reply-quote::after[^}]*transition:\s*none !important/)
+  })
+
+  it('clears the scroll-anchoring hold and its timer when the comment unmounts mid-move', () => {
+    vi.useFakeTimers()
+    try {
+      const { container, unmount } = renderComment(LONG)
+      fireEvent.mouseOver(quoteIn(container))
+      expect(document.documentElement.hasAttribute('data-reply-quote-moving')).toBe(true)
+      unmount()
+      expect(document.documentElement.hasAttribute('data-reply-quote-moving')).toBe(false)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the hold while another comment on the page is still moving', () => {
+    vi.useFakeTimers()
+    try {
+      const a = renderComment(LONG)
+      const b = render(<MemoryRouter initialEntries={[HERE]}><CommentContent content={LONG} /></MemoryRouter>)
+      fireEvent.mouseOver(quoteIn(a.container))
+      fireEvent.mouseOver(quoteIn(b.container))
+      a.unmount()
+      expect(document.documentElement.hasAttribute('data-reply-quote-moving')).toBe(true)
+      vi.advanceTimersByTime(400)
+      expect(document.documentElement.hasAttribute('data-reply-quote-moving')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
