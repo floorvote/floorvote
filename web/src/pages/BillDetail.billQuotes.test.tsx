@@ -229,3 +229,19 @@ describe('which PDFs the composer may read (#1348)', () => {
     await waitFor(() => expect(latestSource()!.versions.filter(v => v.pdf).map(v => v.docId)).toEqual(['9202', '9203']), { timeout: 3000 })
   })
 })
+
+describe('a posted bill quote on the bill page', () => {
+  const quote = (bill: string) => `<blockquote data-doc-id="9001" data-start="5" data-end="40" data-bill="${bill}" data-version="Introduced"><p>${bill}, Introduced</p><p>Each county shall have a drop box.</p></blockquote>`
+  const comment = (id: string, content: string) => ({
+    id, userId: 'u2', userName: 'Bo', userTitle: null, content, createdAt: '2026-01-02 10:00:00', updatedAt: '2026-01-02 10:00:00', attachments: [], reactions: [],
+  })
+
+  it('drops the bill number from the header of its own bill\'s quote, and shows the chip for another bill\'s', async () => {
+    setup({ comments: [comment('c1', quote('A100')), comment('c2', quote('S200'))], commentsTotal: 2 })
+    await waitFor(() => expect(screen.getAllByText(/^From the bill text/)).toHaveLength(2))
+    const [own, other] = screen.getAllByText(/^From the bill text/)
+    expect(own.textContent).toBe('From the bill text (Introduced)')
+    expect(other.textContent).toBe('From the bill text of S200 (Introduced)')
+    expect(other.querySelector('[data-bill-chip]')!.textContent).toBe('S200')
+  })
+})

@@ -195,3 +195,16 @@ describe('RichTextEditor blockquote node', () => {
     expect(Array.from(quote.children).map(c => c.textContent)).toEqual(['@Dana Cole', 'Look here:', 'HB 204, IntroducedEach county shall have a drop box.', 'This worries me.'])
   })
 })
+
+// Staging feedback on #1352: the composer shows the author pill alone, with no " said:". Drawn by CSS it either
+// sat inside the pill's fill or overlapped text typed after the pill, so it is only in posted comments.
+describe('RichTextEditor reply quote header', () => {
+  it('adds no "said:" to the composer, in CSS or in the stored HTML', async () => {
+    const { editor, quoteIn } = await mount()
+    await quoteIn(aaron)
+    const css = Array.from(document.querySelectorAll('style')).map(s => s.textContent).join('\n')
+    expect(css).not.toMatch(/said:/)
+    expect(editor.getHTML()).not.toContain('said')
+    expect(document.querySelector('.ProseMirror blockquote')!.textContent).toBe('@Aaron GreerNotice should be thirty days.')
+  })
+})

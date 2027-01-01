@@ -1,5 +1,5 @@
 // Pasting text from a PDF bill makes a bill quote with a page (#1348). The same
-// rules as an HTML bill: the paste lands as text, then converts (with Undo) or is
+// rules as an HTML bill: the paste lands as text, then converts (its "..." menu has Keep as text) or is
 // offered. pdf.js reads the PDF, and loads only when a paste needs it. A PDF with
 // no text layer asks for the page. Invented bill HB 204 and generated PDFs.
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
@@ -18,6 +18,10 @@ vi.mock('../hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'u2', role: '
 beforeAll(() => {
   document.elementFromPoint = () => null
   Element.prototype.scrollIntoView = vi.fn()
+  // The test DOM has no layout: ProseMirror's scroll after an undo asks for rects.
+  Element.prototype.getClientRects = () => [] as unknown as DOMRectList
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList
+  Range.prototype.getBoundingClientRect = () => new DOMRect()
 })
 
 const PAGES = [
@@ -69,9 +73,13 @@ const billQuoteIn = (editor: Editor) => body(editor.getHTML()).querySelector('bl
 const bar = () => screen.queryByTestId('bill-quote-bar')
 const barButton = (name: string | RegExp) => within(bar()!).getByRole('button', { name })
 const textIn = (editor: Editor) => editor.getText()
+/** The bill quote as the composer shows it (its view is drawn just after the conversion), its header, and its "..." button. */
+const shown = (pm: HTMLElement) => pm.querySelector('blockquote[data-doc-id]') as HTMLElement
+const shownHeader = (pm: HTMLElement) => shown(pm).querySelector(':scope > p:first-child') as HTMLElement
+const optionsButton = (pm: HTMLElement) => within(shown(pm)).getByRole('button', { name: 'Bill quote options' })
 
 describe('pasting from a text PDF', () => {
-  it('converts an exact passage of 8 words or more to a bill quote with its page, and shows Undo', async () => {
+  it('converts an exact passage of 8 words or more to a bill quote with its page, and shows no bar', async () => {
     const { pm, editor } = await mount()
     paste(pm, EXACT)
     await waitFor(() => expect(billQuoteIn(editor)).not.toBeNull())
@@ -83,9 +91,37 @@ describe('pasting from a text PDF', () => {
     expect(q.getAttribute('data-bill')).toBe('HB 204')
     expect(q.getAttribute('data-version')).toBe('Amended')
     expect(Array.from(q.querySelectorAll('p')).map(p => p.textContent)).toEqual(['HB 204, Amended, p. 2', EXACT])
-    expect(bar()!.textContent).toMatch(/bill quote/i)
-    expect(barButton('Undo')).toBeTruthy()
+    expect(bar()).toBeNull()
     expect(fetched).toEqual([URLS.current])
+  })
+
+  it('shows the header "From the bill text (<version>, p. N)", with no bill number, and a "..." menu', async () => {
+    const { pm } = await mount()
+    paste(pm, EXACT)
+    await waitFor(() => expect(shown(pm)).not.toBeNull())
+    expect(shownHeader(pm).textContent).toBe('From the bill text (Amended, p. 2)')
+    expect(shown(pm).querySelector('[data-bill-chip]')).toBeNull()
+    expect(shown(pm).getAttribute('data-page')).toBe('2')
+    expect(shown(pm).hasAttribute('data-start')).toBe(false)
+    expect(optionsButton(pm).getAttribute('aria-haspopup')).toBe('menu')
+  })
+
+  it('shows a bill chip, the version, and the page for a PDF quote from a different bill, as when editing a comment that holds one', async () => {
+    const stored = '<blockquote data-doc-id="9003" data-page="4" data-bill="SB 88" data-version="Amended"><p>SB 88, Amended, p. 4</p><p>Quoted words.</p></blockquote><p>Mine.</p>'
+    const onSubmit = vi.fn()
+    const utils = render(<RichTextEditor onSubmit={onSubmit} billQuoteSource={() => PDF_SOURCE} initialContent={stored} />)
+    await waitFor(() => expect(utils.container.querySelector('blockquote[data-doc-id]')).not.toBeNull())
+    const pm = utils.container.querySelector('.ProseMirror') as HTMLElement
+    expect(shownHeader(pm).textContent).toBe('From the bill text of SB 88 (Amended, p. 4)')
+    expect(shown(pm).querySelector('[data-bill-chip]')!.textContent).toBe('SB 88')
+  })
+
+  it('stores the quote as before, label paragraph with its page included', async () => {
+    const { pm, editor } = await mount()
+    paste(pm, EXACT)
+    await waitFor(() => expect(billQuoteIn(editor)).not.toBeNull())
+    expect(billQuoteIn(editor)!.getAttributeNames()).toEqual(['data-doc-id', 'data-page', 'data-bill', 'data-version'])
+    expect(billQuoteIn(editor)!.querySelector('p')!.textContent).toBe('HB 204, Amended, p. 2')
   })
 
   it('shows the pasted text first, and keeps a stored quote through the sanitizer', async () => {
@@ -97,14 +133,12 @@ describe('pasting from a text PDF', () => {
     expect(sanitize(stored)).toBe(stored)
   })
 
-  it('returns the plain text on Undo, and then asks nothing', async () => {
-    const { pm, editor } = await mount()
+  it('has no Undo action of its own', async () => {
+    const { pm } = await mount()
     paste(pm, EXACT)
-    await waitFor(() => expect(bar()).not.toBeNull())
-    fireEvent.click(barButton('Undo'))
-    expect(billQuoteIn(editor)).toBeNull()
-    expect(textIn(editor)).toContain(EXACT)
-    expect(bar()).toBeNull()
+    await waitFor(() => expect(shown(pm)).not.toBeNull())
+    expect(within(shown(pm)).queryByRole('button', { name: 'Undo' })).toBeNull()
+    expect(screen.queryByText(/Made a bill quote/i)).toBeNull()
   })
 
   it('returns the plain text on a single editor undo, as its own step', async () => {
@@ -116,14 +150,72 @@ describe('pasting from a text PDF', () => {
     expect(textIn(editor)).toContain(EXACT)
   })
 
-  it('keeps the text on "Keep as text"', async () => {
+  it('gives back the pasted text on "Keep as text" in the quote\'s "..." menu', async () => {
+    const user = userEvent.setup()
     const { pm, editor } = await mount()
     paste(pm, EXACT)
-    await waitFor(() => expect(bar()).not.toBeNull())
-    fireEvent.click(barButton('Keep as text'))
+    await waitFor(() => expect(shown(pm)).not.toBeNull())
+    await user.click(optionsButton(pm))
+    await user.click(await screen.findByRole('menuitem', { name: 'Keep as text' }))
     expect(billQuoteIn(editor)).toBeNull()
-    expect(textIn(editor)).toContain(EXACT)
+    expect(textIn(editor)).toBe(EXACT)
     expect(bar()).toBeNull()
+  })
+
+  it('puts a PDF paste made on its own line back on its own line, touching the paragraph before it', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    const utils = render(<RichTextEditor onSubmit={onSubmit} billQuoteSource={() => PDF_SOURCE} initialContent="<p>Hello</p><p></p>" />)
+    await waitFor(() => expect(utils.container.querySelector('.ProseMirror')).not.toBeNull())
+    const pm = utils.container.querySelector('.ProseMirror') as HTMLElement & { editor: Editor }
+    await act(async () => { pm.editor.commands.setTextSelection(pm.editor.state.doc.content.size - 1) })
+    paste(pm, EXACT)
+    await waitFor(() => expect(shown(pm)).not.toBeNull())
+    await user.click(optionsButton(pm))
+    await user.click(await screen.findByRole('menuitem', { name: 'Keep as text' }))
+    expect(pm.editor.getHTML()).toBe(`<p>Hello</p><p>${EXACT}</p>`)
+  })
+
+  it('returns focus to the "..." button when the menu is closed with Escape', async () => {
+    const user = userEvent.setup()
+    const { pm } = await mount()
+    paste(pm, EXACT)
+    await waitFor(() => expect(shown(pm)).not.toBeNull())
+    const button = optionsButton(pm)
+    await user.click(button)
+    await screen.findByRole('menuitem', { name: 'Keep as text' })
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull())
+    expect(document.activeElement).toBe(button)
+  })
+
+  it('leaves focus where the user clicked when the menu is closed by a click into the editor text', async () => {
+    const user = userEvent.setup()
+    const utils = render(<RichTextEditor onSubmit={vi.fn()} billQuoteSource={() => PDF_SOURCE} initialContent="<p>Hello there</p>" />)
+    await waitFor(() => expect(utils.container.querySelector('.ProseMirror')).not.toBeNull())
+    const pm = utils.container.querySelector('.ProseMirror') as HTMLElement & { editor: Editor }
+    await act(async () => { pm.editor.commands.setTextSelection(pm.editor.state.doc.content.size - 1) })
+    paste(pm, EXACT)
+    await waitFor(() => expect(shown(pm)).not.toBeNull())
+    const button = optionsButton(pm)
+    await user.click(button)
+    await screen.findByRole('menuitem', { name: 'Keep as text' })
+    await user.click(pm.querySelector('p')!)
+    await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull())
+    expect(document.activeElement).not.toBe(button)
+    expect(pm.contains(document.activeElement)).toBe(true)
+  })
+
+  it('returns to the quote with the editor\'s undo after "Keep as text"', async () => {
+    const user = userEvent.setup()
+    const { pm, editor } = await mount()
+    paste(pm, EXACT)
+    await waitFor(() => expect(shown(pm)).not.toBeNull())
+    await user.click(optionsButton(pm))
+    await user.click(await screen.findByRole('menuitem', { name: 'Keep as text' }))
+    act(() => { editor.commands.undo() })
+    expect(billQuoteIn(editor)).not.toBeNull()
+    expect(billQuoteIn(editor)!.getAttribute('data-page')).toBe('2')
   })
 
   it('records the first page of a passage that runs onto the next page', async () => {
