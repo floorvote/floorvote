@@ -102,6 +102,12 @@ describe('buildPdfText', () => {
     expect(buildPdfText(['Clerk received 01/05/2026', P1, P2, P3]).hasText).toBe(true)
   })
 
+  it('has a text layer for a PDF of one or two pages with 40 characters of text in all', () => {
+    expect(buildPdfText(['Section 1. Repealed effective on the first of January.']).hasText).toBe(true)
+    expect(buildPdfText(['Section 1. Repealed.', 'Effective January 1, 2027.']).hasText).toBe(true)
+    expect(buildPdfText(['Repealed.']).hasText).toBe(false)
+  })
+
   it('counts every page of the file as the page count, though only some pages were read', () => {
     expect(buildPdfText([P1, P2], 2400).pageCount).toBe(2400)
     expect(buildPdfText([P1, P2]).pageCount).toBe(2)

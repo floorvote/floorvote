@@ -64,7 +64,10 @@ export function buildPdfText(pages: readonly string[], pageCount: number = pages
     text += `${page}\n`
   }
   const textPages = normalized.filter(page => page.replace(/\s/g, '').length >= TEXT_PAGE_CHARS).length
-  return { pageCount, hasText: textPages > 0 && textPages * 2 >= pages.length, doc: preparePassageDoc(text), pageStarts }
+  // A PDF of a page or two has a text layer with a real sentence in all; a longer one when half its pages have text.
+  const total = normalized.reduce((n, page) => n + page.replace(/\s/g, '').length, 0)
+  const hasText = pages.length <= 2 ? textPages > 0 || total >= TEXT_PAGE_CHARS : textPages > 0 && textPages * 2 >= pages.length
+  return { pageCount, hasText, doc: preparePassageDoc(text), pageStarts }
 }
 
 /** The page (counting from 1) the character at `offset` of a PDF's text is on. */
@@ -119,7 +122,11 @@ async function readPdf(url: string, signal: AbortSignal): Promise<PdfText | null
   const bytes = await res.arrayBuffer()
   // A legislature's HTML error page under a PDF's key is no PDF, as the panel decides too.
   if (!looksLikePdf(bytes)) return null
-  const pdfjs = await loadPdfjs()
+  // The dynamic import can't be aborted, so the timeout races it: a chunk that never arrives fails the read.
+  const pdfjs = await Promise.race([
+    loadPdfjs(),
+    new Promise<never>((_resolve, reject) => signal.addEventListener('abort', () => reject(new Error('timed out loading pdf.js')), { once: true })),
+  ])
   if (signal.aborted) return null
   // Quiet: a warning about a font that reading text doesn't need is noise.
   const task = pdfjs.getDocument({ data: new Uint8Array(bytes), verbosity: 0 })

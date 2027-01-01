@@ -212,4 +212,20 @@ describe('which PDFs the composer may read (#1348)', () => {
     setup({ texts: [PDF_B, PDF_A, PDF_C, TEXT_A] })
     await waitFor(() => expect(latestSource()!.versions.filter(v => v.pdf).map(v => v.docId)).toEqual(['9102', '9103']), { timeout: 3000 })
   })
+
+  it('still offers the PDF the panel shows after the page moves to another bill', async () => {
+    const PDF_X = { docId: '9201', type: 'Printed', date: '2026-01-03', mime: 'application/pdf', stateLink: null, altStateLink: null }
+    const PDF_Y = { docId: '9202', type: 'Enrolled', date: '2026-01-04', mime: 'application/pdf', stateLink: null, altStateLink: null }
+    const PDF_Z = { docId: '9203', type: 'Engrossed', date: '2026-01-02', mime: 'application/pdf', stateLink: null, altStateLink: null }
+    const first = setup({ texts: [PDF_B, PDF_A] })
+    await waitFor(() => expect(composer.props.length).toBeGreaterThan(0))
+    // The next bill: its newest PDF is another, and the panel opens on the older one by the hash.
+    const next = { ...BILL, id: '43', billNumber: 'A101', claimSources: null, texts: [PDF_Y, PDF_X, PDF_Z] }
+    routerMock.params = { billId: '43' }
+    routerMock.loaderData = next
+    routerMock.location = { state: null, pathname: '/bills/43', hash: '#text-9203', search: '' }
+    first.rerender(<MemoryRouter><BillDetail key="same" /></MemoryRouter>)
+    await waitFor(() => expect(latestSource()?.versions.some(v => v.docId === '9202')).toBe(true), { timeout: 3000 })
+    await waitFor(() => expect(latestSource()!.versions.filter(v => v.pdf).map(v => v.docId)).toEqual(['9202', '9203']), { timeout: 3000 })
+  })
 })

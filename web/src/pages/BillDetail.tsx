@@ -1330,8 +1330,9 @@ export function BillDetail() {
   const loadedTextsRef = useRef(new Map<string, string>())
   const billQuoteBillRef = useRef(bill)
   billQuoteBillRef.current = bill
+  // The panel reports the document it shows, and null when it unmounts, so this needs no reset of its own per bill.
   const shownDocIdRef = useRef<string | null>(null)
-  useEffect(() => { loadedTextsRef.current = new Map(); shownDocIdRef.current = null }, [bill?.id])
+  useEffect(() => { loadedTextsRef.current = new Map() }, [bill?.id])
   const handleVersionShown = useCallback((docId: string | null) => { shownDocIdRef.current = docId }, [])
   const handleTextLoaded = useCallback((docId: string, html: string) => { loadedTextsRef.current.set(docId, html) }, [])
   const billQuoteSource = useCallback((): BillQuoteSource | null => {
