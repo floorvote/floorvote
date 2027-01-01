@@ -162,6 +162,33 @@ describe('pasting from a text PDF', () => {
     expect(bar()).toBeNull()
   })
 
+  it('puts a PDF paste made on its own line back on its own line, touching the paragraph before it', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    const utils = render(<RichTextEditor onSubmit={onSubmit} billQuoteSource={() => PDF_SOURCE} initialContent="<p>Hello</p><p></p>" />)
+    await waitFor(() => expect(utils.container.querySelector('.ProseMirror')).not.toBeNull())
+    const pm = utils.container.querySelector('.ProseMirror') as HTMLElement & { editor: Editor }
+    await act(async () => { pm.editor.commands.setTextSelection(pm.editor.state.doc.content.size - 1) })
+    paste(pm, EXACT)
+    await waitFor(() => expect(shown(pm)).not.toBeNull())
+    await user.click(optionsButton(pm))
+    await user.click(await screen.findByRole('menuitem', { name: 'Keep as text' }))
+    expect(pm.editor.getHTML()).toBe(`<p>Hello</p><p>${EXACT}</p>`)
+  })
+
+  it('returns focus to the "..." button when the menu is closed with Escape', async () => {
+    const user = userEvent.setup()
+    const { pm } = await mount()
+    paste(pm, EXACT)
+    await waitFor(() => expect(shown(pm)).not.toBeNull())
+    const button = optionsButton(pm)
+    await user.click(button)
+    await screen.findByRole('menuitem', { name: 'Keep as text' })
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull())
+    expect(document.activeElement).toBe(button)
+  })
+
   it('returns to the quote with the editor\'s undo after "Keep as text"', async () => {
     const user = userEvent.setup()
     const { pm, editor } = await mount()
