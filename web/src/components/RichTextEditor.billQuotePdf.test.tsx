@@ -104,6 +104,7 @@ describe('pasting from a text PDF', () => {
     expect(shown(pm).getAttribute('data-page')).toBe('2')
     expect(shown(pm).hasAttribute('data-start')).toBe(false)
     expect(optionsButton(pm).getAttribute('aria-haspopup')).toBe('menu')
+    expect(optionsButton(pm).querySelector('.material-symbols-outlined')?.textContent).toBe('more_vert')
   })
 
   it('shows a bill chip, the version, and the page for a PDF quote from a different bill, as when editing a comment that holds one', async () => {
