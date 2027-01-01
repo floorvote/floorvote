@@ -6,7 +6,7 @@ import { LM_USERS, LM_ROLES, LM_USER_ROLES, LM_CUSTOM_FIELDS } from '../../src/l
 import { LM_ORG } from '../../src/lib/demoSeeds/lakeMichigan/org'
 import type { DemoSeedFeedEvent } from '../../src/lib/demoSeeds/types'
 import { parseHandle } from '../../../shared/billHandle'
-import { stripHtml, COMMENT_PREVIEW_MAX, LEGISLATIVE_EVENT_TYPES } from '../../../shared/feedUtils'
+import { stripHtml, commentPreviewText, COMMENT_PREVIEW_MAX, LEGISLATIVE_EVENT_TYPES } from '../../../shared/feedUtils'
 import {
   RECORD_BILLS, RECORD_ACTIONS, RECORD_HEARINGS, RECORD_FEDERAL_BILLS, type RecordBill,
 } from '../fixtures/lakeMichigan2026Record'
@@ -340,7 +340,7 @@ describe('lake-michigan-2026-03: the team is the Lake Michigan Alliance, in the 
       expect(seed.comments.filter(c => c.externalId === externalId).length, name(externalId)).toBeGreaterThanOrEqual(least)
     }
     for (const c of seed.comments) {
-      const text = stripHtml(c.content)
+      const text = commentPreviewText(c.content)
       expect(text.length, `${c.id}: ${text}`).toBeLessThanOrEqual(COMMENT_PREVIEW_MAX)
       expect(c.content).not.toContain('<ul>')
       expect(c.content).not.toContain('<strong>')

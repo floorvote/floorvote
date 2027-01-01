@@ -9,7 +9,7 @@ import {
   LM_RECENT_ACTIVITY_EVENTS, LM_NO_PRIORITY_ACTIONS,
 } from '../../src/lib/demoSeeds/lakeMichigan/bills'
 import {
-  stripHtml, truncateWithEllipsis, COMMENT_PREVIEW_MAX, PASSIVE_EVENT_TYPES, LEGISLATIVE_EVENT_TYPES, type FeedEvent,
+  stripHtml, commentPreviewText, commentReplyContext, commentQuotingContext, truncateWithEllipsis, COMMENT_PREVIEW_MAX, PASSIVE_EVENT_TYPES, LEGISLATIVE_EVENT_TYPES, type FeedEvent,
 } from '../../../shared/feedUtils'
 import { LM_USER_ROLES } from '../../src/lib/demoSeeds/lakeMichigan/roster'
 
@@ -240,7 +240,7 @@ describe('lake-michigan derived feed events', () => {
     for (const e of s.feedEvents.filter(x => x.type === 'comment_added')) {
       const m = e.metadata as { commentId: string; preview: string }
       const c = byId.get(m.commentId)!
-      expect(m.preview).toBe(truncateWithEllipsis(stripHtml(c.content), COMMENT_PREVIEW_MAX))
+      expect(m.preview).toBe(truncateWithEllipsis(commentPreviewText(c.content), COMMENT_PREVIEW_MAX))
       expect(e.userId).toBe(c.userId)
       expect(e.externalId).toBe(c.externalId)
       expect(e.daysAgo).toBe(c.daysAgo)
@@ -465,7 +465,7 @@ describe('lake-michigan discussion', () => {
   // mid-sentence ellipsis. Nothing in this seed is long enough to need that.
   it('keeps every comment inside the feed preview, so no card ends mid-sentence', () => {
     for (const c of s.comments) {
-      const text = stripHtml(c.content)
+      const text = commentPreviewText(c.content)
       expect(text.length, `${c.id} overflows the ${COMMENT_PREVIEW_MAX}-char preview: ${text}`)
         .toBeLessThanOrEqual(COMMENT_PREVIEW_MAX)
     }
