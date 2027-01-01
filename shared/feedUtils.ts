@@ -201,11 +201,16 @@ export const COMMENT_PREVIEW_MAX = 120
 // answers; emails keep one short line of it. A blockquote a member typed has no
 // data-comment-id and is the member's own content, so none of this touches it.
 //
+// A bill quote (#1347) is a blockquote carrying data-doc-id and the passage's
+// offsets, whose first line is its label ("HB 204, Introduced"). Previews skip it
+// and name the bill it quotes; emails keep it whole.
+//
 // Each kind of quote is one entry in QUOTE_KINDS: how to find it, and what it
-// says about the comment. A second kind (a bill quote, #1347) joins by adding an
-// entry and a phrase in commentReplyContext, not by changing the stripping below.
+// says about the comment.
 
-type ParsedQuote = { kind: 'reply'; name: string | null; text: string; attrs: string; pill: string | null }
+type ParsedQuote =
+  | { kind: 'reply'; name: string | null; text: string; attrs: string; pill: string | null }
+  | { kind: 'bill'; bill: string | null; text: string }
 
 type QuoteKind = {
   kind: ParsedQuote['kind']
@@ -232,6 +237,17 @@ const QUOTE_KINDS: QuoteKind[] = [
       const name = label ? decodeEntities(label).trim() || null : null
       const attrs = openTag.match(/data-comment-id="[^"]*"/)![0]
       return { kind: 'reply', name, text: stripHtml(pill ? inner.replace(pill, ' ') : inner), attrs, pill }
+    },
+  },
+  {
+    kind: 'bill',
+    tag: 'blockquote',
+    open: /<blockquote\b[^>]*\sdata-doc-id="[^"]*"[^>]*>/gi,
+    parse(openTag, inner) {
+      const label = openTag.match(/\sdata-bill="([^"]*)"/)?.[1]
+      const bill = label ? decodeEntities(label).trim() || null : null
+      // The first paragraph is the quote's label, not the quoted words.
+      return { kind: 'bill', bill, text: stripHtml(inner.replace(/^\s*<p>[\s\S]*?<\/p>/, ' ')) }
     },
   },
 ]
@@ -296,6 +312,21 @@ export function commentReplyContext(html: string): string | null {
   return names.length > 0 ? listNames(names) : null
 }
 
+/** The bills the comment's bill quotes are from (#1347), such as "HB 204", or null. Never in the preview text itself. */
+export function commentQuotingContext(html: string): string | null {
+  const bills = [...new Set(findQuotes(html).flatMap(({ quote }) => (quote.kind === 'bill' && quote.bill ? [quote.bill] : [])))]
+  return bills.length > 0 ? listNames(bills) : null
+}
+
+/**
+ * The muted words a preview puts beside the commenter's own: "replying to Sofia
+ * Marino", "quoting HB 204", or both joined with "and". Null with neither.
+ */
+export function commentContextPhrase({ replyingTo, quoting }: { replyingTo: string | null; quoting: string | null }): string | null {
+  const parts = [replyingTo ? `replying to ${replyingTo}` : '', quoting ? `quoting ${quoting}` : ''].filter(Boolean)
+  return parts.length > 0 ? parts.join(' and ') : null
+}
+
 /**
  * The text a comment is previewed by, before any cut to length: the new text with
  * quotes left out. A comment that is only quotes reads as the quotes' text, so a
@@ -320,11 +351,10 @@ const escapeText = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
  * themselves, so the cut is made here.
  */
 export function shortenReplyQuotes(html: string, maxWords = 10): string {
-  const spans = findQuotes(html).filter(s => s.quote.kind === 'reply')
   let out = ''
   let at = 0
-  for (const { start, end, quote } of spans) {
-    if (start < at) continue
+  for (const { start, end, quote } of findQuotes(html)) {
+    if (start < at || quote.kind !== 'reply') continue
     const words = quote.text.split(' ').filter(Boolean)
     const line = words.length > maxWords ? `${words.slice(0, maxWords).join(' ')}…` : words.join(' ')
     const body = `${quote.pill ? `<p>${quote.pill}</p>` : ''}${line ? `<p>${escapeText(line)}</p>` : ''}`
@@ -424,3 +454,4 @@ export function formatBillUpdateDetail(record: ChangeRecord): string {
       return 'Bill updated'
   }
 }
+

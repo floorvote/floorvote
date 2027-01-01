@@ -175,6 +175,20 @@ describe('buildBillCardModel: companion groups', () => {
     expect(m.rows[0].text).toBe('Karen Waters, replying to Sofia Marino and Dana Cole: "Thirty days is safer."')
   })
 
+  it('says which bill a comment quotes, outside the quotation marks (#1347)', () => {
+    const m = buildBillCardModel(grouped([
+      member('h1', 'H 101', { type: 'comment_added', userName: 'Karen Waters', metadata: { preview: 'This worries me.', quoting: 'HB 204' } }),
+    ]))
+    expect(m.rows[0].text).toBe('Karen Waters, quoting HB 204: "This worries me."')
+  })
+
+  it('says whom a comment replies to and which bill it quotes, together (#1347)', () => {
+    const m = buildBillCardModel(grouped([
+      member('h1', 'H 101', { type: 'comment_added', userName: 'Karen Waters', metadata: { preview: 'Read section 2.', replyingTo: 'Sofia Marino', quoting: 'HB 204' } }),
+    ]))
+    expect(m.rows[0].text).toBe('Karen Waters, replying to Sofia Marino and quoting HB 204: "Read section 2."')
+  })
+
   it('renders a legacy comment row, with no replyingTo, as before', () => {
     const m = buildBillCardModel(grouped([
       member('h1', 'H 101', { type: 'comment_added', userName: 'Karen Waters', metadata: { preview: 'hello' } }),

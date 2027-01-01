@@ -25,7 +25,9 @@ export const ReplyBlockquote = Blockquote.extend({
  * it for the reply. Without mentions the pill is left out, as nothing could notify.
  */
 export function replyQuoteContent(quote: ReplyQuote, withMention: boolean): JSONContent[] {
-  const paragraph = (text: string): JSONContent => ({ type: 'paragraph', content: [{ type: 'text', text }] })
+  // A bill quote the quoted comment held (#1347) stays one, shown in the posted reply quote as a chip.
+  const paragraph = (p: ReplyQuote['paragraphs'][number]): JSONContent =>
+    typeof p === 'string' ? { type: 'paragraph', content: [{ type: 'text', text: p }] } : { type: 'billQuote', attrs: { ...p.billQuote } }
   const pill: JSONContent[] = withMention
     ? [{ type: 'paragraph', content: [{ type: 'mention', attrs: { id: `user:${quote.author.id}`, label: quote.author.name } }] }]
     : []

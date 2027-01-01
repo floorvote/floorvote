@@ -277,4 +277,81 @@ describe('comment previews and emails with reply quotes', () => {
       expect(email.html).toContain('&lt;script&gt;')
     })
   })
+
+  // Bill quotes (#1347): a blockquote with the passage's document and offsets,
+  // whose first line is its label. Previews skip it and store which bill it
+  // quotes beside the preview; emails keep it whole, in the Honey citation style.
+  describe('bill quotes', () => {
+    const billQuote = (bill = 'HB 204', text = 'Each county shall have at least one drop box for ballots.') =>
+      `<blockquote data-doc-id="9001" data-start="120" data-end="177" data-bill="${bill}" data-version="Introduced"><p>${bill}, Introduced</p><p>${text}</p></blockquote>`
+
+    async function quotingOf(commentId: string) {
+      const events = await getDb(env.DB).select().from(feedEvents).where(eq(feedEvents.type, 'comment_added')).all()
+      const event = events.find(e => (JSON.parse(e.metadata) as { commentId: string }).commentId === commentId)!
+      return (JSON.parse(event.metadata) as { quoting?: string }).quoting
+    }
+
+    it('stores the new text as the preview, with the bill it quotes beside it', async () => {
+      const id = await post(`${billQuote()}<p>This worries me.</p>`)
+      expect(await previewOf(id)).toBe('This worries me.')
+      expect(await quotingOf(id)).toBe('HB 204')
+      expect(await replyingToOf(id)).toBeUndefined()
+    })
+
+    it('stores both whom it replies to and which bill it quotes', async () => {
+      const id = await post(`${quote('Sofia Marino')}${billQuote()}<p>Read this.</p>`)
+      expect(await previewOf(id)).toBe('Read this.')
+      expect(await replyingToOf(id)).toBe('Sofia Marino')
+      expect(await quotingOf(id)).toBe('HB 204')
+    })
+
+    it('previews a comment that is only a bill quote by its passage', async () => {
+      const id = await post(billQuote())
+      expect(await previewOf(id)).toBe('Each county shall have at least one drop box for ballots.')
+      expect(await quotingOf(id)).toBe('HB 204')
+    })
+
+    it('rewrites which bill it quotes on edit', async () => {
+      const id = await post('<p>Plain.</p>')
+      expect(await quotingOf(id)).toBeUndefined()
+      await request(`/api/comments/${id}`, 'PATCH', 'riley', { content: `${billQuote()}<p>Plain, edited.</p>` })
+      expect(await quotingOf(id)).toBe('HB 204')
+      await request(`/api/comments/${id}`, 'PATCH', 'riley', { content: '<p>No quote now.</p>' })
+      expect(await quotingOf(id)).toBeUndefined()
+    })
+
+    it('stores no bill for a blockquote whose bill quote attributes the sanitizer dropped', async () => {
+      const id = await post('<blockquote data-doc-id="9001" data-start="9" data-end="1" data-bill="HB 204"><p>q</p></blockquote><p>Mine.</p>')
+      expect(await quotingOf(id)).toBeUndefined()
+    })
+
+    it('returns which bill a notification\'s comment quotes, beside its preview', async () => {
+      const commentId = await seedComment(billId, ids.riley, `${billQuote()}<p>This worries me.</p>`)
+      await seedCommentMention(commentId, ids.cara, { sourceType: 'user', sourceId: ids.cara })
+      expect(await panelPreview('cara', commentId)).toBe('This worries me.')
+      const res = await request('/api/notifications', 'GET', 'cara')
+      const body = await res.json() as { notifications: { commentId: string; commentQuoting: string | null }[] }
+      expect(body.notifications.find(n => n.commentId === commentId)?.commentQuoting).toBe('HB 204')
+    })
+
+    it('keeps the bill quote whole in an email, in the Honey style, without its attributes', async () => {
+      const long = Array.from({ length: 30 }, (_, i) => `term${i + 1}`).join(' ')
+      await post('<p>First.</p>', 'cara')
+      await post(`${billQuote('HB 204', long)}<p>New.</p>`)
+      const [email] = emailTo('cara@example.com')
+      expect(email.html).toContain('term30')
+      expect(email.html).toContain('HB 204, Introduced')
+      expect(email.html).not.toContain('data-doc-id')
+      expect(email.html).toContain('<blockquote style="border-left:3px solid #e8a33d')
+    })
+
+    it('styles a reply quote as before beside a bill quote', async () => {
+      await post('<p>First.</p>', 'cara')
+      await post(`${quote('Sofia Marino', 'Short one.')}${billQuote()}<p>New.</p>`)
+      const [email] = emailTo('cara@example.com')
+      expect(email.html).toContain('<blockquote style="border-left:3px solid #cbd5e1')
+      expect(email.html).toContain('<blockquote style="border-left:3px solid #e8a33d')
+      expect(email.html).not.toMatch(/data-(doc-id|comment-id|start|end|bill|version)=/)
+    })
+  })
 })

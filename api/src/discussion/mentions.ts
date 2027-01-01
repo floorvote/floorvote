@@ -89,6 +89,8 @@ export function tiptapToEmailHtml(rawHtml: string): string {
     .replace(/<s>/g, '<s style="text-decoration:line-through;color:#64748b;">')
     .replace(/<code>/g, '<code style="background:#f1f5f9;color:#0f172a;padding:1px 4px;border-radius:3px;font-size:13px;font-family:monospace;">')
     // A reply quote carries data-comment-id (kept by the sanitizer): style it like any quote, without the attribute.
+    // A bill quote (#1347) carries its passage's document and offsets: the Honey citation style, without the attributes.
+    .replace(/<blockquote\b[^>]*\sdata-doc-id="[^"]*"[^>]*>/g, `<blockquote style="border-left:3px solid ${color.claimUnderline};background:${color.claimHoverBg};margin:0 0 12px;padding:4px 12px;color:#334155;">`)
     .replace(/<blockquote(?: data-comment-id="[^"]*")?>/g, '<blockquote style="border-left:3px solid #cbd5e1;margin:0 0 12px;padding:4px 12px;color:#64748b;">')
     .replace(/<ul>/g, '<ul style="margin:0 0 12px;padding-left:20px;color:#334155;">')
     .replace(/<ol>/g, '<ol style="margin:0 0 12px;padding-left:20px;color:#334155;">')

@@ -149,3 +149,29 @@ describe('replyQuoteFor', () => {
     expect(replyQuoteFor({ comment: commentA, body: null, selection: null }).paragraphs).toEqual(['Alpha one.', 'Alpha two.'])
   })
 })
+
+// A comment holding a bill quote (#1347): the reply keeps the bill quote, which
+// a posted reply quote shows as a chip, and still drops a reply quote it holds.
+describe('commentQuoteParagraphs, bill quotes', () => {
+  const billQuote = '<blockquote data-doc-id="9001" data-start="120" data-end="188" data-bill="HB 204" data-version="Introduced"><p>HB 204, Introduced</p><p>Each county shall have a drop box.</p></blockquote>'
+  const kept = { billQuote: { docId: '9001', start: 120, end: 188, bill: 'HB 204', version: 'Introduced', text: 'Each county shall have a drop box.' } }
+
+  it('keeps a bill quote, in its place, as a bill quote rather than text', () => {
+    expect(commentQuoteParagraphs(`<p>Look here:</p>${billQuote}<p>This worries me.</p>`))
+      .toEqual(['Look here:', kept, 'This worries me.'])
+  })
+
+  it('drops a reply quote and keeps a bill quote', () => {
+    const html = `<blockquote data-comment-id="c0"><p>${mention('u9', 'Sofia Marino')}</p><p>Older point.</p></blockquote>${billQuote}<p>Mine.</p>`
+    expect(commentQuoteParagraphs(html)).toEqual([kept, 'Mine.'])
+  })
+
+  it('drops a bill quote inside a reply quote with the reply quote', () => {
+    const html = `<blockquote data-comment-id="c0"><p>${mention('u9', 'Sofia Marino')}</p>${billQuote}</blockquote><p>Mine.</p>`
+    expect(commentQuoteParagraphs(html)).toEqual(['Mine.'])
+  })
+
+  it('drops a blockquote whose bill quote attributes are not whole, as any typed quote', () => {
+    expect(commentQuoteParagraphs('<blockquote data-doc-id="9001" data-start="9" data-end="1" data-bill="HB 204"><p>q</p></blockquote><p>Mine.</p>')).toEqual(['Mine.'])
+  })
+})

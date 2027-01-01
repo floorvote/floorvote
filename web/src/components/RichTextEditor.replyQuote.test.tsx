@@ -187,4 +187,14 @@ describe('RichTextEditor blockquote node', () => {
     // A reply quote always has a paragraph after it to write in; posting trims it off.
     expect(editor.getHTML()).toBe('<blockquote data-comment-id="c1"><p>q</p></blockquote><p></p>')
   })
+
+  it('puts a bill quote the quoted comment holds inside the reply quote (#1347)', async () => {
+    const { editor, quoteIn } = await mount()
+    const billQuote = { docId: '9001', start: 120, end: 188, bill: 'HB 204', version: 'Introduced', text: 'Each county shall have a drop box.' }
+    await quoteIn({ commentId: 'c-dana', author: { id: 'u4', name: 'Dana Cole' }, paragraphs: ['Look here:', { billQuote }, 'This worries me.'] })
+    const quote = doc(editor.getHTML()).querySelector('blockquote[data-comment-id="c-dana"]')!
+    const inner = quote.querySelector('blockquote[data-doc-id]')!
+    expect([inner.getAttribute('data-doc-id'), inner.getAttribute('data-start'), inner.getAttribute('data-end'), inner.getAttribute('data-bill')]).toEqual(['9001', '120', '188', 'HB 204'])
+    expect(Array.from(quote.children).map(c => c.textContent)).toEqual(['@Dana Cole', 'Look here:', 'HB 204, IntroducedEach county shall have a drop box.', 'This worries me.'])
+  })
 })

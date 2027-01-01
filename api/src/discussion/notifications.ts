@@ -12,7 +12,7 @@ import { and, desc, eq, inArray, isNull, lte, ne, sql } from 'drizzle-orm'
 import type { getDb } from '../db/client'
 import { notifications, comments, users, bills, roles, type MentionNotificationData, type ReplyNotificationData, type ReactionNotificationData, type NotificationKind } from '../db/schema'
 import { filedSlug } from '../lib/sessionSlug'
-import { commentPreviewText, commentReplyContext, stripHtml } from '../../../shared/feedUtils'
+import { commentPreviewText, commentQuotingContext, commentReplyContext, stripHtml } from '../../../shared/feedUtils'
 import { chunk, D1_MAX_PARAMS } from '../lib/chunk'
 import { nowDb } from '../lib/dbTime'
 import { attachmentSummaryText, loadCommentAttachments } from './attachments'
@@ -103,6 +103,8 @@ export type MentionNotificationView = NotificationBase & {
   commentPreview: string
   /** Whom the comment answers ("A and B"), kept out of commentPreview, or null. */
   commentReplyingTo: string | null
+  /** Which bills the comment's bill quotes are from ("HB 204"), kept out of commentPreview, or null (#1347). */
+  commentQuoting: string | null
   commentHtml: string
   sourceType: MentionNotificationData['sourceType']
   sourceLabel: string | null
@@ -117,6 +119,8 @@ export type ReplyNotificationView = NotificationBase & {
   commentPreview: string
   /** Whom the comment answers ("A and B"), kept out of commentPreview, or null. */
   commentReplyingTo: string | null
+  /** Which bills the comment's bill quotes are from ("HB 204"), kept out of commentPreview, or null (#1347). */
+  commentQuoting: string | null
   commentHtml: string
 }
 
@@ -131,6 +135,8 @@ export type ReactionNotificationView = NotificationBase & {
   commentPreview: string
   /** Whom the comment answers ("A and B"), kept out of commentPreview, or null. */
   commentReplyingTo: string | null
+  /** Which bills the comment's bill quotes are from ("HB 204"), kept out of commentPreview, or null (#1347). */
+  commentQuoting: string | null
   commentHtml: string
   /** The newest reactors (up to two), each once however many emoji they used. */
   reactors: Array<{ id: string; name: string | null }>
@@ -183,7 +189,7 @@ const REACTORS_NAMED = 2
  */
 function commentBody(commentId: string, content: string, fileBodies: Map<string, string>) {
   const html = stripHtml(content) ? content : fileBodies.get(commentId) ?? content
-  return { commentPreview: commentPreviewText(html).slice(0, 150), commentReplyingTo: commentReplyContext(html), commentHtml: html }
+  return { commentPreview: commentPreviewText(html).slice(0, 150), commentReplyingTo: commentReplyContext(html), commentQuoting: commentQuotingContext(html), commentHtml: html }
 }
 
 /** For the comments on a page with no text, their files' summary as HTML, loaded in one query. */

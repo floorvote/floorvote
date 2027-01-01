@@ -53,6 +53,8 @@ import { HoverTooltip } from '../components/HoverTooltip'
 import { SubjectsTrigger, SubjectsPanel } from '../components/SubjectsDisclosure'
 import { ChangeHistoryTooltip, type ChangeRecord } from '../components/ChangeHistoryTooltip'
 import { RichTextEditor, type RichTextEditorHandle } from '../components/RichTextEditor'
+import type { BillQuoteSource } from '../lib/billQuoteMatch'
+import { normalizeVersionNote } from '../lib/billText'
 import { replyQuoteFor } from '../lib/replyQuote'
 import { CommentAttachments } from '../components/CommentAttachments'
 import type { AttachmentLimits, AttachmentSummary } from '../lib/attachments'
@@ -1334,6 +1336,23 @@ export function BillDetail() {
 
   // Reply (#1344): quote the comment, or the part of it selected, in the composer.
   const composerRef = useRef<RichTextEditorHandle>(null)
+
+  // Bill quotes (#1347): the composer matches a paste against the text the bill text panel has loaded, newest
+  // version first, so it fetches nothing itself. The panel is keyed on the bill, and so is what it loaded.
+  const loadedTextsRef = useRef(new Map<string, string>())
+  const billQuoteBillRef = useRef(bill)
+  billQuoteBillRef.current = bill
+  useEffect(() => { loadedTextsRef.current = new Map() }, [bill?.id])
+  const handleTextLoaded = useCallback((docId: string, html: string) => { loadedTextsRef.current.set(docId, html) }, [])
+  const billQuoteSource = useCallback((): BillQuoteSource | null => {
+    const b = billQuoteBillRef.current
+    if (!b) return null
+    return {
+      billNumber: b.billNumber,
+      versions: (b.texts ?? []).filter(t => t.mime !== 'application/pdf')
+        .map(t => ({ docId: t.docId, label: normalizeVersionNote(t.type), html: loadedTextsRef.current.get(t.docId) ?? null })),
+    }
+  }, [])
   // When each comment was posted, for a reply quote's header in the composer: "@Name said on Dec 30:".
   const quoteDates = useMemo(() => new Map(comments.map(c => [c.id, c.createdAt])), [comments])
   function handleReply(c: { id: string; userId: string; userName: string; content: string }) {
@@ -3116,7 +3135,7 @@ export function BillDetail() {
             open={showBillText}
             onToggle={() => setShowBillText(v => !v)}
           >
-            <BillTextPanel key={bill.id} billId={bill.id} texts={bill.texts ?? []} groupTexts={bill.groupTexts} groupBadges={(bill.groupBills ?? []).length > 1} externalOpen={showBillText} requestedDocId={requestedDocId} requestedDocument={shownDocRequest} passage={shownPassage} />
+            <BillTextPanel key={bill.id} billId={bill.id} texts={bill.texts ?? []} groupTexts={bill.groupTexts} groupBadges={(bill.groupBills ?? []).length > 1} externalOpen={showBillText} requestedDocId={requestedDocId} requestedDocument={shownDocRequest} passage={shownPassage} onTextLoaded={handleTextLoaded} />
           </CollapsibleSection>
         )}
 
@@ -3505,13 +3524,14 @@ export function BillDetail() {
                           submitLabel="Save"
                           allowEmpty={(comment.attachments?.length ?? 0) > 0}
                           placeholder="Edit comment…"
+                          billQuoteSource={billQuoteSource}
                           quoteDates={quoteDates}
                           // eslint-disable-next-line jsx-a11y/no-autofocus -- pre-existing: focus follows the user's own click/Enter into edit mode, out of scope for this task's focus-management redesign
                           autoFocus
                         />
                       </div>
                     )
-                    : comment.content.trim() && <div data-comment-body style={{ margin: '0 0 8px' }}><CommentContent content={comment.content} users={usersData} roles={rolesData} fontSize={COMMENT_STYLE.bodySize} /></div>
+                    : comment.content.trim() && <div data-comment-body style={{ margin: '0 0 8px' }}><CommentContent content={comment.content} users={usersData} roles={rolesData} fontSize={COMMENT_STYLE.bodySize} currentBill={bill?.billNumber} /></div>
                   }
                   <CommentAttachments attachments={comment.attachments} />
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', position: 'relative' }}>
@@ -3615,6 +3635,7 @@ export function BillDetail() {
                 ref={composerRef}
                 quoteDates={quoteDates}
                 attachments={commentAttachments}
+                billQuoteSource={billQuoteSource}
                 onSubmit={handlePostComment}
                 placeholder="Add a comment…"
                 submitLabel="Post"
