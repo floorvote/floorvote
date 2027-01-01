@@ -198,3 +198,16 @@ describe('RichTextEditor blockquote node', () => {
     expect(Array.from(quote.children).map(c => c.textContent)).toEqual(['@Dana Cole', 'Look here:', 'HB 204, IntroducedEach county shall have a drop box.', 'This worries me.'])
   })
 })
+
+// Staging feedback: the composer's header reads "@Name said:" like a posted comment (#1344). It is drawn by the
+// quote's node view, never by CSS (which sat inside the pill's fill or ran under typed text), and never stored.
+describe('RichTextEditor reply quote header', () => {
+  it('shows "said:" in the composer from the node view, not from CSS or the stored HTML', async () => {
+    const { editor, quoteIn } = await mount()
+    await quoteIn(aaron)
+    const css = Array.from(document.querySelectorAll('style')).map(s => s.textContent).join('\n')
+    expect(css).not.toMatch(/said:/)
+    expect(editor.getHTML()).not.toContain('said')
+    expect(document.querySelector('.ProseMirror blockquote')!.textContent).toBe('@Aaron Greer said:Notice should be thirty days.')
+  })
+})
