@@ -793,7 +793,7 @@ export function BillDetail() {
   const shownComments = useMemo(() => (discussionOn ? comments : []), [discussionOn, comments])
   // Who replied to each comment, and which comments are loaded (so a quote of a deleted one says so) (#1345).
   const backlinks = useMemo(() => replyBacklinks(shownComments), [shownComments])
-  const loadedCommentIds = useMemo(() => new Set(shownComments.map(c => c.id)), [shownComments])
+  const loadedComments = useMemo(() => new Map(shownComments.map(c => [c.id, { createdAt: c.createdAt }])), [shownComments])
   const thread = useMemo(() => placeThreadLines(shownComments, bill?.groupingEvents ?? [], bill?.fieldEvents ?? []), [shownComments, bill?.groupingEvents, bill?.fieldEvents])
   const hasActivity = thread.before.size > 0 || thread.after.length > 0
   const [openPickerFor, setOpenPickerFor] = useState<string | null>(null)
@@ -3543,7 +3543,7 @@ export function BillDetail() {
                         />
                       </div>
                     )
-                    : comment.content.trim() && <div data-comment-body style={{ margin: '0 0 8px' }}><CommentContent content={comment.content} users={usersData} roles={rolesData} fontSize={COMMENT_STYLE.bodySize} knownCommentIds={loadedCommentIds} /></div>
+                    : comment.content.trim() && <div data-comment-body style={{ margin: '0 0 8px' }}><CommentContent content={comment.content} users={usersData} roles={rolesData} fontSize={COMMENT_STYLE.bodySize} knownComments={loadedComments} /></div>
                   }
                   <CommentAttachments attachments={comment.attachments} />
                   <ReplyBacklinks replies={backlinks.get(comment.id) ?? []} onJump={(id) => navigate({ pathname: location.pathname, search: location.search, hash: `#comment-${id}` })} />

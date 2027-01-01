@@ -195,3 +195,14 @@ describe('RichTextEditor blockquote node', () => {
     expect(Array.from(quote.children).map(c => c.textContent)).toEqual(['@Dana Cole', 'Look here:', 'HB 204, IntroducedEach county shall have a drop box.', 'This worries me.'])
   })
 })
+
+// Staging feedback on #1352: the composer's reply quote reads "@Name said:", as a posted one does.
+describe('RichTextEditor reply quote header', () => {
+  it('follows the author pill with "said:" in CSS, leaving the stored HTML alone', async () => {
+    const { editor, quoteIn } = await mount()
+    await quoteIn(aaron)
+    const css = Array.from(document.querySelectorAll('style')).map(s => s.textContent).join('\n')
+    expect(css).toMatch(/blockquote\[data-comment-id\] > p:first-child > \.mention:first-child::after\s*{[^}]*content:\s*' said:'/)
+    expect(editor.getHTML()).not.toContain('said')
+  })
+})

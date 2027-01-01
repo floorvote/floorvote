@@ -7,7 +7,8 @@ import { unwrapDeadClaimLinks } from '../lib/claimLinks'
 import { TOOLTIP_STYLE, ROLE_CHIP, tooltipPositionBelow, displayName, sortRoles } from '../lib/chipStyles'
 import { color, fontSize, fontWeight, radius } from '../styles/tokens'
 import { MENTION_STYLE } from '../../../shared/mentionStyle'
-import { REPLY_QUOTE, canHover, holdReplyQuote, isCollapsible, isDeleted, isOpen, measureReplyQuote, prepareReplyQuote } from '../lib/replyQuoteCollapse'
+import { MOVING_ATTR, REPLY_QUOTE, canHover, holdReplyQuote, isCollapsible, isDeleted, isOpen, measureReplyQuote, prepareReplyQuote } from '../lib/replyQuoteCollapse'
+import { FOLD_FADE_MASK } from './Fold'
 import { QUOTE_ATTRS } from '../../../shared/commentQuoteAttrs'
 import { billQuoteHashOf, readBillQuote } from '../lib/billQuote'
 
@@ -73,14 +74,15 @@ interface Props {
   roles?: RoleData[]
   fontSize?: number
   /**
-   * The ids of the comments loaded for this bill. A reply quote whose original is
-   * not among them says "original deleted" (#1345). Left out where the list is not
-   * known (a preview, a notification), no quote is judged deleted.
+   * The comments loaded for this bill, by id, with when each was posted. A reply
+   * quote whose original is among them reads "@Name said on Dec 30:"; one whose
+   * original is not says "original deleted" (#1345). Left out where the list is not
+   * known (a preview, a notification), no quote is judged deleted and none is dated.
    */
-  knownCommentIds?: ReadonlySet<string>
+  knownComments?: ReadonlyMap<string, { createdAt: string }>
 }
 
-export function CommentContent({ content, users = [], roles = [], fontSize: fontSizeValue = fontSize.base, knownCommentIds }: Props) {
+export function CommentContent({ content, users = [], roles = [], fontSize: fontSizeValue = fontSize.base, knownComments }: Props) {
   const [tooltip, setTooltip] = useState<MentionTooltipData | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const navigate = useOptionalNavigate()
@@ -114,7 +116,10 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
       q.title = 'Open this passage in the bill text'
     })
     const quotes = Array.from(root.querySelectorAll<HTMLElement>(REPLY_QUOTE))
-    quotes.forEach(q => prepareReplyQuote(q, { deleted: !!knownCommentIds && !knownCommentIds.has(q.getAttribute('data-comment-id') ?? '') }))
+    quotes.forEach(q => {
+      const original = knownComments?.get(q.getAttribute('data-comment-id') ?? '')
+      prepareReplyQuote(q, { deleted: !!knownComments && !original, postedAt: original?.createdAt ?? null })
+    })
     if (quotes.length === 0) return
     const remeasure = () => quotes.forEach(measureReplyQuote)
     // On a touch screen a tap elsewhere closes a quote the first tap opened.
@@ -127,7 +132,7 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
       window.removeEventListener('resize', remeasure)
       document.removeEventListener('click', closeTapped)
     }
-  }, [content, knownCommentIds])
+  }, [content, knownComments])
 
   // Dismiss the mention tooltip on scroll/resize, and whenever the pointer
   // leaves the mention in ANY direction. The tooltip is position:fixed at the
@@ -313,28 +318,27 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
           border-left: 3px solid ${color.borderStrong};
           color: ${color.textMuted};
         }
-        /* A reply quote (#1345): a gray preview box, one header line (the author's pill) and one line of text,
-           faded where it is cut off; it opens to its full text. Honey stays with citations and bill quotes. */
+        /* A reply quote (#1345): a gray preview box, one header line ("@Name said on Dec 30:") and three lines
+           of text, faded where it is cut off as a bill summary's preview is; it opens to its full text.
+           Border-box, so the max-height counts the padding once and matches the scrollHeight it opens to.
+           Honey stays with citations and bill quotes. */
         .comment-html .reply-quote {
           position: relative;
+          box-sizing: border-box;
           overflow: hidden;
           padding: 6px 10px;
           border-radius: 6px;
           background: ${color.surfaceMuted};
           cursor: pointer;
         }
-        .reply-quote[data-expanded="false"] { max-height: calc(1.5em + 12px); }
-        .reply-quote[data-has-header][data-expanded="false"] { max-height: calc(3em + 4px + 12px); }
-        .reply-quote[data-overflow="true"][data-expanded="false"]::after {
-          content: '';
-          position: absolute;
-          right: 0;
-          bottom: 6px;
-          width: 56px;
-          height: 1.5em;
-          pointer-events: none;
-          background: linear-gradient(to right, transparent, ${color.surfaceMuted});
+        .reply-quote[data-expanded="false"] { max-height: calc(4.5em + 12px); }
+        .reply-quote[data-has-header][data-expanded="false"] { max-height: calc(1.5em + 4px + 4.5em + 12px); }
+        .reply-quote[data-overflow="true"][data-expanded="false"] {
+          -webkit-mask-image: ${FOLD_FADE_MASK};
+          mask-image: ${FOLD_FADE_MASK};
         }
+        /* While a quote opens or closes, no scroll anchoring on its scroll container: it grows downward. */
+        [${MOVING_ATTR}] { overflow-anchor: none; }
         .reply-quote[data-deleted="true"] { cursor: default; }
         .reply-quote .reply-quote-go {
           position: absolute;
