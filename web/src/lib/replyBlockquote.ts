@@ -34,3 +34,23 @@ export function replyQuoteContent(quote: ReplyQuote, withMention: boolean): JSON
     { type: 'paragraph' },
   ]
 }
+
+/**
+ * A reply quote with no quoted text left (only its header) never posts: drop it
+ * from the HTML about to be submitted, so it neither shows nor notifies (#1344).
+ */
+export function dropEmptyReplyQuotes(html: string): string {
+  if (!html.includes('data-comment-id')) return html
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  let dropped = false
+  doc.querySelectorAll('blockquote[data-comment-id]').forEach(quote => {
+    const blocks = Array.from(quote.children)
+    const first = blocks[0]
+    const isHeader = first?.tagName === 'P' && first.children.length === 1 && first.firstElementChild?.getAttribute('data-type') === 'mention' && first.textContent === first.firstElementChild.textContent
+    const body = isHeader ? blocks.slice(1) : blocks
+    if (body.some(b => b.textContent?.trim() || b.querySelector('[data-type="mention"]'))) return
+    quote.remove()
+    dropped = true
+  })
+  return dropped ? doc.body.innerHTML : html
+}

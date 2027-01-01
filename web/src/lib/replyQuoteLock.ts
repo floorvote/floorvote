@@ -46,6 +46,31 @@ function headerOf(quote: PMNode): PMNode | null {
   return first && first.type.name === 'paragraph' && first.childCount === 1 && first.firstChild!.type.name === 'mention' ? first : null
 }
 
+/** Whether anything is left of the quoted text below the header. */
+function hasText(quote: PMNode): boolean {
+  let found = false
+  quote.forEach((child, _offset, index) => {
+    if (index === 0 && headerOf(quote)) return
+    if (child.textContent.trim()) found = true
+    child.descendants(n => { if (n.isInline && !n.isText) found = true })
+  })
+  return found
+}
+
+/**
+ * Backspace or Delete inside a quote with no text left removes the whole quote,
+ * with the cursor where it was: there is nothing left to trim.
+ */
+function deleteEmptyQuote(view: EditorView): boolean {
+  const { selection } = view.state
+  if (!selection.empty) return false
+  const quote = quoteAround(selection.$from)
+  if (!quote || hasText(quote.node)) return false
+  const tr = view.state.tr.delete(quote.pos, quote.pos + quote.node.nodeSize)
+  view.dispatch(tr.setSelection(Selection.near(tr.doc.resolve(Math.min(quote.pos, tr.doc.content.size)), 1)))
+  return true
+}
+
 function replyQuotes(doc: PMNode): Array<{ node: PMNode; pos: number }> {
   const found: Array<{ node: PMNode; pos: number }> = []
   doc.descendants((node, pos) => {
@@ -254,7 +279,7 @@ function replaceAroundQuotes(view: EditorView, insert: (tr: Transaction, at: num
 }
 
 function handleBackspace(view: EditorView): boolean {
-  if (deleteWithQuotes(view)) return true
+  if (deleteWithQuotes(view) || deleteEmptyQuote(view)) return true
   const { selection, doc } = view.state
   if (!selection.empty || !(selection instanceof TextSelection)) return false
   const $from = selection.$from
@@ -307,7 +332,7 @@ export const ReplyQuoteLock = Extension.create({
         return true
       },
       Backspace: () => handleBackspace(this.editor.view),
-      Delete: () => deleteWithQuotes(this.editor.view),
+      Delete: () => deleteWithQuotes(this.editor.view) || deleteEmptyQuote(this.editor.view),
     }
   },
 

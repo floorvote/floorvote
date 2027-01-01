@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { EditorContent, EditorContext, ReactRenderer, useEditor } from '@tiptap/react'
 import { color, radius, fontSize, fontWeight } from '../styles/tokens'
 import { StarterKit } from '@tiptap/starter-kit'
-import { ReplyBlockquote, replyQuoteContent } from '../lib/replyBlockquote'
+import { ReplyBlockquote, dropEmptyReplyQuotes, replyQuoteContent } from '../lib/replyBlockquote'
 import { REPLY_QUOTE_ALLOW, ReplyQuoteLock, quoteDatesOf, setQuoteDates } from '../lib/replyQuoteLock'
 import { closeHistory } from '@tiptap/pm/history'
 import { Extension } from '@tiptap/core'
@@ -330,11 +330,12 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
 
   const handleSubmit = useCallback(async () => {
     if (!editor || !onSubmit || disabled || posting) return
-    const text = editor.getText().trim()
+    // A reply quote with no text left doesn't post (#1344).
+    const html = trimEdgeParagraphs(dropEmptyReplyQuotes(editor.getHTML()))
+    const text = (new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '').trim()
     if (!text && !allowEmpty && !uploadsRef.current.ids().length) return
     // The comment can't post while a file is still going up: it would post without it.
     if (uploadsRef.current.uploading) return
-    const html = trimEdgeParagraphs(editor.getHTML())
     setPosting(true)
     uploadsRef.current.setPosting(true)
     setPostError(false)

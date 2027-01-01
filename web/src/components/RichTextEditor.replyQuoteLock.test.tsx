@@ -659,3 +659,85 @@ describe('the reply quote for screen readers', () => {
     expect(editor.view.dom.querySelector('blockquote')!.getAttribute('aria-label')).toBe('Quote from Aaron Greer, Dec 30')
   })
 })
+
+// A reply quote whose text is all gone (only the header left) is removed by the next Backspace or Delete,
+// and never posts.
+describe('a reply quote with no text left', () => {
+  /** A quote trimmed down to its header and one empty paragraph, with the cursor in that paragraph. */
+  async function emptied(props: Props = {}) {
+    const m = await mount(props)
+    await m.quoteIn(sofia)
+    const at = textPos(m.editor, 'Ten days is plenty.')
+    dispatch(m.editor, tr => tr.delete(at, at + 'Ten days is plenty.'.length))
+    setCursor(m.editor, at)
+    return m
+  }
+
+  it('is removed whole by the next Backspace, with the cursor where it was', async () => {
+    const { editor } = await emptied({ initialContent: '<p>Above.</p>' })
+    key(editor, 'Backspace')
+    expect(editor.getHTML()).not.toContain('blockquote')
+    expect(editor.getHTML()).not.toContain('data-type="mention"')
+    expect(cursorBlock(editor)).toBe('top:1')
+    expect(blocks(editor)).toEqual(['paragraph', 'paragraph'])
+  })
+
+  it('is removed whole by the next Delete', async () => {
+    const { editor } = await emptied()
+    key(editor, 'Delete')
+    expect(editor.getHTML()).not.toContain('blockquote')
+    expect(cursorBlock(editor)).toBe('top:0')
+  })
+
+  it('keeps a quote that still has text: Backspace at the start of its text does nothing', async () => {
+    const { editor, quoteIn } = await mount()
+    await quoteIn(sofia)
+    const before = editor.getHTML()
+    setCursor(editor, textPos(editor, 'Ten days is plenty.'))
+    key(editor, 'Backspace')
+    expect(editor.getHTML()).toBe(before)
+  })
+
+  it('undo brings the emptied quote back', async () => {
+    const { editor } = await emptied()
+    dispatch(editor, tr => closeHistory(tr))
+    key(editor, 'Backspace')
+    await act(async () => { editor.commands.undo() })
+    expect(editor.getHTML()).toContain('data-comment-id="c-sofia"')
+  })
+})
+
+describe('posting with an empty reply quote', () => {
+  async function post(onSubmit: ReturnType<typeof vi.fn>) {
+    const button = Array.from(document.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Post')!
+    await act(async () => { button.click() })
+    return onSubmit
+  }
+
+  it('drops a reply quote with no text, keeping the rest of the comment', async () => {
+    const onSubmit = vi.fn()
+    const { editor, quoteIn } = await mount({ onSubmit })
+    await quoteIn(sofia)
+    const at = textPos(editor, 'Ten days is plenty.')
+    dispatch(editor, tr => tr.delete(at, at + 'Ten days is plenty.'.length))
+    await quoteIn(aaron)
+    await act(async () => { editor.commands.insertContent('My reply.') })
+    await post(onSubmit)
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    const html = onSubmit.mock.calls[0][0] as string
+    expect(html).not.toContain('c-sofia')
+    expect(html).not.toContain('Sofia Marino')
+    expect(html).toContain('data-comment-id="c-aaron"')
+    expect(html).toContain('My reply.')
+  })
+
+  it('does not post a comment that is only an empty reply quote', async () => {
+    const onSubmit = vi.fn()
+    const { editor, quoteIn } = await mount({ onSubmit })
+    await quoteIn(sofia)
+    const at = textPos(editor, 'Ten days is plenty.')
+    dispatch(editor, tr => tr.delete(at, at + 'Ten days is plenty.'.length))
+    await post(onSubmit)
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+})
