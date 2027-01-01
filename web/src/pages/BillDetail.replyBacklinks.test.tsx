@@ -198,10 +198,10 @@ describe('BillDetail backlink hover and jumps', () => {
   it('highlights the reply while its backlink name is hovered, with the jump highlight, and never scrolls', async () => {
     await show(three())
     const devon = within(backlinkLine('c-orig') as HTMLElement).getByRole('link', { name: 'Devon Clarke' })
-    fireEvent.mouseEnter(devon)
+    fireEvent.pointerEnter(devon, { pointerType: 'mouse' })
     expect(highlighted('r2')).toBe(true)
     expect(highlighted('r1')).toBe(false)
-    fireEvent.mouseLeave(devon)
+    fireEvent.pointerLeave(devon, { pointerType: 'mouse' })
     expect(highlighted('r2')).toBe(false)
     fireEvent.focus(devon)
     expect(highlighted('r2')).toBe(true)
@@ -209,6 +209,16 @@ describe('BillDetail backlink hover and jumps', () => {
     expect(highlighted('r2')).toBe(false)
     expect(jumps()).toEqual([])
     expect(nav.navigate).not.toHaveBeenCalled()
+  })
+
+  it('does not leave the hover highlight on after a click on the name', async () => {
+    await show(three())
+    const devon = within(backlinkLine('c-orig') as HTMLElement).getByRole('link', { name: 'Devon Clarke' })
+    fireEvent.pointerEnter(devon, { pointerType: 'mouse' })
+    fireEvent.focus(devon)
+    fireEvent.click(devon)
+    expect(nav.navigate).toHaveBeenCalledWith({ pathname: '/bills/42', search: '', hash: '#comment-r2' })
+    expect(highlighted('r2')).toBe(false)
   })
 
   it('scrolls to and highlights the comment again on a repeat jump to the same hash', async () => {

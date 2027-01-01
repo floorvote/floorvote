@@ -58,13 +58,41 @@ describe('ReplyBacklinks', () => {
     const onHighlight = vi.fn()
     render(<ReplyBacklinks replies={[r('a', 'Karen Waters'), r('b', 'Devon Clarke')]} onJump={vi.fn()} onHighlight={onHighlight} />)
     const devon = screen.getByRole('link', { name: 'Devon Clarke' })
-    fireEvent.mouseEnter(devon)
+    fireEvent.pointerEnter(devon, { pointerType: 'mouse' })
     expect(onHighlight).toHaveBeenLastCalledWith('b')
-    fireEvent.mouseLeave(devon)
+    fireEvent.pointerLeave(devon, { pointerType: 'mouse' })
     expect(onHighlight).toHaveBeenLastCalledWith(null)
     fireEvent.focus(screen.getByRole('link', { name: 'Karen Waters' }))
     expect(onHighlight).toHaveBeenLastCalledWith('a')
     fireEvent.blur(screen.getByRole('link', { name: 'Karen Waters' }))
+    expect(onHighlight).toHaveBeenLastCalledWith(null)
+  })
+
+  it('does not highlight for a touch pointer, where hover has no leave', () => {
+    const onHighlight = vi.fn()
+    render(<ReplyBacklinks replies={[r('a', 'Karen Waters')]} onJump={vi.fn()} onHighlight={onHighlight} />)
+    fireEvent.pointerEnter(screen.getByRole('link', { name: 'Karen Waters' }), { pointerType: 'touch' })
+    expect(onHighlight).not.toHaveBeenCalledWith('a')
+  })
+
+  it('clears the highlight on click, so the focus a click leaves does not hold it', () => {
+    const onHighlight = vi.fn()
+    const onJump = vi.fn()
+    render(<ReplyBacklinks replies={[r('a', 'Karen Waters')]} onJump={onJump} onHighlight={onHighlight} />)
+    const link = screen.getByRole('link', { name: 'Karen Waters' })
+    fireEvent.pointerEnter(link, { pointerType: 'mouse' })
+    fireEvent.focus(link)
+    fireEvent.click(link)
+    expect(onHighlight).toHaveBeenLastCalledWith(null)
+    expect(onJump).toHaveBeenCalledWith('a')
+  })
+
+  it('clears the highlight on a modified click too', () => {
+    const onHighlight = vi.fn()
+    render(<ReplyBacklinks replies={[r('a', 'Karen Waters')]} onJump={vi.fn()} onHighlight={onHighlight} />)
+    const link = screen.getByRole('link', { name: 'Karen Waters' })
+    fireEvent.focus(link)
+    fireEvent.click(link, { metaKey: true })
     expect(onHighlight).toHaveBeenLastCalledWith(null)
   })
 
