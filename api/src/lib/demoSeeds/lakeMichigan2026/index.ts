@@ -1,4 +1,4 @@
-import { stripHtml, truncateWithEllipsis, COMMENT_PREVIEW_MAX } from '../../../../../shared/feedUtils'
+import { truncateWithEllipsis, COMMENT_PREVIEW_MAX, commentPreviewText, commentReplyContext, commentQuotingContext } from '../../../../../shared/feedUtils'
 import { parseHandle } from '../../../../../shared/billHandle'
 import type { DemoSeed, DemoSeedFeedEvent } from '../types'
 import { viewQuery } from '../viewQuery'
@@ -23,6 +23,9 @@ export { LAKE_MICHIGAN_2026_03_DATE }
 /** One comment_added event per comment, with the preview derived so it cannot drift from its comment. */
 const commentEvents: DemoSeedFeedEvent[] = LM26_COMMENTS.map((c) => {
   const mentioned = LM26_MENTIONS.filter(m => m.commentId === c.id).map(m => m.userId)
+  // As the live routes write it: the preview is the comment's own words, and whom it answers rides beside it.
+  const replyingTo = commentReplyContext(c.content)
+  const quoting = commentQuotingContext(c.content)
   return {
     id: `lm26-fe-c-${c.id.replace(/^lm26-c-/, '')}`,
     type: 'comment_added' as const,
@@ -30,7 +33,9 @@ const commentEvents: DemoSeedFeedEvent[] = LM26_COMMENTS.map((c) => {
     userId: c.userId,
     metadata: {
       commentId: c.id,
-      preview: truncateWithEllipsis(stripHtml(c.content), COMMENT_PREVIEW_MAX),
+      preview: truncateWithEllipsis(commentPreviewText(c.content), COMMENT_PREVIEW_MAX),
+      ...(replyingTo ? { replyingTo } : {}),
+      ...(quoting ? { quoting } : {}),
       ...(mentioned.length ? { mentionedUserIds: mentioned } : {}),
     },
     daysAgo: c.daysAgo,
