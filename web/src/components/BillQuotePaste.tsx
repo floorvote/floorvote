@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import type { EditorView } from '@tiptap/pm/view'
 import type { Slice } from '@tiptap/pm/model'
 import type { Transaction } from '@tiptap/pm/state'
-import { closeHistory, undo } from '@tiptap/pm/history'
+import { closeHistory } from '@tiptap/pm/history'
 import { judgePaste, type BillQuoteSource } from '../lib/billQuoteMatch'
 import { billQuoteLabel, type BillQuote } from '../lib/billQuote'
 import { billQuoteNode } from '../lib/billQuoteNode'
@@ -12,20 +12,17 @@ import { color, fontSize, fontWeight, radius } from '../styles/tokens'
 // bill's loaded text lands as text first, in its own transaction, then:
 //
 // - converts in a second transaction, closed off in the undo history so one
-//   undo returns the plain text, with a bar offering Undo and Keep as text, or
+//   undo returns the plain text. The quote carries its own "..." menu with Keep
+//   as text (BillQuoteNodeView), so nothing else is shown, or
 // - is offered, with a bar asking "Make it a bill quote?"
 //
-// Where the pasted text or the quote is moves with later edits (each
-// transaction's mapping), and the bar closes when what it is about is gone.
+// Where the offered text is moves with later edits (each transaction's
+// mapping), and the bar closes when what it is about is gone.
 
-/** The bar's state: what was done or offered, and where in the document. */
-export type BillQuoteBarState =
-  | { kind: 'converted'; quote: BillQuote; older: boolean }
-  | { kind: 'offer'; quote: BillQuote; older: boolean; places: number; close: boolean }
+/** The bar's state: what is offered. */
+export type BillQuoteBarState = { kind: 'offer'; quote: BillQuote; older: boolean; places: number; close: boolean }
 
-type Tracked =
-  | { kind: 'converted'; pos: number; text: string; docAfter: EditorView['state']['doc'] }
-  | { kind: 'offer'; from: number; to: number; text: string; quote: BillQuote }
+type Tracked = { kind: 'offer'; from: number; to: number; text: string; quote: BillQuote }
 
 const collapse = (s: string) => s.replace(/\s+/g, ' ').trim()
 
@@ -41,19 +38,9 @@ export function useBillQuotePaste(source: (() => BillQuoteSource | null) | undef
     setState(null)
   }, [])
 
-  /** Replace `[from, to)` with the quote, as its own undo step. */
-  const convertRange = useCallback((view: EditorView, from: number, to: number, quote: BillQuote, text: string, older: boolean) => {
-    const tr = closeHistory(view.state.tr.replaceRangeWith(from, to, billQuoteNode(view.state.schema, quote)))
-    const pos = tr.mapping.map(from, 1)
-    view.dispatch(tr)
-    // Where the quote landed: at or just after where the text started.
-    let at = -1
-    view.state.doc.nodesBetween(Math.max(0, pos - 2), Math.min(view.state.doc.content.size, pos + 2), (node, p) => {
-      if (at === -1 && node.type.name === 'billQuote') at = p
-    })
-    if (at === -1) { tracked.current = null; setState(null); return }
-    tracked.current = { kind: 'converted', pos: at, text, docAfter: view.state.doc }
-    setState({ kind: 'converted', quote, older })
+  /** Replace `[from, to)` with the quote, as its own undo step. The quote keeps the pasted words for "Keep as text". */
+  const convertRange = useCallback((view: EditorView, from: number, to: number, quote: BillQuote, text: string) => {
+    view.dispatch(closeHistory(view.state.tr.replaceRangeWith(from, to, billQuoteNode(view.state.schema, quote, collapse(text)))))
   }, [])
 
   const handlePaste = useCallback((view: EditorView, event: ClipboardEvent, slice: Slice): boolean => {
@@ -70,7 +57,7 @@ export function useBillQuotePaste(source: (() => BillQuoteSource | null) | undef
     view.dispatch(view.state.tr.replaceSelection(slice).scrollIntoView().setMeta('paste', true).setMeta('uiEvent', 'paste'))
     const to = view.state.selection.from
     if (verdict.kind === 'convert') {
-      convertRange(view, from, to, verdict.quote, text, verdict.older)
+      convertRange(view, from, to, verdict.quote, text)
     } else {
       tracked.current = { kind: 'offer', from, to, text, quote: verdict.quote }
       setState({ kind: 'offer', quote: verdict.quote, older: verdict.older, places: verdict.places, close: verdict.close })
@@ -78,51 +65,25 @@ export function useBillQuotePaste(source: (() => BillQuoteSource | null) | undef
     return true
   }, [convertRange])
 
-  /** Follow each change, and close the bar once what it is about is gone. */
+  /** Follow each change to the offered text. */
   const onTransaction = useCallback(({ transaction }: { transaction: Transaction }) => {
     const t = tracked.current
-    const view = viewRef.current
-    if (!t || !view || !transaction.docChanged) return
-    if (t.kind === 'converted') {
-      const pos = transaction.mapping.mapResult(t.pos, 1)
-      if (pos.deleted || view.state.doc.nodeAt(pos.pos)?.type.name !== 'billQuote') { dismiss(); return }
-      tracked.current = { ...t, pos: pos.pos }
-    } else {
-      tracked.current = { ...t, from: transaction.mapping.map(t.from, 1), to: transaction.mapping.map(t.to, -1) }
-    }
-  }, [dismiss])
+    if (!t || !viewRef.current || !transaction.docChanged) return
+    tracked.current = { ...t, from: transaction.mapping.map(t.from, 1), to: transaction.mapping.map(t.to, -1) }
+  }, [])
 
   /** The offer taken: convert the pasted text where it now is, if it is still what was pasted. */
   const convert = useCallback(() => {
     const t = tracked.current
     const view = viewRef.current
-    if (!t || t.kind !== 'offer' || !view) { dismiss(); return }
+    if (!t || !view) { dismiss(); return }
     const { from, to } = t
     if (to <= from || collapse(view.state.doc.textBetween(from, to, ' ')) !== collapse(t.text)) { dismiss(); return }
-    convertRange(view, from, to, t.quote, t.text, state?.older ?? false)
-    setState(null)
-    tracked.current = null
-  }, [convertRange, dismiss, state])
-
-  /** Back to the pasted text: undo the conversion when nothing came after it, else put the text in the quote's place. */
-  const revert = useCallback(() => {
-    const t = tracked.current
-    const view = viewRef.current
-    if (t?.kind === 'converted' && view) {
-      if (view.state.doc === t.docAfter) {
-        undo(view.state, view.dispatch)
-      } else {
-        const node = view.state.doc.nodeAt(t.pos)
-        if (node?.type.name === 'billQuote') {
-          const { schema } = view.state
-          view.dispatch(view.state.tr.replaceWith(t.pos, t.pos + node.nodeSize, schema.nodes.paragraph.create(null, schema.text(collapse(t.text)))))
-        }
-      }
-    }
+    convertRange(view, from, to, t.quote, t.text)
     dismiss()
-  }, [dismiss])
+  }, [convertRange, dismiss])
 
-  return useMemo(() => ({ state, handlePaste, onTransaction, convert, revert, dismiss }), [state, handlePaste, onTransaction, convert, revert, dismiss])
+  return useMemo(() => ({ state, handlePaste, onTransaction, convert, dismiss }), [state, handlePaste, onTransaction, convert, dismiss])
 }
 
 const barButton: React.CSSProperties = {
@@ -136,19 +97,17 @@ const barButton: React.CSSProperties = {
   fontWeight: fontWeight.medium,
 }
 
-/** The bar under the composer after a bill quote paste: what happened or is offered, and its buttons. */
-export function BillQuoteBar({ state, onConvert, onRevert, onDismiss }: {
+/** The bar under the composer after a partly matching bill text paste: what is offered, and its buttons. */
+export function BillQuoteBar({ state, onConvert, onDismiss }: {
   state: BillQuoteBarState | null
   onConvert: () => void
-  onRevert: () => void
   onDismiss: () => void
 }) {
   if (!state) return null
   const label = billQuoteLabel(state.quote)
   const older = state.older ? ', an older version' : ''
   let message: string
-  if (state.kind === 'converted') message = `Made a bill quote from ${label}${older}.`
-  else if (state.places > 1) message = `This text is in ${label}${older} in ${state.places} places. Make it a bill quote?`
+  if (state.places > 1) message = `This text is in ${label}${older} in ${state.places} places. Make it a bill quote?`
   else if (state.close) message = `This looks like ${label}${older}. Make it a bill quote?`
   else message = `This is from ${label}${older}. Make it a bill quote?`
   return (
@@ -162,17 +121,8 @@ export function BillQuoteBar({ state, onConvert, onRevert, onDismiss }: {
       }}
     >
       <span style={{ marginRight: 'auto' }}>{message}</span>
-      {state.kind === 'converted' ? (
-        <>
-          <button type="button" style={barButton} onClick={onRevert}>Undo</button>
-          <button type="button" style={barButton} onClick={onRevert}>Keep as text</button>
-        </>
-      ) : (
-        <>
-          <button type="button" style={barButton} onClick={onConvert}>Make it a bill quote</button>
-          <button type="button" style={barButton} onClick={onDismiss}>Keep as text</button>
-        </>
-      )}
+      <button type="button" style={barButton} onClick={onConvert}>Make it a bill quote</button>
+      <button type="button" style={barButton} onClick={onDismiss}>Keep as text</button>
     </div>
   )
 }

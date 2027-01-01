@@ -1,0 +1,89 @@
+import { useState } from 'react'
+import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
+import { closeHistory } from '@tiptap/pm/history'
+import { billQuoteHeader, type BillQuote } from '../lib/billQuote'
+import { BillBadge } from './BillBadge'
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from './tiptap-ui-primitive/dropdown-menu'
+import { color, fontSize, radius } from '../styles/tokens'
+
+/** The bill quote's words back as one plain paragraph, what `keepAsText` puts in its place. */
+const collapse = (s: string) => s.replace(/\s+/g, ' ').trim()
+
+/**
+ * A bill quote in the composer (#1347), as a posted comment shows it: the header "From the bill text
+ * (<version>)" (with the bill's chip when it is another bill's text), then the passage. A small "…" button at
+ * the top right opens a menu whose one item, "Keep as text", puts the pasted text back in the quote's place.
+ * The menu is the only control: deleting the quote is Backspace or Delete, and the editor's undo still returns
+ * a conversion to the plain text.
+ */
+export function BillQuoteNodeView({ node, editor, getPos, extension }: NodeViewProps) {
+  const [open, setOpen] = useState(false)
+  const { docId, start, end, bill, version, text, pasted } = node.attrs as BillQuote & { pasted: string }
+  const { chip, version: shownVersion } = billQuoteHeader({ bill, version }, (extension.options as { currentBill?: () => string | null }).currentBill?.() ?? null)
+
+  /**
+   * The pasted words back where the quote is. Converting split the paragraph the paste landed in, so the words
+   * go back into the paragraph before the quote and the paragraph after it is joined on again; with no paragraph
+   * beside it, the words become a paragraph of their own.
+   */
+  const keepAsText = () => {
+    const pos = getPos()
+    if (typeof pos !== 'number') return
+    const words = collapse(pasted || text)
+    const { schema, doc } = editor.state
+    const before = doc.resolve(pos).nodeBefore
+    const after = doc.resolve(pos + node.nodeSize).nodeAfter
+    const tr = editor.state.tr.delete(pos, pos + node.nodeSize)
+    if (before?.type === schema.nodes.paragraph) {
+      if (words) tr.insertText(words, pos - 1)
+      if (after?.type === schema.nodes.paragraph) tr.join(pos + words.length)
+    } else if (after?.type === schema.nodes.paragraph) {
+      if (words) tr.insertText(words, pos + 1)
+    } else {
+      tr.insert(pos, schema.nodes.paragraph.create(null, words ? schema.text(words) : undefined))
+    }
+    // Its own undo step, so the editor's undo returns to the quote.
+    editor.view.dispatch(closeHistory(tr).scrollIntoView())
+    editor.view.focus()
+  }
+
+  return (
+    <NodeViewWrapper
+      as="blockquote"
+      contentEditable={false}
+      data-doc-id={docId}
+      data-start={start}
+      data-end={end}
+      data-bill={bill}
+      data-version={version || undefined}
+    >
+      <p>
+        From the bill text
+        {chip && <> of <span data-bill-chip={chip}><BillBadge billNumber={chip} mini /></span></>}
+        {shownVersion && ` (${shownVersion})`}
+      </p>
+      <p>{text}</p>
+      <div style={{ position: 'absolute', top: 2, right: 4 }}>
+        <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="bill-quote-options"
+              aria-label="Bill quote options"
+              style={{
+                border: 'none', background: 'transparent', cursor: 'pointer', lineHeight: 1,
+                padding: '2px 6px', borderRadius: radius.sm, color: color.textSecondary,
+                fontSize: fontSize.base, fontFamily: 'inherit',
+              }}
+            >
+              …
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={keepAsText}>Keep as text</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </NodeViewWrapper>
+  )
+}

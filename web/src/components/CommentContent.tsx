@@ -9,6 +9,8 @@ import { color, fontSize, fontWeight, radius } from '../styles/tokens'
 import { MENTION_STYLE } from '../../../shared/mentionStyle'
 import { QUOTE_ATTRS } from '../../../shared/commentQuoteAttrs'
 import { billQuoteHashOf } from '../lib/billQuote'
+import { renderBillQuoteHeaders, BILL_CHIP_ATTR } from '../lib/billQuoteHeaders'
+import { BillBadge } from './BillBadge'
 
 const ALLOWED_TAGS = ['p', 'strong', 'em', 'a', 'blockquote', 'ul', 'ol', 'li', 'span', 'br', 's']
 const ALLOWED_ATTR = ['href', 'target', 'rel', 'data-type', 'data-id', 'data-label', ...QUOTE_ATTRS]
@@ -71,10 +73,14 @@ interface Props {
   users?: UserData[]
   roles?: RoleData[]
   fontSize?: number
+  /** The number of the bill whose page this is shown on. A bill quote from another bill shows that bill's chip (#1347). */
+  currentBill?: string | null
 }
 
-export function CommentContent({ content, users = [], roles = [], fontSize: fontSizeValue = fontSize.base }: Props) {
+export function CommentContent({ content, users = [], roles = [], fontSize: fontSizeValue = fontSize.base, currentBill }: Props) {
   const [tooltip, setTooltip] = useState<MentionTooltipData | null>(null)
+  // The empty spans a bill quote header leaves for its bill chip, each filled with the app's chip below.
+  const [billChips, setBillChips] = useState<Array<{ el: HTMLElement; bill: string }>>([])
   const containerRef = useRef<HTMLDivElement>(null)
   const navigate = useOptionalNavigate()
   // The mention the pointer is currently over, so we recompute the tooltip only
@@ -108,6 +114,11 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
       q.title = 'Open this passage in the bill text'
     })
   }, [content])
+
+  useEffect(() => {
+    const spans = Array.from(containerRef.current?.querySelectorAll<HTMLElement>(`span[${BILL_CHIP_ATTR}]`) ?? [])
+    setBillChips(prev => (prev.length === 0 && spans.length === 0 ? prev : spans.map(el => ({ el, bill: el.getAttribute(BILL_CHIP_ATTR) ?? '' }))))
+  }, [content, currentBill])
 
   // Dismiss the mention tooltip on scroll/resize, and whenever the pointer
   // leaves the mention in ANY direction. The tooltip is position:fixed at the
@@ -149,7 +160,7 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
     return <MarkdownSummary fontSize={fontSizeValue} color={color.textSlate} lineHeight={1.5} fontFamily="inherit">{content}</MarkdownSummary>
   }
 
-  const html = sanitize(content)
+  const html = renderBillQuoteHeaders(sanitize(content), currentBill)
 
   // Drive the tooltip off mouseover + closest() rather than a per-element
   // mouseout: a tiptap mention can wrap a nested child, so mouseout fires with
@@ -311,6 +322,7 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
         style={{ fontSize: fontSizeValue, color: color.textSlate, lineHeight: 1.5, fontFamily: 'inherit' }}
         dangerouslySetInnerHTML={{ __html: html }}
       />
+      {billChips.map(({ el, bill }, i) => el.isConnected && createPortal(<BillBadge billNumber={bill} mini />, el, `${bill}-${i}`))}
       {tooltip && containerRect && createPortal(
         <div style={{
           ...TOOLTIP_STYLE,

@@ -162,6 +162,8 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
   const viewerRef = useRef(viewer)
   viewerRef.current = viewer
   const billQuotes = useBillQuotePaste(billQuoteSource)
+  const billQuoteSourceRef = useRef(billQuoteSource)
+  billQuoteSourceRef.current = billQuoteSource
 
   const editor = useEditor({
     immediatelyRender: true,
@@ -181,8 +183,8 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
       }),
       // Blockquote that also records the comment a reply quote came from (#1344).
       ReplyBlockquote,
-      // A passage of the bill pasted in (#1347).
-      BillQuoteNode,
+      // A passage of the bill pasted in (#1347). Its header names the bill only when it isn't the one this composer is on.
+      BillQuoteNode.configure({ currentBill: () => billQuoteSourceRef.current?.()?.billNumber ?? null }),
       Placeholder.configure({ placeholder }),
       TabHandler,
       ...(attachmentsOn ? [FileHandler.configure({
@@ -272,7 +274,7 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
     onCreate: ({ editor: e }) => {
       setHasContent(!!e.getText().trim())
     },
-    // The bill quote bar follows the text it is about (#1347).
+    // The bill quote offer follows the text it is about (#1347).
     onTransaction: billQuotes.onTransaction,
     editorProps: {
       attributes: {
@@ -494,7 +496,7 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
         </Toolbar>
 
         <EditorContent editor={editor} role="presentation" />
-        <BillQuoteBar state={billQuotes.state} onConvert={billQuotes.convert} onRevert={billQuotes.revert} onDismiss={billQuotes.dismiss} />
+        <BillQuoteBar state={billQuotes.state} onConvert={billQuotes.convert} onDismiss={billQuotes.dismiss} />
         {attachmentsOn && <PendingAttachmentRows items={uploads.items} onRemove={removeRow} />}
         {/* Polite announcements for what the rows show: uploading, then done. Refusals announce themselves. */}
         {attachmentsOn && <div role="status" aria-live="polite" style={SR_ONLY}>{uploads.announcement}</div>}
@@ -679,9 +681,12 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
           font-weight: ${fontWeight.semibold};
           color: ${color.textSecondary};
         }
-        .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id].ProseMirror-selectednode {
-          outline: 2px solid ${color.focusRing};
-        }
+        /* No outline on a selected bill quote: right after it converts it is the selection, and it should look as posted.
+           Its one control, the "..." button, shows a focus ring when the keyboard reaches it. */
+        .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id] { position: relative; padding-right: 36px; }
+        .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id].ProseMirror-selectednode { outline: none; }
+        .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id] .bill-quote-options:hover { background: ${color.surfaceMuted}; }
+        .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id] .bill-quote-options:focus-visible { outline: 2px solid ${color.focusRing}; outline-offset: 1px; }
         .comment-editor-wrapper .tiptap.ProseMirror p.is-editor-empty:first-child::before {
           content: attr(data-placeholder);
           float: left;

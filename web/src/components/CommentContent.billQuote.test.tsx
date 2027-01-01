@@ -20,11 +20,11 @@ function Where() {
   return <output data-testid="where">{`${loc.pathname}${loc.hash}`}</output>
 }
 
-function renderComment(content: string) {
+function renderComment(content: string, currentBill?: string) {
   return render(
     <MemoryRouter initialEntries={['/XX/2027-regular-session/HB204']}>
       <Routes>
-        <Route path="*" element={<><CommentContent content={content} /><Where /></>} />
+        <Route path="*" element={<><CommentContent content={content} currentBill={currentBill} /><Where /></>} />
       </Routes>
     </MemoryRouter>,
   )
@@ -136,5 +136,75 @@ describe('CommentContent, a bill quote inside a reply quote', () => {
     renderComment(REPLY)
     fireEvent.click(screen.getAllByText('This is the part I worry about.')[0])
     expect(where()).toBe(`/XX/2027-regular-session/HB204#comment-${REPLY_ID}`)
+  })
+})
+
+// The header is made when the comment is shown, from data-bill and data-version, so an old stored quote shows it too.
+const header = (container: HTMLElement) => container.querySelector('blockquote[data-doc-id] > p:first-child') as HTMLElement
+
+describe('CommentContent, a posted bill quote header', () => {
+  it('reads "From the bill text (<version>)", with no bill number, on the quote\'s own bill page', () => {
+    const { container } = renderComment(COMMENT, 'HB 204')
+    expect(header(container).textContent).toBe('From the bill text (Introduced)')
+    expect(container.querySelector('[data-bill-chip]')).toBeNull()
+  })
+
+  it('matches the page\'s bill by number, ignoring case and spacing', () => {
+    const { container } = renderComment(COMMENT, 'hb  204')
+    expect(header(container).textContent).toBe('From the bill text (Introduced)')
+  })
+
+  it('shows a bill chip beside the version when the quote is from a different bill', () => {
+    const { container } = renderComment(COMMENT, 'SB 88')
+    expect(header(container).textContent).toBe('From the bill text of HB 204 (Introduced)')
+    expect(container.querySelector('[data-bill-chip]')!.textContent).toBe('HB 204')
+  })
+
+  it('shows the chip when no current bill is known', () => {
+    const { container } = renderComment(COMMENT)
+    expect(container.querySelector('[data-bill-chip]')!.textContent).toBe('HB 204')
+  })
+
+  it('leaves out the version, and the parentheses, for an older quote stored without one', () => {
+    const old = '<blockquote data-doc-id="9001" data-start="120" data-end="188" data-bill="HB 204"><p>HB 204</p><p>Each county shall have a drop box.</p></blockquote>'
+    const { container } = renderComment(old, 'HB 204')
+    expect(header(container).textContent).toBe('From the bill text')
+  })
+
+  it('still shows the quoted passage, and keeps the stored header out of the page', () => {
+    const { container } = renderComment(COMMENT, 'HB 204')
+    expect(container.textContent).toContain('Each county shall have at least one drop box for ballots.')
+    expect(container.textContent).not.toContain('HB 204, Introduced')
+  })
+
+  it('leaves the stored comment as it was (the header is made at render time)', () => {
+    expect(sanitize(BILL_QUOTE)).toContain('<p>HB 204, Introduced</p>')
+  })
+
+  it('does not touch a blockquote whose bill quote attributes were dropped', () => {
+    const { container } = renderComment('<blockquote data-doc-id="9001" data-start="9" data-end="1" data-bill="HB 204"><p>HB 204, Introduced</p><p>q</p></blockquote>', 'HB 204')
+    expect(container.querySelector('blockquote > p:first-child')!.textContent).toBe('HB 204, Introduced')
+  })
+
+  it('keeps the quote opening its passage on a click of the header', () => {
+    const { container } = renderComment(COMMENT, 'HB 204')
+    fireEvent.click(header(container))
+    expect(where()).toBe('/XX/2027-regular-session/HB204#text-9001:120-188')
+  })
+
+  it('keeps a bill quote inside a reply quote as a chip with its stored label', () => {
+    const { container } = renderComment(REPLY, 'HB 204')
+    const chip = container.querySelector('blockquote[data-comment-id] blockquote[data-doc-id] > p:first-child')!
+    expect(chip.textContent).toBe('HB 204, Introduced')
+  })
+
+  it('makes the header again when the comment changes', () => {
+    const { container, rerender } = renderComment(COMMENT, 'HB 204')
+    rerender(
+      <MemoryRouter initialEntries={['/XX/2027-regular-session/HB204']}>
+        <CommentContent content={COMMENT.replace('Introduced', 'Enrolled').replace('Introduced', 'Enrolled')} currentBill="HB 204" />
+      </MemoryRouter>,
+    )
+    expect(header(container).textContent).toBe('From the bill text (Enrolled)')
   })
 })
