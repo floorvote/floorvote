@@ -52,7 +52,8 @@ import { SECTION_LABEL, CHROME_TEXT, FORM_LABEL } from '../lib/textStyles'
 import { HoverTooltip } from '../components/HoverTooltip'
 import { SubjectsTrigger, SubjectsPanel } from '../components/SubjectsDisclosure'
 import { ChangeHistoryTooltip, type ChangeRecord } from '../components/ChangeHistoryTooltip'
-import { RichTextEditor } from '../components/RichTextEditor'
+import { RichTextEditor, type RichTextEditorHandle } from '../components/RichTextEditor'
+import { replyQuoteFor } from '../lib/replyQuote'
 import { CommentAttachments } from '../components/CommentAttachments'
 import type { AttachmentLimits, AttachmentSummary } from '../lib/attachments'
 import { CommentContent } from '../components/CommentContent'
@@ -719,6 +720,20 @@ function draftSaveStyle(disabled: boolean): React.CSSProperties {
 }
 const DRAFT_CANCEL_STYLE: React.CSSProperties = { fontSize: fontSize.sm, color: color.textMuted, background: 'none', border: 'none', cursor: 'pointer', padding: '4px 6px' }
 
+/** The pill look shared by a comment's add-reaction and Reply buttons. */
+const REACTION_PILL_STYLE: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 1,
+  background: 'none',
+  border: `1px solid ${color.borderDefault}`,
+  borderRadius: radius.xl,
+  padding: '2px 8px',
+  cursor: 'pointer',
+  color: color.textMuted,
+  fontSize: fontSize.sm,
+}
+
 export function BillDetail() {
   const { billId, state: stateParam, sessionSlug: slugParam, billNumber: billNumberParam } = useParams<{ billId?: string; state?: string; sessionSlug?: string; billNumber?: string }>()
   const navigate = useNavigate()
@@ -1315,6 +1330,15 @@ export function BillDetail() {
       return
     }
     refreshSidebar()
+  }
+
+  // Reply (#1344): quote the comment, or the part of it selected, in the composer.
+  const composerRef = useRef<RichTextEditorHandle>(null)
+  // When each comment was posted, for a reply quote's header in the composer: "@Name said on Dec 30:".
+  const quoteDates = useMemo(() => new Map(comments.map(c => [c.id, c.createdAt])), [comments])
+  function handleReply(c: { id: string; userId: string; userName: string; content: string }) {
+    const body = document.getElementById(`comment-${c.id}`)?.querySelector('[data-comment-body]') ?? null
+    composerRef.current?.insertQuote(replyQuoteFor({ comment: c, body, selection: window.getSelection() }))
   }
 
   async function handlePostComment(content: string, attachmentIds: string[] = []) {
@@ -3406,7 +3430,7 @@ export function BillDetail() {
               return (
                 <Fragment key={comment.id}>
                 {idx > 0 && <ThreadRule />}
-                <div id={`comment-${comment.id}`} className={newCommentIds.has(comment.id) ? 'comment-new' : ''} style={{ borderRadius: radius.md, boxShadow: flashedCommentId === comment.id ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
+                <div id={`comment-${comment.id}`} className={`comment-row${newCommentIds.has(comment.id) ? ' comment-new' : ''}`} style={{ borderRadius: radius.md, boxShadow: flashedCommentId === comment.id ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
                   <div className="comment-header" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                     {/* Comment header (name / title / date) — shared with the
                         @-mention email's card row via COMMENT_STYLE; keep both in sync there.
@@ -3481,12 +3505,13 @@ export function BillDetail() {
                           submitLabel="Save"
                           allowEmpty={(comment.attachments?.length ?? 0) > 0}
                           placeholder="Edit comment…"
+                          quoteDates={quoteDates}
                           // eslint-disable-next-line jsx-a11y/no-autofocus -- pre-existing: focus follows the user's own click/Enter into edit mode, out of scope for this task's focus-management redesign
                           autoFocus
                         />
                       </div>
                     )
-                    : comment.content.trim() && <div style={{ margin: '0 0 8px' }}><CommentContent content={comment.content} users={usersData} roles={rolesData} fontSize={COMMENT_STYLE.bodySize} /></div>
+                    : comment.content.trim() && <div data-comment-body style={{ margin: '0 0 8px' }}><CommentContent content={comment.content} users={usersData} roles={rolesData} fontSize={COMMENT_STYLE.bodySize} /></div>
                   }
                   <CommentAttachments attachments={comment.attachments} />
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', position: 'relative' }}>
@@ -3549,21 +3574,23 @@ export function BillDetail() {
                     <button
                       aria-label="Add reaction"
                       onClick={() => setOpenPickerFor(openPickerFor === comment.id ? null : comment.id)}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 1,
-                        background: 'none',
-                        border: `1px solid ${color.borderDefault}`,
-                        borderRadius: radius.xl,
-                        padding: '2px 8px',
-                        cursor: 'pointer',
-                        color: color.textMuted,
-                        fontSize: fontSize.sm,
-                      }}
+                      style={REACTION_PILL_STYLE}
                     >
                       <span className="material-symbols-outlined" style={{ fontSize: fontSize.lg }}>add_reaction</span>
                     </button>
+                    {discussionOn && editingCommentId !== comment.id && (
+                      <button
+                        type="button"
+                        aria-label={`Reply to ${comment.userName}`}
+                        // Pressing a button can clear the text selected in a comment: Reply quotes that selection.
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => handleReply(comment)}
+                        style={{ ...REACTION_PILL_STYLE, gap: 4 }}
+                      >
+                        <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: fontSize.lg }}>reply</span>
+                        Reply
+                      </button>
+                    )}
                     {openPickerFor === comment.id && (
                       <div style={{ position: 'absolute', bottom: '100%', left: 0, zIndex: 20, marginBottom: 4 }}>
                         <ReactionPicker
@@ -3585,6 +3612,8 @@ export function BillDetail() {
                 // Attachments are read when the editor is created, so the key also
                 // remounts it once /config says they are on. Never on a demo, whatever /config says.
                 key={`${bill.id}:${commentAttachments ? 'files' : 'text'}`}
+                ref={composerRef}
+                quoteDates={quoteDates}
                 attachments={commentAttachments}
                 onSubmit={handlePostComment}
                 placeholder="Add a comment…"

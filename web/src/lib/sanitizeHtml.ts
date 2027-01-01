@@ -15,18 +15,42 @@ export function forceLinkRel(node: Element) {
   }
 }
 
+// A reply quote's `data-comment-id` (#1344): only on a blockquote, only as a plain id.
+// Mirror of COMMENT_ID_VALUE in api/src/lib/sanitizeHtml.ts, which sanitizes on write.
+const COMMENT_ID_VALUE = /^[A-Za-z0-9_-]{1,64}$/
+
+export function restrictCommentId(node: Element) {
+  const value = node.getAttribute?.('data-comment-id')
+  if (value === null || value === undefined) return
+  if (node.tagName !== 'BLOCKQUOTE' || !COMMENT_ID_VALUE.test(value)) node.removeAttribute('data-comment-id')
+}
+
+// DOMPurify keeps any data-* attribute by default, and turning that off also stops it passing a listed one
+// whose value looks like a scheme (data-id="user:1"). So keep the default and drop the unlisted ones here,
+// leaving the allow-list exact, as on the server.
+export function dropUnlistedDataAttrs(node: Element, allowedAttr: string[]) {
+  for (const name of node.getAttributeNames?.() ?? []) {
+    if (name.startsWith('data-') && !allowedAttr.includes(name)) node.removeAttribute(name)
+  }
+}
+
 export interface SanitizeOptions {
   allowedTags: string[]
   allowedAttr: string[]
 }
 
 /**
- * Sanitize an HTML string with the given allowlists. Scopes the forceLinkRel
- * hook to this call (add → sanitize → remove) so it can't leak into other
+ * Sanitize an HTML string with the given allowlists. Scopes the link and
+ * reply-quote hook to this call (add → sanitize → remove) so it can't leak into other
  * DOMPurify consumers in the app.
  */
 export function sanitizeHtml(html: string, { allowedTags, allowedAttr }: SanitizeOptions): string {
-  DOMPurify.addHook('afterSanitizeAttributes', forceLinkRel)
+  const afterSanitizeAttributes = (node: Element) => {
+    forceLinkRel(node)
+    dropUnlistedDataAttrs(node, allowedAttr)
+    restrictCommentId(node)
+  }
+  DOMPurify.addHook('afterSanitizeAttributes', afterSanitizeAttributes)
   try {
     return DOMPurify.sanitize(html, {
       ALLOWED_TAGS: allowedTags,

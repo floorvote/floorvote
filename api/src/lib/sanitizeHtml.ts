@@ -20,7 +20,15 @@ import { decodeEntities } from '../../../shared/decodeEntities'
 const ALLOWED_TAGS = new Set(['p', 'strong', 'em', 'a', 'blockquote', 'ul', 'ol', 'li', 'span', 'br', 's'])
 
 /** Attributes allowed on any allowed tag (mirror of CommentContent.tsx ALLOWED_ATTR). */
-const ALLOWED_ATTR = new Set(['href', 'target', 'rel', 'data-type', 'data-id', 'data-label'])
+const ALLOWED_ATTR = new Set(['href', 'target', 'rel', 'data-type', 'data-id', 'data-label', 'data-comment-id'])
+
+/**
+ * `data-comment-id` marks a reply quote (#1344): a blockquote that records which
+ * comment it quotes. Allowed only on a blockquote, and only as a plain id, so a
+ * value carrying markup or a scheme is dropped. Mirror of the hook in
+ * web/src/lib/sanitizeHtml.ts.
+ */
+const COMMENT_ID_VALUE = /^[A-Za-z0-9_-]{1,64}$/
 
 /**
  * Tags whose entire contents must be discarded when the tag is removed (raw-text /
@@ -91,6 +99,7 @@ function buildAttrString(tag: string, attrs: Array<{ name: string; value: string
     if (!ALLOWED_ATTR.has(name)) continue
     const decoded = decode(value)
     if (name === 'href' && !isSafeHref(decoded)) continue
+    if (name === 'data-comment-id' && (tag !== 'blockquote' || !COMMENT_ID_VALUE.test(decoded))) continue
     parts.push(`${name}="${escapeAttr(decoded)}"`)
   }
   return parts.length ? ' ' + parts.join(' ') : ''
