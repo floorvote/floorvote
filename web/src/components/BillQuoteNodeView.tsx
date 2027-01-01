@@ -14,7 +14,7 @@ const collapse = (s: string) => s.replace(/\s+/g, ' ').trim()
 
 /**
  * A bill quote in the composer (#1347), as a posted comment shows it: the header "From the bill text
- * (<version>)" (with the bill's chip when it is another bill's text), then the passage. A small "…" button at
+ * (<version>)" (with the bill's chip when it is another bill's text), then the passage. A kebab (⋮) options button at
  * the top right opens a menu whose one item, "Keep as text", puts the pasted text back in the quote's place.
  * The menu is the only control: deleting the quote is Backspace or Delete, and the editor's undo still returns
  * a conversion to the plain text.
