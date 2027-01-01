@@ -867,7 +867,11 @@ export function BillDetail() {
   const [hoveredCommentUser, setHoveredCommentUser] = useState<string | null>(null)
   const [flashedCommentId, setFlashedCommentId] = useState<string | null>(null)
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const handledCommentHashRef = useRef<string | null>(null)
+  // The navigation (location key) whose #comment-… hash was last scrolled to. A key, not the hash: clicking the
+  // same backlink or "Go to comment" again navigates to the same hash, and that must scroll and flash again.
+  const handledCommentJumpRef = useRef<string | null>(null)
+  // The reply a backlink name is hovered or focused on (#1345): shown with the jump highlight, never scrolled to.
+  const [backlinkHoverId, setBacklinkHoverId] = useState<string | null>(null)
   const [flashedSectionId, setFlashedSectionId] = useState<string | null>(null)
   const flashSectionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const handledSectionHashRef = useRef<string | null>(null)
@@ -1000,22 +1004,24 @@ export function BillDetail() {
   // Scroll to and flash a comment when the URL hash is #comment-{id}
   useEffect(() => {
     if (!location.hash.startsWith('#comment-')) return
-    if (handledCommentHashRef.current === location.hash) return
+    const jump = `${location.key}${location.hash}`
+    if (handledCommentJumpRef.current === jump) return
     const commentId = location.hash.slice('#comment-'.length)
     const el = document.getElementById(`comment-${commentId}`)
     if (!el) return // comments not yet rendered — will retry when comments.length changes
-    handledCommentHashRef.current = location.hash
+    handledCommentJumpRef.current = jump
     const rafId = requestAnimationFrame(() => {
       const rect = el.getBoundingClientRect()
       const container = getScrollContainer()
       const isInView = rect.top >= 64 && rect.bottom <= window.innerHeight
-      if (!isInView) container.scrollTo({ top: container.scrollTop + rect.top - 80, behavior: 'smooth' })
+      const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (!isInView) container.scrollTo({ top: container.scrollTop + rect.top - 80, behavior: reduce ? 'auto' : 'smooth' })
       setFlashedCommentId(commentId)
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current)
       flashTimerRef.current = setTimeout(() => { setFlashedCommentId(null); flashTimerRef.current = null }, 1500)
     })
     return () => cancelAnimationFrame(rafId)
-  }, [location.hash, comments.length])
+  }, [location.key, location.hash, comments.length])
 
   // Whether the bill has extras for the "Additional information" fold-out: those placed in `panel`.
   const hasPanelExtras = placeExtras(bill?.extras?.fields ?? []).panel.length > 0
@@ -3450,7 +3456,7 @@ export function BillDetail() {
               return (
                 <Fragment key={comment.id}>
                 {idx > 0 && <ThreadRule />}
-                <div id={`comment-${comment.id}`} className={`comment-row${newCommentIds.has(comment.id) ? ' comment-new' : ''}`} style={{ borderRadius: radius.md, boxShadow: flashedCommentId === comment.id ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
+                <div id={`comment-${comment.id}`} className={`comment-row${newCommentIds.has(comment.id) ? ' comment-new' : ''}`} style={{ borderRadius: radius.md, boxShadow: flashedCommentId === comment.id || backlinkHoverId === comment.id ? `0 0 0 3px ${color.borderAmber}` : 'none', transition: 'box-shadow 0.6s ease' }}>
                   <div className="comment-header" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                     {/* Comment header (name / title / date) — shared with the
                         @-mention email's card row via COMMENT_STYLE; keep both in sync there.
@@ -3546,7 +3552,7 @@ export function BillDetail() {
                     : comment.content.trim() && <div data-comment-body style={{ margin: '0 0 8px' }}><CommentContent content={comment.content} users={usersData} roles={rolesData} fontSize={COMMENT_STYLE.bodySize} knownComments={loadedComments} /></div>
                   }
                   <CommentAttachments attachments={comment.attachments} />
-                  <ReplyBacklinks replies={backlinks.get(comment.id) ?? []} onJump={(id) => navigate({ pathname: location.pathname, search: location.search, hash: `#comment-${id}` })} />
+                  <ReplyBacklinks replies={backlinks.get(comment.id) ?? []} onHighlight={setBacklinkHoverId} onJump={(id) => navigate({ pathname: location.pathname, search: location.search, hash: `#comment-${id}` })} />
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', position: 'relative' }}>
                     {comment.reactions.map((r) => (
                       <span key={r.emoji} style={{ position: 'relative', display: 'inline-block' }}
