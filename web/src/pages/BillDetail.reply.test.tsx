@@ -162,13 +162,43 @@ describe('BillDetail Reply button', () => {
     expect(fireEvent.mouseDown(reply('c-aaron'))).toBe(false)
   })
 
-  it('is faint until the comment is hovered or focused', async () => {
+  it('sits in the reactions row, right after the add-reaction button', async () => {
     renderWithComments()
     await screen.findByText('Bill HB 1')
-    expect(reply('c-aaron').className).toContain('comment-reply')
-    const css = Array.from(document.querySelectorAll('style')).map(s => s.textContent).join('\n')
-    expect(css).toMatch(/\.comment-reply\s*{[^}]*opacity:\s*0?\.\d+/)
-    expect(css).toMatch(/\.comment-reply:focus[^{]*{[^}]*opacity:\s*1/)
-    expect(css).toMatch(/\[id\^="comment-"\]:hover \.comment-reply|\.comment-row:hover \.comment-reply/)
+    const add = within(commentEl('c-aaron')).getByRole('button', { name: 'Add reaction' })
+    expect(reply('c-aaron').parentElement).toBe(add.parentElement)
+    expect(add.nextElementSibling).toBe(reply('c-aaron'))
+  })
+
+  it('has a reply-arrow icon and the word Reply', async () => {
+    renderWithComments()
+    await screen.findByText('Bill HB 1')
+    const icon = reply('c-aaron').querySelector('.material-symbols-outlined')
+    expect(icon).not.toBeNull()
+    expect(icon!.textContent).toBe('reply')
+    expect(reply('c-aaron').textContent).toContain('Reply')
+  })
+
+  it('matches the add-reaction button pill styling', async () => {
+    renderWithComments()
+    await screen.findByText('Bill HB 1')
+    const add = within(commentEl('c-aaron')).getByRole('button', { name: 'Add reaction' })
+    const btn = reply('c-aaron')
+    for (const prop of ['borderRadius', 'border', 'padding', 'color', 'fontSize', 'cursor'] as const) {
+      expect(btn.style[prop], prop).toBe(add.style[prop])
+    }
+  })
+
+  it('is always visible like the reaction button, not faded until hover', async () => {
+    renderWithComments()
+    await screen.findByText('Bill HB 1')
+    expect(reply('c-aaron').className).not.toContain('comment-reply')
+    expect(reply('c-aaron').style.opacity).toBe('')
+  })
+
+  it('keeps an accessible name naming the author', async () => {
+    renderWithComments()
+    await screen.findByText('Bill HB 1')
+    expect(within(commentEl('c-aaron')).getByRole('button', { name: 'Reply to Aaron Greer' })).toBeInTheDocument()
   })
 })
