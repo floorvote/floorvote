@@ -4,8 +4,10 @@ import { closeHistory } from '@tiptap/pm/history'
 import { TextSelection } from '@tiptap/pm/state'
 import { billQuoteHeader, type BillQuote } from '../lib/billQuote'
 import { BillBadge } from './BillBadge'
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from './tiptap-ui-primitive/dropdown-menu'
-import { color, fontSize, radius } from '../styles/tokens'
+import * as Menu from '@radix-ui/react-dropdown-menu'
+import { KebabButton } from './ui/KebabButton'
+import { MENU_PANEL_STYLE, MENU_ITEM_STYLE } from './ui/menuStyles'
+import { color } from '../styles/tokens'
 
 /** The bill quote's words back as one plain paragraph, what `keepAsText` puts in its place. */
 const collapse = (s: string) => s.replace(/\s+/g, ' ').trim()
@@ -80,24 +82,16 @@ export function BillQuoteNodeView({ node, editor, getPos, extension }: NodeViewP
       </p>
       <p>{text}</p>
       <div style={{ position: 'absolute', top: 2, right: 4 }}>
-        <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
-          <DropdownMenuTrigger asChild>
-            <button
-              ref={trigger}
-              type="button"
-              className="bill-quote-options"
-              aria-label="Bill quote options"
-              style={{
-                border: 'none', background: 'transparent', cursor: 'pointer', lineHeight: 1,
-                padding: '2px 6px', borderRadius: radius.sm, color: color.textSecondary,
-                fontSize: fontSize.base, fontFamily: 'inherit',
-              }}
-            >
-              …
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
+        <Menu.Root modal={false} open={open} onOpenChange={setOpen}>
+          <Menu.Trigger asChild>
+            <KebabButton ref={trigger} className="bill-quote-options" aria-label="Bill quote options" />
+          </Menu.Trigger>
+          <Menu.Portal>
+          <Menu.Content
+            sideOffset={4}
             align="end"
+            data-app-menu=""
+            style={{ ...MENU_PANEL_STYLE, zIndex: 300 }}
             // Escape puts focus back on the button. A click away leaves it where the user clicked, and Keep as text
             // has put it in the editor.
             onInteractOutside={() => { outside.current = true }}
@@ -107,9 +101,15 @@ export function BillQuoteNodeView({ node, editor, getPos, extension }: NodeViewP
               outside.current = false
             }}
           >
-            <DropdownMenuItem onSelect={keepAsText}>Keep as text</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            <Menu.Item
+              onSelect={keepAsText}
+              style={{ ...MENU_ITEM_STYLE, outline: 'none' }}
+              onFocus={e => { e.currentTarget.style.background = color.surfaceSubtle }}
+              onBlur={e => { e.currentTarget.style.background = 'none' }}
+            >Keep as text</Menu.Item>
+          </Menu.Content>
+          </Menu.Portal>
+        </Menu.Root>
       </div>
     </NodeViewWrapper>
   )

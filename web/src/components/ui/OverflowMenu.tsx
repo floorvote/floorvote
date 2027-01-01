@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState } from 'react'
 import type { CSSProperties, RefObject } from 'react'
+import { KebabButton } from './KebabButton'
 import { PopPanel, type PopPanelHandle } from './PopPanel'
-import { color, radius, fontSize, fontWeight } from '../../styles/tokens'
+import { color, fontSize, fontWeight } from '../../styles/tokens'
 
 export interface OverflowMenuRow {
   key: string
@@ -64,28 +65,15 @@ export function OverflowMenu({ rows, triggerStyle }: OverflowMenuProps) {
 
   return (
     <>
-      <button
+      <KebabButton
         ref={triggerRef}
-        type="button"
         onClick={() => setOpen(o => !o)}
         aria-label="More actions"
         aria-haspopup="menu"
         aria-expanded={open}
         title="More actions"
-        style={{
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-          padding: '2px 4px',
-          color: color.textSecondary,
-          borderRadius: radius.sm,
-          display: 'flex',
-          alignItems: 'center',
-          ...triggerStyle,
-        }}
-      >
-        <span className="material-symbols-outlined" style={{ fontSize: fontSize.xxl }} aria-hidden="true">more_vert</span>
-      </button>
+        style={triggerStyle}
+      />
       {open && (
         <PopPanel
           ref={panelRef}

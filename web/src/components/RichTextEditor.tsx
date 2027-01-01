@@ -682,7 +682,7 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
           color: ${color.textSecondary};
         }
         /* No outline on a selected bill quote: right after it converts it is the selection, and it should look as posted.
-           Its one control, the "..." button, shows a focus ring when the keyboard reaches it. */
+           Its one control, the kebab button, shows a focus ring when the keyboard reaches it. */
         .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id] { position: relative; padding-right: 36px; }
         .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id].ProseMirror-selectednode { outline: none; }
         .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id] .bill-quote-options:hover { background: ${color.surfaceMuted}; }
