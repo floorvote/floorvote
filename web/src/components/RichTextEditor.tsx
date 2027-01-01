@@ -516,7 +516,7 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
         </Toolbar>
 
         <EditorContent editor={editor} role="presentation" />
-        <BillQuoteBar state={billQuotes.state} onConvert={billQuotes.convert} onDismiss={billQuotes.dismiss} />
+        <BillQuoteBar state={billQuotes.state} onConvert={billQuotes.convert} onConvertPage={billQuotes.convertPage} onDismiss={billQuotes.dismiss} />
         {attachmentsOn && <PendingAttachmentRows items={uploads.items} onRemove={removeRow} />}
         {/* Polite announcements for what the rows show: uploading, then done. Refusals announce themselves. */}
         {attachmentsOn && <div role="status" aria-live="polite" style={SR_ONLY}>{uploads.announcement}</div>}

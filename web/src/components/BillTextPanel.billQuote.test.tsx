@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { BillTextPanel, type HtmlPassageRequest } from './BillTextPanel'
 import { judgePaste } from '../lib/billQuoteMatch'
 
@@ -72,5 +72,16 @@ describe('BillTextPanel, handing loaded text to the composer', () => {
     const onTextLoaded = vi.fn()
     render(<BillTextPanel billId="hb204" texts={[TEXT]} externalOpen onTextLoaded={onTextLoaded} />)
     await waitFor(() => expect(onTextLoaded).toHaveBeenCalledWith('9001', HTML))
+  })
+})
+
+describe('BillTextPanel, the version shown (#1348)', () => {
+  it('tells the page which document it shows, at first and when another version is picked', async () => {
+    const PDF = { docId: '9101', type: 'Printed', date: '2026-01-03', mime: 'application/pdf', stateLink: null, altStateLink: null }
+    const onVersionShown = vi.fn()
+    render(<BillTextPanel billId="hb204" texts={[TEXT, PDF]} externalOpen onVersionShown={onVersionShown} />)
+    await waitFor(() => expect(onVersionShown).toHaveBeenLastCalledWith('9001'))
+    fireEvent.click(screen.getByRole('button', { name: /Printed/ }))
+    await waitFor(() => expect(onVersionShown).toHaveBeenLastCalledWith('9101'))
   })
 })

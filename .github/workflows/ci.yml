@@ -204,6 +204,8 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
+      # pdf.js loads only when a paste needs it (#1348): fail if it lands in the main bundle.
+      - run: node scripts/check-pdfjs-lazy.mjs
 
   check-web-tests:
     needs: changes

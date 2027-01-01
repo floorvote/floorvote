@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
 import { closeHistory } from '@tiptap/pm/history'
 import { TextSelection } from '@tiptap/pm/state'
-import { billQuoteHeader, type BillQuote } from '../lib/billQuote'
+import { billQuoteHeader } from '../lib/billQuote'
 import { BillBadge } from './BillBadge'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { KebabButton } from './ui/KebabButton'
@@ -26,8 +26,8 @@ export function BillQuoteNodeView({ node, editor, getPos, extension }: NodeViewP
   const selected = useRef(false)
   // Set when a click or focus outside closes the menu: focus stays where the user put it.
   const outside = useRef(false)
-  const { docId, start, end, bill, version, text, pasted, joinBefore } = node.attrs as BillQuote & { pasted: string; joinBefore: boolean }
-  const { chip, version: shownVersion } = billQuoteHeader({ bill, version }, (extension.options as { currentBill?: () => string | null }).currentBill?.() ?? null)
+  const { docId, start, end, page, bill, version, text, pasted, joinBefore } = node.attrs as { docId: string; start: number | null; end: number | null; page: number | null; bill: string; version: string; text: string; pasted: string; joinBefore: boolean }
+  const { chip, detail } = billQuoteHeader({ bill, version, page }, (extension.options as { currentBill?: () => string | null }).currentBill?.() ?? null)
 
   /**
    * The pasted words back where the quote is. Converting a paste made the paragraph it landed in the
@@ -70,15 +70,16 @@ export function BillQuoteNodeView({ node, editor, getPos, extension }: NodeViewP
       as="blockquote"
       contentEditable={false}
       data-doc-id={docId}
-      data-start={start}
-      data-end={end}
+      data-start={start ?? undefined}
+      data-end={end ?? undefined}
+      data-page={page ?? undefined}
       data-bill={bill}
       data-version={version || undefined}
     >
       <p>
         From the bill text
         {chip && <> of <span data-bill-chip={chip}><BillBadge billNumber={chip} mini /></span></>}
-        {shownVersion && ` (${shownVersion})`}
+        {detail && ` (${detail})`}
       </p>
       <p>{text}</p>
       <div style={{ position: 'absolute', top: 2, right: 4 }}>

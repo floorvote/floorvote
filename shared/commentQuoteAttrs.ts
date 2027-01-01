@@ -8,6 +8,9 @@
 //   `data-end` (the passage, as offsets into `billHtmlToText` of the document,
 //   which the passage hash `#text-{docId}:{start}-{end}` names), `data-bill`
 //   (the bill number), and `data-version` (the version's label).
+// - A PDF bill quote (#1348) has `data-page` (a positive integer, the page the
+//   hash `#text-{docId}:p{page}` opens) in place of `data-start` and `data-end`.
+//   It is one shape or the other: a quote with a page and offsets is neither.
 //
 // Every value is checked as a plain value, never as markup or a URL. An
 // attribute that fails is dropped, and a bill quote whose document, offsets, or
@@ -23,7 +26,10 @@ export const BILL_LABEL_VALUE = /^[A-Za-z0-9][A-Za-z0-9 ./-]{0,31}$/
 /** A version's label such as "Introduced" or "Amended (House)": letters, digits, spaces, and plain punctuation, never `<`, `>`, `"`, or `:`. */
 export const VERSION_LABEL_VALUE = /^[\p{L}\p{N}][\p{L}\p{N} .,()'/&-]{0,79}$/u
 
-export const BILL_QUOTE_ATTRS = ['data-doc-id', 'data-start', 'data-end', 'data-bill', 'data-version'] as const
+/** A page number: a positive integer with no leading zero, as a passage hash's `p{page}` is parsed. */
+export const PAGE_VALUE = /^[1-9][0-9]{0,5}$/
+
+export const BILL_QUOTE_ATTRS = ['data-doc-id', 'data-start', 'data-end', 'data-page', 'data-bill', 'data-version'] as const
 
 /** Every attribute a quote may carry. Both allow-lists include these. */
 export const QUOTE_ATTRS = ['data-comment-id', ...BILL_QUOTE_ATTRS] as const
@@ -42,14 +48,18 @@ export function rejectedQuoteAttrs(tag: string, get: (name: string) => string | 
 
   if (BILL_QUOTE_ATTRS.some(name => get(name) !== null)) {
     const docId = get('data-doc-id') ?? ''
-    const start = get('data-start') ?? ''
-    const end = get('data-end') ?? ''
+    const start = get('data-start')
+    const end = get('data-end')
+    const page = get('data-page')
     const bill = get('data-bill') ?? ''
-    const whole = DOC_ID_VALUE.test(docId) && OFFSET_VALUE.test(start) && OFFSET_VALUE.test(end)
-      && Number(start) < Number(end) && BILL_LABEL_VALUE.test(bill)
+    // An HTML passage has offsets and no page; a PDF page has a page and no offsets.
+    const where = page === null
+      ? start !== null && end !== null && OFFSET_VALUE.test(start) && OFFSET_VALUE.test(end) && Number(start) < Number(end)
+      : start === null && end === null && PAGE_VALUE.test(page)
+    const whole = DOC_ID_VALUE.test(docId) && where && BILL_LABEL_VALUE.test(bill)
     if (!whole) for (const name of BILL_QUOTE_ATTRS) rejected.add(name)
     const version = get('data-version')
     if (version !== null && !VERSION_LABEL_VALUE.test(version)) rejected.add('data-version')
   }
-  return rejected
+  return new Set([...rejected].filter(name => present.includes(name as (typeof QUOTE_ATTRS)[number])))
 }

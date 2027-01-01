@@ -8,7 +8,7 @@ import { TOOLTIP_STYLE, ROLE_CHIP, tooltipPositionBelow, displayName, sortRoles 
 import { color, fontSize, fontWeight, radius } from '../styles/tokens'
 import { MENTION_STYLE } from '../../../shared/mentionStyle'
 import { QUOTE_ATTRS } from '../../../shared/commentQuoteAttrs'
-import { billQuoteHashOf } from '../lib/billQuote'
+import { billQuoteHashOf, readBillQuote } from '../lib/billQuote'
 import { renderBillQuoteHeaders, BILL_CHIP_ATTR } from '../lib/billQuoteHeaders'
 import { BillBadge } from './BillBadge'
 
@@ -216,7 +216,10 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
     const selected = window.getSelection()
     if (selected && !selected.isCollapsed && quote.contains(selected.anchorNode)) return false
     e.preventDefault()
-    navigate({ pathname: window.location.pathname, search: window.location.search, hash })
+    // A PDF can't highlight its passage (#1348), so the panel shows the quoted text above the page it opens at:
+    // handed over with the navigation, since the hash names only the page.
+    const read = quote.hasAttribute('data-page') ? readBillQuote(quote) : null
+    navigate({ pathname: window.location.pathname, search: window.location.search, hash }, read ? { state: { billQuote: { text: read.text } } } : undefined)
     return true
   }
 

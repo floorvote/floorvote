@@ -36,8 +36,9 @@ export const BillQuoteNode = Node.create({
     const attr = (read: (el: HTMLElement) => unknown, fallback: unknown) => ({ default: fallback, rendered: false, parseHTML: read })
     return {
       docId: attr(el => el.getAttribute('data-doc-id'), null),
-      start: attr(el => Number(el.getAttribute('data-start')), null),
-      end: attr(el => Number(el.getAttribute('data-end')), null),
+      start: attr(el => (el.hasAttribute('data-start') ? Number(el.getAttribute('data-start')) : null), null),
+      end: attr(el => (el.hasAttribute('data-end') ? Number(el.getAttribute('data-end')) : null), null),
+      page: attr(el => (el.hasAttribute('data-page') ? Number(el.getAttribute('data-page')) : null), null),
       bill: attr(el => el.getAttribute('data-bill') ?? '', ''),
       version: attr(el => el.getAttribute('data-version') ?? '', ''),
       text: attr(el => readBillQuote(el)?.text ?? '', ''),
@@ -54,20 +55,17 @@ export const BillQuoteNode = Node.create({
 
   // The quote counts as text, so a comment that is only a bill quote can be posted.
   renderText({ node }) {
-    const { bill, version, text } = node.attrs as BillQuote
-    return `${billQuoteLabel({ bill, version })}\n${text}`
+    const { bill, version, text, page } = node.attrs as BillQuote
+    return `${billQuoteLabel({ bill, version, page })}\n${text}`
   },
 
   renderHTML({ node }) {
-    const { docId, start, end, bill, version, text } = node.attrs as BillQuote
-    const attrs: Record<string, string> = {
-      'data-doc-id': docId,
-      'data-start': String(start),
-      'data-end': String(end),
-      'data-bill': bill,
-    }
+    const { docId, start, end, page, bill, version, text } = node.attrs as BillQuote
+    // A PDF's quote has a page and no offsets (#1348).
+    const where: Record<string, string> = page ? { 'data-page': String(page) } : { 'data-start': String(start), 'data-end': String(end) }
+    const attrs: Record<string, string> = { 'data-doc-id': docId, ...where, 'data-bill': bill }
     if (version) attrs['data-version'] = version
-    return ['blockquote', attrs, ['p', {}, billQuoteLabel({ bill, version })], ['p', {}, text]]
+    return ['blockquote', attrs, ['p', {}, billQuoteLabel({ bill, version, page })], ['p', {}, text]]
   },
 })
 

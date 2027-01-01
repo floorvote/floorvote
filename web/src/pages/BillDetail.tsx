@@ -53,7 +53,8 @@ import { HoverTooltip } from '../components/HoverTooltip'
 import { SubjectsTrigger, SubjectsPanel } from '../components/SubjectsDisclosure'
 import { ChangeHistoryTooltip, type ChangeRecord } from '../components/ChangeHistoryTooltip'
 import { RichTextEditor, type RichTextEditorHandle } from '../components/RichTextEditor'
-import type { BillQuoteSource } from '../lib/billQuoteMatch'
+import { readablePdfDocIds, type BillQuoteSource } from '../lib/billQuoteMatch'
+import { quotedTextOf } from '../lib/billQuote'
 import { normalizeVersionNote } from '../lib/billText'
 import { replyQuoteFor } from '../lib/replyQuote'
 import { CommentAttachments } from '../components/CommentAttachments'
@@ -1054,7 +1055,8 @@ export function BillDetail() {
           setPassage({ ...base, matched: '', quoteAt: target.range, fromOffsets: true })
         } else if (target?.page && isPdf) {
           setRequestBillId(bill.id)
-          setPassage({ ...base, quote: '', page: target.page })
+          // A PDF bill quote hands over its text with the click (#1348), to show above the page.
+          setPassage({ ...base, quote: quotedTextOf(location.state), page: target.page })
         } else if (found.via === 'analysis') {
           setRequestBillId(bill.id)
           setDocRequest(base)
@@ -1098,7 +1100,7 @@ export function BillDetail() {
       }, 1500)
     }, 0)
     return () => clearTimeout(timerId)
-  }, [location.hash, location.key, bill, hasPanelExtras])
+  }, [location.hash, location.key, location.state, bill, hasPanelExtras])
 
   // Value-stable key: refresh() hands back a new array every time (a fresh parse
   // of the response, NotificationsContext.tsx), so depending on `notifications` itself
@@ -1342,15 +1344,22 @@ export function BillDetail() {
   const loadedTextsRef = useRef(new Map<string, string>())
   const billQuoteBillRef = useRef(bill)
   billQuoteBillRef.current = bill
+  // The panel reports the document it shows, and null when it unmounts, so this needs no reset of its own per bill.
+  const shownDocIdRef = useRef<string | null>(null)
   useEffect(() => { loadedTextsRef.current = new Map() }, [bill?.id])
+  const handleVersionShown = useCallback((docId: string | null) => { shownDocIdRef.current = docId }, [])
   const handleTextLoaded = useCallback((docId: string, html: string) => { loadedTextsRef.current.set(docId, html) }, [])
   const billQuoteSource = useCallback((): BillQuoteSource | null => {
     const b = billQuoteBillRef.current
     if (!b) return null
+    // Only the PDF being looked at, and the newest version, are read: not every PDF on a paste of one's own words.
+    const readable = readablePdfDocIds((b.texts ?? []).map(t => ({ docId: t.docId, pdf: t.mime === 'application/pdf' })), shownDocIdRef.current)
     return {
       billNumber: b.billNumber,
-      versions: (b.texts ?? []).filter(t => t.mime !== 'application/pdf')
-        .map(t => ({ docId: t.docId, label: normalizeVersionNote(t.type), html: loadedTextsRef.current.get(t.docId) ?? null })),
+      // A PDF's text is read by pdf.js only when a paste needs it (#1348), from the URL the bill text panel shows it by.
+      versions: (b.texts ?? []).map(t => t.mime === 'application/pdf' && readable.has(t.docId)
+        ? { docId: t.docId, label: normalizeVersionNote(t.type), html: null, pdf: { url: `/api/bills/${b.id}/text/${t.docId}` } }
+        : { docId: t.docId, label: normalizeVersionNote(t.type), html: loadedTextsRef.current.get(t.docId) ?? null }),
     }
   }, [])
   // When each comment was posted, for a reply quote's header in the composer: "@Name said on Dec 30:".
@@ -3135,7 +3144,7 @@ export function BillDetail() {
             open={showBillText}
             onToggle={() => setShowBillText(v => !v)}
           >
-            <BillTextPanel key={bill.id} billId={bill.id} texts={bill.texts ?? []} groupTexts={bill.groupTexts} groupBadges={(bill.groupBills ?? []).length > 1} externalOpen={showBillText} requestedDocId={requestedDocId} requestedDocument={shownDocRequest} passage={shownPassage} onTextLoaded={handleTextLoaded} />
+            <BillTextPanel key={bill.id} billId={bill.id} texts={bill.texts ?? []} groupTexts={bill.groupTexts} groupBadges={(bill.groupBills ?? []).length > 1} externalOpen={showBillText} requestedDocId={requestedDocId} requestedDocument={shownDocRequest} passage={shownPassage} onTextLoaded={handleTextLoaded} onVersionShown={handleVersionShown} />
           </CollapsibleSection>
         )}
 

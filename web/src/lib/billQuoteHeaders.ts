@@ -21,7 +21,7 @@ export function renderBillQuoteHeaders(html: string, currentBill: string | null 
     const quote = readBillQuote(q)
     const label = q.querySelector(':scope > p')
     if (!quote || !label) return
-    const { chip, version } = billQuoteHeader(quote, currentBill)
+    const { chip, detail } = billQuoteHeader(quote, currentBill)
     label.textContent = 'From the bill text'
     if (chip) {
       label.append(' of ')
@@ -29,7 +29,7 @@ export function renderBillQuoteHeaders(html: string, currentBill: string | null 
       span.setAttribute(BILL_CHIP_ATTR, chip)
       label.append(span)
     }
-    if (version) label.append(` (${version})`)
+    if (detail) label.append(` (${detail})`)
     changed = true
   })
   return changed ? doc.body.innerHTML : html

@@ -17,7 +17,7 @@ const REPLY = `<blockquote data-comment-id="${REPLY_ID}"><p>${pill}</p>${BILL_QU
 
 function Where() {
   const loc = useLocation()
-  return <output data-testid="where">{`${loc.pathname}${loc.hash}`}</output>
+  return <><output data-testid="where">{`${loc.pathname}${loc.hash}`}</output><output data-testid="state">{JSON.stringify(loc.state)}</output></>
 }
 
 function renderComment(content: string, currentBill?: string) {
@@ -75,6 +75,27 @@ describe('CommentContent allow-list, bill quotes', () => {
   })
 })
 
+describe('CommentContent allow-list, PDF bill quotes (#1348)', () => {
+  const PDF_QUOTE = '<blockquote data-doc-id="9002" data-page="3" data-bill="HB 204" data-version="Introduced"><p>HB 204, Introduced, p. 3</p><p>Each county shall have a drop box.</p></blockquote>'
+
+  it('keeps data-page', () => {
+    const quote = new DOMParser().parseFromString(sanitize(PDF_QUOTE), 'text/html').querySelector('blockquote')!
+    expect(quote.getAttributeNames()).toEqual(['data-doc-id', 'data-page', 'data-bill', 'data-version'])
+  })
+
+  it('drops a non-integer or non-positive page, a markup or javascript: payload, or a page with offsets', () => {
+    for (const page of ['0', '-1', '2.5', 'abc', 'javascript:alert(1)', '<img src=x onerror=alert(1)>', '3"><script>alert(1)</script>']) {
+      const out = sanitize(`<blockquote data-doc-id="9002" data-page='${page.replace(/'/g, '')}' data-bill="HB 204"><p>q</p></blockquote>`)
+      expect(out, page).toBe('<blockquote><p>q</p></blockquote>')
+    }
+    expect(sanitize('<blockquote data-doc-id="9002" data-page="3" data-start="1" data-end="9" data-bill="HB 204"><p>q</p></blockquote>')).toBe('<blockquote><p>q</p></blockquote>')
+  })
+
+  it('drops data-page on any tag but a blockquote', () => {
+    expect(sanitize('<p data-page="3">x</p>')).toBe('<p>x</p>')
+  })
+})
+
 describe('CommentContent, a posted bill quote', () => {
   it('wears the Honey citation styling, from tokens', () => {
     const { container } = renderComment(COMMENT)
@@ -112,6 +133,61 @@ describe('CommentContent, a posted bill quote', () => {
     fireEvent.click(screen.getByText('q'))
     expect(where()).toBe('/XX/2027-regular-session/HB204')
     expect(container.querySelector('blockquote')!.hasAttribute('tabindex')).toBe(false)
+  })
+})
+
+describe('CommentContent, a posted PDF bill quote (#1348)', () => {
+  const PDF_QUOTE = '<blockquote data-doc-id="9002" data-page="3" data-bill="HB 204" data-version="Introduced"><p>HB 204, Introduced, p. 3</p><p>Each county shall have a drop box.</p></blockquote>'
+  const state = () => JSON.parse(screen.getByTestId('state').textContent || 'null')
+
+  it('opens the PDF at its page on a plain click, handing the page its quoted text to show above it', () => {
+    renderComment(`${PDF_QUOTE}<p>Worrying.</p>`)
+    fireEvent.click(screen.getByText('Each county shall have a drop box.'))
+    expect(where()).toBe('/XX/2027-regular-session/HB204#text-9002:p3')
+    expect(state()).toEqual({ billQuote: { text: 'Each county shall have a drop box.' } })
+  })
+
+  it('opens on Enter, from the keyboard, and is a link', () => {
+    const { container } = renderComment(PDF_QUOTE)
+    const quote = container.querySelector('blockquote')!
+    expect(quote.getAttribute('role')).toBe('link')
+    fireEvent.keyDown(quote, { key: 'Enter' })
+    expect(where()).toBe('/XX/2027-regular-session/HB204#text-9002:p3')
+  })
+
+  it('wears the same Honey styling as an HTML bill quote, and its header names the version and the page', () => {
+    const { container } = renderComment(PDF_QUOTE, 'HB 204')
+    expect(header(container).textContent).toBe('From the bill text (Introduced, p. 3)')
+    expect(container.querySelector('[data-bill-chip]')).toBeNull()
+  })
+
+  it('shows a PDF quote from another bill with its chip, the version, and the page', () => {
+    const { container } = renderComment(PDF_QUOTE, 'SB 88')
+    expect(header(container).textContent).toBe('From the bill text of HB 204 (Introduced, p. 3)')
+    expect(container.querySelector('[data-bill-chip]')!.textContent).toBe('HB 204')
+  })
+
+  it('shows only the page when a PDF quote was stored with no version', () => {
+    const { container } = renderComment('<blockquote data-doc-id="9002" data-page="3" data-bill="HB 204"><p>HB 204, p. 3</p><p>q</p></blockquote>', 'HB 204')
+    expect(header(container).textContent).toBe('From the bill text (p. 3)')
+  })
+
+  it('hands an HTML quote\'s click no text: the panel highlights it itself', () => {
+    renderComment(COMMENT)
+    fireEvent.click(screen.getByText('Each county shall have at least one drop box for ballots.'))
+    expect(state()).toBeNull()
+  })
+
+  it('opens nothing for a PDF quote whose page was dropped by the sanitizer', () => {
+    renderComment('<blockquote data-doc-id="9002" data-page="0" data-bill="HB 204"><p>q</p></blockquote>')
+    fireEvent.click(screen.getByText('q'))
+    expect(where()).toBe('/XX/2027-regular-session/HB204')
+  })
+
+  it('shows a PDF quote inside a reply quote as a chip that opens its page', () => {
+    renderComment(`<blockquote data-comment-id="${REPLY_ID}"><p>${pill}</p>${PDF_QUOTE}<p>Agreed.</p></blockquote>`)
+    fireEvent.click(screen.getByText('HB 204, Introduced, p. 3'))
+    expect(where()).toBe('/XX/2027-regular-session/HB204#text-9002:p3')
   })
 })
 
