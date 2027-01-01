@@ -411,7 +411,7 @@ describe('a converted bill quote in the composer', () => {
     expect(editor.getHTML()).toBe('<p>Before</p><p>Quoted words.</p><p>After</p>')
   })
 
-  it('returns focus to the "..." button when the menu is closed with Escape', async () => {
+  it('returns focus to the options button when the menu is closed with Escape', async () => {
     const user = userEvent.setup()
     const { pm } = await mount()
     await pasteShown(pm, EXACT)
@@ -524,7 +524,7 @@ describe('a converted bill quote in the composer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Post' }))
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
     const html = onSubmit.mock.calls[0][0] as string
-    expect(html).not.toMatch(/button|Bill quote options|…/)
+    expect(html).not.toMatch(/button|Bill quote options|…|more_vert|data-kebab-button|bill-quote-options|material-symbols|Keep as text|menu/i)
     expect(body(html).querySelectorAll('blockquote p')[1].textContent).toBe(EXACT)
   })
 })
