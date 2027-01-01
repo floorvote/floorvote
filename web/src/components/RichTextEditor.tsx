@@ -666,23 +666,6 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
           padding-left: 12px;
           color: ${color.textSecondary};
         }
-        /* A reply quote's header (#1345) reads "@Name said:", as posted comments show it (CommentContent.tsx), with no date.
-           Drawn beside the pill, outside its fill, and never part of the stored HTML. The paragraph's own ::after would
-           land after ProseMirror's trailing break, on the next line. */
-        .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-comment-id] > p:first-child > .mention:first-child {
-          position: relative;
-        }
-        .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-comment-id] > p:first-child > .mention:first-child::after {
-          content: ' said:';
-          position: absolute;
-          left: 100%;
-          top: 0;
-          padding-left: 0.3em;
-          white-space: pre;
-          font-weight: ${fontWeight.normal};
-          color: ${color.textSecondary};
-          pointer-events: none;
-        }
         /* A bill quote (#1347) in the Honey citation styling, as posted comments show it (CommentContent.tsx). */
         .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id] {
           border-left: 3px solid ${color.claimUnderline};

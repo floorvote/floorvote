@@ -8,7 +8,7 @@ import { TOOLTIP_STYLE, ROLE_CHIP, tooltipPositionBelow, displayName, sortRoles 
 import { color, fontSize, fontWeight, radius } from '../styles/tokens'
 import { MENTION_STYLE } from '../../../shared/mentionStyle'
 import { MOVING_ATTR, REPLY_QUOTE, canHover, holdReplyQuote, isCollapsible, isDeleted, isOpen, measureReplyQuote, prepareReplyQuote } from '../lib/replyQuoteCollapse'
-import { FOLD_FADE_MASK } from './Fold'
+import { FOLD_FADE_HEIGHT } from './Fold'
 import { QUOTE_ATTRS } from '../../../shared/commentQuoteAttrs'
 import { billQuoteHashOf, readBillQuote } from '../lib/billQuote'
 
@@ -319,7 +319,7 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
           color: ${color.textMuted};
         }
         /* A reply quote (#1345): a gray preview box, one header line ("@Name said on Dec 30:") and three lines
-           of text, faded where it is cut off as a bill summary's preview is; it opens to its full text.
+           of text, the text faded where it is cut off as a bill summary's preview is; it opens to its full text.
            Border-box, so the max-height counts the padding once and matches the scrollHeight it opens to.
            Honey stays with citations and bill quotes. */
         .comment-html .reply-quote {
@@ -333,9 +333,17 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
         }
         .reply-quote[data-expanded="false"] { max-height: calc(4.5em + 12px); }
         .reply-quote[data-has-header][data-expanded="false"] { max-height: calc(1.5em + 4px + 4.5em + 12px); }
-        .reply-quote[data-overflow="true"][data-expanded="false"] {
-          -webkit-mask-image: ${FOLD_FADE_MASK};
-          mask-image: ${FOLD_FADE_MASK};
+        /* The fade covers only the last lines of text: an overlay in the box's own color over the bottom padding and
+           the bill summary's fade height, so the box's edge, background, and border stay crisp. */
+        .reply-quote[data-overflow="true"][data-expanded="false"]::after {
+          content: '';
+          position: absolute;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          height: calc(${FOLD_FADE_HEIGHT} + 6px);
+          background: linear-gradient(to bottom, transparent, ${color.surfaceMuted});
+          pointer-events: none;
         }
         /* While a quote opens or closes, no scroll anchoring on its scroll container: it grows downward. */
         [${MOVING_ATTR}] { overflow-anchor: none; }

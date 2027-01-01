@@ -183,8 +183,9 @@ export type FoldCollapse =
   | { lines: number }
   | { maxHeight: number | string; fade?: boolean }
 
-/** The fade at the bottom of folded content (a bill summary's preview). Reply quotes (#1345) use it too. */
-export const FOLD_FADE_MASK = 'linear-gradient(to bottom, black calc(100% - 1.4em), transparent)'
+/** How tall the fade at the bottom of folded content (a bill summary's preview) is. Reply quotes (#1345) fade over the same height. */
+export const FOLD_FADE_HEIGHT = '1.4em'
+const FADE_MASK = `linear-gradient(to bottom, black calc(100% - ${FOLD_FADE_HEIGHT}), transparent)`
 
 /**
  * Content that folds to a few lines or a fixed height and opens in place. The toggle shows
@@ -231,7 +232,7 @@ export function Fold({ collapsed, as: Tag = 'div', style, className, wrapperStyl
     ? { display: '-webkit-box', WebkitLineClamp: collapsed.lines, WebkitBoxOrient: 'vertical', overflow: 'hidden' } as CSSProperties
     : {
       maxHeight: collapsed.maxHeight, overflow: 'hidden',
-      ...(fading ? { WebkitMaskImage: FOLD_FADE_MASK, maskImage: FOLD_FADE_MASK } : {}),
+      ...(fading ? { WebkitMaskImage: FADE_MASK, maskImage: FADE_MASK } : {}),
     }
   const showToggle = fold.open || overflows
 

@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { CommentContent } from './CommentContent'
 import { color } from '../styles/tokens'
-import { FOLD_FADE_MASK } from './Fold'
+import { FOLD_FADE_HEIGHT } from './Fold'
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -87,10 +87,16 @@ describe('collapsed by default', () => {
   it('styles the fade and the collapsed height in CSS keyed on those attributes', () => {
     const { container } = renderComment(LONG)
     const css = container.querySelector('style')!.textContent!
-    // The bill summary's fade (Fold's mask): the text fades out at the bottom, not a short gradient at the right.
-    expect(css).toMatch(new RegExp(`\\.reply-quote\\[data-overflow="true"\\]\\[data-expanded="false"\\]\\s*{[^}]*mask-image:\\s*${escapeRe(FOLD_FADE_MASK)}`))
-    expect(css).toMatch(new RegExp(`-webkit-mask-image:\\s*${escapeRe(FOLD_FADE_MASK)}`))
-    expect(css).not.toMatch(/\.reply-quote[^{]*::after/)
+    // The bill summary's fade, over the last lines of text only: an overlay in the box's own color, as tall as
+    // Fold's fade plus the bottom padding, so the box's edge, background, and border stay crisp.
+    const overlay = css.match(/\.reply-quote\[data-overflow="true"\]\[data-expanded="false"\]::after\s*{([^}]*)}/)
+    expect(overlay).not.toBeNull()
+    expect(overlay![1]).toMatch(new RegExp(`background:\\s*linear-gradient\\(to bottom, transparent, ${escapeRe(color.surfaceMuted)}\\)`))
+    expect(overlay![1]).toMatch(new RegExp(`height:\\s*calc\\(${escapeRe(FOLD_FADE_HEIGHT)} \\+ 6px\\)`))
+    expect(overlay![1]).toMatch(/left:\s*0;[\s\S]*right:\s*0;[\s\S]*bottom:\s*0;/)
+    expect(overlay![1]).toMatch(/pointer-events:\s*none/)
+    // Nothing masks or fades the quote box itself.
+    expect(css).not.toMatch(/mask-image/)
     expect(css).toMatch(/\.reply-quote\[data-expanded="false"\]\s*{[^}]*max-height/)
   })
 })
