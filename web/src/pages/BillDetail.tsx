@@ -1334,6 +1334,8 @@ export function BillDetail() {
 
   // Reply (#1344): quote the comment, or the part of it selected, in the composer.
   const composerRef = useRef<RichTextEditorHandle>(null)
+  // When each comment was posted, for a reply quote's header in the composer: "@Name said on Dec 30:".
+  const quoteDates = useMemo(() => new Map(comments.map(c => [c.id, c.createdAt])), [comments])
   function handleReply(c: { id: string; userId: string; userName: string; content: string }) {
     const body = document.getElementById(`comment-${c.id}`)?.querySelector('[data-comment-body]') ?? null
     composerRef.current?.insertQuote(replyQuoteFor({ comment: c, body, selection: window.getSelection() }))
@@ -3503,6 +3505,7 @@ export function BillDetail() {
                           submitLabel="Save"
                           allowEmpty={(comment.attachments?.length ?? 0) > 0}
                           placeholder="Edit comment…"
+                          quoteDates={quoteDates}
                           // eslint-disable-next-line jsx-a11y/no-autofocus -- pre-existing: focus follows the user's own click/Enter into edit mode, out of scope for this task's focus-management redesign
                           autoFocus
                         />
@@ -3610,6 +3613,7 @@ export function BillDetail() {
                 // remounts it once /config says they are on. Never on a demo, whatever /config says.
                 key={`${bill.id}:${commentAttachments ? 'files' : 'text'}`}
                 ref={composerRef}
+                quoteDates={quoteDates}
                 attachments={commentAttachments}
                 onSubmit={handlePostComment}
                 placeholder="Add a comment…"

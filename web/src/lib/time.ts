@@ -51,7 +51,12 @@ export function relativeTime(iso: string): string {
   const days = Math.floor(hours / 24)
   if (days === 1) return 'Yesterday'
   if (days < PLAIN_DATE_FROM_DAYS) return `${days}d ago`
-  const sameYear = new Date(epoch).getFullYear() === new Date(now).getFullYear()
+  return plainDate(iso)
+}
+
+/** relativeTime's date form: "Oct 14", with the year when it is not the current one. A reply quote's "said on" (#1345) uses it. */
+export function plainDate(iso: string): string {
+  const sameYear = new Date(dbTsToEpoch(iso)).getFullYear() === new Date(displayNow()).getFullYear()
   return sameYear ? formatShortMonthDay(iso) : formatShortMonthDayYear(iso)
 }
 

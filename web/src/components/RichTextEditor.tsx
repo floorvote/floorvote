@@ -3,7 +3,9 @@ import { createPortal } from 'react-dom'
 import { EditorContent, EditorContext, ReactRenderer, useEditor } from '@tiptap/react'
 import { color, radius, fontSize, fontWeight } from '../styles/tokens'
 import { StarterKit } from '@tiptap/starter-kit'
-import { ReplyBlockquote, replyQuoteContent } from '../lib/replyBlockquote'
+import { ReplyBlockquote, dropEmptyReplyQuotes, replyQuoteContent } from '../lib/replyBlockquote'
+import { REPLY_QUOTE_ALLOW, ReplyQuoteLock, quoteDatesOf, setQuoteDates } from '../lib/replyQuoteLock'
+import { closeHistory } from '@tiptap/pm/history'
 import { Extension } from '@tiptap/core'
 import { Placeholder } from '@tiptap/extension-placeholder'
 import { Mention } from '@tiptap/extension-mention'
@@ -108,6 +110,8 @@ interface RichTextEditorProps {
   allowEmpty?: boolean
   disabled?: boolean
   ref?: React.Ref<RichTextEditorHandle>
+  /** When each comment a reply quote may quote was posted, by comment id: the quote's header reads "said on <date>:" (#1344). */
+  quoteDates?: ReadonlyMap<string, string>
 }
 
 interface MentionTooltipData {
@@ -123,7 +127,7 @@ export interface RichTextEditorHandle {
   insertQuote(quote: ReplyQuote): void
 }
 
-export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a comment…', initialContent, submitLabel = 'Post', onCancel, autoFocus, enableMentions = true, allowEmpty = false, disabled = false, attachments, ref }: RichTextEditorProps) {
+export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a comment…', initialContent, submitLabel = 'Post', onCancel, autoFocus, enableMentions = true, allowEmpty = false, disabled = false, attachments, ref, quoteDates }: RichTextEditorProps) {
   const [hasContent, setHasContent] = useState(false)
   const uploads = useAttachmentUploads(attachments)
   const uploadsRef = useRef(uploads)
@@ -171,6 +175,8 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
       }),
       // Blockquote that also records the comment a reply quote came from (#1344).
       ReplyBlockquote,
+      // A reply quote's header line and dates, and quoted text that can be trimmed but not added to.
+      ReplyQuoteLock,
       Placeholder.configure({ placeholder }),
       TabHandler,
       ...(attachmentsOn ? [FileHandler.configure({
@@ -279,10 +285,23 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
       const from = last && last.type.name === 'paragraph' && last.content.size === 0 ? doc.content.size - last.nodeSize : doc.content.size
       // No tiptap/ProseMirror cursor scroll (it measures the cursor's layout, which a test DOM lacks and which can throw
       // after the frame that finishes focus()): scroll the composer itself into view.
-      editor.chain().insertContentAt({ from, to: doc.content.size }, replyQuoteContent(quote, enableMentions)).focus('end', { scrollIntoView: false }).run()
+      // The quote lock lets only this insert add to a quote. The insert is its own undo step, apart from typing before or after it.
+      editor.chain()
+        .command(({ tr }) => { closeHistory(tr.setMeta(REPLY_QUOTE_ALLOW, true)); return true })
+        .insertContentAt({ from, to: doc.content.size }, replyQuoteContent(quote, enableMentions))
+        .focus('end', { scrollIntoView: false })
+        .run()
+      editor.view.dispatch(closeHistory(editor.state.tr))
       editor.view.dom.scrollIntoView?.({ block: 'nearest' })
     },
   }), [editor, enableMentions])
+
+  // The dates a reply quote's header shows come from the page, not the stored HTML.
+  // No transaction when there are none to give, so loading content alone changes nothing.
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || (!quoteDates?.size && !quoteDatesOf(editor.state).size)) return
+    editor.view.dispatch(setQuoteDates(editor.state.tr, quoteDates ?? new Map()))
+  }, [editor, quoteDates])
 
   // Capture the dirty baseline from the editor once it exists, using the same
   // getText() the dirty check uses (block-joined with "\n\n"), so multi-paragraph
@@ -311,11 +330,12 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
 
   const handleSubmit = useCallback(async () => {
     if (!editor || !onSubmit || disabled || posting) return
-    const text = editor.getText().trim()
+    // A reply quote with no text left doesn't post (#1344).
+    const html = trimEdgeParagraphs(dropEmptyReplyQuotes(editor.getHTML()))
+    const text = (new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '').trim()
     if (!text && !allowEmpty && !uploadsRef.current.ids().length) return
     // The comment can't post while a file is still going up: it would post without it.
     if (uploadsRef.current.uploading) return
-    const html = trimEdgeParagraphs(editor.getHTML())
     setPosting(true)
     uploadsRef.current.setPosting(true)
     setPostError(false)
@@ -647,6 +667,13 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
           margin: 4px 0;
           padding-left: 12px;
           color: ${color.textSecondary};
+        }
+        /* A reply quote's header line (#1344): the author's pill, then " said on Dec 30:", read-only. */
+        .comment-editor-wrapper .tiptap.ProseMirror .reply-quote-header {
+          cursor: default;
+        }
+        .comment-editor-wrapper .tiptap.ProseMirror .reply-quote-said {
+          color: ${color.textMuted};
         }
         .comment-editor-wrapper .tiptap.ProseMirror p.is-editor-empty:first-child::before {
           content: attr(data-placeholder);

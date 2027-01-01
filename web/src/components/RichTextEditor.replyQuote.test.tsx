@@ -120,18 +120,20 @@ describe('RichTextEditor insertQuote', () => {
     expect(editor.getText()).not.toContain('thirty days')
   })
 
-  it('removes the notification when the mention pill is deleted from the quote', async () => {
+  // The pill can't be deleted alone (the header line is read-only): deleting the whole quote is how a writer
+  // decides not to notify its author.
+  it('removes the notification when the whole quote is deleted', async () => {
     const { editor, quoteIn } = await mount()
     await quoteIn(aaron)
     let range: { from: number; to: number } | null = null
     editor.state.doc.descendants((node, pos) => {
-      if (node.type.name === 'mention') range = { from: pos, to: pos + node.nodeSize }
+      if (node.type.name === 'blockquote') range = { from: pos, to: pos + node.nodeSize }
     })
     expect(range).not.toBeNull()
     await act(async () => { editor.commands.deleteRange(range!) })
     const html = editor.getHTML()
     expect(html).not.toContain('data-type="mention"')
-    expect(html).toContain('data-comment-id="c-aaron"')
+    expect(html).not.toContain('data-comment-id')
   })
 
   it('adds a quote without a pill when mentions are off', async () => {
@@ -182,6 +184,7 @@ describe('RichTextEditor blockquote node', () => {
 
   it('drops any other attribute on a blockquote it loads', async () => {
     const { editor } = await mount({ initialContent: '<blockquote data-comment-id="c1" onclick="alert(1)" data-foo="x"><p>q</p></blockquote>' })
-    expect(editor.getHTML()).toBe('<blockquote data-comment-id="c1"><p>q</p></blockquote>')
+    // A reply quote always has a paragraph after it to write in; posting trims it off.
+    expect(editor.getHTML()).toBe('<blockquote data-comment-id="c1"><p>q</p></blockquote><p></p>')
   })
 })
