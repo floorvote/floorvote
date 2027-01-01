@@ -3,7 +3,7 @@ import { env, SELF } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { clearDb, seedUser, seedSession, seedBill, seedCalendarEvent } from '../helpers'
 import { getDb } from '../../src/db/client'
-import { associationConfig, bills, calendarEvents, calendarEventBills } from '../../src/db/schema'
+import { associationConfig, bills, bodyEventChanges, calendarEvents, calendarEventBills } from '../../src/db/schema'
 import { syncBodyEvents, type CentralBodyEvent } from '../../src/lib/bodyEvents'
 import { hearingUid } from '../../src/lib/hearingUid'
 import { app } from '../../src/index'
@@ -492,5 +492,33 @@ describe('body events for a bill already stored under the neutral handle', () =>
     const db = getDb(env.DB)
     const ev = await db.select().from(calendarEvents).where(eq(calendarEvents.uid, 'council-2405@lims.dccouncil.gov')).get()
     expect((await db.select().from(calendarEventBills).where(eq(calendarEventBills.eventId, ev!.id)).all()).map(l => l.billId)).toEqual([billId])
+  })
+})
+
+// The sync prunes change rows after 30 days against the job's own clock (JS), not SQLite's, so a
+// fake clock in the past governs it and the rows the sync stamps itself are never pruned by it.
+describe('pruning body event change rows', () => {
+  const change = (id: string, createdAt: string) =>
+    ({ id, eventUid: `${id}@prune.test`, type: 'added' as const, date: '2026-12-02', time: '09:00:00', createdAt })
+  const ids = async () => (await getDb(env.DB).select().from(bodyEventChanges).all()).map(c => c.id).sort()
+  const syncAt = async (at: string) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(at))
+    try { return await sync() } finally { vi.useRealTimers() }
+  }
+
+  it('prunes rows older than 30 days by the job clock and keeps newer ones, however far the real date has moved on', async () => {
+    await getDb(env.DB).insert(bodyEventChanges).values([
+      change('old', '2026-10-30 12:00:00'), change('edge-old', '2026-10-31 11:59:59'),
+      change('edge-new', '2026-11-01 12:00:01'), change('recent', '2026-11-30 12:00:00'),
+    ])
+    await syncAt('2026-12-01T12:00:00Z')
+    expect(await ids()).toEqual(['edge-new', 'recent'])
+  })
+
+  it('keeps a row the same sync stamped under a clock in the past', async () => {
+    await getDb(env.DB).insert(bodyEventChanges).values(change('written-then', '2020-01-01 09:00:00'))
+    await syncAt('2020-01-01T09:30:00Z')
+    expect(await ids()).toEqual(['written-then'])
   })
 })
