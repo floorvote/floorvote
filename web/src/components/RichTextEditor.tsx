@@ -661,7 +661,7 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
           padding-left: 20px;
         }
         .comment-editor-wrapper .tiptap.ProseMirror blockquote {
-          border-left: 3px solid ${color.borderDefault};
+          border-left: 3px solid ${color.borderStrong};
           margin: 4px 0;
           padding-left: 12px;
           color: ${color.textSecondary};
@@ -681,6 +681,12 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
         }
         .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id].ProseMirror-selectednode {
           outline: 2px solid ${color.focusRing};
+        }
+        /* The editor template draws its own bar with blockquote::before (and an
+           .is-empty variant); the border-left above is the only bar here. */
+        .comment-editor-wrapper .tiptap.ProseMirror blockquote::before,
+        .comment-editor-wrapper .tiptap.ProseMirror blockquote.is-empty::before {
+          content: none;
         }
         .comment-editor-wrapper .tiptap.ProseMirror p.is-editor-empty:first-child::before {
           content: attr(data-placeholder);
