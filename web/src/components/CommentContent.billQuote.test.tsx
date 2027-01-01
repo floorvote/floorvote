@@ -214,9 +214,9 @@ describe('CommentContent, whether a bill quote is from the page\'s own bill', ()
   it.each([
     ['HB 0204', 'HB 204'],
     ['HB204', 'HB 204'],
-    ['H.B. 204', 'HB 204'],
-    ['HB 204', 'hb-204'],
+    ['hb  204', 'HB 204'],
     ['SB 100', 'SB 0100'],
+    ['HB 1-2', 'hb 0001-2'],
   ])('treats %s and %s as the same bill', (stored, page) => {
     const { container } = renderComment(quoteOf(stored), page)
     expect(header(container).textContent).toBe('From the bill text (Introduced)')
@@ -224,6 +224,15 @@ describe('CommentContent, whether a bill quote is from the page\'s own bill', ()
   it('treats a page number with a character a stored label would drop as the same bill', () => {
     const { container } = renderComment(quoteOf('HB 204'), 'HB 204*')
     expect(container.querySelector('[data-bill-chip]')).toBeNull()
+  })
+  it.each([
+    ['HB 1-2', 'HB 12'],
+    ['HR 2.1', 'HR 21'],
+    ['HB 12', 'HB 1-2'],
+    ['HB 204', 'H.B. 204'],
+  ])('does not take %s for %s: punctuation between digits and letters counts', (stored, page) => {
+    const { container } = renderComment(quoteOf(stored), page)
+    expect(container.querySelector('[data-bill-chip]')).not.toBeNull()
   })
   it('still tells HB 204 from HB 2040, SB 204, and HB 24', () => {
     for (const page of ['HB 2040', 'SB 204', 'HB 24']) {

@@ -414,6 +414,32 @@ describe('a converted bill quote in the composer', () => {
     expect(billQuoteIn(editor)).not.toBeNull()
   })
 
+  it('leaves focus where the user clicked when the menu is closed by a click into the editor text', async () => {
+    const user = userEvent.setup()
+    const { pm, editor } = await mount(() => SOURCE, { initialContent: '<p>Hello there</p>' })
+    await act(async () => { editor.commands.setTextSelection(1) })
+    await act(async () => { editor.commands.setTextSelection(editor.state.doc.content.size - 1) })
+    await pasteShown(pm, EXACT)
+    const button = optionsButton(pm)
+    await user.click(button)
+    await screen.findByRole('menuitem', { name: 'Keep as text' })
+    await user.click(pm.querySelector('p')!)
+    await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull())
+    expect(document.activeElement).not.toBe(button)
+    expect(pm.contains(document.activeElement)).toBe(true)
+  })
+
+  it('puts the cursor at the end of the restored text after "Keep as text"', async () => {
+    const user = userEvent.setup()
+    const { pm, editor } = await mount()
+    await pasteShown(pm, EXACT)
+    await user.click(optionsButton(pm))
+    await user.click(await screen.findByRole('menuitem', { name: 'Keep as text' }))
+    await waitFor(() => expect(editor.state.selection.empty).toBe(true))
+    expect(editor.state.selection.$from.parent.textContent).toBe(EXACT)
+    expect(editor.state.selection.$from.parentOffset).toBe(EXACT.length)
+  })
+
   it('moves focus into the editor, not to a missing button, after "Keep as text"', async () => {
     const user = userEvent.setup()
     const { pm } = await mount()
