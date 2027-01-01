@@ -86,6 +86,12 @@ describe('renderDigestEmail', () => {
     expect(html).toContain(`border:1px solid ${color.borderDefault};vertical-align:middle;`)
     expect(html).not.toContain(`background:${color.borderDefault};vertical-align:middle;`)
   })
+  it('shows whom a comment answers outside the quotation marks (#1346)', () => {
+    const html = renderDigestEmail({ events: [ev({ type: 'comment_added', metadata: JSON.stringify({ preview: 'Thirty days is safer.', replyingTo: 'Sofia Marino' }) })], assocName: 'X', appUrl: 'https://x' })
+    expect(html).toContain('Will, replying to Sofia Marino: &quot;Thirty days is safer.&quot;')
+    expect(html).not.toContain('&quot;replying to')
+  })
+
   it('ends a cut comment row with an ellipsis (legacy previews, stored hard-cut at the cap)', () => {
     // Made-up comment, cut mid-word the way the old write site cut real ones.
     const cut = 'The county offices will need extra staffing before this takes effect, and the training schedule is the real constraint o'

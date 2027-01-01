@@ -136,7 +136,9 @@ export function userDetailLine(event: FeedEvent): string {
       // text, and a second pass would read it as a tag and drop it.
       const preview = stored
       const cut = !preview.endsWith('…') && stored.length >= COMMENT_PREVIEW_MAX
-      return `${userName}: "${preview}${cut ? '…' : ''}"`
+      // Whom the comment answers (#1346) sits outside the quotation marks: it is not the commenter's own words.
+      const replyingTo = String(metadata.replyingTo ?? '')
+      return `${userName}${replyingTo ? `, replying to ${replyingTo}` : ''}: "${preview}${cut ? '…' : ''}"`
     }
     case 'vote_milestone': return String(metadata.message ?? '')
     default: return ''

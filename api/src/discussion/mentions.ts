@@ -7,6 +7,7 @@ import { eq, inArray, exists, and } from 'drizzle-orm'
 import { activeUser } from '../lib/accountDeletion'
 import { billUrl } from '../../../shared/sessionSlug'
 import { PRODUCT_NAME } from '../../../shared/brand'
+import { shortenReplyQuotes } from '../../../shared/feedUtils'
 import { senderFor, resolveAssocName } from '../lib/email'
 import type { NotificationMessage } from '../../../shared/emailSender'
 import { color, fontSize, fontWeight, radius } from '../../../shared/tokens'
@@ -81,7 +82,7 @@ export function tiptapToEmailHtml(rawHtml: string): string {
   // Sanitization preserves the known tiptap tags + mention spans the styling
   // replacements below target.
   const html = sanitizeCommentHtml(rawHtml)
-  return html
+  return shortenReplyQuotes(html)
     .replace(/<p>/g, '<p style="margin:0 0 12px;line-height:1.6;color:#334155;">')
     .replace(/<strong>/g, '<strong style="font-weight:600;color:#0f172a;">')
     .replace(/<em>/g, '<em style="font-style:italic;">')

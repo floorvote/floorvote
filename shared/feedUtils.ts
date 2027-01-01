@@ -194,6 +194,146 @@ export function stripHtml(s: string): string {
 // spot legacy previews that were cut before truncateWithEllipsis existed.
 export const COMMENT_PREVIEW_MAX = 120
 
+// ── Quotes in comments (#1346) ──────────────────────────────────────────────
+//
+// A reply quote is a blockquote carrying data-comment-id whose first line is the
+// quoted author's mention pill (#1344). Previews skip it and name whom the comment
+// answers; emails keep one short line of it. A blockquote a member typed has no
+// data-comment-id and is the member's own content, so none of this touches it.
+//
+// Each kind of quote is one entry in QUOTE_KINDS: how to find it, and what it
+// says about the comment. A second kind (a bill quote, #1347) joins by adding an
+// entry and a phrase in commentReplyContext, not by changing the stripping below.
+
+type ParsedQuote = { kind: 'reply'; name: string | null; text: string; attrs: string; pill: string | null }
+
+type QuoteKind = {
+  kind: ParsedQuote['kind']
+  /** The quote's element, so the scanner can find where it closes. */
+  tag: string
+  /** Opening tag of the quote's element. */
+  open: RegExp
+  /** Reads a quote from its opening tag and inner HTML. */
+  parse: (openTag: string, inner: string) => ParsedQuote
+}
+
+// The header pill: a user mention that is the first content of the quote's first paragraph.
+// A mention inside the quoted words is not the author, and is left where it is.
+const HEADER_PILL = /^\s*<p>\s*(<span\b(?=[^>]*data-type="mention")(?=[^>]*data-id="user:)[^>]*>[\s\S]*?<\/span>)/
+
+const QUOTE_KINDS: QuoteKind[] = [
+  {
+    kind: 'reply',
+    tag: 'blockquote',
+    open: /<blockquote\b[^>]*\sdata-comment-id="[^"]*"[^>]*>/gi,
+    parse(openTag, inner) {
+      const pill = inner.match(HEADER_PILL)?.[1] ?? null
+      const label = pill?.match(/data-label="([^"]*)"/)?.[1]
+      const name = label ? decodeEntities(label).trim() || null : null
+      const attrs = openTag.match(/data-comment-id="[^"]*"/)![0]
+      return { kind: 'reply', name, text: stripHtml(pill ? inner.replace(pill, ' ') : inner), attrs, pill }
+    },
+  },
+]
+
+type QuoteSpan = { start: number; end: number; quote: ParsedQuote }
+
+// The end of the `tag` element opened at `from`, counting nested ones. An
+// unterminated quote runs to the end of the input.
+function elementEnd(html: string, from: number, tag: string): { innerStart: number; innerEnd: number; end: number } {
+  const tags = new RegExp(`<(/?)${tag}\\b[^>]*>`, 'gi')
+  tags.lastIndex = from
+  const first = tags.exec(html)!
+  const innerStart = first.index + first[0].length
+  let depth = 1
+  for (let m = tags.exec(html); m; m = tags.exec(html)) {
+    depth += m[1] ? -1 : 1
+    if (depth === 0) return { innerStart, innerEnd: m.index, end: m.index + m[0].length }
+  }
+  return { innerStart, innerEnd: html.length, end: html.length }
+}
+
+function findQuotes(html: string): QuoteSpan[] {
+  const spans: QuoteSpan[] = []
+  for (const kind of QUOTE_KINDS) {
+    const open = new RegExp(kind.open.source, kind.open.flags)
+    let m: RegExpExecArray | null
+    while ((m = open.exec(html))) {
+      const { innerStart, innerEnd, end } = elementEnd(html, m.index, kind.tag)
+      spans.push({ start: m.index, end, quote: kind.parse(m[0], html.slice(innerStart, innerEnd)) })
+      open.lastIndex = end
+    }
+  }
+  // Top-level quotes only: one inside another is part of the outer quote's text
+  // and adds no context of its own.
+  const top: QuoteSpan[] = []
+  for (const span of spans.sort((a, b) => a.start - b.start)) {
+    if (span.start >= (top[top.length - 1]?.end ?? 0)) top.push(span)
+  }
+  return top
+}
+
+function withoutSpans(html: string, spans: QuoteSpan[]): string {
+  let out = ''
+  let at = 0
+  for (const s of spans) {
+    if (s.start < at) continue
+    out += `${html.slice(at, s.start)} `
+    at = s.end
+  }
+  return out + html.slice(at)
+}
+
+/** "A", "A and B", "A, B, and C". */
+function listNames(names: string[]): string {
+  if (names.length <= 2) return names.join(' and ')
+  return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`
+}
+
+/** Whom the quotes answer, such as "A and B", or null when nothing is nameable. Never in the preview text itself. */
+export function commentReplyContext(html: string): string | null {
+  const names = [...new Set(findQuotes(html).flatMap(({ quote }) => (quote.kind === 'reply' && quote.name ? [quote.name] : [])))]
+  return names.length > 0 ? listNames(names) : null
+}
+
+/**
+ * The text a comment is previewed by, before any cut to length: the new text with
+ * quotes left out. A comment that is only quotes reads as the quotes' text, so a
+ * preview is never empty. Whom the comment answers is commentReplyContext, kept
+ * apart so it renders outside the commenter's own words.
+ */
+export function commentPreviewText(html: string): string {
+  const spans = findQuotes(html)
+  if (spans.length === 0) return stripHtml(html)
+  const rest = stripHtml(withoutSpans(html, spans))
+  if (rest) return rest
+  const quoted = spans.map(s => s.quote.text).filter(Boolean).join(' ')
+  return quoted || stripHtml(html)
+}
+
+const escapeText = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+/**
+ * Each reply quote in a comment's HTML cut to one line: its pill, then its text
+ * flattened and cut after `maxWords` words with an ellipsis (none when it already
+ * fits). Everything else is left as it is. Email clients can't collapse a quote
+ * themselves, so the cut is made here.
+ */
+export function shortenReplyQuotes(html: string, maxWords = 10): string {
+  const spans = findQuotes(html).filter(s => s.quote.kind === 'reply')
+  let out = ''
+  let at = 0
+  for (const { start, end, quote } of spans) {
+    if (start < at) continue
+    const words = quote.text.split(' ').filter(Boolean)
+    const line = words.length > maxWords ? `${words.slice(0, maxWords).join(' ')}…` : words.join(' ')
+    const body = `${quote.pill ? `<p>${quote.pill}</p>` : ''}${line ? `<p>${escapeText(line)}</p>` : ''}`
+    out += `${html.slice(at, start)}<blockquote ${quote.attrs}>${body}</blockquote>`
+    at = end
+  }
+  return out + html.slice(at)
+}
+
 /** Cut to `max` characters, marking the cut with an ellipsis. */
 export function truncateWithEllipsis(s: string, max: number): string {
   return s.length > max ? `${s.slice(0, max).trimEnd()}…` : s
