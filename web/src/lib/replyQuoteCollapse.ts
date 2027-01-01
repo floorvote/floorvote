@@ -10,7 +10,8 @@
 import { plainDate } from './time'
 
 export const REPLY_QUOTE = 'blockquote[data-comment-id]'
-const EASE_MS = 250
+/** How long a quote's height eases. The fade eases over the same time (CommentContent's stylesheet). */
+export const EASE_MS = 250
 const EASE = `max-height ${EASE_MS}ms ease`
 /**
  * Set on the scroll container while a quote opens or closes; the stylesheet turns scroll anchoring off there.
@@ -18,7 +19,8 @@ const EASE = `max-height ${EASE_MS}ms ease`
  * it moves the page to keep that node still, and the quote looks as if it grew upward.
  */
 export const MOVING_ATTR = 'data-reply-quote-moving'
-const movingTimers = new WeakMap<Element, ReturnType<typeof setTimeout>>()
+/** Per scroll container: the pending restore, and the quotes whose move it is waiting out. */
+const holds = new Map<Element, { timer: ReturnType<typeof setTimeout>; quotes: Set<HTMLElement> }>()
 
 type Holder = 'hover' | 'focus' | 'tapped'
 
@@ -160,10 +162,28 @@ export function holdReplyQuote(quote: HTMLElement, holder: Holder, on: boolean):
 function holdScrollStill(quote: HTMLElement): void {
   const scroller = quote.closest('.app-main') ?? document.documentElement
   scroller.setAttribute(MOVING_ATTR, '')
-  const pending = movingTimers.get(scroller)
-  if (pending) clearTimeout(pending)
-  movingTimers.set(scroller, setTimeout(() => {
-    scroller.removeAttribute(MOVING_ATTR)
-    movingTimers.delete(scroller)
-  }, EASE_MS + 100))
+  const hold = holds.get(scroller)
+  if (hold) clearTimeout(hold.timer)
+  const quotes = hold?.quotes ?? new Set<HTMLElement>()
+  quotes.add(quote)
+  holds.set(scroller, { quotes, timer: setTimeout(() => endHold(scroller), EASE_MS + 100) })
+}
+
+function endHold(scroller: Element): void {
+  const hold = holds.get(scroller)
+  if (hold) clearTimeout(hold.timer)
+  holds.delete(scroller)
+  scroller.removeAttribute(MOVING_ATTR)
+}
+
+/**
+ * For a comment leaving the page: forget its quotes' holds on scroll anchoring. A container none of
+ * whose moving quotes remain gets anchoring back now, with no timer left behind; one where another
+ * comment's quote is still moving keeps its hold until that settles.
+ */
+export function releaseScrollHolds(root: Element): void {
+  for (const [scroller, hold] of [...holds]) {
+    for (const q of hold.quotes) if (root.contains(q)) hold.quotes.delete(q)
+    if (hold.quotes.size === 0) endHold(scroller)
+  }
 }

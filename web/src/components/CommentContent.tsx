@@ -7,7 +7,7 @@ import { unwrapDeadClaimLinks } from '../lib/claimLinks'
 import { TOOLTIP_STYLE, ROLE_CHIP, tooltipPositionBelow, displayName, sortRoles } from '../lib/chipStyles'
 import { color, fontSize, fontWeight, radius } from '../styles/tokens'
 import { MENTION_STYLE } from '../../../shared/mentionStyle'
-import { MOVING_ATTR, REPLY_QUOTE, canHover, holdReplyQuote, isCollapsible, isDeleted, isOpen, measureReplyQuote, prepareReplyQuote } from '../lib/replyQuoteCollapse'
+import { EASE_MS, MOVING_ATTR, REPLY_QUOTE, releaseScrollHolds, canHover, holdReplyQuote, isCollapsible, isDeleted, isOpen, measureReplyQuote, prepareReplyQuote } from '../lib/replyQuoteCollapse'
 import { FOLD_FADE_HEIGHT } from './Fold'
 import { QUOTE_ATTRS } from '../../../shared/commentQuoteAttrs'
 import { billQuoteHashOf, readBillQuote } from '../lib/billQuote'
@@ -101,6 +101,13 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
       }
     })
   }, [content, roles])
+
+  // A comment leaving mid-move gives scroll anchoring back and leaves no timer behind. Unmount only: the effect
+  // below re-runs whenever the loaded comments change, which must not cut a move short.
+  useEffect(() => {
+    const root = containerRef.current
+    return () => { if (root) releaseScrollHolds(root) }
+  }, [])
 
   // A posted reply quote collapses to a preview and links to the comment it quotes (#1344, #1345):
   // reachable from the keyboard, named for its author, and measured again when the window resizes.
@@ -334,8 +341,9 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
         .reply-quote[data-expanded="false"] { max-height: calc(4.5em + 12px); }
         .reply-quote[data-has-header][data-expanded="false"] { max-height: calc(1.5em + 4px + 4.5em + 12px); }
         /* The fade covers only the last lines of text: an overlay in the box's own color over the bottom padding and
-           the bill summary's fade height, so the box's edge, background, and border stay crisp. */
-        .reply-quote[data-overflow="true"][data-expanded="false"]::after {
+           the bill summary's fade height, so the box's edge, background, and border stay crisp. It eases out while the
+           quote opens and back in while it closes, over the height's own duration. */
+        .reply-quote[data-overflow="true"]::after {
           content: '';
           position: absolute;
           left: 0;
@@ -344,7 +352,9 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
           height: calc(${FOLD_FADE_HEIGHT} + 6px);
           background: linear-gradient(to bottom, transparent, ${color.surfaceMuted});
           pointer-events: none;
+          transition: opacity ${EASE_MS}ms ease;
         }
+        .reply-quote[data-expanded="true"]::after { opacity: 0; }
         /* While a quote opens or closes, no scroll anchoring on its scroll container: it grows downward. */
         [${MOVING_ATTR}] { overflow-anchor: none; }
         .reply-quote[data-deleted="true"] { cursor: default; }
@@ -364,7 +374,7 @@ export function CommentContent({ content, users = [], roles = [], fontSize: font
         .reply-quote .reply-quote-go:hover { text-decoration: underline; }
         .reply-quote .reply-quote-go:focus-visible { outline: 2px solid ${color.focusRing}; outline-offset: 1px; }
         .reply-quote .reply-quote-note { font-style: italic; margin-left: 4px; }
-        @media (prefers-reduced-motion: reduce) { .reply-quote { transition: none !important; } }
+        @media (prefers-reduced-motion: reduce) { .reply-quote, .reply-quote::after { transition: none !important; } }
         /* A bill quote (#1347): the Honey citation styling, so it never looks like a comment's gray quote. */
         .comment-html blockquote[data-doc-id] {
           border-left: 3px solid ${color.claimUnderline};

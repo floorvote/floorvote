@@ -89,7 +89,7 @@ describe('collapsed by default', () => {
     const css = container.querySelector('style')!.textContent!
     // The bill summary's fade, over the last lines of text only: an overlay in the box's own color, as tall as
     // Fold's fade plus the bottom padding, so the box's edge, background, and border stay crisp.
-    const overlay = css.match(/\.reply-quote\[data-overflow="true"\]\[data-expanded="false"\]::after\s*{([^}]*)}/)
+    const overlay = css.match(/\.reply-quote\[data-overflow="true"\]::after\s*{([^}]*)}/)
     expect(overlay).not.toBeNull()
     expect(overlay![1]).toMatch(new RegExp(`background:\\s*linear-gradient\\(to bottom, transparent, ${escapeRe(color.surfaceMuted)}\\)`))
     expect(overlay![1]).toMatch(new RegExp(`height:\\s*calc\\(${escapeRe(FOLD_FADE_HEIGHT)} \\+ 6px\\)`))
@@ -598,5 +598,55 @@ describe('expanding pushes content down, never up', () => {
     )
     fireEvent.mouseOver(quoteIn(container))
     expect(main.hasAttribute('data-reply-quote-moving')).toBe(true)
+  })
+})
+
+describe('review follow-ups on #1352', () => {
+  it('eases the fade out while a quote opens and back in while it closes, in step with the height', () => {
+    const { container } = renderComment(LONG)
+    const css = container.querySelector('style')!.textContent!
+    const overlay = css.match(/\.reply-quote\[data-overflow="true"\]::after\s*{([^}]*)}/)![1]
+    expect(overlay).toMatch(/transition:\s*opacity 250ms ease/)
+    expect(overlay).not.toMatch(/opacity:\s*0/)
+    expect(css).toMatch(/\.reply-quote\[data-expanded="true"\]::after\s*{\s*opacity:\s*0;?\s*}/)
+    // The height eases over the same 250ms.
+    const q = quoteIn(container)
+    fireEvent.mouseOver(q)
+    expect(q.style.transition).toBe('max-height 250ms ease')
+  })
+
+  it('makes the fade instant under prefers-reduced-motion, like the height', () => {
+    const { container } = renderComment(LONG)
+    expect(container.querySelector('style')!.textContent).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*{[^}]*\.reply-quote::after[^}]*transition:\s*none !important/)
+  })
+
+  it('clears the scroll-anchoring hold and its timer when the comment unmounts mid-move', () => {
+    vi.useFakeTimers()
+    try {
+      const { container, unmount } = renderComment(LONG)
+      fireEvent.mouseOver(quoteIn(container))
+      expect(document.documentElement.hasAttribute('data-reply-quote-moving')).toBe(true)
+      unmount()
+      expect(document.documentElement.hasAttribute('data-reply-quote-moving')).toBe(false)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the hold while another comment on the page is still moving', () => {
+    vi.useFakeTimers()
+    try {
+      const a = renderComment(LONG)
+      const b = render(<MemoryRouter initialEntries={[HERE]}><CommentContent content={LONG} /></MemoryRouter>)
+      fireEvent.mouseOver(quoteIn(a.container))
+      fireEvent.mouseOver(quoteIn(b.container))
+      a.unmount()
+      expect(document.documentElement.hasAttribute('data-reply-quote-moving')).toBe(true)
+      vi.advanceTimersByTime(400)
+      expect(document.documentElement.hasAttribute('data-reply-quote-moving')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
