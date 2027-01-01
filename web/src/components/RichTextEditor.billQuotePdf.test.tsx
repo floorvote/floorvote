@@ -189,6 +189,23 @@ describe('pasting from a text PDF', () => {
     expect(document.activeElement).toBe(button)
   })
 
+  it('leaves focus where the user clicked when the menu is closed by a click into the editor text', async () => {
+    const user = userEvent.setup()
+    const utils = render(<RichTextEditor onSubmit={vi.fn()} billQuoteSource={() => PDF_SOURCE} initialContent="<p>Hello there</p>" />)
+    await waitFor(() => expect(utils.container.querySelector('.ProseMirror')).not.toBeNull())
+    const pm = utils.container.querySelector('.ProseMirror') as HTMLElement & { editor: Editor }
+    await act(async () => { pm.editor.commands.setTextSelection(pm.editor.state.doc.content.size - 1) })
+    paste(pm, EXACT)
+    await waitFor(() => expect(shown(pm)).not.toBeNull())
+    const button = optionsButton(pm)
+    await user.click(button)
+    await screen.findByRole('menuitem', { name: 'Keep as text' })
+    await user.click(pm.querySelector('p')!)
+    await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull())
+    expect(document.activeElement).not.toBe(button)
+    expect(pm.contains(document.activeElement)).toBe(true)
+  })
+
   it('returns to the quote with the editor\'s undo after "Keep as text"', async () => {
     const user = userEvent.setup()
     const { pm, editor } = await mount()
