@@ -199,15 +199,15 @@ describe('RichTextEditor blockquote node', () => {
   })
 })
 
-// Staging feedback on #1352: the composer shows the author pill alone, with no " said:". Drawn by CSS it either
-// sat inside the pill's fill or overlapped text typed after the pill, so it is only in posted comments.
+// Staging feedback: the composer's header reads "@Name said:" like a posted comment (#1344). It is drawn by the
+// quote's node view, never by CSS (which sat inside the pill's fill or ran under typed text), and never stored.
 describe('RichTextEditor reply quote header', () => {
-  it('adds no "said:" to the composer, in CSS or in the stored HTML', async () => {
+  it('shows "said:" in the composer from the node view, not from CSS or the stored HTML', async () => {
     const { editor, quoteIn } = await mount()
     await quoteIn(aaron)
     const css = Array.from(document.querySelectorAll('style')).map(s => s.textContent).join('\n')
     expect(css).not.toMatch(/said:/)
     expect(editor.getHTML()).not.toContain('said')
-    expect(document.querySelector('.ProseMirror blockquote')!.textContent).toBe('@Aaron GreerNotice should be thirty days.')
+    expect(document.querySelector('.ProseMirror blockquote')!.textContent).toBe('@Aaron Greer said:Notice should be thirty days.')
   })
 })
