@@ -683,7 +683,7 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
           padding-left: 20px;
         }
         .comment-editor-wrapper .tiptap.ProseMirror blockquote {
-          border-left: 3px solid ${color.borderDefault};
+          border-left: 3px solid ${color.borderStrong};
           margin: 4px 0;
           padding-left: 12px;
           color: ${color.textSecondary};
@@ -706,6 +706,12 @@ export function RichTextEditor({ onSubmit, onChange, placeholder = 'Add a commen
         .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id] { position: relative; padding-right: 36px; }
         .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id].ProseMirror-selectednode { outline: none; }
         .comment-editor-wrapper .tiptap.ProseMirror blockquote[data-doc-id] .bill-quote-options:focus-visible { outline: 2px solid ${color.focusRing}; outline-offset: 1px; }
+        /* The editor template draws its own bar with blockquote::before (and an
+           .is-empty variant); the border-left above is the only bar here. */
+        .comment-editor-wrapper .tiptap.ProseMirror blockquote::before,
+        .comment-editor-wrapper .tiptap.ProseMirror blockquote.is-empty::before {
+          content: none;
+        }
         /* A reply quote's header line (#1344): the author's pill, then " said on Dec 30:", read-only. */
         .comment-editor-wrapper .tiptap.ProseMirror .reply-quote-header {
           cursor: default;
