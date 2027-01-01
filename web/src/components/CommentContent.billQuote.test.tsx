@@ -208,3 +208,28 @@ describe('CommentContent, a posted bill quote header', () => {
     expect(header(container).textContent).toBe('From the bill text (Enrolled)')
   })
 })
+
+describe('CommentContent, whether a bill quote is from the page\'s own bill', () => {
+  const quoteOf = (bill: string) => `<blockquote data-doc-id="9001" data-start="120" data-end="188" data-bill="${bill}" data-version="Introduced"><p>x</p><p>Words.</p></blockquote>`
+  it.each([
+    ['HB 0204', 'HB 204'],
+    ['HB204', 'HB 204'],
+    ['H.B. 204', 'HB 204'],
+    ['HB 204', 'hb-204'],
+    ['SB 100', 'SB 0100'],
+  ])('treats %s and %s as the same bill', (stored, page) => {
+    const { container } = renderComment(quoteOf(stored), page)
+    expect(header(container).textContent).toBe('From the bill text (Introduced)')
+  })
+  it('treats a page number with a character a stored label would drop as the same bill', () => {
+    const { container } = renderComment(quoteOf('HB 204'), 'HB 204*')
+    expect(container.querySelector('[data-bill-chip]')).toBeNull()
+  })
+  it('still tells HB 204 from HB 2040, SB 204, and HB 24', () => {
+    for (const page of ['HB 2040', 'SB 204', 'HB 24']) {
+      const { container, unmount } = renderComment(quoteOf('HB 204'), page)
+      expect(container.querySelector('[data-bill-chip]')).not.toBeNull()
+      unmount()
+    }
+  })
+})

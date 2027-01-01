@@ -32,11 +32,19 @@ export function billQuoteLabel(q: { bill: string; version: string }): string {
   return q.version ? `${q.bill}, ${q.version}` : q.bill
 }
 
-/** Whether two bill numbers name the same bill, ignoring case and spacing. */
+/**
+ * A bill number as it is compared: letters and digits only, lowercase, leading zeros in a number dropped.
+ * A stored label (safeBillLabel) loses some characters and a bill may have been re-spelled since,
+ * so "HB 0204", "HB204", and "H.B. 204" are one bill.
+ */
+function billKey(n: string): string {
+  return n.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/([a-z]|^)0+(?=\d)/g, '$1')
+}
+
+/** Whether two bill numbers name the same bill, ignoring case, spacing, punctuation, and leading zeros. */
 export function sameBill(a: string, b: string | null | undefined): boolean {
   if (!b) return false
-  const norm = (x: string) => x.replace(/\s+/g, ' ').trim().toLowerCase()
-  return norm(a) === norm(b)
+  return billKey(a) === billKey(b) || billKey(a) === billKey(safeBillLabel(b))
 }
 
 /**

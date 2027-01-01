@@ -40,7 +40,10 @@ export function useBillQuotePaste(source: (() => BillQuoteSource | null) | undef
 
   /** Replace `[from, to)` with the quote, as its own undo step. The quote keeps the pasted words for "Keep as text". */
   const convertRange = useCallback((view: EditorView, from: number, to: number, quote: BillQuote, text: string) => {
-    view.dispatch(closeHistory(view.state.tr.replaceRangeWith(from, to, billQuoteNode(view.state.schema, quote, collapse(text)))))
+    // A paste after text in its paragraph splits the paragraph; one at the start of it leaves nothing before the quote.
+    const $from = view.state.doc.resolve(from)
+    const joinBefore = $from.parentOffset > 0
+    view.dispatch(closeHistory(view.state.tr.replaceRangeWith(from, to, billQuoteNode(view.state.schema, quote, collapse(text), joinBefore))))
   }, [])
 
   const handlePaste = useCallback((view: EditorView, event: ClipboardEvent, slice: Slice): boolean => {

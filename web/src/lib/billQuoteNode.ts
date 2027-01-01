@@ -43,6 +43,8 @@ export const BillQuoteNode = Node.create({
       text: attr(el => readBillQuote(el)?.text ?? '', ''),
       // The words as they were pasted, kept while the quote is in the composer so "Keep as text" gives them back. Never stored.
       pasted: attr(() => '', ''),
+      // Whether text came before the paste in its paragraph, so the conversion split that paragraph and "Keep as text" rejoins it.
+      joinBefore: attr(() => false, false),
     }
   },
 
@@ -70,6 +72,6 @@ export const BillQuoteNode = Node.create({
 })
 
 /** A bill quote node for the composer's schema. */
-export function billQuoteNode(schema: Schema, quote: BillQuote, pasted = ''): PmNode {
-  return schema.nodes.billQuote.create({ ...quote, pasted })
+export function billQuoteNode(schema: Schema, quote: BillQuote, pasted = '', joinBefore = false): PmNode {
+  return schema.nodes.billQuote.create({ ...quote, pasted, joinBefore })
 }

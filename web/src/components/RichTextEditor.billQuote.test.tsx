@@ -359,6 +359,79 @@ describe('a converted bill quote in the composer', () => {
     expect(editor.getHTML()).toBe(`<p>Look: ${EXACT}and more</p>`)
   })
 
+  // Where the words come back depends on where they were pasted: a paste in a line splits it, a paste on its own line does not.
+  describe.each([
+    ['on its own line after a paragraph', '<p>Hello</p><p></p>', 'end', (w: string) => `<p>Hello</p><p>${w}</p>`],
+    ['between two paragraphs, at the start of the second', '<p>Hello</p><p>World</p>', 'secondStart', (w: string) => `<p>Hello</p><p>${w}World</p>`],
+    ['at the start of a paragraph', '<p>World</p>', 'start', (w: string) => `<p>${w}World</p>`],
+    ['at the end of a paragraph, on the same line', '<p>Hello</p>', 'end', (w: string) => `<p>Hello${w}</p>`],
+    ['in the middle of a paragraph', '<p>Look and more</p>', 'mid', (w: string) => `<p>Look ${w}and more</p>`],
+    ['into an empty composer', '', 'start', (w: string) => `<p>${w}</p>`],
+  ])('keeps as text a paste %s', (_name, initial, where, expected) => {
+    it('puts the words back exactly where the quote was, touching no other paragraph', async () => {
+      const user = userEvent.setup()
+      const { pm, editor } = await mount(() => SOURCE, initial ? { initialContent: initial } : {})
+      const size = editor.state.doc.content.size
+      const second = initial.indexOf('<p>World') > 0 ? editor.state.doc.child(0).nodeSize + 1 : 1
+      const at = { start: 1, end: size - 1, mid: 6, secondStart: second }[where as 'start' | 'end' | 'mid' | 'secondStart']
+      await act(async () => { editor.commands.setTextSelection(at) })
+      await pasteShown(pm, EXACT)
+      await user.click(optionsButton(pm))
+      await user.click(await screen.findByRole('menuitem', { name: 'Keep as text' }))
+      expect(editor.getHTML()).toBe(expected(EXACT))
+    })
+  })
+
+  it('puts a quote with no pasted words (one loaded from a comment) back as a paragraph of its own', async () => {
+    const user = userEvent.setup()
+    const stored = '<p>Before</p><blockquote data-doc-id="9003" data-start="70" data-end="150" data-bill="HB 204" data-version="Amended"><p>HB 204, Amended</p><p>Quoted words.</p></blockquote><p>After</p>'
+    const { pm, editor } = await mount(() => SOURCE, { initialContent: stored })
+    await user.click(optionsButton(pm))
+    await user.click(await screen.findByRole('menuitem', { name: 'Keep as text' }))
+    expect(editor.getHTML()).toBe('<p>Before</p><p>Quoted words.</p><p>After</p>')
+  })
+
+  it('returns focus to the "..." button when the menu is closed with Escape', async () => {
+    const user = userEvent.setup()
+    const { pm } = await mount()
+    await pasteShown(pm, EXACT)
+    const button = optionsButton(pm)
+    await user.click(button)
+    await screen.findByRole('menuitem', { name: 'Keep as text' })
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull())
+    expect(document.activeElement).toBe(button)
+  })
+
+  it('closes the menu on a click away, leaving the quote, with focus back on the button', async () => {
+    const user = userEvent.setup()
+    const { pm, editor } = await mount()
+    await pasteShown(pm, EXACT)
+    await user.click(optionsButton(pm))
+    await screen.findByRole('menuitem', { name: 'Keep as text' })
+    await user.click(document.body)
+    await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull())
+    expect(billQuoteIn(editor)).not.toBeNull()
+  })
+
+  it('moves focus into the editor, not to a missing button, after "Keep as text"', async () => {
+    const user = userEvent.setup()
+    const { pm } = await mount()
+    await pasteShown(pm, EXACT)
+    await user.click(optionsButton(pm))
+    await user.click(await screen.findByRole('menuitem', { name: 'Keep as text' }))
+    await waitFor(() => expect(pm.contains(document.activeElement)).toBe(true))
+  })
+
+  it('can be reached from the keyboard with Shift+Tab from the Post button', async () => {
+    const user = userEvent.setup()
+    const { pm } = await mount()
+    await pasteShown(pm, EXACT)
+    screen.getByRole('button', { name: 'Post' }).focus()
+    await user.tab({ shift: true })
+    await waitFor(() => expect(document.activeElement).toBe(optionsButton(pm)))
+  })
+
   it('returns to the quote with the editor\'s normal undo after "Keep as text"', async () => {
     const user = userEvent.setup()
     const { pm, editor } = await mount()
