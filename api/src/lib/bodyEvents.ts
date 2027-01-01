@@ -3,7 +3,7 @@ import { and, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm'
 import { associationConfig, bills, bodyEventChanges, calendarEventBills, calendarEvents } from '../db/schema'
 import { centralFetch } from './centralFetch'
 import { hearingUid } from './hearingUid'
-import { nowDb } from './dbTime'
+import { nowDb, toDbTs } from './dbTime'
 import { applyEventRules, bodyEventFacets, centralOptions, loadEventRules, optionCommittees } from './eventRules'
 import { httpUrl } from '../../../shared/httpUrl'
 import { chunkedForms, normalizeHandle } from '../../../shared/billHandle'
@@ -360,7 +360,8 @@ async function reconcileBodyEvents(
     }
   }
 
-  await db.delete(bodyEventChanges).where(sql`datetime(${bodyEventChanges.createdAt}) < datetime('now', '-30 days')`)
+  // The cutoff comes from the JS clock, like the rows' own stamps, so SQLite's real clock can't prune rows written under another one.
+  await db.delete(bodyEventChanges).where(sql`datetime(${bodyEventChanges.createdAt}) < datetime(${toDbTs(new Date(Date.now() - 30 * 86_400_000))})`)
 
   // A cover clears when its event is removed, or missing and so just cancelled
   // here: a bill entry stays hidden only behind an event central still sends.
