@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Members } from './Members'
 import * as api from '../../lib/api'
 
 // With no roles defined, "Add role" used to open a menu reading "All roles
-// assigned". It is now disabled, with a note saying no roles exist yet.
+// assigned". It is now disabled, and hovering it explains that no roles exist
+// yet. The roles section itself shows no empty-state text.
 
 const OWNER = {
   id: 'owner-1',
@@ -51,13 +52,26 @@ async function ownerRow() {
 describe('Members add-role with no roles defined', () => {
   beforeEach(() => vi.restoreAllMocks())
 
-  it('disables Add role and says no roles exist yet', async () => {
+  it('disables Add role and explains why on hover, not inline', async () => {
     mockApi([])
     const row = await ownerRow()
     const button = within(row).getByRole('button', { name: /Add role/ })
     expect(button).toBeDisabled()
     expect(button).toHaveAccessibleDescription('No team roles yet')
-    expect(within(row).getByText('No team roles yet')).toBeInTheDocument()
+    // The description is for screen readers only: nothing visible sits beside the button.
+    const note = within(row).getByText('No team roles yet')
+    expect(note).toHaveStyle({ position: 'absolute', width: '1px', height: '1px' })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+    fireEvent.pointerEnter(button.parentElement!, { pointerType: 'mouse' })
+    const bubbles = screen.getAllByText('No team roles yet').filter((el) => !row.contains(el))
+    expect(bubbles).toHaveLength(1)
+  })
+
+  it('shows no empty-state text in the roles section', async () => {
+    mockApi([])
+    await ownerRow()
+    expect(screen.queryByText(/No roles yet/)).not.toBeInTheDocument()
   })
 
   it('keeps Add role enabled, with no note, once a role exists', async () => {
@@ -65,5 +79,6 @@ describe('Members add-role with no roles defined', () => {
     const row = await ownerRow()
     expect(within(row).getByRole('button', { name: /Add role/ })).toBeEnabled()
     expect(within(row).queryByText('No team roles yet')).not.toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: /Add role/ })).not.toHaveAccessibleDescription()
   })
 })
