@@ -1033,9 +1033,6 @@ export function Members() {
               )}
             </Fragment>
           ))}
-          {orgRoles.length === 0 && (
-            <span style={{ fontSize: fontSize.sm, color: color.textMuted }}>No roles yet.</span>
-          )}
         </div>
         {/* Its own line under the chips, outside their wrapping row: revealing
             it must not reflow the chips and move Save. */}
@@ -1285,39 +1282,42 @@ export function Members() {
                             >✕</button>
                           </span>
                         ))}
-                        <button
-                          type="button"
-                          ref={(el) => { roleTriggerRefs.current[member.id] = el }}
-                          disabled={demoLocked || noRolesDefined}
-                          aria-haspopup="menu"
-                          aria-expanded={openRoleDropdown === member.id}
-                          aria-describedby={noRolesDefined ? `no-roles-${member.id}` : undefined}
-                          style={{
-                            ...(demoLocked || noRolesDefined ? { ...chipAddRole, opacity: 0.4, cursor: 'not-allowed' } : chipAddRole),
-                            margin: 0,
-                            fontFamily: 'inherit',
-                          }}
-                          onClick={demoLocked || noRolesDefined ? undefined : (e) => {
-                            if (openRoleDropdown === member.id) {
-                              setOpenRoleDropdown(null)
-                              setDropdownAnchor(null)
-                            } else {
-                              setOpenActionsMenu(null)
-                              setActionsAnchor(null)
-                              const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-                              const openUp = rect.bottom + 200 > window.innerHeight
-                              setDropdownAnchor({ top: openUp ? rect.top : rect.bottom, left: rect.left, openUp })
-                              setOpenRoleDropdown(member.id)
-                            }
-                          }}
+                        {/* The reason it's disabled shows on hover, as the demo-lock
+                            tooltips do; screen readers get it as the description. */}
+                        <HoverTooltip
+                          text={noRolesDefined ? noRolesNote : ''}
+                          maxWidth={280}
+                          describe={{ id: `no-roles-${member.id}`, interactive: true }}
                         >
-                          Add role
-                        </button>
-                        {noRolesDefined && (
-                          <span id={`no-roles-${member.id}`} style={{ fontSize: fontSize.xs, color: color.textMuted }}>
-                            {noRolesNote}
-                          </span>
-                        )}
+                          <button
+                            type="button"
+                            ref={(el) => { roleTriggerRefs.current[member.id] = el }}
+                            disabled={demoLocked || noRolesDefined}
+                            aria-haspopup="menu"
+                            aria-expanded={openRoleDropdown === member.id}
+                            aria-describedby={noRolesDefined ? `no-roles-${member.id}` : undefined}
+                            style={{
+                              ...(demoLocked || noRolesDefined ? { ...chipAddRole, opacity: 0.4, cursor: 'not-allowed' } : chipAddRole),
+                              margin: 0,
+                              fontFamily: 'inherit',
+                            }}
+                            onClick={demoLocked || noRolesDefined ? undefined : (e) => {
+                              if (openRoleDropdown === member.id) {
+                                setOpenRoleDropdown(null)
+                                setDropdownAnchor(null)
+                              } else {
+                                setOpenActionsMenu(null)
+                                setActionsAnchor(null)
+                                const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+                                const openUp = rect.bottom + 200 > window.innerHeight
+                                setDropdownAnchor({ top: openUp ? rect.top : rect.bottom, left: rect.left, openUp })
+                                setOpenRoleDropdown(member.id)
+                              }
+                            }}
+                          >
+                            Add role
+                          </button>
+                        </HoverTooltip>
                       </div>
                     </td>
                     <td data-label="Last active" style={{ padding: '10px 12px', color: color.textMuted }}>
