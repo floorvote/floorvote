@@ -44,6 +44,18 @@ for (const [slug, least] of [['lake-michigan-2026-03', 6], ['lake-michigan', 2]]
       expect(new Set(replies.map(c => c.externalId)).size).toBeGreaterThanOrEqual(Math.min(least, 4))
     })
 
+    it('keeps reply quotes few: most answers are plain comments', () => {
+      expect(replies.length).toBeLessThanOrEqual(Math.max(least, Math.floor(seed.comments.length / 10)))
+    })
+
+    it('never quotes the comment just before it, which the reader has just read', () => {
+      for (const c of replies) {
+        const earlier = seed.comments.filter(o => o.externalId === c.externalId && stampOf(o) < stampOf(c))
+        const previous = earlier.reduce<typeof earlier[number] | undefined>((a, o) => (!a || stampOf(o) > stampOf(a) ? o : a), undefined)
+        for (const q of quotesOf(c.content)) expect(q.commentId, `${c.id} quotes the comment just before it`).not.toBe(previous?.id)
+      }
+    })
+
     it('quotes only an earlier comment on the same bill, written by the person the pill names', () => {
       for (const c of replies) {
         for (const q of quotesOf(c.content)) {

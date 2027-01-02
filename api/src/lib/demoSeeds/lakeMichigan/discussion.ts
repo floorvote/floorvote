@@ -178,7 +178,7 @@ const hb5674: DemoSeedComment[] = [
   { id: 'lm-c-19', externalId: 'legiscan:2129983', userId: 'lm-user-res',
     content: "<p>This is the schools bill we've been waiting for. Lead testing every three years, results posted publicly.</p>", daysAgo: 5 },
   { id: 'lm-c-20', externalId: 'legiscan:2129983', userId: 'lm-user-out',
-    content: '<p>Happy to get this in front of the PTA coalition once it has a committee date.</p>', daysAgo: 5 },
+    content: '<p>Happy to get this in front of the PTA coalition once it has a committee date.</p>', daysAgo: 5, minutesLater: 30 },
   { id: 'lm-c-21', externalId: 'legiscan:2129983', userId: 'lm-user-data',
     content: "<p>About 40% of Michigan school buildings pre-date 1986 plumbing codes, for what it's worth.</p>", daysAgo: 3 },
   // The day of the hearing notice, a little after it, with the priority, position, and fiscal impact it names
@@ -854,13 +854,14 @@ const unquotedComments: DemoSeedComment[] = [
 ]
 
 // ── Reply quotes ─────────────────────────────────────────────────────────────
-// A few answers quote the comment they answer, as the Reply button does (#1342): a blockquote
+// A few answers quote an earlier comment, as the Reply button does (#1342): a blockquote
 // recording the comment, the author's mention pill, then the quoted words, ahead of the reply's own.
+// None quotes the comment just before it, which the reader has just read: a quote earns its place
+// when it reaches back past other comments.
 // The quote notifies its author like a mention, so each reply has a mention row below.
 const REPLIES: Array<{ id: string; quotes: string }> = [
-  { id: 'lm-c-5', quotes: 'lm-c-4' },
-  { id: 'lm-c-16', quotes: 'lm-c-15' },
-  { id: 'lm-c-12', quotes: 'lm-c-11' },
+  { id: 'lm-c-91', quotes: 'lm-c-14' },
+  { id: 'lm-c-21', quotes: 'lm-c-19' },
 ]
 
 /** A comment's own words as the Reply button quotes them: quotes left out, a mention as plain "@Name". */
